@@ -202,6 +202,9 @@ public enum DotnetInstallErrorCode
 
     /// <summary>A global.json file that the command needs to read is not valid JSON or has invalid SDK settings.</summary>
     MalformedGlobalJson,
+
+    /// <summary>One or more installation components could not be removed.</summary>
+    UninstallFailed,
 }
 
 /// <summary>
