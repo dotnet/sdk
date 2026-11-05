@@ -383,3 +383,5 @@ Microsoft.NET.Build.Containers.ImageIndexV1.Equals(Microsoft.NET.Build.Container
 Microsoft.NET.Build.Containers.ImageIndexV1.Deconstruct(out int schemaVersion, out string! mediaType, out Microsoft.NET.Build.Containers.PlatformSpecificOciManifest[]! manifests) -> void
 Microsoft.NET.Build.Containers.Tasks.CreateNewImage.EnableLayerIncrementalCache.get -> bool
 Microsoft.NET.Build.Containers.Tasks.CreateNewImage.EnableLayerIncrementalCache.set -> void
+Microsoft.NET.Build.Containers.Tasks.CreateImageIndex.SourceDateEpoch.get -> string!
+Microsoft.NET.Build.Containers.Tasks.CreateImageIndex.SourceDateEpoch.set -> void
