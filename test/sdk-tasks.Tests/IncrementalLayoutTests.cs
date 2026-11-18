@@ -1,6 +1,8 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Formats.Tar;
+using System.IO.Compression;
 using System.Security;
 using Microsoft.Build.Construction;
 using Microsoft.Build.Evaluation;
@@ -13,6 +15,187 @@ namespace Microsoft.CoreSdkTasks.Tests;
 [TestClass]
 public class IncrementalLayoutTests : SdkTest
 {
+    [TestMethod]
+    public void GetArchiveLayoutEnumeratesFilteredZipAndTarEntries()
+    {
+        string root = TestAssetsManager.CreateTestDirectory().Path;
+        string zipPath = Path.Combine(root, "runtime.zip");
+        using (ZipArchive zip = ZipFile.Open(zipPath, ZipArchiveMode.Create))
+        {
+            using (Stream entry = zip.CreateEntry("shared/Microsoft.AspNetCore.App/framework.dll").Open())
+            {
+                entry.WriteByte(1);
+            }
+            using (Stream entry = zip.CreateEntry("shared/Microsoft.NETCore.App/runtime.dll").Open())
+            {
+                entry.WriteByte(1);
+            }
+            using (Stream entry = zip.CreateEntry("shared/Microsoft.AspNetCore.App.extra/unrelated.dll").Open())
+            {
+                entry.WriteByte(1);
+            }
+            zip.CreateEntry("shared/Microsoft.AspNetCore.App/");
+            using (Stream entry = zip.CreateEntry("../outside.dll").Open())
+            {
+                entry.WriteByte(1);
+            }
+        }
+
+        string tarPath = Path.Combine(root, "desktop.tar.gz");
+        string tarInput = CreateFile(root, "tar-input", "desktop.dll", "desktop");
+        using (FileStream compressedFile = File.Create(tarPath))
+        using (var gzip = new GZipStream(compressedFile, CompressionLevel.Optimal))
+        using (var writer = new TarWriter(gzip))
+        {
+            writer.WriteEntry(tarInput, "shared/Microsoft.WindowsDesktop.App/framework.dll");
+        }
+
+        var zipItem = new TaskItem(zipPath);
+        zipItem.SetMetadata("DestinationDirectory", Path.Combine(root, "layout"));
+        zipItem.SetMetadata("DirectoriesToCopy", "shared/Microsoft.AspNetCore.App");
+        var tarItem = new TaskItem(tarPath);
+        tarItem.SetMetadata("DestinationDirectory", Path.Combine(root, "layout"));
+        tarItem.SetMetadata("DirectoriesToCopy", "shared/Microsoft.WindowsDesktop.App");
+        var layout = new GetArchiveLayout
+        {
+            Archives = [zipItem, tarItem],
+            BuildEngine = new MockBuildEngine()
+        };
+
+        layout.Execute().Should().BeTrue();
+        layout.Files.Select(file => file.ItemSpec).Should().Equal(
+            Path.Combine(root, "layout", "shared", "Microsoft.AspNetCore.App", "framework.dll"),
+            Path.Combine(root, "layout", "shared", "Microsoft.WindowsDesktop.App", "framework.dll"));
+
+        string extractionDirectory = Path.Combine(root, "extracted");
+        var extraction = new ExtractArchiveToDirectory
+        {
+            SourceArchive = zipPath,
+            DestinationDirectory = extractionDirectory,
+            DirectoriesToCopy = [new TaskItem("shared/Microsoft.AspNetCore.App")],
+            BuildEngine = new MockBuildEngine()
+        };
+        extraction.Execute().Should().BeTrue();
+        File.Exists(Path.Combine(extractionDirectory, "shared", "Microsoft.AspNetCore.App", "framework.dll")).Should().BeTrue();
+        File.Exists(Path.Combine(extractionDirectory, "shared", "Microsoft.AspNetCore.App.extra", "unrelated.dll")).Should().BeFalse();
+
+        zipItem.SetMetadata("DirectoriesToCopy", string.Empty);
+        layout = new GetArchiveLayout
+        {
+            Archives = [zipItem],
+            BuildEngine = new MockBuildEngine()
+        };
+        layout.Execute().Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void LayoutBundledComponentsSkipsWarmBuildsAndRepairsOwnedOutputs()
+    {
+        BundledComponentsLayoutProject project = CreateBundledComponentsLayoutProject();
+        WriteArchive(project.ArchivePath, new Dictionary<string, string>
+        {
+            ["dotnet"] = "host",
+            ["host/fxr/hostfxr.dll"] = "hostfxr"
+        });
+        CreateFile(project.Root, Path.Combine("packages", "test.package", "1.0.0", "lib", "net10.0"), "package.dll", "package");
+        CreateFile(project.Root, Path.Combine("packages", "test.library", "1.0.0"), "test.library.1.0.0.nupkg", "library");
+        CreateFile(project.Root, Path.Combine("sdk-output", "Sdks"), "sdk.dll", "sdk");
+
+        string unrelatedFile = CreateFile(project.LayoutRoot, string.Empty, "keep.txt", "unowned");
+        string unrelatedSdkFile = CreateFile(project.LayoutRoot, "sdk", "keep.txt", "unowned sdk file");
+        string templateFile = CreateFile(project.LayoutRoot, "templates", "keep.nupkg", "template");
+
+        project.Build();
+
+        string hostOutput = Path.Combine(project.LayoutRoot, "host", "fxr", "hostfxr.dll");
+        string packageOutput = Path.Combine(project.LayoutRoot, "packs", "Test.Package", "1.0.0", "lib", "net10.0", "package.dll");
+        string libraryOutput = Path.Combine(project.LayoutRoot, "library-packs", "Test.Library.1.0.0.nupkg");
+        string sdkOutput = Path.Combine(project.LayoutRoot, "sdk", "1.0.0", "Sdks", "sdk.dll");
+        File.ReadAllText(Path.Combine(project.LayoutRoot, "dotnet")).Should().Be("host");
+        File.ReadAllText(hostOutput).Should().Be("hostfxr");
+        File.ReadAllText(packageOutput).Should().Be("package");
+        File.ReadAllText(libraryOutput).Should().Be("library");
+        File.ReadAllText(sdkOutput).Should().Be("sdk");
+
+        DateTime completionTimestamp = File.GetLastWriteTimeUtc(project.CompletionFile);
+        DateTime hostTimestamp = File.GetLastWriteTimeUtc(hostOutput);
+        project.Build();
+        File.GetLastWriteTimeUtc(project.CompletionFile).Should().Be(completionTimestamp);
+        File.GetLastWriteTimeUtc(hostOutput).Should().Be(hostTimestamp);
+
+        CreateFile(project.LayoutRoot, "shared", "stale.dll", "stale");
+        project.Build();
+        File.Exists(Path.Combine(project.LayoutRoot, "shared", "stale.dll")).Should().BeFalse();
+
+        File.Delete(packageOutput);
+        project.Build();
+        File.ReadAllText(packageOutput).Should().Be("package");
+
+        WriteArchive(project.ArchivePath, new Dictionary<string, string>
+        {
+            ["dotnet"] = "host",
+            ["host/fxr/new-hostfxr.dll"] = "new hostfxr"
+        });
+        SetLastWriteTimeAfter(project.ArchivePath, File.GetLastWriteTimeUtc(project.CompletionFile));
+        project.Build();
+        File.Exists(hostOutput).Should().BeFalse();
+        File.ReadAllText(Path.Combine(project.LayoutRoot, "host", "fxr", "new-hostfxr.dll")).Should().Be("new hostfxr");
+
+        project.Build(version: "2.0.0");
+        File.Exists(sdkOutput).Should().BeFalse();
+        File.ReadAllText(Path.Combine(project.LayoutRoot, "sdk", "2.0.0", "Sdks", "sdk.dll")).Should().Be("sdk");
+
+        File.WriteAllText(project.OutputInventoryFile, Path.Combine(project.LayoutRoot, "keep.txt"));
+        project.Build(version: "2.0.0");
+        File.ReadAllText(unrelatedFile).Should().Be("unowned");
+        File.ReadAllText(unrelatedSdkFile).Should().Be("unowned sdk file");
+        File.ReadAllText(templateFile).Should().Be("template");
+        File.ReadAllText(project.OutputInventoryFile).Should().NotContain("keep.txt");
+
+        File.WriteAllText(project.CompletionFile, "corrupt");
+        project.Build(version: "2.0.0");
+        File.ReadAllText(project.CompletionFile).Should().Be($"complete{Environment.NewLine}");
+
+        File.Delete(project.InputManifestFile);
+        File.Delete(project.OutputInventoryFile);
+        project.Build(version: "2.0.0");
+        File.Exists(project.InputManifestFile).Should().BeTrue();
+        File.Exists(project.OutputInventoryFile).Should().BeTrue();
+    }
+
+    [TestMethod]
+    public void LayoutBundledComponentsUsesLegacyPathForPostLayoutTransforms()
+    {
+        BundledComponentsLayoutProject project = CreateBundledComponentsLayoutProject();
+        WriteArchive(project.ArchivePath, new Dictionary<string, string>
+        {
+            ["dotnet"] = "host"
+        });
+        CreateFile(project.Root, Path.Combine("packages", "test.package", "1.0.0", "lib", "net10.0"), "package.dll", "package");
+        CreateFile(project.Root, Path.Combine("packages", "test.library", "1.0.0"), "test.library.1.0.0.nupkg", "library");
+        CreateFile(project.LayoutRoot, string.Empty, "keep.txt", "unowned");
+
+        project.Build(isCrossgenSupported: true);
+
+        File.Exists(Path.Combine(project.LayoutRoot, "keep.txt")).Should().BeFalse();
+        File.Exists(project.CompletionFile).Should().BeFalse();
+        File.ReadAllText(Path.Combine(project.LayoutRoot, "dotnet")).Should().Be("host");
+
+        BundledComponentsLayoutProject deduplicatingProject = CreateBundledComponentsLayoutProject();
+        WriteArchive(deduplicatingProject.ArchivePath, new Dictionary<string, string>
+        {
+            ["dotnet"] = "host"
+        });
+        CreateFile(deduplicatingProject.Root, Path.Combine("packages", "test.package", "1.0.0", "lib", "net10.0"), "package.dll", "package");
+        CreateFile(deduplicatingProject.Root, Path.Combine("packages", "test.library", "1.0.0"), "test.library.1.0.0.nupkg", "library");
+        CreateFile(deduplicatingProject.LayoutRoot, string.Empty, "keep.txt", "unowned");
+
+        deduplicatingProject.Build(skipBuildingInstallers: false);
+
+        File.Exists(Path.Combine(deduplicatingProject.LayoutRoot, "keep.txt")).Should().BeFalse();
+        File.Exists(deduplicatingProject.CompletionFile).Should().BeFalse();
+    }
+
     [TestMethod]
     public void PrepareIncrementalLayoutValidatesMappingsAndFindsStaleOutputs()
     {
@@ -744,6 +927,26 @@ public class IncrementalLayoutTests : SdkTest
     private static string GetMSBuildTasksAssemblyPath() =>
         Path.Combine(Path.GetDirectoryName(typeof(Project).Assembly.Location)!, "Microsoft.Build.Tasks.Core.dll");
 
+    private BundledComponentsLayoutProject CreateBundledComponentsLayoutProject()
+    {
+        string root = TestAssetsManager.CreateTestDirectory().Path;
+        string taskAssembly = typeof(GetArchiveLayout).Assembly.Location;
+        return new BundledComponentsLayoutProject(root, taskAssembly);
+    }
+
+    private static void WriteArchive(string path, IReadOnlyDictionary<string, string> entries)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.Delete(path);
+        using ZipArchive archive = ZipFile.Open(path, ZipArchiveMode.Create);
+        foreach ((string name, string content) in entries)
+        {
+            using Stream entry = archive.CreateEntry(name).Open();
+            using var writer = new StreamWriter(entry);
+            writer.Write(content);
+        }
+    }
+
     private sealed class LayoutProject
     {
         private readonly string _projectFile;
@@ -900,6 +1103,94 @@ public class IncrementalLayoutTests : SdkTest
             project.Build("Layout").Should().Be(expectedSuccess);
             return File.Exists(InvocationFile) ? File.ReadAllText(InvocationFile) : string.Empty;
         }
+    }
 
+    private sealed class BundledComponentsLayoutProject
+    {
+        private readonly string _projectFile;
+
+        public BundledComponentsLayoutProject(string root, string taskAssembly)
+        {
+            Root = root;
+            ArchivePath = Path.Combine(root, "downloads", "runtime.zip");
+            LayoutRoot = Path.Combine(root, "layout");
+            InputManifestFile = Path.Combine(root, "obj", "incremental-layout", "bundled-components-win-x64.inputs");
+            OutputInventoryFile = Path.Combine(root, "obj", "incremental-layout", "bundled-components-win-x64.outputs");
+            CompletionFile = Path.Combine(root, "obj", "incremental-layout", "bundled-components-win-x64.complete");
+            _projectFile = Path.Combine(root, "layout-bundled-components.proj");
+            string targetsPath = GetLayoutTargetsPath("GenerateInstallerLayout.targets");
+            string msbuildTasksAssembly = GetMSBuildTasksAssemblyPath();
+
+            File.WriteAllText(
+                _projectFile,
+                $$"""
+                    <Project>
+                      <UsingTask TaskName="Microsoft.DotNet.Build.Tasks.GetArchiveLayout" AssemblyFile="{{Escape(taskAssembly)}}" />
+                      <UsingTask TaskName="Microsoft.DotNet.Build.Tasks.ExtractArchiveToDirectory" AssemblyFile="{{Escape(taskAssembly)}}" />
+                      <UsingTask TaskName="Microsoft.DotNet.Build.Tasks.PrepareIncrementalLayout" AssemblyFile="{{Escape(taskAssembly)}}" />
+                      <UsingTask TaskName="Microsoft.DotNet.Build.Tasks.CompleteIncrementalLayout" AssemblyFile="{{Escape(taskAssembly)}}" />
+                      <UsingTask TaskName="Microsoft.Build.Tasks.Copy" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
+                      <UsingTask TaskName="Microsoft.Build.Tasks.Delete" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
+                      <UsingTask TaskName="Microsoft.Build.Tasks.MakeDir" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
+                      <UsingTask TaskName="Microsoft.Build.Tasks.ReadLinesFromFile" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
+                      <UsingTask TaskName="Microsoft.Build.Tasks.RemoveDir" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
+                      <UsingTask TaskName="Microsoft.Build.Tasks.WriteLinesToFile" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
+
+                      <PropertyGroup>
+                        <DownloadsFolder>{{Escape(Path.Combine(root, "downloads") + Path.DirectorySeparatorChar)}}</DownloadsFolder>
+                        <IntermediateOutputPath>{{Escape(Path.Combine(root, "obj") + Path.DirectorySeparatorChar)}}</IntermediateOutputPath>
+                        <NuGetPackageRoot>{{Escape(Path.Combine(root, "packages") + Path.DirectorySeparatorChar)}}</NuGetPackageRoot>
+                        <OutputPath>{{Escape(Path.Combine(root, "sdk-output") + Path.DirectorySeparatorChar)}}</OutputPath>
+                        <ProductMonikerRid>win-x64</ProductMonikerRid>
+                        <RedistInstallerLayoutPath>{{Escape(LayoutRoot + Path.DirectorySeparatorChar)}}</RedistInstallerLayoutPath>
+                        <SkipBuildingInstallers>true</SkipBuildingInstallers>
+                        <Version>1.0.0</Version>
+                        <BundleRuntimePacks>false</BundleRuntimePacks>
+                      </PropertyGroup>
+                      <ItemGroup>
+                        <BundledLayoutComponent Include="TestRuntime">
+                          <DownloadFileName>runtime.zip</DownloadFileName>
+                          <RelativeLayoutPath></RelativeLayoutPath>
+                        </BundledLayoutComponent>
+                        <BundledLayoutPackage Include="Test.Package">
+                          <PackageName>Test.Package</PackageName>
+                          <PackageVersion>1.0.0</PackageVersion>
+                          <RelativeLayoutPath>packs/Test.Package/1.0.0</RelativeLayoutPath>
+                        </BundledLayoutPackage>
+                        <BundledLayoutPackage Include="Test.Library">
+                          <PackageName>Test.Library</PackageName>
+                          <PackageVersion>1.0.0</PackageVersion>
+                          <RelativeLayoutPath>library-packs</RelativeLayoutPath>
+                          <SkipExtractPackage>true</SkipExtractPackage>
+                        </BundledLayoutPackage>
+                      </ItemGroup>
+
+                      <Import Project="{{Escape(targetsPath)}}" />
+                    </Project>
+                    """);
+        }
+
+        public string Root { get; }
+        public string ArchivePath { get; }
+        public string LayoutRoot { get; }
+        public string InputManifestFile { get; }
+        public string OutputInventoryFile { get; }
+        public string CompletionFile { get; }
+
+        public void Build(
+            string version = "1.0.0",
+            bool isCrossgenSupported = false,
+            bool skipBuildingInstallers = true)
+        {
+            var globalProperties = new Dictionary<string, string>
+            {
+                ["Version"] = version,
+                ["IsCrossgenSupported"] = isCrossgenSupported ? "true" : "false",
+                ["SkipBuildingInstallers"] = skipBuildingInstallers ? "true" : "false"
+            };
+            using var collection = new ProjectCollection(globalProperties);
+            Project project = collection.LoadProject(_projectFile);
+            project.Build("LayoutBundledComponents").Should().BeTrue();
+        }
     }
 }

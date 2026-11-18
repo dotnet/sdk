@@ -1,48 +1,152 @@
 <Project>
 
-  <Target Name="LayoutBundledComponents">
-    <!-- Remove everything from the publish directory so we don't have left over items from previous builds -->
+  <PropertyGroup>
+    <_InstallerLayoutTargetsFile>$(MSBuildThisFileFullPath)</_InstallerLayoutTargetsFile>
+    <_BundledComponentsLayoutStatePrefix>$(IntermediateOutputPath)incremental-layout\bundled-components-$(ProductMonikerRid)</_BundledComponentsLayoutStatePrefix>
+    <_BundledComponentsLayoutInputFile>$(_BundledComponentsLayoutStatePrefix).inputs</_BundledComponentsLayoutInputFile>
+    <_BundledComponentsLayoutOutputFile>$(_BundledComponentsLayoutStatePrefix).outputs</_BundledComponentsLayoutOutputFile>
+    <_BundledComponentsLayoutCompletionFile>$(_BundledComponentsLayoutStatePrefix).complete</_BundledComponentsLayoutCompletionFile>
+    <_UseLegacyBundledComponentsLayout Condition="'$(IsCrossgenSupported)' == 'true' or ('$(BundleRuntimePacks)' == 'true' and !$([MSBuild]::IsOSPlatform('WINDOWS'))) or '$(SkipBuildingInstallers)' != 'true'">true</_UseLegacyBundledComponentsLayout>
+    <_WorkloadMarkerStatePrefix>$(IntermediateOutputPath)incremental-layout\userlocal-$(ProductMonikerRid)</_WorkloadMarkerStatePrefix>
+    <_DnxShimStatePrefix>$(IntermediateOutputPath)incremental-layout\dnx-$(ProductMonikerRid)</_DnxShimStatePrefix>
+    <_IntermediateDnxShimStatePrefix>$(IntermediateOutputPath)incremental-layout\dnx-installer-$(ProductMonikerRid)</_IntermediateDnxShimStatePrefix>
+  </PropertyGroup>
+
+  <Target Name="_PrepareIncrementalLayoutBundledComponents"
+          Condition="'$(_UseLegacyBundledComponentsLayout)' != 'true'">
+    <ItemGroup>
+      <BundledLayoutComponent>
+        <DownloadDestination>$(DownloadsFolder)%(DownloadFileName)</DownloadDestination>
+        <DestinationDirectory>$([MSBuild]::NormalizeDirectory('$(RedistInstallerLayoutPath)', '%(RelativeLayoutPath)'))</DestinationDirectory>
+      </BundledLayoutComponent>
+
+      <BundledLayoutPackage>
+        <LoweredPackageName>$([MSBuild]::ValueOrDefault('%(PackageName)', '').ToLowerInvariant())</LoweredPackageName>
+      </BundledLayoutPackage>
+
+      <BundledLayoutPackageDownloadFiles Include="$(NuGetPackageRoot)\%(BundledLayoutPackage.LoweredPackageName)\%(BundledLayoutPackage.PackageVersion)\**\*.*"
+                                         Exclude="$(NuGetPackageRoot)\%(BundledLayoutPackage.LoweredPackageName)\%(BundledLayoutPackage.PackageVersion)\*.*"
+                                         Condition="%(BundledLayoutPackage.SkipExtractPackage) != 'true'">
+        <RelativeLayoutPath>%(BundledLayoutPackage.RelativeLayoutPath)</RelativeLayoutPath>
+      </BundledLayoutPackageDownloadFiles>
+      <BundledLayoutPackageDownloadFiles>
+        <DestinationPath>$([MSBuild]::NormalizePath('$(RedistInstallerLayoutPath)', '%(RelativeLayoutPath)', '%(RecursiveDir)%(Filename)%(Extension)'))</DestinationPath>
+      </BundledLayoutPackageDownloadFiles>
+
+      <BundledUncompressedLayoutPackageFile Include="$(NuGetPackageRoot)\%(BundledLayoutPackage.LoweredPackageName)\%(BundledLayoutPackage.PackageVersion)\%(BundledLayoutPackage.LoweredPackageName).%(BundledLayoutPackage.PackageVersion).nupkg"
+                                            DestinationPath="$([MSBuild]::NormalizePath('$(RedistInstallerLayoutPath)', '%(BundledLayoutPackage.RelativeLayoutPath)', '%(BundledLayoutPackage.PackageName).%(BundledLayoutPackage.PackageVersion).nupkg'))"
+                                            Condition="%(BundledLayoutPackage.SkipExtractPackage) == 'true'" />
+
+      <SdkOutputFile Include="$(OutputPath)**\*" />
+      <_BundledSdkOutputDestination Include="@(SdkOutputFile->'$(RedistInstallerLayoutPath)sdk\$(Version)\%(RecursiveDir)%(Filename)%(Extension)')" />
+
+      <_ExistingBundledComponentsOutput Include="$(RedistInstallerLayoutPath)dotnet" Condition="Exists('$(RedistInstallerLayoutPath)dotnet')" />
+      <_ExistingBundledComponentsOutput Include="$(RedistInstallerLayoutPath)dotnet.exe" Condition="Exists('$(RedistInstallerLayoutPath)dotnet.exe')" />
+      <_ExistingBundledComponentsOutput Include="$(RedistInstallerLayoutPath)LICENSE.txt" Condition="Exists('$(RedistInstallerLayoutPath)LICENSE.txt')" />
+      <_ExistingBundledComponentsOutput Include="$(RedistInstallerLayoutPath)ThirdPartyNotices.txt" Condition="Exists('$(RedistInstallerLayoutPath)ThirdPartyNotices.txt')" />
+      <_ExistingBundledComponentsOutput Include="$(RedistInstallerLayoutPath)host\**\*;$(RedistInstallerLayoutPath)shared\**\*;$(RedistInstallerLayoutPath)packs\**\*;$(RedistInstallerLayoutPath)library-packs\**\*;$(RedistInstallerLayoutPath)sdk\*\**\*"
+                                               Exclude="$(RedistInstallerLayoutPath)sdk\*" />
+    </ItemGroup>
+
+    <GetArchiveLayout Archives="@(BundledLayoutComponent)">
+      <Output TaskParameter="Files" ItemName="_BundledArchiveOutputFile" />
+    </GetArchiveLayout>
+
+    <ItemGroup>
+      <_LayoutBundledSource Include="@(_BundledArchiveOutputFile->'%(SourceArchive)');@(BundledLayoutPackageDownloadFiles->'%(FullPath)');@(BundledUncompressedLayoutPackageFile->'%(FullPath)');@(SdkOutputFile->'%(FullPath)')" />
+      <_LayoutBundledDestination Include="@(_BundledArchiveOutputFile);@(BundledLayoutPackageDownloadFiles->'%(DestinationPath)');@(BundledUncompressedLayoutPackageFile->'%(DestinationPath)');@(_BundledSdkOutputDestination)" />
+      <_MissingBundledComponentsOutput Include="@(_LayoutBundledDestination)" Condition="!Exists('%(Identity)')" />
+      <_StaleBundledComponentsOutput Include="@(_ExistingBundledComponentsOutput)" Exclude="@(_LayoutBundledDestination)" />
+
+      <_BundledComponentsLayoutInput Include="Root=$([MSBuild]::NormalizeDirectory('$(RedistInstallerLayoutPath)'))" />
+      <_BundledComponentsLayoutInput Include="Version=$(Version)" />
+      <_BundledComponentsLayoutInput Include="RID=$(ProductMonikerRid)" />
+      <_BundledComponentsLayoutInput Include="@(BundledLayoutComponent->'Archive=%(DownloadDestination)|%(DestinationDirectory)|%(DirectoriesToCopy)')" />
+      <_BundledComponentsLayoutInput Include="@(_LayoutBundledSource->'Source=%(Identity)')" />
+      <_BundledComponentsLayoutInput Include="@(_LayoutBundledDestination->'Destination=%(Identity)')" />
+    </ItemGroup>
+
+    <WriteLinesToFile File="$(_BundledComponentsLayoutInputFile)"
+                      Lines="@(_BundledComponentsLayoutInput)"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(_BundledComponentsLayoutOutputFile)"
+                      Lines="@(_LayoutBundledDestination)"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true" />
+    <ReadLinesFromFile File="$(_BundledComponentsLayoutCompletionFile)"
+                       Condition="Exists('$(_BundledComponentsLayoutCompletionFile)')">
+      <Output TaskParameter="Lines" PropertyName="_BundledComponentsLayoutCompletionValue" />
+    </ReadLinesFromFile>
+    <Delete Files="$(_BundledComponentsLayoutCompletionFile)"
+            Condition="'@(_MissingBundledComponentsOutput)' != '' or '@(_StaleBundledComponentsOutput)' != '' or (Exists('$(_BundledComponentsLayoutCompletionFile)') and '$(_BundledComponentsLayoutCompletionValue)' != 'complete')" />
+  </Target>
+
+  <Target Name="_LayoutBundledComponentsIncrementally"
+          DependsOnTargets="_PrepareIncrementalLayoutBundledComponents"
+          Inputs="@(_LayoutBundledSource);$(_BundledComponentsLayoutInputFile);$(_BundledComponentsLayoutOutputFile);$(_InstallerLayoutTargetsFile);$(SdkTasksAssembly)"
+          Outputs="$(_BundledComponentsLayoutCompletionFile)"
+          Condition="'$(_UseLegacyBundledComponentsLayout)' != 'true'">
+    <Delete Files="$(_BundledComponentsLayoutCompletionFile)" />
+
+    <PrepareIncrementalLayout SourceFiles="@(_LayoutBundledSource)"
+                              DestinationFiles="@(_LayoutBundledDestination)"
+                              ExistingOutputs="@(_ExistingBundledComponentsOutput)">
+      <Output TaskParameter="ExpectedOutputs" ItemName="_PreparedBundledComponentsOutput" />
+      <Output TaskParameter="StaleOutputs" ItemName="_PreparedStaleBundledComponentsOutput" />
+    </PrepareIncrementalLayout>
+
+    <Delete Files="@(_PreparedStaleBundledComponentsOutput);@(_BundledArchiveOutputFile)" />
+
+    <ExtractArchiveToDirectory SourceArchive="%(BundledLayoutComponent.DownloadDestination)"
+                               DestinationDirectory="%(BundledLayoutComponent.DestinationDirectory)"
+                               DirectoriesToCopy="%(BundledLayoutComponent.DirectoriesToCopy)" />
+
+    <Copy SourceFiles="@(BundledLayoutPackageDownloadFiles);@(BundledUncompressedLayoutPackageFile);@(SdkOutputFile)"
+          DestinationFiles="@(BundledLayoutPackageDownloadFiles->'%(DestinationPath)');@(BundledUncompressedLayoutPackageFile->'%(DestinationPath)');@(_BundledSdkOutputDestination)"
+          SkipUnchangedFiles="true" />
+
+    <CompleteIncrementalLayout ExpectedOutputs="@(_PreparedBundledComponentsOutput)"
+                               CompletionStampFile="$(_BundledComponentsLayoutCompletionFile)" />
+  </Target>
+
+  <Target Name="_LayoutBundledComponentsLegacy"
+          Condition="'$(_UseLegacyBundledComponentsLayout)' == 'true'">
+    <Delete Files="$(_BundledComponentsLayoutCompletionFile)" />
     <RemoveDir Directories="$(RedistInstallerLayoutPath)" />
     <MakeDir Directories="$(RedistInstallerLayoutPath)" />
+
+    <ItemGroup>
+      <BundledLayoutComponent>
+        <DownloadDestination>$(DownloadsFolder)%(DownloadFileName)</DownloadDestination>
+      </BundledLayoutComponent>
+    </ItemGroup>
 
     <ExtractArchiveToDirectory SourceArchive="%(BundledLayoutComponent.DownloadDestination)"
                                DestinationDirectory="$(RedistInstallerLayoutPath)/%(BundledLayoutComponent.RelativeLayoutPath)"
                                DirectoriesToCopy="%(BundledLayoutComponent.DirectoriesToCopy)" />
 
     <ItemGroup>
-      <!-- Use lowercase package name in package path -->
       <BundledLayoutPackage>
         <LoweredPackageName>$([MSBuild]::ValueOrDefault('%(BundledLayoutPackage.PackageName)', '').ToLowerInvariant())</LoweredPackageName>
       </BundledLayoutPackage>
 
-      <!-- Remove files from the root of the package, as these are either files NuGet writes, or not necessary -->
       <BundledLayoutPackageDownloadFiles Include="$(NuGetPackageRoot)\%(BundledLayoutPackage.LoweredPackageName)\%(BundledLayoutPackage.PackageVersion)\**\*.*"
                                          Exclude="$(NuGetPackageRoot)\%(BundledLayoutPackage.LoweredPackageName)\%(BundledLayoutPackage.PackageVersion)\*.*"
                                          Condition="%(BundledLayoutPackage.SkipExtractPackage) != 'true'">
         <RelativeLayoutPath>%(BundledLayoutPackage.RelativeLayoutPath)</RelativeLayoutPath>
         <LayoutPackageDescription>%(BundledLayoutPackage.Identity)</LayoutPackageDescription>
       </BundledLayoutPackageDownloadFiles>
-
-      <!-- Set destination path in layout -->
       <BundledLayoutPackageDownloadFiles>
-        <DestinationPath>%(BundledLayoutPackageDownloadFiles.RecursiveDir)%(BundledLayoutPackageDownloadFiles.Filename)%(BundledLayoutPackageDownloadFiles.Extension)</DestinationPath>
+        <DestinationPath>$([MSBuild]::NormalizePath('$(RedistInstallerLayoutPath)', '%(RelativeLayoutPath)', '%(RecursiveDir)%(Filename)%(Extension)'))</DestinationPath>
       </BundledLayoutPackageDownloadFiles>
-      <BundledLayoutPackageDownloadFiles>
-        <DestinationPath>$(RedistInstallerLayoutPath)%(BundledLayoutPackageDownloadFiles.RelativeLayoutPath)/%(BundledLayoutPackageDownloadFiles.DestinationPath)</DestinationPath>
-      </BundledLayoutPackageDownloadFiles>
-      <BundledLayoutPackageDownloadFiles>
-        <DestinationPath>$([MSBuild]::NormalizePath(%(BundledLayoutPackageDownloadFiles.DestinationPath)))</DestinationPath>
-      </BundledLayoutPackageDownloadFiles>
-
       <BundledLayoutPackageDownloadFilesWithDestination Include="@(BundledLayoutPackageDownloadFiles)" />
     </ItemGroup>
 
-    <!-- BundledLayoutPackage with SkipExtractPackage=true metadata -->
     <ItemGroup Condition="'@(BundledLayoutPackage->AnyHaveMetadataValue('SkipExtractPackage', 'true'))' == 'true'">
       <BundledUncompressedLayoutPackage Include="@(BundledLayoutPackage->WithMetadataValue('SkipExtractPackage', 'true'))" />
       <BundledUncompressedLayoutPackageFile Include="$(NuGetPackageRoot)\%(BundledUncompressedLayoutPackage.LoweredPackageName)\%(BundledUncompressedLayoutPackage.PackageVersion)\%(BundledUncompressedLayoutPackage.LoweredPackageName).%(BundledUncompressedLayoutPackage.PackageVersion).nupkg"
                                             DestinationPath="$(RedistInstallerLayoutPath)%(BundledUncompressedLayoutPackage.RelativeLayoutPath)\%(BundledUncompressedLayoutPackage.PackageName).%(BundledUncompressedLayoutPackage.PackageVersion).nupkg" />
-
       <BundledLayoutPackageDownloadFilesWithDestination Include="@(BundledUncompressedLayoutPackageFile)" />
     </ItemGroup>
 
@@ -54,16 +158,13 @@
       <SdkOutputFile Include="$(OutputPath)**\*" />
       <SdkOutputFileDestination Include="@(SdkOutputFile->'$(RedistInstallerLayoutPath)sdk\$(Version)\%(RecursiveDir)%(Filename)%(Extension)')" />
     </ItemGroup>
-
     <Copy SourceFiles="@(SdkOutputFile)" DestinationFiles="@(SdkOutputFileDestination)" SkipUnchangedFiles="true" />
   </Target>
 
-  <PropertyGroup>
-    <_InstallerLayoutTargetsFile>$(MSBuildThisFileFullPath)</_InstallerLayoutTargetsFile>
-    <_WorkloadMarkerStatePrefix>$(IntermediateOutputPath)incremental-layout\userlocal-$(ProductMonikerRid)</_WorkloadMarkerStatePrefix>
-    <_DnxShimStatePrefix>$(IntermediateOutputPath)incremental-layout\dnx-$(ProductMonikerRid)</_DnxShimStatePrefix>
-    <_IntermediateDnxShimStatePrefix>$(IntermediateOutputPath)incremental-layout\dnx-installer-$(ProductMonikerRid)</_IntermediateDnxShimStatePrefix>
-  </PropertyGroup>
+  <Target Name="LayoutBundledComponents"
+          DependsOnTargets="_PrepareIncrementalLayoutBundledComponents;
+                            _LayoutBundledComponentsIncrementally;
+                            _LayoutBundledComponentsLegacy" />
 
   <Target Name="_PrepareLayoutWorkloadUserLocalMarker">
     <GetWorkloadUserLocalLayout LayoutRoot="$([MSBuild]::NormalizeDirectory('$(RedistInstallerLayoutPath)'))"

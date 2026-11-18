@@ -88,7 +88,7 @@ namespace Microsoft.DotNet.Build.Tasks
 
                             foreach (var entry in zip.Entries)
                             {
-                                if (ShouldExtractItem(entry.FullName))
+                                if (entry.Name.Length > 0 && ShouldExtractItem(entry.FullName))
                                 {
                                     string destinationPath = Path.GetFullPath(Path.Combine(DestinationDirectory, entry.FullName));
 
@@ -197,7 +197,9 @@ namespace Microsoft.DotNet.Build.Tasks
             }
         }
 
-        private bool ShouldExtractItem(string path) => DirectoriesToCopy?.Any(p => path.StartsWith(p.ItemSpec)) ?? false;
+        private bool ShouldExtractItem(string path) => DirectoriesToCopy?.Any(p =>
+            path.StartsWith(p.ItemSpec, StringComparison.Ordinal)
+            && (path.Length == p.ItemSpec.Length || path[p.ItemSpec.Length] == '/')) ?? false;
 
         protected override string ToolName => "tar";
 

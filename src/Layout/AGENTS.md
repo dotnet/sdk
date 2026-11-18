@@ -164,6 +164,21 @@ build first deletes the whole destination in
 [`LayoutBundledComponents`](redist/targets/GenerateInstallerLayout.targets), which
 hides cleanup bugs.
 
+### Bundled component layout ownership
+
+[`LayoutBundledComponents`](redist/targets/GenerateInstallerLayout.targets) uses a
+combined input manifest, output inventory, and completion stamp for warm-build
+incrementality. Keep stale-output discovery limited to the files it owns: root runtime
+files, `host`, `shared`, `packs`, `library-packs`, and files nested under
+`sdk/<version>`. Root files directly under `sdk` are not owned. When adding an output
+source or destination, update the paired inventories and cover stale, missing, and
+unowned files in [`IncrementalLayoutTests`](../../test/sdk-tasks.Tests/IncrementalLayoutTests.cs).
+
+The incremental path is disabled when Crossgen, non-Windows runtime-pack symlink
+replacement, or installer assembly deduplication runs. These transforms still use the
+legacy full-layout cleanup until they can participate in the incremental ownership
+model. State files are not deletion authority.
+
 ### Workload metadata and root shim ownership
 
 In [`GenerateInstallerLayout.targets`](redist/targets/GenerateInstallerLayout.targets),
