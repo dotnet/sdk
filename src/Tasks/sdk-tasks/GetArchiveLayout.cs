@@ -6,6 +6,14 @@ using System.IO.Compression;
 
 namespace Microsoft.DotNet.Build.Tasks;
 
+/// <summary>
+/// Inventories the files ZIP and tar.gz archives contribute to an SDK layout.
+/// </summary>
+/// <remarks>
+/// Each archive item may specify <c>DestinationDirectory</c> and <c>DirectoriesToCopy</c>
+/// metadata. Entries are filtered at directory boundaries and rejected if their resolved
+/// destinations escape the specified directory.
+/// </remarks>
 public sealed class GetArchiveLayout : Task
 {
     [Required]
@@ -88,6 +96,7 @@ public sealed class GetArchiveLayout : Task
                 void AddFile(string entryPath)
                 {
                     string destinationPath = Path.GetFullPath(Path.Combine(fullDestinationDirectory, entryPath));
+                    // Existing links can redirect an in-root path outside the layout.
                     string resolvedDestinationPath = ResolveExistingPath(destinationPath);
                     StringComparison pathComparison = OperatingSystem.IsWindows()
                         ? StringComparison.OrdinalIgnoreCase
@@ -153,6 +162,7 @@ public sealed class GetArchiveLayout : Task
     private static bool ShouldInclude(string path, string[] directoriesToCopy) =>
         directoriesToCopy.Length == 0
         || directoriesToCopy.Any(directory =>
+            // Require a separator boundary to exclude similarly prefixed sibling directories.
             path.StartsWith(directory, StringComparison.Ordinal)
             && (path.Length == directory.Length || path[directory.Length] == '/'));
 }

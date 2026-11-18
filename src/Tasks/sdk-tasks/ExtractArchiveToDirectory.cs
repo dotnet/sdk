@@ -197,6 +197,7 @@ namespace Microsoft.DotNet.Build.Tasks
             }
         }
 
+        // Keep this boundary rule aligned with GetArchiveLayout so inventory and extraction select the same entries.
         private bool ShouldExtractItem(string path) => DirectoriesToCopy?.Any(p =>
             path.StartsWith(p.ItemSpec, StringComparison.Ordinal)
             && (path.Length == p.ItemSpec.Length || path[p.ItemSpec.Length] == '/')) ?? false;

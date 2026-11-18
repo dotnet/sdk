@@ -44,6 +44,7 @@
       <_ExistingBundledComponentsOutput Include="$(RedistInstallerLayoutPath)dotnet.exe" Condition="Exists('$(RedistInstallerLayoutPath)dotnet.exe')" />
       <_ExistingBundledComponentsOutput Include="$(RedistInstallerLayoutPath)LICENSE.txt" Condition="Exists('$(RedistInstallerLayoutPath)LICENSE.txt')" />
       <_ExistingBundledComponentsOutput Include="$(RedistInstallerLayoutPath)ThirdPartyNotices.txt" Condition="Exists('$(RedistInstallerLayoutPath)ThirdPartyNotices.txt')" />
+      <!-- sdk files are owned only below a version directory; preserve other root-level sdk content. -->
       <_ExistingBundledComponentsOutput Include="$(RedistInstallerLayoutPath)host\**\*;$(RedistInstallerLayoutPath)shared\**\*;$(RedistInstallerLayoutPath)packs\**\*;$(RedistInstallerLayoutPath)library-packs\**\*;$(RedistInstallerLayoutPath)sdk\*\**\*"
                                                Exclude="$(RedistInstallerLayoutPath)sdk\*" />
     </ItemGroup>
