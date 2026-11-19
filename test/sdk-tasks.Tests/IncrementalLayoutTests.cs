@@ -131,6 +131,14 @@ public class IncrementalLayoutTests : SdkTest
         project.Build();
         File.ReadAllText(packageOutput).Should().Be("package");
 
+        string sdkSource = Path.Combine(project.Root, "sdk-output", "Sdks", "sdk.dll");
+        File.WriteAllText(sdkSource, "updated sdk");
+        File.SetLastWriteTimeUtc(sdkSource, DateTime.UnixEpoch);
+        project.Build();
+        File.ReadAllText(sdkOutput).Should().Be("updated sdk");
+        File.WriteAllText(sdkSource, "sdk");
+        project.Build();
+
         WriteArchive(project.ArchivePath, new Dictionary<string, string>
         {
             ["dotnet"] = "host",

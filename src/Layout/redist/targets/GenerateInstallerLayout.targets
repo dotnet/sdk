@@ -63,7 +63,9 @@
       <_BundledComponentsLayoutInput Include="Version=$(Version)" />
       <_BundledComponentsLayoutInput Include="RID=$(ProductMonikerRid)" />
       <_BundledComponentsLayoutInput Include="@(BundledLayoutComponent->'Archive=%(DownloadDestination)|%(DestinationDirectory)|%(DirectoriesToCopy)')" />
-      <_BundledComponentsLayoutInput Include="@(_LayoutBundledSource->'Source=%(Identity)')" />
+      <!-- Package files keep their packaged timestamps, so a replacement can be older than the
+           completion stamp. Recording each timestamp makes any replacement change this manifest. -->
+      <_BundledComponentsLayoutInput Include="@(_LayoutBundledSource->'Source=%(Identity)|%(ModifiedTime)')" />
       <_BundledComponentsLayoutInput Include="@(_LayoutBundledDestination->'Destination=%(Identity)')" />
     </ItemGroup>
 
