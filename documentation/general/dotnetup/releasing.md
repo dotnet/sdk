@@ -270,9 +270,12 @@ record individual outcomes for rollback.
 
 Do not point the existing download links at the new CDN URLs during this initial
 rollout. [Self-update resolution](../../../src/Installer/Microsoft.Dotnet.Installation/Internal/DailyChannelResolver.cs)
-currently extracts the version from the final URL's path, and the
+extracts the version from the final URL's path, and the
 [downloader](../../../src/Installer/Microsoft.Dotnet.Installation/Internal/DotnetDownloader.cs)
-fetches checksums from a version-specific `ci.dot.net/public-checksums` location.
+first requests the checksum beside that binary by appending `.sha512` to its URL.
+Only HTTP 404 falls back to the version-specific `ci.dot.net/public-checksums` location;
+other failures stop the update. Clients released before this change still require the
+legacy checksum location, which the new blob publishing step does not populate.
 The [PowerShell](../../../scripts/get-dotnetup.ps1) and
 [shell](../../../scripts/get-dotnetup.sh) bootstrap scripts also use the existing blob
 layout to pin binary and checksum downloads to the same build. Validate the new blob

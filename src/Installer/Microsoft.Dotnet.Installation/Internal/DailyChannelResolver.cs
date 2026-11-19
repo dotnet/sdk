@@ -10,7 +10,7 @@ namespace Microsoft.Dotnet.Installation.Internal;
 /// <summary>
 /// Resolves daily .NET channels and dotnetup release channels by querying an
 /// aka.ms redirect. Dotnetup resolution preserves the final archive URI and
-/// extracts the concrete version used to locate its independently published checksum.
+/// extracts the concrete version used by the legacy checksum fallback.
 /// </summary>
 internal sealed class DailyChannelResolver : IDisposable
 {
