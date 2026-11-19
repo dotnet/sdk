@@ -174,6 +174,11 @@ files, `host`, `shared`, `packs`, `library-packs`, and files nested under
 source or destination, update the paired inventories and cover stale, missing, and
 unowned files in [`IncrementalLayoutTests`](../../test/sdk-tasks.Tests/IncrementalLayoutTests.cs).
 
+Archive extraction has its own `.archives.inputs` manifest and `.archives.complete`
+stamp, so a package or SDK-only change recopies those files without re-extracting
+runtime archives. Keep every archive input in both manifests; the combined manifest
+decides whether the archive target is reached.
+
 The incremental path is disabled when Crossgen, non-Windows runtime-pack symlink
 replacement, or installer assembly deduplication runs. These transforms still use the
 legacy full-layout cleanup until they can participate in the incremental ownership

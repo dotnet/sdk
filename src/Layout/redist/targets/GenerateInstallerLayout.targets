@@ -6,6 +6,8 @@
     <_BundledComponentsLayoutInputFile>$(_BundledComponentsLayoutStatePrefix).inputs</_BundledComponentsLayoutInputFile>
     <_BundledComponentsLayoutOutputFile>$(_BundledComponentsLayoutStatePrefix).outputs</_BundledComponentsLayoutOutputFile>
     <_BundledComponentsLayoutCompletionFile>$(_BundledComponentsLayoutStatePrefix).complete</_BundledComponentsLayoutCompletionFile>
+    <_BundledArchivesLayoutInputFile>$(_BundledComponentsLayoutStatePrefix).archives.inputs</_BundledArchivesLayoutInputFile>
+    <_BundledArchivesLayoutCompletionFile>$(_BundledComponentsLayoutStatePrefix).archives.complete</_BundledArchivesLayoutCompletionFile>
     <_UseLegacyBundledComponentsLayout Condition="'$(IsCrossgenSupported)' == 'true' or ('$(BundleRuntimePacks)' == 'true' and !$([MSBuild]::IsOSPlatform('WINDOWS'))) or '$(SkipBuildingInstallers)' != 'true'">true</_UseLegacyBundledComponentsLayout>
     <_WorkloadMarkerStatePrefix>$(IntermediateOutputPath)incremental-layout\userlocal-$(ProductMonikerRid)</_WorkloadMarkerStatePrefix>
     <_DnxShimStatePrefix>$(IntermediateOutputPath)incremental-layout\dnx-$(ProductMonikerRid)</_DnxShimStatePrefix>
@@ -67,10 +69,22 @@
            completion stamp. Recording each timestamp makes any replacement change this manifest. -->
       <_BundledComponentsLayoutInput Include="@(_LayoutBundledSource->'Source=%(Identity)|%(ModifiedTime)')" />
       <_BundledComponentsLayoutInput Include="@(_LayoutBundledDestination->'Destination=%(Identity)')" />
+
+      <!-- Archive extraction has its own manifest so SDK and package changes do not re-extract runtimes. -->
+      <_BundledArchivesLayoutInput Include="Root=$([MSBuild]::NormalizeDirectory('$(RedistInstallerLayoutPath)'))" />
+      <_BundledArchivesLayoutInput Include="@(BundledLayoutComponent->'Archive=%(DownloadDestination)|%(DestinationDirectory)|%(DirectoriesToCopy)')" />
+      <_BundledArchiveSource Include="@(BundledLayoutComponent->'%(DownloadDestination)')" />
+      <_BundledArchivesLayoutInput Include="@(_BundledArchiveSource->'Source=%(FullPath)|%(ModifiedTime)')" />
+      <_BundledArchivesLayoutInput Include="@(_BundledArchiveOutputFile->'Destination=%(Identity)')" />
+      <_MissingBundledArchiveOutput Include="@(_BundledArchiveOutputFile)" Condition="!Exists('%(Identity)')" />
     </ItemGroup>
 
     <WriteLinesToFile File="$(_BundledComponentsLayoutInputFile)"
                       Lines="@(_BundledComponentsLayoutInput)"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(_BundledArchivesLayoutInputFile)"
+                      Lines="@(_BundledArchivesLayoutInput)"
                       Overwrite="true"
                       WriteOnlyWhenDifferent="true" />
     <WriteLinesToFile File="$(_BundledComponentsLayoutOutputFile)"
@@ -81,8 +95,17 @@
                        Condition="Exists('$(_BundledComponentsLayoutCompletionFile)')">
       <Output TaskParameter="Lines" PropertyName="_BundledComponentsLayoutCompletionValue" />
     </ReadLinesFromFile>
+    <ReadLinesFromFile File="$(_BundledArchivesLayoutCompletionFile)"
+                       Condition="Exists('$(_BundledArchivesLayoutCompletionFile)')">
+      <Output TaskParameter="Lines" PropertyName="_BundledArchivesLayoutCompletionValue" />
+    </ReadLinesFromFile>
+    <PropertyGroup>
+      <_InvalidBundledArchivesLayout Condition="'@(_MissingBundledArchiveOutput)' != '' or (Exists('$(_BundledArchivesLayoutCompletionFile)') and '$(_BundledArchivesLayoutCompletionValue)' != 'complete')">true</_InvalidBundledArchivesLayout>
+    </PropertyGroup>
+    <Delete Files="$(_BundledArchivesLayoutCompletionFile)"
+            Condition="'$(_InvalidBundledArchivesLayout)' == 'true'" />
     <Delete Files="$(_BundledComponentsLayoutCompletionFile)"
-            Condition="'@(_MissingBundledComponentsOutput)' != '' or '@(_StaleBundledComponentsOutput)' != '' or (Exists('$(_BundledComponentsLayoutCompletionFile)') and '$(_BundledComponentsLayoutCompletionValue)' != 'complete')" />
+            Condition="'$(_InvalidBundledArchivesLayout)' == 'true' or '@(_MissingBundledComponentsOutput)' != '' or '@(_StaleBundledComponentsOutput)' != '' or (Exists('$(_BundledComponentsLayoutCompletionFile)') and '$(_BundledComponentsLayoutCompletionValue)' != 'complete')" />
   </Target>
 
   <Target Name="_LayoutBundledComponentsIncrementally"
@@ -99,11 +122,10 @@
       <Output TaskParameter="StaleOutputs" ItemName="_PreparedStaleBundledComponentsOutput" />
     </PrepareIncrementalLayout>
 
-    <Delete Files="@(_PreparedStaleBundledComponentsOutput);@(_BundledArchiveOutputFile)" />
+    <Delete Files="@(_PreparedStaleBundledComponentsOutput)" />
 
-    <ExtractArchiveToDirectory SourceArchive="%(BundledLayoutComponent.DownloadDestination)"
-                               DestinationDirectory="%(BundledLayoutComponent.DestinationDirectory)"
-                               DirectoriesToCopy="%(BundledLayoutComponent.DirectoriesToCopy)" />
+    <!-- Runs only when an archive, its mapping, or the layout logic changed. -->
+    <CallTarget Targets="_ExtractBundledArchivesIncrementally" />
 
     <Copy SourceFiles="@(BundledLayoutPackageDownloadFiles);@(BundledUncompressedLayoutPackageFile);@(SdkOutputFile)"
           DestinationFiles="@(BundledLayoutPackageDownloadFiles->'%(DestinationPath)');@(BundledUncompressedLayoutPackageFile->'%(DestinationPath)');@(_BundledSdkOutputDestination)"
@@ -113,9 +135,24 @@
                                CompletionStampFile="$(_BundledComponentsLayoutCompletionFile)" />
   </Target>
 
+  <Target Name="_ExtractBundledArchivesIncrementally"
+          Inputs="@(_BundledArchiveSource);$(_BundledArchivesLayoutInputFile);$(_InstallerLayoutTargetsFile);$(SdkTasksAssembly)"
+          Outputs="$(_BundledArchivesLayoutCompletionFile)">
+    <Delete Files="$(_BundledArchivesLayoutCompletionFile)" />
+    <!-- Partial extraction does not overwrite, so replace every archive output. -->
+    <Delete Files="@(_BundledArchiveOutputFile)" />
+
+    <ExtractArchiveToDirectory SourceArchive="%(BundledLayoutComponent.DownloadDestination)"
+                               DestinationDirectory="%(BundledLayoutComponent.DestinationDirectory)"
+                               DirectoriesToCopy="%(BundledLayoutComponent.DirectoriesToCopy)" />
+
+    <CompleteIncrementalLayout ExpectedOutputs="@(_BundledArchiveOutputFile)"
+                               CompletionStampFile="$(_BundledArchivesLayoutCompletionFile)" />
+  </Target>
+
   <Target Name="_LayoutBundledComponentsLegacy"
           Condition="'$(_UseLegacyBundledComponentsLayout)' == 'true'">
-    <Delete Files="$(_BundledComponentsLayoutCompletionFile)" />
+    <Delete Files="$(_BundledComponentsLayoutCompletionFile);$(_BundledArchivesLayoutCompletionFile)" />
     <RemoveDir Directories="$(RedistInstallerLayoutPath)" />
     <MakeDir Directories="$(RedistInstallerLayoutPath)" />
 

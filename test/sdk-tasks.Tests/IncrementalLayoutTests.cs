@@ -172,6 +172,54 @@ public class IncrementalLayoutTests : SdkTest
     }
 
     [TestMethod]
+    public void LayoutBundledComponentsExtractsArchivesOnlyWhenArchiveInputsChange()
+    {
+        BundledComponentsLayoutProject project = CreateBundledComponentsLayoutProject();
+        WriteArchive(project.ArchivePath, new Dictionary<string, string>
+        {
+            ["host/fxr/hostfxr.dll"] = "hostfxr"
+        });
+        CreateFile(project.Root, Path.Combine("packages", "test.package", "1.0.0", "lib", "net10.0"), "package.dll", "package");
+        CreateFile(project.Root, Path.Combine("packages", "test.library", "1.0.0"), "test.library.1.0.0.nupkg", "library");
+        string sdkSource = CreateFile(project.Root, Path.Combine("sdk-output", "Sdks"), "sdk.dll", "sdk");
+        project.Build();
+
+        // A marker proves whether extraction rewrote the file; timestamps come from the archive.
+        string hostOutput = Path.Combine(project.LayoutRoot, "host", "fxr", "hostfxr.dll");
+        File.WriteAllText(hostOutput, "marker");
+        File.SetLastWriteTimeUtc(hostOutput, File.GetLastWriteTimeUtc(project.CompletionFile));
+
+        File.WriteAllText(sdkSource, "updated sdk");
+        SetLastWriteTimeAfter(sdkSource, File.GetLastWriteTimeUtc(project.CompletionFile));
+        using (new FileStream(hostOutput, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            project.Build();
+        }
+
+        File.ReadAllText(Path.Combine(project.LayoutRoot, "sdk", "1.0.0", "Sdks", "sdk.dll")).Should().Be("updated sdk");
+        File.ReadAllText(hostOutput).Should().Be("marker");
+
+        File.WriteAllText(project.ArchiveCompletionFile, "corrupt");
+        project.Build();
+        File.ReadAllText(hostOutput).Should().Be("hostfxr");
+
+        File.WriteAllText(hostOutput, "marker");
+        string otherArchiveOutput = Path.Combine(project.LayoutRoot, "host", "fxr", "other.dll");
+        WriteArchive(project.ArchivePath, new Dictionary<string, string>
+        {
+            ["host/fxr/hostfxr.dll"] = "hostfxr",
+            ["host/fxr/other.dll"] = "other"
+        });
+        SetLastWriteTimeAfter(project.ArchivePath, File.GetLastWriteTimeUtc(project.ArchiveCompletionFile));
+        project.Build();
+        File.ReadAllText(hostOutput).Should().Be("hostfxr");
+
+        File.Delete(otherArchiveOutput);
+        project.Build();
+        File.ReadAllText(otherArchiveOutput).Should().Be("other");
+    }
+
+    [TestMethod]
     public void LayoutBundledComponentsUsesLegacyPathForPostLayoutTransforms()
     {
         BundledComponentsLayoutProject project = CreateBundledComponentsLayoutProject();
@@ -1125,6 +1173,7 @@ public class IncrementalLayoutTests : SdkTest
             InputManifestFile = Path.Combine(root, "obj", "incremental-layout", "bundled-components-win-x64.inputs");
             OutputInventoryFile = Path.Combine(root, "obj", "incremental-layout", "bundled-components-win-x64.outputs");
             CompletionFile = Path.Combine(root, "obj", "incremental-layout", "bundled-components-win-x64.complete");
+            ArchiveCompletionFile = Path.Combine(root, "obj", "incremental-layout", "bundled-components-win-x64.archives.complete");
             _projectFile = Path.Combine(root, "layout-bundled-components.proj");
             string targetsPath = GetLayoutTargetsPath("GenerateInstallerLayout.targets");
             string msbuildTasksAssembly = GetMSBuildTasksAssemblyPath();
@@ -1137,9 +1186,8 @@ public class IncrementalLayoutTests : SdkTest
                       <UsingTask TaskName="Microsoft.DotNet.Build.Tasks.ExtractArchiveToDirectory" AssemblyFile="{{Escape(taskAssembly)}}" />
                       <UsingTask TaskName="Microsoft.DotNet.Build.Tasks.PrepareIncrementalLayout" AssemblyFile="{{Escape(taskAssembly)}}" />
                       <UsingTask TaskName="Microsoft.DotNet.Build.Tasks.CompleteIncrementalLayout" AssemblyFile="{{Escape(taskAssembly)}}" />
+                      <UsingTask TaskName="Microsoft.Build.Tasks.CallTarget" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
                       <UsingTask TaskName="Microsoft.Build.Tasks.Copy" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
-                      <UsingTask TaskName="Microsoft.Build.Tasks.Delete" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
-                      <UsingTask TaskName="Microsoft.Build.Tasks.MakeDir" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
                       <UsingTask TaskName="Microsoft.Build.Tasks.ReadLinesFromFile" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
                       <UsingTask TaskName="Microsoft.Build.Tasks.RemoveDir" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
                       <UsingTask TaskName="Microsoft.Build.Tasks.WriteLinesToFile" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
@@ -1184,6 +1232,7 @@ public class IncrementalLayoutTests : SdkTest
         public string InputManifestFile { get; }
         public string OutputInventoryFile { get; }
         public string CompletionFile { get; }
+        public string ArchiveCompletionFile { get; }
 
         public void Build(
             string version = "1.0.0",
