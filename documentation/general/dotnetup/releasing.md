@@ -56,27 +56,23 @@ date-stamped identities shown above.
 
 ## Releasing
 
-Daily publication uses the build's configured Maestro default channels. Preview and
-GA promotion consume the corresponding pipeline artifacts, without rebuilding or
-restamping the binaries.
+Daily publication uses the build's configured Maestro default channels. The blob
+release pipeline consumes signed preview or daily candidate artifacts without
+rebuilding or restamping the binaries. GA candidates remain placeholders and cannot
+be selected for this rollout.
 
 1. Select the input run from
    [dotnet-dnup-official-ci](https://dev.azure.com/dnceng/internal/_build?definitionId=1544).
 2. Run [dotnetup-release](https://dev.azure.com/dnceng/internal/_build?definitionId=1710).
-   Select that run for the `candidate` pipeline resource and choose `preview` or `ga`
-   for `quality`. The source run is an Azure DevOps build, not a BAR build ID.
-3. Inspect `release-plan.json` attached to the release execution task's logs.
-   The planner validates the eight RID manifests against the selected build and final-byte
-   checksums before generating any publication operations.
+   Select that run for the `dotnetup` pipeline resource and choose `preview` or `daily`
+   for `variant`. The source run is an Azure DevOps build, not a BAR build ID.
+3. Inspect the release metadata attached to the release execution task's logs.
+   The tool validates the eight RID manifests against the selected build and final-byte
+   checksums before publishing any files.
 
-The release pipeline is currently **dry-run only**. It prints the versioned uploads
-to both CDN origin accounts and the conditional aka.ms link updates; it does not call
-their write APIs. Aka.ms ownership parameters remain `UNCONFIGURED` until approved.
-
-Preview links use `https://aka.ms/dotnet/dotnetup/preview/`; GA links use
-`https://aka.ms/dotnet/dotnetup/stable/`. GA plans remain explicitly marked as
-placeholders. Each plan contains 40 blob uploads and 20 link operations, including
-the bootstrap scripts and checksums.
+The pipeline defaults to a dry run. With `dryRun: false`, it publishes 20 files to
+`dotnetorigin` and verifies public CDN downloads. Aka.ms links remain unchanged unless
+`updateAkaMsLinks: true` is also selected.
 
 ## Publish to blob storage (initial rollout)
 
@@ -95,8 +91,7 @@ https://builds.dotnet.microsoft.com/dotnetup/<version>/<filename>
 ```
 
 Blob names inside the container are `<version>/<filename>`.
-The pipeline verifies every CDN download after authenticated origin verification.
-It does not publish change aka.ms links.
+The pipeline verifies every CDN download before an optional aka.ms update.
 
 ### One-time pipeline setup
 
@@ -122,6 +117,16 @@ selected service connection and acquires an Azure Storage bearer token. The toke
 masked, passed only to the publishing executable through `BLOB_ACCESS_TOKEN`, and removed
 from the task environment afterward; it is not retained in release metadata.
 
+To enable aka.ms writes, authorize the pipeline to use the `Arcade-Publishing-Client-Ids`
+variable group and the `DotNet-Engineering-Services_KeyVault` service connection (or the
+selected `akaMsCertificateServiceConnection`). The group supplies `akams-app-id`; the
+service connection reads `Redirection-UST-Client-NetCoreDeployment` from `EngKeyVault`.
+The aka.ms application must be authorized to read and manage the `dotnet/dotnetup/*`
+links in the `ncd` tenant. The updater uses Arcade's current link owners
+(`jamshedd;leecow;rbhanda`), creator (`dn-bot`), and group owner (`ddfwlink`).
+These permissions are separate from the blob-publishing service connection and are only
+needed when `updateAkaMsLinks: true`.
+
 ### Run and inspect the release
 
 In the **Run pipeline** pane, select **Resources**, then select `dotnetup` and choose
@@ -130,8 +135,9 @@ selection, the resource defaults to the latest successful run on that branch wit
 `PME Signed` tag. The release pipeline remains manually triggered; completing an official
 build does not start a CDN release.
 
-The source build must contain `DotnetupReleaseTools` as well as all eight candidate
-artifacts introduced by [#56864](https://github.com/dotnet/sdk/pull/56864).
+The source build must contain `DotnetupReleaseTools` with the current `prepare` and
+`update-aka-ms` commands, as well as all eight candidate artifacts introduced by
+[#56864](https://github.com/dotnet/sdk/pull/56864).
 The `build_release_tools` stage in [`.vsts-dnup-ci.yml`](../../../.vsts-dnup-ci.yml)
 publishes the [dotnet-release project](../../../eng/dotnetup-release/dotnetup-release.csproj)
 and its Windows x64 runtime as an unsigned, self-contained bundle. Native AOT is
@@ -139,18 +145,22 @@ explicitly disabled. The tool is separate from signed product candidates and BAR
 Older builds, including layout example 3126346, do not contain this tooling artifact.
 The project is included in [sdk.slnx](../../../sdk.slnx); its
 [entry point](../../../eng/dotnetup-release/Program.cs) dispatches the `prepare`, `publish`,
-and `verify` phases. The executable remains named `dotnetup-release`.
+`verify`, and `update-aka-ms` phases. The executable remains named `dotnetup-release`.
 
 The `dryRun` parameter defaults to `true`. Both modes validate build eligibility,
 candidate manifests and checksums, stage files, and take read-only snapshots of public
 aka.ms redirects. A dry run skips Azure authentication, blob uploads, and public downloads;
 it makes no external writes. Set `dryRun` to `false` to publish the staged release to
-blob storage and verify anonymous downloads. **Neither mode writes aka.ms links.**
+blob storage and verify anonymous downloads.
+
+The `updateAkaMsLinks` parameter defaults to `false`. To change aliases, set it to `true`
+and also set `dryRun` to `false`. After CDN verification, the updater reads the current
+links through the authenticated management API before submitting any changes.
 
 The `variant` parameter selects `preview` (the default) or `daily`. Each selection consumes
 that variant's already-built, signed candidates; it does not rebrand daily binaries.
-GA candidates are placeholders and cannot be selected. Selecting a variant does not change
-aka.ms links.
+GA candidates are placeholders and cannot be selected. Aka.ms updates apply only to the
+selected variant.
 
 The `rollback` parameter defaults to `false`. After recording the aka.ms snapshot, and
 before any blob publishing, the [link planner](../../../eng/dotnetup-release/AkaLinkPlanning.cs)
@@ -193,7 +203,9 @@ all SHA-512 sidecars share the same version directory. Only the 20 expected rele
 are staged, not candidate manifests, other variants, or artifact signing metadata.
 Rolling back by releasing an older successful build with `rollback: true` requires its
 pipeline artifacts to still be retained; configure retention for official signed runs that
-may be needed. Blobs that already exist with matching bytes are reused, not overwritten.
+may be needed. The release tool is downloaded from that same selected build, so it must
+also contain the current release commands; retaining an older build alone is insufficient.
+Blobs that already exist with matching bytes are reused, not overwritten.
 
 One formal 1ES release job prepares the files and, unless dry-running, publishes them
 with the downloaded executable using the Azure Blob REST API. The upload implementation
@@ -240,36 +252,42 @@ pipeline-artifact outputs. Inspect:
   and hashes. These are `builds.dotnet.microsoft.com` URLs, not authenticated origin URLs. It is written only
   after every anonymous download passes verification.
 - `aka-ms-plan.json`: source build/commit/variant/version, each shortlink, file path/hash,
-  observed previous redirect when available, proposed verified CDN target, and disabled
-  operation status.
+  observed public redirect when available, proposed verified CDN target, and planned status.
+- `aka-ms-update.json`: authenticated pre-update targets and each create/update result.
+  Retain this journal to recover from a partial aka.ms update.
 
-A failed release can leave some versioned blobs published. Inspect the retained publication
-journal and task errors before retrying. An `uploading` entry can represent an upload whose
-result was not verified. Retrying the same signed build reuses byte-identical blobs and
-uploads missing files; different bytes at the same versioned path are rejected, not replaced.
-No automatic rollback deletes published blobs. Neither failure nor success changes aliases.
+A failed release can leave some versioned blobs published or some aka.ms links updated.
+Inspect the retained publication and alias journals before retrying. An `uploading` entry
+can represent an upload whose result was not verified. Retrying the same signed build
+reuses byte-identical blobs and uploads missing files; different bytes at the same versioned
+path are rejected, not replaced. No automatic rollback deletes published blobs or restores
+aliases. A failed or interrupted link request may have taken effect despite its recorded
+status; consult the authenticated current target before recovery.
 
-### Before switching aka.ms links
+### Updating or rolling back aka.ms links
 
 The [link planner](../../../eng/dotnetup-release/AkaLinkPlanning.cs) records all 20 proposed
 links under `https://aka.ms/dotnet/dotnetup/<variant>/`, including checksum sidecars.
 Before public download verification, every proposed target is explicitly unresolved. Only
 after all anonymous CDN downloads pass verification are their actual URLs bound into the
-plan. There is no alias-write switch.
+plan. `updateAkaMsLinks` is an explicit opt-in and defaults to false.
 
 The planner makes public HEAD requests without following redirects. A usable redirect
 is a timestamped observation, not an authoritative aka.ms management record or a
 guaranteed rollback target. HTTP failures, timeouts, missing links, and Bing fallback
 redirects are recorded explicitly as unavailable with an error; they block publishing
 unless `rollback` is `true`, because the current release version cannot be established.
-A future implementation must obtain approved ownership and
-authentication, re-read management-service state, update only existing links on 200,
-create only on 404, and fail on other statuses. All uploads and verification must finish
-before any alias changes. Link updates are not atomic, so retain previous targets and
-record individual outcomes for rollback.
 
-Do not point the existing download links at the new CDN URLs during this initial
-rollout. [Self-update resolution](../../../src/Installer/Microsoft.Dotnet.Installation/Internal/DailyChannelResolver.cs)
+Before any writes, the updater independently reads every link from the authenticated
+management API. A newer target blocks the update unless `rollback` is `true`; an existing
+target that cannot be parsed blocks it even with `rollback` enabled. The updater treats
+only 404 as a missing link to create and only 200 as an existing link to update. Link
+updates are not atomic; the update journal retains the authenticated previous targets
+and individual results for manual recovery.
+
+Keep `updateAkaMsLinks` disabled until the new CDN URL layout is compatible with existing
+consumers and the management API response format and permissions have been verified.
+[Self-update resolution](../../../src/Installer/Microsoft.Dotnet.Installation/Internal/DailyChannelResolver.cs)
 extracts the version from the final URL's path, and the
 [downloader](../../../src/Installer/Microsoft.Dotnet.Installation/Internal/DotnetDownloader.cs)
 first requests the checksum beside that binary by appending `.sha512` to its URL.
@@ -277,16 +295,17 @@ Only HTTP 404 falls back to the version-specific `ci.dot.net/public-checksums` l
 other failures stop the update. Clients released before this change still require the
 legacy checksum location, which the new blob publishing step does not populate.
 The [PowerShell](../../../scripts/get-dotnetup.ps1) and
-[shell](../../../scripts/get-dotnetup.sh) bootstrap scripts also use the existing blob
-layout to pin binary and checksum downloads to the same build. Validate the new blob
-URL layout and establish a compatible transition for already-installed clients before
-enabling alias updates.
+[shell](../../../scripts/get-dotnetup.sh) bootstrap scripts pin binary and checksum
+downloads only when the redirect uses the existing `/public/` layout. With the new layout
+they fall back to separate shortlinks, which can resolve to different builds during an
+update. Establish a compatible transition for already-installed clients before enabling
+alias updates.
 
 `ReleaseToolTests` in [dotnetup.Tests](../../../test/dotnetup.Tests/ReleaseToolTests.cs)
 uses synthetic candidates and mocked HTTP responses for build eligibility, variant
 selection, provenance, asset completeness, staging hashes, blob headers and create-only
 uploads, idempotent retries, conflict rejection, anonymous download verification, rollback
-guarding, and disabled aka.ms plans. It does not publish or contact external services.
+guards, and aka.ms update outcomes. It does not publish or contact external services.
 Use the [focused test entry point](../../../scripts/RunTests.cs):
 
 ```pwsh

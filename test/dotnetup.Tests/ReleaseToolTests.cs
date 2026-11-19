@@ -283,6 +283,200 @@ public sealed class ReleaseToolTests
     }
 
     [TestMethod]
+    [DataRow(false, "older", "completed")]
+    [DataRow(false, "newer", "preflight-failed")]
+    [DataRow(false, "additional-segment", "preflight-failed")]
+    [DataRow(true, "newer", "completed")]
+    [DataRow(false, "unknown", "preflight-failed")]
+    [DataRow(true, "unknown", "preflight-failed")]
+    [DataRow(false, "missing", "completed")]
+    [DataRow(false, "same", "completed")]
+    public async Task UpdatesAkaLinksOnlyAfterAuthenticatedVersionPreflight(bool rollbackAllowed, string current, string expectedStatus)
+    {
+        await WriteCandidatesAsync().ConfigureAwait(false);
+        ReleaseRecord release = await CreateReleaseAsync().ConfigureAwait(false);
+        AkaChangePlan plan = VerifiedAkaPlan(release);
+        CdnRelease cdn = VerifiedCdnRelease(release);
+        string currentVersion = current switch
+        {
+            "older" => "0.3.0-preview.1.26554.1",
+            "newer" => "0.3.0-preview.1.26555.1",
+            "additional-segment" => "0.3.0-preview.1.26554.2.0",
+            "same" => release.Version,
+            _ => "unknown"
+        };
+        int writes = 0;
+        int reads = 0;
+        using HttpClient client = new(new AsyncFixtureHandler(async request =>
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                reads++;
+                if (current == "missing")
+                {
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                }
+
+                string name = Path.GetFileName(request.RequestUri!.AbsolutePath);
+                string target = current switch
+                {
+                    "unknown" => $"https://ci.dot.net/public/{name}",
+                    "same" => $"https://builds.dotnet.microsoft.com/dotnetup/{currentVersion}/{name}",
+                    _ => $"https://ci.dot.net/public/dotnetup/{currentVersion}/{name}"
+                };
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(JsonSerializer.Serialize(new { targetUrl = target }))
+                };
+            }
+
+            writes++;
+            Assert.AreEqual(20, reads, "Every current target must be read before the first alias write.");
+            bool creating = current == "missing";
+            Assert.AreEqual(creating ? HttpMethod.Post : HttpMethod.Put, request.Method);
+            Assert.EndsWith("/bulk", request.RequestUri!.AbsolutePath);
+            using JsonDocument body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(TestContext.CancellationToken).ConfigureAwait(false));
+            JsonElement link = body.RootElement[0];
+            string shortUrl = link.GetProperty("shortUrl").GetString()!;
+            AkaChange change = plan.Changes.Single(change => change.ShortUrl == $"https://aka.ms/{shortUrl}");
+            Assert.AreEqual(change.ProposedTarget, link.GetProperty("targetUrl").GetString());
+            return new HttpResponseMessage(creating ? HttpStatusCode.OK : HttpStatusCode.NoContent);
+        }));
+        List<AkaMsUpdateJournal> journal = [];
+
+        Task<AkaMsUpdateJournal> update = AkaMsLinkUpdater.UpdateAsync(plan, cdn, client, rollbackAllowed, entry =>
+        {
+            journal.Add(entry);
+            return Task.CompletedTask;
+        });
+        if (expectedStatus == "preflight-failed")
+        {
+            if (current is "newer" or "additional-segment")
+            {
+                await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => update).ConfigureAwait(false);
+            }
+            else
+            {
+                await Assert.ThrowsExactlyAsync<InvalidDataException>(() => update).ConfigureAwait(false);
+            }
+        }
+        else
+        {
+            AkaMsUpdateJournal result = await update.ConfigureAwait(false);
+            Assert.AreEqual(expectedStatus, result.Status);
+            Assert.HasCount(20, result.Files);
+            if (current == "same")
+            {
+                Assert.IsTrue(result.Files.All(file => file.OperationStatus == "already-current"));
+            }
+        }
+
+        Assert.AreEqual(expectedStatus == "completed" && current != "same" ? 20 : 0, writes);
+        Assert.AreEqual(expectedStatus, journal[^1].Status);
+    }
+
+    [TestMethod]
+    [DataRow("fragment")]
+    [DataRow("port")]
+    [DataRow("userinfo")]
+    public async Task RejectsInvalidVerifiedAkaTargetsBeforeWriting(string mutation)
+    {
+        await WriteCandidatesAsync().ConfigureAwait(false);
+        ReleaseRecord release = await CreateReleaseAsync().ConfigureAwait(false);
+        AkaChangePlan plan = VerifiedAkaPlan(release);
+        CdnRelease cdn = VerifiedCdnRelease(release);
+        string target = mutation switch
+        {
+            "fragment" => cdn.Files[^1].DownloadUrl + "#fragment",
+            "port" => cdn.Files[^1].DownloadUrl.Replace("builds.dotnet.microsoft.com", "builds.dotnet.microsoft.com:8443", StringComparison.Ordinal),
+            "userinfo" => cdn.Files[^1].DownloadUrl.Replace("https://", "https://user@", StringComparison.Ordinal),
+            _ => throw new ArgumentOutOfRangeException(nameof(mutation))
+        };
+        AkaChange[] changes = [.. plan.Changes];
+        changes[^1] = changes[^1] with { ProposedTarget = target };
+        CdnAsset[] files = [.. cdn.Files];
+        files[^1] = files[^1] with { DownloadUrl = target };
+        int writes = 0;
+        using HttpClient client = new(new FixtureHandler(request =>
+        {
+            if (request.Method != HttpMethod.Get)
+            {
+                writes++;
+                throw new AssertFailedException("Invalid targets must fail before any writes.");
+            }
+
+            string name = Path.GetFileName(request.RequestUri!.AbsolutePath);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new
+                {
+                    targetUrl = $"https://ci.dot.net/public/dotnetup/0.3.0-preview.1.26554.1/{name}"
+                }))
+            };
+        }));
+
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
+            AkaMsLinkUpdater.UpdateAsync(plan with { Changes = changes }, cdn with { Files = files }, client, false, _ => Task.CompletedTask)).ConfigureAwait(false);
+        Assert.AreEqual(0, writes);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task RecordsPartialAkaLinkUpdatesOnFailure(bool timeout)
+    {
+        await WriteCandidatesAsync().ConfigureAwait(false);
+        ReleaseRecord release = await CreateReleaseAsync().ConfigureAwait(false);
+        AkaChangePlan plan = VerifiedAkaPlan(release);
+        CdnRelease cdn = VerifiedCdnRelease(release);
+        int writes = 0;
+        using HttpClient client = new(new FixtureHandler(request =>
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                string name = Path.GetFileName(request.RequestUri!.AbsolutePath);
+                string target = $"https://ci.dot.net/public/dotnetup/0.3.0-preview.1.26554.1/{name}";
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(JsonSerializer.Serialize(new { targetUrl = target }))
+                };
+            }
+
+            if (++writes == 1)
+            {
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            }
+
+            return timeout
+                ? throw new OperationCanceledException("fixture timeout")
+                : new HttpResponseMessage(HttpStatusCode.InternalServerError);
+        }));
+        List<AkaMsUpdateJournal> journal = [];
+        Task<AkaMsUpdateJournal> update = AkaMsLinkUpdater.UpdateAsync(plan, cdn, client, false, entry =>
+        {
+            journal.Add(entry);
+            return Task.CompletedTask;
+        });
+
+        if (timeout)
+        {
+            await Assert.ThrowsAsync<OperationCanceledException>(() => update).ConfigureAwait(false);
+        }
+        else
+        {
+            await Assert.ThrowsExactlyAsync<HttpRequestException>(() => update).ConfigureAwait(false);
+        }
+
+        Assert.AreEqual("update-failed", journal[^1].Status);
+        Assert.HasCount(20, journal[^1].Files);
+        Assert.AreEqual("updated", journal[^1].Files[0].OperationStatus);
+        Assert.AreEqual("failed", journal[^1].Files[1].OperationStatus);
+        Assert.AreEqual("pending-update", journal[^1].Files[2].OperationStatus);
+        Assert.Contains(entry => entry.Files.Length > 1 && entry.Files[1].OperationStatus == "updating", journal);
+        Assert.IsTrue(journal[^1].Files.All(file => file.PreviousTarget is not null));
+    }
+
+    [TestMethod]
     [DataRow("preview", "0.3.0-preview.1.26554.2")]
     [DataRow("daily", "0.3.0-daily.26554.2")]
     public async Task TracksPreviousAndVerifiedProposedAkaTargetsWithoutWrites(string variant, string version)
@@ -331,6 +525,8 @@ public sealed class ReleaseToolTests
     [DataRow("0.3.0-preview.1.26554.2", false, false)]
     [DataRow("0.3.0-preview.1.26554.3", false, true)]
     [DataRow("0.3.0-preview.1.26554.3", true, false)]
+    [DataRow("0.3.0-preview.1.26554.2.0", false, true)]
+    [DataRow("0.3.0-preview.1.26554", false, false)]
     [DataRow("0.2.9-preview.1.26554.2", false, false)]
     [DataRow("0.3.1-preview.1.26554.1", false, true)]
     [DataRow("unknown", false, true)]
@@ -674,6 +870,17 @@ public sealed class ReleaseToolTests
         new(release.AzureDevOpsBuildId, release.BuildNumber, release.Commit, release.Variant, release.Version,
             DateTimeOffset.UtcNow, "storage-verified",
             release.Files.Select(file => new BlobPublishedAsset(file.Name, file.Sha512, BlobPublishing.GetUrl(file), "verified-upload")).ToArray());
+
+    private static AkaChangePlan VerifiedAkaPlan(ReleaseRecord release) =>
+        new(1, false, release.AzureDevOpsBuildId, release.Commit, release.Variant, release.Version,
+            DateTimeOffset.UtcNow, "cdn-verified-writes-disabled", [],
+            release.Files.Select(file => new AkaChange(file.Name, $"https://aka.ms/dotnet/dotnetup/{release.Variant}/{file.Name}",
+                file.RelativePath, file.Sha512, null, "unavailable", null,
+                $"https://builds.dotnet.microsoft.com/{file.RelativePath}", "planned-disabled")).ToArray());
+
+    private static CdnRelease VerifiedCdnRelease(ReleaseRecord release) =>
+        new(release.AzureDevOpsBuildId, release.BuildNumber, release.Commit, release.Variant, release.Version,
+            release.Files.Select(file => new CdnAsset(file.Name, file.Sha512, $"https://builds.dotnet.microsoft.com/{file.RelativePath}")).ToArray());
 
     private HttpClient DownloadClient(ReleaseRecord release, bool corrupt = false) => new(new FixtureHandler(request =>
     {

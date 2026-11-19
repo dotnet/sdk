@@ -15,16 +15,16 @@ internal static partial class AkaLinkPlanning
         IEnumerable<Task<AkaChange>> getAkaChanges = release.Files.Select(file => GetAkaChange(release, client, file));
         AkaChange[] changes = await Task.WhenAll(getAkaChanges).ConfigureAwait(false);
 
-        // Proposed targets remain unresolved until all public downloads verify; blockers keep future writes gated.
+        // Proposed targets remain unresolved until public CDN verification; alias writes remain separately opt-in.
         return new AkaChangePlan(1, false, release.AzureDevOpsBuildId, release.Commit, release.Variant, release.Version,
             DateTimeOffset.UtcNow, "awaiting-cdn-verification",
             [
-                "Aka.ms writes are not implemented or enabled.",
-                "Approve aka.ms ownership, authentication, and a separate reviewed enablement change.",
+                "Aka.ms writes require updateAkaMsLinks=true, dryRun=false, and authorized credentials.",
+                "Confirm aka.ms ownership and app permissions for the dotnet/dotnetup links in the ncd tenant.",
                 "Establish bootstrap and self-update checksum compatibility before changing aliases.",
                 "Use only verified CDN URLs; publish and verify every file before changing any link.",
-                "Public redirect observations are snapshots, not authoritative management records. Re-read authenticated link state before any future write; use PUT only on 200 and POST only on 404.",
-                "Link updates are not atomic. Preserve previous targets and record each future operation's outcome for rollback."
+                "Public redirect observations are snapshots, not authoritative management records. Re-read authenticated link state before writes; update only on 200 and create only on 404.",
+                "Link updates are not atomic. The update journal preserves previous targets and each operation result for recovery."
             ], changes);
     }
 
@@ -56,7 +56,7 @@ internal static partial class AkaLinkPlanning
         }
         catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException)
         {
-            // An unavailable snapshot is explicit audit data, not a reason to block independent blob publishing.
+            // Record the failed observation; the rollback guard decides whether it blocks publishing.
             error = exception.Message;
         }
 
@@ -90,6 +90,32 @@ internal static partial class AkaLinkPlanning
         })];
 
         return plan with { Status = "cdn-verified-writes-disabled", Changes = changes };
+    }
+
+    internal static void ValidateVerifiedTargets(AkaChangePlan plan, CdnRelease release)
+    {
+        if (plan.WritesEnabled ||
+            plan.Status != "cdn-verified-writes-disabled" ||
+            plan.AzureDevOpsBuildId != release.AzureDevOpsBuildId ||
+            plan.Commit != release.Commit ||
+            plan.Variant != release.Variant ||
+            plan.Version != release.Version ||
+            plan.Changes.Length != release.Files.Length)
+        {
+            throw new InvalidDataException("The aka.ms plan must match the verified CDN release and have writes disabled.");
+        }
+
+        Dictionary<string, CdnAsset> files = release.Files.ToDictionary(file => file.Name, StringComparer.Ordinal);
+        foreach (AkaChange change in plan.Changes)
+        {
+            if (!files.Remove(change.Name, out CdnAsset? file) ||
+                file.Sha512 != change.Sha512 ||
+                file.DownloadUrl != change.ProposedTarget ||
+                change.ShortUrl != $"https://aka.ms/dotnet/dotnetup/{plan.Variant}/{change.Name}")
+            {
+                throw new InvalidDataException($"The aka.ms plan does not match the verified CDN asset: {change.Name}");
+            }
+        }
     }
 
     // Public redirects carry the versioned CDN path, so an accidental downgrade can be detected without downloading binaries.
@@ -143,6 +169,15 @@ internal static partial class AkaLinkPlanning
             : null;
     }
 
+    internal static bool IsComparableVersion(string version, string variant) => ParseVersion(version, variant) is not null;
+
+    internal static int? CompareTargetVersion(string target, string proposedVersion, string variant, string fileName)
+    {
+        VersionParts? current = ParseTargetVersion(target, variant, fileName);
+        VersionParts? proposed = ParseVersion(proposedVersion, variant);
+        return current is null || proposed is null ? null : current.CompareTo(proposed);
+    }
+
     private static VersionParts? ParseVersion(string value, string variant)
     {
         Match match = VersionPattern().Match(value);
@@ -178,16 +213,16 @@ internal static partial class AkaLinkPlanning
 
         private static int CompareParts(int[] left, int[] right)
         {
-            for (int index = 0; index < Math.Max(left.Length, right.Length); index++)
+            for (int index = 0; index < Math.Min(left.Length, right.Length); index++)
             {
-                int comparison = (index < left.Length ? left[index] : 0).CompareTo(index < right.Length ? right[index] : 0);
+                int comparison = left[index].CompareTo(right[index]);
                 if (comparison != 0)
                 {
                     return comparison;
                 }
             }
 
-            return 0;
+            return left.Length.CompareTo(right.Length);
         }
     }
 }

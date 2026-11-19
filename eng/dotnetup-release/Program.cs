@@ -3,8 +3,10 @@
 
 using System.Globalization;
 using System.Net.Http.Headers;
+using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using Microsoft.DotNet.Dotnetup.Release;
+using Microsoft.Identity.Client;
 
 try
 {
@@ -41,7 +43,7 @@ try
         Console.WriteLine("Eligibility: successful, non-test, PME-signed build of pipeline 1544 on release/dnup.");
 
         long bytes = release.Files.Sum(file => new FileInfo(Path.Combine(staging, file.RelativePath)).Length);
-        Console.WriteLine($"Staged {release.Files.Length} verified files, {bytes} bytes under {staging}. Aka.ms writes are disabled.");
+        Console.WriteLine($"Staged {release.Files.Length} verified files, {bytes} bytes under {staging}. Aka.ms updates occur only in the separately opted-in update phase.");
     }
     else if (args is ["publish", var stagingDirectory, var publishMetadata])
     {
@@ -79,18 +81,61 @@ try
 
         Console.WriteLine("All CDN downloads verified. Aka.ms proposed targets recorded; no links were changed.");
     }
+    else if (args is ["update-aka-ms", var akaMetadataDirectory, var rollbackText] &&
+        bool.TryParse(rollbackText, out bool updateRollbackAllowed))
+    {
+        string clientId = Environment.GetEnvironmentVariable("AKAMS_APP_ID")
+            ?? throw new InvalidOperationException("AKAMS_APP_ID must contain the aka.ms application ID.");
+        string certificatePath = Environment.GetEnvironmentVariable("AKAMS_CERTIFICATE_PATH")
+            ?? throw new InvalidOperationException("AKAMS_CERTIFICATE_PATH must contain the base64 PFX path.");
+        if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(certificatePath))
+        {
+            throw new InvalidOperationException("The aka.ms application ID and certificate path must not be empty.");
+        }
+
+        try
+        {
+            byte[] certificateBytes = Convert.FromBase64String(await File.ReadAllTextAsync(certificatePath));
+            using X509Certificate2 certificate = X509CertificateLoader.LoadPkcs12(
+                certificateBytes, password: null, keyStorageFlags: X509KeyStorageFlags.EphemeralKeySet);
+            IConfidentialClientApplication application = ConfidentialClientApplicationBuilder
+                .Create(clientId)
+                .WithCertificate(certificate, sendX5C: true)
+                .WithAuthority("https://login.microsoftonline.com/72f988bf-86f1-41af-91ab-2d7cd011db47")
+                .Build();
+            AuthenticationResult token = await application.AcquireTokenForClient(
+                ["https://msazurecloud.onmicrosoft.com/RedirectionMgmtApi-Prod/.default"]).ExecuteAsync();
+
+            AkaChangePlan plan = await ReleaseFiles.ReadJsonAsync<AkaChangePlan>(Path.Combine(akaMetadataDirectory, "aka-ms-plan.json"));
+            CdnRelease cdn = await ReleaseFiles.ReadJsonAsync<CdnRelease>(Path.Combine(akaMetadataDirectory, "cdn-release.json"));
+            using HttpClient client = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(60) };
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
+            AkaMsUpdateJournal journal = await AkaMsLinkUpdater.UpdateAsync(plan, cdn, client, updateRollbackAllowed,
+                update => ReleaseFiles.WriteJsonAsync(Path.Combine(akaMetadataDirectory, "aka-ms-update.json"), update));
+            Console.WriteLine($"Updated aka.ms links for {journal.Variant} {journal.Version}; rollback allowed: {journal.RollbackAllowed}.");
+        }
+        finally
+        {
+            if (File.Exists(certificatePath))
+            {
+                File.Delete(certificatePath);
+            }
+        }
+    }
     else
     {
         Console.Error.WriteLine("Usage: dotnetup-release prepare <candidates> <preview|daily> <build-id> <commit> <source-build.json> <staging> <metadata> <rollback:true|false>");
         Console.Error.WriteLine("       dotnetup-release publish <staging> <metadata> (requires BLOB_ACCESS_TOKEN)");
         Console.Error.WriteLine("       dotnetup-release verify <metadata> <blob-publication.json> <downloads>");
+        Console.Error.WriteLine("       dotnetup-release update-aka-ms <metadata> <rollback:true|false> (requires AKAMS_APP_ID and AKAMS_CERTIFICATE_PATH)");
         return 1;
     }
 
     return 0;
 }
 catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or KeyNotFoundException or
-    JsonException or InvalidOperationException or HttpRequestException or OperationCanceledException or System.Security.Cryptography.CryptographicException)
+    JsonException or InvalidOperationException or HttpRequestException or OperationCanceledException or
+    System.Security.Cryptography.CryptographicException or FormatException or MsalException)
 {
     Console.Error.WriteLine($"Release failed: {exception.Message}");
     return 1;

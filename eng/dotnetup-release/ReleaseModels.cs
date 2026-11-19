@@ -35,3 +35,8 @@ internal sealed record AkaChange(
 internal sealed record AkaChangePlan(
     int SchemaVersion, bool WritesEnabled, int AzureDevOpsBuildId, string Commit, string Variant, string Version,
     DateTimeOffset ObservedAt, string Status, string[] Blockers, AkaChange[] Changes);
+internal sealed record AkaMsUpdateFile(
+    string ShortUrl, string? PreviousTarget, string ProposedTarget, string OperationStatus, string? Error);
+internal sealed record AkaMsUpdateJournal(
+    int AzureDevOpsBuildId, string Commit, string Variant, string Version, bool RollbackAllowed,
+    DateTimeOffset UpdatedAt, string Status, string? Error, AkaMsUpdateFile[] Files);
