@@ -179,6 +179,10 @@ stamp, so a package or SDK-only change recopies those files without re-extractin
 runtime archives. Keep every archive input in both manifests; the combined manifest
 decides whether the archive target is reached.
 
+The [bundled SDK copy](redist/targets/GenerateInstallerLayout.targets) reads the redist
+project's staging tree. Keep test project outputs out of that tree so test builds
+cannot add files to the SDK or invalidate a warm layout.
+
 The incremental path is disabled when Crossgen, non-Windows runtime-pack symlink
 replacement, or installer assembly deduplication runs. These transforms still use the
 legacy full-layout cleanup until they can participate in the incremental ownership
