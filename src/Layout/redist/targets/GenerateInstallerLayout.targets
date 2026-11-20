@@ -16,6 +16,14 @@
 
   <Target Name="_PrepareIncrementalLayoutBundledComponents"
           Condition="'$(_UseLegacyBundledComponentsLayout)' != 'true'">
+    <PropertyGroup>
+      <!-- Missing state does not imply a clean layout: an interrupted build can leave files behind. -->
+      <_BundledComponentsLayoutHasExistingEntries>true</_BundledComponentsLayoutHasExistingEntries>
+      <_BundledComponentsLayoutHasExistingEntries Condition="!Exists('$(RedistInstallerLayoutPath)') or
+                                                              ($([System.IO.Directory]::Exists('$(RedistInstallerLayoutPath)')) and
+                                                               $([System.IO.Directory]::GetFiles('$(RedistInstallerLayoutPath)').Length) == 0 and
+                                                               $([System.IO.Directory]::GetDirectories('$(RedistInstallerLayoutPath)').Length) == 0)">false</_BundledComponentsLayoutHasExistingEntries>
+    </PropertyGroup>
     <ItemGroup>
       <BundledLayoutComponent>
         <DownloadDestination>$(DownloadsFolder)%(DownloadFileName)</DownloadDestination>
@@ -41,7 +49,9 @@
 
       <SdkOutputFile Include="$(OutputPath)**\*" />
       <_BundledSdkOutputDestination Include="@(SdkOutputFile->'$(RedistInstallerLayoutPath)sdk\$(Version)\%(RecursiveDir)%(Filename)%(Extension)')" />
+    </ItemGroup>
 
+    <ItemGroup Condition="'$(_BundledComponentsLayoutHasExistingEntries)' == 'true'">
       <_ExistingBundledComponentsOutput Include="$(RedistInstallerLayoutPath)dotnet" Condition="Exists('$(RedistInstallerLayoutPath)dotnet')" />
       <_ExistingBundledComponentsOutput Include="$(RedistInstallerLayoutPath)dotnet.exe" Condition="Exists('$(RedistInstallerLayoutPath)dotnet.exe')" />
       <_ExistingBundledComponentsOutput Include="$(RedistInstallerLayoutPath)LICENSE.txt" Condition="Exists('$(RedistInstallerLayoutPath)LICENSE.txt')" />
@@ -79,7 +89,7 @@
     <PrepareIncrementalLayout SourceFiles="@(_BundledArchiveOutputFile->'%(SourceArchive)');@(_BundledCopySource)"
                               DestinationFiles="@(_LayoutBundledDestination)"
                               ExistingOutputs="@(_ExistingBundledComponentsOutput)"
-                              CheckForMissingOutputs="true">
+                              CheckForMissingOutputs="$(_BundledComponentsLayoutHasExistingEntries)">
       <Output TaskParameter="ExpectedOutputs" ItemName="_PreparedBundledComponentsOutput" />
       <Output TaskParameter="StaleOutputs" ItemName="_StaleBundledComponentsOutput" />
       <Output TaskParameter="MissingOutputs" ItemName="_MissingBundledComponentsOutput" />
@@ -106,7 +116,7 @@
       <Output TaskParameter="Lines" PropertyName="_BundledArchivesLayoutCompletionValue" />
     </ReadLinesFromFile>
     <PropertyGroup>
-      <_InvalidBundledArchivesLayout Condition="'@(_MissingBundledComponentsOutput->HasMetadata('SourceArchive'))' != '' or '$(_BundledArchivesLayoutCompletionValue)' != 'complete'">true</_InvalidBundledArchivesLayout>
+      <_InvalidBundledArchivesLayout Condition="'$(_BundledComponentsLayoutHasExistingEntries)' == 'false' or '@(_MissingBundledComponentsOutput->HasMetadata('SourceArchive'))' != '' or '$(_BundledArchivesLayoutCompletionValue)' != 'complete'">true</_InvalidBundledArchivesLayout>
     </PropertyGroup>
     <Delete Files="$(_BundledArchivesLayoutCompletionFile)"
             Condition="'$(_InvalidBundledArchivesLayout)' == 'true'" />
@@ -128,7 +138,7 @@
 
     <Copy SourceFiles="@(BundledLayoutPackageDownloadFiles);@(BundledUncompressedLayoutPackageFile);@(SdkOutputFile)"
           DestinationFiles="@(BundledLayoutPackageDownloadFiles->'%(DestinationPath)');@(BundledUncompressedLayoutPackageFile->'%(DestinationPath)');@(_BundledSdkOutputDestination)"
-          SkipUnchangedFiles="true" />
+          SkipUnchangedFiles="$(_BundledComponentsLayoutHasExistingEntries)" />
 
     <CompleteIncrementalLayout ExpectedOutputs="@(_PreparedBundledComponentsOutput)"
                                CompletionStampFile="$(_BundledComponentsLayoutCompletionFile)" />
@@ -139,7 +149,7 @@
           Outputs="$(_BundledArchivesLayoutCompletionFile)">
     <Delete Files="$(_BundledArchivesLayoutCompletionFile)" />
     <!-- Partial extraction does not overwrite, so replace every archive output. -->
-    <Delete Files="@(_BundledArchiveOutputFile)" />
+    <Delete Files="@(_BundledArchiveOutputFile)" Condition="'$(_BundledComponentsLayoutHasExistingEntries)' == 'true'" />
 
     <ExtractArchiveToDirectory SourceArchive="%(BundledLayoutComponent.DownloadDestination)"
                                DestinationDirectory="%(BundledLayoutComponent.DestinationDirectory)"

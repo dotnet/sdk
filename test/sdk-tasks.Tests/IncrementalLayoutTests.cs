@@ -220,6 +220,33 @@ public class IncrementalLayoutTests : SdkTest
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void LayoutBundledComponentsRecreatesEmptyLayoutDespiteExistingStamps(bool createEmptyDirectory)
+    {
+        BundledComponentsLayoutProject project = CreateBundledComponentsLayoutProject();
+        WriteArchive(project.ArchivePath, new Dictionary<string, string> { ["dotnet"] = "host" });
+        CreateFile(project.Root, Path.Combine("packages", "test.library", "1.0.0"), "test.library.1.0.0.nupkg", "library");
+        CreateFile(project.Root, "sdk-output", "sdk.dll", "sdk");
+        project.Build();
+
+        Directory.Delete(project.LayoutRoot, recursive: true);
+        if (createEmptyDirectory)
+        {
+            Directory.CreateDirectory(project.LayoutRoot);
+        }
+
+        File.Exists(project.CompletionFile).Should().BeTrue();
+        File.Exists(project.ArchiveCompletionFile).Should().BeTrue();
+        project.Build();
+        File.ReadAllText(Path.Combine(project.LayoutRoot, "dotnet")).Should().Be("host");
+        File.ReadAllText(Path.Combine(project.LayoutRoot, "library-packs", "Test.Library.1.0.0.nupkg")).Should().Be("library");
+        File.ReadAllText(Path.Combine(project.LayoutRoot, "sdk", "1.0.0", "sdk.dll")).Should().Be("sdk");
+        File.ReadAllText(project.ArchiveCompletionFile).Should().Be($"complete{Environment.NewLine}");
+        File.ReadAllText(project.CompletionFile).Should().Be($"complete{Environment.NewLine}");
+    }
+
+    [TestMethod]
     public void LayoutBundledComponentsUsesLegacyPathForPostLayoutTransforms()
     {
         BundledComponentsLayoutProject project = CreateBundledComponentsLayoutProject();

@@ -179,6 +179,12 @@ stamp, so a package or SDK-only change recopies those files without re-extractin
 runtime archives. Keep every archive input in both manifests; the combined manifest
 decides whether the archive target is reached.
 
+Preparation validates the mapping once and uses the same missing-output check for
+the combined layout and archive extraction. A missing or empty layout directory
+can skip the existing-output scan and deletion before extraction, but it must
+invalidate both stamps and verify the new outputs. Missing state alone does not
+make a partially populated layout safe for this shortcut.
+
 The [bundled SDK copy](redist/targets/GenerateInstallerLayout.targets) reads the redist
 project's staging tree. Keep test project outputs out of that tree so test builds
 cannot add files to the SDK or invalidate a warm layout.
