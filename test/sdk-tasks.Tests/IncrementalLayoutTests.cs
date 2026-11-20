@@ -338,6 +338,39 @@ public class IncrementalLayoutTests : SdkTest
     }
 
     [TestMethod]
+    public void PrepareIncrementalLayoutFindsMissingFilesInAnExistingDirectory()
+    {
+        string root = TestAssetsManager.CreateTestDirectory().Path;
+        var source = new TaskItem(CreateFile(root, "inputs", "runtime.zip", "archive"));
+        string existingFile = CreateFile(root, "layout", "present.dll", "content");
+        string directory = Directory.CreateDirectory(Path.Combine(root, "layout", "directory.dll")).FullName;
+        var missingOutput = new TaskItem(Path.Combine(root, "layout", "missing.dll"));
+        missingOutput.SetMetadata("SourceArchive", source.ItemSpec);
+
+        var prepare = new PrepareIncrementalLayout
+        {
+            SourceFiles = [source, source, source],
+            DestinationFiles = [new TaskItem(existingFile), new TaskItem(directory), missingOutput],
+            CheckForMissingOutputs = true,
+            BuildEngine = new MockBuildEngine()
+        };
+
+        prepare.Execute().Should().BeTrue();
+        prepare.MissingOutputs.Select(item => item.ItemSpec).Should().BeEquivalentTo(directory, missingOutput.ItemSpec);
+        prepare.MissingOutputs.Single(item => item.ItemSpec == missingOutput.ItemSpec)
+            .GetMetadata("SourceArchive").Should().Be(source.ItemSpec);
+
+        var complete = new CompleteIncrementalLayout
+        {
+            ExpectedOutputs = prepare.ExpectedOutputs,
+            CompletionStampFile = Path.Combine(root, "state", "layout.complete"),
+            BuildEngine = new MockBuildEngine()
+        };
+        complete.Execute().Should().BeFalse();
+        File.Exists(complete.CompletionStampFile).Should().BeFalse();
+    }
+
+    [TestMethod]
     public void IncrementalLayoutTasksRejectRelativePaths()
     {
         string root = TestAssetsManager.CreateTestDirectory().Path;

@@ -56,10 +56,9 @@
     </GetArchiveLayout>
 
     <ItemGroup>
-      <_LayoutBundledSource Include="@(_BundledArchiveOutputFile->'%(SourceArchive)');@(BundledLayoutPackageDownloadFiles->'%(FullPath)');@(BundledUncompressedLayoutPackageFile->'%(FullPath)');@(SdkOutputFile->'%(FullPath)')" />
+      <_BundledArchiveSource Include="@(BundledLayoutComponent->'%(DownloadDestination)')" />
+      <_BundledCopySource Include="@(BundledLayoutPackageDownloadFiles->'%(FullPath)');@(BundledUncompressedLayoutPackageFile->'%(FullPath)');@(SdkOutputFile->'%(FullPath)')" />
       <_LayoutBundledDestination Include="@(_BundledArchiveOutputFile);@(BundledLayoutPackageDownloadFiles->'%(DestinationPath)');@(BundledUncompressedLayoutPackageFile->'%(DestinationPath)');@(_BundledSdkOutputDestination)" />
-      <_MissingBundledComponentsOutput Include="@(_LayoutBundledDestination)" Condition="!Exists('%(Identity)')" />
-      <_StaleBundledComponentsOutput Include="@(_ExistingBundledComponentsOutput)" Exclude="@(_LayoutBundledDestination)" />
 
       <_BundledComponentsLayoutInput Include="Root=$([MSBuild]::NormalizeDirectory('$(RedistInstallerLayoutPath)'))" />
       <_BundledComponentsLayoutInput Include="Version=$(Version)" />
@@ -67,17 +66,24 @@
       <_BundledComponentsLayoutInput Include="@(BundledLayoutComponent->'Archive=%(DownloadDestination)|%(DestinationDirectory)|%(DirectoriesToCopy)')" />
       <!-- Package files keep their packaged timestamps, so a replacement can be older than the
            completion stamp. Recording each timestamp makes any replacement change this manifest. -->
-      <_BundledComponentsLayoutInput Include="@(_LayoutBundledSource->'Source=%(Identity)|%(ModifiedTime)')" />
-      <_BundledComponentsLayoutInput Include="@(_LayoutBundledDestination->'Destination=%(Identity)')" />
+      <_BundledComponentsLayoutInput Include="@(_BundledArchiveSource->'Source=%(FullPath)|%(ModifiedTime)');@(_BundledCopySource->'Source=%(Identity)|%(ModifiedTime)')" />
+      <_BundledComponentsLayoutInput Include="@(_LayoutBundledDestination->'Destination=%(Identity)|%(SourceArchive)')" />
 
       <!-- Archive extraction has its own manifest so SDK and package changes do not re-extract runtimes. -->
       <_BundledArchivesLayoutInput Include="Root=$([MSBuild]::NormalizeDirectory('$(RedistInstallerLayoutPath)'))" />
       <_BundledArchivesLayoutInput Include="@(BundledLayoutComponent->'Archive=%(DownloadDestination)|%(DestinationDirectory)|%(DirectoriesToCopy)')" />
-      <_BundledArchiveSource Include="@(BundledLayoutComponent->'%(DownloadDestination)')" />
       <_BundledArchivesLayoutInput Include="@(_BundledArchiveSource->'Source=%(FullPath)|%(ModifiedTime)')" />
-      <_BundledArchivesLayoutInput Include="@(_BundledArchiveOutputFile->'Destination=%(Identity)')" />
-      <_MissingBundledArchiveOutput Include="@(_BundledArchiveOutputFile)" Condition="!Exists('%(Identity)')" />
+      <_BundledArchivesLayoutInput Include="@(_BundledArchiveOutputFile->'Destination=%(Identity)|%(SourceArchive)')" />
     </ItemGroup>
+
+    <PrepareIncrementalLayout SourceFiles="@(_BundledArchiveOutputFile->'%(SourceArchive)');@(_BundledCopySource)"
+                              DestinationFiles="@(_LayoutBundledDestination)"
+                              ExistingOutputs="@(_ExistingBundledComponentsOutput)"
+                              CheckForMissingOutputs="true">
+      <Output TaskParameter="ExpectedOutputs" ItemName="_PreparedBundledComponentsOutput" />
+      <Output TaskParameter="StaleOutputs" ItemName="_StaleBundledComponentsOutput" />
+      <Output TaskParameter="MissingOutputs" ItemName="_MissingBundledComponentsOutput" />
+    </PrepareIncrementalLayout>
 
     <WriteLinesToFile File="$(_BundledComponentsLayoutInputFile)"
                       Lines="@(_BundledComponentsLayoutInput)"
@@ -88,7 +94,7 @@
                       Overwrite="true"
                       WriteOnlyWhenDifferent="true" />
     <WriteLinesToFile File="$(_BundledComponentsLayoutOutputFile)"
-                      Lines="@(_LayoutBundledDestination)"
+                      Lines="@(_PreparedBundledComponentsOutput)"
                       Overwrite="true"
                       WriteOnlyWhenDifferent="true" />
     <ReadLinesFromFile File="$(_BundledComponentsLayoutCompletionFile)"
@@ -100,7 +106,7 @@
       <Output TaskParameter="Lines" PropertyName="_BundledArchivesLayoutCompletionValue" />
     </ReadLinesFromFile>
     <PropertyGroup>
-      <_InvalidBundledArchivesLayout Condition="'@(_MissingBundledArchiveOutput)' != '' or (Exists('$(_BundledArchivesLayoutCompletionFile)') and '$(_BundledArchivesLayoutCompletionValue)' != 'complete')">true</_InvalidBundledArchivesLayout>
+      <_InvalidBundledArchivesLayout Condition="'@(_MissingBundledComponentsOutput->HasMetadata('SourceArchive'))' != '' or '$(_BundledArchivesLayoutCompletionValue)' != 'complete'">true</_InvalidBundledArchivesLayout>
     </PropertyGroup>
     <Delete Files="$(_BundledArchivesLayoutCompletionFile)"
             Condition="'$(_InvalidBundledArchivesLayout)' == 'true'" />
@@ -110,19 +116,12 @@
 
   <Target Name="_LayoutBundledComponentsIncrementally"
           DependsOnTargets="_PrepareIncrementalLayoutBundledComponents"
-          Inputs="@(_LayoutBundledSource);$(_BundledComponentsLayoutInputFile);$(_BundledComponentsLayoutOutputFile);$(_InstallerLayoutTargetsFile);$(SdkTasksAssembly)"
+          Inputs="@(_BundledArchiveSource);@(_BundledCopySource);$(_BundledComponentsLayoutInputFile);$(_BundledComponentsLayoutOutputFile);$(_InstallerLayoutTargetsFile);$(SdkTasksAssembly)"
           Outputs="$(_BundledComponentsLayoutCompletionFile)"
           Condition="'$(_UseLegacyBundledComponentsLayout)' != 'true'">
     <Delete Files="$(_BundledComponentsLayoutCompletionFile)" />
 
-    <PrepareIncrementalLayout SourceFiles="@(_LayoutBundledSource)"
-                              DestinationFiles="@(_LayoutBundledDestination)"
-                              ExistingOutputs="@(_ExistingBundledComponentsOutput)">
-      <Output TaskParameter="ExpectedOutputs" ItemName="_PreparedBundledComponentsOutput" />
-      <Output TaskParameter="StaleOutputs" ItemName="_PreparedStaleBundledComponentsOutput" />
-    </PrepareIncrementalLayout>
-
-    <Delete Files="@(_PreparedStaleBundledComponentsOutput)" />
+    <Delete Files="@(_StaleBundledComponentsOutput)" />
 
     <!-- Runs only when an archive, its mapping, or the layout logic changed. -->
     <CallTarget Targets="_ExtractBundledArchivesIncrementally" />

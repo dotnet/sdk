@@ -27,6 +27,8 @@ public sealed class GetArchiveLayout : Task
         try
         {
             var files = new List<ITaskItem>();
+            // Share resolved parent directories across entries, but only within this inventory.
+            var resolvedDirectories = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (ITaskItem archive in Archives)
             {
                 string sourceArchive = archive.GetMetadata("DownloadDestination");
@@ -51,8 +53,9 @@ public sealed class GetArchiveLayout : Task
                     continue;
                 }
 
-                string fullDestinationDirectory = Path.GetFullPath(destinationDirectory);
-                string resolvedDestinationDirectory = ResolveExistingPath(fullDestinationDirectory);
+                string fullSourceArchive = Path.GetFullPath(sourceArchive);
+                string fullDestinationDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destinationDirectory));
+                string resolvedDestinationDirectory = ResolveExistingPath(fullDestinationDirectory, resolvedDirectories, isDirectory: true);
                 string destinationPrefix = Path.EndsInDirectorySeparator(resolvedDestinationDirectory)
                     ? resolvedDestinationDirectory
                     : resolvedDestinationDirectory + Path.DirectorySeparatorChar;
@@ -97,7 +100,7 @@ public sealed class GetArchiveLayout : Task
                 {
                     string destinationPath = Path.GetFullPath(Path.Combine(fullDestinationDirectory, entryPath));
                     // Existing links can redirect an in-root path outside the layout.
-                    string resolvedDestinationPath = ResolveExistingPath(destinationPath);
+                    string resolvedDestinationPath = ResolveExistingPath(destinationPath, resolvedDirectories, isDirectory: false);
                     StringComparison pathComparison = OperatingSystem.IsWindows()
                         ? StringComparison.OrdinalIgnoreCase
                         : StringComparison.Ordinal;
@@ -108,7 +111,7 @@ public sealed class GetArchiveLayout : Task
                     }
 
                     var file = new TaskItem(destinationPath);
-                    file.SetMetadata("SourceArchive", Path.GetFullPath(sourceArchive));
+                    file.SetMetadata("SourceArchive", fullSourceArchive);
                     file.SetMetadata("ArchiveEntry", entryPath);
                     files.Add(file);
                 }
@@ -124,16 +127,26 @@ public sealed class GetArchiveLayout : Task
         }
     }
 
-    private static string ResolveExistingPath(string path)
+    private static string ResolveExistingPath(string path, Dictionary<string, string> resolvedDirectories, bool isDirectory)
     {
-        string fullPath = Path.GetFullPath(path);
-        string currentPath = Path.GetPathRoot(fullPath)!;
-        foreach (string segment in fullPath[currentPath.Length..].Split(
+        string currentPath = Path.GetPathRoot(path)!;
+        string originalPath = currentPath;
+        string[] segments = path[currentPath.Length..].Split(
             [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
-            StringSplitOptions.RemoveEmptyEntries))
+            StringSplitOptions.RemoveEmptyEntries);
+        for (int index = 0; index < segments.Length; index++)
         {
+            string segment = segments[index];
+            originalPath = Path.Combine(originalPath, segment);
+            bool cache = isDirectory || index < segments.Length - 1;
+            if (cache && resolvedDirectories.TryGetValue(originalPath, out string? resolvedPath))
+            {
+                currentPath = resolvedPath;
+                continue;
+            }
+
             currentPath = Path.Combine(currentPath, segment);
-            var resolvedLinks = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<string>? resolvedLinks = null;
             while (true)
             {
                 FileSystemInfo fileSystemInfo = Directory.Exists(currentPath)
@@ -145,6 +158,7 @@ public sealed class GetArchiveLayout : Task
                     break;
                 }
 
+                resolvedLinks ??= new HashSet<string>(StringComparer.Ordinal);
                 if (!resolvedLinks.Add(currentPath))
                 {
                     throw new IOException($"Archive destination path '{path}' contains a symbolic link loop.");
@@ -154,9 +168,14 @@ public sealed class GetArchiveLayout : Task
                     ? linkTarget
                     : Path.Combine(Path.GetDirectoryName(currentPath)!, linkTarget));
             }
+
+            if (cache)
+            {
+                resolvedDirectories.Add(originalPath, currentPath);
+            }
         }
 
-        return Path.GetFullPath(currentPath);
+        return currentPath;
     }
 
     private static bool ShouldInclude(string path, string[] directoriesToCopy) =>
