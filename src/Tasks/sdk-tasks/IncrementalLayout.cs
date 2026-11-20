@@ -42,11 +42,6 @@ public sealed class PrepareIncrementalLayout : Task
     public ITaskItem[] ExistingOutputs { get; set; } = [];
 
     /// <summary>
-    /// Gets or sets whether to check the current mapping for missing outputs.
-    /// </summary>
-    public bool CheckForMissingOutputs { get; set; }
-
-    /// <summary>
     /// Gets the normalized destination files expected from the current mapping.
     /// </summary>
     [Output]
@@ -58,12 +53,6 @@ public sealed class PrepareIncrementalLayout : Task
     /// </summary>
     [Output]
     public ITaskItem[] StaleOutputs { get; private set; } = [];
-
-    /// <summary>
-    /// Gets the expected files that do not exist, retaining their destination item metadata.
-    /// </summary>
-    [Output]
-    public ITaskItem[] MissingOutputs { get; private set; } = [];
 
     public override bool Execute()
     {
@@ -108,9 +97,7 @@ public sealed class PrepareIncrementalLayout : Task
                     continue;
                 }
 
-                expectedOutputs.Add(CheckForMissingOutputs
-                    ? new TaskItem(DestinationFiles[index]) { ItemSpec = destinationPath }
-                    : new TaskItem(destinationPath));
+                expectedOutputs.Add(new TaskItem(destinationPath));
             }
 
             foreach (string sourcePath in sourcePaths)
@@ -145,11 +132,6 @@ public sealed class PrepareIncrementalLayout : Task
 
             StaleOutputs = staleOutputs.ToArray();
 
-            if (CheckForMissingOutputs && !Log.HasLoggedErrors)
-            {
-                MissingOutputs = IncrementalLayoutState.FindMissingFiles(ExpectedOutputs, static file => file.ItemSpec).ToArray();
-            }
-
             return !Log.HasLoggedErrors;
         }
         catch (Exception exception)
@@ -157,6 +139,41 @@ public sealed class PrepareIncrementalLayout : Task
             Log.LogErrorFromException(exception, showStackTrace: true);
             return false;
         }
+    }
+}
+
+/// <summary>
+/// Compares the expected files with a live listing of owned files. All paths must
+/// already be normalized and fully qualified. The owned listing must not contain
+/// directories or paths from persisted state.
+/// </summary>
+public sealed class FindIncrementalLayoutOutputChanges : Task
+{
+    [Required]
+    public ITaskItem[] ExpectedOutputs { get; set; } = [];
+
+    [Required]
+    public ITaskItem[] ExistingOutputs { get; set; } = [];
+
+    [Output]
+    public ITaskItem[] MissingOutputs { get; private set; } = [];
+
+    [Output]
+    public ITaskItem[] StaleOutputs { get; private set; } = [];
+
+    public override bool Execute()
+    {
+        var existingPaths = new HashSet<string>(ExistingOutputs.Select(file => file.ItemSpec), StringComparer.Ordinal);
+        var expectedPaths = new HashSet<string>(ExpectedOutputs.Select(file => file.ItemSpec), IncrementalLayoutState.PathComparer);
+        StaleOutputs = ExistingOutputs.Where(file => !expectedPaths.Contains(file.ItemSpec)).ToArray();
+
+        // Expected files not covered by the ownership globs still need to be checked,
+        // as do case-only aliases on file systems that allow both casings.
+        MissingOutputs = IncrementalLayoutState.FindMissingFiles(
+            ExpectedOutputs.Where(file => !existingPaths.Contains(file.ItemSpec)),
+            static file => file.ItemSpec).ToArray();
+
+        return true;
     }
 }
 

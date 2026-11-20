@@ -17,6 +17,8 @@
   <Target Name="_PrepareIncrementalLayoutBundledComponents"
           Condition="'$(_UseLegacyBundledComponentsLayout)' != 'true'">
     <PropertyGroup>
+      <_BundledComponentsLayoutRoot>$([MSBuild]::NormalizeDirectory('$(RedistInstallerLayoutPath)'))</_BundledComponentsLayoutRoot>
+      <_BundledSdkLayoutRoot>$([MSBuild]::NormalizeDirectory('$(_BundledComponentsLayoutRoot)', 'sdk', '$(Version)'))</_BundledSdkLayoutRoot>
       <!-- Missing state does not imply a clean layout: an interrupted build can leave files behind. -->
       <_BundledComponentsLayoutHasExistingEntries>true</_BundledComponentsLayoutHasExistingEntries>
       <_BundledComponentsLayoutHasExistingEntries Condition="!Exists('$(RedistInstallerLayoutPath)') or
@@ -48,17 +50,17 @@
                                             Condition="%(BundledLayoutPackage.SkipExtractPackage) == 'true'" />
 
       <SdkOutputFile Include="$(OutputPath)**\*" />
-      <_BundledSdkOutputDestination Include="@(SdkOutputFile->'$(RedistInstallerLayoutPath)sdk\$(Version)\%(RecursiveDir)%(Filename)%(Extension)')" />
+      <_BundledSdkOutputDestination Include="@(SdkOutputFile->'$(_BundledSdkLayoutRoot)%(RecursiveDir)%(Filename)%(Extension)')" />
     </ItemGroup>
 
     <ItemGroup Condition="'$(_BundledComponentsLayoutHasExistingEntries)' == 'true'">
-      <_ExistingBundledComponentsOutput Include="$(RedistInstallerLayoutPath)dotnet" Condition="Exists('$(RedistInstallerLayoutPath)dotnet')" />
-      <_ExistingBundledComponentsOutput Include="$(RedistInstallerLayoutPath)dotnet.exe" Condition="Exists('$(RedistInstallerLayoutPath)dotnet.exe')" />
-      <_ExistingBundledComponentsOutput Include="$(RedistInstallerLayoutPath)LICENSE.txt" Condition="Exists('$(RedistInstallerLayoutPath)LICENSE.txt')" />
-      <_ExistingBundledComponentsOutput Include="$(RedistInstallerLayoutPath)ThirdPartyNotices.txt" Condition="Exists('$(RedistInstallerLayoutPath)ThirdPartyNotices.txt')" />
+      <_ExistingBundledComponentsOutput Include="$(_BundledComponentsLayoutRoot)dotnet" Condition="$([System.IO.File]::Exists('$(_BundledComponentsLayoutRoot)dotnet'))" />
+      <_ExistingBundledComponentsOutput Include="$(_BundledComponentsLayoutRoot)dotnet.exe" Condition="$([System.IO.File]::Exists('$(_BundledComponentsLayoutRoot)dotnet.exe'))" />
+      <_ExistingBundledComponentsOutput Include="$(_BundledComponentsLayoutRoot)LICENSE.txt" Condition="$([System.IO.File]::Exists('$(_BundledComponentsLayoutRoot)LICENSE.txt'))" />
+      <_ExistingBundledComponentsOutput Include="$(_BundledComponentsLayoutRoot)ThirdPartyNotices.txt" Condition="$([System.IO.File]::Exists('$(_BundledComponentsLayoutRoot)ThirdPartyNotices.txt'))" />
       <!-- sdk files are owned only below a version directory; preserve other root-level sdk content. -->
-      <_ExistingBundledComponentsOutput Include="$(RedistInstallerLayoutPath)host\**\*;$(RedistInstallerLayoutPath)shared\**\*;$(RedistInstallerLayoutPath)packs\**\*;$(RedistInstallerLayoutPath)library-packs\**\*;$(RedistInstallerLayoutPath)sdk\*\**\*"
-                                               Exclude="$(RedistInstallerLayoutPath)sdk\*" />
+      <_ExistingBundledComponentsOutput Include="$(_BundledComponentsLayoutRoot)host\**\*;$(_BundledComponentsLayoutRoot)shared\**\*;$(_BundledComponentsLayoutRoot)packs\**\*;$(_BundledComponentsLayoutRoot)library-packs\**\*;$(_BundledComponentsLayoutRoot)sdk\*\**\*"
+                                               Exclude="$(_BundledComponentsLayoutRoot)sdk\*" />
     </ItemGroup>
 
     <GetArchiveLayout Archives="@(BundledLayoutComponent)">
@@ -70,7 +72,7 @@
       <_BundledCopySource Include="@(BundledLayoutPackageDownloadFiles->'%(FullPath)');@(BundledUncompressedLayoutPackageFile->'%(FullPath)');@(SdkOutputFile->'%(FullPath)')" />
       <_LayoutBundledDestination Include="@(_BundledArchiveOutputFile);@(BundledLayoutPackageDownloadFiles->'%(DestinationPath)');@(BundledUncompressedLayoutPackageFile->'%(DestinationPath)');@(_BundledSdkOutputDestination)" />
 
-      <_BundledComponentsLayoutInput Include="Root=$([MSBuild]::NormalizeDirectory('$(RedistInstallerLayoutPath)'))" />
+      <_BundledComponentsLayoutInput Include="Root=$(_BundledComponentsLayoutRoot)" />
       <_BundledComponentsLayoutInput Include="Version=$(Version)" />
       <_BundledComponentsLayoutInput Include="RID=$(ProductMonikerRid)" />
       <_BundledComponentsLayoutInput Include="@(BundledLayoutComponent->'Archive=%(DownloadDestination)|%(DestinationDirectory)|%(DirectoriesToCopy)')" />
@@ -80,20 +82,18 @@
       <_BundledComponentsLayoutInput Include="@(_LayoutBundledDestination->'Destination=%(Identity)|%(SourceArchive)')" />
 
       <!-- Archive extraction has its own manifest so SDK and package changes do not re-extract runtimes. -->
-      <_BundledArchivesLayoutInput Include="Root=$([MSBuild]::NormalizeDirectory('$(RedistInstallerLayoutPath)'))" />
+      <_BundledArchivesLayoutInput Include="Root=$(_BundledComponentsLayoutRoot)" />
       <_BundledArchivesLayoutInput Include="@(BundledLayoutComponent->'Archive=%(DownloadDestination)|%(DestinationDirectory)|%(DirectoriesToCopy)')" />
       <_BundledArchivesLayoutInput Include="@(_BundledArchiveSource->'Source=%(FullPath)|%(ModifiedTime)')" />
       <_BundledArchivesLayoutInput Include="@(_BundledArchiveOutputFile->'Destination=%(Identity)|%(SourceArchive)')" />
     </ItemGroup>
 
-    <PrepareIncrementalLayout SourceFiles="@(_BundledArchiveOutputFile->'%(SourceArchive)');@(_BundledCopySource)"
-                              DestinationFiles="@(_LayoutBundledDestination)"
-                              ExistingOutputs="@(_ExistingBundledComponentsOutput)"
-                              CheckForMissingOutputs="$(_BundledComponentsLayoutHasExistingEntries)">
-      <Output TaskParameter="ExpectedOutputs" ItemName="_PreparedBundledComponentsOutput" />
+    <FindIncrementalLayoutOutputChanges ExpectedOutputs="@(_LayoutBundledDestination)"
+                                        ExistingOutputs="@(_ExistingBundledComponentsOutput)"
+                                        Condition="'$(_BundledComponentsLayoutHasExistingEntries)' == 'true'">
       <Output TaskParameter="StaleOutputs" ItemName="_StaleBundledComponentsOutput" />
       <Output TaskParameter="MissingOutputs" ItemName="_MissingBundledComponentsOutput" />
-    </PrepareIncrementalLayout>
+    </FindIncrementalLayoutOutputChanges>
 
     <WriteLinesToFile File="$(_BundledComponentsLayoutInputFile)"
                       Lines="@(_BundledComponentsLayoutInput)"
@@ -104,7 +104,7 @@
                       Overwrite="true"
                       WriteOnlyWhenDifferent="true" />
     <WriteLinesToFile File="$(_BundledComponentsLayoutOutputFile)"
-                      Lines="@(_PreparedBundledComponentsOutput)"
+                      Lines="@(_LayoutBundledDestination)"
                       Overwrite="true"
                       WriteOnlyWhenDifferent="true" />
     <ReadLinesFromFile File="$(_BundledComponentsLayoutCompletionFile)"
@@ -131,6 +131,9 @@
           Condition="'$(_UseLegacyBundledComponentsLayout)' != 'true'">
     <Delete Files="$(_BundledComponentsLayoutCompletionFile)" />
 
+    <PrepareIncrementalLayout SourceFiles="@(_BundledArchiveOutputFile->'%(SourceArchive)');@(_BundledCopySource)"
+                              DestinationFiles="@(_LayoutBundledDestination)" />
+
     <Delete Files="@(_StaleBundledComponentsOutput)" />
 
     <!-- Runs only when an archive, its mapping, or the layout logic changed. -->
@@ -140,7 +143,7 @@
           DestinationFiles="@(BundledLayoutPackageDownloadFiles->'%(DestinationPath)');@(BundledUncompressedLayoutPackageFile->'%(DestinationPath)');@(_BundledSdkOutputDestination)"
           SkipUnchangedFiles="$(_BundledComponentsLayoutHasExistingEntries)" />
 
-    <CompleteIncrementalLayout ExpectedOutputs="@(_PreparedBundledComponentsOutput)"
+    <CompleteIncrementalLayout ExpectedOutputs="@(_LayoutBundledDestination)"
                                CompletionStampFile="$(_BundledComponentsLayoutCompletionFile)" />
   </Target>
 

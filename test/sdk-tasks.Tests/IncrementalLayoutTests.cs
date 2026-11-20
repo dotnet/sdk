@@ -7,6 +7,7 @@ using System.Security;
 using Microsoft.Build.Construction;
 using Microsoft.Build.Evaluation;
 using Microsoft.Build.Execution;
+using Microsoft.Build.Framework;
 using Microsoft.Build.Utilities;
 using Microsoft.DotNet.Build.Tasks;
 
@@ -105,7 +106,7 @@ public class IncrementalLayoutTests : SdkTest
         string unrelatedSdkFile = CreateFile(project.LayoutRoot, "sdk", "keep.txt", "unowned sdk file");
         string templateFile = CreateFile(project.LayoutRoot, "templates", "keep.nupkg", "template");
 
-        project.Build();
+        project.Build().Should().Contain(nameof(PrepareIncrementalLayout));
 
         string hostOutput = Path.Combine(project.LayoutRoot, "host", "fxr", "hostfxr.dll");
         string packageOutput = Path.Combine(project.LayoutRoot, "packs", "Test.Package", "1.0.0", "lib", "net10.0", "package.dll");
@@ -119,12 +120,12 @@ public class IncrementalLayoutTests : SdkTest
 
         DateTime completionTimestamp = File.GetLastWriteTimeUtc(project.CompletionFile);
         DateTime hostTimestamp = File.GetLastWriteTimeUtc(hostOutput);
-        project.Build();
+        project.Build().Should().NotContain(nameof(PrepareIncrementalLayout));
         File.GetLastWriteTimeUtc(project.CompletionFile).Should().Be(completionTimestamp);
         File.GetLastWriteTimeUtc(hostOutput).Should().Be(hostTimestamp);
 
         CreateFile(project.LayoutRoot, "shared", "stale.dll", "stale");
-        project.Build();
+        project.Build().Should().Contain(nameof(PrepareIncrementalLayout));
         File.Exists(Path.Combine(project.LayoutRoot, "shared", "stale.dll")).Should().BeFalse();
 
         File.Delete(packageOutput);
@@ -365,31 +366,33 @@ public class IncrementalLayoutTests : SdkTest
     }
 
     [TestMethod]
-    public void PrepareIncrementalLayoutFindsMissingFilesInAnExistingDirectory()
+    public void FindIncrementalLayoutOutputChangesUsesOwnedFilesAndChecksOtherExpectedPaths()
     {
         string root = TestAssetsManager.CreateTestDirectory().Path;
-        var source = new TaskItem(CreateFile(root, "inputs", "runtime.zip", "archive"));
         string existingFile = CreateFile(root, "layout", "present.dll", "content");
+        string otherExpectedFile = CreateFile(root, "layout", "present-outside-ownership.dll", "content");
+        string staleFile = CreateFile(root, "layout", "stale.dll", "content");
         string directory = Directory.CreateDirectory(Path.Combine(root, "layout", "directory.dll")).FullName;
         var missingOutput = new TaskItem(Path.Combine(root, "layout", "missing.dll"));
-        missingOutput.SetMetadata("SourceArchive", source.ItemSpec);
+        string archive = Path.Combine(root, "inputs", "runtime.zip");
+        missingOutput.SetMetadata("SourceArchive", archive);
 
-        var prepare = new PrepareIncrementalLayout
+        var changes = new FindIncrementalLayoutOutputChanges
         {
-            SourceFiles = [source, source, source],
-            DestinationFiles = [new TaskItem(existingFile), new TaskItem(directory), missingOutput],
-            CheckForMissingOutputs = true,
+            ExistingOutputs = [new TaskItem(existingFile), new TaskItem(staleFile)],
+            ExpectedOutputs = [new TaskItem(existingFile), new TaskItem(otherExpectedFile), new TaskItem(directory), missingOutput],
             BuildEngine = new MockBuildEngine()
         };
 
-        prepare.Execute().Should().BeTrue();
-        prepare.MissingOutputs.Select(item => item.ItemSpec).Should().BeEquivalentTo(directory, missingOutput.ItemSpec);
-        prepare.MissingOutputs.Single(item => item.ItemSpec == missingOutput.ItemSpec)
-            .GetMetadata("SourceArchive").Should().Be(source.ItemSpec);
+        changes.Execute().Should().BeTrue();
+        changes.MissingOutputs.Select(item => item.ItemSpec).Should().BeEquivalentTo(directory, missingOutput.ItemSpec);
+        changes.StaleOutputs.Select(item => item.ItemSpec).Should().Equal(staleFile);
+        changes.MissingOutputs.Single(item => item.ItemSpec == missingOutput.ItemSpec)
+            .GetMetadata("SourceArchive").Should().Be(archive);
 
         var complete = new CompleteIncrementalLayout
         {
-            ExpectedOutputs = prepare.ExpectedOutputs,
+            ExpectedOutputs = changes.ExpectedOutputs,
             CompletionStampFile = Path.Combine(root, "state", "layout.complete"),
             BuildEngine = new MockBuildEngine()
         };
@@ -1243,6 +1246,7 @@ public class IncrementalLayoutTests : SdkTest
                 $$"""
                     <Project>
                       <UsingTask TaskName="Microsoft.DotNet.Build.Tasks.GetArchiveLayout" AssemblyFile="{{Escape(taskAssembly)}}" />
+                      <UsingTask TaskName="Microsoft.DotNet.Build.Tasks.FindIncrementalLayoutOutputChanges" AssemblyFile="{{Escape(taskAssembly)}}" />
                       <UsingTask TaskName="Microsoft.DotNet.Build.Tasks.ExtractArchiveToDirectory" AssemblyFile="{{Escape(taskAssembly)}}" />
                       <UsingTask TaskName="Microsoft.DotNet.Build.Tasks.PrepareIncrementalLayout" AssemblyFile="{{Escape(taskAssembly)}}" />
                       <UsingTask TaskName="Microsoft.DotNet.Build.Tasks.CompleteIncrementalLayout" AssemblyFile="{{Escape(taskAssembly)}}" />
@@ -1294,7 +1298,7 @@ public class IncrementalLayoutTests : SdkTest
         public string CompletionFile { get; }
         public string ArchiveCompletionFile { get; }
 
-        public void Build(
+        public HashSet<string> Build(
             string version = "1.0.0",
             bool isCrossgenSupported = false,
             bool skipBuildingInstallers = true)
@@ -1307,7 +1311,18 @@ public class IncrementalLayoutTests : SdkTest
             };
             using var collection = new ProjectCollection(globalProperties);
             Project project = collection.LoadProject(_projectFile);
+            var logger = new BundledLayoutTaskLogger();
+            collection.RegisterLogger(logger);
             project.Build("LayoutBundledComponents").Should().BeTrue();
+            return logger.Tasks;
         }
+    }
+
+    private sealed class BundledLayoutTaskLogger : Logger
+    {
+        public HashSet<string> Tasks { get; } = [];
+
+        public override void Initialize(IEventSource source) =>
+            source.TaskStarted += (_, args) => Tasks.Add(args.TaskName.Split('.').Last());
     }
 }

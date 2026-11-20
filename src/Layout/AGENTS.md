@@ -179,10 +179,12 @@ stamp, so a package or SDK-only change recopies those files without re-extractin
 runtime archives. Keep every archive input in both manifests; the combined manifest
 decides whether the archive target is reached.
 
-Preparation validates the mapping once and uses the same missing-output check for
-the combined layout and archive extraction. A missing or empty layout directory
-can skip the existing-output scan and deletion before extraction, but it must
-invalidate both stamps and verify the new outputs. Missing state alone does not
+Preparation compares the expected files with a live listing of owned files.
+The same check invalidates the combined layout and archive stamps as needed and
+provides the stale files to delete. Run full mapping validation only when the
+layout needs work, and verify the outputs after writing them. A missing or empty
+layout directory can skip the existing-output scan and deletion before
+extraction, but it must invalidate both stamps. Missing state alone does not
 make a partially populated layout safe for this shortcut.
 
 The [bundled SDK copy](redist/targets/GenerateInstallerLayout.targets) reads the redist
