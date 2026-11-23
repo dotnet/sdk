@@ -18,9 +18,9 @@ internal static class AkaMsLinkUpdater
         AkaChangePlan plan, CdnRelease cdn, HttpClient client, bool rollbackAllowed, Func<AkaMsUpdateJournal, Task> recordProgress)
     {
         AkaLinkPlanning.ValidateVerifiedTargets(plan, cdn);
-        if (plan.Variant is not ("daily" or "preview") || plan.Changes.Length != 20)
+        if (plan.Variant is not ("daily" or "preview") || !AkaLinkPlanning.IsChannelForVariant(plan) || plan.Changes.Length != 20)
         {
-            throw new InvalidDataException("Aka.ms updates require the complete verified link plan for a supported variant.");
+            throw new InvalidDataException("Aka.ms updates require the complete verified link plan for a supported channel.");
         }
 
         if (!AkaLinkPlanning.IsComparableVersion(plan.Version, plan.Variant))
@@ -29,7 +29,7 @@ internal static class AkaMsLinkUpdater
         }
 
         List<AkaMsUpdateFile> files = [];
-        AkaMsUpdateJournal journal = new(plan.AzureDevOpsBuildId, plan.Commit, plan.Variant, plan.Version,
+        AkaMsUpdateJournal journal = new(plan.AzureDevOpsBuildId, plan.Commit, plan.Variant, plan.Channel, plan.Version,
             rollbackAllowed, DateTimeOffset.UtcNow, "reading-current-links", null, []);
         await recordProgress(journal).ConfigureAwait(false);
 
@@ -103,7 +103,7 @@ internal static class AkaMsLinkUpdater
                     ["targetUrl"] = file.ProposedTarget,
                     ["owners"] = Owners,
                     ["lastModifiedBy"] = CreatedBy,
-                    ["description"] = $"dotnetup {plan.Variant} release {plan.Version}",
+                    ["description"] = $"dotnetup {plan.Channel} release {plan.Version}",
                     ["groupOwner"] = GroupOwner,
                     ["isAllowParam"] = true
                 };
@@ -168,7 +168,7 @@ internal static class AkaMsLinkUpdater
     {
         bool validTarget = Uri.TryCreate(change.ProposedTarget, UriKind.Absolute, out Uri? target);
         if (change.ProposedTarget is null ||
-            change.ShortUrl != $"https://aka.ms/dotnet/dotnetup/{plan.Variant}/{change.Name}" ||
+            change.ShortUrl != AkaLinkPlanning.GetShortUrl(plan.Channel, change.Name) ||
             !validTarget ||
             target!.Scheme != Uri.UriSchemeHttps ||
             target.Host != "builds.dotnet.microsoft.com" ||

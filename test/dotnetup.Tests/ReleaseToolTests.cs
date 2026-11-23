@@ -376,6 +376,40 @@ public sealed class ReleaseToolTests
     }
 
     [TestMethod]
+    public async Task UpdatesTestingAkaLinksToVerifiedPreviewBuild()
+    {
+        await WriteCandidatesAsync().ConfigureAwait(false);
+        ReleaseRecord release = await CreateReleaseAsync().ConfigureAwait(false);
+        AkaChangePlan plan = VerifiedAkaPlan(release, "testing");
+        CdnRelease cdn = VerifiedCdnRelease(release);
+        List<string> writtenLinks = [];
+        using HttpClient client = new(new AsyncFixtureHandler(async request =>
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                Assert.StartsWith("/api/aka/1/ncd/dotnet/dotnetup/testing/", request.RequestUri!.AbsolutePath);
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            }
+
+            using JsonDocument body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(TestContext.CancellationToken).ConfigureAwait(false));
+            JsonElement link = body.RootElement[0];
+            Assert.StartsWith($"https://builds.dotnet.microsoft.com/dotnetup/{release.Version}/", link.GetProperty("targetUrl").GetString()!);
+            writtenLinks.Add(link.GetProperty("shortUrl").GetString()!);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }));
+
+        AkaMsUpdateJournal result = await AkaMsLinkUpdater.UpdateAsync(plan, cdn, client, true, _ => Task.CompletedTask).ConfigureAwait(false);
+
+        Assert.AreEqual("completed", result.Status);
+        Assert.AreEqual("testing", result.Channel);
+        Assert.AreSequenceEqual(plan.Changes.Select(change => $"dotnet/dotnetup/testing/{change.Name}").ToArray(), writtenLinks.ToArray());
+        await Assert.ThrowsExactlyAsync<InvalidDataException>(() =>
+            AkaMsLinkUpdater.UpdateAsync(plan with { Variant = "daily" }, cdn with { Variant = "daily" }, client, true, _ => Task.CompletedTask)).ConfigureAwait(false);
+        await Assert.ThrowsExactlyAsync<ArgumentException>(() =>
+            AkaLinkPlanning.CreateAsync(release, "daily", client)).ConfigureAwait(false);
+    }
+
+    [TestMethod]
     [DataRow("fragment")]
     [DataRow("port")]
     [DataRow("userinfo")]
@@ -479,8 +513,10 @@ public sealed class ReleaseToolTests
     [TestMethod]
     [DataRow("preview", "0.3.0-preview.1.26554.2")]
     [DataRow("daily", "0.3.0-daily.26554.2")]
-    public async Task TracksPreviousAndVerifiedProposedAkaTargetsWithoutWrites(string variant, string version)
+    [DataRow("testing", "0.3.0-preview.1.26554.2")]
+    public async Task TracksPreviousAndVerifiedProposedAkaTargetsWithoutWrites(string channel, string version)
     {
+        string variant = AkaLinkPlanning.GetCandidateVariant(channel);
         await WriteCandidatesAsync(variant, version).ConfigureAwait(false);
         ReleaseRecord release = await CreateReleaseAsync(variant).ConfigureAwait(false);
         using HttpClient snapshotClient = new(new FixtureHandler(request =>
@@ -491,13 +527,15 @@ public sealed class ReleaseToolTests
                 Headers = { Location = new Uri($"https://ci.dot.net/public/dotnetup/previous/{Path.GetFileName(request.RequestUri!.AbsolutePath)}") }
             };
         }));
-        AkaChangePlan plan = await AkaLinkPlanning.CreateAsync(release, snapshotClient).ConfigureAwait(false);
+        AkaChangePlan plan = await AkaLinkPlanning.CreateAsync(release, channel, snapshotClient).ConfigureAwait(false);
         Assert.IsFalse(plan.WritesEnabled);
         Assert.AreEqual("awaiting-cdn-verification", plan.Status);
+        Assert.AreEqual(variant, plan.Variant);
+        Assert.AreEqual(channel, plan.Channel);
         Assert.HasCount(20, plan.Changes);
         foreach (AkaChange change in plan.Changes)
         {
-            Assert.AreEqual($"https://aka.ms/dotnet/dotnetup/{variant}/{change.Name}", change.ShortUrl);
+            Assert.AreEqual($"https://aka.ms/dotnet/dotnetup/{channel}/{change.Name}", change.ShortUrl);
             Assert.IsNotNull(change.PreviousTarget);
             Assert.IsNull(change.ProposedTarget);
             Assert.AreEqual("observed-public-redirect", change.ObservationStatus);
@@ -541,7 +579,7 @@ public sealed class ReleaseToolTests
             {
                 Headers = { Location = new Uri($"https://ci.dot.net/public/dotnetup/{currentVersion}/{Path.GetFileName(request.RequestUri!.AbsolutePath)}") }
             }));
-        AkaChangePlan plan = await AkaLinkPlanning.CreateAsync(release, client).ConfigureAwait(false);
+        AkaChangePlan plan = await AkaLinkPlanning.CreateAsync(release, release.Variant, client).ConfigureAwait(false);
 
         if (rejected)
         {
@@ -574,7 +612,7 @@ public sealed class ReleaseToolTests
                 _ => throw new ArgumentOutOfRangeException(nameof(failure))
             };
         }));
-        AkaChangePlan plan = await AkaLinkPlanning.CreateAsync(release, client).ConfigureAwait(false);
+        AkaChangePlan plan = await AkaLinkPlanning.CreateAsync(release, release.Variant, client).ConfigureAwait(false);
         Assert.IsFalse(plan.WritesEnabled);
         foreach (AkaChange change in plan.Changes)
         {
@@ -871,10 +909,10 @@ public sealed class ReleaseToolTests
             DateTimeOffset.UtcNow, "storage-verified",
             release.Files.Select(file => new BlobPublishedAsset(file.Name, file.Sha512, BlobPublishing.GetUrl(file), "verified-upload")).ToArray());
 
-    private static AkaChangePlan VerifiedAkaPlan(ReleaseRecord release) =>
-        new(1, false, release.AzureDevOpsBuildId, release.Commit, release.Variant, release.Version,
+    private static AkaChangePlan VerifiedAkaPlan(ReleaseRecord release, string? channel = null) =>
+        new(1, false, release.AzureDevOpsBuildId, release.Commit, release.Variant, channel ?? release.Variant, release.Version,
             DateTimeOffset.UtcNow, "cdn-verified-writes-disabled", [],
-            release.Files.Select(file => new AkaChange(file.Name, $"https://aka.ms/dotnet/dotnetup/{release.Variant}/{file.Name}",
+            release.Files.Select(file => new AkaChange(file.Name, $"https://aka.ms/dotnet/dotnetup/{channel ?? release.Variant}/{file.Name}",
                 file.RelativePath, file.Sha512, null, "unavailable", null,
                 $"https://builds.dotnet.microsoft.com/{file.RelativePath}", "planned-disabled")).ToArray());
 

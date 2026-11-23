@@ -32,11 +32,12 @@ internal sealed record AkaChange(
     string Name, string ShortUrl, string RelativePath, string Sha512,
     string? PreviousTarget, string ObservationStatus, string? ObservationError,
     string? ProposedTarget, string OperationStatus);
+// Variant identifies the released build; Channel is the aka.ms path segment, which differs only for testing.
 internal sealed record AkaChangePlan(
-    int SchemaVersion, bool WritesEnabled, int AzureDevOpsBuildId, string Commit, string Variant, string Version,
+    int SchemaVersion, bool WritesEnabled, int AzureDevOpsBuildId, string Commit, string Variant, string Channel, string Version,
     DateTimeOffset ObservedAt, string Status, string[] Blockers, AkaChange[] Changes);
 internal sealed record AkaMsUpdateFile(
     string ShortUrl, string? PreviousTarget, string ProposedTarget, string OperationStatus, string? Error);
 internal sealed record AkaMsUpdateJournal(
-    int AzureDevOpsBuildId, string Commit, string Variant, string Version, bool RollbackAllowed,
+    int AzureDevOpsBuildId, string Commit, string Variant, string Channel, string Version, bool RollbackAllowed,
     DateTimeOffset UpdatedAt, string Status, string? Error, AkaMsUpdateFile[] Files);

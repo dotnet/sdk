@@ -11,10 +11,12 @@ using Microsoft.Identity.Client;
 try
 {
     // Prepare validates a selected official build and stages its existing signed bytes without publishing.
-    if (args is ["prepare", var source, var variant, var buildId, var commit, var buildPath, var staging, var metadata, var rollback] &&
+    if (args is ["prepare", var source, var channel, var buildId, var commit, var buildPath, var staging, var metadata, var rollback] &&
         int.TryParse(buildId, NumberStyles.None, CultureInfo.InvariantCulture, out int id) && id > 0 &&
         bool.TryParse(rollback, out bool rollbackAllowed))
     {
+        // The channel names the aka.ms links; the candidate variant selects which signed binaries are released.
+        string variant = AkaLinkPlanning.GetCandidateVariant(channel);
         JsonElement build = await ReleaseFiles.ReadJsonAsync<JsonElement>(buildPath);
         ReleaseRecord release = await ReleasePreparation.CreateAsync(source, variant, id, commit, build);
         await ReleasePreparation.StageAsync(release, source, staging);
@@ -32,13 +34,13 @@ try
 
         // Observe current aliases without following redirects or modifying them; proposed targets stay unresolved.
         using HttpClient client = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(30) };
-        AkaChangePlan plan = await AkaLinkPlanning.CreateAsync(release, client);
+        AkaChangePlan plan = await AkaLinkPlanning.CreateAsync(release, channel, client);
         await ReleaseFiles.WriteJsonAsync(Path.Combine(metadata, "aka-ms-plan.json"), plan);
 
         // Fail before publishing when the selection would move users back to an older release without explicit intent.
         AkaLinkPlanning.EnsureIntentionalRollback(plan, rollbackAllowed);
 
-        Console.WriteLine($"Selected {variant} dotnetup {release.Version}, build {id}, commit {release.Commit}.");
+        Console.WriteLine($"Selected {variant} dotnetup {release.Version} for the {channel} channel, build {id}, commit {release.Commit}.");
         Console.WriteLine($"Source: https://dev.azure.com/dnceng/internal/_build/results?buildId={id}");
         Console.WriteLine("Eligibility: successful, non-test, PME-signed build of pipeline 1544 on release/dnup.");
 
@@ -112,7 +114,7 @@ try
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.AccessToken);
             AkaMsUpdateJournal journal = await AkaMsLinkUpdater.UpdateAsync(plan, cdn, client, updateRollbackAllowed,
                 update => ReleaseFiles.WriteJsonAsync(Path.Combine(akaMetadataDirectory, "aka-ms-update.json"), update));
-            Console.WriteLine($"Updated aka.ms links for {journal.Variant} {journal.Version}; rollback allowed: {journal.RollbackAllowed}.");
+            Console.WriteLine($"Updated {journal.Channel} aka.ms links for {journal.Variant} {journal.Version}; rollback allowed: {journal.RollbackAllowed}.");
         }
         finally
         {
@@ -124,7 +126,7 @@ try
     }
     else
     {
-        Console.Error.WriteLine("Usage: dotnetup-release prepare <candidates> <preview|daily> <build-id> <commit> <source-build.json> <staging> <metadata> <rollback:true|false>");
+        Console.Error.WriteLine("Usage: dotnetup-release prepare <candidates> <preview|daily|testing> <build-id> <commit> <source-build.json> <staging> <metadata> <rollback:true|false>");
         Console.Error.WriteLine("       dotnetup-release publish <staging> <metadata> (requires BLOB_ACCESS_TOKEN)");
         Console.Error.WriteLine("       dotnetup-release verify <metadata> <blob-publication.json> <downloads>");
         Console.Error.WriteLine("       dotnetup-release update-aka-ms <metadata> <rollback:true|false> (requires AKAMS_APP_ID and AKAMS_CERTIFICATE_PATH)");

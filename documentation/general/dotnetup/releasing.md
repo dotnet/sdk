@@ -157,10 +157,14 @@ The `updateAkaMsLinks` parameter defaults to `false`. To change aliases, set it 
 and also set `dryRun` to `false`. After CDN verification, the updater reads the current
 links through the authenticated management API before submitting any changes.
 
-The `variant` parameter selects `preview` (the default) or `daily`. Each selection consumes
-that variant's already-built, signed candidates; it does not rebrand daily binaries.
-GA candidates are placeholders and cannot be selected. Aka.ms updates apply only to the
-selected variant.
+The `variant` parameter selects `preview` (the default), `daily`, or `testing`. `preview` and
+`daily` each consume that variant's already-built, signed candidates; the pipeline does not
+rebrand daily binaries. `testing` releases the same signed preview candidates (same version,
+blobs, and CDN URLs) but updates only the `https://aka.ms/dotnet/dotnetup/testing/` links, so
+a preview build can be validated end to end before the `preview` links move. GA candidates
+are placeholders and cannot be selected. Aka.ms updates and the rollback check apply only to
+the selected variant's links. The first `testing` release needs `rollback: true` because
+those links do not exist yet.
 
 The `rollback` parameter defaults to `false`. After recording the aka.ms snapshot, and
 before any blob publishing, the [link planner](../../../eng/dotnetup-release/AkaLinkPlanning.cs)
@@ -251,7 +255,7 @@ pipeline-artifact outputs. Inspect:
 - `cdn-release.json`: the retained metadata filename for verified public download URLs
   and hashes. These are `builds.dotnet.microsoft.com` URLs, not authenticated origin URLs. It is written only
   after every anonymous download passes verification.
-- `aka-ms-plan.json`: source build/commit/variant/version, each shortlink, file path/hash,
+- `aka-ms-plan.json`: source build/commit/variant/link channel/version, each shortlink, file path/hash,
   observed public redirect when available, proposed verified CDN target, and planned status.
 - `aka-ms-update.json`: authenticated pre-update targets and each create/update result.
   Retain this journal to recover from a partial aka.ms update.
@@ -267,7 +271,7 @@ status; consult the authenticated current target before recovery.
 ### Updating or rolling back aka.ms links
 
 The [link planner](../../../eng/dotnetup-release/AkaLinkPlanning.cs) records all 20 proposed
-links under `https://aka.ms/dotnet/dotnetup/<variant>/`, including checksum sidecars.
+links under `https://aka.ms/dotnet/dotnetup/<variant>/` (`preview`, `daily`, or `testing`), including checksum sidecars.
 Before public download verification, every proposed target is explicitly unresolved. Only
 after all anonymous CDN downloads pass verification are their actual URLs bound into the
 plan. `updateAkaMsLinks` is an explicit opt-in and defaults to false.

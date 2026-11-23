@@ -9,14 +9,29 @@ namespace Microsoft.DotNet.Dotnetup.Release;
 
 internal static partial class AkaLinkPlanning
 {
-    // Observe public redirects in parallel without following them or calling the authenticated management API.
-    internal static async Task<AkaChangePlan> CreateAsync(ReleaseRecord release, HttpClient client)
+    // The testing channel republishes the signed preview build under separate links; it never selects other binaries.
+    internal static string GetCandidateVariant(string channel) => channel switch
     {
-        IEnumerable<Task<AkaChange>> getAkaChanges = release.Files.Select(file => GetAkaChange(release, client, file));
+        "preview" or "daily" => channel,
+        "testing" => "preview",
+        _ => throw new ArgumentException("Only preview, daily, and testing channels can be released.", nameof(channel))
+    };
+
+    internal static string GetShortUrl(string channel, string fileName) => $"https://aka.ms/dotnet/dotnetup/{channel}/{fileName}";
+
+    // Observe public redirects in parallel without following them or calling the authenticated management API.
+    internal static async Task<AkaChangePlan> CreateAsync(ReleaseRecord release, string channel, HttpClient client)
+    {
+        if (GetCandidateVariant(channel) != release.Variant)
+        {
+            throw new ArgumentException($"The {channel} channel cannot publish a {release.Variant} release.", nameof(channel));
+        }
+
+        IEnumerable<Task<AkaChange>> getAkaChanges = release.Files.Select(file => GetAkaChange(channel, client, file));
         AkaChange[] changes = await Task.WhenAll(getAkaChanges).ConfigureAwait(false);
 
         // Proposed targets remain unresolved until public CDN verification; alias writes remain separately opt-in.
-        return new AkaChangePlan(1, false, release.AzureDevOpsBuildId, release.Commit, release.Variant, release.Version,
+        return new AkaChangePlan(1, false, release.AzureDevOpsBuildId, release.Commit, release.Variant, channel, release.Version,
             DateTimeOffset.UtcNow, "awaiting-cdn-verification",
             [
                 "Aka.ms writes require updateAkaMsLinks=true, dryRun=false, and authorized credentials.",
@@ -28,9 +43,9 @@ internal static partial class AkaLinkPlanning
             ], changes);
     }
 
-    private static async Task<AkaChange> GetAkaChange(ReleaseRecord release, HttpClient client, ReleaseAsset file)
+    private static async Task<AkaChange> GetAkaChange(string channel, HttpClient client, ReleaseAsset file)
     {
-        string shortUrl = $"https://aka.ms/dotnet/dotnetup/{release.Variant}/{file.Name}";
+        string shortUrl = GetShortUrl(channel, file.Name);
         string? previous = null;
         string status = "unavailable";
         string? error = null;
@@ -71,6 +86,7 @@ internal static partial class AkaLinkPlanning
             plan.AzureDevOpsBuildId != release.AzureDevOpsBuildId ||
             plan.Commit != release.Commit ||
             plan.Variant != release.Variant ||
+            !IsChannelForVariant(plan) ||
             plan.Version != release.Version ||
             plan.Changes.Length != release.Files.Length)
         {
@@ -99,6 +115,7 @@ internal static partial class AkaLinkPlanning
             plan.AzureDevOpsBuildId != release.AzureDevOpsBuildId ||
             plan.Commit != release.Commit ||
             plan.Variant != release.Variant ||
+            !IsChannelForVariant(plan) ||
             plan.Version != release.Version ||
             plan.Changes.Length != release.Files.Length)
         {
@@ -111,12 +128,15 @@ internal static partial class AkaLinkPlanning
             if (!files.Remove(change.Name, out CdnAsset? file) ||
                 file.Sha512 != change.Sha512 ||
                 file.DownloadUrl != change.ProposedTarget ||
-                change.ShortUrl != $"https://aka.ms/dotnet/dotnetup/{plan.Variant}/{change.Name}")
+                change.ShortUrl != GetShortUrl(plan.Channel, change.Name))
             {
                 throw new InvalidDataException($"The aka.ms plan does not match the verified CDN asset: {change.Name}");
             }
         }
     }
+
+    internal static bool IsChannelForVariant(AkaChangePlan plan) =>
+        plan.Channel is "preview" or "daily" or "testing" && GetCandidateVariant(plan.Channel) == plan.Variant;
 
     // Public redirects carry the versioned CDN path, so an accidental downgrade can be detected without downloading binaries.
     internal static void EnsureIntentionalRollback(AkaChangePlan plan, bool rollbackAllowed)
@@ -140,7 +160,7 @@ internal static partial class AkaLinkPlanning
 
         if (newer.Count == 0 && unknown.Count == 0)
         {
-            Console.WriteLine($"Rollback check: no aka.ms link points to a newer {plan.Variant} release than {plan.Version}.");
+            Console.WriteLine($"Rollback check: no {plan.Channel} aka.ms link points to a newer {plan.Variant} release than {plan.Version}.");
             return;
         }
 

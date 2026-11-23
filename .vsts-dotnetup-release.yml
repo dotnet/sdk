@@ -4,12 +4,13 @@ pr: none
 
 parameters:
 - name: variant
-  displayName: dotnetup build variant
+  displayName: dotnetup release variant (testing publishes the preview build to the testing aka.ms links)
   type: string
   default: preview
   values:
   - preview
   - daily
+  - testing
 - name: dryRun
   displayName: Dry run (no blob publishing or aka.ms updates)
   type: boolean
