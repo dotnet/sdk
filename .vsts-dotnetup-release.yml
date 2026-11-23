@@ -50,7 +50,7 @@ resources:
   - pipeline: dotnetup
     project: internal
     source: \dotnet\sdk\dotnet-dnup-official-ci
-    branch: refs/heads/dev/jrobich/dnup-release-publishing
+    branch: refs/heads/release/dev/jorobich/dnup-publishing
     tags:
     - PME Signed
     trigger: none
