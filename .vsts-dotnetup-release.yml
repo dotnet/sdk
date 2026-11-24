@@ -63,6 +63,8 @@ resources:
 extends:
   template: azure-pipelines/1ES.Official.Publish.yml@MicroBuildTemplates
   parameters:
+    settings:
+      networkIsolationPolicy: Permissive,CFSClean
     pool:
       name: $(DncEngInternalBuildPool)
       image: 1es-windows-2022
