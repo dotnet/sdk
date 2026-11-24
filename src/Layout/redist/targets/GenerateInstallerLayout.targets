@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <_InstallerLayoutTargetsFile>$(MSBuildThisFileFullPath)</_InstallerLayoutTargetsFile>
-    <_BundledComponentsLayoutStatePrefix>$(IntermediateOutputPath)incremental-layout\bundled-components-$(ProductMonikerRid)</_BundledComponentsLayoutStatePrefix>
+    <_BundledComponentsLayoutStatePrefix>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'incremental-layout', 'bundled-components-$(ProductMonikerRid)'))</_BundledComponentsLayoutStatePrefix>
     <_BundledComponentsLayoutInputFile>$(_BundledComponentsLayoutStatePrefix).inputs</_BundledComponentsLayoutInputFile>
     <_BundledComponentsLayoutOutputFile>$(_BundledComponentsLayoutStatePrefix).outputs</_BundledComponentsLayoutOutputFile>
     <_BundledComponentsLayoutCompletionFile>$(_BundledComponentsLayoutStatePrefix).complete</_BundledComponentsLayoutCompletionFile>

@@ -90,6 +90,19 @@ public class IncrementalLayoutTests : SdkTest
     }
 
     [TestMethod]
+    public void LayoutBundledComponentsSupportsRelativeIntermediateOutputPath()
+    {
+        BundledComponentsLayoutProject project = CreateBundledComponentsLayoutProject(useRelativeIntermediateOutputPath: true);
+        WriteArchive(project.ArchivePath, new Dictionary<string, string> { ["dotnet"] = "host" });
+        CreateFile(project.Root, Path.Combine("packages", "test.library", "1.0.0"), "test.library.1.0.0.nupkg", "library");
+
+        project.Build();
+        File.Exists(project.ArchiveCompletionFile).Should().BeTrue();
+        File.Exists(project.CompletionFile).Should().BeTrue();
+        project.Build().Should().NotContain(nameof(PrepareIncrementalLayout));
+    }
+
+    [TestMethod]
     public void LayoutBundledComponentsSkipsWarmBuildsAndRepairsOwnedOutputs()
     {
         BundledComponentsLayoutProject project = CreateBundledComponentsLayoutProject();
@@ -1046,11 +1059,11 @@ public class IncrementalLayoutTests : SdkTest
     private static string GetMSBuildTasksAssemblyPath() =>
         Path.Combine(Path.GetDirectoryName(typeof(Project).Assembly.Location)!, "Microsoft.Build.Tasks.Core.dll");
 
-    private BundledComponentsLayoutProject CreateBundledComponentsLayoutProject()
+    private BundledComponentsLayoutProject CreateBundledComponentsLayoutProject(bool useRelativeIntermediateOutputPath = false)
     {
         string root = TestAssetsManager.CreateTestDirectory().Path;
         string taskAssembly = typeof(GetArchiveLayout).Assembly.Location;
-        return new BundledComponentsLayoutProject(root, taskAssembly);
+        return new BundledComponentsLayoutProject(root, taskAssembly, useRelativeIntermediateOutputPath);
     }
 
     private static void WriteArchive(string path, IReadOnlyDictionary<string, string> entries)
@@ -1228,7 +1241,7 @@ public class IncrementalLayoutTests : SdkTest
     {
         private readonly string _projectFile;
 
-        public BundledComponentsLayoutProject(string root, string taskAssembly)
+        public BundledComponentsLayoutProject(string root, string taskAssembly, bool useRelativeIntermediateOutputPath)
         {
             Root = root;
             ArchivePath = Path.Combine(root, "downloads", "runtime.zip");
@@ -1240,6 +1253,7 @@ public class IncrementalLayoutTests : SdkTest
             _projectFile = Path.Combine(root, "layout-bundled-components.proj");
             string targetsPath = GetLayoutTargetsPath("GenerateInstallerLayout.targets");
             string msbuildTasksAssembly = GetMSBuildTasksAssemblyPath();
+            string intermediateOutputPath = (useRelativeIntermediateOutputPath ? "obj" : Path.Combine(root, "obj")) + Path.DirectorySeparatorChar;
 
             File.WriteAllText(
                 _projectFile,
@@ -1258,7 +1272,7 @@ public class IncrementalLayoutTests : SdkTest
 
                       <PropertyGroup>
                         <DownloadsFolder>{{Escape(Path.Combine(root, "downloads") + Path.DirectorySeparatorChar)}}</DownloadsFolder>
-                        <IntermediateOutputPath>{{Escape(Path.Combine(root, "obj") + Path.DirectorySeparatorChar)}}</IntermediateOutputPath>
+                        <IntermediateOutputPath>{{Escape(intermediateOutputPath)}}</IntermediateOutputPath>
                         <NuGetPackageRoot>{{Escape(Path.Combine(root, "packages") + Path.DirectorySeparatorChar)}}</NuGetPackageRoot>
                         <OutputPath>{{Escape(Path.Combine(root, "sdk-output") + Path.DirectorySeparatorChar)}}</OutputPath>
                         <ProductMonikerRid>win-x64</ProductMonikerRid>
