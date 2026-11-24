@@ -3,6 +3,10 @@
 
 using System.Formats.Tar;
 using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Microsoft.DotNet.Build.Tasks;
 
@@ -19,14 +23,22 @@ public sealed class GetArchiveLayout : Task
     [Required]
     public ITaskItem[] Archives { get; set; } = [];
 
+    public string TarInventoryDirectory { get; set; } = string.Empty;
+
     [Output]
     public ITaskItem[] Files { get; private set; } = [];
 
+    [Output]
+    public ITaskItem[] InventoriedArchives { get; private set; } = [];
+
     public override bool Execute()
     {
+        var temporaryTars = new List<string>();
+        bool succeeded = false;
         try
         {
             var files = new List<ITaskItem>();
+            var inventoriedArchives = new List<ITaskItem>(Archives.Length);
             // Share resolved parent directories across entries, but only within this inventory.
             var resolvedDirectories = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (ITaskItem archive in Archives)
@@ -60,6 +72,9 @@ public sealed class GetArchiveLayout : Task
                     ? resolvedDestinationDirectory
                     : resolvedDestinationDirectory + Path.DirectorySeparatorChar;
                 string extension = Path.GetExtension(sourceArchive);
+                var inventoriedArchive = new TaskItem(archive);
+                inventoriedArchive.RemoveMetadata("UncompressedTarFile");
+                inventoriedArchives.Add(inventoriedArchive);
 
                 if (extension.Equals(".zip", StringComparison.OrdinalIgnoreCase))
                 {
@@ -74,20 +89,11 @@ public sealed class GetArchiveLayout : Task
                 }
                 else if (sourceArchive.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase))
                 {
-                    using FileStream compressedFileStream = File.OpenRead(sourceArchive);
-                    using var decompressor = new GZipStream(compressedFileStream, CompressionMode.Decompress);
-                    using var reader = new TarReader(decompressor);
-                    while (reader.GetNextEntry() is TarEntry entry)
+                    foreach (string entryName in GetTarEntries(fullSourceArchive, temporaryTars, inventoriedArchive))
                     {
-                        if (entry.EntryType != TarEntryType.Directory)
+                        if (ShouldInclude(entryName, directoriesToCopy))
                         {
-                            string entryName = entry.Name.StartsWith("./", StringComparison.Ordinal)
-                                ? entry.Name[2..]
-                                : entry.Name;
-                            if (ShouldInclude(entryName, directoriesToCopy))
-                            {
-                                AddFile(entryName);
-                            }
+                            AddFile(entryName);
                         }
                     }
                 }
@@ -118,13 +124,104 @@ public sealed class GetArchiveLayout : Task
             }
 
             Files = files.ToArray();
-            return !Log.HasLoggedErrors;
+            InventoriedArchives = inventoriedArchives.ToArray();
+            succeeded = !Log.HasLoggedErrors;
+            return succeeded;
         }
         catch (Exception exception)
         {
             Log.LogErrorFromException(exception, showStackTrace: true);
             return false;
         }
+        finally
+        {
+            if (!succeeded)
+            {
+                foreach (string temporaryTar in temporaryTars)
+                {
+                    try
+                    {
+                        File.Delete(temporaryTar);
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                    {
+                        Log.LogWarningFromException(exception);
+                    }
+                }
+            }
+        }
+    }
+
+    private List<string> GetTarEntries(string sourceArchive, List<string> temporaryTars, TaskItem inventoriedArchive)
+    {
+        using FileStream compressed = File.OpenRead(sourceArchive);
+        if (TarInventoryDirectory.Length == 0)
+        {
+            using var gzip = new GZipStream(compressed, CompressionMode.Decompress);
+            return ReadTarEntries(gzip);
+        }
+
+        string cacheFile = Path.Combine(TarInventoryDirectory, Hash(sourceArchive) + ".v1");
+        string contentHash = Convert.ToHexString(SHA256.HashData(compressed));
+        if (File.Exists(cacheFile))
+        {
+            try
+            {
+                using StreamReader cached = File.OpenText(cacheFile);
+                if (cached.ReadLine() == contentHash)
+                {
+                    string? entriesHash = cached.ReadLine();
+                    string entriesJson = cached.ReadToEnd();
+                    // A damaged inventory must not make live archive files look stale.
+                    if (entriesHash == Hash(entriesJson)
+                        && JsonSerializer.Deserialize(entriesJson, TarInventoryJsonContext.Default.ListString) is { } entries
+                        && entries.All(static entry => !string.IsNullOrEmpty(entry)))
+                    {
+                        return entries;
+                    }
+                }
+            }
+            catch (JsonException exception)
+            {
+                Log.LogMessage(MessageImportance.Low, $"Rebuilding TAR inventory '{cacheFile}': {exception.Message}");
+            }
+        }
+
+        // A seekable TAR lets inventory skip payloads and extraction reuse the same
+        // decompression. Persist only the entry names, never the temporary TAR.
+        Directory.CreateDirectory(TarInventoryDirectory);
+        string temporaryTar = Path.Combine(TarInventoryDirectory, $"{Guid.NewGuid():N}.tar");
+        using var tar = new FileStream(temporaryTar, FileMode.CreateNew, FileAccess.ReadWrite);
+        temporaryTars.Add(temporaryTar);
+        compressed.Position = 0;
+        using (var gzip = new GZipStream(compressed, CompressionMode.Decompress))
+        {
+            gzip.CopyTo(tar);
+        }
+
+        tar.Position = 0;
+        List<string> freshEntries = ReadTarEntries(tar);
+        string freshEntriesJson = JsonSerializer.Serialize(freshEntries, TarInventoryJsonContext.Default.ListString);
+        IncrementalLayoutState.WriteFile(cacheFile, $"{contentHash}\n{Hash(freshEntriesJson)}\n{freshEntriesJson}");
+        ((ITaskItem2)inventoriedArchive).SetMetadataValueLiteral("UncompressedTarFile", temporaryTar);
+        return freshEntries;
+
+        static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+    }
+
+    private static List<string> ReadTarEntries(Stream tar)
+    {
+        var entries = new List<string>();
+        using var reader = new TarReader(tar, leaveOpen: true);
+        while (reader.GetNextEntry() is TarEntry entry)
+        {
+            if (entry.EntryType != TarEntryType.Directory)
+            {
+                entries.Add(entry.Name.StartsWith("./", StringComparison.Ordinal) ? entry.Name[2..] : entry.Name);
+            }
+        }
+
+        return entries;
     }
 
     private static string ResolveExistingPath(string path, Dictionary<string, string> resolvedDirectories, bool isDirectory)
@@ -185,3 +282,6 @@ public sealed class GetArchiveLayout : Task
             path.StartsWith(directory, StringComparison.Ordinal)
             && (path.Length == directory.Length || path[directory.Length] == '/'));
 }
+
+[JsonSerializable(typeof(List<string>))]
+internal partial class TarInventoryJsonContext : JsonSerializerContext;

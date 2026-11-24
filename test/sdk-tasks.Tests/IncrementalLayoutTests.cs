@@ -90,6 +90,51 @@ public class IncrementalLayoutTests : SdkTest
     }
 
     [TestMethod]
+    public void GetArchiveLayoutReusesTarInventoryAndRebuildsDamagedCache()
+    {
+        string root = TestAssetsManager.CreateTestDirectory().Path;
+        string archivePath = Path.Combine(root, "runtime.tar.gz");
+        string inventoryDirectory = Path.Combine(root, "inventory");
+        WriteArchive(archivePath, new Dictionary<string, string> { ["host/first.dll"] = "first" });
+        var archive = new TaskItem(archivePath);
+        archive.SetMetadata("DestinationDirectory", Path.Combine(root, "layout"));
+
+        GetArchiveLayout BuildInventory()
+        {
+            var task = new GetArchiveLayout
+            {
+                Archives = [archive],
+                TarInventoryDirectory = inventoryDirectory,
+                BuildEngine = new MockBuildEngine()
+            };
+            task.Execute().Should().BeTrue();
+            return task;
+        }
+
+        GetArchiveLayout first = BuildInventory();
+        string temporaryTar = first.InventoriedArchives.Single().GetMetadata("UncompressedTarFile");
+        File.Exists(temporaryTar).Should().BeTrue();
+        File.Delete(temporaryTar);
+
+        File.SetLastWriteTimeUtc(archivePath, DateTime.UnixEpoch);
+        GetArchiveLayout warm = BuildInventory();
+        warm.InventoriedArchives.Single().GetMetadata("UncompressedTarFile").Should().BeEmpty();
+        warm.Files.Single().GetMetadata("ArchiveEntry").Should().Be("host/first.dll");
+
+        string cacheFile = Directory.GetFiles(inventoryDirectory).Single();
+        File.WriteAllText(cacheFile, File.ReadAllText(cacheFile).Replace("first.dll", "stale.dll", StringComparison.Ordinal));
+        GetArchiveLayout repaired = BuildInventory();
+        repaired.Files.Single().GetMetadata("ArchiveEntry").Should().Be("host/first.dll");
+        File.Delete(repaired.InventoriedArchives.Single().GetMetadata("UncompressedTarFile"));
+
+        WriteArchive(archivePath, new Dictionary<string, string> { ["host/second.dll"] = "second" });
+        File.SetLastWriteTimeUtc(archivePath, DateTime.UnixEpoch);
+        GetArchiveLayout changed = BuildInventory();
+        changed.Files.Single().GetMetadata("ArchiveEntry").Should().Be("host/second.dll");
+        File.Delete(changed.InventoriedArchives.Single().GetMetadata("UncompressedTarFile"));
+    }
+
+    [TestMethod]
     public void LayoutBundledComponentsSupportsRelativeIntermediateOutputPath()
     {
         BundledComponentsLayoutProject project = CreateBundledComponentsLayoutProject(useRelativeIntermediateOutputPath: true);
@@ -186,9 +231,11 @@ public class IncrementalLayoutTests : SdkTest
     }
 
     [TestMethod]
-    public void LayoutBundledComponentsExtractsArchivesOnlyWhenArchiveInputsChange()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void LayoutBundledComponentsExtractsArchivesOnlyWhenArchiveInputsChange(bool useTarArchive)
     {
-        BundledComponentsLayoutProject project = CreateBundledComponentsLayoutProject();
+        BundledComponentsLayoutProject project = CreateBundledComponentsLayoutProject(useTarArchive: useTarArchive);
         WriteArchive(project.ArchivePath, new Dictionary<string, string>
         {
             ["host/fxr/hostfxr.dll"] = "hostfxr"
@@ -231,6 +278,11 @@ public class IncrementalLayoutTests : SdkTest
         File.Delete(otherArchiveOutput);
         project.Build();
         File.ReadAllText(otherArchiveOutput).Should().Be("other");
+        if (useTarArchive)
+        {
+            string inventoryDirectory = Path.ChangeExtension(project.CompletionFile, "tar-inventory");
+            Directory.EnumerateFiles(inventoryDirectory, "*.tar").Should().BeEmpty();
+        }
     }
 
     [TestMethod]
@@ -1059,17 +1111,31 @@ public class IncrementalLayoutTests : SdkTest
     private static string GetMSBuildTasksAssemblyPath() =>
         Path.Combine(Path.GetDirectoryName(typeof(Project).Assembly.Location)!, "Microsoft.Build.Tasks.Core.dll");
 
-    private BundledComponentsLayoutProject CreateBundledComponentsLayoutProject(bool useRelativeIntermediateOutputPath = false)
+    private BundledComponentsLayoutProject CreateBundledComponentsLayoutProject(bool useRelativeIntermediateOutputPath = false, bool useTarArchive = false)
     {
         string root = TestAssetsManager.CreateTestDirectory().Path;
         string taskAssembly = typeof(GetArchiveLayout).Assembly.Location;
-        return new BundledComponentsLayoutProject(root, taskAssembly, useRelativeIntermediateOutputPath);
+        return new BundledComponentsLayoutProject(root, taskAssembly, useRelativeIntermediateOutputPath, useTarArchive);
     }
 
     private static void WriteArchive(string path, IReadOnlyDictionary<string, string> entries)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.Delete(path);
+        if (path.EndsWith(".tar.gz", StringComparison.Ordinal))
+        {
+            using FileStream compressed = File.Create(path);
+            using var gzip = new GZipStream(compressed, CompressionLevel.Optimal);
+            using var tar = new TarWriter(gzip);
+            foreach ((string name, string content) in entries)
+            {
+                using var contents = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(content));
+                tar.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile, name) { DataStream = contents });
+            }
+
+            return;
+        }
+
         using ZipArchive archive = ZipFile.Open(path, ZipArchiveMode.Create);
         foreach ((string name, string content) in entries)
         {
@@ -1241,10 +1307,11 @@ public class IncrementalLayoutTests : SdkTest
     {
         private readonly string _projectFile;
 
-        public BundledComponentsLayoutProject(string root, string taskAssembly, bool useRelativeIntermediateOutputPath)
+        public BundledComponentsLayoutProject(string root, string taskAssembly, bool useRelativeIntermediateOutputPath, bool useTarArchive)
         {
             Root = root;
-            ArchivePath = Path.Combine(root, "downloads", "runtime.zip");
+            string archiveName = useTarArchive ? "runtime.tar.gz" : "runtime.zip";
+            ArchivePath = Path.Combine(root, "downloads", archiveName);
             LayoutRoot = Path.Combine(root, "layout");
             InputManifestFile = Path.Combine(root, "obj", "incremental-layout", "bundled-components-win-x64.inputs");
             OutputInventoryFile = Path.Combine(root, "obj", "incremental-layout", "bundled-components-win-x64.outputs");
@@ -1285,7 +1352,8 @@ public class IncrementalLayoutTests : SdkTest
                       </PropertyGroup>
                       <ItemGroup>
                         <BundledLayoutComponent Include="TestRuntime">
-                          <DownloadFileName>runtime.zip</DownloadFileName>
+                          <DownloadFileName>{{archiveName}}</DownloadFileName>
+                          <DirectoriesToCopy>{{(useTarArchive ? "host" : "")}}</DirectoriesToCopy>
                           <RelativeLayoutPath></RelativeLayoutPath>
                         </BundledLayoutComponent>
                         <BundledLayoutPackage Include="Test.Package">

@@ -65,8 +65,10 @@
                                                Exclude="$(_BundledComponentsLayoutRoot)sdk\*" />
     </ItemGroup>
 
-    <GetArchiveLayout Archives="@(BundledLayoutComponent)">
+    <GetArchiveLayout Archives="@(BundledLayoutComponent)"
+                      TarInventoryDirectory="$(_BundledComponentsLayoutStatePrefix).tar-inventory">
       <Output TaskParameter="Files" ItemName="_BundledArchiveOutputFile" />
+      <Output TaskParameter="InventoriedArchives" ItemName="_InventoriedBundledArchive" />
     </GetArchiveLayout>
 
     <ItemGroup>
@@ -124,6 +126,7 @@
             Condition="'$(_InvalidBundledArchivesLayout)' == 'true'" />
     <Delete Files="$(_BundledComponentsLayoutCompletionFile)"
             Condition="'$(_InvalidBundledArchivesLayout)' == 'true' or '@(_MissingBundledComponentsOutput)' != '' or '@(_StaleBundledComponentsOutput)' != '' or (Exists('$(_BundledComponentsLayoutCompletionFile)') and '$(_BundledComponentsLayoutCompletionValue)' != 'complete')" />
+    <OnError ExecuteTargets="_DeleteTemporaryBundledTars" />
   </Target>
 
   <Target Name="_LayoutBundledComponentsIncrementally"
@@ -154,6 +157,7 @@
 
     <CompleteIncrementalLayout ExpectedOutputs="@(_LayoutBundledDestination)"
                                CompletionStampFile="$(_BundledComponentsLayoutCompletionFile)" />
+    <OnError ExecuteTargets="_DeleteTemporaryBundledTars" />
   </Target>
 
   <Target Name="_ValidateBundledComponentsLayoutMapping"
@@ -172,12 +176,18 @@
     <!-- Partial extraction does not overwrite, so replace every archive output. -->
     <Delete Files="@(_BundledArchiveOutputFile)" Condition="'$(_BundledComponentsLayoutHasExistingEntries)' == 'true'" />
 
-    <ExtractArchiveToDirectory SourceArchive="%(BundledLayoutComponent.DownloadDestination)"
-                               DestinationDirectory="%(BundledLayoutComponent.DestinationDirectory)"
-                               DirectoriesToCopy="%(BundledLayoutComponent.DirectoriesToCopy)" />
+    <ExtractArchiveToDirectory SourceArchive="%(_InventoriedBundledArchive.DownloadDestination)"
+                               UncompressedTarFile="%(_InventoriedBundledArchive.UncompressedTarFile)"
+                               DestinationDirectory="%(_InventoriedBundledArchive.DestinationDirectory)"
+                               DirectoriesToCopy="%(_InventoriedBundledArchive.DirectoriesToCopy)" />
 
     <CompleteIncrementalLayout ExpectedOutputs="@(_BundledArchiveOutputFile)"
                                CompletionStampFile="$(_BundledArchivesLayoutCompletionFile)" />
+  </Target>
+
+  <Target Name="_DeleteTemporaryBundledTars" AfterTargets="LayoutBundledComponents"
+          Condition="'@(_InventoriedBundledArchive->HasMetadata('UncompressedTarFile'))' != ''">
+    <Delete Files="@(_InventoriedBundledArchive->'%(UncompressedTarFile)')" />
   </Target>
 
   <Target Name="_LayoutBundledComponentsLegacy"

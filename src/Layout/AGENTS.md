@@ -179,6 +179,11 @@ stamp, so a package or SDK-only change recopies those files without re-extractin
 runtime archives. Keep every archive input in both manifests; the combined manifest
 decides whether the archive target is reached.
 
+For TAR archives, preparation caches entry names against the compressed content
+hash and still checks their destinations against the live filesystem. On an
+inventory miss, preparation and extraction share a temporary uncompressed TAR.
+Delete it after the layout target; only the entry inventory is reused across builds.
+
 Preparation compares the expected files with a live listing of owned files.
 The same check invalidates the combined layout and archive stamps as needed and
 provides the stale files to delete. Run full mapping validation only when the
