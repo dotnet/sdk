@@ -189,8 +189,11 @@ The same check invalidates the combined layout and archive stamps as needed and
 provides the stale files to delete. Run full mapping validation only when the
 layout needs work, and verify the outputs after writing them. A missing or empty
 layout directory can skip the existing-output scan and deletion before
-extraction, but it must invalidate both stamps. Missing state alone does not
-make a partially populated layout safe for this shortcut.
+extraction, but it must invalidate both stamps. On that path, the final stamp can
+reuse archive verification and the successful copy results when they account for
+every copy destination. Otherwise, verify the entire layout before stamping.
+Missing state alone does not make a partially populated layout safe for these
+shortcuts.
 
 The [bundled SDK copy](redist/targets/GenerateInstallerLayout.targets) reads the redist
 project's staging tree. Keep test project outputs out of that tree so test builds
@@ -199,7 +202,9 @@ cannot add files to the SDK or invalidate a warm layout.
 Structural mapping validation has a separate stamp keyed by the ordered source
 and destination lists, not the source timestamps. A copy-only edit can reuse it;
 packages named directly rather than discovered by globbing must still be checked
-for existence before changing the layout.
+for existence before changing the layout. On Windows, validation can avoid
+repeated short-name lookups for normalized destinations under a missing layout
+root. Existing roots and source paths still use full path normalization.
 
 The incremental path is disabled when Crossgen, non-Windows runtime-pack symlink
 replacement, or installer assembly deduplication runs. These transforms still use the

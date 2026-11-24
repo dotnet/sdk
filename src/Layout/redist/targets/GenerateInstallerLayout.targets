@@ -153,9 +153,18 @@
 
     <Copy SourceFiles="@(BundledLayoutPackageDownloadFiles);@(BundledUncompressedLayoutPackageFile);@(SdkOutputFile)"
           DestinationFiles="@(BundledLayoutPackageDownloadFiles->'%(DestinationPath)');@(BundledUncompressedLayoutPackageFile->'%(DestinationPath)');@(_BundledSdkOutputDestination)"
-          SkipUnchangedFiles="$(_BundledComponentsLayoutHasExistingEntries)" />
+          SkipUnchangedFiles="$(_BundledComponentsLayoutHasExistingEntries)">
+      <Output TaskParameter="CopiedFiles" ItemName="_CopiedBundledComponent"
+              Condition="'$(_BundledComponentsLayoutHasExistingEntries)' == 'false'" />
+    </Copy>
 
-    <CompleteIncrementalLayout ExpectedOutputs="@(_LayoutBundledDestination)"
+    <!-- A clean layout always extracts and verifies the archives above. The validated
+         mapping has unique destinations, so a successful copy of every input accounts
+         for the rest. Otherwise verify the complete layout before stamping. -->
+    <ItemGroup Condition="'$(_BundledComponentsLayoutHasExistingEntries)' == 'true' or '@(_CopiedBundledComponent->Count())' != '@(_BundledCopySource->Count())'">
+      <_BundledLayoutOutputToVerify Include="@(_LayoutBundledDestination)" />
+    </ItemGroup>
+    <CompleteIncrementalLayout ExpectedOutputs="@(_BundledLayoutOutputToVerify)"
                                CompletionStampFile="$(_BundledComponentsLayoutCompletionFile)" />
     <OnError ExecuteTargets="_DeleteTemporaryBundledTars" />
   </Target>
@@ -164,8 +173,12 @@
           Inputs="$(_BundledComponentsLayoutMappingSourcesFile);$(_BundledComponentsLayoutOutputFile);$(_InstallerLayoutTargetsFile);$(SdkTasksAssembly)"
           Outputs="$(_BundledComponentsLayoutMappingCompletionFile)">
     <Delete Files="$(_BundledComponentsLayoutMappingCompletionFile)" />
+    <PropertyGroup Condition="'$(_BundledComponentsLayoutHasExistingEntries)' == 'false'">
+      <_NewBundledComponentsLayoutRoot>$(_BundledComponentsLayoutRoot)</_NewBundledComponentsLayoutRoot>
+    </PropertyGroup>
     <PrepareIncrementalLayout SourceFiles="@(_BundledArchiveOutputFile->'%(SourceArchive)');@(_BundledCopySource)"
-                              DestinationFiles="@(_LayoutBundledDestination)" />
+                              DestinationFiles="@(_LayoutBundledDestination)"
+                              NewDestinationRoot="$(_NewBundledComponentsLayoutRoot)" />
     <Touch Files="$(_BundledComponentsLayoutMappingCompletionFile)" AlwaysCreate="true" />
   </Target>
 

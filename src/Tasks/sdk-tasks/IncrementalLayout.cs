@@ -35,6 +35,13 @@ public sealed class PrepareIncrementalLayout : Task
     public ITaskItem[] DestinationFiles { get; set; } = [];
 
     /// <summary>
+    /// Gets or sets the fully qualified root of a new output tree. On Windows, a
+    /// missing root can be normalized once instead of looking up short names for
+    /// each destination beneath it.
+    /// </summary>
+    public string NewDestinationRoot { get; set; } = string.Empty;
+
+    /// <summary>
     /// Gets or sets the fully qualified existing files owned by the caller's layout. Files
     /// not present in <see cref="ExpectedOutputs"/> are reported through
     /// <see cref="StaleOutputs"/>.
@@ -70,6 +77,8 @@ public sealed class PrepareIncrementalLayout : Task
             var checkedSources = new HashSet<string>(StringComparer.Ordinal);
             var destinationPaths = new HashSet<string>(pathComparer);
             var expectedOutputs = new List<ITaskItem>(SourceFiles.Length);
+            string? newDestinationPrefix = GetNewDestinationPrefix();
+            string? lookupFreePrefix = newDestinationPrefix?.Replace('~', '_');
 
             for (int index = 0; index < SourceFiles.Length; index++)
             {
@@ -80,13 +89,9 @@ public sealed class PrepareIncrementalLayout : Task
                     sourcePaths.Add(sourcePath);
                 }
 
-                bool destinationPathIsValid = IncrementalLayoutState.TryGetFullPath(
-                    Log,
-                    DestinationFiles[index].ItemSpec,
-                    nameof(DestinationFiles),
-                    out string destinationPath);
-
-                if (!destinationPathIsValid)
+                string destinationPath = DestinationFiles[index].ItemSpec;
+                if (!IsNormalizedNewDestination(destinationPath, newDestinationPrefix, lookupFreePrefix)
+                    && !IncrementalLayoutState.TryGetFullPath(Log, destinationPath, nameof(DestinationFiles), out destinationPath))
                 {
                     continue;
                 }
@@ -139,6 +144,56 @@ public sealed class PrepareIncrementalLayout : Task
             Log.LogErrorFromException(exception, showStackTrace: true);
             return false;
         }
+    }
+
+    private string? GetNewDestinationPrefix()
+    {
+        if (!OperatingSystem.IsWindows() || !NewDestinationRoot.Contains('~')
+            || NewDestinationRoot.Length < 4 || !char.IsAsciiLetter(NewDestinationRoot[0])
+            || NewDestinationRoot[1] != ':' || NewDestinationRoot[2] != '\\')
+        {
+            return null;
+        }
+
+        string root = Path.TrimEndingDirectorySeparator(NewDestinationRoot);
+        if (!string.Equals(root, Path.GetFullPath(root), StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        try
+        {
+            File.GetAttributes(root);
+        }
+        catch (IOException exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return root + '\\';
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Log.LogMessage(MessageImportance.Low, $"Could not confirm that layout root '{root}' is missing: {exception.Message}");
+        }
+
+        return null;
+    }
+
+    private static bool IsNormalizedNewDestination(string path, string? newDestinationPrefix, string? lookupFreePrefix)
+    {
+        if (newDestinationPrefix is null || !path.StartsWith(newDestinationPrefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> suffix = path.AsSpan(newDestinationPrefix.Length);
+        if (suffix.IsEmpty || suffix.IndexOfAny('~', ':', '\0') >= 0)
+        {
+            return false;
+        }
+
+        // A missing root cannot have short names below it. Check lexical normalization
+        // on a same-length drive path without a tilde, so .NET does not query the disk.
+        string lookupFreePath = string.Concat(lookupFreePrefix, suffix);
+        return string.Equals(lookupFreePath, Path.GetFullPath(lookupFreePath), StringComparison.Ordinal);
     }
 }
 

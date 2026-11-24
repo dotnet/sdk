@@ -187,7 +187,9 @@ public class IncrementalLayoutTests : SdkTest
         File.Exists(Path.Combine(project.LayoutRoot, "shared", "stale.dll")).Should().BeFalse();
 
         File.Delete(packageOutput);
-        project.Build();
+        var completionOutputCounts = new List<int>();
+        project.Build(completionOutputCounts: completionOutputCounts);
+        completionOutputCounts.Should().Equal([5], "a repair still verifies the entire populated layout");
         File.ReadAllText(packageOutput).Should().Be("package");
 
         string sdkSource = Path.Combine(project.Root, "sdk-output", "Sdks", "sdk.dll");
@@ -304,7 +306,9 @@ public class IncrementalLayoutTests : SdkTest
 
         File.Exists(project.CompletionFile).Should().BeTrue();
         File.Exists(project.ArchiveCompletionFile).Should().BeTrue();
-        project.Build();
+        var completionOutputCounts = new List<int>();
+        project.Build(completionOutputCounts: completionOutputCounts);
+        completionOutputCounts.Should().Equal([1, 0], "archive outputs are checked once and successful copies need no second scan on a clean layout");
         File.ReadAllText(Path.Combine(project.LayoutRoot, "dotnet")).Should().Be("host");
         File.ReadAllText(Path.Combine(project.LayoutRoot, "library-packs", "Test.Library.1.0.0.nupkg")).Should().Be("library");
         File.ReadAllText(Path.Combine(project.LayoutRoot, "sdk", "1.0.0", "sdk.dll")).Should().Be("sdk");
@@ -401,6 +405,37 @@ public class IncrementalLayoutTests : SdkTest
             BuildEngine = new MockBuildEngine()
         };
         overlappingMappings.Execute().Should().BeFalse();
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void PrepareIncrementalLayoutNormalizesAndRejectsDuplicateDestinationsUnderLayoutRoot(bool populateLayout)
+    {
+        string root = TestAssetsManager.CreateTestDirectory().Path;
+        string source = CreateFile(root, "inputs", "payload.dll", "payload");
+        string layoutRoot = Path.Combine(root, "layout~literal");
+        string destination = Path.Combine(layoutRoot, "sdk", "payload.dll");
+        string alternatePath = Path.Combine(layoutRoot, "sdk", "child", "..", "payload.dll");
+
+        if (populateLayout)
+        {
+            CreateFile(layoutRoot, "sdk", "payload.dll", "existing");
+        }
+
+        var prepare = new PrepareIncrementalLayout
+        {
+            SourceFiles = [new TaskItem(source)],
+            DestinationFiles = [new TaskItem(alternatePath)],
+            NewDestinationRoot = layoutRoot + Path.DirectorySeparatorChar,
+            BuildEngine = new MockBuildEngine()
+        };
+        prepare.Execute().Should().BeTrue();
+        prepare.ExpectedOutputs.Single().ItemSpec.Should().Be(Path.GetFullPath(destination));
+
+        prepare.SourceFiles = [new TaskItem(source), new TaskItem(source)];
+        prepare.DestinationFiles = [new TaskItem(destination), new TaskItem(alternatePath)];
+        prepare.Execute().Should().BeFalse();
     }
 
     [TestMethod]
@@ -1385,7 +1420,8 @@ public class IncrementalLayoutTests : SdkTest
         public HashSet<string> Build(
             string version = "1.0.0",
             bool isCrossgenSupported = false,
-            bool skipBuildingInstallers = true)
+            bool skipBuildingInstallers = true,
+            List<int>? completionOutputCounts = null)
         {
             var globalProperties = new Dictionary<string, string>
             {
@@ -1395,18 +1431,43 @@ public class IncrementalLayoutTests : SdkTest
             };
             using var collection = new ProjectCollection(globalProperties);
             Project project = collection.LoadProject(_projectFile);
-            var logger = new BundledLayoutTaskLogger();
+            var logger = new BundledLayoutTaskLogger(completionOutputCounts);
             collection.RegisterLogger(logger);
             project.Build("LayoutBundledComponents").Should().BeTrue();
             return logger.Tasks;
         }
     }
 
-    private sealed class BundledLayoutTaskLogger : Logger
+    private sealed class BundledLayoutTaskLogger(List<int>? completionOutputCounts) : Logger
     {
         public HashSet<string> Tasks { get; } = [];
 
-        public override void Initialize(IEventSource source) =>
-            source.TaskStarted += (_, args) => Tasks.Add(args.TaskName.Split('.').Last());
+        public override void Initialize(IEventSource source)
+        {
+            var completionTasks = new Dictionary<int, int>();
+            source.TaskStarted += (_, args) =>
+            {
+                string taskName = args.TaskName.Split('.').Last();
+                Tasks.Add(taskName);
+                if (completionOutputCounts is not null && taskName == nameof(CompleteIncrementalLayout))
+                {
+                    completionTasks.Add(args.BuildEventContext!.TaskId, completionOutputCounts.Count);
+                    completionOutputCounts.Add(0);
+                }
+            };
+
+            if (completionOutputCounts is not null)
+            {
+                ((IEventSource3)source).IncludeTaskInputs();
+                source.AnyEventRaised += (_, args) =>
+                {
+                    if (args is TaskParameterEventArgs { Kind: TaskParameterMessageKind.TaskInput, ParameterName: nameof(CompleteIncrementalLayout.ExpectedOutputs) } parameter
+                        && completionTasks.TryGetValue(parameter.BuildEventContext!.TaskId, out int index))
+                    {
+                        completionOutputCounts[index] = parameter.Items.Count;
+                    }
+                };
+            }
+        }
     }
 }
