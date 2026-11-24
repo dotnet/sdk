@@ -6,6 +6,8 @@
     <_BundledComponentsLayoutInputFile>$(_BundledComponentsLayoutStatePrefix).inputs</_BundledComponentsLayoutInputFile>
     <_BundledComponentsLayoutOutputFile>$(_BundledComponentsLayoutStatePrefix).outputs</_BundledComponentsLayoutOutputFile>
     <_BundledComponentsLayoutCompletionFile>$(_BundledComponentsLayoutStatePrefix).complete</_BundledComponentsLayoutCompletionFile>
+    <_BundledComponentsLayoutMappingSourcesFile>$(_BundledComponentsLayoutStatePrefix).mapping.sources</_BundledComponentsLayoutMappingSourcesFile>
+    <_BundledComponentsLayoutMappingCompletionFile>$(_BundledComponentsLayoutStatePrefix).mapping.complete</_BundledComponentsLayoutMappingCompletionFile>
     <_BundledArchivesLayoutInputFile>$(_BundledComponentsLayoutStatePrefix).archives.inputs</_BundledArchivesLayoutInputFile>
     <_BundledArchivesLayoutCompletionFile>$(_BundledComponentsLayoutStatePrefix).archives.complete</_BundledArchivesLayoutCompletionFile>
     <_UseLegacyBundledComponentsLayout Condition="'$(IsCrossgenSupported)' == 'true' or ('$(BundleRuntimePacks)' == 'true' and !$([MSBuild]::IsOSPlatform('WINDOWS'))) or '$(SkipBuildingInstallers)' != 'true'">true</_UseLegacyBundledComponentsLayout>
@@ -131,8 +133,15 @@
           Condition="'$(_UseLegacyBundledComponentsLayout)' != 'true'">
     <Delete Files="$(_BundledComponentsLayoutCompletionFile)" />
 
-    <PrepareIncrementalLayout SourceFiles="@(_BundledArchiveOutputFile->'%(SourceArchive)');@(_BundledCopySource)"
-                              DestinationFiles="@(_LayoutBundledDestination)" />
+    <!-- These packages are named directly, rather than discovered by listing the staging directories. -->
+    <Error Condition="'@(BundledUncompressedLayoutPackageFile)' != '' and !Exists('%(BundledUncompressedLayoutPackageFile.FullPath)')"
+           Text="The incremental layout input '%(BundledUncompressedLayoutPackageFile.FullPath)' does not exist." />
+
+    <WriteLinesToFile File="$(_BundledComponentsLayoutMappingSourcesFile)"
+                      Lines="@(_BundledArchiveOutputFile->'%(SourceArchive)');@(_BundledCopySource)"
+                      Overwrite="true"
+                      WriteOnlyWhenDifferent="true" />
+    <CallTarget Targets="_ValidateBundledComponentsLayoutMapping" />
 
     <Delete Files="@(_StaleBundledComponentsOutput)" />
 
@@ -145,6 +154,15 @@
 
     <CompleteIncrementalLayout ExpectedOutputs="@(_LayoutBundledDestination)"
                                CompletionStampFile="$(_BundledComponentsLayoutCompletionFile)" />
+  </Target>
+
+  <Target Name="_ValidateBundledComponentsLayoutMapping"
+          Inputs="$(_BundledComponentsLayoutMappingSourcesFile);$(_BundledComponentsLayoutOutputFile);$(_InstallerLayoutTargetsFile);$(SdkTasksAssembly)"
+          Outputs="$(_BundledComponentsLayoutMappingCompletionFile)">
+    <Delete Files="$(_BundledComponentsLayoutMappingCompletionFile)" />
+    <PrepareIncrementalLayout SourceFiles="@(_BundledArchiveOutputFile->'%(SourceArchive)');@(_BundledCopySource)"
+                              DestinationFiles="@(_LayoutBundledDestination)" />
+    <Touch Files="$(_BundledComponentsLayoutMappingCompletionFile)" AlwaysCreate="true" />
   </Target>
 
   <Target Name="_ExtractBundledArchivesIncrementally"

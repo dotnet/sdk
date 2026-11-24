@@ -191,6 +191,11 @@ The [bundled SDK copy](redist/targets/GenerateInstallerLayout.targets) reads the
 project's staging tree. Keep test project outputs out of that tree so test builds
 cannot add files to the SDK or invalidate a warm layout.
 
+Structural mapping validation has a separate stamp keyed by the ordered source
+and destination lists, not the source timestamps. A copy-only edit can reuse it;
+packages named directly rather than discovered by globbing must still be checked
+for existence before changing the layout.
+
 The incremental path is disabled when Crossgen, non-Windows runtime-pack symlink
 replacement, or installer assembly deduplication runs. These transforms still use the
 legacy full-layout cleanup until they can participate in the incremental ownership

@@ -138,7 +138,7 @@ public class IncrementalLayoutTests : SdkTest
         File.GetLastWriteTimeUtc(hostOutput).Should().Be(hostTimestamp);
 
         CreateFile(project.LayoutRoot, "shared", "stale.dll", "stale");
-        project.Build().Should().Contain(nameof(PrepareIncrementalLayout));
+        project.Build().Should().NotContain(nameof(PrepareIncrementalLayout));
         File.Exists(Path.Combine(project.LayoutRoot, "shared", "stale.dll")).Should().BeFalse();
 
         File.Delete(packageOutput);
@@ -148,7 +148,7 @@ public class IncrementalLayoutTests : SdkTest
         string sdkSource = Path.Combine(project.Root, "sdk-output", "Sdks", "sdk.dll");
         File.WriteAllText(sdkSource, "updated sdk");
         File.SetLastWriteTimeUtc(sdkSource, DateTime.UnixEpoch);
-        project.Build();
+        project.Build().Should().NotContain(nameof(PrepareIncrementalLayout));
         File.ReadAllText(sdkOutput).Should().Be("updated sdk");
         File.WriteAllText(sdkSource, "sdk");
         project.Build();
@@ -163,7 +163,7 @@ public class IncrementalLayoutTests : SdkTest
         File.Exists(hostOutput).Should().BeFalse();
         File.ReadAllText(Path.Combine(project.LayoutRoot, "host", "fxr", "new-hostfxr.dll")).Should().Be("new hostfxr");
 
-        project.Build(version: "2.0.0");
+        project.Build(version: "2.0.0").Should().Contain(nameof(PrepareIncrementalLayout));
         File.Exists(sdkOutput).Should().BeFalse();
         File.ReadAllText(Path.Combine(project.LayoutRoot, "sdk", "2.0.0", "Sdks", "sdk.dll")).Should().Be("sdk");
 
@@ -1266,8 +1266,10 @@ public class IncrementalLayoutTests : SdkTest
                       <UsingTask TaskName="Microsoft.DotNet.Build.Tasks.CompleteIncrementalLayout" AssemblyFile="{{Escape(taskAssembly)}}" />
                       <UsingTask TaskName="Microsoft.Build.Tasks.CallTarget" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
                       <UsingTask TaskName="Microsoft.Build.Tasks.Copy" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
+                      <UsingTask TaskName="Microsoft.Build.Tasks.Error" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
                       <UsingTask TaskName="Microsoft.Build.Tasks.ReadLinesFromFile" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
                       <UsingTask TaskName="Microsoft.Build.Tasks.RemoveDir" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
+                      <UsingTask TaskName="Microsoft.Build.Tasks.Touch" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
                       <UsingTask TaskName="Microsoft.Build.Tasks.WriteLinesToFile" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
 
                       <PropertyGroup>
