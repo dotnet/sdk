@@ -7114,6 +7114,61 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
         [TestMethod]
+        public async Task RecursiveLocalFunction_NullArgumentEndsRecursion_OutArgumentIsKnownAsync()
+        {
+            // The recursive call runs with a null argument, which makes its own recursive branch infeasible,
+            // so the value assigned to the out argument is still known after the outer call.
+            await VerifyCSharpAnalyzerAsync("""
+                class C
+                {
+                    static bool Check()
+                    {
+                        void Assign(object next, out int value)
+                        {
+                            value = 3;
+                            if (next != null)
+                                Assign(null, out value);
+                        }
+
+                        Assign(new object(), out int x);
+                        return x == 3;
+                    }
+                }
+                """,
+            GetCSharpResultAt(13, 16, "x == 3", "true"));
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
+        [TestMethod]
+        public async Task MutuallyRecursiveLocalFunctions_NullArgumentEndsRecursion_OutArgumentIsKnownAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                class C
+                {
+                    static bool Check()
+                    {
+                        void A(object next, out int value)
+                        {
+                            value = 3;
+                            if (next != null)
+                                B(null, out value);
+                        }
+
+                        void B(object next, out int value)
+                        {
+                            A(next, out value);
+                        }
+
+                        A(new object(), out int x);
+                        return x == 3;
+                    }
+                }
+                """,
+            GetCSharpResultAt(18, 16, "x == 3", "true"));
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
+        [TestMethod]
         public async Task NestedLambdaAndLocalFunctionsWithCapturesAsync()
         {
             await VerifyCSharpAnalyzerAsync("""
