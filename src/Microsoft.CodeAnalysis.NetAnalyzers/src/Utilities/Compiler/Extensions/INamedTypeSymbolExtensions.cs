@@ -298,7 +298,6 @@ namespace Analyzer.Utilities.Extensions
             Debug.Assert(type.TypeKind is TypeKind.Class or TypeKind.Struct);
             Debug.Assert(baseSymbol.Kind is SymbolKind.Method or SymbolKind.Property or SymbolKind.Event);
 
-            var hasBaseSymbolTypeInInheritanceChain = false;
             var currentType = type.BaseType;
             while (currentType is not null)
             {
@@ -308,11 +307,15 @@ namespace Analyzer.Utilities.Extensions
                     return !overridenSymbol.IsSealed;
                 }
 
-                hasBaseSymbolTypeInInheritanceChain |= SymbolEqualityComparer.Default.Equals(currentType, baseSymbol.ContainingType);
+                if (SymbolEqualityComparer.Default.Equals(currentType, baseSymbol.ContainingType))
+                {
+                    return true;
+                }
+
                 currentType = currentType.BaseType;
             }
 
-            return hasBaseSymbolTypeInInheritanceChain;
+            return false;
         }
     }
 }
