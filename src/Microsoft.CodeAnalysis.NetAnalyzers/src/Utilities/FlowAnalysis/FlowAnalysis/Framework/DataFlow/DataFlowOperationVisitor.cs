@@ -115,6 +115,13 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         private readonly ImmutableDictionary<IOperation, IDataFlowAnalysisResult<TAbstractAnalysisValue>>.Builder _interproceduralResultsBuilder;
 
         /// <summary>
+        /// Context sensitive interprocedural analysis results for each callsite and invoked method. A delegate invocation with
+        /// several possible targets has one result per target here, while <see cref="_interproceduralResultsBuilder"/> keeps only
+        /// the last one. Dependent analyses look up their PointsTo, Copy and ValueContent results here.
+        /// </summary>
+        private readonly ImmutableDictionary<(IOperation Operation, IMethodSymbol Method), IDataFlowAnalysisResult<TAbstractAnalysisValue>>.Builder _interproceduralResultsByTargetBuilder;
+
+        /// <summary>
         /// Dictionary storing context insensitive interprocedural analysis results for escaped local function.
         /// </summary>
         private readonly ImmutableDictionary<IMethodSymbol, IDataFlowAnalysisResult<TAbstractAnalysisValue>>.Builder _standaloneLocalFunctionAnalysisResultsBuilder;
@@ -147,6 +154,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
         internal Dictionary<ThrownExceptionInfo, TAnalysisData>? AnalysisDataForUnhandledThrowOperations { get; private set; }
         public ImmutableDictionary<IOperation, IDataFlowAnalysisResult<TAbstractAnalysisValue>> InterproceduralResultsMap => _interproceduralResultsBuilder.ToImmutable();
+        internal ImmutableDictionary<(IOperation Operation, IMethodSymbol Method), IDataFlowAnalysisResult<TAbstractAnalysisValue>> InterproceduralResultsByTargetMap => _interproceduralResultsByTargetBuilder.ToImmutable();
         public ImmutableDictionary<IMethodSymbol, IDataFlowAnalysisResult<TAbstractAnalysisValue>> StandaloneLocalFunctionAnalysisResultsMap => _standaloneLocalFunctionAnalysisResultsBuilder.ToImmutable();
         internal LambdaAndLocalFunctionAnalysisInfo LambdaAndLocalFunctionAnalysisInfo =>
             new(_escapedLocalFunctions, _analyzedLocalFunctions, _escapedLambdas, _analyzedLambdas);
@@ -277,6 +285,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             _visitedLambdas = new HashSet<IFlowAnonymousFunctionOperation>();
             _returnValueOperations = OwningSymbol is IMethodSymbol method && !method.ReturnsVoid ? new HashSet<IOperation>() : null;
             _interproceduralResultsBuilder = ImmutableDictionary.CreateBuilder<IOperation, IDataFlowAnalysisResult<TAbstractAnalysisValue>>();
+            _interproceduralResultsByTargetBuilder = ImmutableDictionary.CreateBuilder<(IOperation Operation, IMethodSymbol Method), IDataFlowAnalysisResult<TAbstractAnalysisValue>>(InterproceduralCallTargetComparer.Instance);
             _standaloneLocalFunctionAnalysisResultsBuilder = ImmutableDictionary.CreateBuilder<IMethodSymbol, IDataFlowAnalysisResult<TAbstractAnalysisValue>>();
             _escapedLocalFunctions = ImmutableHashSet.CreateBuilder<IMethodSymbol>();
             _analyzedLocalFunctions = ImmutableHashSet.CreateBuilder<IMethodSymbol>();
@@ -2247,9 +2256,10 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             }
 
             // Compute the dependent interprocedural PointsTo and Copy analysis results, if any.
-            var pointsToAnalysisResult = (PointsToAnalysisResult?)DataFlowAnalysisContext.PointsToAnalysisResult?.TryGetInterproceduralResult(originalOperation);
-            var copyAnalysisResult = DataFlowAnalysisContext.CopyAnalysisResult?.TryGetInterproceduralResult(originalOperation);
-            var valueContentAnalysisResult = DataFlowAnalysisContext.ValueContentAnalysisResult?.TryGetInterproceduralResult(originalOperation);
+            // Look them up per invoked method: a delegate invocation can have several possible targets.
+            var pointsToAnalysisResult = (PointsToAnalysisResult?)DataFlowAnalysisContext.PointsToAnalysisResult?.TryGetInterproceduralResult(originalOperation, invokedMethod);
+            var copyAnalysisResult = DataFlowAnalysisContext.CopyAnalysisResult?.TryGetInterproceduralResult(originalOperation, invokedMethod);
+            var valueContentAnalysisResult = DataFlowAnalysisContext.ValueContentAnalysisResult?.TryGetInterproceduralResult(originalOperation, invokedMethod);
 
             // Compute the CFG for the invoked method.
             var cfg = pointsToAnalysisResult?.ControlFlowGraph ??
@@ -2302,6 +2312,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                     // Save the interprocedural result for the invocation/creation operation.
                     // Note that we Update instead of invoking .Add as we may execute the analysis multiple times for fixed point computation.
                     _interproceduralResultsBuilder[originalOperation] = analysisResult;
+                    _interproceduralResultsByTargetBuilder[(originalOperation, invokedMethod)] = analysisResult;
 
                     _escapedLocalFunctions.AddRange(analysisResult.LambdaAndLocalFunctionAnalysisInfo.EscapedLocalFunctions);
                     _analyzedLocalFunctions.AddRange(analysisResult.LambdaAndLocalFunctionAnalysisInfo.AnalyzedLocalFunctions);

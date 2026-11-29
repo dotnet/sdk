@@ -176,6 +176,7 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests
                 ImmutableDictionary<BasicBlock, TestBlockResult>.Empty, values,
                 ImmutableDictionary<IOperation, PredicateValueKind>.Empty, null,
                 ImmutableDictionary<IOperation, IDataFlowAnalysisResult<int>>.Empty,
+                ImmutableDictionary<(IOperation Operation, IMethodSymbol Method), IDataFlowAnalysisResult<int>>.Empty,
                 ImmutableDictionary<IMethodSymbol, IDataFlowAnalysisResult<int>>.Empty,
                 lambdaInfo, new TestBlockResult(cfg.Blocks[0]), new TestBlockResult(cfg.Blocks[cfg.Blocks.Length - 1]),
                 null, null, null, null, cfg, Unknown);

@@ -13356,5 +13356,81 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
             }.RunAsync(CancellationToken.None);
         }
+
+        // A delegate invocation with several known targets must analyze each target with its own interprocedural results.
+        // Before the fix, every target was analyzed with the results of one target, chosen by hash set order, so the
+        // object was reported as not disposed or not at all, varying between runs, instead of as maybe disposed.
+
+        [TestMethod]
+        public Task DelegateInvocationWithMethodGroupTargets_EachTargetAnalyzed_MayBeNotDisposedAsync()
+            => VerifyMultipleDelegateTargetsAsync("""
+                using System;
+
+                class A : IDisposable
+                {
+                    public void Dispose() { }
+                }
+
+                class Test
+                {
+                    void M1(bool flag)
+                    {
+                        var a = new A();
+                        Action<A> action;
+                        if (flag)
+                            action = DisposeIt;
+                        else
+                            action = KeepIt;
+                        action(a);
+                    }
+
+                    static void DisposeIt(A x) => x.Dispose();
+                    static void KeepIt(A x) { }
+                }
+                """);
+
+        [TestMethod]
+        public Task DelegateInvocationWithLambdaTargets_EachTargetAnalyzed_MayBeNotDisposedAsync()
+            => VerifyMultipleDelegateTargetsAsync("""
+                using System;
+
+                class A : IDisposable
+                {
+                    public void Dispose() { }
+                }
+
+                class Test
+                {
+                    void M1(bool flag)
+                    {
+                        var a = new A();
+                        Action<A> action;
+                        if (flag)
+                            action = x => x.Dispose();
+                        else
+                            action = x => { };
+                        action(a);
+                    }
+                }
+                """);
+
+        private static Task VerifyMultipleDelegateTargetsAsync(string source)
+            => new VerifyCS.Test
+            {
+                TestState =
+                {
+                    Sources = { source },
+                    AnalyzerConfigFiles = { ("/.editorconfig", """
+                        root = true
+
+                        [*]
+                        dotnet_code_quality.dispose_analysis_kind = NonExceptionPaths
+                        """) },
+                    ExpectedDiagnostics =
+                    {
+                        GetCSharpMayBeNotDisposedResultAt(12, 17, "new A()"),
+                    },
+                },
+            }.RunAsync(CancellationToken.None);
     }
 }

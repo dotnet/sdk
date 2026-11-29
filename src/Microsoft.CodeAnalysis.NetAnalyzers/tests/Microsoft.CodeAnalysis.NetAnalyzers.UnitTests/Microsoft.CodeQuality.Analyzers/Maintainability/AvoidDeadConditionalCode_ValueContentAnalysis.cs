@@ -3396,6 +3396,35 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
         [TestMethod]
+        public async Task DelegateInvocationWithLambdaTargets_EachTargetAnalyzed_NoDiagnosticAsync()
+        {
+            // Each target must be analyzed with its own interprocedural results. Before the fix, both targets were
+            // analyzed with one target's results, so 'x' looked like a constant and 'x == 1' was reported as always
+            // true or always false, depending on hash set order.
+            await VerifyCSharpAnalyzerAsync("""
+                using System;
+
+                class C
+                {
+                    void M(bool flag)
+                    {
+                        Func<int> f;
+                        if (flag)
+                            f = () => 1;
+                        else
+                            f = () => 2;
+
+                        var x = f();
+                        if (x == 1)
+                        {
+                        }
+                    }
+                }
+                """);
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
         public async Task LocalFunctionInvocation_StaticLocalUsesCallerAliasesAsync()
         {
             await VerifyCSharpContextSensitiveAnalyzerAsync("""
