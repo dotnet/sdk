@@ -25,6 +25,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         private readonly ImmutableDictionary<IOperation, TAbstractAnalysisValue> _operationStateMap;
         private readonly ImmutableDictionary<IOperation, PredicateValueKind> _predicateValueKindMap;
         private readonly ImmutableDictionary<IOperation, IDataFlowAnalysisResult<TAbstractAnalysisValue>> _interproceduralResultsMap;
+        private readonly ImmutableDictionary<(IOperation Operation, IMethodSymbol Method), IDataFlowAnalysisResult<TAbstractAnalysisValue>> _interproceduralResultsByTargetMap;
         private readonly ImmutableDictionary<IMethodSymbol, IDataFlowAnalysisResult<TAbstractAnalysisValue>> _standaloneLocalFunctionAnalysisResultsMap;
         private readonly TAbstractAnalysisValue _defaultUnknownValue;
         private readonly object? _analysisDataForUnhandledThrowOperations;
@@ -35,6 +36,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             ImmutableDictionary<IOperation, PredicateValueKind> predicateValueKindMap,
             (TAbstractAnalysisValue, PredicateValueKind)? returnValueAndPredicateKind,
             ImmutableDictionary<IOperation, IDataFlowAnalysisResult<TAbstractAnalysisValue>> interproceduralResultsMap,
+            ImmutableDictionary<(IOperation Operation, IMethodSymbol Method), IDataFlowAnalysisResult<TAbstractAnalysisValue>> interproceduralResultsByTargetMap,
             ImmutableDictionary<IMethodSymbol, IDataFlowAnalysisResult<TAbstractAnalysisValue>> standaloneLocalFunctionAnalysisResultsMap,
             LambdaAndLocalFunctionAnalysisInfo lambdaAndLocalFunctionAnalysisInfo,
             TBlockAnalysisResult entryBlockOutput,
@@ -51,6 +53,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             _predicateValueKindMap = predicateValueKindMap;
             ReturnValueAndPredicateKind = returnValueAndPredicateKind;
             _interproceduralResultsMap = interproceduralResultsMap;
+            _interproceduralResultsByTargetMap = interproceduralResultsByTargetMap;
             _standaloneLocalFunctionAnalysisResultsMap = standaloneLocalFunctionAnalysisResultsMap;
             LambdaAndLocalFunctionAnalysisInfo = lambdaAndLocalFunctionAnalysisInfo;
             EntryBlockOutput = entryBlockOutput;
@@ -65,7 +68,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
         protected DataFlowAnalysisResult(DataFlowAnalysisResult<TBlockAnalysisResult, TAbstractAnalysisValue> other)
             : this(other._basicBlockStateMap, other._operationStateMap, other._predicateValueKindMap, other.ReturnValueAndPredicateKind,
-                   other._interproceduralResultsMap, other._standaloneLocalFunctionAnalysisResultsMap, other.LambdaAndLocalFunctionAnalysisInfo,
+                   other._interproceduralResultsMap, other._interproceduralResultsByTargetMap, other._standaloneLocalFunctionAnalysisResultsMap, other.LambdaAndLocalFunctionAnalysisInfo,
                    other.EntryBlockOutput, other.ExitBlockOutput, other.ExceptionPathsExitBlockOutput,
                    other.MergedStateForUnhandledThrowOperations, other._analysisDataForUnhandledThrowOperations, other.TaskWrappedValuesMap,
                    other.ControlFlowGraph, other._defaultUnknownValue)
@@ -78,7 +81,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         {
             return new DataFlowAnalysisResult<TBlockAnalysisResult, TAbstractAnalysisValue>(
                 _basicBlockStateMap, _operationStateMap, _predicateValueKindMap, ReturnValueAndPredicateKind,
-                _interproceduralResultsMap, _standaloneLocalFunctionAnalysisResultsMap, LambdaAndLocalFunctionAnalysisInfo,
+                _interproceduralResultsMap, _interproceduralResultsByTargetMap, _standaloneLocalFunctionAnalysisResultsMap, LambdaAndLocalFunctionAnalysisInfo,
                 EntryBlockOutput, ExitBlockOutput, ExceptionPathsExitBlockOutput, mergedStateForUnhandledThrowOperationsOpt,
                 analysisDataForUnhandledThrowOperations, TaskWrappedValuesMap, ControlFlowGraph, _defaultUnknownValue);
         }
@@ -87,7 +90,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         {
             return new DataFlowAnalysisResult<TBlockAnalysisResult, TAbstractAnalysisValue>(
                 _basicBlockStateMap, operationStateMap, _predicateValueKindMap, ReturnValueAndPredicateKind,
-                _interproceduralResultsMap, _standaloneLocalFunctionAnalysisResultsMap, LambdaAndLocalFunctionAnalysisInfo,
+                _interproceduralResultsMap, _interproceduralResultsByTargetMap, _standaloneLocalFunctionAnalysisResultsMap, LambdaAndLocalFunctionAnalysisInfo,
                 EntryBlockOutput, ExitBlockOutput, ExceptionPathsExitBlockOutput, MergedStateForUnhandledThrowOperations,
                 _analysisDataForUnhandledThrowOperations, TaskWrappedValuesMap, ControlFlowGraph, _defaultUnknownValue);
         }
@@ -146,6 +149,20 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         internal DataFlowAnalysisResult<TBlockAnalysisResult, TAbstractAnalysisValue>? TryGetInterproceduralResult(IOperation operation)
         {
             if (_interproceduralResultsMap.TryGetValue(operation, out var result))
+            {
+                return (DataFlowAnalysisResult<TBlockAnalysisResult, TAbstractAnalysisValue>)result;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Gets the interprocedural result for the given invocation and invoked method. A delegate invocation can have several
+        /// possible targets, and <see cref="TryGetInterproceduralResult(IOperation)"/> returns the result of only one of them.
+        /// </summary>
+        internal DataFlowAnalysisResult<TBlockAnalysisResult, TAbstractAnalysisValue>? TryGetInterproceduralResult(IOperation operation, IMethodSymbol invokedMethod)
+        {
+            if (_interproceduralResultsByTargetMap.TryGetValue((operation, invokedMethod), out var result))
             {
                 return (DataFlowAnalysisResult<TBlockAnalysisResult, TAbstractAnalysisValue>)result;
             }
@@ -220,5 +237,23 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         public TBlockAnalysisResult? MergedStateForUnhandledThrowOperations { get; }
         public PredicateValueKind GetPredicateKind(IOperation operation) => _predicateValueKindMap.TryGetValue(operation, out var valueKind) ? valueKind : PredicateValueKind.Unknown;
         internal Dictionary<PointsToAbstractValue, TAbstractAnalysisValue>? TaskWrappedValuesMap { get; }
+    }
+
+    /// <summary>
+    /// Compares interprocedural call targets: the invocation operation by reference and the invoked method by symbol equality.
+    /// </summary>
+    internal sealed class InterproceduralCallTargetComparer : IEqualityComparer<(IOperation Operation, IMethodSymbol Method)>
+    {
+        public static readonly InterproceduralCallTargetComparer Instance = new();
+
+        private InterproceduralCallTargetComparer()
+        {
+        }
+
+        public bool Equals((IOperation Operation, IMethodSymbol Method) x, (IOperation Operation, IMethodSymbol Method) y)
+            => ReferenceEquals(x.Operation, y.Operation) && SymbolEqualityComparer.Default.Equals(x.Method, y.Method);
+
+        public int GetHashCode((IOperation Operation, IMethodSymbol Method) obj)
+            => Analyzer.Utilities.RoslynHashCode.Combine(obj.Operation, SymbolEqualityComparer.Default.GetHashCode(obj.Method));
     }
 }
