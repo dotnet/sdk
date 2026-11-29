@@ -128,6 +128,9 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.ParameterValidationAnalys
                 }
             }
 
+            // This visitor runs outside DataFlowAnalysis.Run, which disposes only the main visitor's cache.
+            newOperationVisitor.DisposeInterproceduralResultCache();
+
             return new ParameterValidationAnalysisResult(dataFlowAnalysisResult, newOperationVisitor.HazardousParameterUsages);
         }
 

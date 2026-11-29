@@ -7167,6 +7167,61 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             GetCSharpResultAt(18, 16, "x == 3", "true"));
         }
 
+        // The next two tests call a local function from one call site whose input changes between loop iterations.
+        // A result reused from the first iteration, where the input is null, would report 'r == null' as always true.
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
+        [TestMethod]
+        public async Task LocalFunctionInLoop_ArgumentChangesBetweenIterations_NoDiagnosticAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                class C
+                {
+                    void M()
+                    {
+                        object o = null;
+                        for (int i = 0; i < 3; i++)
+                        {
+                            var r = Id(o);
+                            if (r == null)
+                            {
+                            }
+
+                            o = new object();
+                        }
+
+                        object Id(object p) => p;
+                    }
+                }
+                """);
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
+        [TestMethod]
+        public async Task LocalFunctionInLoop_CapturedVariableChangesBetweenIterations_NoDiagnosticAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                class C
+                {
+                    void M()
+                    {
+                        object o = null;
+                        for (int i = 0; i < 3; i++)
+                        {
+                            var r = Get();
+                            if (r == null)
+                            {
+                            }
+
+                            o = new object();
+                        }
+
+                        object Get() => o;
+                    }
+                }
+                """);
+        }
+
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
         [TestMethod]
         public async Task NestedLambdaAndLocalFunctionsWithCapturesAsync()

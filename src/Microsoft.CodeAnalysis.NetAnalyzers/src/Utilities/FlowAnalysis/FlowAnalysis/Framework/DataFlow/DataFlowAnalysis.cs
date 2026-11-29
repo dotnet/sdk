@@ -174,6 +174,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 catchBlockInputDataMap.Dispose();
                 inputDataFromInfeasibleBranchesMap.Values.Dispose();
                 inputDataFromInfeasibleBranchesMap.Dispose();
+                OperationVisitor.DisposeInterproceduralResultCache();
             }
         }
 

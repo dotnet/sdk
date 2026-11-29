@@ -2197,6 +2197,267 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             return false;
         }
 
+        /// <summary>
+        /// Results of context-sensitive interprocedural analyses, shared by all interprocedural analyses of one root analysis.
+        /// Keyed by call site and invoked method; each entry holds the input the result was computed for.
+        /// A cached result must not depend on analysis context fields outside that input. For example,
+        /// <c>ParameterValidationAnalysisContext.TrackHazardousParameterUsages</c> differs between the main pass and the
+        /// <c>ToResult</c> replay, which share this cache; it does not affect cached results, because each callee's
+        /// <c>ToResult</c> recomputes the hazardous usages itself.
+        /// </summary>
+        private sealed class InterproceduralResultCache
+        {
+            /// <summary>
+            /// Bounds memory and lookup cost when a call site sees a new input on every fixed-point iteration.
+            /// The oldest entry is evicted first: a repeated input is most often the one from the latest iteration.
+            /// </summary>
+            public const int MaxEntriesPerCallSite = 16;
+
+            public Dictionary<(IOperation Operation, IMethodSymbol Method), List<InterproceduralResultCacheEntry>> Entries { get; } = new();
+        }
+
+        /// <summary>
+        /// Input and result of one interprocedural analysis. Holds only the compared parts of the
+        /// <see cref="InterproceduralAnalysisData{TAnalysisData, TAnalysisContext, TAbstractAnalysisValue}"/>, not its callbacks,
+        /// so that a cached entry does not keep the caller's visitor alive.
+        /// </summary>
+        private sealed class InterproceduralResultCacheEntry
+        {
+            public InterproceduralResultCacheEntry(
+                InterproceduralAnalysisData<TAnalysisData, TAnalysisContext, TAbstractAnalysisValue> data,
+                TAnalysisData? initialData,
+                object? pointsToAnalysisResult,
+                object? copyAnalysisResult,
+                object? valueContentAnalysisResult,
+                ImmutableArray<(IOperation Operation, TAbstractAnalysisValue Value)> callerReads,
+                ImmutableArray<(IOperation Operation, AnalysisEntity? Entity)> flowCaptureReads,
+                TAnalysisResult result)
+            {
+                InvocationInstance = data.InvocationInstance;
+                ThisOrMeInstanceForCaller = data.ThisOrMeInstanceForCaller;
+                ArgumentValuesMap = data.ArgumentValuesMap;
+                CapturedVariablesMap = data.CapturedVariablesMap;
+                AddressSharedEntities = data.AddressSharedEntities;
+                CallStack = data.CallStack;
+                OwningSymbolsBeingAnalyzed = data.MethodsBeingAnalyzed.Select(context => context.OwningSymbol).ToImmutableArray();
+                InitialData = initialData;
+                PointsToAnalysisResult = pointsToAnalysisResult;
+                CopyAnalysisResult = copyAnalysisResult;
+                ValueContentAnalysisResult = valueContentAnalysisResult;
+                CallerReads = callerReads;
+                FlowCaptureReads = flowCaptureReads;
+                Result = result;
+            }
+
+            public (AnalysisEntity? Instance, PointsToAbstractValue PointsToValue)? InvocationInstance { get; }
+            public (AnalysisEntity Instance, PointsToAbstractValue PointsToValue)? ThisOrMeInstanceForCaller { get; }
+            public ImmutableDictionary<IParameterSymbol, ArgumentInfo<TAbstractAnalysisValue>> ArgumentValuesMap { get; }
+            public ImmutableDictionary<ISymbol, PointsToAbstractValue> CapturedVariablesMap { get; }
+            public ImmutableDictionary<AnalysisEntity, CopyAbstractValue> AddressSharedEntities { get; }
+            public ImmutableStack<IOperation> CallStack { get; }
+
+            /// <summary>
+            /// Owning symbols of the contexts being analyzed. The recursion and call chain checks depend only on these symbols;
+            /// the context equality check in <see cref="PerformInterproceduralAnalysis"/> cannot match a context of another call,
+            /// because the initial analysis data of each call is a distinct object.
+            /// </summary>
+            public ImmutableArray<ISymbol> OwningSymbolsBeingAnalyzed { get; }
+
+            /// <summary>Clone of the initial analysis data, owned by the entry: disposed on eviction or when the root analysis completes.</summary>
+            public TAnalysisData? InitialData { get; }
+
+            public object? PointsToAnalysisResult { get; }
+            public object? CopyAnalysisResult { get; }
+            public object? ValueContentAnalysisResult { get; }
+
+            /// <summary>Caller values the callee read while computing <see cref="Result"/>; all must be unchanged for a hit.</summary>
+            public ImmutableArray<(IOperation Operation, TAbstractAnalysisValue Value)> CallerReads { get; }
+
+            /// <summary>Caller flow capture entities the callee looked up while computing <see cref="Result"/>; all must be unchanged for a hit.</summary>
+            public ImmutableArray<(IOperation Operation, AnalysisEntity? Entity)> FlowCaptureReads { get; }
+
+            public TAnalysisResult Result { get; }
+
+            public bool InputEquals(InterproceduralAnalysisData<TAnalysisData, TAnalysisContext, TAbstractAnalysisValue> data)
+            {
+                return Equals(InvocationInstance, data.InvocationInstance) &&
+                    Equals(ThisOrMeInstanceForCaller, data.ThisOrMeInstanceForCaller) &&
+                    EqualsHelper(ArgumentValuesMap, data.ArgumentValuesMap) &&
+                    EqualsHelper(CapturedVariablesMap, data.CapturedVariablesMap) &&
+                    EqualsHelper(AddressSharedEntities, data.AddressSharedEntities) &&
+                    CallStack.SequenceEqual(data.CallStack) &&
+                    SameOwningSymbols(OwningSymbolsBeingAnalyzed, data.MethodsBeingAnalyzed);
+
+                static bool SameOwningSymbols(ImmutableArray<ISymbol> cached, ImmutableHashSet<TAnalysisContext> current)
+                {
+                    if (cached.Length != current.Count)
+                    {
+                        return false;
+                    }
+
+                    var counts = new Dictionary<ISymbol, int>(SymbolEqualityComparer.Default);
+                    foreach (var symbol in cached)
+                    {
+                        counts[symbol] = counts.TryGetValue(symbol, out var count) ? count + 1 : 1;
+                    }
+
+                    foreach (var context in current)
+                    {
+                        if (!counts.TryGetValue(context.OwningSymbol, out var count) || count == 0)
+                        {
+                            return false;
+                        }
+
+                        counts[context.OwningSymbol] = count - 1;
+                    }
+
+                    return true;
+                }
+            }
+        }
+
+        private InterproceduralResultCache? _rootResultCache;
+
+        /// <summary>
+        /// Values of this visitor that the callee being analyzed reads through <see cref="InterproceduralAnalysisData{TAnalysisData, TAnalysisContext, TAbstractAnalysisValue}.GetCachedAbstractValueFromCaller"/>.
+        /// They can change between fixed-point iterations, so they are recorded with the cached result and re-checked on lookup.
+        /// This visitor does not change while its callee is analyzed, so the first read of an operation is the only one recorded.
+        /// </summary>
+        private Dictionary<IOperation, TAbstractAnalysisValue>? _calleeCallerReads;
+
+        /// <summary>
+        /// Flow capture entities of this visitor that the callee being analyzed looks up through
+        /// <see cref="InterproceduralAnalysisData{TAnalysisData, TAnalysisContext, TAbstractAnalysisValue}.GetAnalysisEntityForFlowCapture"/>.
+        /// Recorded with the cached result and re-checked on lookup, like <see cref="_calleeCallerReads"/>.
+        /// </summary>
+        private Dictionary<IOperation, AnalysisEntity?>? _calleeFlowCaptureReads;
+
+        private InterproceduralResultCache ResultCache
+            => DataFlowAnalysisContext.InterproceduralAnalysisData?.ResultCache as InterproceduralResultCache
+                ?? (_rootResultCache ??= new InterproceduralResultCache());
+
+        private bool TryGetCachedInterproceduralResult(
+            InterproceduralResultCache cache,
+            IOperation operation,
+            IMethodSymbol method,
+            InterproceduralAnalysisData<TAnalysisData, TAnalysisContext, TAbstractAnalysisValue> data,
+            object? pointsToAnalysisResult,
+            object? copyAnalysisResult,
+            object? valueContentAnalysisResult,
+            [NotNullWhen(true)] out TAnalysisResult? result)
+        {
+            if (cache.Entries.TryGetValue((operation, method), out var entries))
+            {
+                // Newest first: a repeated input is most often the one from the latest fixed-point iteration.
+                for (var i = entries.Count - 1; i >= 0; i--)
+                {
+                    var entry = entries[i];
+                    if (ReferenceEquals(entry.PointsToAnalysisResult, pointsToAnalysisResult) &&
+                        ReferenceEquals(entry.CopyAnalysisResult, copyAnalysisResult) &&
+                        ReferenceEquals(entry.ValueContentAnalysisResult, valueContentAnalysisResult) &&
+                        entry.InputEquals(data) &&
+                        InitialDataEquals(entry.InitialData, data.InitialAnalysisData) &&
+                        CallerReadsUnchanged(entry.CallerReads) &&
+                        FlowCaptureReadsUnchanged(entry.FlowCaptureReads))
+                    {
+                        result = entry.Result;
+                        return true;
+                    }
+                }
+            }
+
+            result = null;
+            return false;
+
+            // Equals(TAnalysisData, TAnalysisData) does not compare reachability, which a predicate analysis tracks in its data
+            // and the callee's analysis depends on.
+            bool InitialDataEquals(TAnalysisData? cached, TAnalysisData? current)
+                => cached == null
+                    ? current == null
+                    : current != null &&
+                        (!PredicateAnalysis || IsReachableBlockData(cached) == IsReachableBlockData(current)) &&
+                        Equals(cached, current);
+
+            bool CallerReadsUnchanged(ImmutableArray<(IOperation Operation, TAbstractAnalysisValue Value)> reads)
+            {
+                foreach (var (readOperation, value) in reads)
+                {
+                    if (!EqualityComparer<TAbstractAnalysisValue>.Default.Equals(GetCachedAbstractValue(readOperation), value))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            bool FlowCaptureReadsUnchanged(ImmutableArray<(IOperation Operation, AnalysisEntity? Entity)> reads)
+            {
+                foreach (var (readOperation, entity) in reads)
+                {
+                    if (!Equals(data.GetAnalysisEntityForFlowCapture(readOperation), entity))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+        }
+
+        private void AddCachedInterproceduralResult(
+            InterproceduralResultCache cache,
+            IOperation operation,
+            IMethodSymbol method,
+            InterproceduralAnalysisData<TAnalysisData, TAnalysisContext, TAbstractAnalysisValue> data,
+            object? pointsToAnalysisResult,
+            object? copyAnalysisResult,
+            object? valueContentAnalysisResult,
+            ImmutableArray<(IOperation Operation, TAbstractAnalysisValue Value)> callerReads,
+            ImmutableArray<(IOperation Operation, AnalysisEntity? Entity)> flowCaptureReads,
+            TAnalysisResult result)
+        {
+            if (!cache.Entries.TryGetValue((operation, method), out var entries))
+            {
+                entries = new List<InterproceduralResultCacheEntry>();
+                cache.Entries.Add((operation, method), entries);
+            }
+
+            if (entries.Count >= InterproceduralResultCache.MaxEntriesPerCallSite)
+            {
+                entries[0].InitialData?.Dispose();
+                entries.RemoveAt(0);
+            }
+
+            // DisposeAnalysis's GetClonedAnalysisData clones CurrentAnalysisData instead of its argument. That is still a copy of
+            // this data, because DisposeAnalysis uses the caller's current data as the callee's initial data.
+            var initialData = data.InitialAnalysisData != null ? GetClonedAnalysisData(data.InitialAnalysisData) : null;
+            entries.Add(new InterproceduralResultCacheEntry(data, initialData, pointsToAnalysisResult, copyAnalysisResult, valueContentAnalysisResult, callerReads, flowCaptureReads, result));
+        }
+
+        /// <summary>
+        /// Disposes the cloned initial analysis data held by the interprocedural result cache, if this visitor created it.
+        /// Called when the analysis that owns the visitor completes.
+        /// </summary>
+        internal void DisposeInterproceduralResultCache()
+        {
+            if (_rootResultCache is not { } cache)
+            {
+                return;
+            }
+
+            foreach (var entries in cache.Entries.Values)
+            {
+                foreach (var entry in entries)
+                {
+                    entry.InitialData?.Dispose();
+                }
+            }
+
+            cache.Entries.Clear();
+            _rootResultCache = null;
+        }
+
         private int CountActiveInvocations(IMethodSymbol invokedMethod, ImmutableHashSet<TAnalysisContext> methodsBeingAnalyzed)
         {
             var count = SymbolEqualityComparer.Default.Equals(invokedMethod, DataFlowAnalysisContext.OwningSymbol) ? 1 : 0;
@@ -2317,8 +2578,39 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 }
                 else
                 {
-                    // Execute interprocedural analysis and get result.
-                    analysisResult = TryGetOrComputeAnalysisResult(interproceduralDataFlowAnalysisContext);
+                    // Execute interprocedural analysis and get result, reusing the result of an earlier analysis of the
+                    // same call with equal input when there is one.
+                    var resultCache = interproceduralAnalysisData != null ? ResultCache : null;
+                    if (resultCache == null ||
+                        !TryGetCachedInterproceduralResult(resultCache, originalOperation, invokedMethod, interproceduralAnalysisData!,
+                            pointsToAnalysisResult, copyAnalysisResult, valueContentAnalysisResult, out analysisResult))
+                    {
+                        var callerReads = new Dictionary<IOperation, TAbstractAnalysisValue>();
+                        var flowCaptureReads = new Dictionary<IOperation, AnalysisEntity?>();
+                        var outerCallerReads = _calleeCallerReads;
+                        var outerFlowCaptureReads = _calleeFlowCaptureReads;
+                        _calleeCallerReads = callerReads;
+                        _calleeFlowCaptureReads = flowCaptureReads;
+                        try
+                        {
+                            analysisResult = TryGetOrComputeAnalysisResult(interproceduralDataFlowAnalysisContext);
+                        }
+                        finally
+                        {
+                            _calleeCallerReads = outerCallerReads;
+                            _calleeFlowCaptureReads = outerFlowCaptureReads;
+                        }
+
+                        if (resultCache != null && analysisResult != null)
+                        {
+                            AddCachedInterproceduralResult(resultCache, originalOperation, invokedMethod, interproceduralAnalysisData!,
+                                pointsToAnalysisResult, copyAnalysisResult, valueContentAnalysisResult,
+                                callerReads.Select(read => (read.Key, read.Value)).ToImmutableArray(),
+                                flowCaptureReads.Select(read => (read.Key, read.Value)).ToImmutableArray(),
+                                analysisResult);
+                        }
+                    }
+
                     if (analysisResult == null)
                     {
                         return defaultValue;
@@ -2479,10 +2771,30 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                     _addressSharedEntitiesProvider.GetAddressedSharedEntityMap(),
                     ImmutableStack.CreateRange(_interproceduralCallStack),
                     newMethodsBeingAnalyzed,
-                    getCachedAbstractValueFromCaller: GetCachedAbstractValue,
+                    getCachedAbstractValueFromCaller: operation =>
+                    {
+                        // The callee reads this visitor's current value, which can change between fixed-point iterations.
+                        var value = GetCachedAbstractValue(operation);
+                        if (_calleeCallerReads != null && !_calleeCallerReads.ContainsKey(operation))
+                        {
+                            _calleeCallerReads.Add(operation, value);
+                        }
+
+                        return value;
+                    },
                     getInterproceduralControlFlowGraph: GetInterproceduralControlFlowGraph,
-                    getAnalysisEntityForFlowCapture: GetAnalysisEntityForFlowCapture,
-                    getInterproceduralCallStackForOwningSymbol: GetInterproceduralCallStackForOwningSymbol);
+                    getAnalysisEntityForFlowCapture: operation =>
+                    {
+                        var entity = GetAnalysisEntityForFlowCapture(operation);
+                        if (_calleeFlowCaptureReads != null && !_calleeFlowCaptureReads.ContainsKey(operation))
+                        {
+                            _calleeFlowCaptureReads.Add(operation, entity);
+                        }
+
+                        return entity;
+                    },
+                    getInterproceduralCallStackForOwningSymbol: GetInterproceduralCallStackForOwningSymbol,
+                    resultCache: ResultCache);
 
                 // Local functions.
                 (AnalysisEntity?, PointsToAbstractValue)? GetInvocationInstance()
@@ -2779,7 +3091,8 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 getCachedAbstractValueFromCaller: _ => ValueDomain.UnknownOrMayBeValue,
                 getInterproceduralControlFlowGraph: GetInterproceduralControlFlowGraph,
                 getAnalysisEntityForFlowCapture: _ => null,
-                getInterproceduralCallStackForOwningSymbol: GetInterproceduralCallStackForOwningSymbol);
+                getInterproceduralCallStackForOwningSymbol: GetInterproceduralCallStackForOwningSymbol,
+                resultCache: ResultCache);
         }
 
         #endregion
