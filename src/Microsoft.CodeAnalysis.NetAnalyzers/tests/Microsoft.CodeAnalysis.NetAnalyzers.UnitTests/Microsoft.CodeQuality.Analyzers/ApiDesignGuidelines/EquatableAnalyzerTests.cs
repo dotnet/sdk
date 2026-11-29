@@ -404,6 +404,29 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             }.RunAsync(CancellationToken.None);
         }
 
+        [TestMethod]
+        [WorkItem(5497, "https://github.com/dotnet/roslyn-analyzers/issues/5497")]
+        [WorkItem(6513, "https://github.com/dotnet/roslyn-analyzers/issues/6513")]
+        public async Task NoDiagnosticForClassWithBaseTypeOverridingAndSealingEqualsAsync()
+        {
+            var code = """
+                using System;
+
+                abstract class Base : IEquatable<Base>
+                {
+                    public abstract bool Equals(Base other);
+                    public sealed override bool Equals(object obj) => Equals(obj as Base);
+                }
+
+                class Derived : Base, IEquatable<Derived>
+                {
+                    public bool Equals(Derived other) => true;
+                    public override bool Equals(Base other) => Equals(other as Derived);
+                }
+                """;
+            await VerifyCS.VerifyAnalyzerAsync(code);
+        }
+
         private static DiagnosticResult GetCSharpResultAt(int line, int column, DiagnosticDescriptor rule, string typeName)
 #pragma warning disable RS0030 // Do not use banned APIs
             => VerifyCS.Diagnostic(rule)
