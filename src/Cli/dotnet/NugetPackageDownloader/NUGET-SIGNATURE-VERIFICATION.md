@@ -63,6 +63,8 @@ parameter:
 - `IsFirstParty()` uses the NuGet.Packaging API to extract the signing certificate chain and
   compares the author certificate thumbprint against known Microsoft values
   (`_firstPartyCertificateThumbprints` / `_upperFirstPartyCertificateThumbprints`).
+  If this identity check fails after NuGet validates the signature, the error identifies the
+  first-party requirement and retains NuGet's verification output.
 
 ### Which packages are verified
 

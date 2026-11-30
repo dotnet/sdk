@@ -396,6 +396,94 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                 .And.Message.Should().Contain("not first party");
         }
 
+        [TestMethod]
+        [OSCondition(OperatingSystems.Windows | OperatingSystems.Linux)]
+        [ResourceLock(WellKnownResources.EnvironmentVariables)]
+        public async Task WorkloadDownloaderRejectsUnsignedPackageFromLocalFeed()
+        {
+            string variable = NuGetSignatureVerificationEnabler.DotNetNuGetSignatureVerification;
+            string originalValue = Environment.GetEnvironmentVariable(variable);
+            try
+            {
+                Environment.SetEnvironmentVariable(variable, "true");
+                var testDirectory = TestAssetsManager.CreateTestDirectory();
+                DirectoryPath downloadDirectory = new(testDirectory.Path);
+                var downloader = NuGetPackageDownloader.CreateForWorkloads(
+                    downloadDirectory,
+                    verifyNuGetSignatures: true,
+                    currentWorkingDirectory: testDirectory.Path);
+                var version = new NuGetVersion(TestPackageVersion);
+
+                Func<Task> action = () => downloader.DownloadPackageAsync(
+                    TestPackageId,
+                    TestContext.CancellationToken,
+                    version,
+                    new PackageSourceLocation(sourceFeedOverrides: new[] { GetTestLocalFeedPath() }));
+
+                (await action.Should().ThrowAsync<NuGetPackageInstallerException>())
+                    .And.Message.Should().Contain("NU3004")
+                    .And.NotContain(CliStrings.PackageNotSignedByMicrosoft);
+                File.Exists(new VersionFolderPathResolver(downloadDirectory.Value)
+                    .GetPackageFilePath(TestPackageId.ToString(), version)).Should().BeFalse();
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(variable, originalValue);
+            }
+        }
+
+        [TestMethod]
+        [OSCondition(OperatingSystems.Windows | OperatingSystems.Linux)]
+        [ResourceLock(WellKnownResources.EnvironmentVariables)]
+        [DataRow("Microsoft.NET.Sdk.Android.Manifest-10.0.100", "36.1.118", true)]
+        [DataRow("Newtonsoft.Json", "13.0.3", false)]
+        public async Task WorkloadDownloaderRequiresMicrosoftAuthorSignature(string id, string packageVersion, bool isFirstParty)
+        {
+            string variable = NuGetSignatureVerificationEnabler.DotNetNuGetSignatureVerification;
+            string originalValue = Environment.GetEnvironmentVariable(variable);
+            try
+            {
+                Environment.SetEnvironmentVariable(variable, "true");
+                var testDirectory = TestAssetsManager.CreateTestDirectory(identifier: id);
+                var packageId = new PackageId(id);
+                var version = new NuGetVersion(packageVersion);
+                var source = new PackageSourceLocation(sourceFeedOverrides: new[] { "https://api.nuget.org/v3/index.json" });
+                var unverifiedDownloader = new NuGetPackageDownloader(
+                    new DirectoryPath(Path.Combine(testDirectory.Path, "unverified")),
+                    currentWorkingDirectory: testDirectory.Path);
+                string packagePath = await unverifiedDownloader.DownloadPackageAsync(
+                    packageId, TestContext.CancellationToken, version, source);
+
+                bool hasValidSignature = FirstPartyNuGetPackageSigningVerifier.NuGetVerify(
+                    new FilePath(packagePath), TestContext.CancellationToken, out string output, testDirectory.Path);
+                hasValidSignature.Should().BeTrue(output);
+
+                DirectoryPath downloadDirectory = new(Path.Combine(testDirectory.Path, "workload"));
+                var downloader = NuGetPackageDownloader.CreateForWorkloads(
+                    downloadDirectory,
+                    verifyNuGetSignatures: true,
+                    currentWorkingDirectory: testDirectory.Path);
+                Func<Task<string>> download = () => downloader.DownloadPackageAsync(
+                    packageId, TestContext.CancellationToken, version, source);
+
+                if (isFirstParty)
+                {
+                    File.Exists(await download()).Should().BeTrue();
+                }
+                else
+                {
+                    (await download.Should().ThrowAsync<NuGetPackageInstallerException>())
+                        .And.Message.Should().Contain(CliStrings.PackageNotSignedByMicrosoft);
+                    File.Exists(new VersionFolderPathResolver(downloadDirectory.Value)
+                        .GetPackageFilePath(id, version)).Should().BeFalse();
+                }
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(variable, originalValue);
+            }
+        }
+
         private string DownloadSamplePackage(PackageId packageId)
         {
             NuGetPackageDownloader nuGetPackageDownloader = new(_tempDirectory, null,

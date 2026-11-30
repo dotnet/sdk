@@ -76,8 +76,18 @@ internal class FirstPartyNuGetPackageSigningVerifier : IFirstPartyNuGetPackageSi
     /// <returns><see langword="true"/> if the package is validly signed by Microsoft.</returns>
     public bool Verify(FilePath nupkgToVerify, CancellationToken cancellationToken, out string commandOutput, string currentWorkingDirectory)
     {
-        return NuGetVerify(nupkgToVerify, cancellationToken, out commandOutput, currentWorkingDirectory) &&
-            IsFirstParty(nupkgToVerify, cancellationToken);
+        if (!NuGetVerify(nupkgToVerify, cancellationToken, out commandOutput, currentWorkingDirectory))
+        {
+            return false;
+        }
+
+        if (!IsFirstParty(nupkgToVerify, cancellationToken))
+        {
+            commandOutput = CliStrings.PackageNotSignedByMicrosoft + Environment.NewLine + commandOutput;
+            return false;
+        }
+
+        return true;
     }
 
     /// <summary>
