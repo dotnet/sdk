@@ -16,6 +16,8 @@
     <_IntermediateDnxShimStatePrefix>$(IntermediateOutputPath)incremental-layout\dnx-installer-$(ProductMonikerRid)</_IntermediateDnxShimStatePrefix>
   </PropertyGroup>
 
+  <!-- Compare the expected layout with the live files before MSBuild checks timestamps,
+       so matching stamps cannot hide missing or stale outputs. -->
   <Target Name="_PrepareIncrementalLayoutBundledComponents"
           Condition="'$(_UseLegacyBundledComponentsLayout)' != 'true'">
     <PropertyGroup>
@@ -129,6 +131,8 @@
     <OnError ExecuteTargets="_DeleteTemporaryBundledTars" />
   </Target>
 
+  <!-- Repair only files owned by this layout. Invalidate the completion stamp before
+       changing files so a failed or interrupted build can be retried. -->
   <Target Name="_LayoutBundledComponentsIncrementally"
           DependsOnTargets="_PrepareIncrementalLayoutBundledComponents"
           Inputs="@(_BundledArchiveSource);@(_BundledCopySource);$(_BundledComponentsLayoutInputFile);$(_BundledComponentsLayoutOutputFile);$(_InstallerLayoutTargetsFile);$(SdkTasksAssembly)"
@@ -148,7 +152,6 @@
 
     <Delete Files="@(_StaleBundledComponentsOutput)" />
 
-    <!-- Runs only when an archive, its mapping, or the layout logic changed. -->
     <CallTarget Targets="_ExtractBundledArchivesIncrementally" />
 
     <Copy SourceFiles="@(BundledLayoutPackageDownloadFiles);@(BundledUncompressedLayoutPackageFile);@(SdkOutputFile)"
@@ -169,6 +172,8 @@
     <OnError ExecuteTargets="_DeleteTemporaryBundledTars" />
   </Target>
 
+  <!-- Check for destination collisions and source/output overlap before changing files.
+       Cache validation by the ordered mappings so content-only edits can reuse it. -->
   <Target Name="_ValidateBundledComponentsLayoutMapping"
           Inputs="$(_BundledComponentsLayoutMappingSourcesFile);$(_BundledComponentsLayoutOutputFile);$(_InstallerLayoutTargetsFile);$(SdkTasksAssembly)"
           Outputs="$(_BundledComponentsLayoutMappingCompletionFile)">
@@ -182,6 +187,8 @@
     <Touch Files="$(_BundledComponentsLayoutMappingCompletionFile)" AlwaysCreate="true" />
   </Target>
 
+  <!-- Keep archive completion separate so SDK and package edits do not force extraction.
+       Preparation invalidates the archive stamp if any extracted file is missing. -->
   <Target Name="_ExtractBundledArchivesIncrementally"
           Inputs="@(_BundledArchiveSource);$(_BundledArchivesLayoutInputFile);$(_InstallerLayoutTargetsFile);$(SdkTasksAssembly)"
           Outputs="$(_BundledArchivesLayoutCompletionFile)">
@@ -198,11 +205,15 @@
                                CompletionStampFile="$(_BundledArchivesLayoutCompletionFile)" />
   </Target>
 
+  <!-- Preparation and extraction share these temporary TARs. Release them after the
+       layout finishes or fails; only the entry inventory is kept across builds. -->
   <Target Name="_DeleteTemporaryBundledTars" AfterTargets="LayoutBundledComponents"
           Condition="'@(_InventoriedBundledArchive->HasMetadata('UncompressedTarFile'))' != ''">
     <Delete Files="@(_InventoriedBundledArchive->'%(UncompressedTarFile)')" />
   </Target>
 
+  <!-- Keep the full rebuild for build modes that transform layout files outside
+       incremental tracking. Clear the completion stamps before replacing the tree. -->
   <Target Name="_LayoutBundledComponentsLegacy"
           Condition="'$(_UseLegacyBundledComponentsLayout)' == 'true'">
     <Delete Files="$(_BundledComponentsLayoutCompletionFile);$(_BundledArchivesLayoutCompletionFile)" />
