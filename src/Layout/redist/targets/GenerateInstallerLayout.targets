@@ -151,6 +151,9 @@
     <CallTarget Targets="_ValidateBundledComponentsLayoutMapping" />
 
     <Delete Files="@(_StaleBundledComponentsOutput)" />
+    <PruneEmptyLayoutDirectories RemovedFiles="@(_StaleBundledComponentsOutput)"
+                                 LayoutRoot="$(_BundledComponentsLayoutRoot)"
+                                 Condition="'@(_StaleBundledComponentsOutput)' != ''" />
 
     <CallTarget Targets="_ExtractBundledArchivesIncrementally" />
 

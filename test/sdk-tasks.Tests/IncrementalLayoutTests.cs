@@ -1365,6 +1365,7 @@ public class IncrementalLayoutTests : SdkTest
                       <UsingTask TaskName="Microsoft.DotNet.Build.Tasks.FindIncrementalLayoutOutputChanges" AssemblyFile="{{Escape(taskAssembly)}}" />
                       <UsingTask TaskName="Microsoft.DotNet.Build.Tasks.ExtractArchiveToDirectory" AssemblyFile="{{Escape(taskAssembly)}}" />
                       <UsingTask TaskName="Microsoft.DotNet.Build.Tasks.PrepareIncrementalLayout" AssemblyFile="{{Escape(taskAssembly)}}" />
+                      <UsingTask TaskName="Microsoft.DotNet.Build.Tasks.PruneEmptyLayoutDirectories" AssemblyFile="{{Escape(taskAssembly)}}" />
                       <UsingTask TaskName="Microsoft.DotNet.Build.Tasks.CompleteIncrementalLayout" AssemblyFile="{{Escape(taskAssembly)}}" />
                       <UsingTask TaskName="Microsoft.Build.Tasks.CallTarget" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
                       <UsingTask TaskName="Microsoft.Build.Tasks.Copy" AssemblyFile="{{Escape(msbuildTasksAssembly)}}" />
