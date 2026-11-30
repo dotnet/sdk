@@ -33,6 +33,106 @@ namespace Microsoft.DotNet.Cli.Test.Tests
                     """new SkippedTestNodeStateProperty("OK skipped too!")"""));
         }
 
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void RunNoBuildWithInvocationLifetimeMetadata_DoesNotActivateCoordination(bool handlersDeclared)
+        {
+            TestAsset testInstance = TestAssetsManager.CopyTestAsset("TestProjectWithTests", Guid.NewGuid().ToString())
+                .WithSource();
+            string programPath = Path.Join(testInstance.Path, "Program.cs");
+            File.WriteAllText(
+                programPath,
+                File.ReadAllText(programPath).Replace(
+                    "var testApplicationBuilder =",
+                    """
+                    if (Environment.GetEnvironmentVariable("TESTINGPLATFORM_INVOCATIONLIFETIME_ROLE") is not null
+                        || Environment.GetEnvironmentVariable("TESTINGPLATFORM_INVOCATIONLIFETIME_COORDINATED") is not null)
+                    {
+                        throw new InvalidOperationException("Unexpected invocation lifetime coordination.");
+                    }
+                    var testApplicationBuilder =
+                    """,
+                    StringComparison.Ordinal));
+            new BuildCommand(testInstance).Execute().Should().Pass();
+
+            // Change only evaluated metadata after building: it cannot prove that the runnable binary is current.
+            if (handlersDeclared)
+            {
+                testInstance.WithProjectChanges(project =>
+                {
+                    var ns = project.Root!.Name.Namespace;
+                    project.Root.Add(
+                        new XElement(ns + "PropertyGroup",
+                            new XElement(ns + "TestingPlatformInvocationLifetimeCoordinationSupported", "true")),
+                        new XElement(ns + "ItemGroup",
+                            new XElement(ns + "TestingPlatformInvocationLifetimeHandler", new XAttribute("Include", "Sql"))));
+                });
+            }
+
+            CommandResult result = new DotnetTestCommand(Log, disableNewOutput: false)
+                .WithWorkingDirectory(testInstance.Path)
+                .WithEnvironmentVariable("DOTNET_CLI_UI_LANGUAGE", "en")
+                .Execute("--project", "TestProject.csproj", "--no-build");
+
+            result.ExitCode.Should().Be(TestExitCode.Success);
+            result.StdOut.Should().NotBeNull();
+            Regex.Matches(result.StdOut!, Regex.Escape(CliCommandStrings.InvocationLifetimeNoBuild))
+                .Count.Should().Be(handlersDeclared ? 1 : 0);
+            result.StdOut.Should().NotContain("Unexpected invocation lifetime coordination.")
+                .And.NotContain("Invocation lifetime setup");
+        }
+
+        [TestMethod]
+        [DataRow("--no-dependencies", true)]
+        [DataRow("--property:BuildProjectReferences=false", true)]
+        [DataRow("--no-dependencies", false)]
+        public void RunWithoutBuildingProjectReferencesAndInvocationLifetimeMetadata_DoesNotActivateCoordination(string option, bool handlersDeclared)
+        {
+            TestAsset testInstance = TestAssetsManager.CopyTestAsset("TestProjectWithTests", Guid.NewGuid().ToString() + handlersDeclared)
+                .WithSource();
+            string programPath = Path.Join(testInstance.Path, "Program.cs");
+            File.WriteAllText(
+                programPath,
+                File.ReadAllText(programPath).Replace(
+                    "var testApplicationBuilder =",
+                    """
+                    if (Environment.GetEnvironmentVariable("TESTINGPLATFORM_INVOCATIONLIFETIME_ROLE") is not null
+                        || Environment.GetEnvironmentVariable("TESTINGPLATFORM_INVOCATIONLIFETIME_COORDINATED") is not null)
+                    {
+                        throw new InvalidOperationException("Unexpected invocation lifetime coordination.");
+                    }
+                    var testApplicationBuilder =
+                    """,
+                    StringComparison.Ordinal));
+            if (handlersDeclared)
+            {
+                testInstance.WithProjectChanges(project =>
+                {
+                    var ns = project.Root!.Name.Namespace;
+                    project.Root.Add(
+                        new XElement(ns + "PropertyGroup",
+                            new XElement(ns + "TestingPlatformInvocationLifetimeCoordinationSupported", "true")),
+                        new XElement(ns + "ItemGroup",
+                            new XElement(ns + "TestingPlatformInvocationLifetimeHandler", new XAttribute("Include", "Sql"))));
+                });
+            }
+
+            // The test project itself is built, but outputs of its project references would be reused as-is.
+            CommandResult result = new DotnetTestCommand(Log, disableNewOutput: false)
+                .WithWorkingDirectory(testInstance.Path)
+                .WithEnvironmentVariable("DOTNET_CLI_UI_LANGUAGE", "en")
+                .Execute("--project", "TestProject.csproj", option);
+
+            result.ExitCode.Should().Be(TestExitCode.Success);
+            result.StdOut.Should().NotBeNull();
+            Regex.Matches(result.StdOut!, Regex.Escape(CliCommandStrings.InvocationLifetimeNoDependencies))
+                .Count.Should().Be(handlersDeclared ? 1 : 0);
+            result.StdOut.Should().NotContain(CliCommandStrings.InvocationLifetimeNoBuild)
+                .And.NotContain("Unexpected invocation lifetime coordination.")
+                .And.NotContain("Invocation lifetime setup");
+        }
+
         [DataRow(TestingConstants.Debug)]
         [DataRow(TestingConstants.Release)]
         [TestMethod]
@@ -102,13 +202,96 @@ namespace Microsoft.DotNet.Cli.Test.Tests
                 .WithSource();
             string programPath = Path.Join(testInstance.Path, "Program.cs");
             string feature = collectTestMap ? "RefreshMappingsOrchestrator" : "RunAffectedTestsOrchestrator";
+            AddAffectedTestsExtension(programPath, feature, orchestratorExitCode, orchestrate: true);
+
+            CommandResult result = new DotnetTestCommand(Log, disableNewOutput: false)
+                .WithWorkingDirectory(testInstance.Path)
+                .WithEnvironmentVariable(TestCommandDefinition.MicrosoftTestingPlatform.EnableAffectedTestsEnvironmentVariable, "1")
+                .Execute("-c", TestingConstants.Debug, collectTestMap ? "--collect-test-map" : "--affected-tests");
+
+            if (!SdkTestContext.IsLocalized())
+            {
+                if (collectTestMap)
+                {
+                    result.StdOut.Should().Contain(expectedExitCode == TestExitCode.Success
+                        ? "Test map collection: Completed."
+                        : "Test map collection: Failed.");
+                    result.StdOut.Should().NotContain("Test run summary:")
+                        .And.NotContain("total: 0")
+                        .And.NotContain("skipped: 0");
+                }
+                else if (expectedExitCode == TestExitCode.Success)
+                {
+                    result.StdOut
+                        .Should().Contain("Test run summary: Zero tests ran")
+                        .And.Contain("total: 0")
+                        .And.Contain("skipped: 0")
+                        .And.NotContain("Test run summary: Passed!")
+                        .And.NotContain("Handshake failures:");
+                }
+                else
+                {
+                    result.StdOut.Should().Contain("Test run summary: Failed!");
+                }
+
+                if (!collectTestMap && expectedExitCode == TestExitCode.Success)
+                {
+                    result.StdOut.Should().Contain("No affected tests selected");
+                }
+                else
+                {
+                    result.StdOut.Should().NotContain("No affected tests selected");
+                }
+            }
+
+            result.ExitCode.Should().Be(expectedExitCode);
+        }
+
+        [TestMethod]
+        public void ParallelAffectedRun_ShowsSelectedOutModuleWithoutCountingItAsASkippedTest()
+        {
+            TestAsset testInstance = TestAssetsManager.CopyTestAsset("MultiTestProjectSolutionWithTests", Guid.NewGuid().ToString())
+                .WithSource();
+            AddAffectedTestsExtension(Path.Combine(testInstance.Path, "TestProject", "Program.cs"),
+                "RunAffectedTestsOrchestrator", TestExitCode.Success, orchestrate: true);
+            AddAffectedTestsExtension(Path.Combine(testInstance.Path, "OtherTestProject", "Program.cs"),
+                "RunAffectedTestsOrchestrator", TestExitCode.Success, orchestrate: false);
+
+            CommandResult result = new DotnetTestCommand(Log, disableNewOutput: false)
+                .WithWorkingDirectory(testInstance.Path)
+                .WithEnvironmentVariable("TF_BUILD", "true")
+                .WithEnvironmentVariable(TestCommandDefinition.MicrosoftTestingPlatform.EnableAffectedTestsEnvironmentVariable, "1")
+                .Execute("--solution", "MultiTestProjectSolutionWithTests.sln", "-c", TestingConstants.Debug,
+                    "--affected-tests", "--no-ansi", "--no-progress",
+                    "--max-parallel-test-modules", "2");
+
+            result.ExitCode.Should().Be(TestExitCode.Success);
+            if (!SdkTestContext.IsLocalized())
+            {
+                string output = result.StdOut ?? string.Empty;
+                output.Should().Contain($"[TestProject {ToolsetInfo.CurrentTargetFramework}")
+                    .And.Contain($"[OtherTestProject {ToolsetInfo.CurrentTargetFramework}")
+                    .And.Contain("skipped (No affected tests selected)")
+                    .And.Contain("total: 2")
+                    .And.Contain("skipped: 1")
+                    .And.NotContain("Handshake failures:");
+                output.LastIndexOf("Test run summary: Passed!", StringComparison.Ordinal)
+                    .Should().BeGreaterThan(output.LastIndexOf("No affected tests selected", StringComparison.Ordinal));
+            }
+        }
+
+        private static void AddAffectedTestsExtension(string programPath, string feature, int orchestratorExitCode, bool orchestrate)
+        {
+            string registerOrchestrator = orchestrate
+                ? "testApplicationBuilder.TestHostOrchestrator.AddTestHostOrchestrator(_ => extension);"
+                : string.Empty;
             string program = File.ReadAllText(programPath).Replace(
                 "var testApplicationBuilder = await TestApplication.CreateBuilderAsync(args);",
                 $$"""
                 var testApplicationBuilder = await TestApplication.CreateBuilderAsync(args);
                 var extension = new NoSelectionExtension("{{feature}}", {{orchestratorExitCode}});
                 testApplicationBuilder.CommandLine.AddProvider(() => extension);
-                testApplicationBuilder.TestHostOrchestrator.AddTestHostOrchestrator(_ => extension);
+                {{registerOrchestrator}}
                 """,
                 StringComparison.Ordinal);
             File.WriteAllText(
@@ -142,39 +325,6 @@ namespace Microsoft.DotNet.Cli.Test.Tests
                         => ValidationResult.ValidTask;
                 }
                 """);
-
-            CommandResult result = new DotnetTestCommand(Log, disableNewOutput: false)
-                .WithWorkingDirectory(testInstance.Path)
-                .WithEnvironmentVariable(TestCommandDefinition.MicrosoftTestingPlatform.EnableAffectedTestsEnvironmentVariable, "1")
-                .Execute("-c", TestingConstants.Debug, collectTestMap ? "--collect-test-map" : "--affected-tests");
-
-            if (!SdkTestContext.IsLocalized())
-            {
-                if (expectedExitCode == TestExitCode.Success)
-                {
-                    result.StdOut
-                        .Should().Contain("Test run summary: Zero tests ran")
-                        .And.Contain("total: 0")
-                        .And.Contain("skipped: 0")
-                        .And.NotContain("Test run summary: Passed!")
-                        .And.NotContain("Handshake failures:");
-                }
-                else
-                {
-                    result.StdOut.Should().Contain("Test run summary: Failed!");
-                }
-
-                if (!collectTestMap && expectedExitCode == TestExitCode.Success)
-                {
-                    result.StdOut.Should().Contain("No affected tests selected");
-                }
-                else
-                {
-                    result.StdOut.Should().NotContain("No affected tests selected");
-                }
-            }
-
-            result.ExitCode.Should().Be(expectedExitCode);
         }
 
         [TestMethod]
@@ -302,6 +452,120 @@ namespace Microsoft.DotNet.Cli.Test.Tests
             }
 
             result.ExitCode.Should().Be(ExitCodes.Success);
+        }
+
+        [TestMethod]
+        [DataRow(null, null)]
+        [DataRow("all", "all")]
+        [DataRow("all", "none")]
+        [DataRow("none", "all")]
+        [DataRow("none", "none")]
+        public void RunCapturedOutputHonorsDefaultAndIndependentOverrides(string? stdoutMode, string? stderrMode)
+        {
+            TestAsset testInstance = TestAssetsManager
+                .CopyTestAsset("MSTestMetaPackageProjectWithMultipleTFMsSolution", Guid.NewGuid().ToString())
+                .WithSource();
+            File.WriteAllText(
+                Path.Join(testInstance.Path, "TestProject", "UnitTest1.cs"),
+                """
+                namespace TestProject;
+
+                [TestClass]
+                public class UnitTest1
+                {
+                    [TestMethod]
+                    public void PassingTest()
+                    {
+                        Console.WriteLine("captured stdout PassingTest");
+                        Console.Error.WriteLine("captured stderr PassingTest");
+                    }
+
+                    [TestMethod]
+                    public void SkippedTest()
+                    {
+                        Console.WriteLine("captured stdout SkippedTest");
+                        Console.Error.WriteLine("captured stderr SkippedTest");
+                        Assert.Inconclusive("intentional skip");
+                    }
+
+                    [TestMethod]
+                    public void FailingTest()
+                    {
+                        Console.WriteLine("captured stdout FailingTest");
+                        Console.Error.WriteLine("captured stderr FailingTest");
+                        Assert.Fail("intentional failure");
+                    }
+                }
+                """);
+            List<string> arguments =
+            [
+                "--project", Path.Join("TestProject", "TestProject.csproj"),
+                "-c", TestingConstants.Debug,
+                "--output", "detailed",
+                "--no-ansi", "--no-progress",
+            ];
+            if (stdoutMode is not null)
+            {
+                arguments.AddRange(["--show-stdout", stdoutMode]);
+            }
+            if (stderrMode is not null)
+            {
+                arguments.AddRange(["--show-stderr", stderrMode]);
+            }
+
+            CommandResult result = new DotnetTestCommand(Log, disableNewOutput: false)
+                .WithWorkingDirectory(testInstance.Path)
+                .WithEnvironmentVariable("DOTNET_CLI_UI_LANGUAGE", "en")
+                .Execute([.. arguments]);
+
+            result.ExitCode.Should().Be(ExitCodes.AtLeastOneTestFailed);
+            string output = result.StdOut!;
+            output.Should().Contain("Test run summary: Failed!")
+                .And.Contain("total: 3")
+                .And.Contain("failed: 1")
+                .And.Contain("succeeded: 1")
+                .And.Contain("skipped: 1");
+            foreach (string testName in new[] { "PassingTest", "SkippedTest", "FailingTest" })
+            {
+                Match block = Regex.Match(
+                    output,
+                    $@"(?ms)^(?:passed|failed|skipped) [^\r\n]*\b{testName}\b[^\r\n]*\r?\n.*?(?=^(?:passed|failed|skipped) |\z)");
+                block.Success.Should().BeTrue($"the result for {testName} must remain visible");
+                bool isFailed = testName == "FailingTest";
+                AssertStream("stdout", "Standard output", stdoutMode);
+                AssertStream("stderr", "Error output", stderrMode);
+
+                void AssertStream(string stream, string heading, string? mode)
+                {
+                    string payload = $"captured {stream} {testName}";
+                    if (mode == "all" || (mode is null or "failed" && isFailed))
+                    {
+                        block.Value.Should().Contain(payload).And.Contain(heading);
+                    }
+                    else
+                    {
+                        block.Value.Should().NotContain(payload).And.NotContain(heading);
+                    }
+                }
+            }
+        }
+
+        [TestMethod]
+        [DataRow("--show-stdout")]
+        [DataRow("--show-stderr")]
+        public void RunCapturedOutputInvalidModeRetainsTestApplicationDiagnostic(string option)
+        {
+            TestAsset testInstance = TestAssetsManager.CopyTestAsset("TestProjectWithTests", Guid.NewGuid().ToString())
+                .WithSource();
+
+            CommandResult result = new DotnetTestCommand(Log, disableNewOutput: false)
+                .WithWorkingDirectory(testInstance.Path)
+                .WithEnvironmentVariable("DOTNET_CLI_UI_LANGUAGE", "en")
+                .Execute("-c", TestingConstants.Debug, option, "invalid");
+
+            result.ExitCode.Should().Be(TestExitCode.InvalidCommandLine);
+            (result.StdOut + result.StdErr).Should().Contain(option)
+                .And.Contain("expect a single parameter with value 'All', 'Failed', or 'None'");
         }
 
         [TestMethod]

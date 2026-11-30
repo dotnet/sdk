@@ -31,4 +31,33 @@ public class TestApplicationProtocolVersionTests
 
         supportedVersion.Should().Be(expectedVersion);
     }
+
+    [TestMethod]
+    [DataRow("1", true)]
+    [DataRow("2", false)]
+    [DataRow("", false)]
+    [DataRow(null, false)]
+    public void SupportsCoverageSummary_RequiresExactIndependentCapability(string? version, bool expected)
+    {
+        var properties = new Dictionary<byte, string>();
+        if (version is not null)
+        {
+            properties[HandshakeMessagePropertyNames.CoverageSummaryVersion] = version;
+        }
+
+        TestApplication.SupportsCoverageSummary(new HandshakeMessage(properties)).Should().Be(expected);
+    }
+
+    [TestMethod]
+    [DataRow("1.0.0;1.1.0;1.2.0;1.3.0;1.4.0", "1.4.0")]
+    [DataRow("1.0.0;1.1.0;1.2.0;1.3.0;1.4.0;1.5.0", "1.5.0")]
+    public void GetSupportedProtocolVersion_NegotiatesServerControlAndInvocationLifetimeVersions(string advertisedVersions, string expectedVersion)
+    {
+        var handshake = new HandshakeMessage(new Dictionary<byte, string>
+        {
+            [HandshakeMessagePropertyNames.SupportedProtocolVersions] = advertisedVersions,
+        });
+
+        TestApplication.GetSupportedProtocolVersion(handshake).Should().Be(expectedVersion);
+    }
 }

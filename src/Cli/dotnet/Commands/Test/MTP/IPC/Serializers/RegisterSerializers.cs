@@ -23,6 +23,10 @@ namespace Microsoft.DotNet.Cli.Commands.Test.IPC.Serializers;
  * DisplayMessageSerializer: 12
  * WaitForServerControlRequestSerializer: 13
  * ServerControlMessageSerializer: 14
+ * CoverageSummaryMessagesSerializer: 15
+ * InvocationSetupCompletedSerializer: 16
+ * ModuleTestsCompletedSerializer: 17
+ * InvocationCleanupCompletedSerializer: 18
  */
 
 internal static class RegisterSerializers
@@ -41,5 +45,9 @@ internal static class RegisterSerializers
         namedPipeBase.RegisterSerializer(new DisplayMessageSerializer(), typeof(DisplayMessage));
         namedPipeBase.RegisterSerializer(new WaitForServerControlRequestSerializer(), typeof(WaitForServerControlRequest));
         namedPipeBase.RegisterSerializer(new ServerControlMessageSerializer(), typeof(ServerControlMessage));
+        namedPipeBase.RegisterSerializer(new CoverageSummaryMessagesSerializer(), typeof(CoverageSummaryMessages));
+        namedPipeBase.RegisterSerializer(new InvocationSetupCompletedSerializer(), typeof(InvocationSetupCompleted));
+        namedPipeBase.RegisterSerializer(new ModuleTestsCompletedSerializer(), typeof(ModuleTestsCompleted));
+        namedPipeBase.RegisterSerializer(new InvocationCleanupCompletedSerializer(), typeof(InvocationCleanupCompleted));
     }
 }
