@@ -155,6 +155,12 @@
                                  LayoutRoot="$(_BundledComponentsLayoutRoot)"
                                  Condition="'@(_StaleBundledComponentsOutput)' != ''" />
 
+    <!-- A legacy installer layout can contain linked SDK files. Without a valid
+         incremental stamp, recreate those destinations instead of reusing them. -->
+    <Delete Files="@(_BundledSdkOutputDestination)"
+            Condition="'$(_BundledComponentsLayoutHasExistingEntries)' == 'true' and
+                       '$(_BundledComponentsLayoutCompletionValue)' != 'complete'" />
+
     <CallTarget Targets="_ExtractBundledArchivesIncrementally" />
 
     <Copy SourceFiles="@(BundledLayoutPackageDownloadFiles);@(BundledUncompressedLayoutPackageFile);@(SdkOutputFile)"
