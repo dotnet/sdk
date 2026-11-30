@@ -48,12 +48,124 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
             };
 
             publishDirectory.Should().HaveFiles(expectedFiles);
+            publishDirectory.Should().NotHaveFile("blazorwasm-minimal.runtimeconfig.json");
 
             // Verify web.config
             var content = File.ReadAllText(Path.Combine(publishDirectory.ToString(), "web.config"));
             content.Should().Contain("<remove fileExtension=\".blat\" />");
 
             VerifyBootManifestHashes(testInstance, Path.Combine(publishDirectory.ToString(), "wwwroot"));
+        }
+
+        [TestMethod]
+        [CoreMSBuildOnly]
+        [DataRow(null, null, false, null, false, false)]
+        [DataRow("true", "false", false, null, false, true)]
+        [DataRow(null, null, true, null, true, true)]
+        [DataRow("false", null, true, null, false, false)]
+        [DataRow(null, null, true, "false", false, true)]
+        public void Publish_ResolvesBlazorDiagnosticsWithoutChangingBuildConfiguration(
+            string diagnosticsEnabled, string metricsSupport, bool withOpenTelemetry, string publishMetricsSupport,
+            bool expectedPublishMetrics, bool expectedPublishDiagnostics)
+        {
+            var testInstance = CreateAspNetSdkTestAsset("BlazorWasmMinimal",
+                    identifier: $"{diagnosticsEnabled ?? "default"}_{withOpenTelemetry}_{publishMetricsSupport ?? "default"}")
+                .WithProjectChanges((_, project) =>
+                {
+                    var properties = new XElement("PropertyGroup", new XElement("WasmFingerprintAssets", false));
+                    if (diagnosticsEnabled is not null)
+                    {
+                        properties.Add(new XElement("BlazorWebAssemblyDiagnosticsEnabled", diagnosticsEnabled));
+                        if (metricsSupport is not null)
+                        {
+                            properties.Add(new XElement("MetricsSupport", metricsSupport));
+                        }
+                    }
+
+                    project.Root.Add(properties);
+                    if (withOpenTelemetry)
+                    {
+                        project.Root.Add(new XElement("ItemGroup",
+                            new XElement("PackageReference", new XAttribute("Include", "OpenTelemetry"), new XAttribute("Version", "1.16.0"))));
+                    }
+
+                    AddPublishHostOptionsDump(project);
+                });
+
+            var build = CreateBuildCommand(testInstance);
+            ExecuteCommand(build).Should().Pass();
+            var buildConfig = Path.Combine(build.GetOutputDirectory(DefaultTfm).FullName, "blazorwasm-minimal.runtimeconfig.json");
+            var originalConfig = File.ReadAllText(buildConfig);
+            AssertRuntimeConfigDiagnostics(buildConfig, metricsSupport is null && diagnosticsEnabled != "false", diagnosticsEnabled != "false");
+
+            var publish = CreatePublishCommand(testInstance);
+            string[] publishArgs = publishMetricsSupport is null
+                ? ["-p:NoBuild=true"]
+                : ["-p:NoBuild=true", $"-p:MetricsSupport={publishMetricsSupport}"];
+            ExecuteCommand(publish, publishArgs).Should().Pass();
+
+            File.ReadAllText(buildConfig).Should().Be(originalConfig);
+            AssertPublishDiagnostics(publish, expectedPublishMetrics, expectedPublishDiagnostics);
+            publish.GetOutputDirectory(DefaultTfm).Should().NotHaveFile("blazorwasm-minimal.runtimeconfig.json");
+        }
+
+        [TestMethod]
+        [CoreMSBuildOnly]
+        public void Publish_EnablesDiagnosticsForTransitiveOpenTelemetryInPlainWasm()
+        {
+            var targetFramework = ToolsetInfo.CurrentTargetFramework;
+            var testInstance = CreateAspNetSdkTestAsset("VanillaWasm")
+                .WithProjectChanges(project =>
+                {
+                    project.Root.Add(
+                        new XElement("PropertyGroup",
+                            new XElement("WasmFingerprintAssets", false),
+                            new XElement("WasmBuildNative", false),
+                            new XElement("PublishReadyToRun", false)),
+                        new XElement("ItemGroup",
+                            new XElement("PackageReference", new XAttribute("Include", "OpenTelemetry.Extensions.Hosting"), new XAttribute("Version", "1.16.0"))));
+                    AddPublishHostOptionsDump(project);
+                });
+            var build = CreateBuildCommand(testInstance);
+            ExecuteCommand(build).Should().Pass();
+            AssertRuntimeConfigDiagnostics(Path.Combine(build.GetOutputDirectory(targetFramework).FullName, "VanillaWasm.runtimeconfig.json"), metrics: false, diagnostics: false);
+
+            var publish = CreatePublishCommand(testInstance);
+            ExecuteCommand(publish, "-p:NoBuild=true", "-p:MetricsSupport=false").Should().Pass();
+            AssertPublishDiagnostics(publish, metrics: false, diagnostics: true);
+            publish.GetOutputDirectory(targetFramework).Should().NotHaveFile("VanillaWasm.runtimeconfig.json");
+        }
+
+        private const string PublishHostOptionsFile = "publish-host-options.txt";
+
+        private static void AddPublishHostOptionsDump(XDocument project)
+        {
+            project.Root.Add(new XElement("Target",
+                new XAttribute("Name", "_TestWritePublishHostOptions"),
+                new XAttribute("AfterTargets", "PrepareForPublish"),
+                new XElement("WriteLinesToFile",
+                    new XAttribute("File", $"$(MSBuildProjectDirectory)/{PublishHostOptionsFile}"),
+                    new XAttribute("Lines", "@(RuntimeHostConfigurationOption->'%(Identity)=%(Value)')"),
+                    new XAttribute("Overwrite", "true"))));
+        }
+
+        private static void AssertPublishDiagnostics(MSBuildCommand publish, bool metrics, bool diagnostics)
+        {
+            var options = File.ReadAllLines(Path.Combine(publish.ProjectRootPath, PublishHostOptionsFile))
+                .Select(line => line.Split('=', 2))
+                .ToDictionary(parts => parts[0], parts => parts[1]);
+            options["System.Diagnostics.Metrics.Meter.IsSupported"].Should().Be(metrics ? "true" : "false");
+            options["System.Diagnostics.Tracing.EventSource.IsSupported"].Should().Be(diagnostics ? "true" : "false");
+            options["System.Net.Http.EnableActivityPropagation"].Should().Be(diagnostics ? "true" : "false");
+        }
+
+        private static void AssertRuntimeConfigDiagnostics(string runtimeConfigPath, bool metrics, bool diagnostics)
+        {
+            using var config = JsonDocument.Parse(File.ReadAllText(runtimeConfigPath));
+            var options = config.RootElement.GetProperty("runtimeOptions").GetProperty("configProperties");
+            options.GetProperty("System.Diagnostics.Metrics.Meter.IsSupported").GetBoolean().Should().Be(metrics);
+            options.GetProperty("System.Diagnostics.Tracing.EventSource.IsSupported").GetBoolean().Should().Be(diagnostics);
+            options.GetProperty("System.Net.Http.EnableActivityPropagation").GetBoolean().Should().Be(diagnostics);
         }
 
         [TestMethod]
