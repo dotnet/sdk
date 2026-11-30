@@ -15,8 +15,8 @@ namespace Microsoft.DotNet.Build.Tasks;
 /// </summary>
 /// <remarks>
 /// Each archive item may specify <c>DestinationDirectory</c> and <c>DirectoriesToCopy</c>
-/// metadata. Entries are filtered at directory boundaries and rejected if their resolved
-/// destinations escape the specified directory.
+/// metadata. Entries are filtered at directory boundaries and rejected if their
+/// destinations escape the specified directory after resolving symbolic links.
 /// </remarks>
 public sealed class GetArchiveLayout : Task
 {
@@ -242,29 +242,7 @@ public sealed class GetArchiveLayout : Task
                 continue;
             }
 
-            currentPath = Path.Combine(currentPath, segment);
-            HashSet<string>? resolvedLinks = null;
-            while (true)
-            {
-                FileSystemInfo fileSystemInfo = Directory.Exists(currentPath)
-                    ? new DirectoryInfo(currentPath)
-                    : new FileInfo(currentPath);
-                string? linkTarget = fileSystemInfo.LinkTarget;
-                if (linkTarget is null)
-                {
-                    break;
-                }
-
-                resolvedLinks ??= new HashSet<string>(StringComparer.Ordinal);
-                if (!resolvedLinks.Add(currentPath))
-                {
-                    throw new IOException($"Archive destination path '{path}' contains a symbolic link loop.");
-                }
-
-                currentPath = Path.GetFullPath(Path.IsPathFullyQualified(linkTarget)
-                    ? linkTarget
-                    : Path.Combine(Path.GetDirectoryName(currentPath)!, linkTarget));
-            }
+            currentPath = ResolvePathComponent(Path.Combine(currentPath, segment), path);
 
             if (cache)
             {
@@ -273,6 +251,57 @@ public sealed class GetArchiveLayout : Task
         }
 
         return currentPath;
+    }
+
+    private static string ResolvePathComponent(string componentPath, string destinationPath, HashSet<string>? activeLinks = null)
+    {
+        FileSystemInfo info = Directory.Exists(componentPath)
+            ? new DirectoryInfo(componentPath)
+            : new FileInfo(componentPath);
+        if (info.LinkTarget is not string linkTarget)
+        {
+            return componentPath;
+        }
+
+        bool isWindows = OperatingSystem.IsWindows();
+        activeLinks ??= new HashSet<string>(isWindows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        if (!activeLinks.Add(componentPath))
+        {
+            throw new IOException($"Archive destination path '{destinationPath}' contains a symbolic link loop.");
+        }
+
+        // Bound recursion even when every link in the chain is distinct.
+        if (activeLinks.Count > 64)
+        {
+            throw new IOException($"Archive destination path '{destinationPath}' contains too many nested symbolic links.");
+        }
+
+        string linkDirectory = Path.GetDirectoryName(componentPath)!;
+        // Windows normalizes a relative link target before following it; Unix
+        // follows intermediate links before evaluating '..'.
+        if (isWindows)
+        {
+            linkTarget = Path.GetFullPath(linkTarget, linkDirectory);
+        }
+
+        string targetRoot = Path.GetPathRoot(linkTarget) ?? string.Empty;
+        string resolvedPath = targetRoot.Length == 0 ? linkDirectory : targetRoot;
+        foreach (string segment in linkTarget[targetRoot.Length..].Split(
+            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+            StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (segment == "..")
+            {
+                resolvedPath = Path.GetDirectoryName(resolvedPath) ?? resolvedPath;
+            }
+            else if (segment != ".")
+            {
+                resolvedPath = ResolvePathComponent(Path.Join(resolvedPath, segment), destinationPath, activeLinks);
+            }
+        }
+
+        activeLinks.Remove(componentPath);
+        return resolvedPath;
     }
 
     private static bool ShouldInclude(string path, string[] directoriesToCopy) =>
