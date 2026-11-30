@@ -41,16 +41,16 @@ Target framework throughout: **MSTest v4** (the few v3-only spellings are explic
 | `[Fact(Skip = "reason")]` | `[TestMethod]` + `[Ignore("reason")]` (the `[Ignore]` attribute alone does not discover a test -- you still need `[TestMethod]`) |
 | `[Fact(Timeout = 5000)]` | `[TestMethod]` + `[Timeout(5000)]` (same -- `[Timeout]` is a modifier, not a discovery attribute) |
 | `[Trait("Category", "Unit")]` | `[TestCategory("Unit")]` |
-| `[Trait("Owner", "alice")]` | `[TestProperty("Owner", "alice")]` |
-| `[Collection("Db")]` | Step 8 + Step 11: `[DoNotParallelize]` (serialization) + `[ClassInitialize]` (sharing) -- preserve scope explicitly |
+| `[Trait("Component", "Parser")]` | `[TestProperty("Component", "Parser")]` |
+| `[Collection("Db")]` | Steps 8 and 11: preserve serialization of member classes and any shared fixture |
 | Custom `FactAttribute` subclass | Custom `TestMethodAttribute` subclass overriding `ExecuteAsync` (MSTest v4). See `writing-mstest-tests` and `migrate-mstest-v3-to-v4` for `CallerInfo` constructor pattern |
 | Custom `TheoryAttribute` subclass | Same -- subclass `TestMethodAttribute`; expose data via `ITestDataSource` |
 
 > Both `[TestCategory]` and `[TestProperty]` are **filterable** at runtime:
-> - `[TestCategory("Unit")]` -> `--filter "TestCategory=Unit"` (VSTest) / `--filter-trait "TestCategory=Unit"` (MTP); targets `Assembly`, `Class`, and `Method`
-> - `[TestProperty("Owner", "alice")]` -> `--filter "Owner=alice"` (VSTest) / `--filter-trait "Owner=alice"` (MTP); targets `Class` and `Method` only (no `AttributeTargets.Assembly`)
+> - `[TestCategory("Unit")]` -> `--filter "TestCategory=Unit"` on VSTest and the MSTest MTP runner; targets `Assembly`, `Class`, and `Method`
+> - `[TestProperty("Component", "Parser")]` -> `--filter "Component=Parser"` on both runners; targets `Class` and `Method` only (no `AttributeTargets.Assembly`)
 >
-> Use `[TestCategory]` for the conventional category trait; use `[TestProperty]` for arbitrary key/value metadata at class/method scope. An `[assembly: Trait("Category", ...)]` in xUnit can be migrated to `[assembly: TestCategory(...)]`. An assembly-level `[Trait]` with an arbitrary key cannot map to `[assembly: TestProperty(...)]` -- collapse it to `[assembly: TestCategory(...)]` or move it down to every class (see Section 8).
+> Use `[TestCategory]` for the conventional category trait; use `[TestProperty]` for non-reserved key/value metadata at class/method scope. `Owner` is reserved: use `[Owner]` on test methods instead, moving class-level traits to their methods. An `[assembly: Trait("Category", ...)]` in xUnit can be migrated to `[assembly: TestCategory(...)]`. An assembly-level `[Trait]` with an arbitrary key cannot map to `[assembly: TestProperty(...)]` -- collapse it to `[assembly: TestCategory(...)]` or move it to the appropriate class/method attribute (see Section 8).
 >
 > **Conditional skips** (xUnit `[Trait("OS", "Windows")]` patterns that gate execution): MSTest 3.10+ offers dedicated condition attributes -- `[OSCondition]` and `[CICondition]` -- which are usually a better fit than overloading `[TestCategory]` for environmental gating. (There is no `ArchitectureCondition` or `NonParallelizableCondition` attribute in MSTest; for non-parallel intent use `[DoNotParallelize]`, and for architecture gating fall back to `if (RuntimeInformation.OSArchitecture != ...) Assert.Inconclusive(...)`.) See Section 3.9.
 
@@ -258,19 +258,21 @@ public sealed class OrderTests
 
 ### Cross-class fixtures (`ICollectionFixture<T>` / `[CollectionDefinition]`)
 
-xUnit collections do two things at once: (1) share a fixture instance across multiple test classes, **and** (2) serialize execution of those classes (no parallel execution within a collection). MSTest decouples these:
+In xUnit's default collection-parallel mode, classes in a collection execute serially. A collection fixture additionally shares one instance across its member classes. MSTest decouples these:
 
-- **Sharing** -> `[AssemblyInitialize]` (genuinely process-wide) **or** static `Lazy<T>` shared helper referenced by each class's `[ClassInitialize]`
-- **Serialization** -> `[DoNotParallelize]` on each member class
+- **Sharing** -> `[AssemblyInitialize]` (genuinely assembly-wide) **or** a static `Lazy<T>` shared helper referenced by each class's `[ClassInitialize]`, with cleanup after all member classes finish
+- **Serialization** -> when assembly parallelization is enabled, `[DoNotParallelize]` on each member class
 
 Map deliberately:
 
 | xUnit collection setup | MSTest equivalent |
 |---|---|
-| `[CollectionDefinition("Db")]` + `ICollectionFixture<DbFixture>`, member classes have `[Collection("Db")]`, parallelization default | Static `Lazy<DbFixture>` helper + `[ClassInitialize]` per class. No `[DoNotParallelize]` needed |
-| Same but `[CollectionDefinition("Db", DisableParallelization = true)]` | Same as above + `[DoNotParallelize]` on each member class |
+| `[CollectionDefinition("Db")]` + `ICollectionFixture<DbFixture>`, member classes have `[Collection("Db")]`, parallelization default | Shared fixture helper + `[ClassInitialize]` per class; with assembly parallelization enabled, add `[DoNotParallelize]` to each member class |
+| Same but `[CollectionDefinition("Db", DisableParallelization = true)]` | Same as above; the original collection also cannot overlap with other collections |
 | Genuinely process-wide singleton (e.g., `WebApplicationFactory` for a TestServer the whole assembly hits) | `[AssemblyInitialize]` + `[AssemblyCleanup]` in a dedicated `AssemblySetup` class -- with the user's explicit acknowledgement that scope widens to the whole assembly |
 | Custom `ITestCollectionOrderer` | **Manual** -- MSTest's `[TestMethodAttribute]` ordering model is different; flag for review |
+
+`[DoNotParallelize]` also prevents member classes from overlapping with unrelated tests in the same assembly. This is more restrictive than an xUnit collection whose `DisableParallelization` is omitted or `false`; disclose the potential throughput change.
 
 ### Assembly-level fixtures
 
@@ -307,10 +309,10 @@ xUnit v2 has no equivalent of `TestContext.Current.CancellationToken` -- skip th
 | Parallel across test classes, serial within a class | `[assembly: Parallelize(Workers = 0, Scope = ExecutionScope.ClassLevel)]` |
 | xUnit + `[CollectionBehavior(DisableTestParallelization = true)]` | Omit `[assembly: Parallelize]` |
 | xUnit + `[CollectionBehavior(MaxParallelThreads = N)]` | `[assembly: Parallelize(Workers = N, Scope = ExecutionScope.ClassLevel)]` |
-| `[Collection("Db")]` (forces serial within the collection) | `[DoNotParallelize]` on each member class |
-| `[CollectionDefinition("Db", DisableParallelization = true)]` | Same -- `[DoNotParallelize]` on each member class |
+| `[Collection("Db")]` on multiple classes (serial within the collection by default) | With assembly parallelization enabled, `[DoNotParallelize]` on each member class; see Section 4 for fixture sharing and the broader serialization |
+| `[CollectionDefinition("Db", DisableParallelization = true)]` | With assembly parallelization enabled, `[DoNotParallelize]` on each member class to prevent overlap with other tests |
 
-> Do not use `ExecutionScope.MethodLevel` to "match xUnit". MethodLevel parallelizes methods *within* a class, which xUnit never does.
+> Do not use `ExecutionScope.MethodLevel` to match xUnit's default collection scheduling. MethodLevel parallelizes methods *within* a class, unlike xUnit's default.
 
 ## 8. Assembly-level attributes
 
@@ -324,7 +326,7 @@ xUnit assembly attributes split into two groups: a few have direct MSTest equiva
 | `[assembly: TestFramework(...)]` | Remove |
 | `[assembly: CaptureConsole]` (xUnit v3) | Remove -- MSTest does not capture console by default |
 | `[assembly: Xunit.Trait("Category", "v")]` | `[assembly: TestCategory("v")]` (applies the category to every test in the assembly -- `TestCategoryAttribute` targets `Assembly`, `Class`, and `Method`) |
-| `[assembly: Xunit.Trait("k", "v")]` (non-category key) | **No direct equivalent at assembly scope** -- `TestPropertyAttribute` targets only `Class`/`Method`. Either collapse to `[assembly: TestCategory("v")]` if the value alone filters cleanly, or push down to every test class as `[TestProperty("k", "v")]` |
+| `[assembly: Xunit.Trait("k", "v")]` (non-category key) | **No direct equivalent at assembly scope** -- `TestPropertyAttribute` targets only `Class`/`Method`. Collapse to `[assembly: TestCategory("v")]` if the value alone filters cleanly, or push a non-reserved key down to each class as `[TestProperty("k", "v")]`; reserved keys need their dedicated attribute at a supported scope |
 
 ## 9. Packages
 
