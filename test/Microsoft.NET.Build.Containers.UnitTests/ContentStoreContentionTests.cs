@@ -26,15 +26,10 @@ public class ContentStoreContentionTests
             File.WriteAllText(temporary, "download");
             File.WriteAllText(destination, corrupt ? "corrupt" : "download");
             held = new FileStream(destination, FileMode.Open, FileAccess.Read, FileShare.None);
-            TaskCompletionSource started = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            commit = Task.Run(() =>
-            {
-                started.SetResult();
-                ContentStore.CommitBlob(temporary, destination, DigestUtils.ComputeSha256Digest("download"), cancellation.Token);
-            }, TestContext.CancellationToken);
-            await started.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.CancellationToken);
-            await Task.Delay(100, TestContext.CancellationToken);
-            Assert.IsFalse(commit.IsCompleted, "Commit must wait until the competing file operation releases its exclusive handle.");
+            TaskCompletionSource contention = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            commit = Task.Run(() => ContentStore.CommitBlob(temporary, destination, DigestUtils.ComputeSha256Digest("download"),
+                cancellation.Token, () => contention.TrySetResult(), retryTimeout: TimeSpan.FromMinutes(1)), TestContext.CancellationToken);
+            await contention.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
             if (cancel)
             {
                 cancellation.Cancel();

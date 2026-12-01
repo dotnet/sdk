@@ -61,7 +61,12 @@ public class ApplicationLayerIncrementalTests : SdkTest
         Publish(arguments).Should().Pass();
         Assert.AreEqual(5, registry.ConfigurationRequests);
         Assert.Contains("CONFIG_VARIANT=new-config", Encoding.UTF8.GetString(await File.ReadAllBytesAsync(archive, TestContext.CancellationToken)));
-        Assert.IsEmpty(Directory.GetFiles(store, "*.tmp"));
+        string[] entries = Directory.GetFiles(store, "layer-input-*.json");
+        string[] hints = Directory.GetFiles(store, "layer-candidate-*.hint");
+        Publish(arguments, epoch: "").Should().Pass();
+        Assert.AreSequenceEqual(entries, Directory.GetFiles(store, "layer-input-*.json"));
+        Assert.AreSequenceEqual(hints, Directory.GetFiles(store, "layer-candidate-*.hint"));
+        Assert.IsEmpty(Directory.GetFiles(store, "*.tmp", SearchOption.AllDirectories));
 
         string[] ReadArchiveContent()
         {
@@ -78,11 +83,11 @@ public class ApplicationLayerIncrementalTests : SdkTest
             return content.OrderBy(value => value, StringComparer.Ordinal).ToArray();
         }
 
-        Microsoft.DotNet.Cli.Utils.CommandResult Publish(string[] args)
+        Microsoft.DotNet.Cli.Utils.CommandResult Publish(string[] args, string epoch = "1700000000")
             => new DotnetCommand(Log, args)
                 .WithWorkingDirectory(asset.TestRoot)
                 .WithEnvironmentVariable("DOTNET_CONTAINER_INSECURE_REGISTRIES", registry.Address)
-                .WithEnvironmentVariable("SOURCE_DATE_EPOCH", "1700000000")
+                .WithEnvironmentVariable("SOURCE_DATE_EPOCH", epoch)
                 .WithEnvironmentVariable("XDG_CACHE_HOME", cache)
                 .WithEnvironmentVariable("LOCALAPPDATA", cache)
                 .WithEnvironmentVariable("HOME", cache)

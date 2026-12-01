@@ -17,3 +17,9 @@ digests. Registry pushes, daemon loads and archives use the same cache. Set
 The separate archive cache can still reuse a complete image archive; disable that with
 `ContainerArchiveNoIncremental=true`. Changed source
 content, permissions, ownership, container paths, image format or epoch invalidate reuse.
+
+The application-layer cache stores blobs, verification records, and lookup hints under the
+user's `dotnet/Containers/Content` cache directory. Project clean leaves these files in place.
+The SDK retains committed cache entries without automatic eviction. Interrupted writes stage
+under `Content/tmp` and are removed after a day when another local SDK process first uses the
+staging directory and confirms the owning process has exited.

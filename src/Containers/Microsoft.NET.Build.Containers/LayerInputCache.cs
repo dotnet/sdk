@@ -13,13 +13,15 @@ namespace Microsoft.NET.Build.Containers;
 /// <summary>Reuses deterministic application layers without skipping source or blob validation.</summary>
 internal static partial class LayerInputCache
 {
+    private const int MaxEntrySize = 4096;
+
     private sealed record Entry(string Fingerprint, string Digest, string UncompressedDigest, string MediaType, long Size);
 
     // This metadata key can only reject a hit. An existing candidate still needs
     // the exact canonical tar fingerprint and both cached-blob digest checks.
     internal static string? CandidateKey((FileSystemInfo file, string containerPath)[] files,
         string containerPath, bool windowsLayer, string mediaType, int? userId,
-        DateTimeOffset modificationTime, CancellationToken cancellationToken)
+        DateTimeOffset modificationTime, CancellationToken cancellationToken, Action<string>? logCache = null)
     {
         try
         {
@@ -54,12 +56,13 @@ internal static partial class LayerInputCache
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            logCache?.Invoke($"Could not check the application layer cache candidate: {ex.Message}");
             // Source validation and its original errors belong to the tar writer.
             return null;
         }
     }
 
-    internal static bool HasCandidate(string key, string contentRoot, CancellationToken cancellationToken)
+    internal static bool HasCandidate(string key, string contentRoot, CancellationToken cancellationToken, Action<string>? logCache = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         try
@@ -68,21 +71,35 @@ internal static partial class LayerInputCache
             Span<byte> bytes = stackalloc byte[65];
             int read = file.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
             cancellationToken.ThrowIfCancellationRequested();
-            if (read != 64) return false;
-            foreach (byte value in bytes[..64])
+            if (read == 64)
             {
-                if (!char.IsAsciiHexDigit((char)value)) return false;
+                string fingerprint = Encoding.ASCII.GetString(bytes[..64]);
+                if (fingerprint.All(char.IsAsciiHexDigit))
+                {
+                    return File.Exists(CachePath(fingerprint, contentRoot));
+                }
             }
-            return File.Exists(CachePath(Encoding.ASCII.GetString(bytes[..64]), contentRoot));
+
+            logCache?.Invoke("Ignoring an invalid application layer cache hint.");
+            return false;
+        }
+        catch (FileNotFoundException)
+        {
+            return false;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            logCache?.Invoke($"Could not read the application layer cache hint: {ex.Message}");
             return false;
         }
     }
 
-    internal static void SaveCandidate(string key, string fingerprint, string contentRoot, CancellationToken cancellationToken)
-        => SaveText(CandidatePath(key, contentRoot), fingerprint, contentRoot, cancellationToken);
+    internal static void SaveCandidate(string key, string fingerprint, string contentRoot, CancellationToken cancellationToken, Action<string>? logCache = null)
+        => SaveText(CandidatePath(key, contentRoot), fingerprint, contentRoot, cancellationToken, logCache);
 
     internal static string Fingerprint(string uncompressedDigest, string mediaType)
     {
@@ -105,28 +122,36 @@ internal static partial class LayerInputCache
         return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 
-    internal static Layer? TryRestore(string fingerprint, string mediaType, string contentRoot, CancellationToken cancellationToken)
+    internal static Layer? TryRestore(string fingerprint, string mediaType, string contentRoot, CancellationToken cancellationToken, Action<string>? logCache = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            Entry? entry = JsonSerializer.Deserialize(File.ReadAllText(CachePath(fingerprint, contentRoot)), LayerCacheJson.Default.Entry);
+            using FileStream metadata = File.OpenRead(CachePath(fingerprint, contentRoot));
+            Span<byte> bytes = stackalloc byte[MaxEntrySize + 1];
+            int length = metadata.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
+            if (length > MaxEntrySize)
+            {
+                throw new InvalidDataException("The cache entry is too large.");
+            }
+
+            Entry? entry = JsonSerializer.Deserialize(bytes[..length], LayerCacheJson.Default.Entry);
             if (entry is null || entry.Fingerprint != fingerprint || entry.MediaType != mediaType || entry.Digest is null || entry.UncompressedDigest is null || entry.Size < 0)
             {
-                return null;
+                throw new InvalidDataException("The cache entry has invalid metadata.");
             }
             DigestUtils.ValidateSupportedDigestFormat(entry.Digest, out _, out _);
             DigestUtils.ValidateSupportedDigestFormat(entry.UncompressedDigest, out _, out _);
             if (Fingerprint(entry.UncompressedDigest, mediaType) != fingerprint)
             {
-                return null;
+                throw new InvalidDataException("The uncompressed digest does not match the cache fingerprint.");
             }
             Descriptor descriptor = new(entry.MediaType, entry.Digest, entry.Size) { UncompressedDigest = entry.UncompressedDigest };
             string path = ContentStore.PathForDescriptor(descriptor, contentRoot);
             using FileStream file = File.OpenRead(path);
             if (file.Length != entry.Size)
             {
-                return null;
+                throw new InvalidDataException("The layer size does not match the cache entry.");
             }
             using SHA256 compressedHash = SHA256.Create();
             using CryptoStream compressed = new(file, compressedHash, CryptoStreamMode.Read);
@@ -154,19 +179,20 @@ internal static partial class LayerInputCache
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException or InvalidDigestException)
         {
+            logCache?.Invoke($"Ignoring application layer cache entry {fingerprint}: {ex.Message}");
             return null;
         }
     }
 
-    internal static void Save(string fingerprint, Layer layer, string contentRoot, CancellationToken cancellationToken)
+    internal static void Save(string fingerprint, Layer layer, string contentRoot, CancellationToken cancellationToken, Action<string>? logCache = null)
     {
         Descriptor descriptor = layer.Descriptor;
         SaveText(CachePath(fingerprint, contentRoot),
             JsonSerializer.Serialize(new Entry(fingerprint, descriptor.Digest, descriptor.UncompressedDigest!, descriptor.MediaType, descriptor.Size), LayerCacheJson.Default.Entry),
-            contentRoot, cancellationToken);
+            contentRoot, cancellationToken, logCache);
     }
 
-    private static void SaveText(string path, string content, string contentRoot, CancellationToken cancellationToken)
+    private static void SaveText(string path, string content, string contentRoot, CancellationToken cancellationToken, Action<string>? logCache = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         string? temporary = null;
@@ -179,6 +205,7 @@ internal static partial class LayerInputCache
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            logCache?.Invoke($"Could not save application layer cache metadata: {ex.Message}");
             // Cache metadata is optional; a concurrently locked or unwritable entry
             // must not invalidate the successfully generated application layer.
         }
@@ -192,6 +219,7 @@ internal static partial class LayerInputCache
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
+                    logCache?.Invoke($"Could not remove temporary application layer cache metadata: {ex.Message}");
                     // Failure to remove optional metadata must not fail the image build.
                 }
             }

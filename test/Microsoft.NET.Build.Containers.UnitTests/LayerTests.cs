@@ -36,7 +36,7 @@ public class LayerTests
                 observing.SetResult();
                 while (!stopObservation.IsCancellationRequested)
                 {
-                    if (Directory.EnumerateFiles(cache, "*.tmp").Any())
+                    if (Directory.EnumerateFiles(cache, "*.tmp", SearchOption.AllDirectories).Any())
                     {
                         cancellation.Cancel();
                         return;
@@ -49,7 +49,7 @@ public class LayerTests
                 DateTimeOffset.UnixEpoch, cache, cancellation.Token), TestContext.CancellationToken);
             await observation.WaitAsync(TimeSpan.FromSeconds(10), TestContext.CancellationToken);
             await Assert.ThrowsAsync<OperationCanceledException>(() => creation);
-            Assert.IsEmpty(Directory.GetFiles(cache));
+            Assert.IsEmpty(Directory.GetFiles(cache, "*", SearchOption.AllDirectories));
         }
         finally
         {
@@ -93,24 +93,21 @@ public class LayerTests
     }
 
     [TestMethod]
-    // ContentStore.ArtifactRoot is process-wide; other content-store users do not share a resource lock.
-    [DoNotParallelize]
     public void Failed_layer_creation_removes_temporary_content()
     {
-        string originalRoot = ContentStore.ArtifactRoot;
         string directory = Directory.CreateTempSubdirectory().FullName;
         string source = Path.Combine(directory, "source");
+        string cache = Path.Combine(directory, "cache");
         Directory.CreateDirectory(source);
         File.WriteAllText(Path.Combine(source, "app"), "payload");
         try
         {
-            ContentStore.ArtifactRoot = Path.Combine(directory, "cache");
-            Assert.ThrowsExactly<ArgumentException>(() => Layer.FromDirectory(source, "/app", false, "unsupported"));
-            Assert.IsEmpty(Directory.GetFiles(ContentStore.ContentRoot));
+            Assert.ThrowsExactly<ArgumentException>(() => Layer.FromDirectory(source, "/app", false, "unsupported",
+                null, null, cache, TestContext.CancellationToken));
+            Assert.IsEmpty(Directory.GetFiles(cache, "*", SearchOption.AllDirectories));
         }
         finally
         {
-            ContentStore.ArtifactRoot = originalRoot;
             Directory.Delete(directory, recursive: true);
         }
     }

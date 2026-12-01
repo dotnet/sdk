@@ -257,7 +257,8 @@ public sealed partial class CreateNewImage : Microsoft.Build.Utilities.Task, ICa
             userId,
             modificationTime: createdAt,
             cancellationToken: cancellationToken,
-            enableInputCache: EnableLayerIncrementalCache && sourceDateEpoch.HasValue);
+            enableInputCache: EnableLayerIncrementalCache && sourceDateEpoch.HasValue,
+            logCache: message => Log.LogMessage(MessageImportance.Low, "{0}", message));
         imageBuilder.AddLayer(newLayer);
         imageBuilder.SetWorkingDirectory(WorkingDirectory);
 

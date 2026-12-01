@@ -47,9 +47,9 @@ internal class Layer
         Descriptor = descriptor;
     }
 
-    public static Layer FromDescriptor(Descriptor descriptor, string? contentRoot = null)
+    public static Layer FromDescriptor(Descriptor descriptor)
     {
-        return new(ContentStore.PathForDescriptor(descriptor, contentRoot), descriptor);
+        return new(ContentStore.PathForDescriptor(descriptor), descriptor);
     }
 
     public static Layer FromDirectory(string directory, string containerPath, bool isWindowsLayer, string manifestMediaType, int? userId = null)
@@ -64,7 +64,8 @@ internal class Layer
         DateTimeOffset? modificationTime,
         string? contentRoot = null,
         CancellationToken cancellationToken = default,
-        bool enableInputCache = false)
+        bool enableInputCache = false,
+        Action<string>? logCache = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         DateTimeOffset entryModificationTime = modificationTime ?? DateTimeOffset.UtcNow;
@@ -105,9 +106,9 @@ internal class Layer
         var fileList = EnumerateLayerFiles(directory, containerPath);
         string? inputFingerprint = null;
         string? candidateKey = enableInputCache && modificationTime.HasValue
-            ? LayerInputCache.CandidateKey(fileList, containerPath, isWindowsLayer, manifestMediaType, userId, entryModificationTime, cancellationToken)
+            ? LayerInputCache.CandidateKey(fileList, containerPath, isWindowsLayer, manifestMediaType, userId, entryModificationTime, cancellationToken, logCache)
             : null;
-        if (candidateKey is not null && LayerInputCache.HasCandidate(candidateKey, contentRoot ?? ContentStore.ContentRoot, cancellationToken))
+        if (candidateKey is not null && LayerInputCache.HasCandidate(candidateKey, contentRoot ?? ContentStore.ContentRoot, cancellationToken, logCache))
         {
             // Hash the exact canonical tar bytes without compressing them. On a miss,
             // the actual layer's diff ID proves that the same bytes were compressed.
@@ -125,9 +126,15 @@ internal class Layer
             _ => null
         };
         if (inputFingerprint is not null && cachedLayerMediaType is not null
-            && LayerInputCache.TryRestore(inputFingerprint, cachedLayerMediaType, contentRoot ?? ContentStore.ContentRoot, cancellationToken) is { } cachedLayer)
+            && LayerInputCache.TryRestore(inputFingerprint, cachedLayerMediaType, contentRoot ?? ContentStore.ContentRoot, cancellationToken, logCache) is { } cachedLayer)
         {
+            logCache?.Invoke($"Reusing cached application layer {cachedLayer.Descriptor.Digest}.");
             return cachedLayer;
+        }
+
+        if (candidateKey is not null)
+        {
+            logCache?.Invoke("Application layer cache miss.");
         }
 
         string tempTarballPath = ContentStore.GetBlobTemporaryPath(contentRoot);
@@ -183,8 +190,8 @@ internal class Layer
                 string fingerprint = LayerInputCache.Fingerprint(descriptor.UncompressedDigest!, manifestMediaType);
                 if (inputFingerprint is null || inputFingerprint == fingerprint)
                 {
-                    LayerInputCache.Save(fingerprint, layer, contentRoot ?? ContentStore.ContentRoot, cancellationToken);
-                    LayerInputCache.SaveCandidate(candidateKey, fingerprint, contentRoot ?? ContentStore.ContentRoot, cancellationToken);
+                    LayerInputCache.Save(fingerprint, layer, contentRoot ?? ContentStore.ContentRoot, cancellationToken, logCache);
+                    LayerInputCache.SaveCandidate(candidateKey, fingerprint, contentRoot ?? ContentStore.ContentRoot, cancellationToken, logCache);
                 }
             }
             return layer;
@@ -323,6 +330,7 @@ internal class Layer
 
         private readonly IncrementalHash sha256Hash;
         private readonly Stream compressionStream;
+        private readonly bool disposeCompressionStream;
         private readonly byte[] headerBlock = new byte[TarBlockSize];
 
         private int headerBytes;
@@ -334,6 +342,7 @@ internal class Layer
         {
             _cancellationToken = cancellationToken;
             sha256Hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            disposeCompressionStream = compress || !leaveOpen;
             compressionStream = compress ? new GZipStream(writeStream, CompressionMode.Compress, leaveOpen) : writeStream;
         }
 
@@ -430,7 +439,10 @@ internal class Layer
             {
                 try
                 {
-                    compressionStream.Dispose();
+                    if (disposeCompressionStream)
+                    {
+                        compressionStream.Dispose();
+                    }
                 }
                 finally
                 {

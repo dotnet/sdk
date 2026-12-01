@@ -60,6 +60,7 @@ public class LayerInputCacheTests
     [DataRow("media-type")]
     [DataRow("size")]
     [DataRow("json")]
+    [DataRow("oversized-json")]
     [DataRow("missing")]
     public void Corrupted_or_missing_cached_content_is_rebuilt(string corruption)
     {
@@ -101,12 +102,20 @@ public class LayerInputCacheTests
                 case "size": entry["Size"] = 1; break;
                 case "missing": File.Delete(original.BackingFile); break;
             }
-            File.WriteAllText(metadata, corruption == "json" ? "invalid" : entry.ToJsonString());
+            File.WriteAllText(metadata, corruption switch
+            {
+                "json" => "invalid",
+                "oversized-json" => entry.ToJsonString() + new string(' ', 4096),
+                _ => entry.ToJsonString()
+            });
             if (File.Exists(original.BackingFile)) File.SetLastWriteTimeUtc(original.BackingFile, sentinel);
-            Layer restored = Create(source, store);
+            List<string> messages = [];
+            Layer restored = Create(source, store, logCache: messages.Add);
+            Assert.StartsWith("Ignoring application layer cache entry", messages[0]);
+            Assert.Contains("Application layer cache miss.", messages);
             Assert.AreEqual(original.Descriptor, restored.Descriptor);
             Assert.AreNotEqual(sentinel, File.GetLastWriteTimeUtc(restored.BackingFile));
-            Assert.IsEmpty(Directory.GetFiles(store, "*.tmp"));
+            Assert.IsEmpty(Directory.GetFiles(store, "*.tmp", SearchOption.AllDirectories));
         });
     }
 
@@ -165,7 +174,7 @@ public class LayerInputCacheTests
             Layer[] layers = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => Create(source, store), TestContext.CancellationToken)));
             Assert.ContainsOnly(layer => layer.Descriptor == layers[0].Descriptor, layers);
             Assert.HasCount(1, Directory.GetFiles(store, "layer-input-*.json"));
-            Assert.IsEmpty(Directory.GetFiles(store, "*.tmp"));
+            Assert.IsEmpty(Directory.GetFiles(store, "*.tmp", SearchOption.AllDirectories));
             Assert.AreEqual(layers[0].Descriptor, Create(source, store).Descriptor);
         }
         finally { Directory.Delete(root, recursive: true); }
@@ -268,14 +277,14 @@ public class LayerInputCacheTests
             }
             Layer second = Create(source, store);
             Assert.AreEqual(first.Descriptor, second.Descriptor);
-            Assert.IsEmpty(Directory.GetFiles(store, "*.tmp"));
+            Assert.IsEmpty(Directory.GetFiles(store, "*.tmp", SearchOption.AllDirectories));
         });
     }
 
     private Layer Create(string source, string store, string containerPath = "/app", bool windowsLayer = false,
-        int? userId = null, long epoch = 1700000000, bool enabled = true)
+        int? userId = null, long epoch = 1700000000, bool enabled = true, Action<string>? logCache = null)
         => Layer.FromDirectory(source, containerPath, windowsLayer, SchemaTypes.OciManifestV1, userId,
-            DateTimeOffset.FromUnixTimeSeconds(epoch), store, TestContext.CancellationToken, enableInputCache: enabled);
+            DateTimeOffset.FromUnixTimeSeconds(epoch), store, TestContext.CancellationToken, enableInputCache: enabled, logCache: logCache);
 
     private static void WithDirectory(Action<string, string> test)
     {

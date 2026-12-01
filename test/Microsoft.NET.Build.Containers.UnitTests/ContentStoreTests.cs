@@ -9,6 +9,39 @@ public class ContentStoreTests
     public TestContext TestContext { get; set; } = default!;
 
     [TestMethod]
+    public void Staging_sweep_only_removes_old_files_from_exited_publishers()
+    {
+        DirectoryInfo root = Directory.CreateTempSubdirectory();
+        try
+        {
+            string staging = Directory.CreateDirectory(Path.Combine(root.FullName, "tmp", Environment.MachineName)).FullName;
+            DateTime stale = DateTime.UtcNow.AddDays(-2);
+            string abandoned = Stage(int.MaxValue, stale);
+            string recent = Stage(int.MaxValue, DateTime.UtcNow);
+            string active = Stage(Environment.ProcessId, stale);
+
+            string temporary = ContentStore.GetBlobTemporaryPath(root.FullName);
+
+            Assert.AreEqual(staging, Path.GetDirectoryName(temporary));
+            Assert.IsFalse(File.Exists(abandoned));
+            Assert.IsTrue(File.Exists(recent));
+            Assert.IsTrue(File.Exists(active));
+
+            string Stage(int processId, DateTime writeTime)
+            {
+                string path = Path.Combine(staging, $"{processId}-{Guid.NewGuid():N}.tmp");
+                File.WriteAllText(path, "partial layer");
+                File.SetLastWriteTimeUtc(path, writeTime);
+                return path;
+            }
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
     [DataRow("sha256:c5098cc7c2a2ad9bfc66e4c4cb242683a578e9d8f25fd8730b289dd5667916ad")]
     [DataRow("sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")]
     public void PathForDescriptor_AcceptsWellFormedDigest(string digest)
