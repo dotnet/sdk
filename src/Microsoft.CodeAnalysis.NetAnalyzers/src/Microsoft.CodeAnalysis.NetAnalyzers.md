@@ -2850,7 +2850,7 @@ Before quoting was supported, whitespace in a file-based program '#:' directive 
 |CodeFix|True|
 ---
 
-## [CA2269](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2269): Pass the event ID from EventAttribute to WriteEvent
+## [CA2268](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2268): Pass the event ID from EventAttribute to WriteEvent
 
 An EventSource event method must pass the same event ID to WriteEvent as the ID specified in its EventAttribute. A mismatched ID causes the event to be written with the wrong metadata or to fail at run time.
 

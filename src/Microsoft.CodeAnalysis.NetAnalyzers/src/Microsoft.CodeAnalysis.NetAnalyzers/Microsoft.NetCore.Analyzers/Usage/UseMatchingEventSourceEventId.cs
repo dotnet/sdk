@@ -15,12 +15,12 @@ namespace Microsoft.NetCore.Analyzers.Usage
     using static MicrosoftNetCoreAnalyzersResources;
 
     /// <summary>
-    /// CA2269: <inheritdoc cref="UseMatchingEventSourceEventIdTitle"/>
+    /// CA2268: <inheritdoc cref="UseMatchingEventSourceEventIdTitle"/>
     /// </summary>
     [DiagnosticAnalyzer(LanguageNames.CSharp, LanguageNames.VisualBasic)]
     public sealed class UseMatchingEventSourceEventIdAnalyzer : DiagnosticAnalyzer
     {
-        internal const string RuleId = "CA2269";
+        internal const string RuleId = "CA2268";
 
         internal const string ExpectedEventIdKey = nameof(ExpectedEventIdKey);
 

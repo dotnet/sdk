@@ -4910,12 +4910,12 @@
             ]
           }
         },
-        "CA2269": {
-          "id": "CA2269",
+        "CA2268": {
+          "id": "CA2268",
           "shortDescription": "Pass the event ID from EventAttribute to WriteEvent",
           "fullDescription": "An EventSource event method must pass the same event ID to WriteEvent as the ID specified in its EventAttribute. A mismatched ID causes the event to be written with the wrong metadata or to fail at run time.",
           "defaultLevel": "warning",
-          "helpUri": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2269",
+          "helpUri": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2268",
           "properties": {
             "category": "Usage",
             "isEnabledByDefault": true,

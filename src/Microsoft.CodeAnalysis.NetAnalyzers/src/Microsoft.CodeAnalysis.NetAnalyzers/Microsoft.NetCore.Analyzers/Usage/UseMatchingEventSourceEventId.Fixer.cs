@@ -14,7 +14,7 @@ using Microsoft.CodeAnalysis.NetAnalyzers;
 namespace Microsoft.NetCore.Analyzers.Usage
 {
     /// <summary>
-    /// CA2269: <inheritdoc cref="MicrosoftNetCoreAnalyzersResources.UseMatchingEventSourceEventIdTitle"/>
+    /// CA2268: <inheritdoc cref="MicrosoftNetCoreAnalyzersResources.UseMatchingEventSourceEventIdTitle"/>
     /// </summary>
     [ExportCodeFixProvider(LanguageNames.CSharp, LanguageNames.VisualBasic), Shared]
     public sealed class UseMatchingEventSourceEventIdFixer : SyntaxEditorBasedCodeFixProvider
