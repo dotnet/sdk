@@ -7,6 +7,7 @@ using Microsoft.Build.Utilities;
 
 namespace Microsoft.NET.Build.Containers.Tasks;
 
+[MSBuildMultiThreadableTask]
 public sealed class ConvertContainerAnnotations : Microsoft.Build.Utilities.Task
 {
     public ITaskItem[] Annotations { get; set; } = Array.Empty<ITaskItem>();
@@ -28,9 +29,10 @@ public sealed class ConvertContainerAnnotations : Microsoft.Build.Utilities.Task
                 AnnotationData[] data = JsonSerializer.Deserialize<AnnotationData[]>(Convert.FromBase64String(SerializedAnnotations)) ?? Array.Empty<AnnotationData>();
                 DecodedAnnotations = data.Select(annotation =>
                 {
-                    TaskItem item = new(annotation.Identity);
-                    item.SetMetadata("Scope", annotation.Scope);
-                    item.SetMetadata("Value", annotation.Value);
+                    ITaskItem2 item = new TaskItem(annotation.Identity.Replace("%", "%25", StringComparison.Ordinal), treatAsFilePath: false);
+                    item.SetMetadataValueLiteral("Scope", annotation.Scope);
+                    item.SetMetadataValueLiteral("Value", annotation.Value);
+                    item.SetMetadataValueLiteral("SdkGenerated", annotation.SdkGenerated);
                     return (ITaskItem)item;
                 }).ToArray();
             }
@@ -39,7 +41,8 @@ public sealed class ConvertContainerAnnotations : Microsoft.Build.Utilities.Task
                 AnnotationData[] data = Annotations.Select(annotation => new AnnotationData(
                     annotation.ItemSpec,
                     annotation.GetMetadata("Scope"),
-                    annotation.GetMetadata("Value"))).ToArray();
+                    annotation.GetMetadata("Value"),
+                    annotation.GetMetadata("SdkGenerated"))).ToArray();
                 EncodedAnnotations = Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(data));
             }
         }
@@ -51,5 +54,5 @@ public sealed class ConvertContainerAnnotations : Microsoft.Build.Utilities.Task
         return !Log.HasLoggedErrors;
     }
 
-    private sealed record AnnotationData(string Identity, string Scope, string Value);
+    private sealed record AnnotationData(string Identity, string Scope, string Value, string SdkGenerated);
 }

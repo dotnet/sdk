@@ -47,6 +47,7 @@ internal static class ContainerArchiveCache
         }
         Append(hash, "Annotations", task.Annotations, "Value");
         Append(hash, "AnnotationScopes", task.Annotations, "Scope");
+        Append(hash, "GeneratedAnnotations", task.Annotations, "SdkGenerated");
         Append(hash, task.SkipPublishing.ToString());
         Append(hash, "ImageTags", task.ImageTags);
         Append(hash, "Entrypoint", task.Entrypoint);

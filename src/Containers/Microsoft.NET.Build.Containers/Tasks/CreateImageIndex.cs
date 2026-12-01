@@ -46,6 +46,12 @@ public sealed partial class CreateImageIndex : Microsoft.Build.Utilities.Task, I
     {
         cancellationToken.ThrowIfCancellationRequested();
 
+        if (!CreateNewImage.TryParseSourceDateEpoch(SourceDateEpoch, out DateTime? sourceDateEpoch))
+        {
+            Log.LogErrorWithCodeFromResources(nameof(Strings.InvalidSourceDateEpoch), SourceDateEpoch);
+            return false;
+        }
+
         using MSBuildLoggerProvider loggerProvider = new(Log);
         ILoggerFactory msbuildLoggerFactory = new LoggerFactory(new[] { loggerProvider });
         ILogger logger = msbuildLoggerFactory.CreateLogger<CreateImageIndex>();
@@ -63,7 +69,7 @@ public sealed partial class CreateImageIndex : Microsoft.Build.Utilities.Task, I
             LocalRegistry,
             cancellationToken);
 
-        var images = ParseImages(destinationImageReference.Kind);
+        var images = ParseImages(destinationImageReference.Kind, out bool hasManifestAnnotations);
         if (Log.HasLoggedErrors)
         {
             return false;
@@ -76,12 +82,12 @@ public sealed partial class CreateImageIndex : Microsoft.Build.Utilities.Task, I
         if (indexAnnotations.Length > 0 && destinationImageReference.Kind == DestinationImageReferenceKind.RemoteRegistry &&
             images.Any(image => image.ManifestMediaType == SchemaTypes.DockerManifestV2))
         {
-            Log.LogError(Resource.GetString("IndexAnnotationsRequireOci"));
+            Log.LogErrorWithCodeFromResources(nameof(Strings.IndexAnnotationsRequireOci));
             return false;
         }
 
         Dictionary<string, string> annotations = new(StringComparer.Ordinal);
-        DateTime createdAt = SourceDateEpochParser.Parse(SourceDateEpoch) ?? DateTime.UtcNow;
+        DateTime createdAt = sourceDateEpoch ?? DateTime.UtcNow;
         foreach (ITaskItem annotation in indexAnnotations)
         {
             annotations[annotation.ItemSpec] = ContainerAnnotationScopes.GetValue(annotation, createdAt);
@@ -93,6 +99,13 @@ public sealed partial class CreateImageIndex : Microsoft.Build.Utilities.Task, I
 
         logger.LogInformation(Strings.BuildingImageIndex, destinationImageReference, string.Join(", ", images.Select(i => i.ManifestDigest)));
 
+        if ((indexAnnotations.Length > 0 || hasManifestAnnotations)
+            && destinationImageReference.LocalRegistry is ContainerRuntime runtime
+            && runtime.GetTelemetryValue(cancellationToken) == ContainerRuntimeKind.Podman)
+        {
+            Log.LogWarningWithCodeFromResources(nameof(Strings.LocalRuntimeDropsAnnotations));
+        }
+
         var telemetry = new Telemetry(sourceImageReference, destinationImageReference, Log, cancellationToken);
 
         await ImagePublisher.PublishImageAsync(multiArchImage, sourceImageReference, destinationImageReference, Log, telemetry, cancellationToken)
@@ -101,8 +114,9 @@ public sealed partial class CreateImageIndex : Microsoft.Build.Utilities.Task, I
         return !Log.HasLoggedErrors;
     }
 
-    private BuiltImage[] ParseImages(DestinationImageReferenceKind destinationKind)
+    private BuiltImage[] ParseImages(DestinationImageReferenceKind destinationKind, out bool hasManifestAnnotations)
     {
+        hasManifestAnnotations = false;
         var images = new BuiltImage[GeneratedContainers.Length];
 
         for (int i = 0; i < GeneratedContainers.Length; i++)
@@ -139,6 +153,7 @@ public sealed partial class CreateImageIndex : Microsoft.Build.Utilities.Task, I
                 imageDigest = manifestV2.Config.digest;
                 imageSha = DigestUtils.GetEncoded(imageDigest);
                 layers = manifestV2.Layers;
+                hasManifestAnnotations |= manifestV2.Annotations is { Count: > 0 };
             }     
 
             images[i] = new BuiltImage()

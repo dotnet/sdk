@@ -23,7 +23,7 @@ internal sealed class ImageBuilder
     private readonly ManifestV2 _manifest;
     private readonly ImageConfig _baseImageConfig;
     private readonly ILogger _logger;
-    private Dictionary<string, string>? _annotations;
+    private SortedDictionary<string, string>? _annotations;
 
     /// <summary>
     /// This is a parser for ASPNETCORE_URLS based on https://github.com/dotnet/aspnetcore/blob/main/src/Http/Http/src/BindingAddress.cs
@@ -89,7 +89,7 @@ internal sealed class ImageBuilder
             SchemaVersion = _manifest.SchemaVersion,
             MediaType = ManifestMediaType,
             Layers = _manifest.Layers,
-            Annotations = ManifestMediaType == SchemaTypes.OciManifestV1 ? _annotations : null
+            Annotations = ManifestMediaType == SchemaTypes.OciManifestV1 && _annotations is not null ? new(_annotations, StringComparer.Ordinal) : null
         };
 
         return new BuiltImage()

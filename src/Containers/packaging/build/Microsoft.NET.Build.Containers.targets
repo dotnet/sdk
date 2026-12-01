@@ -137,9 +137,6 @@
       <ContainerGenerateLabelsImageBaseDigest Condition="'$(ContainerGenerateLabelsImageBaseDigest)' == ''">true</ContainerGenerateLabelsImageBaseDigest>
       <ContainerGenerateLabelsImageBaseName Condition="'$(ContainerGenerateLabelsImageBaseName)' == ''">true</ContainerGenerateLabelsImageBaseName>
       <ContainerGenerateLabelsDotnetToolset Condition="'$(ContainerGenerateLabelsDotnetToolset)' == ''">true</ContainerGenerateLabelsDotnetToolset>
-      <!-- Local image stores may discard OCI annotations. Generate them by default only for registry or archive output. -->
-      <ContainerGenerateAnnotations Condition="'$(ContainerGenerateAnnotations)' == '' and '$(ContainerRegistry)' == '' and '$(ContainerArchiveOutputPath)' == ''">false</ContainerGenerateAnnotations>
-      <ContainerGenerateAnnotations Condition="'$(ContainerGenerateAnnotations)' == '' and '$(ContainerImageFormat)' == 'OCI'">true</ContainerGenerateAnnotations>
       <ContainerGenerateAnnotations Condition="'$(ContainerGenerateAnnotations)' == ''">false</ContainerGenerateAnnotations>
       <ContainerGenerateAnnotationsImageCreated Condition="'$(ContainerGenerateAnnotationsImageCreated)' == ''">$(ContainerGenerateLabelsImageCreated)</ContainerGenerateAnnotationsImageCreated>
       <ContainerGenerateAnnotationsImageDescription Condition="'$(ContainerGenerateAnnotationsImageDescription)' == ''">$(ContainerGenerateLabelsImageDescription)</ContainerGenerateAnnotationsImageDescription>
@@ -185,22 +182,25 @@
     </ItemGroup>
 
     <!-- OCI annotations describe the manifest or index itself. Architecture-neutral metadata is emitted on both; image-specific metadata is emitted only on manifests. -->
+    <PropertyGroup Condition="'$(_IsMultiRIDBuild)' == 'true' and '$(ContainerGenerateAnnotations)' == 'true' and '$(ContainerGenerateAnnotationsImageCreated)' == 'true' and '$(SOURCE_DATE_EPOCH)' == ''">
+      <_ContainerAnnotationCreated>$([System.DateTime]::UtcNow.ToString('o'))</_ContainerAnnotationCreated>
+    </PropertyGroup>
     <ItemGroup Label="Conventional Annotation assignment" Condition="'$(ContainerGenerateAnnotations)' == 'true'">
       <!-- The tasks resolve an empty generated creation annotation from SOURCE_DATE_EPOCH, falling back to the current UTC time. -->
-      <ContainerAnnotation Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageCreated)' == 'true'" Include="org.opencontainers.image.created" />
-      <ContainerAnnotation Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageDescription)' == 'true' and '$(ContainerDescription)' != ''" Include="org.opencontainers.image.description" Value="$(ContainerDescription)" />
-      <ContainerAnnotation Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageAuthors)' == 'true' and '$(ContainerAuthors)' != ''" Include="org.opencontainers.image.authors" Value="$(ContainerAuthors)" />
-      <ContainerAnnotation Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageUrl)' == 'true' and '$(ContainerInformationUrl)' != ''" Include="org.opencontainers.image.url" Value="$(ContainerInformationUrl)" />
-      <ContainerAnnotation Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageDocumentation)' == 'true' and '$(ContainerDocumentationUrl)' != ''" Include="org.opencontainers.image.documentation" Value="$(ContainerDocumentationUrl)" />
-      <ContainerAnnotation Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageVersion)' == 'true' and '$(ContainerVersion)' != ''" Include="org.opencontainers.image.version" Value="$(ContainerVersion)" />
-      <ContainerAnnotation Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageVendor)' == 'true' and '$(ContainerVendor)' != ''" Include="org.opencontainers.image.vendor" Value="$(ContainerVendor)" />
-      <ContainerAnnotation Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageLicenses)' == 'true' and '$(ContainerLicenseExpression)' != ''" Include="org.opencontainers.image.licenses" Value="$(ContainerLicenseExpression)" />
-      <ContainerAnnotation Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageTitle)' == 'true' and '$(ContainerTitle)' != ''" Include="org.opencontainers.image.title" Value="$(ContainerTitle)" />
+      <ContainerAnnotation SdkGenerated="true" Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageCreated)' == 'true'" Include="org.opencontainers.image.created" Value="$(_ContainerAnnotationCreated)" />
+      <ContainerAnnotation SdkGenerated="true" Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageDescription)' == 'true' and '$(ContainerDescription)' != ''" Include="org.opencontainers.image.description" Value="$(ContainerDescription)" />
+      <ContainerAnnotation SdkGenerated="true" Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageAuthors)' == 'true' and '$(ContainerAuthors)' != ''" Include="org.opencontainers.image.authors" Value="$(ContainerAuthors)" />
+      <ContainerAnnotation SdkGenerated="true" Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageUrl)' == 'true' and '$(ContainerInformationUrl)' != ''" Include="org.opencontainers.image.url" Value="$(ContainerInformationUrl)" />
+      <ContainerAnnotation SdkGenerated="true" Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageDocumentation)' == 'true' and '$(ContainerDocumentationUrl)' != ''" Include="org.opencontainers.image.documentation" Value="$(ContainerDocumentationUrl)" />
+      <ContainerAnnotation SdkGenerated="true" Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageVersion)' == 'true' and '$(ContainerVersion)' != ''" Include="org.opencontainers.image.version" Value="$(ContainerVersion)" />
+      <ContainerAnnotation SdkGenerated="true" Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageVendor)' == 'true' and '$(ContainerVendor)' != ''" Include="org.opencontainers.image.vendor" Value="$(ContainerVendor)" />
+      <ContainerAnnotation SdkGenerated="true" Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageLicenses)' == 'true' and '$(ContainerLicenseExpression)' != ''" Include="org.opencontainers.image.licenses" Value="$(ContainerLicenseExpression)" />
+      <ContainerAnnotation SdkGenerated="true" Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageTitle)' == 'true' and '$(ContainerTitle)' != ''" Include="org.opencontainers.image.title" Value="$(ContainerTitle)" />
       <!-- Base-image and .NET toolset metadata describes each platform-specific image, not the aggregate index. The base digest value is resolved after fetching the platform-specific base manifest. -->
-      <ContainerAnnotation Scope="Manifest" Condition="'$(ContainerGenerateAnnotationsImageBaseDigest)' == 'true'" Include="org.opencontainers.image.base.digest" />
-      <ContainerAnnotation Scope="Manifest" Condition="'$(ContainerGenerateAnnotationsImageBaseName)' == 'true' and '$(ContainerBaseImage)' != ''" Include="org.opencontainers.image.base.name" Value="$(ContainerBaseImage)" />
-      <ContainerAnnotation Scope="Manifest" Condition="'$(ContainerGenerateAnnotationsDotnetToolset)' == 'true' and '$(TargetFrameworkIdentifier)' == '.NETCoreApp'" Include="net.dot.runtime.majorminor" Value="$(_TargetFrameworkVersionWithoutV)" />
-      <ContainerAnnotation Scope="Manifest" Condition="'$(ContainerGenerateAnnotationsDotnetToolset)' == 'true'" Include="net.dot.sdk.version" Value="$(NETCoreSdkVersion)" />
+      <ContainerAnnotation SdkGenerated="true" Scope="Manifest" Condition="'$(ContainerGenerateAnnotationsImageBaseDigest)' == 'true'" Include="org.opencontainers.image.base.digest" />
+      <ContainerAnnotation SdkGenerated="true" Scope="Manifest" Condition="'$(ContainerGenerateAnnotationsImageBaseName)' == 'true' and '$(ContainerBaseImage)' != ''" Include="org.opencontainers.image.base.name" Value="$(ContainerBaseImage)" />
+      <ContainerAnnotation SdkGenerated="true" Scope="Manifest" Condition="'$(ContainerGenerateAnnotationsDotnetToolset)' == 'true' and '$(TargetFrameworkIdentifier)' == '.NETCoreApp'" Include="net.dot.runtime.majorminor" Value="$(_TargetFrameworkVersionWithoutV)" />
+      <ContainerAnnotation SdkGenerated="true" Scope="Manifest" Condition="'$(ContainerGenerateAnnotationsDotnetToolset)' == 'true'" Include="net.dot.sdk.version" Value="$(NETCoreSdkVersion)" />
     </ItemGroup>
 
     <!-- These sourcelink-derived properties are only allowed to flow to generated artifacts if `PublishRepositoryUrl` is set as a user signal for opt-in.
@@ -215,8 +215,8 @@
       <ContainerLabel Condition="'$(ContainerGenerateLabelsImageRevision)' == 'true' and '$(SourceRevisionId)' != ''" Include="org.opencontainers.image.revision" Value="$(SourceRevisionId)" />
     </ItemGroup>
     <ItemGroup Label="Source control annotation assignment" Condition="'$(ContainerGenerateAnnotations)' == 'true' and '$(PublishRepositoryUrl)' == 'true'">
-      <ContainerAnnotation Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageSource)' == 'true' and '$(_TrimmedRepositoryUrl)' != ''" Include="org.opencontainers.image.source" Value="$(_TrimmedRepositoryUrl)" />
-      <ContainerAnnotation Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageRevision)' == 'true' and '$(SourceRevisionId)' != ''" Include="org.opencontainers.image.revision" Value="$(SourceRevisionId)" />
+      <ContainerAnnotation SdkGenerated="true" Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageSource)' == 'true' and '$(_TrimmedRepositoryUrl)' != ''" Include="org.opencontainers.image.source" Value="$(_TrimmedRepositoryUrl)" />
+      <ContainerAnnotation SdkGenerated="true" Scope="Manifest,Index" Condition="'$(ContainerGenerateAnnotationsImageRevision)' == 'true' and '$(SourceRevisionId)' != ''" Include="org.opencontainers.image.revision" Value="$(SourceRevisionId)" />
     </ItemGroup>
     <ItemGroup>
       <!-- Project items without an explicit scope retain the historical manifest behavior. -->
