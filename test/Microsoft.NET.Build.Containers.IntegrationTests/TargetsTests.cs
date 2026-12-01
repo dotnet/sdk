@@ -178,10 +178,11 @@ public class TargetsTests
         instance.GetPropertyValue("ContainerImageFormat").Should().Be("OCI");
     }
 
-    [DataRow("", true)]
+    [DataRow("", false)]
+    [DataRow("true", true)]
     [DataRow("false", false)]
     [TestMethod]
-    public void OciFormatControlsDefaultAnnotationGeneration(string generateAnnotations, bool shouldGenerateAnnotations)
+    public void ConventionalAnnotationsRequireOptIn(string generateAnnotations, bool shouldGenerateAnnotations)
     {
         Dictionary<string, string> properties = new()
         {
@@ -195,7 +196,7 @@ public class TargetsTests
         }
 
         var (project, logger, d) = ProjectInitializer.InitProject(properties,
-            projectName: $"{nameof(OciFormatControlsDefaultAnnotationGeneration)}_{shouldGenerateAnnotations}");
+            projectName: $"{nameof(ConventionalAnnotationsRequireOptIn)}_{generateAnnotations}");
         using var _ = d;
         var instance = project.CreateProjectInstance(ProjectInstanceSettings.None);
 
@@ -218,10 +219,10 @@ public class TargetsTests
     }
 
     [TestMethod]
-    [DataRow("", "", false)]
-    [DataRow("example.com", "", true)]
-    [DataRow("", "image.tar", true)]
-    public void OciAnnotationDefaultsRespectPublishingDestination(string registry, string archive, bool shouldGenerate)
+    [DataRow("", "")]
+    [DataRow("example.com", "")]
+    [DataRow("", "image.tar")]
+    public void OciAnnotationsAreOptInForEveryDestination(string registry, string archive)
     {
         var (project, logger, directory) = ProjectInitializer.InitProject(new()
         {
@@ -232,7 +233,7 @@ public class TargetsTests
         using var _ = directory;
         var instance = project.CreateProjectInstance(ProjectInstanceSettings.None);
         instance.Build([ComputeContainerConfig], [logger]).Should().BeTrue(string.Join(Environment.NewLine, logger.AllMessages));
-        instance.GetItems("ContainerAnnotation").Any().Should().Be(shouldGenerate);
+        instance.GetItems("ContainerAnnotation").Should().BeEmpty();
     }
 
     [DataRow("", true, "OCI")]

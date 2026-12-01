@@ -3,6 +3,7 @@
 
 using Microsoft.Build.Framework;
 using Microsoft.Build.Utilities;
+using Microsoft.NET.Build.Containers.Resources;
 using Microsoft.NET.Build.Containers.Tasks;
 using Moq;
 
@@ -49,6 +50,8 @@ public class ContainerAnnotationScopeTests
         DateTime createdAt = DateTimeOffset.FromUnixTimeSeconds(1636374896).UtcDateTime;
         TaskItem annotation = new(ContainerAnnotationScopes.CreatedAnnotationName);
 
+        annotation.SetMetadata("SdkGenerated", "true");
+
         Assert.AreEqual("2021-11-08T12:34:56.0000000Z", ContainerAnnotationScopes.GetValue(annotation, createdAt));
     }
 
@@ -63,6 +66,8 @@ public class ContainerAnnotationScopeTests
 
     private sealed class TestTask : Microsoft.Build.Utilities.Task
     {
+        public TestTask() => TaskResources = Resource.Manager;
+
         public override bool Execute() => true;
     }
 }

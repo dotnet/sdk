@@ -19,10 +19,12 @@ internal static class ContainerAnnotationScopes
 {
     internal const string CreatedAnnotationName = "org.opencontainers.image.created";
 
+    internal static bool IsGenerated(ITaskItem annotation) => annotation.GetMetadata("SdkGenerated") == "true";
+
     internal static string GetValue(ITaskItem annotation, DateTime createdAt)
     {
         string value = annotation.GetMetadata("Value");
-        return annotation.ItemSpec == CreatedAnnotationName && string.IsNullOrEmpty(value)
+        return annotation.ItemSpec == CreatedAnnotationName && string.IsNullOrEmpty(value) && IsGenerated(annotation)
             ? createdAt.ToString("o", CultureInfo.InvariantCulture)
             : value;
     }
@@ -50,7 +52,7 @@ internal static class ContainerAnnotationScopes
                     }
                     else
                     {
-                        log.LogError(string.Format(Resource.GetString("InvalidContainerAnnotationScope"), annotation.ItemSpec, scopeMetadata));
+                        log.LogErrorWithCodeFromResources(nameof(Strings.InvalidContainerAnnotationScope), annotation.ItemSpec, scopeMetadata);
                         filtered = Array.Empty<ITaskItem>();
                         return false;
                     }
@@ -63,7 +65,7 @@ internal static class ContainerAnnotationScopes
             }
         }
 
-        filtered = result.ToArray();
+        filtered = result.OrderByDescending(IsGenerated).ToArray();
         return true;
     }
 }

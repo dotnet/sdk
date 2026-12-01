@@ -17,7 +17,7 @@ public class ConvertContainerAnnotationsTests
         ITaskItem[] annotations =
         [
             Create("first:semicolon", "Manifest,Index", "semi;colon:percent% apostrophe' backtick` dollar$ at@ parentheses()"),
-            Create("second", "Index", "multiple;:%%'$@`() values"),
+            Create("second%20", "Index", "https://example.com/My%20Project"),
         ];
         var encoder = new ConvertContainerAnnotations
         {
@@ -43,9 +43,9 @@ public class ConvertContainerAnnotationsTests
 
     private static TaskItem Create(string identity, string scope, string value)
     {
-        TaskItem item = new(identity);
-        item.SetMetadata("Scope", scope);
-        item.SetMetadata("Value", value);
+        TaskItem item = new(identity.Replace("%", "%25", StringComparison.Ordinal), treatAsFilePath: false);
+        ((ITaskItem2)item).SetMetadataValueLiteral("Scope", scope);
+        ((ITaskItem2)item).SetMetadataValueLiteral("Value", value);
         return item;
     }
 }

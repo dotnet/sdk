@@ -238,7 +238,7 @@ public sealed partial class CreateNewImage : Microsoft.Build.Utilities.Task, ICa
 
         if (manifestAnnotations.Length > 0 && imageBuilder.ManifestMediaType == SchemaTypes.DockerManifestV2)
         {
-            Log.LogError(Resource.GetString("ManifestAnnotationsRequireOci"));
+            Log.LogErrorWithCodeFromResources(nameof(Strings.ManifestAnnotationsRequireOci));
             return false;
         }
 
@@ -288,7 +288,7 @@ public sealed partial class CreateNewImage : Microsoft.Build.Utilities.Task, ICa
         foreach (ITaskItem annotation in manifestAnnotations)
         {
             string value = ContainerAnnotationScopes.GetValue(annotation, createdAt);
-            if (annotation.ItemSpec == ImageBuilder.BaseImageDigestName && string.IsNullOrEmpty(value))
+            if (annotation.ItemSpec == ImageBuilder.BaseImageDigestName && string.IsNullOrEmpty(value) && ContainerAnnotationScopes.IsGenerated(annotation))
             {
                 imageBuilder.AddBaseImageDigestAnnotation();
             }
@@ -311,6 +311,13 @@ public sealed partial class CreateNewImage : Microsoft.Build.Utilities.Task, ICa
         if (Log.HasLoggedErrors)
         {
             return false;
+        }
+
+        if (!SkipPublishing && manifestAnnotations.Length > 0
+            && destinationImageReference.LocalRegistry is ContainerRuntime runtime
+            && runtime.GetTelemetryValue(cancellationToken) is ContainerRuntimeKind.Docker or ContainerRuntimeKind.Podman or ContainerRuntimeKind.Wslc)
+        {
+            Log.LogWarningWithCodeFromResources(nameof(Strings.LocalRuntimeDropsAnnotations));
         }
 
         BuiltImage builtImage = imageBuilder.Build(createdAt);

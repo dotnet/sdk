@@ -120,8 +120,6 @@ Microsoft.NET.Build.Containers.ManifestListV2.schemaVersion.get -> int
 Microsoft.NET.Build.Containers.ManifestListV2.schemaVersion.set -> void
 Microsoft.NET.Build.Containers.ImageIndexV1
 Microsoft.NET.Build.Containers.ImageIndexV1.ImageIndexV1() -> void
-Microsoft.NET.Build.Containers.ImageIndexV1.annotations.get -> System.Collections.Generic.Dictionary<string!, string!>?
-Microsoft.NET.Build.Containers.ImageIndexV1.annotations.init -> void
 Microsoft.NET.Build.Containers.ImageIndexV1.ImageIndexV1(int schemaVersion, string! mediaType, Microsoft.NET.Build.Containers.PlatformSpecificOciManifest[]! manifests) -> void
 Microsoft.NET.Build.Containers.ImageIndexV1.manifests.get -> Microsoft.NET.Build.Containers.PlatformSpecificOciManifest[]!
 Microsoft.NET.Build.Containers.ImageIndexV1.manifests.set -> void

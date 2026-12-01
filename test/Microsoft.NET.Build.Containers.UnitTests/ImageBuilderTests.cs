@@ -95,7 +95,9 @@ public class ImageBuilderTests
     }
 
     [TestMethod]
-    public void CanAddAnnotationsToOciImageManifest()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void CanAddAnnotationsToOciImageManifest(bool reverseOrder)
     {
         var builder = FromBaseImageConfig(
             """
@@ -107,14 +109,23 @@ public class ImageBuilderTests
             }
             """);
         builder.ManifestMediaType = SchemaTypes.OciManifestV1;
-        builder.AddAnnotation("org.opencontainers.image.source", "https://github.com/dotnet/sdk");
-        builder.AddAnnotation("org.opencontainers.image.revision", "abcdef");
+        KeyValuePair<string, string>[] annotations =
+        [
+            new("org.opencontainers.image.revision", "abcdef"),
+            new("org.opencontainers.image.source", "https://github.com/dotnet/sdk"),
+        ];
+        foreach (var annotation in reverseOrder ? annotations.Reverse() : annotations)
+        {
+            builder.AddAnnotation(annotation.Key, annotation.Value);
+        }
 
         JsonNode? manifest = JsonNode.Parse(builder.Build().Manifest);
 
         Assert.IsNotNull(manifest);
         Assert.AreEqual("https://github.com/dotnet/sdk", manifest["annotations"]?["org.opencontainers.image.source"]?.GetValue<string>());
         Assert.AreEqual("abcdef", manifest["annotations"]?["org.opencontainers.image.revision"]?.GetValue<string>());
+        Assert.AreSequenceEqual(annotations.Select(annotation => annotation.Key),
+            manifest["annotations"]!.AsObject().Select(annotation => annotation.Key));
     }
 
     [TestMethod]
