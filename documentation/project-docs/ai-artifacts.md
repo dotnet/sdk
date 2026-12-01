@@ -84,8 +84,8 @@ not implemented yet and is tracked in
 
 - automated evals for skills and agents, like the
   [evaluations in dotnet/skills](https://github.com/dotnet/skills/blob/main/CONTRIBUTING.md)
-- scheduled broken-link detection across all AI artifacts, not only Markdown files that a
-  PR changes
+- scheduled link checking for Markdown paths currently excluded from the pull-request
+  checker, such as `.github/workflows` and `eng/common`
 - an agentic workflow that finds claims that no longer match the repository
 - an agentic workflow that finds content duplicated across artifacts
 
