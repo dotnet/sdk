@@ -47,6 +47,16 @@ the ID is proposed but open PRs went unchecked, and `2` is a hard failure — in
 candidate in the scan window is already taken". The PR check matches titles and bodies
 rather than diffs, so treat it as a strong heuristic, not proof.
 
+**Run it before writing anything that uses the ID.** The working-tree check includes
+uncommitted and untracked files, and the branch check includes the current branch, so a
+placeholder or guessed ID in your own analyzer, tests, resx, or
+`AnalyzerReleases.Unshipped.md` is reported as a claim. If you must re-run it after
+introducing an ID, inspect each "Skipped" entry before discarding that ID: a working-tree
+or current-branch hit on a file you created or edited is your own reference, not a
+competing claim (`git status` and `git diff <base>...HEAD` show which files are yours).
+Treat the ID as taken only when it also appears in pre-existing files, another branch, or
+an open PR.
+
 ## 3. Implement the analyzer and fixer
 
 Read [`references/authoring-patterns.md`](references/authoring-patterns.md) first.
