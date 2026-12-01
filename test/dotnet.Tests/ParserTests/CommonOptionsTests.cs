@@ -59,6 +59,75 @@ public class CommonOptionsTests
     }
 
     [TestMethod]
+    [DataRow("build")]
+    [DataRow("publish")]
+    public void ConfigurationPropertyOverridesEnvironmentVariable(string command)
+    {
+        string? originalConfiguration = Environment.GetEnvironmentVariable("Configuration");
+
+        try
+        {
+            Environment.SetEnvironmentVariable("Configuration", "EnvironmentConfiguration");
+
+            string[][] propertyArguments =
+            [
+                ["-p:Configuration=Debug"],
+                ["--property", "Configuration=Debug"],
+                ["-property:configuration=Debug"],
+                ["/property:CONFIGURATION=Debug"],
+                ["/p:Configuration=Debug"],
+                ["--p:Configuration=Debug"],
+                ["-p:Other=Value;configuration=Debug"],
+                ["-p:Configuration=Release", "-p:configuration=Debug"],
+                ["-p:Configuration=Debug", "-p:Other=Value"]
+            ];
+
+            foreach (var arguments in propertyArguments)
+            {
+                var result = Parser.Parse([command, .. arguments]);
+
+                result.Errors.Should().BeEmpty();
+                result.GetValue<string?>("--configuration").Should().Be("Debug", string.Join(" ", arguments));
+                result.OptionValuesToBeForwarded().Should()
+                    .NotContain("--property:Configuration=EnvironmentConfiguration");
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("Configuration", originalConfiguration);
+        }
+    }
+
+    [TestMethod]
+    [DataRow("build", false)]
+    [DataRow("publish", false)]
+    [DataRow("build", true)]
+    [DataRow("publish", true)]
+    public void ConfigurationEnvironmentDefaultAndExplicitOptionArePreserved(string command, bool explicitConfiguration)
+    {
+        string? originalConfiguration = Environment.GetEnvironmentVariable("Configuration");
+
+        try
+        {
+            Environment.SetEnvironmentVariable("Configuration", "EnvironmentConfiguration");
+            string[] arguments = explicitConfiguration
+                ? ["-p:Configuration=PropertyConfiguration", "-c", "OptionConfiguration"]
+                : ["-p:Other=Value"];
+
+            var result = Parser.Parse([command, .. arguments]);
+            var expectedConfiguration = explicitConfiguration ? "OptionConfiguration" : "EnvironmentConfiguration";
+
+            result.Errors.Should().BeEmpty();
+            result.GetValue<string?>("--configuration").Should().Be(expectedConfiguration);
+            result.OptionValuesToBeForwarded().Should().Contain($"--property:Configuration={expectedConfiguration}");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("Configuration", originalConfiguration);
+        }
+    }
+
+    [TestMethod]
     [DataRow("")]
     [DataRow(" ")]
     [DataRow("\t")]

@@ -202,8 +202,15 @@ internal static class CommonOptions
             Description = description,
             HelpName = CommandDefinitionStrings.ConfigurationArgumentName,
             IsDynamic = true,
-            DefaultValueFactory = _ =>
+            DefaultValueFactory = result =>
             {
+                if (result.Parent?.Parent is CommandResult commandResult
+                    && commandResult.Command.Options.FirstOrDefault(o => o.Name == "--property") is Option<ReadOnlyDictionary<string, string>?> propertyOption
+                    && result.GetValue(propertyOption)?.TryGetValue("Configuration", out var explicitConfiguration) == true)
+                {
+                    return explicitConfiguration;
+                }
+
                 string? configuration = Environment.GetEnvironmentVariable("Configuration");
                 return string.IsNullOrWhiteSpace(configuration) ? null : configuration;
             }
