@@ -5,6 +5,8 @@ using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Microsoft.DotNet.Cli.Commands.Run;
 using Microsoft.DotNet.Cli.Commands.Test;
 using Microsoft.DotNet.Cli.Commands.Test.IPC;
@@ -212,7 +214,8 @@ public sealed class TestApplicationLaunchTests
     [TestMethod]
     [OSCondition(OperatingSystems.Linux)]
     [SupportedOSPlatform("linux")]
-    [ResourceLock(WellKnownResources.EnvironmentVariables)]
+    // Other tests also create temporary files without taking an environment lock.
+    [DoNotParallelize]
     public void CreatePrivateTempDirectory_RejectsUnsafeTempPath()
     {
         DirectoryInfo sharedDirectory = Directory.CreateTempSubdirectory("dotnet-test-shared-");
@@ -233,6 +236,77 @@ public sealed class TestApplicationLaunchTests
         {
             Environment.SetEnvironmentVariable("TMPDIR", previousTempDirectory);
             sharedDirectory.Delete();
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [SupportedOSPlatform("windows")]
+    // Other tests also create temporary files without taking an environment lock.
+    [DoNotParallelize]
+    public void CreatePrivateTempDirectory_DoesNotInheritParentAccess()
+    {
+        DirectoryInfo parent = Directory.CreateTempSubdirectory("dotnet-test-parent-");
+        string? previousTemp = Environment.GetEnvironmentVariable("TEMP");
+        string? previousTmp = Environment.GetEnvironmentVariable("TMP");
+        DirectoryInfo? directory = null;
+        try
+        {
+            DirectorySecurity parentSecurity = parent.GetAccessControl();
+            var everyone = new SecurityIdentifier(WellKnownSidType.WorldSid, null);
+            parentSecurity.AddAccessRule(new FileSystemAccessRule(
+                everyone,
+                FileSystemRights.FullControl,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                PropagationFlags.None,
+                AccessControlType.Allow));
+            parent.SetAccessControl(parentSecurity);
+            Environment.SetEnvironmentVariable("TEMP", parent.FullName);
+            Environment.SetEnvironmentVariable("TMP", parent.FullName);
+
+            directory = FileUtilities.CreatePrivateTempDirectory("dotnet-test-");
+
+            Path.GetDirectoryName(directory.FullName).Should().Be(parent.FullName);
+            DirectorySecurity security = directory.GetAccessControl();
+            security.AreAccessRulesProtected.Should().BeTrue();
+            AuthorizationRuleCollection rules = security.GetAccessRules(true, true, typeof(SecurityIdentifier));
+            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+            rules.Count.Should().Be(1);
+            rules[0].Should().BeOfType<FileSystemAccessRule>().Which.IdentityReference.Should().Be(identity.User);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("TEMP", previousTemp);
+            Environment.SetEnvironmentVariable("TMP", previousTmp);
+            directory?.Delete();
+            parent.Delete();
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    // Other tests also create temporary files without taking an environment lock.
+    [DoNotParallelize]
+    public void GetIsFileSystemCaseSensitive_WhenTempDirectoryCannotBeCreated_UsesFallback()
+    {
+        DirectoryInfo parent = Directory.CreateTempSubdirectory("dotnet-test-parent-");
+        string path = Path.Combine(parent.FullName, "not-a-directory");
+        string? previousTemp = Environment.GetEnvironmentVariable("TEMP");
+        string? previousTmp = Environment.GetEnvironmentVariable("TMP");
+        try
+        {
+            File.WriteAllText(path, string.Empty);
+            Environment.SetEnvironmentVariable("TEMP", path);
+            Environment.SetEnvironmentVariable("TMP", path);
+
+            FileUtilities.GetIsFileSystemCaseSensitive().Should().BeFalse();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("TEMP", previousTemp);
+            Environment.SetEnvironmentVariable("TMP", previousTmp);
+            File.Delete(path);
+            parent.Delete();
         }
     }
 

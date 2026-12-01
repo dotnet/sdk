@@ -2,8 +2,9 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Microsoft.DotNet.Cli.Utils;
 
 namespace Microsoft.DotNet.Cli.Commands.Test.Terminal;
@@ -20,9 +21,11 @@ internal static class FileUtilities
     /// </summary>
     public static bool GetIsFileSystemCaseSensitive()
     {
-        DirectoryInfo directory = CreatePrivateTempDirectory("dotnet-test-case-");
+        ValidateTempDirectory(Path.GetTempPath());
+        DirectoryInfo? directory = null;
         try
         {
+            directory = CreatePrivateTempDirectoryCore("dotnet-test-case-");
             string fileName = "CASESENSITIVETEST" + Guid.NewGuid().ToString("N");
             string pathWithUpperCase = Path.Combine(directory.FullName, fileName);
             using (new FileStream(pathWithUpperCase, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 0x1000, FileOptions.DeleteOnClose))
@@ -35,19 +38,29 @@ internal static class FileUtilities
         {
             // In case something goes terribly wrong, we don't want to fail just because
             // of a casing test, so we assume case-insensitive-but-preserving.
-            Debug.Fail("Casing test failed: " + exc);
+            Logger.LogTrace($"Casing test failed: {exc}");
             return false;
         }
         finally
         {
-            DeleteTemporaryDirectory(directory);
+            if (directory is not null)
+            {
+                DeleteTemporaryDirectory(directory);
+            }
         }
     }
 
     internal static DirectoryInfo CreatePrivateTempDirectory(string prefix)
     {
         ValidateTempDirectory(Path.GetTempPath());
-        DirectoryInfo directory = Directory.CreateTempSubdirectory(prefix);
+        return CreatePrivateTempDirectoryCore(prefix);
+    }
+
+    private static DirectoryInfo CreatePrivateTempDirectoryCore(string prefix)
+    {
+        DirectoryInfo directory = OperatingSystem.IsWindows()
+            ? CreatePrivateWindowsTempDirectory(prefix)
+            : Directory.CreateTempSubdirectory(prefix);
 
         try
         {
@@ -79,6 +92,54 @@ internal static class FileUtilities
         {
             DeleteTemporaryDirectory(directory);
             throw;
+        }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static DirectoryInfo CreatePrivateWindowsTempDirectory(string prefix)
+    {
+        string tempPath = Path.GetTempPath();
+        Directory.CreateDirectory(tempPath);
+        using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+        SecurityIdentifier user = identity.User
+            ?? throw new IOException("Could not determine the current user's security identifier.");
+        var security = new DirectorySecurity();
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        security.AddAccessRule(new FileSystemAccessRule(
+            user,
+            FileSystemRights.FullControl,
+            InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+            PropagationFlags.None,
+            AccessControlType.Allow));
+        byte[] descriptor = security.GetSecurityDescriptorBinaryForm();
+        GCHandle handle = GCHandle.Alloc(descriptor, GCHandleType.Pinned);
+        try
+        {
+            var attributes = new WindowsSecurityAttributes
+            {
+                Length = Marshal.SizeOf<WindowsSecurityAttributes>(),
+                SecurityDescriptor = handle.AddrOfPinnedObject(),
+            };
+            for (int attempt = 0; attempt < 10; attempt++)
+            {
+                string path = Path.Combine(tempPath, prefix + Path.GetRandomFileName());
+                if (CreateWindowsDirectory(path, in attributes))
+                {
+                    return new DirectoryInfo(path);
+                }
+
+                int error = Marshal.GetLastPInvokeError();
+                if (error != 183) // ERROR_ALREADY_EXISTS
+                {
+                    throw new IOException($"Could not create temporary directory '{path}'.", new Win32Exception(error));
+                }
+            }
+
+            throw new IOException("Could not create a unique temporary directory.");
+        }
+        finally
+        {
+            handle.Free();
         }
     }
 
@@ -215,6 +276,18 @@ internal static class FileUtilities
         [FieldOffset(28)]
         public ushort Mode;
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowsSecurityAttributes
+    {
+        public int Length;
+        public nint SecurityDescriptor;
+        public int InheritHandle;
+    }
+
+    [DllImport("kernel32.dll", EntryPoint = "CreateDirectoryW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CreateWindowsDirectory(string path, in WindowsSecurityAttributes attributes);
 
     [DllImport("libc", EntryPoint = "geteuid")]
     private static extern uint GetEffectiveUserId();
