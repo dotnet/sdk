@@ -1,7 +1,10 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Microsoft.DotNet.Cli.Utils;
 
 namespace Microsoft.DotNet.Cli.Commands.Test.Terminal;
 
@@ -17,12 +20,14 @@ internal static class FileUtilities
     /// </summary>
     public static bool GetIsFileSystemCaseSensitive()
     {
+        DirectoryInfo directory = CreatePrivateTempDirectory("dotnet-test-case-");
         try
         {
-            string pathWithUpperCase = Path.Combine(Path.GetTempPath(), "CASESENSITIVETEST" + Guid.NewGuid().ToString("N"));
+            string fileName = "CASESENSITIVETEST" + Guid.NewGuid().ToString("N");
+            string pathWithUpperCase = Path.Combine(directory.FullName, fileName);
             using (new FileStream(pathWithUpperCase, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 0x1000, FileOptions.DeleteOnClose))
             {
-                string lowerCased = pathWithUpperCase.ToLowerInvariant();
+                string lowerCased = Path.Combine(directory.FullName, fileName.ToLowerInvariant());
                 return !File.Exists(lowerCased);
             }
         }
@@ -33,5 +38,193 @@ internal static class FileUtilities
             Debug.Fail("Casing test failed: " + exc);
             return false;
         }
+        finally
+        {
+            DeleteTemporaryDirectory(directory);
+        }
     }
+
+    internal static DirectoryInfo CreatePrivateTempDirectory(string prefix)
+    {
+        ValidateTempDirectory(Path.GetTempPath());
+        DirectoryInfo directory = Directory.CreateTempSubdirectory(prefix);
+
+        try
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                const UnixFileMode ownerAccess = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+                const UnixFileMode otherAccess = UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute |
+                    UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute;
+                UnixFileMode mode = directory.UnixFileMode;
+                if ((mode & otherAccess) != 0)
+                {
+                    throw new IOException($"The temporary directory '{directory.FullName}' is accessible to other users.");
+                }
+
+                if ((mode & ownerAccess) != ownerAccess)
+                {
+                    directory.UnixFileMode = mode | ownerAccess;
+                    mode = directory.UnixFileMode;
+                    if ((mode & (ownerAccess | otherAccess)) != ownerAccess)
+                    {
+                        throw new IOException($"Could not set private permissions on temporary directory '{directory.FullName}'.");
+                    }
+                }
+            }
+
+            return directory;
+        }
+        catch
+        {
+            DeleteTemporaryDirectory(directory);
+            throw;
+        }
+    }
+
+    internal static void ValidateTempDirectory(string path)
+    {
+        if (OperatingSystem.IsLinux())
+        {
+            string absolutePath = Path.IsPathFullyQualified(path) ? path : Path.Join(Environment.CurrentDirectory, path);
+            uint userId = GetEffectiveUserId();
+            string resolvedPath = ValidateLinuxDirectory(absolutePath, userId, 0);
+            if (absolutePath.Split(Path.DirectorySeparatorChar).Contains(".."))
+            {
+                string normalizedPath = ValidateLinuxDirectory(Path.GetFullPath(absolutePath), userId, 0);
+                if (!string.Equals(resolvedPath, normalizedPath, StringComparison.Ordinal))
+                {
+                    throw new IOException($"The temporary directory path '{path}' does not resolve consistently after normalization.");
+                }
+            }
+        }
+    }
+
+    private static string ValidateLinuxDirectory(string path, uint userId, int linkDepth)
+    {
+        if (linkDepth > 40)
+        {
+            throw new IOException($"Too many symbolic links in temporary directory path '{path}'.");
+        }
+
+        string current = Path.DirectorySeparatorChar.ToString();
+        ValidateLinuxEntry(current, userId, out _);
+
+        foreach (string component in path.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (component == ".")
+            {
+                continue;
+            }
+
+            if (component == "..")
+            {
+                current = Path.GetDirectoryName(current) ?? current;
+                continue;
+            }
+
+            string candidate = Path.Join(current, component);
+            ValidateLinuxEntry(candidate, userId, out bool isSymbolicLink);
+            if (isSymbolicLink)
+            {
+                string target = new DirectoryInfo(candidate).LinkTarget
+                    ?? throw new IOException($"Could not resolve temporary directory link '{candidate}'.");
+                current = ValidateLinuxDirectory(
+                    Path.IsPathFullyQualified(target) ? target : Path.Join(current, target),
+                    userId,
+                    linkDepth + 1);
+            }
+            else
+            {
+                current = candidate;
+            }
+        }
+
+        return current;
+    }
+
+    private static void ValidateLinuxEntry(string path, uint userId, out bool isSymbolicLink)
+    {
+        const int atCurrentDirectory = -100;
+        const int noFollowSymbolicLink = 0x100;
+        const uint requiredFields = 0x1 | 0x2 | 0x8;
+        const ushort fileTypeMask = 0xF000;
+        const ushort directoryType = 0x4000;
+        const ushort symbolicLinkType = 0xA000;
+
+        // The statx ABI is consistent across Linux architectures, including libc implementations without a statx export.
+        nint syscallNumber = RuntimeInformation.ProcessArchitecture switch
+        {
+            Architecture.X64 => 332,
+            Architecture.X86 or Architecture.Ppc64le => 383,
+            Architecture.Arm or Architecture.Armv6 => 397,
+            Architecture.Arm64 or Architecture.LoongArch64 or Architecture.RiscV64 => 291,
+            Architecture.S390x => 379,
+            _ => throw new PlatformNotSupportedException("Cannot validate temporary directory ownership on this Linux architecture."),
+        };
+
+        if (Statx(syscallNumber, atCurrentDirectory, path, noFollowSymbolicLink, requiredFields, out LinuxFileStatus status) != 0)
+        {
+            throw new IOException($"Could not validate the temporary directory path '{path}'.", new Win32Exception(Marshal.GetLastPInvokeError()));
+        }
+
+        if ((status.Mask & requiredFields) != requiredFields || (status.UserId != 0 && status.UserId != userId))
+        {
+            throw new IOException($"The temporary directory path '{path}' is not owned by the current user or root.");
+        }
+
+        ushort fileType = (ushort)(status.Mode & fileTypeMask);
+        isSymbolicLink = fileType == symbolicLinkType;
+        if (!isSymbolicLink)
+        {
+            UnixFileMode mode = (UnixFileMode)status.Mode;
+            if (fileType != directoryType)
+            {
+                throw new IOException($"The temporary directory path '{path}' is not a directory.");
+            }
+
+            if ((mode & (UnixFileMode.GroupWrite | UnixFileMode.OtherWrite)) != 0
+                && (mode & UnixFileMode.StickyBit) == 0)
+            {
+                throw new IOException($"The temporary directory path '{path}' is shared and non-sticky.");
+            }
+        }
+    }
+
+    private static void DeleteTemporaryDirectory(DirectoryInfo directory)
+    {
+        try
+        {
+            directory.Delete();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Logger.LogTrace($"Failed to delete temporary directory '{directory.FullName}': {ex}");
+        }
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 256)]
+    private struct LinuxFileStatus
+    {
+        [FieldOffset(0)]
+        public uint Mask;
+
+        [FieldOffset(20)]
+        public uint UserId;
+
+        [FieldOffset(28)]
+        public ushort Mode;
+    }
+
+    [DllImport("libc", EntryPoint = "geteuid")]
+    private static extern uint GetEffectiveUserId();
+
+    [DllImport("libc", EntryPoint = "syscall", SetLastError = true)]
+    private static extern nint Statx(
+        nint number,
+        int directoryFileDescriptor,
+        [MarshalAs(UnmanagedType.LPUTF8Str)] string path,
+        int flags,
+        uint mask,
+        out LinuxFileStatus status);
 }

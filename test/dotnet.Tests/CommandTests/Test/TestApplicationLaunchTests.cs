@@ -3,6 +3,8 @@
 
 using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using Microsoft.DotNet.Cli.Commands.Run;
 using Microsoft.DotNet.Cli.Commands.Test;
 using Microsoft.DotNet.Cli.Commands.Test.IPC;
@@ -150,6 +152,9 @@ public sealed class TestApplicationLaunchTests
             File.GetUnixFileMode(responseFilePath)
                 .Should()
                 .Be(UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            File.GetUnixFileMode(Path.GetDirectoryName(responseFilePath)!)
+                .Should()
+                .Be(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
 
         string loggedArguments = application.GetArgumentsForLogging(startInfo.Arguments);
@@ -158,20 +163,179 @@ public sealed class TestApplicationLaunchTests
     }
 
     [TestMethod]
-    public void Dispose_BrowserWasm_DeletesHttpTransportResponseFile()
+    [DataRow("browser-wasm")]
+    [DataRow("wasi-wasm")]
+    public void Dispose_WebAssembly_DeletesHttpTransportResponseFile(string runtimeIdentifier)
     {
         string responseFilePath;
+        string responseDirectory;
         using (TestApplication application = CreateApplication(
             new TestOptions(false, false, TestListFormat.Text),
-            runtimeIdentifier: "browser-wasm"))
+            runtimeIdentifier: runtimeIdentifier))
         {
             application.CreateProcessStartInfo();
             responseFilePath = application.HttpResponseFilePath!;
+            responseDirectory = Path.GetDirectoryName(responseFilePath)!;
             File.Exists(responseFilePath).Should().BeTrue();
+            Directory.Exists(responseDirectory).Should().BeTrue();
         }
 
         File.Exists(responseFilePath).Should().BeFalse();
+        Directory.Exists(responseDirectory).Should().BeFalse();
     }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    [SupportedOSPlatform("linux")]
+    public void ValidateTempDirectory_RejectsSharedNonStickyAncestor()
+    {
+        DirectoryInfo sharedDirectory = Directory.CreateTempSubdirectory("dotnet-test-shared-");
+        try
+        {
+            string privateDirectory = Path.Combine(sharedDirectory.FullName, "private");
+            Directory.CreateDirectory(privateDirectory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            File.SetUnixFileMode(sharedDirectory.FullName,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
+                UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute |
+                UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute);
+
+            Action validate = () => FileUtilities.ValidateTempDirectory(privateDirectory);
+
+            validate.Should().Throw<IOException>().WithMessage("*shared and non-sticky*");
+        }
+        finally
+        {
+            sharedDirectory.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    [SupportedOSPlatform("linux")]
+    [ResourceLock(WellKnownResources.EnvironmentVariables)]
+    public void CreatePrivateTempDirectory_RejectsUnsafeTempPath()
+    {
+        DirectoryInfo sharedDirectory = Directory.CreateTempSubdirectory("dotnet-test-shared-");
+        string? previousTempDirectory = Environment.GetEnvironmentVariable("TMPDIR");
+        try
+        {
+            File.SetUnixFileMode(sharedDirectory.FullName,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
+                UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute |
+                UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute);
+            Environment.SetEnvironmentVariable("TMPDIR", sharedDirectory.FullName);
+
+            Action create = () => FileUtilities.CreatePrivateTempDirectory("dotnet-test-");
+
+            create.Should().Throw<IOException>().WithMessage("*shared and non-sticky*");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("TMPDIR", previousTempDirectory);
+            sharedDirectory.Delete();
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    [SupportedOSPlatform("linux")]
+    public void ValidateTempDirectory_RejectsSharedAncestorBehindSymbolicLink()
+    {
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("dotnet-test-link-");
+        try
+        {
+            string shared = Path.Combine(directory.FullName, "shared");
+            string target = Path.Combine(shared, "private");
+            Directory.CreateDirectory(target);
+            Directory.CreateSymbolicLink(Path.Combine(directory.FullName, "link"), target);
+            File.SetUnixFileMode(shared,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
+                UnixFileMode.GroupRead | UnixFileMode.GroupWrite | UnixFileMode.GroupExecute |
+                UnixFileMode.OtherRead | UnixFileMode.OtherWrite | UnixFileMode.OtherExecute);
+
+            Action validate = () => FileUtilities.ValidateTempDirectory(Path.Combine(directory.FullName, "link"));
+
+            validate.Should().Throw<IOException>().WithMessage("*shared and non-sticky*");
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    [SupportedOSPlatform("linux")]
+    public void ValidateTempDirectory_RejectsInconsistentNormalization()
+    {
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("dotnet-test-link-");
+        try
+        {
+            string target = Path.Combine(directory.FullName, "target", "child");
+            Directory.CreateDirectory(target);
+            string link = Path.Combine(directory.FullName, "link");
+            Directory.CreateSymbolicLink(link, target);
+
+            Action validate = () => FileUtilities.ValidateTempDirectory(Path.Join(link, ".."));
+
+            validate.Should().Throw<IOException>().WithMessage("*does not resolve consistently*");
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
+    // umask is process-wide and cannot be isolated with a resource lock.
+    [DoNotParallelize]
+    [SupportedOSPlatform("linux")]
+    public void CreateProcessStartInfo_WebAssembly_AllowsRestrictiveUmask()
+    {
+        uint previousUmask = SetUmask(0x1FF);
+        try
+        {
+            using TestApplication application = CreateApplication(
+                new TestOptions(false, false, TestListFormat.Text),
+                runtimeIdentifier: "browser-wasm");
+
+            application.CreateProcessStartInfo();
+            string responseFile = application.HttpResponseFilePath!;
+            File.GetUnixFileMode(responseFile).Should().Be(UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            File.GetUnixFileMode(Path.GetDirectoryName(responseFile)!)
+                .Should().Be(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            File.ReadAllText(responseFile).Should().Contain(CliConstants.DotNetTestHttpTokenOptionKey);
+        }
+        finally
+        {
+            SetUmask(previousUmask);
+        }
+    }
+
+    [TestMethod]
+    public void CreatePrivateTempDirectory_CreatesDistinctDirectories()
+    {
+        DirectoryInfo first = FileUtilities.CreatePrivateTempDirectory("dotnet-test-case-");
+        DirectoryInfo? second = null;
+        try
+        {
+            second = FileUtilities.CreatePrivateTempDirectory("dotnet-test-case-");
+            first.FullName.Should().NotBe(second.FullName);
+            if (!OperatingSystem.IsWindows())
+            {
+                first.UnixFileMode.Should().Be(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+        }
+        finally
+        {
+            first.Delete();
+            second?.Delete();
+        }
+    }
+
+    [DllImport("libc", EntryPoint = "umask")]
+    private static extern uint SetUmask(uint mask);
 
     [TestMethod]
     public void CreateProcessStartInfo_Desktop_UsesNamedPipeTransport()
