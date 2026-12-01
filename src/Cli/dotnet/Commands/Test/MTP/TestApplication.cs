@@ -588,8 +588,7 @@ internal sealed class TestApplication(
 
     private static string CreateHttpTransportResponseFile(HttpTestHostGateway gateway)
     {
-        DirectoryInfo directory = FileUtilities.CreatePrivateTempDirectory("dotnet-test-http-");
-        string path = Path.Combine(directory.FullName, "transport.rsp");
+        string path = Path.Combine(Path.GetTempPath(), $"dotnet-test-http-{Guid.NewGuid():N}.rsp");
         try
         {
             FileStream stream;
@@ -629,16 +628,6 @@ internal sealed class TestApplication(
             using (stream)
             using (var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)))
             {
-                if (!OperatingSystem.IsWindows())
-                {
-                    const UnixFileMode ownerAccess = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-                    File.SetUnixFileMode(stream.SafeFileHandle, ownerAccess);
-                    if (File.GetUnixFileMode(stream.SafeFileHandle) != ownerAccess)
-                    {
-                        throw new IOException($"Could not set private permissions on the dotnet test HTTP transport response file '{path}'.");
-                    }
-                }
-
                 writer.WriteLine($"{CliConstants.ServerOptionKey} {CliConstants.ServerOptionValue}");
                 writer.WriteLine($"{CliConstants.DotNetTestTransportOptionKey} {CliConstants.DotNetTestHttpTransportValue}");
                 writer.WriteLine($"{CliConstants.DotNetTestHttpEndpointOptionKey} {gateway.Endpoint.AbsoluteUri}");
@@ -652,7 +641,6 @@ internal sealed class TestApplication(
             try
             {
                 File.Delete(path);
-                directory.Delete();
             }
             catch (Exception cleanupException)
             {
@@ -1525,7 +1513,6 @@ internal sealed class TestApplication(
             try
             {
                 File.Delete(_httpResponseFilePath);
-                Directory.Delete(Path.GetDirectoryName(_httpResponseFilePath)!);
             }
             catch (Exception ex)
             {
