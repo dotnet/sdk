@@ -11,6 +11,16 @@ namespace Microsoft.NET.Build.Containers.UnitTests;
 [TestClass]
 public class CreateNewImageTests
 {
+    [TestMethod]
+    public void CreateImageIndexRejectsInvalidSourceDateEpoch()
+    {
+        var engine = new Mock<IBuildEngine>();
+        using CreateImageIndex task = new() { BuildEngine = engine.Object, SourceDateEpoch = "invalid" };
+
+        Assert.IsFalse(task.Execute());
+        engine.Verify(e => e.LogErrorEvent(It.Is<BuildErrorEventArgs>(error => error.Code == "CONTAINER2032")), Times.Once);
+    }
+
     private const string BaseManifestDigest = "sha256:0000000000000000000000000000000000000000000000000000000000000000";
 
     public TestContext TestContext { get; set; } = default!;
@@ -121,10 +131,11 @@ public class CreateNewImageTests
     }
 
     [TestMethod]
-    [DataRow("Identity")]
-    [DataRow("Value")]
-    [DataRow("Scope")]
-    public void ArchiveIncrementalFingerprintTracksAnnotations(string changedField)
+    [DataRow("Identity", "example.changed")]
+    [DataRow("Value", "second")]
+    [DataRow("Scope", "Index")]
+    [DataRow("SdkGenerated", "true")]
+    public void ArchiveIncrementalFingerprintTracksAnnotations(string changedField, string changedValue)
     {
         string publishDirectory = CreateTempDirectory();
         try
@@ -138,11 +149,11 @@ public class CreateNewImageTests
 
             if (changedField == "Identity")
             {
-                annotation.ItemSpec = "example.changed";
+                annotation.ItemSpec = changedValue;
             }
             else
             {
-                annotation.SetMetadata(changedField, changedField == "Scope" ? "Index" : "second");
+                annotation.SetMetadata(changedField, changedValue);
             }
 
             Assert.AreNotEqual(initial, ComputeResolvedFingerprint(task));
