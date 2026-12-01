@@ -17,7 +17,7 @@ public class ManifestPayloadTests
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task MultipleTagsReceiveIdenticalAnnotatedUtf8Payloads(bool imageIndex)
+    public async Task MultipleTagsReuseAnnotatedUtf8PayloadBuffer(bool imageIndex)
     {
         const string json = """{"schemaVersion":2,"annotations":{"example.title":"café 🚀"}}""";
         byte[] expected = Encoding.UTF8.GetBytes(json);
@@ -39,8 +39,20 @@ public class ManifestPayloadTests
             return new HttpResponseMessage(HttpStatusCode.Created) { RequestMessage = request };
         }));
         var api = new Mock<IRegistryAPI>(MockBehavior.Strict);
-        api.SetupGet(a => a.Manifest).Returns(new DefaultManifestOperations(
-            new Uri("https://registry.example.com"), "registry.example.com", client, NullLogger.Instance));
+        var operations = new DefaultManifestOperations(new Uri("https://registry.example.com"),
+            "registry.example.com", client, NullLogger.Instance);
+        var manifests = new Mock<IManifestOperations>(MockBehavior.Strict);
+        manifests.Setup(m => m.ExistsAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns((string repository, string reference, CancellationToken token) => operations.ExistsAsync(repository, reference, token));
+        var payloads = new List<ReadOnlyMemory<byte>>();
+        manifests.Setup(m => m.PutAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<ReadOnlyMemory<byte>>(),
+                It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns((string repository, string reference, ReadOnlyMemory<byte> payload, string contentType, CancellationToken token) =>
+            {
+                payloads.Add(payload);
+                return operations.PutAsync(repository, reference, payload, contentType, token);
+            });
+        api.SetupGet(a => a.Manifest).Returns(manifests.Object);
         var registry = new Registry("registry.example.com", NullLogger.Instance, api.Object, TestContext.CancellationToken);
         var source = new SourceImageReference(registry, "base/image", "latest", null);
         var destination = new DestinationImageReference(registry, "app", tags);
@@ -66,6 +78,12 @@ public class ManifestPayloadTests
             }, source, destination, TestContext.CancellationToken);
         }
         Assert.AreSequenceEqual(tags, uploads);
+        Assert.HasCount(tags.Length, payloads);
+        // ReadOnlyMemory equality compares the backing object and slice, rather than the bytes.
+        foreach (ReadOnlyMemory<byte> payload in payloads.Skip(1))
+        {
+            Assert.AreEqual(payloads[0], payload);
+        }
         api.VerifyGet(a => a.Blob, Times.Never);
     }
 
