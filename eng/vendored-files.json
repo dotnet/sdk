@@ -246,7 +246,7 @@
     {
       "id": "dotnet-test-terminal-fileutilities",
       "local_path": "src/Cli/dotnet/Commands/Test/MTP/Terminal/FileUtilities.cs",
-      "notes": "Terminal reporter support type hard-forked from testfx OutputDevice/Terminal. Source of truth is testfx.",
+      "notes": "Terminal reporter support type hard-forked from testfx OutputDevice/Terminal. Source of truth is testfx, except GetIsFileSystemCaseSensitive, which mirrors dotnet/runtime PathInternal.IsCaseSensitive. The runtime rule uses the internal OperatingSystem.IsApplePlatform(), so the SDK expands it to the public IsMacOS/IsIOS/IsTvOS/IsWatchOS checks.",
       "sources": [
         {
           "repo": "microsoft/testfx",
@@ -255,6 +255,14 @@
           "baseline_ref_sha": "13cb26964e3bc674d91e5f1114450230dae5af82",
           "baseline_blob_sha": "f1084a2ff09382bd26479de00731b89824736f3a",
           "scope": "entire file"
+        },
+        {
+          "repo": "dotnet/runtime",
+          "ref": "main",
+          "path": "src/libraries/Common/src/System/IO/PathInternal.CaseSensitivity.cs",
+          "baseline_ref_sha": "64088bdd2c4145c22a36d8532251b1095f795aa5",
+          "baseline_blob_sha": "b6961ccedbe7befc7d4feb7c3d4e68cf3dc4ca21",
+          "scope": "IsCaseSensitive only (GetIsFileSystemCaseSensitive)"
         }
       ]
     },
