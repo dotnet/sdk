@@ -128,7 +128,7 @@ public class UninstallEndToEndTests : IDisposable
 
         exitCode.Should().Be(success ? 0 : 1, output);
         Compact(output).Should().Contain("Choose an action:").And.Contain("> 3. Cancel");
-        Compact(output).Should().Contain("Uninstall .NET SDK 11.0.100 and remove the listed install spec");
+        Compact(output).Should().Contain("Remove the listed install spec");
         Compact(output).Should().Contain("Uninstall .NET SDK 11.0.100 without modifying install specs");
         if (success)
         {
@@ -141,6 +141,20 @@ public class UninstallEndToEndTests : IDisposable
             output.Should().Contain("Uninstall cancelled").And.NotContain("Done.");
             File.ReadAllText(_fixture.Environment.ManifestPath).Should().Be(before);
         }
+    }
+
+    [TestMethod]
+    public void PhysicalVersion_WithMultipleSpecs_PromptOffersSpecRemoval()
+    {
+        _fixture.AddInstallation(InstallComponent.SDK, "11.0.100");
+        _fixture.AddSpecs(InstallComponent.SDK, "11.0", "11");
+
+        var output = Run(["sdk", "uninstall", "11.0.100"], out var exitCode, "\n");
+
+        exitCode.Should().Be(1, output);
+        Compact(output).Should().Contain("Remove the listed install specs");
+        _fixture.ReadRoot().InstallSpecs.Should().HaveCount(2);
+        _fixture.ReadRoot().Installations.Should().ContainSingle();
     }
 
     [TestMethod]

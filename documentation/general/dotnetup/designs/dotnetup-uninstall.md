@@ -39,13 +39,14 @@ to the same installation.
   This applies to both channels and exact versions.
 - Otherwise, if the argument names an installed SDK version and specs currently
   resolve to it, offer three choices: remove only that SDK and keep the specs,
-  remove the SDK and those specs, or cancel. Explain that keeping the specs
-  allows later install or update operations to install the version again.
+  remove those specs, or cancel. Removing specs may cause the SDK to be
+  collected. Explain that keeping the specs allows later install or update
+  operations to install the version again.
   If no specs resolve to the installed version, remove only that SDK without
   an additional spec-removal decision.
 - If neither matches, report an error.
 
-The proposed `--remove-install-specs` and `--keep-install-specs` options select the
+The `--remove-install-specs` and `--keep-install-specs` options select the
 corresponding action without prompting. They preserve spec-first matching rather
 than forcing the argument to name a physical installation; see
 [Scripts and cancellation](#scripts-and-cancellation).
@@ -154,7 +155,7 @@ Component  Installed version  Install spec  Source
 If you keep the install spec, later install or update commands may reinstall this SDK.
 
 Choose an action:
-  Uninstall .NET SDK 10.0.103 and remove the listed install spec
+  Remove the listed install spec
   Uninstall .NET SDK 10.0.103 without modifying install specs
 > Cancel
 ```
@@ -181,8 +182,8 @@ operations install the newest eligible SDK, which may be the removed version
 or a newer one. List and garbage collection do not reinstall missing SDKs.
 SDK-only removal does not change `global.json` or any saved requirement.
 
-Choosing spec removal removes the SDK and channel spec, then collects only
-newly unreferenced installations and runs normal component collection.
+Choosing spec removal removes the channel spec, then collects only newly
+unreferenced installations, including the SDK, and runs normal component collection.
 Cancel changes nothing. Unlike
 a channel that is not registered, an exact installed version is a meaningful
 target even without a matching saved spec.
@@ -216,7 +217,7 @@ If you remove the install specs, future updates will no longer install SDKs for 
 To register a repository again, run dotnetup sdk install in that repository.
 
 Choose an action:
-  Uninstall .NET SDK 10.0.103 and remove the listed install specs
+  Remove the listed install specs
   Uninstall .NET SDK 10.0.103 without modifying install specs
 > Cancel
 ```
@@ -229,9 +230,9 @@ The files and saved requirements stay unchanged, even if a repository's SDK
 requirement becomes unsatisfied. Later install or update operations can restore
 an eligible SDK as in scenario 2. No other installation is removed.
 
-Choosing spec removal removes the SDK and the listed specs, including the
-repository registrations, then collects only newly unreferenced installations
-and runs normal component collection.
+Choosing spec removal removes the listed specs, including the repository
+registrations, then collects only newly unreferenced installations, including
+the SDK, and runs normal component collection.
 Cancel changes nothing. Apply the chosen plan once; do not remove one record,
 refresh stale duplicates, and require the same command again.
 
@@ -272,7 +273,7 @@ If you remove the install specs, future updates will no longer install SDKs for 
 To register the repository again, run dotnetup sdk install in that repository.
 
 Choose an action:
-  Uninstall .NET SDK 10.0.105 and remove the listed install specs
+  Remove the listed install specs
   Uninstall .NET SDK 10.0.105 without modifying install specs
 > Cancel
 ```
@@ -283,8 +284,8 @@ resolve to the already-installed `10.0.103`, so `dotnetup list` shows that versi
 alongside them. A later install or update can install `10.0.105` again, or a
 newer eligible SDK.
 
-Choosing spec removal removes both listed specs and SDK `10.0.105`, then runs
-normal component collection. The independent `10.0.103` pin
+Choosing spec removal removes both listed specs, which causes SDK `10.0.105`
+to be collected, then runs normal component collection. The independent `10.0.103` pin
 and its installation remain unchanged. Only specs currently selecting the
 targeted SDK are offered for removal; the `10.0.103` pin is not one of them.
 Cancel keeps both SDKs and all specs unchanged.
@@ -487,7 +488,7 @@ Add two mutually exclusive options to SDK and runtime uninstall:
 
 | Proposed option | When no standalone spec matches and the argument names an installed version |
 | --- | --- |
-| `--remove-install-specs` | Remove the specs currently resolving to the named installation and uninstall it, then collect only newly unreferenced installations and run normal component collection. This is the first action in the interactive prompt. |
+| `--remove-install-specs` | Remove the specs currently resolving to the named installation, then collect only newly unreferenced installations and run normal component collection. This is the first action in the interactive prompt. |
 | `--keep-install-specs` | Remove only the named installation record, leave all specs and other installation records unchanged, then run normal component collection. This is the "without modifying install specs" action. Later install or update commands may reinstall the version. |
 
 These are action choices, not a general `--yes` or `--force`. Either option skips

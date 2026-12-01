@@ -868,7 +868,7 @@ Or open a new terminal.</value>
     <comment>{Locked="global.json"} {0} is the path to the global.json file. {1} is a short description of the parse or validation failure.</comment>
   </data>
   <data name="UninstallRemoveSpecsOption" xml:space="preserve">
-    <value>Uninstall the version and remove its install specs. A matching standalone spec is removed first.</value>
+    <value>Remove the install specs associated with the version, then collect unused installations. A matching standalone spec is removed first.</value>
   </data>
   <data name="UninstallSdkDescription" xml:space="preserve">
     <value>Removes an SDK install spec or an installed SDK version and cleans up unused components.</value>
@@ -953,12 +953,10 @@ To register a repository again, run dotnetup sdk install in that repository.</va
     <value>Enter 1, 2, or 3. Press Enter to cancel.</value>
   </data>
   <data name="UninstallRemoveChoiceOne" xml:space="preserve">
-    <value>Uninstall {0} {1} and remove the listed install spec</value>
-    <comment>{0} is the component name; {1} is its version.</comment>
+    <value>Remove the listed install spec</value>
   </data>
   <data name="UninstallRemoveChoiceMany" xml:space="preserve">
-    <value>Uninstall {0} {1} and remove the listed install specs</value>
-    <comment>{0} is the component name; {1} is its version.</comment>
+    <value>Remove the listed install specs</value>
   </data>
   <data name="UninstallKeepChoice" xml:space="preserve">
     <value>Uninstall {0} {1} without modifying install specs</value>

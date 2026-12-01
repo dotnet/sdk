@@ -65,9 +65,7 @@ internal static class UninstallPreview
     {
         var choices = new[]
         {
-            string.Format(CultureInfo.InvariantCulture,
-                specCount == 1 ? Strings.UninstallRemoveChoiceOne : Strings.UninstallRemoveChoiceMany,
-                InstallationListRenderer.ComponentName(target.Component), target.Version),
+            specCount == 1 ? Strings.UninstallRemoveChoiceOne : Strings.UninstallRemoveChoiceMany,
             string.Format(CultureInfo.InvariantCulture, Strings.UninstallKeepChoice,
                 InstallationListRenderer.ComponentName(target.Component), target.Version),
             Strings.UninstallCancelChoice

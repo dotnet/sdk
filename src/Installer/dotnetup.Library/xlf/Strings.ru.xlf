@@ -1057,18 +1057,18 @@ Or open a new terminal.</target>
         <note>{Locked="SDK"}</note>
       </trans-unit>
       <trans-unit id="UninstallRemoveChoiceMany">
-        <source>Uninstall {0} {1} and remove the listed install specs</source>
-        <target state="new">Uninstall {0} {1} and remove the listed install specs</target>
-        <note>{0} is the component name; {1} is its version.</note>
+        <source>Remove the listed install specs</source>
+        <target state="new">Remove the listed install specs</target>
+        <note />
       </trans-unit>
       <trans-unit id="UninstallRemoveChoiceOne">
-        <source>Uninstall {0} {1} and remove the listed install spec</source>
-        <target state="new">Uninstall {0} {1} and remove the listed install spec</target>
-        <note>{0} is the component name; {1} is its version.</note>
+        <source>Remove the listed install spec</source>
+        <target state="new">Remove the listed install spec</target>
+        <note />
       </trans-unit>
       <trans-unit id="UninstallRemoveSpecsOption">
-        <source>Uninstall the version and remove its install specs. A matching standalone spec is removed first.</source>
-        <target state="new">Uninstall the version and remove its install specs. A matching standalone spec is removed first.</target>
+        <source>Remove the install specs associated with the version, then collect unused installations. A matching standalone spec is removed first.</source>
+        <target state="new">Remove the install specs associated with the version, then collect unused installations. A matching standalone spec is removed first.</target>
         <note />
       </trans-unit>
       <trans-unit id="UninstallRemovedRecord">
