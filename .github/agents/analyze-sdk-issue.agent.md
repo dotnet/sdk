@@ -95,13 +95,16 @@ Before suggesting a fix, search the codebase for how similar problems have been 
 First classify the outcome:
 
 - **SDK bug** — the behavior is unintended. Use the full template below.
+- **By design and documented** — the observed behavior is expected and covered by the
+  official docs. Cite the relevant guidance and explain any project configuration issue;
+  do not recommend a docs issue.
 - **By design, but undocumented or misdocumented** — the SDK behaves as intended, but the
-  official docs omit, contradict, or obscure the behavior the user hit. Do not suggest an
-  SDK code fix. Replace **Suggested fix** with **Documentation gap**: explain the intended
-  behavior and any workaround in user-facing terms, link the doc page that is missing or
-  wrong, and recommend a [dotnet/docs](https://github.com/dotnet/docs) issue (or the
-  `consider-for-documentation` label on the SDK issue). Recommend; do not file issues or
-  apply labels unless asked.
+  official docs are confirmed to omit, contradict, or obscure the behavior the user hit.
+  Do not suggest an SDK code fix. Replace **Suggested fix** with **Documentation gap**:
+  explain the intended behavior and any workaround in user-facing terms, link the doc page
+  that is missing or wrong, and recommend a [dotnet/docs](https://github.com/dotnet/docs)
+  issue (or the `consider-for-documentation` label on the SDK issue). Recommend; do not
+  file issues or apply labels unless asked.
 - **Both** — the behavior is a bug and the docs are also wrong; include both sections.
 
 Produce a markdown document with the following structure:
