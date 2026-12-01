@@ -279,6 +279,19 @@ including session failures and ignored-exit policies, instead of upstream's in-p
 failure callback. A successful run with zero tests uses neutral "Zero tests ran" wording,
 not a green "Passed!" verdict.
 
+## MTP program status
+
+[`ProgramStatusReporter`](dotnet/Commands/Test/MTP/ProgramStatusReporter.cs) owns the sole
+OSC 7501 root record (`app=dotnet-test`, no `id` or `progress`) for MTP-mode `dotnet test`;
+test applications must not report it. `MicrosoftTestingPlatformTestCommand.Run` reports
+`working` before build/setup and `done`/`error` only from the final aggregate exit code;
+user interruption (Ctrl+C, SIGTERM, forced exits via `ProcessExit`) reports `idle`, while
+policy cancellations such as timeouts keep their nonzero code and report `error`. It is
+written only to an interactive ANSI terminal and is suppressed for `--help`, `--no-ansi`,
+`--no-progress`, JSON discovery, CI, and LLM environments. It is SDK-owned, not part of the
+vendored `Terminal` folder. Keep this covered by
+[`ProgramStatusReporterTests`](../../test/dotnet.Tests/CommandTests/Test/ProgramStatusReporterTests.cs).
+
 ## MTP module identity
 
 Keep the assembly target framework separate from its executing runtime.

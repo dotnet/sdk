@@ -46,6 +46,49 @@ internal partial class MicrosoftTestingPlatformTestCommand
     public int Run(ParseResult parseResult, bool isHelp, CancellationToken cancellationToken)
     {
         var definition = (TestCommandDefinition.MicrosoftTestingPlatform)parseResult.CommandResult.Command;
+        ProgramStatusReporter programStatus = ProgramStatusReporter.Create(
+            isHelp,
+            noAnsi: parseResult.HasOption(definition.NoAnsiOption),
+            noProgress: parseResult.HasOption(definition.NoProgressOption),
+            isJsonDiscovery: parseResult.HasOption(definition.ListTestsOption)
+                && GetListTestsFormat(parseResult, definition) == TestListFormat.Json);
+        return RunWithProgramStatus(programStatus, () => RunCore(parseResult, isHelp, programStatus, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>
+    /// Reports the command-level program status around the whole invocation, including build and setup.
+    /// The final state is written only after the command, its cleanup, and post-processing have produced
+    /// the authoritative exit code.
+    /// </summary>
+    internal static int RunWithProgramStatus(ProgramStatusReporter programStatus, Func<int> run, CancellationToken cancellationToken)
+    {
+        programStatus.ReportWorking();
+        int exitCode = ExitCode.GenericFailure;
+
+        // Forced exits (second Ctrl+C, the soft-cancellation timeout, SIGTERM) call Environment.Exit and skip
+        // the finally block below; process-exit handlers still run, so report the final state from there.
+        EventHandler onProcessExit = (_, _) => programStatus.ReportCompleted(
+            Environment.ExitCode,
+            userCancelled: ProcessLifecycle.IsSignalTerminationRequested);
+        AppDomain.CurrentDomain.ProcessExit += onProcessExit;
+        try
+        {
+            exitCode = run();
+            return exitCode;
+        }
+        finally
+        {
+            AppDomain.CurrentDomain.ProcessExit -= onProcessExit;
+
+            // Policy cancellations (timeout, maximum failed tests) keep their exit code and report error;
+            // only an interruption by the user reports idle.
+            programStatus.ReportCompleted(exitCode, userCancelled: cancellationToken.IsCancellationRequested);
+        }
+    }
+
+    private int RunCore(ParseResult parseResult, bool isHelp, ProgramStatusReporter programStatus, CancellationToken cancellationToken)
+    {
+        var definition = (TestCommandDefinition.MicrosoftTestingPlatform)parseResult.CommandResult.Command;
         string invocationWorkingDirectory = Directory.GetCurrentDirectory();
 
         BuildOptions buildOptions = TestCommandOptions.GetBuildOptions(parseResult);
@@ -237,7 +280,17 @@ internal partial class MicrosoftTestingPlatformTestCommand
                 : parseResult.GetValue(definition.TimeoutOption),
             onCancellation: _ => output.MarkCancelled());
 
-        using var ctrlC = new CtrlCCancellationManager(output.StartCancelling);
+        using var ctrlC = new CtrlCCancellationManager(
+            () =>
+            {
+                programStatus.MarkUserCancelled();
+                output.StartCancelling();
+            },
+            exitCode =>
+            {
+                programStatus.ReportForcedExit();
+                Environment.Exit(exitCode);
+            });
         using var queueCancellation = CancellationTokenSource.CreateLinkedTokenSource(ctrlC.Token, testRunPolicy.Token);
         var artifactPostProcessingManager = new ArtifactPostProcessingManager(
             enabled: ShouldPostProcessArtifacts(
