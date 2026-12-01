@@ -91,6 +91,7 @@ public class Program
         try
         {
             exitCode = ProcessArgsAndExecute(args);
+            ProcessLifecycle.CommandCompleted();
             s_mainActivity?.AddTag("process.exit.code", exitCode)?.SetStatus(ActivityStatusCode.Ok);
             return exitCode;
         }

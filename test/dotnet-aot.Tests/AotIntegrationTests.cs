@@ -994,6 +994,7 @@ public partial class AotIntegrationTests
         string testDirectory = Path.Join(Path.GetTempPath(), $"dotnet-aot-cancellation-{Guid.NewGuid():N}");
         Directory.CreateDirectory(testDirectory);
         string markerPath = Path.Join(testDirectory, "ready");
+        string hostTracePath = Path.Join(testDirectory, "host-trace");
         string commandPath = Path.Join(testDirectory, "dotnet-aot-cancellation-test");
         File.WriteAllText(
             commandPath,
@@ -1010,11 +1011,19 @@ public partial class AotIntegrationTests
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            WorkingDirectory = testDirectory,
         };
         startInfo.ArgumentList.Add("aot-cancellation-test");
         startInfo.Environment["DOTNET_CLI_ENABLEAOT"] = "true";
+        startInfo.Environment["DOTNET_CLI_HOME"] = testDirectory;
         startInfo.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
-        startInfo.Environment["DOTNET_SKIP_FIRST_TIME_EXPERIENCE"] = "1";
+        startInfo.Environment["DOTNET_GENERATE_ASPNET_CERTIFICATE"] = "false";
+        startInfo.Environment["DOTNET_ADD_GLOBAL_TOOLS_TO_PATH"] = "false";
+        startInfo.Environment["DOTNET_SKIP_WORKLOAD_INTEGRITY_CHECK"] = "true";
+        startInfo.Environment["DOTNET_NOLOGO"] = "true";
+        startInfo.Environment["DOTNET_HOST_TRACE"] = "1";
+        startInfo.Environment["DOTNET_HOST_TRACE_VERBOSITY"] = "4";
+        startInfo.Environment["DOTNET_HOST_TRACEFILE"] = hostTracePath;
         startInfo.Environment["PATH"] =
             testDirectory + Path.PathSeparator + startInfo.Environment["PATH"];
 
@@ -1035,12 +1044,21 @@ public partial class AotIntegrationTests
             process.SafeHandle.Signal(PosixSignal.SIGINT).Should().BeTrue();
             process.WaitForExit(10_000).Should().BeTrue();
 
-            process.ExitCode.Should().Be(130);
-            stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(1));
+            ProcessExitStatus status = process.WaitForExitStatus();
+            Task.WhenAll(stdoutTask, stderrTask).WaitAsync(TimeSpan.FromSeconds(10), TestContext.CancellationToken).GetAwaiter().GetResult();
             string standardError = stderrTask.GetAwaiter().GetResult();
+            string diagnostics = $"signal: {status.Signal}, elapsed: {stopwatch.Elapsed}; " +
+                $"stdout: {stdoutTask.GetAwaiter().GetResult()}; stderr: {standardError}";
+            status.ExitCode.Should().Be(130, "{0}", diagnostics);
+            status.Signal.Should().BeNull("{0}", diagnostics);
+            if (File.Exists(hostTracePath))
+            {
+                File.ReadAllText(hostTracePath).Should().NotContain("--- Invoked hostfxr_run_app",
+                    "the test must execute the command in the Native AOT CLI, not through managed fallback");
+            }
+            stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(1));
             standardError.Should().NotContain("Unhandled exception");
             standardError.Should().NotContain("The operation was canceled");
-            _ = stdoutTask.GetAwaiter().GetResult();
         }
         finally
         {
