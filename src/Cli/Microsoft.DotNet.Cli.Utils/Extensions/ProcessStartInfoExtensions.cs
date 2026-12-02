@@ -11,7 +11,7 @@ internal static class ProcessStartInfoExtensions
     {
         ArgumentNullException.ThrowIfNull(startInfo);
 
-        using Process process = new()
+        using var process = new Process
         {
             StartInfo = startInfo
         };
@@ -25,7 +25,7 @@ internal static class ProcessStartInfoExtensions
         out string? stdErr,
         CancellationToken cancellationToken)
     {
-        using Process process = new()
+        using var process = new Process
         {
             StartInfo = startInfo
         };

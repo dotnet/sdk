@@ -636,7 +636,7 @@ internal sealed class DockerCli
         {
             status = await Process.RunAsync(command, ["version"], silent: true, cancellationToken).ConfigureAwait(false);
         }
-        catch
+        catch (Exception e) when (e is not OperationCanceledException)
         {
             return false;
         }

@@ -125,6 +125,7 @@ namespace Microsoft.NET.Sdk.Publish.Tasks
 #if NET
                     // The dotnet launcher runs the EF tool as a separate process.
                     proc.Kill(entireProcessTree: true);
+                    proc.WaitForExitStatus();
 #else
                     try
                     {
@@ -134,6 +135,9 @@ namespace Microsoft.NET.Sdk.Publish.Tasks
                     {
                         // The process exited before it could be killed.
                     }
+
+                    // A finite wait observes termination without waiting for the output callbacks.
+                    proc.WaitForExit(int.MaxValue);
 #endif
                 }
             }

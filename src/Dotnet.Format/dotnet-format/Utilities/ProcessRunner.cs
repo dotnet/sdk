@@ -29,7 +29,8 @@ namespace Microsoft.CodeAnalysis.Tools.Utilities
             }
 
             using Process process = Process.Start(startInfo)!;
-            string output = await process.StandardOutput.ReadToEndAsync().ConfigureAwait(false);
+            using StreamReader standardOutput = process.StandardOutput;
+            string output = await standardOutput.ReadToEndAsync().ConfigureAwait(false);
             ProcessExitStatus status = await process.WaitForExitStatusAsync().ConfigureAwait(false);
             logOutput(output);
 

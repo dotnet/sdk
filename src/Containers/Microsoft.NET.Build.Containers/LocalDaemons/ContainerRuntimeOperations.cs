@@ -148,10 +148,9 @@ internal sealed class ContainerRuntimeOperations
         ProcessExitStatus status;
         try
         {
-
             status = await Process.RunAsync(startInfo, cancellationToken).ConfigureAwait(false);
         }
-        catch
+        catch (Exception e) when (e is not OperationCanceledException)
         {
             return false;
         }
