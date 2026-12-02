@@ -156,12 +156,6 @@ internal class ProcessRunner(TimeSpan processCleanupTimeout)
 
         var state = new ProcessState(process);
 
-        if (!processSpec.UseShellExecute)
-        {
-            // Inherit only standard handles, not unrelated handles held by the watch process.
-            process.StartInfo.InheritedHandles = [];
-        }
-
         if (processSpec.IsUserApplication && RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
         {
             process.StartInfo.CreateNewProcessGroup = true;

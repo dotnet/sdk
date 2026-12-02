@@ -90,9 +90,6 @@ namespace Microsoft.NET.Sdk.Publish.Tasks
                 UseShellExecute = false
             };
             psi.Environment[AspNetCoreEnvironment] = "Development";
-#if NET
-            psi.InheritedHandles = [];
-#endif
 
             using Process proc = new() { StartInfo = psi };
             proc.OutputDataReceived += Proc_OutputDataReceived;

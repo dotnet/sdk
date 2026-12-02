@@ -94,11 +94,7 @@ internal sealed class KestrelWebSocketServer(IHost host, ImmutableArray<string> 
             {
                 timeout.CancelAfter(TimeSpan.FromSeconds(10));
             }
-            ProcessStartInfo startInfo = new(dotnetPath, ["dev-certs", "https", "--check", "--quiet"]);
-#if NET11_0_OR_GREATER
-            startInfo.InheritedHandles = [];
-#endif
-            using Process process = Process.Start(startInfo)!;
+            using Process process = Process.Start(dotnetPath, ["dev-certs", "https", "--check", "--quiet"]);
             try
             {
                 await process.WaitForExitAsync(timeout.Token);

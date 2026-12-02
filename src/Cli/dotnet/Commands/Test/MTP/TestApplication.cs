@@ -428,7 +428,6 @@ internal sealed class TestApplication(
             Arguments = GetArguments(),
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            InheritedHandles = [],
         };
 
         if (!string.IsNullOrEmpty(Module.RunProperties.WorkingDirectory))

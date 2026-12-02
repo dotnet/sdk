@@ -141,9 +141,6 @@ internal sealed class DockerContainerRuntime(ContainerRuntimeOperations operatio
         using Process process = new()
         {
             StartInfo = new ProcessStartInfo(dockerPath, ["info", "--format={{json .}}"])
-            {
-                InheritedHandles = []
-            }
         };
 
         try

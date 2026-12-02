@@ -75,7 +75,6 @@ internal class ForwardingAppImplementation
         {
             FileName = GetHostExeName(),
             Arguments = ArgumentEscaper.EscapeAndConcatenateArgArrayForProcessStart(_allArgs),
-            InheritedHandles = []
         };
 
         foreach (var entry in _environmentVariables)

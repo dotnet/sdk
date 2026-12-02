@@ -45,8 +45,7 @@ internal sealed class ContainerRuntimeOperations
         ProcessStartInfo loadInfo = new(commandPath)
         {
             RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            InheritedHandles = []
+            RedirectStandardError = true
         };
         foreach (string argument in arguments)
         {
@@ -143,8 +142,7 @@ internal sealed class ContainerRuntimeOperations
         ProcessStartInfo startInfo = new(command, arguments)
         {
             StandardOutputHandle = nullHandle,
-            StandardErrorHandle = nullHandle,
-            InheritedHandles = []
+            StandardErrorHandle = nullHandle
         };
 
         ProcessExitStatus status;
@@ -188,8 +186,7 @@ internal sealed class ContainerRuntimeOperations
         ProcessStartInfo startInfo = new(commandPath, arguments)
         {
             RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            InheritedHandles = []
+            RedirectStandardError = true
         };
         return await RunProcessAsync(startInfo, cancellationToken).ConfigureAwait(false);
     }
@@ -202,8 +199,7 @@ internal sealed class ContainerRuntimeOperations
         ProcessStartInfo startInfo = new(commandPath)
         {
             RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            InheritedHandles = []
+            RedirectStandardError = true
         };
         foreach (string argument in arguments)
         {

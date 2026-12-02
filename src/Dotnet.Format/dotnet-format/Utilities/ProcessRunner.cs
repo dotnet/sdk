@@ -20,8 +20,7 @@ namespace Microsoft.CodeAnalysis.Tools.Utilities
             {
                 RedirectStandardOutput = captureOutput,
                 StandardOutputHandle = captureOutput ? null : nullHandle,
-                StandardErrorHandle = nullHandle,
-                InheritedHandles = []
+                StandardErrorHandle = nullHandle
             };
 
             if (logOutput is null)

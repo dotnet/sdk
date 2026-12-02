@@ -176,9 +176,6 @@ internal sealed class DockerCli
         using Process proc = new()
         {
             StartInfo = new ProcessStartInfo(dockerPath, ["info", "--format={{json .}}"])
-            {
-                InheritedHandles = []
-            }
         };
 
         try
@@ -638,8 +635,7 @@ internal sealed class DockerCli
         {
             StandardInputHandle = nullHandle,
             StandardOutputHandle = nullHandle,
-            StandardErrorHandle = nullHandle,
-            InheritedHandles = []
+            StandardErrorHandle = nullHandle
         };
         ProcessExitStatus status;
 

@@ -41,13 +41,6 @@ namespace Microsoft.TemplateEngine.CommandUtils
 
             _process.EnableRaisingEvents = true;
 
-#if NET11_0_OR_GREATER
-            if (!_process.StartInfo.UseShellExecute)
-            {
-                _process.StartInfo.InheritedHandles ??= [];
-            }
-#endif
-
 #if DEBUG
             var sw = Stopwatch.StartNew();
 

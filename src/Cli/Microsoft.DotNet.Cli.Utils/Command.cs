@@ -58,13 +58,6 @@ public class Command(Process? process, bool trimTrailingNewlines = false, IDicti
 
         _process.EnableRaisingEvents = true;
 
-#if NET
-        if (!_process.StartInfo.UseShellExecute)
-        {
-            _process.StartInfo.InheritedHandles ??= [];
-        }
-#endif
-
         Stopwatch? sw = null;
         if (_logProcess && CommandLoggingContext.IsVerbose)
         {

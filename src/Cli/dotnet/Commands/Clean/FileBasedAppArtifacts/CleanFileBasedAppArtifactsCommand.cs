@@ -131,7 +131,6 @@ internal sealed class CleanFileBasedAppArtifactsCommand(ParseResult parseResult)
                     CleanFileBasedAppArtifactsCommandDefinition.Name,
                     CleanFileBasedAppArtifactsCommandDefinition.AutomaticOptionName,
                 },
-                InheritedHandles = [],
                 CreateNoWindow = true,
             };
 

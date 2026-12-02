@@ -201,7 +201,6 @@ internal sealed class InternalMicrosoftDetectionContext
             StartInfo = new ProcessStartInfo
             {
                 FileName = fileName,
-                InheritedHandles = [],
                 CreateNoWindow = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true

@@ -340,7 +340,8 @@ namespace Microsoft.NET.Sdk.Razor.Tool
             {
                 WorkingDirectory = clientDir,
                 CreateNoWindow = true,
-                InheritedHandles = []
+                // Like CreateProcess with bInheritHandles: false: the long-lived server must not keep the build's handles open.
+                InheritedHandles = PlatformInformation.IsWindows ? [] : null
             };
 
             try

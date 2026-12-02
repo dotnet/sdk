@@ -42,7 +42,6 @@ namespace Microsoft.TemplateEngine.Cli.PostActionProcessors
                         // Template arguments may contain shell globs (for example, "*.sh").
                         ProcessExitStatus status = System.Diagnostics.Process.Run(new ProcessStartInfo("/bin/sh", ["-c", $"chmod {entry.Key} {file}"])
                         {
-                            InheritedHandles = [],
                             WorkingDirectory = outputBasePath,
                         });
 
