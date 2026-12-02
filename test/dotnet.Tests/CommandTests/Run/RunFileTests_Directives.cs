@@ -95,6 +95,24 @@ public sealed class RunFileTests_Directives : RunFileTestBase
     }
 
     [TestMethod]
+    [DataRow("", DisplayName = nameof(TokenizeDirective_NoContent) + "_Bare")]
+    [DataRow(" ", DisplayName = nameof(TokenizeDirective_NoContent) + "_Space")]
+    [DataRow("\t", DisplayName = nameof(TokenizeDirective_NoContent) + "_Tab")]
+    public void TokenizeDirective_NoContent(string whitespace)
+    {
+        const string prefix = "// header\n  #:";
+        var source = new SourceFile("test.cs", SourceText.From(prefix + whitespace));
+
+        var (kindSpan, argumentKind, tokens) = FileLevelDirectiveHelpers.TokenizeDirective(
+            source, GetDirectiveSyntax(source), VirtualProjectBuildingCommand.ThrowingReporter);
+
+        kindSpan.Should().Be(new TextSpan(prefix.Length, 0));
+        argumentKind.Should().Be(DirectiveArgumentKind.Unknown);
+        tokens.Should().NotBeNull();
+        tokens!.Value.Should().BeEmpty();
+    }
+
+    [TestMethod]
     public void TokenizeDirective_InvalidQuote()
     {
         var source = new SourceFile("test.cs", SourceText.From("#:package Pkg@1.0 Note=\"unterminated"));
