@@ -16,6 +16,7 @@ namespace Microsoft.AspNetCore.StaticWebAssets.Tasks;
 [MSBuildMultiThreadableTask]
 public class GenerateStaticWebAssetsDevelopmentManifest : Task, IMultiThreadableTask
 {
+    private const string MappingVersion = "1";
     private static readonly char[] _separator = ['/'];
 
     /// <inheritdoc/>
@@ -38,15 +39,23 @@ public class GenerateStaticWebAssetsDevelopmentManifest : Task, IMultiThreadable
 
     public override bool Execute()
     {
-        AbsolutePath manifestPath = TaskEnvironment.GetAbsolutePath(ManifestPath);
-        if (File.Exists(manifestPath) && File.GetLastWriteTimeUtc(manifestPath) > File.GetLastWriteTimeUtc(TaskEnvironment.GetAbsolutePath(CacheFilePath)))
-        {
-            Log.LogMessage(MessageImportance.Low, "Skipping manifest generation because manifest file '{0}' is up to date.", ManifestPath);
-            return true;
-        }
-
         try
         {
+            AbsolutePath manifestPath = TaskEnvironment.GetAbsolutePath(ManifestPath);
+            var versionPath = TaskEnvironment.GetAbsolutePath(ManifestPath + ".version");
+            if (File.Exists(manifestPath))
+            {
+                var manifestTimestamp = File.GetLastWriteTimeUtc(manifestPath);
+                if (manifestTimestamp > File.GetLastWriteTimeUtc(TaskEnvironment.GetAbsolutePath(CacheFilePath)) &&
+                    File.Exists(versionPath) &&
+                    File.GetLastWriteTimeUtc(versionPath) >= manifestTimestamp &&
+                    string.Equals(File.ReadAllText(versionPath), MappingVersion, StringComparison.Ordinal))
+                {
+                    Log.LogMessage(MessageImportance.Low, "Skipping manifest generation because manifest file '{0}' is up to date.", ManifestPath);
+                    return true;
+                }
+            }
+
             if (Assets.Length == 0 && DiscoveryPatterns.Length == 0)
             {
                 Log.LogMessage(MessageImportance.Low, "Skipping manifest generation because no assets nor discovery patterns were found.");
@@ -58,6 +67,7 @@ public class GenerateStaticWebAssetsDevelopmentManifest : Task, IMultiThreadable
                 DiscoveryPatterns.Select(StaticWebAssetsDiscoveryPattern.FromTaskItem));
 
             PersistManifest(manifest, manifestPath);
+            File.WriteAllText(versionPath, MappingVersion);
         }
         catch (Exception ex)
         {

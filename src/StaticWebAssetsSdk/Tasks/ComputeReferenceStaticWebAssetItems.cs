@@ -72,10 +72,7 @@ public class ComputeReferenceStaticWebAssetItems : Task, IMultiThreadableTask
                             if (ShouldIncludeAssetAsReference(groupedAsset, out var groupReason))
                             {
                                 ApplyFrameworkPattern(groupedAsset, frameworkMatcher, ref matchContext);
-                                if (UpdateSourceType && !StaticWebAsset.SourceTypes.IsFramework(groupedAsset.SourceType))
-                                {
-                                    groupedAsset.SourceType = StaticWebAsset.SourceTypes.Project;
-                                }
+                                UpdateReferenceSource(groupedAsset);
                                 if (MakeReferencedAssetOriginalItemSpecAbsolute)
                                 {
                                     groupedAsset.OriginalItemSpec = Path.GetFullPath(TaskEnvironment.GetAbsolutePath(groupedAsset.OriginalItemSpec));
@@ -96,10 +93,7 @@ public class ComputeReferenceStaticWebAssetItems : Task, IMultiThreadableTask
                 if (ShouldIncludeAssetAsReference(selected, out var reason))
                 {
                     ApplyFrameworkPattern(selected, frameworkMatcher, ref matchContext);
-                    if (UpdateSourceType && !StaticWebAsset.SourceTypes.IsFramework(selected.SourceType))
-                    {
-                        selected.SourceType = StaticWebAsset.SourceTypes.Project;
-                    }
+                    UpdateReferenceSource(selected);
                     if (MakeReferencedAssetOriginalItemSpecAbsolute)
                     {
                         selected.OriginalItemSpec = Path.GetFullPath(TaskEnvironment.GetAbsolutePath(selected.OriginalItemSpec));
@@ -150,6 +144,24 @@ public class ComputeReferenceStaticWebAssetItems : Task, IMultiThreadableTask
         }
 
         return !Log.HasLoggedErrors;
+    }
+
+    private void UpdateReferenceSource(StaticWebAsset asset)
+    {
+        if (!UpdateSourceType || StaticWebAsset.SourceTypes.IsFramework(asset.SourceType))
+        {
+            return;
+        }
+
+        if (StaticWebAsset.AssetKinds.IsBuild(AssetKind) &&
+            asset.IsDiscovered() &&
+            !asset.Identity.StartsWith(asset.ContentRoot, OSPath.PathComparison))
+        {
+            // Preserve the physical source for development before dropping the Discovered classification.
+            asset.ContentRoot = StaticWebAsset.NormalizeContentRootPath(Path.GetDirectoryName(asset.Identity), TaskEnvironment);
+        }
+
+        asset.SourceType = StaticWebAsset.SourceTypes.Project;
     }
 
     private HashSet<string> GetLocalAssetDirectories()

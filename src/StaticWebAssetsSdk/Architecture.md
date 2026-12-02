@@ -461,8 +461,12 @@ A tree-structured manifest consumed by the development-time middleware for the d
 - Only includes `Build`-kind assets.
 - An existing `Discovered` file outside its asset's `ContentRoot` (for example, a linked file)
   is served from its source directory because discovered assets are never copied into their
-  content root. Other assets resolve to `ContentRoot` + `RelativePath`, where the build
-  materializes them.
+  content root. [Build reference export](Tasks/ComputeReferenceStaticWebAssetItems.cs) keeps
+  that source directory as the asset's content root when it reclassifies the asset as `Project`.
+  Other assets resolve to `ContentRoot` + `RelativePath`, where the build materializes them.
+- Bump `MappingVersion` in [the development manifest task](Tasks/GenerateStaticWebAssetsDevelopmentManifest.cs)
+  when these mapping rules change. The version marker invalidates older development manifests
+  even when the build manifest has not changed.
 
 ## 7. Extension Points
 
