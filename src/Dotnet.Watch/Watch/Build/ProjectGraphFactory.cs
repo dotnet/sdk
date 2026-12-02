@@ -138,12 +138,33 @@ internal sealed class ProjectGraphFactory(
             return projectInstance.Unwrap();
         }
 
-        return new ProjectInstance(
-            projectPath,
-            globalProperties,
-            toolsVersion: "Current",
-            subToolsetVersion: null,
-            projectCollection);
+        // Static graph flows RuntimeIdentifier to all references, but `dotnet build` removes RuntimeIdentifier
+        // and SelfContained from RID-agnostic references (see _GetProjectReferenceTargetFrameworkProperties).
+        if (globalProperties.ContainsKey(PropertyNames.RuntimeIdentifier) &&
+            !rootProjects.Any(p => PathUtilities.OSSpecificPathComparer.Equals(p.ProjectGraphPath, projectPath)))
+        {
+            var ridAgnosticProperties = new Dictionary<string, string>(globalProperties, globalProperties.Comparer);
+            ridAgnosticProperties.Remove(PropertyNames.RuntimeIdentifier);
+            ridAgnosticProperties.Remove(PropertyNames.SelfContained);
+
+            var ridAgnosticInstance = CreateInstance(ridAgnosticProperties);
+
+            // IsRidAgnostic is not defined in the outer build of a multi-targeted project, so the RID keeps flowing to it.
+            if (ridAgnosticInstance.GetTargetFramework() is not "" && ridAgnosticInstance.GetPropertyValue(PropertyNames.IsRidAgnostic) != "false")
+            {
+                return ridAgnosticInstance;
+            }
+        }
+
+        return CreateInstance(globalProperties);
+
+        ProjectInstance CreateInstance(Dictionary<string, string> globalProperties)
+            => new(
+                projectPath,
+                globalProperties,
+                toolsVersion: "Current",
+                subToolsetVersion: null,
+                projectCollection);
     }
 
     private sealed class ProjectCreationFailedException() : Exception();

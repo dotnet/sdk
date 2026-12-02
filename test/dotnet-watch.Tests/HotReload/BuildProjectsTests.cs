@@ -392,6 +392,13 @@ public class BuildProjects
         Assert.IsTrue(initialBuild.Success);
         Assert.IsNotNull(initialBuild.ProjectGraph);
 
+        // Like `dotnet build --runtime`, the RID must not flow to a RID-agnostic reference.
+        var libraryNode = initialBuild.ProjectGraph.TryGetProjectNode(library, targetFramework);
+        Assert.IsNotNull(libraryNode);
+        Assert.AreEqual(
+            Path.Combine(dir.Path, "Library", "bin", "Debug", targetFramework, expectRuntimeIdentifier ? runtimeIdentifier : ""),
+            libraryNode.ProjectInstance.GetOutputDirectory());
+
         var rebuild = await context.Watcher.BuildProjectsAsync(
             [new ProjectRepresentation(library, entryPointFilePath: null)],
             context.FileWatcher,
