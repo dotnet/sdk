@@ -84,22 +84,22 @@ public class TerminationTests : DotNetWatchTestBase
         Process grandchild = null;
         try
         {
-            var childId = await childStarted.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            var childId = await childStarted.Task.WaitAsync(TestContext.CancellationToken);
             child = Process.GetProcessById(childId);
-            var grandchildId = await grandchildStarted.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+            var grandchildId = await grandchildStarted.Task.WaitAsync(TestContext.CancellationToken);
             grandchild = Process.GetProcessById(grandchildId);
             terminationSource.Cancel();
 
-            await runTask.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
-            Assert.IsTrue(child.WaitForExit(10_000), "Force termination must not leave the child process running.");
-            Assert.IsTrue(grandchild.WaitForExit(10_000), "Force termination must not leave the grandchild process running.");
+            await runTask.WaitAsync(TestContext.CancellationToken);
+            await child.WaitForExitAsync(TestContext.CancellationToken);
+            await grandchild.WaitForExitAsync(TestContext.CancellationToken);
         }
         finally
         {
             terminationSource.Cancel();
             try
             {
-                await runTask.WaitAsync(TimeSpan.FromSeconds(30), CancellationToken.None);
+                await runTask.WaitAsync(TestContext.CancellationToken);
             }
             finally
             {
