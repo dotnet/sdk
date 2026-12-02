@@ -5,19 +5,18 @@ in this repository. Agents act on them as instructions, so stale or wrong guidan
 directly produces wrong changes. Treat AI artifacts like source code: they have owners,
 get reviewed, are validated, and are deleted when they no longer earn their keep.
 
-## What counts as an AI artifact
+## AI artifact paths
 
-| Artifact | Location | Notes |
-| --- | --- | --- |
-| Repository instructions | [`AGENTS.md`](../../AGENTS.md) | Repository-wide entry point for agents. |
-| Area instructions | `AGENTS.md` in an area directory, such as [`src/Cli/AGENTS.md`](../../src/Cli/AGENTS.md) or [`test/AGENTS.md`](../../test/AGENTS.md) | Area-specific rules that add to the root instructions. [`eng/common/AGENTS.md`](../../eng/common/AGENTS.md) comes from Arcade; change it in [dotnet/arcade](https://github.com/dotnet/arcade). |
-| Repository memory | [`.github/memory/`](../../.github/memory/INDEX.md) | Orientation knowledge base. [`INDEX.md`](../../.github/memory/INDEX.md) is the loading map, and each file declares its scope in `coverage:` frontmatter. |
-| Skills | `.github/skills/*/SKILL.md` and `.claude/skills/*/SKILL.md` | Repeatable task procedures. Authoring rules are in [`.github/skills/AGENTS.md`](../../.github/skills/AGENTS.md). |
-| Custom agents | `.github/agents/*.agent.md` | Role, boundaries, and orchestration for a named agent. |
-| Agentic workflows | `.github/workflows/*.md` and `.github/workflows/shared/*.md` | gh-aw workflow sources. The matching `.lock.yml` files are generated. |
-| Copilot settings | [`.github/copilot/settings.json`](../../.github/copilot/settings.json) | Plugin marketplaces and announcements for Copilot CLI users. |
+- `AGENTS.md`
+- `.github/memory/`
+- `.github/skills/**/SKILL.md`
+- `.claude/skills/**/SKILL.md`
+- `.github/agents/*.agent.md`
+- `.github/workflows/*.md`
+- `.github/workflows/shared/*.md`
+- `.github/copilot/settings.json`
 
-Each artifact type has one job. Before adding content, find the layer that already owns
+Each artifact has one job. Before adding content, find the layer that already owns
 the subject: the [`update-docs` skill](../../.github/skills/update-docs/SKILL.md)
 describes what belongs in memory, `AGENTS.md`, skills, agents, and contributor
 documentation. Link to the owning artifact instead of copying its content.
@@ -28,11 +27,6 @@ documentation. Link to the owning artifact instead of copying its content.
 `.github/`, `.claude/`, `.agents/`, and every `AGENTS.md` and `SKILL.md` file to the
 AI artifact owners. The `AGENTS.md` and `SKILL.md` patterns match at any depth and
 follow the area entries, so they also take precedence for area instruction files.
-
-The area team owns the domain knowledge in an area-specific artifact, such as an area
-`AGENTS.md` or a skill for one component. When you change one, also request a review
-from the CODEOWNERS of the area's source paths so that a domain expert confirms the
-guidance is correct.
 
 ## Requesting a change
 
@@ -69,25 +63,6 @@ artifact, plus an area owner for area-specific guidance. Reviewers check that:
   ([known issue](../../.github/memory/KNOWN_ISSUES.md#gh-aw-compile-must-run-on-linux-or-macos-never-windows)).
 - **Behavior.** For a new or materially changed skill, agent, or workflow, try it on at
   least one representative task and summarize the result in the PR description.
-
-## Periodic audit
-
-Most drift is caught when a change makes an artifact stale: the
-[`update-docs` checklist](../../AGENTS.md#keeping-ai-context-and-docs-in-sync), the
-[`code-review` skill](../../.github/skills/code-review/SKILL.md), and the Markdown link
-check. These checks do not catch artifacts that drift without a related change to them,
-or that gradually duplicate each other.
-
-Periodic audits are meant to be automated, not done by hand. The planned automation is
-not implemented yet and is tracked in
-[dotnet/sdk#55185](https://github.com/dotnet/sdk/issues/55185):
-
-- automated evals for skills and agents, like the
-  [evaluations in dotnet/skills](https://github.com/dotnet/skills/blob/main/CONTRIBUTING.md)
-- scheduled link checking for Markdown paths currently excluded from the pull-request
-  checker, such as `.github/workflows` and `eng/common`
-- an agentic workflow that finds claims that no longer match the repository
-- an agentic workflow that finds content duplicated across artifacts
 
 ## Retiring an artifact
 
