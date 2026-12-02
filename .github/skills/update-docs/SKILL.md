@@ -61,18 +61,19 @@ Review the affected area for:
 
 ## Check user-facing documentation (dotnet/docs)
 
-User-facing SDK documentation lives in [dotnet/docs](https://github.com/dotnet/docs), not
-this repository. When a change adds, removes, or alters something users can observe — a
-command, option, MSBuild property/item/target, diagnostic, telemetry data point, template,
-analyzer, or default behavior — decide whether dotnet/docs needs an update, then route it:
+User-facing SDK documentation lives in [dotnet/docs](https://github.com/dotnet/docs).
+Check whether dotnet/docs needs an update when a change adds, removes, or alters a
+command, option, MSBuild property, item, target, diagnostic, telemetry data point,
+template, analyzer, or default behavior. Route the update by category:
 
 - **Breaking change:** recommend the `breaking-change` label on the issue and PR and follow
   the [required breaking-change process](../../../documentation/project-docs/breaking-change-guidelines.md#required-process-for-all-net-sdk-breaking-changes).
   The label triggers a policy reply asking the author to file a dotnet/docs
   breaking-change issue.
-- **New `NETSDK` diagnostic:** the [diagnostic detection workflow](../../workflows/detect-netsdk-diagnostics.yml)
-  scans the PR's regenerated `.xlf` files, applies `sdk-diagnostic-docs-needed`, and asks
-  for a page under dotnet/docs `docs/core/tools/sdk-errors/`.
+- **New `NETSDK` diagnostic:** regenerate `.xlf` files so the
+  [diagnostic detection workflow](../../workflows/detect-netsdk-diagnostics.yml) detects the
+  code and applies `sdk-diagnostic-docs-needed`, and note that dotnet/docs needs a page
+  under `docs/core/tools/sdk-errors/`.
 - **Telemetry change:** update [telemetry.md](../../../documentation/project-docs/telemetry.md)
   and recommend the `Area-Telemetry` label, whose policy reply asks for a matching
   dotnet/docs issue.
@@ -81,9 +82,8 @@ analyzer, or default behavior — decide whether dotnet/docs needs an update, th
   that describes the change, linked from the PR. Recommend the `Document for new feature`
   label for new features.
 
-Do not hand-edit generated man pages under `documentation/manpages/sdk`; they come from
-dotnet/docs. Recommend labels and dotnet/docs issues in the handoff; do not apply labels or
-file issues unless asked. Purely internal changes need no dotnet/docs update.
+Recommend labels and dotnet/docs issues in the handoff; do not apply labels or file issues
+unless asked.
 
 ## Create a memory file only when warranted
 
