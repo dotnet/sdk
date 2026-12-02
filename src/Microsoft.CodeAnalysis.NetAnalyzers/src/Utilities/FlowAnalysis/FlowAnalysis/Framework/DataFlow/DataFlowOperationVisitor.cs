@@ -115,6 +115,15 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         private readonly ImmutableDictionary<IOperation, IDataFlowAnalysisResult<TAbstractAnalysisValue>>.Builder _interproceduralResultsBuilder;
 
         /// <summary>
+        /// PERF: Context sensitive interprocedural analysis for a callsite is re-executed every time the caller's block
+        /// containing the callsite is re-visited during fixed point computation. Remember the context used for the last
+        /// analysis of each callsite, so we can re-use the prior result when the callee would be analyzed with an equivalent context.
+        /// Lazily allocated, as a visitor is created for every (interprocedural) analysis and most never analyze a callsite.
+        /// Visitors are single-threaded, so no synchronization is needed.
+        /// </summary>
+        private Dictionary<IOperation, TAnalysisContext>? _interproceduralContextsByCallsite;
+
+        /// <summary>
         /// Dictionary storing context insensitive interprocedural analysis results for escaped local function.
         /// </summary>
         private readonly ImmutableDictionary<IMethodSymbol, IDataFlowAnalysisResult<TAbstractAnalysisValue>>.Builder _standaloneLocalFunctionAnalysisResultsBuilder;
@@ -2197,6 +2206,36 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             return false;
         }
 
+        private bool TryGetMemoizedInterproceduralAnalysisResult(
+            IOperation originalOperation,
+            TAnalysisContext context,
+            [NotNullWhen(returnValue: true)] out TAnalysisResult? analysisResult)
+        {
+            if (_interproceduralContextsByCallsite != null &&
+                _interproceduralContextsByCallsite.TryGetValue(originalOperation, out var priorContext) &&
+                TryGetInterproceduralAnalysisResult(originalOperation, out analysisResult) &&
+                ReferenceEquals(priorContext.ControlFlowGraph, context.ControlFlowGraph) &&
+                SymbolEqualityComparer.Default.Equals(priorContext.OwningSymbol, context.OwningSymbol) &&
+                ReferenceEquals(priorContext.PointsToAnalysisResult, context.PointsToAnalysisResult) &&
+                ReferenceEquals(priorContext.CopyAnalysisResult, context.CopyAnalysisResult) &&
+                ReferenceEquals(priorContext.ValueContentAnalysisResult, context.ValueContentAnalysisResult) &&
+                priorContext.InterproceduralAnalysisData is { } priorData &&
+                context.InterproceduralAnalysisData is { } data &&
+                priorData.EqualsIgnoringInitialAnalysisData(data) &&
+                (priorData.InitialAnalysisData, data.InitialAnalysisData) switch
+                {
+                    (null, null) => true,
+                    ({ } priorInitial, { } initial) => Equals(priorInitial, initial),
+                    _ => false,
+                })
+            {
+                return true;
+            }
+
+            analysisResult = default;
+            return false;
+        }
+
         private TAbstractAnalysisValue PerformInterproceduralAnalysis(
             Func<ControlFlowGraph?> getCfg,
             IMethodSymbol invokedMethod,
@@ -2290,11 +2329,30 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 }
                 else
                 {
-                    // Execute interprocedural analysis and get result.
-                    analysisResult = TryGetOrComputeAnalysisResult(interproceduralDataFlowAnalysisContext);
-                    if (analysisResult == null)
+                    // Execute interprocedural analysis and get result, re-using the prior result for this callsite
+                    // if the callee was already analyzed with an equivalent context.
+                    if (TryGetMemoizedInterproceduralAnalysisResult(originalOperation, interproceduralDataFlowAnalysisContext, out var memoizedResult))
                     {
-                        return defaultValue;
+                        analysisResult = memoizedResult;
+                    }
+                    else
+                    {
+                        analysisResult = TryGetOrComputeAnalysisResult(interproceduralDataFlowAnalysisContext);
+                        if (analysisResult == null)
+                        {
+                            return defaultValue;
+                        }
+
+                        _interproceduralContextsByCallsite ??= new Dictionary<IOperation, TAnalysisContext>();
+                        if (_interproceduralContextsByCallsite.TryGetValue(originalOperation, out var priorContext) &&
+                            priorContext.InterproceduralAnalysisData?.InitialAnalysisData is { } priorInitialData)
+                        {
+                            priorInitialData.Dispose();
+                        }
+
+                        // The memoized context owns its initial analysis data, so it must not be disposed below.
+                        _interproceduralContextsByCallsite[originalOperation] = interproceduralDataFlowAnalysisContext;
+                        interproceduralAnalysisData = null;
                     }
 
                     wasAnalyzed = true;

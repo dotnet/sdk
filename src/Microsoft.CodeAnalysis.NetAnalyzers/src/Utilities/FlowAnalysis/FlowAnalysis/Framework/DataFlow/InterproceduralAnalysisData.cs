@@ -91,6 +91,19 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 && HashUtilities.Combine(MethodsBeingAnalyzed) == HashUtilities.Combine(other.MethodsBeingAnalyzed);
         }
 
+        /// <summary>
+        /// Same as <see cref="CacheBasedEquatable{T}.Equals(T)"/>, except that <see cref="InitialAnalysisData"/> is not compared.
+        /// Analysis data does not implement value based hashing, so callers need to compare it with the analysis specific equality.
+        /// </summary>
+        internal bool EqualsIgnoringInitialAnalysisData(InterproceduralAnalysisData<TAnalysisData, TAnalysisContext, TAbstractAnalysisValue> other)
+            => EqualsByHashCodeParts(InvocationInstance, other.InvocationInstance)
+                && EqualsByHashCodeParts(ThisOrMeInstanceForCaller, other.ThisOrMeInstanceForCaller)
+                && HashUtilities.Combine(ArgumentValuesMap) == HashUtilities.Combine(other.ArgumentValuesMap)
+                && HashUtilities.Combine(CapturedVariablesMap) == HashUtilities.Combine(other.CapturedVariablesMap)
+                && HashUtilities.Combine(AddressSharedEntities) == HashUtilities.Combine(other.AddressSharedEntities)
+                && HashUtilities.Combine(CallStack) == HashUtilities.Combine(other.CallStack)
+                && HashUtilities.Combine(MethodsBeingAnalyzed) == HashUtilities.Combine(other.MethodsBeingAnalyzed);
+
         private static void AddHashCodeParts(
             (AnalysisEntity? Instance, PointsToAbstractValue PointsToValue)? instanceAndPointsToValue,
             ref RoslynHashCode hashCode)
