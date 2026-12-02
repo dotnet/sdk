@@ -124,6 +124,25 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         private Dictionary<IOperation, TAnalysisContext>? _interproceduralContextsByCallsite;
 
         /// <summary>
+        /// Releases the initial analysis data retained by <see cref="_interproceduralContextsByCallsite"/>.
+        /// Must be invoked once the analysis using this visitor is complete, including on failure.
+        /// </summary>
+        internal void DisposeInterproceduralCallsiteContexts()
+        {
+            if (_interproceduralContextsByCallsite == null)
+            {
+                return;
+            }
+
+            foreach (var context in _interproceduralContextsByCallsite.Values)
+            {
+                context.InterproceduralAnalysisData?.InitialAnalysisData?.Dispose();
+            }
+
+            _interproceduralContextsByCallsite = null;
+        }
+
+        /// <summary>
         /// Dictionary storing context insensitive interprocedural analysis results for escaped local function.
         /// </summary>
         private readonly ImmutableDictionary<IMethodSymbol, IDataFlowAnalysisResult<TAbstractAnalysisValue>>.Builder _standaloneLocalFunctionAnalysisResultsBuilder;
@@ -2225,7 +2244,10 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 (priorData.InitialAnalysisData, data.InitialAnalysisData) switch
                 {
                     (null, null) => true,
-                    ({ } priorInitial, { } initial) => Equals(priorInitial, initial),
+                    // Analysis specific equality only compares the tracked values, so also compare the predicate
+                    // analysis reachability flag: it determines the reachability of the callee's blocks.
+                    ({ } priorInitial, { } initial) => Equals(priorInitial, initial) &&
+                        (!PredicateAnalysis || IsReachableBlockData(priorInitial) == IsReachableBlockData(initial)),
                     _ => false,
                 })
             {
