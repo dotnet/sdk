@@ -131,8 +131,7 @@ extends:
             runtimeSourceProperties: /p:DotNetRuntimeSourceFeed=https://ci.dot.net/internal /p:DotNetRuntimeSourceFeedKey=$(dotnetbuilds-internal-container-read-token-base64)
             ${{ if eq(variables['isOfficialPipeline'], 'true') }}:
               locBranch: release/10.0.3xx
-            ${{ else }}:
-              microbuildUseESRP: false
+              microbuildUseESRP: true
 
         ############### LINUX ###############
         - template: /eng/pipelines/templates/jobs/sdk-job-matrix.yml@self
@@ -148,8 +147,8 @@ extends:
             runTests: ${{ eq(variables['runInTestMode'], 'true') }}
             populateInternalRuntimeVariables: true
             runtimeSourceProperties: /p:DotNetRuntimeSourceFeed=https://ci.dot.net/internal /p:DotNetRuntimeSourceFeedKey=$(dotnetbuilds-internal-container-read-token-base64)
-            ${{ if ne(variables['isOfficialPipeline'], 'true') }}:
-              microbuildUseESRP: false
+            ${{ if eq(variables['isOfficialPipeline'], 'true') }}:
+              microbuildUseESRP: true
 
         ############### MACOS ###############
         - template: /eng/pipelines/templates/jobs/sdk-job-matrix.yml@self
@@ -165,8 +164,8 @@ extends:
             runTests: ${{ eq(variables['runInTestMode'], 'true') }}
             populateInternalRuntimeVariables: true
             runtimeSourceProperties: /p:DotNetRuntimeSourceFeed=https://ci.dot.net/internal /p:DotNetRuntimeSourceFeedKey=$(dotnetbuilds-internal-container-read-token-base64)
-            ${{ if ne(variables['isOfficialPipeline'], 'true') }}:
-              microbuildUseESRP: false
+            ${{ if eq(variables['isOfficialPipeline'], 'true') }}:
+              microbuildUseESRP: true
 
     ############### PUBLISH STAGE ###############
     - ${{ if and(eq(variables['isOfficialPipeline'], 'true'), or(eq(variables['Build.Reason'], 'IndividualCI'), eq(variables['Build.Reason'], 'BatchedCI'), eq(parameters.forcePublish, true))) }}:

@@ -41,8 +41,9 @@ parameters:
   officialBuildProperties: ''
   downloadManifestMsiPackages: false
   ### ARCADE ###
-  # Passes the ESRP service connection to the MicroBuild signing plugin. Only needed (and only authorized) for official builds.
-  microbuildUseESRP: true
+  # Passes the ESRP service connection to the MicroBuild signing plugin. Off by default (unlike Arcade's job template);
+  # only official pipelines that are authorized for the connection should opt in explicitly.
+  microbuildUseESRP: false
   preSteps: []
 
 jobs:
