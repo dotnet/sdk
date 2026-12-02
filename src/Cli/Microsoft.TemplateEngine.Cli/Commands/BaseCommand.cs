@@ -132,24 +132,26 @@ namespace Microsoft.TemplateEngine.Cli.Commands
             Reporter.Output.WriteLine();
         }
 
-        protected static void PrintDeprecationMessage<TDeprecatedCommand, TNewCommand>(ParseResult parseResult, Func<TNewCommand, Option>? additionalNewOptionSelector = null)
+        protected static void PrintDeprecationMessage<TDeprecatedCommand, TNewCommand>(ParseResult parseResult, Func<TNewCommand, Option>? additionalNewOptionSelector = null, IReporter? reporter = null)
             where TDeprecatedCommand : Command
             where TNewCommand : Command
         {
+            reporter ??= Reporter.Output;
+
             var newCommandExample = Example.For<TNewCommand>(parseResult);
             if (additionalNewOptionSelector != null)
             {
                 newCommandExample = newCommandExample.WithOption(additionalNewOptionSelector);
             }
 
-            Reporter.Output.WriteLine(string.Format(
+            reporter.WriteLine(string.Format(
              LocalizableStrings.Commands_Warning_DeprecatedCommand,
              Example.For<TDeprecatedCommand>(parseResult),
              newCommandExample).Yellow());
 
-            Reporter.Output.WriteLine(LocalizableStrings.Commands_Warning_DeprecatedCommand_Info.Yellow());
-            Reporter.Output.WriteCommand(Example.For<TNewCommand>(parseResult).WithHelpOption().ToString().Yellow());
-            Reporter.Output.WriteLine();
+            reporter.WriteLine(LocalizableStrings.Commands_Warning_DeprecatedCommand_Info.Yellow());
+            reporter.WriteCommand(Example.For<TNewCommand>(parseResult).WithHelpOption().ToString().Yellow());
+            reporter.WriteLine();
         }
 
         protected abstract Task<NewCommandStatus> ExecuteAsync(TArgs args, IEngineEnvironmentSettings environmentSettings, TemplatePackageManager templatePackageManager, ParseResult parseResult, CancellationToken cancellationToken);

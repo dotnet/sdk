@@ -1,4 +1,4 @@
-// Licensed to the .NET Foundation under one or more agreements.
+﻿// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Text.Json;
@@ -55,8 +55,8 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
             result
                 .Should()
                 .ExitWith(0)
-                .And.NotHaveStdErr()
                 .And.NotHaveStdOutContaining("These templates matched your input");
+            AssertJsonListingStdErr(result, command);
 
             using JsonDocument document = JsonDocument.Parse(result.StdOut!);
             Assert.AreEqual(1, document.RootElement.GetProperty("version").GetInt32());
@@ -115,8 +115,8 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
 
             result
                 .Should()
-                .ExitWith(0)
-                .And.NotHaveStdErr();
+                .ExitWith(0);
+            AssertJsonListingStdErr(result, command);
 
             using JsonDocument document = JsonDocument.Parse(result.StdOut!);
             JsonElement template = document.RootElement.GetProperty("data").EnumerateArray().Single();
@@ -177,8 +177,8 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
 
             result
                 .Should()
-                .ExitWith(0)
-                .And.NotHaveStdErr();
+                .ExitWith(0);
+            AssertJsonListingStdErr(result, command);
 
             using JsonDocument document = JsonDocument.Parse(result.StdOut!);
             JsonElement template = document.RootElement.GetProperty("data").EnumerateArray().Single();
@@ -228,6 +228,42 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
             using JsonDocument document = JsonDocument.Parse(result.StdOut!);
             JsonElement template = document.RootElement.GetProperty("data").EnumerateArray().Single();
             Assert.AreEqual("TestAssets.Invalid.InvalidHostData", template.GetProperty("name").GetString());
+        }
+
+        [TestMethod]
+        [DataRow("list does-not-exist --format json")]
+        [DataRow("--list does-not-exist --format json")]
+        [DataRow("list --author does-not-exist --format json")]
+        [DataRow("list c --author does-not-exist --format json")]
+        public void JsonFormatWritesEmptyDocumentWhenNothingMatches(string command)
+        {
+            CommandResult result = new DotnetNewCommand(_log, command.Split(" "))
+                .WithCustomHive(_sharedHome.HomeDirectory)
+                .Execute();
+
+            result
+                .Should()
+                .ExitWith(103)
+                .And.HaveStdErrContaining("No templates found matching");
+
+            using JsonDocument document = JsonDocument.Parse(result.StdOut!);
+            Assert.AreEqual(1, document.RootElement.GetProperty("version").GetInt32());
+            JsonElement data = document.RootElement.GetProperty("data");
+            Assert.AreEqual(JsonValueKind.Array, data.ValueKind);
+            Assert.AreEqual(0, data.GetArrayLength());
+        }
+
+        private static void AssertJsonListingStdErr(CommandResult result, string command)
+        {
+            if (command.StartsWith("--list", StringComparison.Ordinal))
+            {
+                // The deprecated --list form keeps its deprecation notice, but on stderr so stdout stays a JSON document.
+                result.Should().HaveStdErrContaining("is deprecated");
+            }
+            else
+            {
+                result.Should().NotHaveStdErr();
+            }
         }
 
         [TestMethod]
