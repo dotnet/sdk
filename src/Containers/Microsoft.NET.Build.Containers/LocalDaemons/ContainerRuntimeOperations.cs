@@ -111,13 +111,13 @@ internal sealed class ContainerRuntimeOperations
                     .ConfigureAwait(false);
             }
 
-            (int exitCode, string stderr) = await RunProcessAsync(
+            ProcessTextOutput output = await Process.RunAndCaptureTextAsync(
                 commandPath,
                 getArguments(archivePath),
                 cancellationToken).ConfigureAwait(false);
-            if (exitCode != 0)
+            if (output.ExitStatus.ExitCode != 0)
             {
-                throw new DockerLoadException(Resource.FormatString(nameof(Strings.ImageLoadFailed), stderr));
+                throw new DockerLoadException(Resource.FormatString(nameof(Strings.ImageLoadFailed), output.StandardError));
             }
         }
         finally
@@ -188,30 +188,6 @@ internal sealed class ContainerRuntimeOperations
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
-        return await RunProcessAsync(startInfo, cancellationToken).ConfigureAwait(false);
-    }
-
-    private static async Task<(int ExitCode, string StandardError)> RunProcessAsync(
-        string commandPath,
-        IEnumerable<string> arguments,
-        CancellationToken cancellationToken)
-    {
-        ProcessStartInfo startInfo = new(commandPath)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
-        foreach (string argument in arguments)
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-        return await RunProcessAsync(startInfo, cancellationToken).ConfigureAwait(false);
-    }
-
-    private static async Task<(int ExitCode, string StandardError)> RunProcessAsync(
-        ProcessStartInfo startInfo,
-        CancellationToken cancellationToken)
-    {
         ProcessTextOutput output = await Process.RunAndCaptureTextAsync(startInfo, cancellationToken).ConfigureAwait(false);
         return (output.ExitStatus.ExitCode, output.StandardError);
     }

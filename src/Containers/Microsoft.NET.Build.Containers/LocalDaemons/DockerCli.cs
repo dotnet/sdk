@@ -630,18 +630,11 @@ internal sealed class DockerCli
 
     private async Task<bool> TryRunVersionCommandAsync(string command, CancellationToken cancellationToken)
     {
-        using var nullHandle = File.OpenNullHandle();
-        ProcessStartInfo startInfo = new(command, ["version"])
-        {
-            StandardInputHandle = nullHandle,
-            StandardOutputHandle = nullHandle,
-            StandardErrorHandle = nullHandle
-        };
         ProcessExitStatus status;
 
         try
         {
-            status = await Process.RunAsync(startInfo, cancellationToken: cancellationToken).ConfigureAwait(false);
+            status = await Process.RunAsync(command, ["version"], silent: true, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
