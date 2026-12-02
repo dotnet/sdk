@@ -51,11 +51,15 @@ rather than diffs, so treat it as a strong heuristic, not proof.
 uncommitted and untracked files, and the branch check includes the current branch, so a
 placeholder or guessed ID in your own analyzer, tests, resx, or
 `AnalyzerReleases.Unshipped.md` is reported as a claim. If you must re-run it after
-introducing an ID, inspect each "Skipped" entry before discarding that ID: a working-tree
-or current-branch hit on a file you created or edited is your own reference, not a
-competing claim (`git status` and `git diff <base>...HEAD` show which files are yours).
-Treat the ID as taken only when it also appears in pre-existing files, another branch, or
-an open PR.
+introducing an ID, a "Skipped" entry is only a possible collision to investigate. Inspect
+the matching occurrence and compare it with the PR's base: a match in a file you created
+or edited is not necessarily new, and the filename alone does not show whether that ID
+was already claimed. Also check the remaining sources before reusing the ID. The
+allocator returns the first match, so a working-tree hit skips its checks for local
+branches and open PRs. Search the other local branches and open PRs independently,
+including relevant PR diffs: the allocator's PR query only searches titles and bodies,
+not diffs. Reuse a skipped ID only after confirming the matching working-tree occurrences
+are newly introduced and finding no pre-existing claim in the other sources.
 
 ## 3. Implement the analyzer and fixer
 

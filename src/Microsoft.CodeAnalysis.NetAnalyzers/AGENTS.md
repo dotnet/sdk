@@ -41,8 +41,12 @@ the driver already implies them and the combination fails. To regenerate `.xlf` 
   concurrent branches routinely collide;
   `.github/skills/add-net-analyzer/scripts/NextDiagnosticId.cs` checks the working
   tree, local branches, and open PR titles and bodies for you. Run it before introducing
-  the ID anywhere: its working-tree and current-branch checks also match your own
-  uncommitted, untracked, or committed references, which are not competing claims.
+  the ID anywhere. If you rerun it after introducing an ID, inspect each skipped match
+  and compare the occurrence with the PR base; a hit in a file you created or edited is
+  not necessarily new, and the filename alone is insufficient. A working-tree hit makes
+  the allocator return early, before checking branches or open PRs, so search those
+  remaining sources independently before reusing the ID. The PR query only searches
+  titles and bodies, not diffs; inspect relevant PR changes when needed.
 - **Release tracking is mandatory (not `PublicAPI.txt`).** Any new, changed, or removed
   diagnostic ID must be recorded in the declaring project's `AnalyzerReleases.Unshipped.md`
   or `RS2000`/`RS2001` fails the build.
