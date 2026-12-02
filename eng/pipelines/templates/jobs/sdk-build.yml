@@ -41,6 +41,8 @@ parameters:
   officialBuildProperties: ''
   downloadManifestMsiPackages: false
   ### ARCADE ###
+  # Passes the ESRP service connection to the MicroBuild signing plugin. Only needed (and only authorized) for official builds.
+  microbuildUseESRP: true
   preSteps: []
 
 jobs:
@@ -63,6 +65,7 @@ jobs:
     ${{ else }}:
       timeoutInMinutes: 60
     enableMicrobuild: true
+    microbuildUseESRP: ${{ parameters.microbuildUseESRP }}
     enablePublishBuildAssets: true
     enableTelemetry: true
     enablePublishUsingPipelines: true
