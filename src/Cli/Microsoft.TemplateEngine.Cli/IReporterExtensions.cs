@@ -22,21 +22,21 @@ namespace Microsoft.TemplateEngine.Cli
         }
 
         /// <summary>
-        /// Writes formatted command output for the redirected streams.
+        /// Writes formatted command output from <paramref name="commandResult"/>.
         /// </summary>
-        internal static void WriteCommandOutput(this IReporter reporter, string? standardOutput, string? standardError)
+        internal static void WriteCommandOutput(this IReporter reporter, CommandResult commandResult)
         {
-            if (standardOutput is not null || standardError is not null)
+            if (commandResult.StartInfo.RedirectStandardOutput || commandResult.StartInfo.RedirectStandardError)
             {
                 reporter.WriteLine(LocalizableStrings.CommandOutput);
             }
-            if (standardOutput is not null)
+            if (commandResult.StartInfo.RedirectStandardOutput)
             {
-                reporter.WriteStdOut(standardOutput);
+                reporter.WriteStdOut(commandResult.StdOut ?? string.Empty);
             }
-            if (standardError is not null)
+            if (commandResult.StartInfo.RedirectStandardError)
             {
-                reporter.WriteStdErr(standardError);
+                reporter.WriteStdErr(commandResult.StdErr ?? string.Empty);
             }
         }
 

@@ -7,7 +7,7 @@ namespace Microsoft.DotNet.Cli.Utils.Extensions;
 
 internal static class ProcessStartInfoExtensions
 {
-    public static int Execute(this ProcessStartInfo startInfo)
+    public static int Execute(this ProcessStartInfo startInfo, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(startInfo);
 
@@ -16,66 +16,28 @@ internal static class ProcessStartInfoExtensions
             StartInfo = startInfo
         };
 
-#if NET
-        if (!startInfo.UseShellExecute)
-        {
-            startInfo.InheritedHandles ??= [];
-        }
-#endif
-        using (var reaper = ProcessReaper.Create(process))
-        {
-            process.Start();
-            reaper.NotifyProcessStarted();
-#if NET
-            return process.WaitForExitStatus().ExitCode;
-#else
-            process.WaitForExit();
-            return process.ExitCode;
-#endif
-        }
+        return new Command(process).WithoutProcessLogging().Execute(cancellationToken).ExitCode;
     }
 
-    public static int ExecuteAndCaptureOutput(this ProcessStartInfo startInfo, out string? stdOut, out string? stdErr)
+    public static int ExecuteAndCaptureOutput(
+        this ProcessStartInfo startInfo,
+        out string? stdOut,
+        out string? stdErr,
+        CancellationToken cancellationToken)
     {
-        startInfo.RedirectStandardOutput = true;
-        startInfo.RedirectStandardError = true;
-
         using Process process = new()
         {
-            StartInfo = startInfo,
-            EnableRaisingEvents = true
+            StartInfo = startInfo
         };
 
-#if NET
-        if (!startInfo.UseShellExecute)
-        {
-            startInfo.InheritedHandles ??= [];
-        }
-#endif
-        using (var reaper = ProcessReaper.Create(process))
-        {
-            process.Start();
-            reaper.NotifyProcessStarted();
+        CommandResult result = new Command(process)
+            .WithoutProcessLogging()
+            .CaptureStdOut()
+            .CaptureStdErr()
+            .Execute(cancellationToken);
 
-#if NET
-            // Preserve the captured text as-is; callers do not require StreamForwarder's newline normalization.
-            (stdOut, stdErr) = process.ReadAllText();
-            return process.WaitForExitStatus().ExitCode;
-#else
-            StreamForwarder outStream = new StreamForwarder().Capture();
-            StreamForwarder errStream = new StreamForwarder().Capture();
-            var taskOut = outStream.BeginRead(process.StandardOutput);
-            var taskErr = errStream.BeginRead(process.StandardError);
-
-            process.WaitForExit();
-
-            taskOut.Wait();
-            taskErr.Wait();
-            stdOut = outStream.CapturedOutput;
-            stdErr = errStream.CapturedOutput;
-            return process.ExitCode;
-#endif
-        }
-
+        stdOut = result.StdOut;
+        stdErr = result.StdErr;
+        return result.ExitCode;
     }
 }

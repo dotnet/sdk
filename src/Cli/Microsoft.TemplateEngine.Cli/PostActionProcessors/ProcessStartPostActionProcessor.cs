@@ -10,11 +10,23 @@ namespace Microsoft.TemplateEngine.Cli.PostActionProcessors
 {
     internal class ProcessStartPostActionProcessor : PostActionProcessorBase
     {
+        private readonly Func<Process, ICommand> _commandFactory;
+
         internal static readonly Guid ActionProcessorId = new("3A7C4B45-1F5D-4A30-959A-51B88E82B5D2");
+
+        public ProcessStartPostActionProcessor()
+            : this(process => new Command(process))
+        {
+        }
+
+        internal ProcessStartPostActionProcessor(Func<Process, ICommand> commandFactory)
+        {
+            _commandFactory = commandFactory;
+        }
 
         public override Guid Id => ActionProcessorId;
 
-        protected override bool ProcessInternal(IEngineEnvironmentSettings environment, IPostAction actionConfig, ICreationEffects creationEffects, ICreationResult templateCreationResult, string outputBasePath)
+        protected override bool ProcessInternal(IEngineEnvironmentSettings environment, IPostAction actionConfig, ICreationEffects creationEffects, ICreationResult templateCreationResult, string outputBasePath, CancellationToken cancellationToken)
         {
             if (!actionConfig.Args.TryGetValue("executable", out string? executable) || string.IsNullOrWhiteSpace(executable))
             {
@@ -50,30 +62,32 @@ namespace Microsoft.TemplateEngine.Cli.PostActionProcessors
                 Reporter.Output.WriteLine(LocalizableStrings.RunningCommand, command);
                 string resolvedExecutablePath = ResolveExecutableFilePath(environment.Host.FileSystem, executable, outputBasePath);
 
-                ProcessStartInfo startInfo = new()
+                using Process process = new()
                 {
-                    RedirectStandardError = redirectStandardError,
-                    RedirectStandardOutput = redirectStandardOutput,
-                    InheritedHandles = [],
-                    WorkingDirectory = outputBasePath,
-                    FileName = resolvedExecutablePath,
-                    Arguments = args
+                    StartInfo = new ProcessStartInfo
+                    {
+                        UseShellExecute = false,
+                        CreateNoWindow = false,
+                        WorkingDirectory = outputBasePath,
+                        FileName = resolvedExecutablePath,
+                        Arguments = args
+                    }
                 };
-
-                using Process process = System.Diagnostics.Process.Start(startInfo)!;
-                (string? standardOutput, string? standardError) = (redirectStandardOutput, redirectStandardError) switch
+                ICommand commandToExecute = _commandFactory(process);
+                if (redirectStandardOutput)
                 {
-                    (true, true) => process.ReadAllText(),
-                    (true, false) => (process.StandardOutput.ReadToEnd(), null),
-                    (false, true) => (null, process.StandardError.ReadToEnd()),
-                    (false, false) => (null, null)
-                };
-                int exitCode = process.WaitForExitStatus().ExitCode;
+                    commandToExecute.CaptureStdOut();
+                }
+                if (redirectStandardError)
+                {
+                    commandToExecute.CaptureStdErr();
+                }
+                CommandResult commandResult = commandToExecute.Execute(cancellationToken);
 
-                if (exitCode != 0)
+                if (commandResult.ExitCode != 0)
                 {
                     Reporter.Error.WriteLine(LocalizableStrings.CommandFailed);
-                    Reporter.Error.WriteCommandOutput(standardOutput, standardError);
+                    Reporter.Error.WriteCommandOutput(commandResult);
                     Reporter.Error.WriteLine(string.Empty);
                     return false;
                 }
@@ -83,7 +97,7 @@ namespace Microsoft.TemplateEngine.Cli.PostActionProcessors
                     return true;
                 }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 Reporter.Error.WriteLine(LocalizableStrings.CommandFailed);
                 Reporter.Error.WriteLine(ex.Message);
