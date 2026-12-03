@@ -104,7 +104,7 @@ internal sealed class ProjectGraphFactory(
         return null;
     }
 
-    private ProjectInstance CreateProjectInstance(string projectPath, Dictionary<string, string> globalProperties, ProjectCollection projectCollection, string virtualProjectTargetFramework, ILogger logger)
+    private ProjectInstance CreateProjectInstance(string projectPath, Dictionary<string, string>? globalProperties, ProjectCollection projectCollection, string virtualProjectTargetFramework, ILogger logger)
     {
         if (!File.Exists(projectPath))
         {
@@ -140,7 +140,7 @@ internal sealed class ProjectGraphFactory(
 
         // Static graph flows RuntimeIdentifier to all references, but `dotnet build` removes RuntimeIdentifier
         // and SelfContained from RID-agnostic references (see _GetProjectReferenceTargetFrameworkProperties).
-        if (globalProperties.ContainsKey(PropertyNames.RuntimeIdentifier) &&
+        if (globalProperties?.ContainsKey(PropertyNames.RuntimeIdentifier) == true &&
             !rootProjects.Any(p => PathUtilities.OSSpecificPathComparer.Equals(p.ProjectGraphPath, projectPath)))
         {
             var ridAgnosticProperties = new Dictionary<string, string>(globalProperties, globalProperties.Comparer);
@@ -150,7 +150,8 @@ internal sealed class ProjectGraphFactory(
             var ridAgnosticInstance = CreateInstance(ridAgnosticProperties);
 
             // IsRidAgnostic is not defined in the outer build of a multi-targeted project, so the RID keeps flowing to it.
-            if (ridAgnosticInstance.GetTargetFramework() is not "" && ridAgnosticInstance.GetPropertyValue(PropertyNames.IsRidAgnostic) != "false")
+            if (ridAgnosticInstance.GetTargetFramework() is not "" &&
+                !string.Equals(ridAgnosticInstance.GetPropertyValue(PropertyNames.IsRidAgnostic), "false", StringComparison.OrdinalIgnoreCase))
             {
                 return ridAgnosticInstance;
             }
@@ -158,7 +159,7 @@ internal sealed class ProjectGraphFactory(
 
         return CreateInstance(globalProperties);
 
-        ProjectInstance CreateInstance(Dictionary<string, string> globalProperties)
+        ProjectInstance CreateInstance(Dictionary<string, string>? globalProperties)
             => new(
                 projectPath,
                 globalProperties,
