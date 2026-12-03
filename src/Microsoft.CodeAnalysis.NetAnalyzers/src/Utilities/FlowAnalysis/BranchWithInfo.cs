@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace Microsoft.CodeAnalysis.FlowAnalysis
 {
@@ -13,14 +13,25 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis
     /// </summary>
     public sealed class BranchWithInfo
     {
-        private static readonly Func<ControlFlowRegion, IEnumerable<ControlFlowRegion>> s_getTransitiveNestedRegions = GetTransitiveNestedRegions;
+        /// <summary>
+        /// PERF: Locals and flow captures going out of scope only depend on the <see cref="ControlFlowBranch"/>, but are
+        /// consumed on every flow through the branch, i.e. on every fixed point iteration of every (interprocedural) analysis.
+        /// Compute them once per branch. The cache lives as long as the control flow graph that owns the branch.
+        /// </summary>
+        private static readonly ConditionalWeakTable<ControlFlowBranch, LeavingRegionsInfo> s_leavingRegionsInfoCache = new();
+        private static readonly ConditionalWeakTable<ControlFlowBranch, LeavingRegionsInfo>.CreateValueCallback s_computeLeavingRegionsInfo = ComputeLeavingRegionsInfo;
 
         internal BranchWithInfo(ControlFlowBranch branch)
+            : this(branch, GetLeavingRegionsInfo(branch))
+        {
+        }
+
+        private BranchWithInfo(ControlFlowBranch branch, LeavingRegionsInfo leavingRegionsInfo)
             : this(branch.Destination!, branch.EnteringRegions, branch.LeavingRegions, branch.FinallyRegions,
                   branch.Semantics, branch.Source.BranchValue,
                   GetControlFlowConditionKind(branch),
-                  leavingRegionLocals: ComputeLeavingRegionLocals(branch.LeavingRegions),
-                  leavingRegionFlowCaptures: ComputeLeavingRegionFlowCaptures(branch.LeavingRegions))
+                  leavingRegionLocals: leavingRegionsInfo.Locals,
+                  leavingRegionFlowCaptures: leavingRegionsInfo.FlowCaptures)
         {
         }
 
@@ -94,27 +105,45 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis
                 LeavingRegionLocals, LeavingRegionFlowCaptures);
         }
 
-        private static IEnumerable<ControlFlowRegion> GetTransitiveNestedRegions(ControlFlowRegion region)
-        {
-            yield return region;
+        private static LeavingRegionsInfo GetLeavingRegionsInfo(ControlFlowBranch branch)
+            => branch.LeavingRegions.IsEmpty
+                ? LeavingRegionsInfo.Empty
+                : s_leavingRegionsInfoCache.GetValue(branch, s_computeLeavingRegionsInfo);
 
-            foreach (var nestedRegion in region.NestedRegions)
+        private static LeavingRegionsInfo ComputeLeavingRegionsInfo(ControlFlowBranch branch)
+        {
+            // Preserve the ordering of the previous LINQ based implementation:
+            // regions in pre-order (region followed by its transitive nested regions), de-duplicated by first occurrence.
+            var visitedRegions = new HashSet<ControlFlowRegion>();
+            var locals = ImmutableArray.CreateBuilder<ILocalSymbol>();
+            var flowCaptures = ImmutableArray.CreateBuilder<CaptureId>();
+            var stack = new Stack<ControlFlowRegion>();
+            foreach (var leavingRegion in branch.LeavingRegions)
             {
-                foreach (var transitiveNestedRegion in GetTransitiveNestedRegions(nestedRegion))
+                stack.Push(leavingRegion);
+                while (stack.Count > 0)
                 {
-                    yield return transitiveNestedRegion;
+                    var region = stack.Pop();
+                    if (!visitedRegions.Add(region))
+                    {
+                        continue;
+                    }
+
+                    locals.AddRange(region.Locals);
+                    flowCaptures.AddRange(region.CaptureIds);
+                    for (var i = region.NestedRegions.Length - 1; i >= 0; i--)
+                    {
+                        stack.Push(region.NestedRegions[i]);
+                    }
                 }
             }
-        }
 
-        private static IEnumerable<ILocalSymbol> ComputeLeavingRegionLocals(ImmutableArray<ControlFlowRegion> leavingRegions)
-        {
-            return leavingRegions.SelectMany(s_getTransitiveNestedRegions).Distinct().SelectMany(r => r.Locals);
-        }
+            if (locals.Count == 0 && flowCaptures.Count == 0)
+            {
+                return LeavingRegionsInfo.Empty;
+            }
 
-        private static IEnumerable<CaptureId> ComputeLeavingRegionFlowCaptures(ImmutableArray<ControlFlowRegion> leavingRegions)
-        {
-            return leavingRegions.SelectMany(s_getTransitiveNestedRegions).Distinct().SelectMany(r => r.CaptureIds);
+            return new LeavingRegionsInfo(locals.ToArray(), flowCaptures.ToArray());
         }
 
         private static ControlFlowConditionKind GetControlFlowConditionKind(ControlFlowBranch branch)
@@ -126,6 +155,20 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis
             }
 
             return branch.Source.ConditionKind.Negate();
+        }
+
+        private sealed class LeavingRegionsInfo
+        {
+            public static readonly LeavingRegionsInfo Empty = new(Array.Empty<ILocalSymbol>(), Array.Empty<CaptureId>());
+
+            public LeavingRegionsInfo(ILocalSymbol[] locals, CaptureId[] flowCaptures)
+            {
+                Locals = locals;
+                FlowCaptures = flowCaptures;
+            }
+
+            public ILocalSymbol[] Locals { get; }
+            public CaptureId[] FlowCaptures { get; }
         }
     }
 }
