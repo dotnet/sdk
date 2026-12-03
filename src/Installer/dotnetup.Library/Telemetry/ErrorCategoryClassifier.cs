@@ -68,6 +68,7 @@ internal static class ErrorCategoryClassifier
             DotnetInstallErrorCode.ReleaseLookupFailed => ErrorCategory.Product,
             DotnetInstallErrorCode.AdminPathBlocked => ErrorCategory.User,
             DotnetInstallErrorCode.ContextResolutionFailed => ErrorCategory.User,
+            DotnetInstallErrorCode.MalformedGlobalJson => ErrorCategory.User,
             DotnetInstallErrorCode.InstallFailed => ErrorCategory.Product,
             DotnetInstallErrorCode.PlatformNotSupported => ErrorCategory.User,
             DotnetInstallErrorCode.UninstallTargetNotFound => ErrorCategory.User,
@@ -75,6 +76,8 @@ internal static class ErrorCategoryClassifier
             DotnetInstallErrorCode.AdminModeSignatureRequired => ErrorCategory.User,
             DotnetInstallErrorCode.NoUserInstallableArtifact => ErrorCategory.User,
             DotnetInstallErrorCode.InstallLayoutConflict => ErrorCategory.User,
+            DotnetInstallErrorCode.NewerVersionInstalled => ErrorCategory.User,
+            DotnetInstallErrorCode.SupersededInBatch => ErrorCategory.User,
             DotnetInstallErrorCode.InvalidModeSelection => ErrorCategory.Product,
             DotnetInstallErrorCode.Unknown => ErrorCategory.Product,
 
