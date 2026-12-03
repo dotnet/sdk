@@ -23,9 +23,6 @@ Reload).
   Keep [`ProjectGraphFactory`](Watch/Build/ProjectGraphFactory.cs) aligned with
   [`Product.TargetFrameworkVersion`](../Cli/Microsoft.DotNet.Cli.CoreUtils/Product.cs)
   so Hot Reload evaluates the same references that `dotnet build` compiled.
-- **Static graph flows `RuntimeIdentifier` to every reference; `dotnet build` does not.**
-  [`ProjectGraphFactory`](Watch/Build/ProjectGraphFactory.cs) removes it from RID-agnostic
-  references, so Hot Reload reads library output from the path the build wrote.
 - **Targeted Windows cancellation uses Ctrl+Break.**
   [`ProcessUtilities`](Watch/Utilities/ProcessUtilities.cs) requires a positive process-group ID.
   [Windows does not deliver Ctrl+C to a specified process group](https://learn.microsoft.com/windows/console/generateconsolectrlevent),
