@@ -86,6 +86,47 @@ namespace Microsoft.NET.Publish.Tests
         }
 
         [TestMethod]
+        public void SingleFileGroupReportsFilesTheBundlerExcludes()
+        {
+            var testProject = SetupProject(specifyRid: true, singleFile: true);
+            var testAsset = TestAssetsManager.CreateTestProject(testProject)
+                .WithProjectChanges(project =>
+                {
+                    var ns = project.Root.Name.Namespace;
+                    project.Root.Add(
+                        new XElement(ns + "ItemGroup",
+                            new XElement(ns + "None",
+                                new XAttribute("Update", "native.dll"),
+                                new XAttribute("CopyToPublishDirectory", "PreserveNewest"))));
+                });
+
+            // The bundler classifies by content: a native image is published next to the bundle.
+            string projectDir = Path.Combine(testAsset.Path, testProject.Name);
+            File.Copy(SdkTestContext.Current.ToolsetUnderTest.DotNetHostPath, Path.Combine(projectDir, "native.dll"), overwrite: true);
+
+            new RestoreCommand(testAsset).Execute().Should().Pass();
+
+            var command = new GetValuesCommand(
+                Log,
+                projectDir,
+                testProject.TargetFrameworks,
+                "PublishItemsOutputGroupOutputs",
+                GetValuesCommand.ValueType.Item)
+            {
+                DependsOnTargets = "PublishItemsOutputGroup",
+                MetadataNames = { "TargetPath" },
+            };
+
+            command.Execute().Should().Pass();
+            var targetPaths = command.GetValuesWithMetadata().Select(item => item.metadata["TargetPath"]).ToList();
+
+            targetPaths.Should().ContainSingle(p => p.Equals("native.dll", StringComparison.OrdinalIgnoreCase));
+            targetPaths.Should().ContainSingle(p => p.Equals($"{testProject.Name}.exe", StringComparison.OrdinalIgnoreCase));
+            targetPaths.Should().NotContain(p => p.Equals($"{testProject.Name}.dll", StringComparison.OrdinalIgnoreCase));
+            FrameworkAssemblies.ForEach(fa => targetPaths.Should().NotContain(p => p.Equals(fa, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        [TestMethod]
         public void GroupBuildsWithoutPublish()
         {
             var testProject = SetupProject();

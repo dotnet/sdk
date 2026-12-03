@@ -41,6 +41,7 @@ namespace Microsoft.NET.Build.Tasks
         [Required]
         public bool EnableCompressionInSingleFile { get; set; }
         public bool EnableMacOsCodeSign { get; set; } = true;
+        public bool ComputeBundleContentsOnly { get; set; }
 
         [Output]
         public ITaskItem[] ExcludedFiles { get; set; } = null!;
@@ -134,9 +135,16 @@ namespace Microsoft.NET.Build.Tasks
                                           bundleRelativePath: item.GetMetadata(MetadataKeys.RelativePath)));
             }
 
-            // GenerateBundle has been throwing IOException intermittently in CI runs when accessing the singlefilehost binary specifically.
-            // We hope that it's a Defender issue and that a quick retry will paper over the intermittent delay.
-            await DoWithRetry(() => bundler.GenerateBundle(fileSpec));
+            if (ComputeBundleContentsOnly)
+            {
+                await DoWithRetry(() => bundler.ComputeBundleContents(fileSpec));
+            }
+            else
+            {
+                // GenerateBundle has been throwing IOException intermittently in CI runs when accessing the singlefilehost binary specifically.
+                // We hope that it's a Defender issue and that a quick retry will paper over the intermittent delay.
+                await DoWithRetry(() => bundler.GenerateBundle(fileSpec));
+            }
 
             // Certain files are excluded from the bundle, based on BundleOptions.
             // For example:
