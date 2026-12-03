@@ -275,6 +275,8 @@ static unsafe partial class NativeEntryPoint
                                 exitCode = CommandInvocation.ExecuteInternalCommand(parseResult, aotCancellationToken);
                                 if (processLifecycle is not null)
                                 {
+                                    // Stop automatic first-Ctrl+C escalation before telemetry flush;
+                                    // processLifecycle stays active through finally so a second signal still exits immediately.
                                     ProcessLifecycle.CommandCompleted();
                                 }
                                 success = true;
@@ -312,7 +314,8 @@ static unsafe partial class NativeEntryPoint
                 }
             }
 
-            // Fall back to the fully managed dotnet CLI by hosting .NET.
+            // Fall back to the fully managed dotnet CLI by hosting .NET. Unregister AOT signal
+            // handlers first so the managed entry point can install its own ProcessLifecycle scope.
             processLifecycle?.Dispose();
             processLifecycle = null;
             // Set a best-effort display name from args when we have not done a full parse
@@ -329,6 +332,8 @@ static unsafe partial class NativeEntryPoint
         }
         finally
         {
+            // Dispose after telemetry flush so signals during cleanup remain handled (and block
+            // returning to the native host if a forceful signal already owns process exit).
             using IDisposable? lifecycle = processLifecycle;
             if (aotHandledInProcess && TelemetryClient is Telemetry.TelemetryClient telemetryClient)
             {

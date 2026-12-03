@@ -227,6 +227,9 @@ internal class ProcessReaper : IDisposable
                 {
                     ProcessExitStatus exitStatus = ReapProcess(ProcessLifecycle.IsForcefulCancellationRequested);
 
+                    // Propagate the child's exit code only for standalone ProcessReaper callers; when a
+                    // CLI signal initiated shutdown, ProcessLifecycle owns the exit code (130 or 143)
+                    // and a child status caused by shutdown cleanup must not replace it.
                     if (!ProcessLifecycle.IsSignalTerminationRequested)
                     {
                         Environment.ExitCode = exitStatus.ExitCode;

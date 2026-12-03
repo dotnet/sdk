@@ -3,6 +3,15 @@
 
 namespace Microsoft.DotNet.Cli.Utils;
 
+/// <summary>
+///  Coordinates Ctrl+C, SIGTERM, and process-exit cancellation across the managed and Native AOT CLI entry points.
+/// </summary>
+/// <remarks>
+///  The first Ctrl+C cancels <see cref="CancellationToken"/> cooperatively and starts an automatic escalation
+///  timer (which callers can extend or suspend via <see cref="OverrideSoftCancellationTimeout"/>). A second
+///  Ctrl+C, SIGTERM, or timer expiration cancels <see cref="ForcefulCancellationToken"/> and terminates the
+///  process with the signal-derived exit code.
+/// </remarks>
 internal static class ProcessLifecycle
 {
     private const int SigIntExitCode = 130;
@@ -86,6 +95,10 @@ internal static class ProcessLifecycle
         return cancellationToken == s_cancellationTokenSource.Token && exitCode != 0;
     }
 
+    // Called once the top-level command finishes so a completed result is preserved after a
+    // first Ctrl+C rather than overwritten by automatic escalation during cleanup. Handlers
+    // stay registered until Initialization.Dispose so an explicit second Ctrl+C or SIGTERM
+    // during cleanup still forces immediate shutdown.
     internal static void CommandCompleted()
     {
         lock (s_lock)
@@ -146,6 +159,9 @@ internal static class ProcessLifecycle
         return true;
     }
 
+    // Claims process-exit ownership for the first forceful signal or timeout escalation.
+    // Once set, Initialization.Dispose blocks the main thread so the CLI cannot return a
+    // competing exit code to its host while Environment.Exit runs ProcessExit handlers.
     private static void ExitForSignal(int exitCode)
     {
         lock (s_lock)

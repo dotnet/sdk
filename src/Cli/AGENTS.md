@@ -33,9 +33,7 @@ token; do not add tokenless overloads or optional cancellation-token parameters.
 The first Ctrl+C requests cooperative cancellation and permits 200 milliseconds for
 cleanup; expiration of that deadline requests forceful cancellation, gives observers a
 bounded window to terminate and reap child processes, and then exits with the
-signal-derived exit code. A second Ctrl+C or SIGTERM requests immediate shutdown, even
-if the command has finished but CLI cleanup is still running. Once a signal owns process
-exit, the CLI must not also return to its host. Transaction
+signal-derived exit code. A second Ctrl+C or SIGTERM exits immediately. Transaction
 rollback and other critical operations may use `OverrideSoftCancellationTimeout` to
 extend or suspend
 the automatic deadline, but the override must never suppress an explicit forceful signal.
@@ -46,9 +44,7 @@ gracefully; a second Ctrl+C or SIGTERM still forces termination. System.CommandL
 wrap the lifecycle token before it reaches a command action, so process termination must
 use lifecycle initialization state rather than token identity to distinguish lifecycle
 cancellation from standalone library callers. On Unix, forward SIGTERM to the child
-before bounded forceful termination. A completed command keeps its own exit code after a
-first Ctrl+C: recording completion stops automatic escalation, and the CLI never treats a
-child exit produced by its own shutdown as a completed command result.
+before bounded forceful termination.
 `ProcessReaper.cs` owns child-process signal forwarding and cleanup; do not add a
 competing command-line termination handler for those signals. MSBuild operations use a
 two-second soft-cancellation override so submissions and loggers, including binary
