@@ -88,9 +88,16 @@ Before suggesting a fix, search the codebase for how similar problems have been 
 1. **Search for analogous conditions**: If the fix is to add a condition like `Condition="'$(PublishAot)' != 'true'"`, search the targets for existing uses of that pattern to confirm it's an established convention.
 2. **Search git history**: Use `git log --all --oneline -S "SearchTerm" -- "**/*.targets"` to find commits that modified related targets.
 3. **Search for related issues/PRs**: Use `gh search issues` or `gh search prs` in the relevant repo to find prior discussions.
-4. **Check official documentation**: Use the `microsoft_docs_search` and `microsoft_docs_fetch` tools to find relevant documentation about the feature area (e.g., NativeAOT publishing, single-file deployment, satellite assembly handling).
+4. **Check official documentation**: Use the `microsoft_docs_search` and `microsoft_docs_fetch` tools to find relevant documentation about the feature area (e.g., NativeAOT publishing, single-file deployment, satellite assembly handling). Note whether the docs describe the observed behavior, omit it, or contradict it; this decides the outcome in Step 6.
 
 ## Step 6: Write the root cause analysis
+
+First classify the outcome:
+
+- **SDK bug:** The behavior is unintended. Use the full template below.
+- **By design and documented:** The behavior is expected and covered by official docs. Replace **Suggested fix** with the relevant doc link and any project configuration fix. Do not recommend a docs issue.
+- **By design, but undocumented or misdocumented:** The SDK behaves as intended, but official docs omit or contradict the behavior. Replace **Suggested fix** with **Documentation gap**. Explain the intended behavior and any workaround in user-facing terms, link the affected doc page if one exists, and recommend a [dotnet/docs](https://github.com/dotnet/docs) issue or the `consider-for-documentation` label on the SDK issue. Do not file issues or apply labels unless asked.
+- **Both:** The behavior is a bug and the docs are also wrong. Include both **Suggested fix** and **Documentation gap**.
 
 Produce a markdown document with the following structure:
 
@@ -137,6 +144,7 @@ Before presenting the analysis, verify:
 - [ ] You have identified the specific target/item group/condition that is missing or incorrect.
 - [ ] All GitHub links point to the correct files and line ranges.
 - [ ] The suggested fix follows existing patterns in the codebase.
+- [ ] If the behavior is by design and undocumented or misdocumented, the analysis names the documentation gap and recommends a dotnet/docs issue. If the behavior is by design and documented, the analysis cites the docs without recommending a docs issue.
 - [ ] The analysis is written in GitHub-flavored markdown suitable for posting as an issue comment.
 
 ## Tips
