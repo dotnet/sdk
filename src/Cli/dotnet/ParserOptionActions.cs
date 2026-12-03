@@ -54,6 +54,17 @@ internal class HandleDiagnosticAction(Option<bool> option) : InvocableOptionActi
         {
             Environment.SetEnvironmentVariable(CommandLoggingContext.Variables.Verbose, bool.TrueString);
             CommandLoggingContext.SetVerbose(true);
+            // The live tree uses TemplateEngine wrapper commands, so look the option up by name and type.
+            Option<Commands.New.NewListOutputFormat>? newListFormatOption = parseResult.CommandResult.Command.Options
+                .OfType<Option<Commands.New.NewListOutputFormat>>()
+                .FirstOrDefault(o => o.Name == Commands.New.NewListCommandDefinition.FormatOptionName);
+            if (newListFormatOption is not null
+                && parseResult.GetResult(newListFormatOption) is { Implicit: false } formatResult
+                && !parseResult.Errors.Any(error => error.SymbolResult == formatResult)
+                && formatResult.GetValueOrDefault<Commands.New.NewListOutputFormat>() == Commands.New.NewListOutputFormat.json)
+            {
+                CommandLoggingContext.SetVerboseToStdErr(true);
+            }
             Reporter.Reset();
 
             var home = Env.GetEnvironmentVariable(CliFolderPathCalculator.DotnetHomeVariableName);
