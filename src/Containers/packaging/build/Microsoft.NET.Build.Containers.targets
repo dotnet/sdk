@@ -60,7 +60,8 @@
       IsTrimmed="$(PublishTrimmed)"
       UsesInvariantGlobalization="$(InvariantGlobalization)"
       TargetRuntimeIdentifiers="@(_TargetRuntimeIdentifiers)"
-      ContainerFamily="$(ContainerFamily)">
+      ContainerFamily="$(ContainerFamily)"
+      UseNightlyBaseImages="$(ContainerUseNightlyBaseImages)">
         <Output TaskParameter="ComputedContainerBaseImage" PropertyName="ContainerBaseImage" />
     </ComputeDotnetBaseImageAndTag>
 
