@@ -60,6 +60,10 @@ the driver already implies them and the combination fails. To regenerate `.xlf` 
   produces. It also owns `src/RulesMissingDocumentation.md`, but that file stays empty in
   practice: the help-link check is skipped whenever the generator runs offline, and the
   product build forces offline on. Nothing verifies that a rule's help page exists.
+- **Keep shipping config timestamps stable.** The
+  [generator](tools/GenerateDocumentationAndConfigFiles/Program.cs) also writes the
+  `.globalconfig`, `.props`, and `.targets` files shipped in the SDK. Leave byte-identical
+  files untouched so warm SDK builds do not recopy them.
 - **Nullable reference warnings are errors** in the analyzer source projects. The unit-test
   project sets `<Nullable>disable</Nullable>`.
 - Pooled collections from `src/Utilities/Compiler/PooledObjects/` must be returned on every

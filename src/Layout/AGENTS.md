@@ -163,10 +163,57 @@ destinations retain the supplied version spelling; the package-path resolver in
 [`WorkloadManifestLayout.cs`](../Tasks/sdk-tasks/WorkloadManifestLayout.cs) keeps
 these separate.
 
-Test stale-file cleanup by running `LayoutManifests` directly. A full installer
-build first deletes the whole destination in
-[`LayoutBundledComponents`](redist/targets/GenerateInstallerLayout.targets), which
-hides cleanup bugs.
+Test stale-file cleanup by running `LayoutManifests` directly. When
+[`LayoutBundledComponents`](redist/targets/GenerateInstallerLayout.targets) uses its
+legacy path (see below), a full installer build first deletes the whole destination,
+which hides cleanup bugs.
+
+### Bundled component layout ownership
+
+[`LayoutBundledComponents`](redist/targets/GenerateInstallerLayout.targets) uses a
+combined input manifest, output inventory, and completion stamp for warm-build
+incrementality. Keep stale-output discovery limited to the files it owns: root runtime
+files, `host`, `shared`, `packs`, `library-packs`, and files nested under
+`sdk/<version>`. Root files directly under `sdk` are not owned. When adding an output
+source or destination, update the paired inventories and cover stale, missing, and
+unowned files in [`IncrementalLayoutTests`](../../test/sdk-tasks.Tests/IncrementalLayoutTests.cs).
+
+Archive extraction has its own `.archives.inputs` manifest and `.archives.complete`
+stamp, so a package or SDK-only change recopies those files without re-extracting
+runtime archives. Keep every archive input in both manifests; the combined manifest
+decides whether the archive target is reached.
+
+For TAR archives, preparation caches entry names against the compressed content
+hash and still checks their destinations against the live filesystem. On an
+inventory miss, preparation and extraction share a temporary uncompressed TAR.
+Delete it after the layout target; only the entry inventory is reused across builds.
+
+Preparation compares the expected files with a live listing of owned files.
+The same check invalidates the combined layout and archive stamps as needed and
+provides the stale files to delete. Run full mapping validation only when the
+layout needs work, and verify the outputs after writing them. A missing or empty
+layout directory can skip the existing-output scan and deletion before
+extraction, but it must invalidate both stamps. On that path, the final stamp can
+reuse archive verification and the successful copy results when they account for
+every copy destination. Otherwise, verify the entire layout before stamping.
+Missing state alone does not make a partially populated layout safe for these
+shortcuts.
+
+The [bundled SDK copy](redist/targets/GenerateInstallerLayout.targets) reads the redist
+project's staging tree. Keep test project outputs out of that tree so test builds
+cannot add files to the SDK or invalidate a warm layout.
+
+Structural mapping validation has a separate stamp keyed by the ordered source
+and destination lists, not the source timestamps. A copy-only edit can reuse it;
+packages named directly rather than discovered by globbing must still be checked
+for existence before changing the layout. On Windows, validation can avoid
+repeated short-name lookups for normalized destinations under a missing layout
+root. Existing roots and source paths still use full path normalization.
+
+The incremental path is disabled when Crossgen, non-Windows runtime-pack symlink
+replacement, or installer assembly deduplication runs. These transforms still use the
+legacy full-layout cleanup until they can participate in the incremental ownership
+model. State files are not deletion authority.
 
 ### Workload metadata and root shim ownership
 
