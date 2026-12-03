@@ -1234,6 +1234,8 @@ Copyright (c) .NET Foundation. All rights reserved.
     (except those marked ExcludeFromSingleFile)
     ============================================================
     -->
+  <UsingTask TaskName="ComputeBundleContents" AssemblyFile="$(MicrosoftNETBuildTasksAssembly)" />
+
   <Target Name="_ComputeFilesToBundle"
         DependsOnTargets="_HandleFileConflictsForPublish"
         Condition="'$(PublishSingleFile)' == 'true'">
@@ -1253,52 +1255,21 @@ Copyright (c) .NET Foundation. All rights reserved.
       <ResolvedFileToPublish Remove="@(_FilesToBundle)"/>
     </ItemGroup>
 
-    <!-- Compute which files from _FilesToBundle will be excluded from the bundle.
-         This logic mirrors what the Bundler does in Microsoft.NET.HostModel:
-         - Always exclude .runtimeconfig.dev.json
-         - For .NET 5+: exclude hostfxr and hostpolicy (statically linked into apphost)
-         - Conditionally exclude based on options:
-           * Native binaries (AssetType=native): only if IncludeNativeLibrariesForSelfExtract=true
-           * Symbols (.pdb): only if IncludeSymbolsInSingleFile=true
-           * Unknown files: only if IncludeAllContentForSelfExtract=true -->
+    <!-- Ask the bundler which files it will exclude from the bundle, so they are copied to the publish directory.
+         The bundler classifies files by their contents (for example, mixed-mode assemblies are native binaries),
+         so this can't be determined from item metadata alone. -->
+    <ComputeBundleContents FilesToBundle="@(_FilesToBundle)"
+                           AppHostName="$(PublishedSingleFileName)"
+                           IncludeSymbols="$(IncludeSymbolsInSingleFile)"
+                           IncludeNativeLibraries="$(IncludeNativeLibrariesForSelfExtract)"
+                           IncludeAllContent="$(IncludeAllContentForSelfExtract)"
+                           TargetFrameworkVersion="$(_TargetFrameworkVersionWithoutV)"
+                           RuntimeIdentifier="$(RuntimeIdentifier)">
+      <Output TaskParameter="ExcludedFiles" ItemName="_BundleExcludedFiles" />
+    </ComputeBundleContents>
+
     <ItemGroup>
-      <!-- Always exclude .runtimeconfig.dev.json -->
-      <_BundleExcludedFiles Include="@(_FilesToBundle)"
-                            Condition="$([MSBuild]::ValueOrDefault('%(_FilesToBundle.RelativePath)', '').EndsWith('.runtimeconfig.dev.json'))" />
-
-      <!-- Exclude hostfxr and hostpolicy for .NET 5+ (they are statically linked into the apphost)
-           In .NET Core 3.x, bundle processing happens in the AppHost, so these can be bundled.
-           In .NET 5+, bundle processing happens in HostFxr and HostPolicy, so they cannot be bundled.
-           See https://github.com/dotnet/runtime/issues/32823 -->
-      <_BundleExcludedFiles Include="@(_FilesToBundle)"
-                            Condition=" $([MSBuild]::VersionGreaterThan($(_TargetFrameworkVersionWithoutV), '3.1' )) and
-                                       (('%(_FilesToBundle.FileName)' == 'hostfxr' or '%(_FilesToBundle.FileName)' == 'libhostfxr' or '%(_FilesToBundle.FileName)' == 'hostpolicy' or '%(_FilesToBundle.FileName)' == 'libhostpolicy') and
-                                        ('%(_FilesToBundle.Extension)' == '.dll' or '%(_FilesToBundle.Extension)' == '.so' or '%(_FilesToBundle.Extension)' == '.dylib'))" />
-
-      <!-- Exclude native binaries unless IncludeNativeLibrariesForSelfExtract=true -->
-      <_BundleExcludedFiles Include="@(_FilesToBundle)"
-                            Condition="'%(_FilesToBundle.AssetType)' == 'native' and '$(IncludeNativeLibrariesForSelfExtract)' != 'true'" />
-
-      <!-- Exclude symbols (.pdb) unless IncludeSymbolsInSingleFile=true -->
-      <_BundleExcludedFiles Include="@(_FilesToBundle)"
-                            Condition="'%(_FilesToBundle.Extension)' == '.pdb' and '$(IncludeSymbolsInSingleFile)' != 'true'" />
-
-      <!-- Exclude unknown file types (not assemblies, not deps.json, not runtimeconfig.json, not native, not symbols)
-           unless IncludeAllContentForSelfExtract=true.
-           We also ensure that we always keep the 'key output' files (the main assembly and its primary dependencies), even if they have an unknown extension, because excluding them would break the app.
-           We identify "unknown" files as those that don't match the known patterns. -->
-      <_BundleExcludedFiles Include="@(_FilesToBundle)"
-                            Condition="'$(IncludeAllContentForSelfExtract)' != 'true' and
-                                       '%(_FilesToBundle.Extension)' != '.dll' and
-                                       '%(_FilesToBundle.Extension)' != '.exe' and
-                                       '%(_FilesToBundle.Extension)' != '.pdb' and
-                                       '%(_FilesToBundle.AssetType)' != 'native' and
-                                       '%(_FilesToBundle.AssetType)' != 'runtime' and
-                                       '%(_FilesToBundle.IsKeyOutput)' != 'true' and
-                                       !$([MSBuild]::ValueOrDefault('%(_FilesToBundle.RelativePath)', '').EndsWith('.deps.json')) and
-                                       !$([MSBuild]::ValueOrDefault('%(_FilesToBundle.RelativePath)', '').EndsWith('.runtimeconfig.json'))" />
-
-                                       <!-- Add excluded files back to ResolvedFileToPublish so they get copied to the publish directory -->
+      <!-- Add excluded files back to ResolvedFileToPublish so they get copied to the publish directory -->
       <ResolvedFileToPublish Include="@(_BundleExcludedFiles)"/>
     </ItemGroup>
   </Target>
