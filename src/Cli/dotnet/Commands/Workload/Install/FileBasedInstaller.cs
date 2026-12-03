@@ -543,9 +543,12 @@ internal class FileBasedInstaller : IInstaller
             if (featureBandsToRemove.Count == referencingFeatureBands.Count)
             {
                 //  All installation records for the manifest were removed, so we can delete the manifest
-                _reporter.WriteLine(string.Format(CliCommandStrings.DeletingWorkloadManifest, manifestId, $"{manifestVersion}/{manifestFeatureBand}"));
                 var manifestPath = Path.Combine(GetManifestInstallDirForFeatureBand(manifestFeatureBand.ToString()), manifestId.ToString(), manifestVersion.ToString());
-                Directory.Delete(manifestPath, true);
+                if (Directory.Exists(manifestPath))
+                {
+                    _reporter.WriteLine(string.Format(CliCommandStrings.DeletingWorkloadManifest, manifestId, $"{manifestVersion}/{manifestFeatureBand}"));
+                    Directory.Delete(manifestPath, true);
+                }
             }
         }
 
