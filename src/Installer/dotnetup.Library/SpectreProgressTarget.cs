@@ -65,11 +65,11 @@ public class SpectreProgressTarget : IProgressTarget
             _overallTask.TrySetResult();
         }
 
-        private void UpdateTask(SpectreProgressTaskAdapter task, string? displayDescription = null, string? detail = null, bool isMarkup = false)
+        private void UpdateTask(Action update)
         {
             lock (_lock)
             {
-                task.SetPresentation(displayDescription, detail, isMarkup);
+                update();
                 RenderDescriptions();
             }
         }
@@ -102,32 +102,28 @@ public class SpectreProgressTarget : IProgressTarget
                     task.MaxValue = maximum;
                 }
                 task.Value = value;
-                reporter.UpdateTask(this, detail: detail);
+                reporter.UpdateTask(() => _detail = detail);
             }
 
             public void Complete(string description, string? detail = null)
             {
                 task.Value = task.MaxValue;
-                Description = description;
-                reporter.UpdateTask(this, detail: detail);
+                reporter.UpdateTask(() =>
+                {
+                    Description = description;
+                    _detail = detail;
+                });
             }
 
+            // This controls the temporary shimmer override. Report only changes detail; Complete changes
+            // the underlying Description, after ShimmerProgressTask clears the override.
             public void SetDisplayDescription(string? description, string? detail, bool isMarkup) =>
-                reporter.UpdateTask(this, description, detail, isMarkup);
-
-            public void SetPresentation(string? displayDescription, string? detail, bool isMarkup)
-            {
-                if (displayDescription is not null)
+                reporter.UpdateTask(() =>
                 {
-                    _displayDescription = displayDescription;
-                    _isMarkup = isMarkup;
-                }
-                else
-                {
-                    _displayDescription = null;
-                }
-                _detail = detail;
-            }
+                    _displayDescription = description;
+                    _isMarkup = description is not null && isMarkup;
+                    _detail = detail;
+                });
 
             public void Render(int width)
             {
