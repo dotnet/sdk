@@ -150,9 +150,9 @@ internal class ProcessReaper : IDisposable
         private static readonly TimeSpan s_forcefulSigTermGracePeriod = TimeSpan.FromSeconds(1);
         private readonly PosixSignalRegistration _sigTermRegistration;
 
-        // Coordinates Dispose (typically the main thread) with HandleProcessExit,
-        // which is raised on the AppDomain.ProcessExit thread when the CLI itself is
-        // shutting down (for example when a SIGTERM handler calls Environment.Exit).
+        // Command and the ProcessExit handler can both see the shutdown request.
+        // This lock lets just one of them reap the child and prevents Dispose from
+        // tearing down the reaper while it is still working.
         //
         // A System.Threading.Lock is used here rather than a Mutex on purpose. The prior
         // Mutex based design disposed the mutex in Dispose while a concurrent ProcessExit
@@ -199,14 +199,25 @@ internal class ProcessReaper : IDisposable
             base.Dispose();
         }
 
+        internal override void TerminateForLifecycleCancellation()
+        {
+            lock (_shutdownLock)
+            {
+                if (!_shuttingDown)
+                {
+                    ReapProcess(forcedByLifecycle: true);
+                    _shuttingDown = true;
+                }
+            }
+        }
+
         private void HandleProcessExit(object? sender, EventArgs args)
         {
             lock (_shutdownLock)
             {
                 if (_shuttingDown)
                 {
-                    // Dispose has already run (or is running on another thread); there
-                    // is nothing to do and the process state may already be torn down.
+                    // Command has already reaped the child or disposed the reaper.
                     return;
                 }
 
@@ -214,30 +225,11 @@ internal class ProcessReaper : IDisposable
 
                 try
                 {
-                    ProcessExitStatus? exitStatus = null;
-                    bool forwardSigTermWithGrace =
-                        ProcessLifecycle.IsSigTermRequested ||
-                        Volatile.Read(ref _sigTermRequested) != 0;
+                    ProcessExitStatus exitStatus = ReapProcess(ProcessLifecycle.IsForcefulCancellationRequested);
 
-                    if (ProcessLifecycle.IsForcefulCancellationRequested &&
-                        !ProcessLifecycle.IsSigTermRequested)
-                    {
-                        TerminateProcess();
-                    }
-                    else
-                    {
-                        // Forward SIGTERM before escalating so the child observes the
-                        // same hard-shutdown signal as the CLI.
-                        if (_process.Signal(PosixSignal.SIGTERM) &&
-                            forwardSigTermWithGrace &&
-                            !_process.TryWaitForExitStatus(s_forcefulSigTermGracePeriod, out exitStatus))
-                        {
-                            TerminateProcess();
-                        }
-                    }
-
-                    exitStatus ??= _process.WaitForExitStatus();
-
+                    // Propagate the child's exit code only for standalone ProcessReaper callers; when a
+                    // CLI signal initiated shutdown, ProcessLifecycle owns the exit code (130 or 143)
+                    // and a child status caused by shutdown cleanup must not replace it.
                     if (!ProcessLifecycle.IsSignalTerminationRequested)
                     {
                         Environment.ExitCode = exitStatus.ExitCode;
@@ -254,6 +246,27 @@ internal class ProcessReaper : IDisposable
                     // permissions). Don't wait on a process we couldn't signal.
                 }
             }
+        }
+
+        private ProcessExitStatus ReapProcess(bool forcedByLifecycle)
+        {
+            bool sigTermRequested = ProcessLifecycle.IsSigTermRequested || Volatile.Read(ref _sigTermRequested) != 0;
+            if (forcedByLifecycle && !sigTermRequested)
+            {
+                TerminateProcessAndWait();
+            }
+            // Forward SIGTERM before escalating so the child can handle the same request as the CLI.
+            else if (_process.Signal(PosixSignal.SIGTERM) && sigTermRequested)
+            {
+                if (_process.TryWaitForExitStatus(s_forcefulSigTermGracePeriod, out ProcessExitStatus? exitStatus))
+                {
+                    return exitStatus;
+                }
+
+                TerminateProcessAndWait();
+            }
+
+            return _process.WaitForExitStatus();
         }
     }
 #endif
@@ -303,6 +316,26 @@ internal class ProcessReaper : IDisposable
 #else
         _process.Kill();
 #endif
+    }
+
+    internal virtual void TerminateForLifecycleCancellation() => TerminateProcessAndWait();
+
+    internal void TerminateProcessAndWait()
+    {
+        try
+        {
+            TerminateProcess();
+        }
+        catch (InvalidOperationException) when (_process.HasExited)
+        {
+            // The process exited before termination reached it.
+        }
+        catch (System.ComponentModel.Win32Exception) when (_process.HasExited)
+        {
+            // The process exited while its process tree was being enumerated.
+        }
+
+        _process.WaitForExit();
     }
 
     public virtual void Dispose()
