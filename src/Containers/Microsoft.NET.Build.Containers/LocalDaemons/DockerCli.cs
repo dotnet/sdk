@@ -466,7 +466,7 @@ internal sealed class DockerCli
         string indexJson = ImageIndexGenerator.GenerateImageIndexWithAnnotations(
             SchemaTypes.OciManifestV1,
             image.ManifestDigest,
-            image.Manifest.Length,
+            Encoding.UTF8.GetByteCount(image.Manifest),
             destinationReference.Repository,
             destinationReference.Tags);
 
@@ -548,7 +548,7 @@ internal sealed class DockerCli
         string indexJson = ImageIndexGenerator.GenerateImageIndexWithAnnotations(
             multiArchImage.ImageIndexMediaType, 
             manifestListDigest, 
-            multiArchImage.ImageIndex.Length, 
+            Encoding.UTF8.GetByteCount(multiArchImage.ImageIndex),
             destinationReference.Repository, 
             destinationReference.Tags);
 

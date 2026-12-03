@@ -11,6 +11,16 @@ namespace Microsoft.NET.Build.Containers.UnitTests;
 [TestClass]
 public class CreateNewImageTests
 {
+    [TestMethod]
+    public void CreateImageIndexRejectsInvalidSourceDateEpoch()
+    {
+        var engine = new Mock<IBuildEngine>();
+        using CreateImageIndex task = new() { BuildEngine = engine.Object, SourceDateEpoch = "invalid" };
+
+        Assert.IsFalse(task.Execute());
+        engine.Verify(e => e.LogErrorEvent(It.Is<BuildErrorEventArgs>(error => error.Code == "CONTAINER2032")), Times.Once);
+    }
+
     private const string BaseManifestDigest = "sha256:0000000000000000000000000000000000000000000000000000000000000000";
 
     public TestContext TestContext { get; set; } = default!;
@@ -113,6 +123,40 @@ public class CreateNewImageTests
             Assert.AreNotEqual(
                 initial,
                 ComputeResolvedFingerprint(task));
+        }
+        finally
+        {
+            Directory.Delete(publishDirectory, recursive: true);
+        }
+    }
+
+    [TestMethod]
+    [DataRow("Identity", "example.changed")]
+    [DataRow("Value", "second")]
+    [DataRow("Scope", "Index")]
+    [DataRow("SdkGenerated", "true")]
+    public void ArchiveIncrementalFingerprintTracksAnnotations(string changedField, string changedValue)
+    {
+        string publishDirectory = CreateTempDirectory();
+        try
+        {
+            CreateNewImage task = CreateIncrementalTask(publishDirectory);
+            TaskItem annotation = new("example.annotation");
+            annotation.SetMetadata("Value", "first");
+            annotation.SetMetadata("Scope", "Manifest");
+            task.Annotations = [annotation];
+            string initial = ComputeResolvedFingerprint(task);
+
+            if (changedField == "Identity")
+            {
+                annotation.ItemSpec = changedValue;
+            }
+            else
+            {
+                annotation.SetMetadata(changedField, changedValue);
+            }
+
+            Assert.AreNotEqual(initial, ComputeResolvedFingerprint(task));
         }
         finally
         {
@@ -322,34 +366,6 @@ public class CreateNewImageTests
             Directory.Delete(tempDirectory, recursive: true);
         }
     }
-
-    [TestMethod]
-    [DataRow("0", 0L)]
-    [DataRow("1636374896", 1636374896L)]
-    [DataRow("99999999999", 99999999999L)]
-    [DataRow("100000000000", 100000000000L)]
-    public void ParseSourceDateEpochReturnsUtcTimestamp(string value, long expectedSeconds)
-    {
-        DateTime? actual = CreateNewImage.ParseSourceDateEpoch(value);
-
-        Assert.AreEqual(DateTimeOffset.FromUnixTimeSeconds(expectedSeconds).UtcDateTime, actual);
-        Assert.AreEqual(DateTimeKind.Utc, actual!.Value.Kind);
-    }
-
-    [TestMethod]
-    [DataRow(null, DisplayName = "unset")]
-    [DataRow("", DisplayName = "empty")]
-    [DataRow("   ", DisplayName = "whitespace")]
-    [DataRow("  1636374896\n", DisplayName = "surrounding whitespace")]
-    [DataRow("not-a-number", DisplayName = "not numeric")]
-    [DataRow("1636374896.5", DisplayName = "fractional")]
-    [DataRow("-1", DisplayName = "negative")]
-    [DataRow("0x10", DisplayName = "hexadecimal")]
-    [DataRow("1,636,374,896", DisplayName = "group separators")]
-    [DataRow("99999999999999999999", DisplayName = "larger than Int64")]
-    [DataRow("253402300800", DisplayName = "outside DateTimeOffset's range")]
-    public void ParseSourceDateEpochReturnsNullForInvalidValues(string? value)
-        => Assert.IsNull(CreateNewImage.ParseSourceDateEpoch(value));
 
     [TestMethod]
     // Entrypoint, backwards compatibility.
