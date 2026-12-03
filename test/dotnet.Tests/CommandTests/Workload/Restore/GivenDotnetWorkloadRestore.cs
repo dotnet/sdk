@@ -107,6 +107,42 @@ public class GivenDotnetWorkloadRestore : SdkTest
             .Pass();
     }
 
+    [TestMethod]
+    public void ProjectEvaluationFailureReportsSdkResolverErrors()
+    {
+        if (IsRunningInContainer())
+        {
+            // Skipping test in a Helix container environment due to read-only DOTNET_ROOT, which causes workload restore to fail when writing workload metadata.
+            return;
+        }
+
+        var projectDirectory = TestAssetsManager.CreateTestDirectory().Path;
+        var emptySource = Path.Combine(projectDirectory, "emptySource");
+        Directory.CreateDirectory(emptySource);
+        File.WriteAllText(Path.Combine(projectDirectory, "NuGet.config"), $"""
+            <?xml version="1.0" encoding="utf-8"?>
+            <configuration>
+              <packageSources>
+                <clear />
+                <add key="empty" value="{emptySource}" />
+              </packageSources>
+            </configuration>
+            """);
+        File.WriteAllText(Path.Combine(projectDirectory, "dirs.proj"), """
+            <Project Sdk="Does.Not.Exist.Sdk/1.0.0">
+            </Project>
+            """);
+
+        var result = new DotnetWorkloadCommand(Log, "restore", "dirs.proj", "--skip-manifest-update")
+            .WithWorkingDirectory(projectDirectory)
+            .Execute();
+
+        result.Should().Fail()
+            .And.HaveStdErrContaining(Path.Combine(projectDirectory, "dirs.proj"))
+            .And.HaveStdErrContaining("Could not resolve SDK \"Does.Not.Exist.Sdk\"")
+            .And.NotHaveStdErrContaining("Unhandled exception");
+    }
+
     private bool IsRunningInContainer()
     {
         if (!File.Exists("/.dockerenv"))
