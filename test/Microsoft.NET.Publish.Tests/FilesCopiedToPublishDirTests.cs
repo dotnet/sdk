@@ -112,17 +112,33 @@ namespace Microsoft.NET.Publish.Tests
                 {
                     var ns = project.Root!.Name.Namespace;
                     project.Root.Add(
-                        new XElement(ns + "ItemGroup",
-                            new XElement(ns + "None",
-                                new XAttribute("Update", "native.dll"),
-                                new XAttribute("CopyToPublishDirectory", "PreserveNewest"))),
+                        new XElement(ns + "Target",
+                            new XAttribute("Name", "AddGeneratedNativeFile"),
+                            new XAttribute("BeforeTargets", "_ComputeSingleFileBundleDiscoveryItems"),
+                            new XElement(ns + "ItemGroup",
+                                new XElement(ns + "ResolvedFileToPublish",
+                                    new XAttribute("Include", "$(MSBuildProjectDirectory)\\native.dll"),
+                                    new XElement(ns + "RelativePath", "native.dll"),
+                                    new XElement(ns + "CopyToPublishDirectory", "PreserveNewest")))),
+                        new XElement(ns + "Target",
+                            new XAttribute("Name", "GenerateNativeFile"),
+                            new XAttribute("BeforeTargets", "PrepareForBundle"),
+                            new XElement(ns + "Copy",
+                                new XAttribute("SourceFiles", "$(MSBuildProjectDirectory)\\native.source.dll"),
+                                new XAttribute("DestinationFiles", "$(MSBuildProjectDirectory)\\native.dll"))),
                         new XElement(ns + "Target",
                             new XAttribute("Name", "DiscoverThenPublish"),
-                            new XAttribute("DependsOnTargets", "ComputeFilesCopiedToPublishDir;Publish")));
+                            new XAttribute("DependsOnTargets", "ComputeResolvedFilesToPublishList;_ComputeSingleFileBundleDiscoveryItems;Publish;ComputeFilesCopiedToPublishDir;PublishItemsOutputGroup"),
+                            new XElement(ns + "Error",
+                                new XAttribute("Condition", "'@(FilesCopiedToPublishDir->WithMetadataValue('RelativePath','native.dll'))' == ''"),
+                                new XAttribute("Text", "FilesCopiedToPublishDir does not contain native.dll after PrepareForBundle.")),
+                            new XElement(ns + "Error",
+                                new XAttribute("Condition", "'@(PublishItemsOutputGroupOutputs->WithMetadataValue('TargetPath','native.dll'))' == ''"),
+                                new XAttribute("Text", "PublishItemsOutputGroupOutputs does not contain native.dll after PrepareForBundle."))));
                 });
 
             string projectDir = Path.Combine(testAsset.Path, testProject.Name);
-            File.Copy(SdkTestContext.Current.ToolsetUnderTest.DotNetHostPath, Path.Combine(projectDir, "native.dll"), overwrite: true);
+            File.Copy(SdkTestContext.Current.ToolsetUnderTest.DotNetHostPath, Path.Combine(projectDir, "native.source.dll"), overwrite: true);
             new RestoreCommand(testAsset).Execute().Should().Pass();
 
             var command = new MSBuildCommand(testAsset, "DiscoverThenPublish");

@@ -1287,6 +1287,9 @@ Copyright (c) .NET Foundation. All rights reserved.
 
       <!-- FilesToBundle contains only files that will actually be bundled (excluded files removed) -->
       <FilesToBundle Include="@(_FilesToBundle)" Exclude="@(_BundleExcludedFiles)" />
+
+      <!-- Discovery may have assumed that files which did not exist yet would be bundled. -->
+      <_SingleFileDiscoveryBundledFile Remove="@(_SingleFileDiscoveryBundledFile)" />
     </ItemGroup>
 
     <PropertyGroup>
