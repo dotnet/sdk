@@ -17,7 +17,7 @@ When creating skills, follow:
 
 ## Quick Checklist
 
-- [ ] Run `dotnet .github/skills/ValidateSkill.cs <skill-dir>` to validate format.
+- [ ] Run `./.dotnet/dotnet .github/skills/ValidateSkill.cs <skill-dir>` to validate format (install the repo-pinned SDK with `./restore.sh` or `restore.cmd` if needed). The [Validate Agent Skills](../workflows/validate-skills.yml) workflow enforces this for `.github/skills` and `.claude/skills`.
 - [ ] `description` describes what the skill does and when to use it. Skill body does not include "When to use this skill".
 - [ ] Skill does not explain things the agent already knows. Focus on what's specific to the task at hand.
 - [ ] Deterministic processes use scripts (for example, to fetch and format data from an API).
