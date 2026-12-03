@@ -47,19 +47,20 @@ the ID is proposed but open PRs went unchecked, and `2` is a hard failure — in
 candidate in the scan window is already taken". The PR check matches titles and bodies
 rather than diffs, so treat it as a strong heuristic, not proof.
 
-**Run it before writing anything that uses the ID.** The working-tree check includes
-uncommitted and untracked files, and the branch check includes the current branch, so a
-placeholder or guessed ID in your own analyzer, tests, resx, or
-`AnalyzerReleases.Unshipped.md` is reported as a claim. If you must re-run it after
-introducing an ID, a "Skipped" entry is only a possible collision to investigate. Inspect
-the matching occurrence and compare it with the PR's base: a match in a file you created
-or edited is not necessarily new, and the filename alone does not show whether that ID
-was already claimed. Also check the remaining sources before reusing the ID. The
-allocator returns the first match, so a working-tree hit skips its checks for local
-branches and open PRs. Search the other local branches and open PRs independently,
-including relevant PR diffs: the allocator's PR query only searches titles and bodies,
-not diffs. Reuse a skipped ID only after confirming the matching working-tree occurrences
-are newly introduced and finding no pre-existing claim in the other sources.
+Run the allocator before writing any file that uses the ID. Its working-tree check scans
+uncommitted and untracked files, and its branch check scans the current branch, so the
+script reports an ID from your own files as already claimed.
+
+If you rerun the allocator after introducing an ID and it skips that ID, verify the claim
+before reusing it:
+
+1. Search the working tree for every occurrence of the ID and compare those matches
+   against the PR base branch to confirm you introduced all of them.
+2. Search other local branches and open `dotnet/sdk` PRs (including relevant PR diffs)
+   independently. The script stops on the first match, so a working-tree hit skips both
+   branch and PR checks.
+3. Reuse the skipped ID only when every working-tree match is new and no other local
+   branch or open PR claims it.
 
 ## 3. Implement the analyzer and fixer
 
