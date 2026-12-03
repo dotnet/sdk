@@ -16,6 +16,8 @@ internal class FilePermissionSetter : IFilePermissionSetter
             return;
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         try
         {
             File.SetUnixFileMode(path, File.GetUnixFileMode(path) | UnixFileMode.UserExecute);

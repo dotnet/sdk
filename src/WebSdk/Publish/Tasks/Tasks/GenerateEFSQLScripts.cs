@@ -136,8 +136,10 @@ namespace Microsoft.NET.Sdk.Publish.Tasks
                         // The process exited before it could be killed.
                     }
 
-                    // A finite wait observes termination without waiting for the output callbacks.
-                    proc.WaitForExit(int.MaxValue);
+                    if (!proc.WaitForExit(5000) && isLoggingEnabled)
+                    {
+                        Log.LogWarning("Could not confirm termination of the EF process within 5 seconds.");
+                    }
 #endif
                 }
             }
