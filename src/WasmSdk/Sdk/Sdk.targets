@@ -111,6 +111,14 @@ Copyright (c) .NET Foundation. All rights reserved.
     </ItemGroup>
   </Target>
 
+  <Target Name="_WasmOmitRuntimeConfigForReferencingProjects"
+          AfterTargets="AddDepsJsonAndRuntimeConfigToPublishItemsForReferencingProjects"
+          Condition="'$(RuntimeIdentifier)' == 'browser-wasm' and '$(_WasmTargetingNET120OrLater)' == 'true' and '$(WasmBuildingForNestedPublish)' != 'true'">
+    <ItemGroup>
+      <AllPublishItemsFullPathWithTargetPath Remove="$(ProjectRuntimeConfigFilePath)" />
+    </ItemGroup>
+  </Target>
+
   <Target Name="GetWebAssemblyProjectReference"
           Returns="@(_WebAssemblyProjectReference)">
     <ItemGroup>

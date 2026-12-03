@@ -11,6 +11,10 @@ Copyright (c) .NET Foundation. All rights reserved.
 -->
 <Project ToolsVersion="14.0">
 
+  <!-- Import the publish profile before the defaults below so they respect its values. BeforeCommon.targets then skips its import. -->
+  <Import Project="$(MSBuildThisFileDirectory)..\..\Microsoft.NET.Sdk\targets\Microsoft.NET.Sdk.ImportPublishProfile.targets"
+          Condition="'$(PublishProfileImported)' != 'true' and '$(_PublishProfileTargetsImported)' != 'true' and Exists('$(MSBuildThisFileDirectory)..\..\Microsoft.NET.Sdk\targets\Microsoft.NET.Sdk.ImportPublishProfile.targets')" />
+
   <PropertyGroup>
     <EnableDefaultContentItems Condition=" '$(EnableDefaultContentItems)' == '' ">true</EnableDefaultContentItems>
 
@@ -36,6 +40,7 @@ Copyright (c) .NET Foundation. All rights reserved.
       before the feature switches are initialized to 'false' by the imported SDK targets below.
 
       The _*IsDefault markers let .NET 12+ browser publish replace these defaults without overriding explicit values.
+      The publish profile is imported above so its values are treated as explicit.
     -->
     <_BlazorWebAssemblyDiagnosticsEnabledIsDefault Condition="'$(BlazorWebAssemblyDiagnosticsEnabled)' == ''">true</_BlazorWebAssemblyDiagnosticsEnabledIsDefault>
     <_WasmMetricsSupportIsDefault Condition="'$(MetricsSupport)' == ''">true</_WasmMetricsSupportIsDefault>

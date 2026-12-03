@@ -33,7 +33,8 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
 
             var publishCommand = CreatePublishCommand(testInstance);
             ExecuteCommand(publishCommand).Should().Pass()
-                .And.NotHaveStdOutContaining("warning IL");
+                .And.NotHaveStdOutContaining("warning IL")
+                .And.NotHaveStdOutContaining("MSB4011");
 
             var publishDirectory = publishCommand.GetOutputDirectory(DefaultTfm);
 
@@ -134,6 +135,29 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
             ExecuteCommand(publish, "-p:NoBuild=true", "-p:MetricsSupport=false").Should().Pass();
             AssertPublishDiagnostics(publish, metrics: false, diagnostics: true);
             publish.GetOutputDirectory(targetFramework).Should().NotHaveFile("VanillaWasm.runtimeconfig.json");
+        }
+
+        [TestMethod]
+        [CoreMSBuildOnly]
+        [DataRow("BlazorWebAssemblyDiagnosticsEnabled", true, true)]
+        [DataRow("MetricsSupport", true, false)]
+        public void Publish_RespectsBlazorDiagnosticsInPublishProfile(string property, bool expectedMetrics, bool expectedDiagnostics)
+        {
+            var testInstance = CreateAspNetSdkTestAsset("BlazorWasmMinimal", identifier: property)
+                .WithProjectChanges((_, project) =>
+                {
+                    project.Root.Add(new XElement("PropertyGroup", new XElement("WasmFingerprintAssets", false)));
+                    AddPublishHostOptionsDump(project);
+                });
+            var profileDirectory = Path.Combine(testInstance.TestRoot, "Properties", "PublishProfiles");
+            Directory.CreateDirectory(profileDirectory);
+            File.WriteAllText(Path.Combine(profileDirectory, "Diagnostics.pubxml"),
+                $"<Project><PropertyGroup><{property}>true</{property}></PropertyGroup></Project>");
+
+            var publish = CreatePublishCommand(testInstance);
+            ExecuteCommand(publish, "-p:PublishProfile=Diagnostics").Should().Pass();
+
+            AssertPublishDiagnostics(publish, expectedMetrics, expectedDiagnostics);
         }
 
         private const string PublishHostOptionsFile = "publish-host-options.txt";
@@ -729,6 +753,7 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
                 "RazorClassLibrary.dll",
                 "blazorwasm.dll"
             });
+            publishOutputDirectory.Should().NotHaveFile("blazorwasm.runtimeconfig.json");
 
             var blazorPublishDirectory = Path.Combine(publishOutputDirectory.ToString(), "wwwroot");
             publishOutputDirectory.Should().HaveFiles(new[]
