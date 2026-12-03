@@ -83,11 +83,109 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     private const int StoppedId = 2;
 
                     [Event(StartedId)]
-                    public void Started(string name) => WriteEvent(eventId: 1, arg1: name);
+                    public void Started(string name) => WriteEvent(eventId: StartedId, arg1: name);
 
                     [Event(StoppedId)]
-                    public void Stopped() => WriteEvent(2);
+                    public void Stopped() => WriteEvent(StoppedId);
                 }
+                """);
+        }
+
+        [TestMethod]
+        public async Task NamedConstantsAndReorderedArguments_Diagnostic_CS()
+        {
+            await VerifyCS.VerifyCodeFixAsync("""
+                using System.Diagnostics.Tracing;
+                using IdAlias = EventIds;
+
+                static class EventIds
+                {
+                    public const int Started = 128;
+                }
+
+                class MySource : EventSource
+                {
+                    private const int StartedId = 128;
+                    private const short ShortId = 130;
+
+                    [Event(StartedId)]
+                    public void Started(string name, int StartedId) => WriteEvent(arg1: name, eventId: {|#0:129|});
+
+                    [Event(IdAlias.Started)]
+                    public void Stopped() => WriteEvent({|#1:129|});
+
+                    [Event(128)]
+                    public void Failed() => WriteEvent({|#2:129|});
+
+                    [Event(StartedId + 1)]
+                    public void Calculated() => WriteEvent({|#3:130|});
+
+                    [Event((ShortId))]
+                    public void ShortConstant() => WriteEvent({|#4:131|});
+                }
+                """,
+                new[] { CSResult(0, 128, 129), CSResult(1, 128, 129), CSResult(2, 128, 129), CSResult(3, 129, 130), CSResult(4, 130, 131) },
+                """
+                using System.Diagnostics.Tracing;
+                using IdAlias = EventIds;
+
+                static class EventIds
+                {
+                    public const int Started = 128;
+                }
+
+                class MySource : EventSource
+                {
+                    private const int StartedId = 128;
+                    private const short ShortId = 130;
+
+                    [Event(StartedId)]
+                    public void Started(string name, int StartedId) => WriteEvent(arg1: name, eventId: MySource.StartedId);
+
+                    [Event(IdAlias.Started)]
+                    public void Stopped() => WriteEvent(IdAlias.Started);
+
+                    [Event(128)]
+                    public void Failed() => WriteEvent(128);
+
+                    [Event(StartedId + 1)]
+                    public void Calculated() => WriteEvent(129);
+
+                    [Event((ShortId))]
+                    public void ShortConstant() => WriteEvent(ShortId);
+                }
+                """);
+        }
+
+        [TestMethod]
+        public async Task NamedConstant_Diagnostic_VB()
+        {
+            await VerifyVB.VerifyCodeFixAsync("""
+                Imports System.Diagnostics.Tracing
+
+                Class MySource
+                    Inherits EventSource
+                    Private Const StartedId As Integer = 128
+
+                    <[Event](StartedId)>
+                    Public Sub Started(name As String, StartedId As Integer)
+                        WriteEvent(arg1:=name, eventId:={|#0:129|})
+                    End Sub
+                End Class
+                """,
+                VBResult(0, 128, 129),
+                """
+                Imports System.Diagnostics.Tracing
+
+                Class MySource
+                    Inherits EventSource
+                    Private Const StartedId As Integer = 128
+
+                    <[Event](StartedId)>
+                    Public Sub Started(name As String, StartedId As Integer)
+                        WriteEvent(arg1:=name, eventId:=MySource.StartedId)
+                    End Sub
+                End Class
                 """);
         }
 
@@ -130,12 +228,28 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 {
                     public static readonly MySource Log = new MySource();
                     private int _id = 2;
+                    private const int EventId = 128;
+                    private int IdProperty => 2;
+                    private int GetId() => 2;
 
                     [Event(1)]
                     public void Matching(string name) => WriteEvent(1, name);
 
+                    [Event(EventId)]
+                    public void MatchingDifferentExpression() => WriteEvent(128);
+
                     [Event(2)]
                     public void Computed() => WriteEvent(_id);
+
+                    [Event(2)]
+                    public void Nonconstant(int id)
+                    {
+                        int localId = id;
+                        WriteEvent(id);
+                        WriteEvent(localId);
+                        WriteEvent(IdProperty);
+                        WriteEvent(GetId());
+                    }
 
                     [Event(3)]
                     public void OtherInstance() => Log.WriteEvent(4);
@@ -253,15 +367,40 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                     Public Shared ReadOnly Log As New MySource()
                     Private _id As Integer = 2
+                    Private Const EventId As Integer = 128
+
+                    Private ReadOnly Property IdProperty As Integer
+                        Get
+                            Return 2
+                        End Get
+                    End Property
+
+                    Private Function GetId() As Integer
+                        Return 2
+                    End Function
 
                     <[Event](1)>
                     Public Sub Matching()
                         WriteEvent(1)
                     End Sub
 
+                    <[Event](EventId)>
+                    Public Sub MatchingDifferentExpression()
+                        WriteEvent(128)
+                    End Sub
+
                     <[Event](2)>
                     Public Sub Computed()
                         WriteEvent(_id)
+                    End Sub
+
+                    <[Event](2)>
+                    Public Sub Nonconstant(id As Integer)
+                        Dim localId As Integer = id
+                        WriteEvent(id)
+                        WriteEvent(localId)
+                        WriteEvent(IdProperty)
+                        WriteEvent(GetId())
                     End Sub
 
                     <[Event](3)>
