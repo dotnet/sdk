@@ -65,7 +65,7 @@ new layer initially inherits `Net(N-1)*` without adding RIDs:
 
 - apphost packs
 - CoreCLR runtime packs
-- Mono runtime packs
+- Mono runtime packs, when produced for the new TFM
 - Crossgen2 packs, including portable RIDs
 - ILCompiler packs, including portable RIDs
 - NativeAOT runtime packs
@@ -88,7 +88,8 @@ name, default version, and RID list. A complete block currently includes:
 - `KnownAppHostPack`
 - `KnownCrossgen2Pack`
 - `KnownILCompilerPack`
-- NativeAOT and Mono `KnownRuntimePack` entries
+- NativeAOT `KnownRuntimePack` entries, and Mono entries when produced for the
+  new TFM
 - `KnownILLinkPack`
 - `KnownWebAssemblySdkPack`
 - `KnownAspNetCorePack`
@@ -126,7 +127,8 @@ Arcade can build sources targeting `netN.0` with a stage-0 SDK that supports onl
 from a supported baseline and changes the `TargetFramework` metadata. Configure this
 after the Arcade props import in [`Directory.Build.props`](../../Directory.Build.props):
 
-- Set `NetCurrent` to `netN.0` and keep `SdkTargetFramework` derived from it.
+- If Arcade has not yet advanced, set `NetCurrent` to `netN.0`; keep
+  `SdkTargetFramework` derived from it.
 - Explicitly set `TargetingPackBaselineTargetFramework` to the supported `net(N-1).0`;
   do not assume Arcade's default baseline is the previous major version.
 - Set `TargetingPackCurrentTargetFramework` to `$(SdkTargetFramework)`. These explicit
@@ -138,11 +140,10 @@ This changes the source TFM, not the reference-pack API surface or the runtime u
 execute the resulting tools. Inspect the copied versions and generated runtimeconfig
 files, then build with the exact pinned stage-0 SDK.
 
-Check the pinned Arcade implementation's coverage. It creates Core framework, apphost,
-Crossgen2, ILCompiler, ILLink, Mono, and NativeAOT entries, but not ASP.NET Core entries.
-SDK sources that reference ASP.NET Core need a conditional baseline copy while stage 0
-lacks the new entry; see [`Directory.Build.targets`](../../Directory.Build.targets).
-An older bootstrap can also lack pruning data for the new TFM. Scope
+Check the pinned Arcade implementation's coverage. If it does not synthesize an
+ASP.NET Core entry, SDK sources that reference ASP.NET Core need a conditional baseline
+copy while stage 0 lacks the new entry. An older bootstrap can also lack pruning data
+for the new TFM. Scope
 `LoadPrunePackageDataFromNearestFramework` to the new source framework (including
 platform-qualified variants) and the older bootstrap, and remove it after the bootstrap
 update. Use the baseline data instead of allowing missing data and leaving normally
@@ -207,8 +208,8 @@ dependency-flow process so versions, manifests, and feeds remain consistent.
     `VersionFeature...` servicing property instead. Keep the previous TFM independent of
     live netN dependency versions.
 
-Use `PreviousTargetFramework` for tests that must temporarily remain on `N-1`. Mark
-temporary transition changes with `NetTFMUpdate` so they can be found and removed later.
+Explicitly pin tests that must temporarily remain on `N-1`, and mark temporary
+transition changes with `NetTFMUpdate` so they can be found and removed later.
 
 Templates from other repositories, such as WindowsDesktop templates, may need to remain
 pinned to `N-1` until their netN packages are available.
@@ -231,8 +232,11 @@ not the newest installed runtime, which can already be netN during this transiti
 
 - Re-enable or unpin tests and templates disabled during branding and runtime flow.
 - Search for and remove all temporary `NetTFMUpdate` changes.
-- Remove temporary `PreviousTargetFramework` usage that is no longer necessary.
+- Remove temporary previous-TFM pins that are no longer necessary.
 - Replace exact `N-1` framework-pack pins after GA.
+- Remove the `NetCurrent` override after the consumed Arcade SDK defines the new
+  TFM, and remove temporary `N-1` live-pack assignments after netN packs flow.
+  Keep source-build overrides until their separate prerequisites are met.
 - Confirm the SDK, tests, templates, and documentation all describe netN as current.
 
 ## Common failure modes
@@ -242,7 +246,8 @@ not the newest installed runtime, which can already be netN during this transiti
 - **Backward RID leakage:** the previous TFM references aggregate current RID lists and
   silently gains netN-only platforms.
 - **Partial pack coverage:** only framework references are copied, omitting apphost,
-  Crossgen2, NativeAOT, Mono, ILLink, WebAssembly, or internal ASP.NET Core metadata.
+  Crossgen2, NativeAOT, applicable Mono, ILLink, WebAssembly, or internal ASP.NET Core
+  metadata.
 - **Copy/paste major mismatch:** comments, property names, or item names still identify
   the wrong TFM.
 - **Premature hardcoding:** the current or maximum TFM is hardcoded instead of being read
