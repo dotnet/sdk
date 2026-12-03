@@ -73,16 +73,19 @@ internal partial class WorkloadManifestUpdater
         return new WorkloadAdvertisingManifestUpdater(reporter, workloadResolver, nugetPackageDownloader, userProfileDir, workloadRecordRepo, manifestInstaller, sdkFeatureBand: sdkFeatureBand);
     }
 
-    public static async Task BackgroundUpdateAdvertisingManifestsAsync(string userProfileDir, string workingDirectory = null)
+    public static async Task BackgroundUpdateAdvertisingManifestsAsync(
+        string userProfileDir,
+        string workingDirectory,
+        CancellationToken cancellationToken)
     {
         try
         {
             // This runs for every build, run, test and publish, so the directory must not outlive the update check.
             using var tempPackagesDir = new TemporaryDirectory();
             var advertisingUpdater = GetAdvertisingUpdaterInstance(userProfileDir, workingDirectory ?? Directory.GetCurrentDirectory(), new DirectoryPath(tempPackagesDir.DirectoryPath));
-            await advertisingUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync();
+            await advertisingUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(cancellationToken);
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Never surface messages on background updates
         }

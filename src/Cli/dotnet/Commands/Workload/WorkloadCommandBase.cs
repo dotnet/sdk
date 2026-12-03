@@ -169,11 +169,11 @@ internal abstract class WorkloadCommandBase<TDefinition> : CommandBase<TDefiniti
     /// Runs the command, then deletes the temporary directory if the command created it, so downloaded packages and
     /// extracted manifests don't accumulate in the user's temp folder.
     /// </summary>
-    public sealed override int Execute()
+    public sealed override int Execute(CancellationToken cancellationToken)
     {
         try
         {
-            return ExecuteCore();
+            return ExecuteCore(cancellationToken);
         }
         finally
         {
@@ -189,7 +189,7 @@ internal abstract class WorkloadCommandBase<TDefinition> : CommandBase<TDefiniti
     /// Runs the command. When the command created <see cref="TempDirectoryPath"/>, it is deleted once this call returns,
     /// so nothing written there may be relied on afterwards.
     /// </summary>
-    protected abstract int ExecuteCore();
+    protected abstract int ExecuteCore(CancellationToken cancellationToken);
 }
 
 /// <summary>

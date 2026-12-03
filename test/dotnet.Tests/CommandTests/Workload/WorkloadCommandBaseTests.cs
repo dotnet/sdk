@@ -17,7 +17,7 @@ public class WorkloadCommandBaseTests : SdkTest
     {
         var command = new TempDirectoryProbeCommand(Parser.Parse(["dotnet", "workload", "list"]));
 
-        command.Execute().Should().Be(0);
+        command.Execute(CancellationToken.None).Should().Be(0);
 
         command.TempDirectoryExistedDuringExecute.Should().BeTrue();
         Directory.Exists(command.ObservedTempDirectory).Should().BeFalse();
@@ -28,7 +28,7 @@ public class WorkloadCommandBaseTests : SdkTest
     {
         var command = new TempDirectoryProbeCommand(Parser.Parse(["dotnet", "workload", "list"]), throwFromExecute: true);
 
-        Action execute = () => command.Execute();
+        Action execute = () => command.Execute(CancellationToken.None);
 
         execute.Should().Throw<GracefulException>();
         command.TempDirectoryExistedDuringExecute.Should().BeTrue();
@@ -41,7 +41,7 @@ public class WorkloadCommandBaseTests : SdkTest
         var testDirectory = TestAssetsManager.CreateTestDirectory().Path;
         var command = new TempDirectoryProbeCommand(Parser.Parse(["dotnet", "workload", "list"]), tempDirPath: testDirectory);
 
-        command.Execute().Should().Be(0);
+        command.Execute(CancellationToken.None).Should().Be(0);
 
         command.ObservedTempDirectory.Should().Be(testDirectory);
         Directory.Exists(testDirectory).Should().BeTrue();
@@ -54,7 +54,7 @@ public class WorkloadCommandBaseTests : SdkTest
         var testDirectory = TestAssetsManager.CreateTestDirectory().Path;
         var command = new TempDirectoryProbeCommand(Parser.Parse(["dotnet", "workload", "list", "--temp-dir", testDirectory]));
 
-        command.Execute().Should().Be(0);
+        command.Execute(CancellationToken.None).Should().Be(0);
 
         command.ObservedTempDirectory.Should().Be(testDirectory);
         Directory.Exists(testDirectory).Should().BeTrue();
@@ -96,7 +96,7 @@ public class WorkloadCommandBaseTests : SdkTest
 
         public bool TempDirectoryExistedDuringExecute { get; private set; }
 
-        protected override int ExecuteCore()
+        protected override int ExecuteCore(CancellationToken cancellationToken)
         {
             ObservedTempDirectory = TempDirectoryPath;
             TempDirectoryExistedDuringExecute = Directory.Exists(TempDirectoryPath);

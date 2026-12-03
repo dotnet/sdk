@@ -13,7 +13,7 @@ namespace Microsoft.DotNet.Cli.Commands.Workload.Elevate;
 internal class WorkloadElevateCommand(ParseResult parseResult)
     : WorkloadCommandBase<WorkloadElevateCommandDefinition>(parseResult)
 {
-    protected override int ExecuteCore()
+    protected override int ExecuteCore(CancellationToken cancellationToken)
     {
         if (!OperatingSystem.IsWindows())
         {
