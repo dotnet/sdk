@@ -47,6 +47,21 @@ the ID is proposed but open PRs went unchecked, and `2` is a hard failure — in
 candidate in the scan window is already taken". The PR check matches titles and bodies
 rather than diffs, so treat it as a strong heuristic, not proof.
 
+Run the allocator before writing any file that uses the ID. Its working-tree check scans
+uncommitted and untracked files, and its branch check scans the current branch, so the
+script reports an ID from your own files as already claimed.
+
+If you rerun the allocator after introducing an ID and it skips that ID, verify the claim
+before reusing it:
+
+1. Search the working tree for every occurrence of the ID and compare those matches
+   against the PR base branch to confirm you introduced all of them.
+2. Search other local branches and open `dotnet/sdk` PRs (including relevant PR diffs)
+   independently. The script stops on the first match, so a working-tree hit skips both
+   branch and PR checks.
+3. Reuse the skipped ID only when every working-tree match is new and no other local
+   branch or open PR claims it.
+
 ## 3. Implement the analyzer and fixer
 
 Read [`references/authoring-patterns.md`](references/authoring-patterns.md) first.
