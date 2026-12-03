@@ -19,13 +19,6 @@ public static class InstallComponentExtensions
     public const string WindowsDesktopFrameworkName = "Microsoft.WindowsDesktop.App";
 
     /// <summary>
-    /// The longest display name across all components. Used to pad shorter names
-    /// so progress rows align when multiple component types are shown together.
-    /// </summary>
-    private static readonly int s_maxDisplayNameLength =
-        Enum.GetValues<InstallComponent>().Max(c => c.GetDisplayName().Length);
-
-    /// <summary>
     /// Gets the human-readable display name for the component.
     /// Uses shorter, punchier names rather than the full Microsoft.* framework names.
     /// </summary>
@@ -37,26 +30,6 @@ public static class InstallComponentExtensions
         InstallComponent.WindowsDesktop => "windowsdesktop (runtime)",
         _ => component.ToString()
     };
-
-    /// <summary>
-    /// Gets the display name right-padded to the length of the longest component name,
-    /// so that version numbers align when multiple component types appear together.
-    /// </summary>
-    public static string GetPaddedDisplayName(this InstallComponent component) =>
-        component.GetDisplayName().PadRight(s_maxDisplayNameLength);
-
-    /// <summary>
-    /// Formats a version string to a fixed display width so progress rows align.
-    /// Short versions like "9.0.312" are left-padded to <paramref name="minWidth"/>
-    /// (default 8, matching the common "10.0.201" format). Longer versions are
-    /// returned at their natural width — never truncated. Pass the maximum version
-    /// length across a batch as <paramref name="minWidth"/> to keep all rows aligned.
-    /// </summary>
-    public static string FormatVersionForDisplay(string version, int minWidth = 8)
-    {
-        int width = Math.Max(minWidth, version.Length);
-        return version.PadLeft(width);
-    }
 
     /// <summary>
     /// Gets the official framework name for the component (e.g., "Microsoft.NETCore.App").

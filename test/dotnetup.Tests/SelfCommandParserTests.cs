@@ -197,7 +197,7 @@ public class SelfCommandParserTests
         try
         {
             var called = false;
-            SelfUpdateDownloadProgress.Run(noProgress ? ProgressMode.None : ProgressMode.Bars, progress =>
+            SelfUpdateDownloadProgress.Run(ProgressTargets.Create(noProgress ? ProgressMode.None : ProgressMode.Lines), progress =>
             {
                 called = true;
                 progress.Report(new DownloadProgress(512, hasLength ? 1024 : null));
@@ -225,7 +225,7 @@ public class SelfCommandParserTests
         try
         {
             var failure = new DotnetInstallException(DotnetInstallErrorCode.DownloadFailed, "Download failed.");
-            Action download = () => SelfUpdateDownloadProgress.Run(ProgressMode.Lines, progress =>
+            Action download = () => SelfUpdateDownloadProgress.Run(ProgressTargets.Create(ProgressMode.Lines), progress =>
             {
                 progress.Report(new DownloadProgress(1024, 1024));
                 throw failure;

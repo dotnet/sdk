@@ -18,7 +18,7 @@ public class InstallSummaryTests
     private static readonly DotnetInstallRoot s_root = new(RootPath, InstallArchitecture.x64);
 
     [TestMethod]
-    public void FormatGroupedRequests_ListsVersionsUnderEachComponent()
+    public void InstallingLine_ListsEachResolvedVersionInRequestOrder()
     {
         var requests = new[]
         {
@@ -27,8 +27,10 @@ public class InstallSummaryTests
             Request(InstallComponent.SDK, "10.0.100"),
         };
 
-        InstallSummaryDisplay.FormatGroupedRequests(requests).Should().Be(
-            $"{InstallComponent.Runtime.GetDisplayName()} 6.0.36, 10.0.8, {InstallComponent.SDK.GetDisplayName()} 10.0.100");
+        CaptureLines(() => InstallSummaryDisplay.DisplayInstallingLine(requests, RootPath)).Should().ContainSingle()
+            .Which.Should().Contain(
+                $"{InstallComponent.Runtime.GetDisplayName()} 6.0.36, {InstallComponent.Runtime.GetDisplayName()} 10.0.8, {InstallComponent.SDK.GetDisplayName()} 10.0.100")
+            .And.Contain(RootPath);
     }
 
     [TestMethod]

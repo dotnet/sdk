@@ -14,7 +14,6 @@ internal class DotnetArchiveExtractor : IInstallArtifact
     private readonly IProgressTarget? _progressTarget;
     private readonly IArtifactDownloader _archiveDownloader;
     private readonly bool _ownsProgressReporter = true;
-    private readonly int _versionDisplayWidth;
     internal ITarArchiveExtractor TarArchiveExtractor { get; set; }
     private MuxerHandler? MuxerHandler { get; set; }
     private string? _archivePath;
@@ -41,15 +40,14 @@ internal class DotnetArchiveExtractor : IInstallArtifact
         IProgressTarget progressTarget,
         IArtifactDownloader? archiveDownloader = null,
         string? cacheDirectory = null)
-        : this(request, resolvedVersion, releaseManifest, archiveDownloader, cacheDirectory, versionDisplayWidth: resolvedVersion.ToString().Length)
+        : this(request, resolvedVersion, releaseManifest, archiveDownloader, cacheDirectory)
     {
         _progressTarget = progressTarget;
     }
 
     /// <summary>
     /// Constructor for batched installs. The supplied <see cref="InstallBatchContext"/> carries
-    /// the shared progress reporter (so multiple extractors render tasks in the same widget) and
-    /// the batch's version-display width (so progress rows align across differing version lengths).
+    /// the shared progress reporter so multiple extractors render tasks in the same widget.
     /// </summary>
     public DotnetArchiveExtractor(
         DotnetInstallRequest request,
@@ -58,7 +56,7 @@ internal class DotnetArchiveExtractor : IInstallArtifact
         InstallBatchContext batchContext,
         IArtifactDownloader? archiveDownloader = null,
         string? cacheDirectory = null)
-        : this(request, resolvedVersion, releaseManifest, archiveDownloader, cacheDirectory, batchContext.VersionDisplayWidth)
+        : this(request, resolvedVersion, releaseManifest, archiveDownloader, cacheDirectory)
     {
         _progressReporter = batchContext.Reporter;
         _ownsProgressReporter = false;
@@ -69,12 +67,10 @@ internal class DotnetArchiveExtractor : IInstallArtifact
         ReleaseVersion resolvedVersion,
         ReleaseManifest releaseManifest,
         IArtifactDownloader? archiveDownloader,
-        string? cacheDirectory,
-        int versionDisplayWidth)
+        string? cacheDirectory)
     {
         _request = request;
         _resolvedVersion = resolvedVersion;
-        _versionDisplayWidth = versionDisplayWidth;
         var dotnetTarArchiveExtractor = new DotnetTarArchiveExtractor();
         TarArchiveExtractor = OperatingSystem.IsWindows()
             ? new WindowsNativeTarArchiveExtractor(dotnetTarArchiveExtractor)
@@ -103,7 +99,7 @@ internal class DotnetArchiveExtractor : IInstallArtifact
     /// </summary>
     private IProgressReporter ProgressReporter => _progressReporter ??= _progressTarget!.CreateProgressReporter();
 
-    private ExtractorProgressTracker ProgressTracker { get => field ??= new ExtractorProgressTracker(ProgressReporter, _request.Component, _resolvedVersion.ToString(), _versionDisplayWidth); }
+    private ExtractorProgressTracker ProgressTracker { get => field ??= new ExtractorProgressTracker(ProgressReporter, _request.Component, _resolvedVersion.ToString()); }
 
     public void Prepare()
     {
@@ -253,7 +249,6 @@ internal class DotnetArchiveExtractor : IInstallArtifact
         try
         {
             WrapWithCustomExtractionExceptions(Strings.ArchiveExtractPermissionDenied, Strings.ArchiveExtractFailed, () => ExtractArchiveDirectlyToTarget(archivePath, targetPath, installTask));
-            installTask.Value = installTask.MaxValue;
         }
         catch (DotnetInstallException)
         {
@@ -369,9 +364,11 @@ internal class DotnetArchiveExtractor : IInstallArtifact
     private static void ExtractZipArchive(string archivePath, string targetDir, IProgressTask? installTask, MuxerHandler? muxerHandler = null, Action<string>? onEntryExtracted = null, Func<string, bool>? shouldSkipEntry = null)
     {
         using var zip = ZipFile.OpenRead(archivePath);
-        IProgressTask? entryProgressTask = installTask?.RequiresKnownMaximum == true ? installTask : null;
-        entryProgressTask?.MaxValue = zip.Entries.Count > 0 ? zip.Entries.Count : 1;
+        IProgressTask? entryProgressTask = installTask?.WantsIntermediateProgress == true ? installTask : null;
+        double totalEntries = zip.Entries.Count > 0 ? zip.Entries.Count : 1;
+        entryProgressTask?.Report(0, totalEntries);
 
+        int completedEntries = 0;
         foreach (var entry in zip.Entries)
         {
             bool skip = shouldSkipEntry?.Invoke(entry.FullName) ?? false;
@@ -392,7 +389,8 @@ internal class DotnetArchiveExtractor : IInstallArtifact
             }
 
             onEntryExtracted?.Invoke(entry.FullName);
-            entryProgressTask?.Value += 1;
+            completedEntries++;
+            entryProgressTask?.Report(completedEntries);
         }
     }
 

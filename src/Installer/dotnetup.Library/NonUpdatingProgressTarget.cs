@@ -14,12 +14,11 @@ public class NonUpdatingProgressTarget(int progressStepPercent = 0) : AppendOnly
     protected override void WriteStarted(int taskId, string description) =>
         AnsiConsole.WriteLine(description + "...");
 
-    protected override void WriteStep(int taskId, string startDescription, string currentDescription, int percent)
-    {
-        string detail = currentDescription.StartsWith(startDescription, StringComparison.Ordinal) ? currentDescription[startDescription.Length..] : string.Empty;
-        AnsiConsole.WriteLine(FormattableString.Invariant($"{startDescription}: {percent}%{detail}"));
-    }
+    protected override void WriteStep(int taskId, string description, string? detail, int percent) =>
+        AnsiConsole.WriteLine(FormattableString.Invariant($"{description}: {percent}%{FormatDetail(detail)}"));
 
-    protected override void WriteFinished(int taskId, string description) =>
-        AnsiConsole.WriteLine(description);
+    protected override void WriteFinished(int taskId, string description, string? detail) =>
+        AnsiConsole.WriteLine(description + FormatDetail(detail));
+
+    private static string FormatDetail(string? detail) => string.IsNullOrEmpty(detail) ? string.Empty : $" {detail}";
 }

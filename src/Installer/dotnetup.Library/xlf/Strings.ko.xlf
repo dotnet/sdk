@@ -736,6 +736,11 @@ Or open a new terminal.</target>
         <target state="new">How to display progress: auto (bars on a terminal, lines when output is redirected), bars, lines, none, or json (JSON Lines events on stdout; other output goes to stderr).</target>
         <note>{Locked="auto"} {Locked="bars"} {Locked="lines"} {Locked="none"} {Locked="json"} {Locked="JSON Lines"} {Locked="stdout"} {Locked="stderr"}</note>
       </trans-unit>
+      <trans-unit id="ProgressOptionsConflict">
+        <source>Specify either --no-progress or --progress, not both.</source>
+        <target state="new">Specify either --no-progress or --progress, not both.</target>
+        <note>{Locked="--no-progress"} {Locked="--progress"}</note>
+      </trans-unit>
       <trans-unit id="RepositoryUsingLastKnownRequirement">
         <source>Warning: Using the last known SDK requirement from {0}.</source>
         <target state="new">Warning: Using the last known SDK requirement from {0}.</target>

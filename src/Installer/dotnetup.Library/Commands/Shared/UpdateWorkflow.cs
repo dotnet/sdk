@@ -28,10 +28,10 @@ internal class UpdateWorkflow
     /// <param name="manifestPath">Custom manifest path, or null for default.</param>
     /// <param name="installPath">Specific install path to update, or null for all roots.</param>
     /// <param name="componentFilter">Which component(s) to update. Null means update all.</param>
-    /// <param name="progress">How to display progress.</param>
+    /// <param name="progressTarget">The command-scoped progress target.</param>
     /// <param name="updateGlobalJson">Whether to update global.json files after updating global.json-sourced SDK specs.</param>
     /// <param name="verbosity">The verbosity level for diagnostic messages during installation.</param>
-    public void Execute(string? manifestPath, string? installPath, InstallComponent? componentFilter, ProgressMode progress, bool updateGlobalJson = false, Verbosity verbosity = Verbosity.Normal)
+    public void Execute(string? manifestPath, string? installPath, InstallComponent? componentFilter, IProgressTarget progressTarget, bool updateGlobalJson = false, Verbosity verbosity = Verbosity.Normal)
     {
         using var mutex = new ScopedMutex(Constants.MutexNames.ModifyInstallationStates);
 
@@ -54,7 +54,7 @@ internal class UpdateWorkflow
 
         foreach (var root in rootsList)
         {
-            UpdateRoot(root, manifestPath, componentFilter, progress, updateGlobalJson, verbosity, ref anyUpdated, ref firstFailure);
+            UpdateRoot(root, manifestPath, componentFilter, progressTarget, updateGlobalJson, verbosity, ref anyUpdated, ref firstFailure);
         }
 
         if (!anyUpdated && firstFailure is null)
@@ -77,7 +77,7 @@ internal class UpdateWorkflow
         DotnetRootEntry root,
         string? manifestPath,
         InstallComponent? componentFilter,
-        ProgressMode progress,
+        IProgressTarget progressTarget,
         bool updateGlobalJson,
         Verbosity verbosity,
         ref bool anyUpdated,
@@ -95,7 +95,7 @@ internal class UpdateWorkflow
 
             try
             {
-                bool updated = UpdateSpec(spec, root, installRoot, manifestPath, progress, updateGlobalJson, verbosity);
+                bool updated = UpdateSpec(spec, root, installRoot, manifestPath, progressTarget, updateGlobalJson, verbosity);
                 if (updated) { anyUpdated = true; rootUpdated = true; }
             }
             catch (DotnetInstallException ex)
@@ -152,7 +152,7 @@ internal class UpdateWorkflow
         DotnetRootEntry root,
         DotnetInstallRoot installRoot,
         string? manifestPath,
-        ProgressMode progress,
+        IProgressTarget progressTarget,
         bool updateGlobalJson,
         Verbosity verbosity)
     {
@@ -210,7 +210,7 @@ internal class UpdateWorkflow
             }
         }
 
-        bool updated = InstallVersion(channel, spec, installRoot, latestVersion, alreadyInstalled, progress, manifestPath, verbosity);
+        bool updated = InstallVersion(channel, spec, installRoot, latestVersion, alreadyInstalled, progressTarget, manifestPath, verbosity);
 
         // Update global.json if requested and this spec came from a global.json,
         // but only if the latest version is newer than what's already specified.
@@ -278,7 +278,7 @@ internal class UpdateWorkflow
         DotnetInstallRoot installRoot,
         ReleaseVersion latestVersion,
         bool alreadyInstalled,
-        ProgressMode progress,
+        IProgressTarget progressTarget,
         string? manifestPath,
         Verbosity verbosity)
     {
@@ -305,7 +305,7 @@ internal class UpdateWorkflow
             AnsiConsole.MarkupLine(DotnetupTheme.Warning(Microsoft.Dotnet.Installation.Strings.UnsignedBlobFeedWarning.EscapeMarkup()));
         }
 
-        InstallerOrchestratorSingleton.Instance.Install(resolvedRequest, progress);
+        InstallerOrchestratorSingleton.Instance.Install(resolvedRequest, progressTarget);
         AnsiConsole.MarkupLine(DotnetupTheme.Success($"Updated {displayName} {channel.Name} to {latestVersion}."));
         return true;
     }

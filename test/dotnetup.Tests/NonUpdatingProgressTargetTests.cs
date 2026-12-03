@@ -26,21 +26,19 @@ public class NonUpdatingProgressTargetTests
             string[] lines = CaptureLines(() =>
             {
                 using var reporter = new NonUpdatingProgressTarget().CreateProgressReporter();
-                var tracker = new ExtractorProgressTracker(reporter, InstallComponent.SDK, Version, versionDisplayWidth: Version.Length + 10);
+                var tracker = new ExtractorProgressTracker(reporter, InstallComponent.SDK, Version);
 
                 var (_, downloadTask) = tracker.BeginDownload();
                 tracker.CompleteDownload(downloadTask, archivePath);
 
                 var installTask = tracker.BeginExtraction();
-                installTask.Value = 50;
-                installTask.Value = 100;
                 tracker.CompleteExtraction(installTask);
             });
 
             string sdk = InstallComponent.SDK.GetDisplayName();
             lines.Should().Equal(
                 $"{ProgressFormatting.ActionDownloading} {sdk} {Version}...",
-                $"{ProgressFormatting.ActionDownloaded} {sdk} {Version} (1.0 MB / 1.0 MB)",
+                $"{ProgressFormatting.ActionDownloaded} {sdk} {Version} 1.0 MB / 1.0 MB",
                 $"{ProgressFormatting.ActionInstalling} {sdk} {Version}...",
                 $"{ProgressFormatting.ActionInstalled} {sdk} {Version}");
         }
@@ -59,7 +57,7 @@ public class NonUpdatingProgressTargetTests
             {
                 using var reporter = new NonUpdatingProgressTarget().CreateProgressReporter();
                 var task = reporter.AddTask("Downloading dotnetup", 100);
-                var progress = new DownloadProgressReporter(task, "Downloading dotnetup");
+                var progress = new DownloadProgressReporter(task);
                 progress.Report(new DownloadProgress(1024 * 1024, 1024 * 1024));
                 throw new InvalidOperationException("Hash mismatch.");
             };
@@ -76,9 +74,8 @@ public class NonUpdatingProgressTargetTests
         string[] lines = CaptureLines(() =>
         {
             using var reporter = new NonUpdatingProgressTarget().CreateProgressReporter();
-            var task = reporter.AddTask("Installing  .NET SDK", 100);
-            task.Value = 40;
-            task.Description = "Installed .NET SDK";
+            var task = reporter.AddTask("Installing .NET SDK", 100);
+            task.Report(40);
         });
 
         lines.Should().Equal("Installing .NET SDK...");
@@ -90,36 +87,35 @@ public class NonUpdatingProgressTargetTests
         string[] lines = CaptureLines(() =>
         {
             using var reporter = ProgressTargets.Create(ProgressMode.Lines).CreateProgressReporter();
-            var task = reporter.AddTask("Downloading  .NET SDK  " + Version, 100);
-            task.RequiresKnownMaximum.Should().BeTrue();
-            var progress = new DownloadProgressReporter(task, "Downloading  .NET SDK  " + Version);
+            var task = reporter.AddTask("Downloading .NET SDK " + Version, 100);
+            task.WantsIntermediateProgress.Should().BeTrue();
+            var progress = new DownloadProgressReporter(task);
             long total = 4 * 1024 * 1024;
             foreach (long bytes in new long[] { 512 * 1024, 1024 * 1024, 1536 * 1024, 2 * 1024 * 1024, 3 * 1024 * 1024, total })
             {
                 progress.Report(new DownloadProgress(bytes, total));
             }
 
-            task.Description = $"Downloaded .NET SDK {Version} (4.0 MB / 4.0 MB)";
+            task.Complete($"Downloaded .NET SDK {Version}", "4.0 MB / 4.0 MB");
         });
 
         lines.Should().Equal(
             $"Downloading .NET SDK {Version}...",
-            $"Downloading .NET SDK {Version}: 25% (1.0 MB / 4.0 MB)",
-            $"Downloading .NET SDK {Version}: 50% (2.0 MB / 4.0 MB)",
-            $"Downloading .NET SDK {Version}: 75% (3.0 MB / 4.0 MB)",
-            $"Downloaded .NET SDK {Version} (4.0 MB / 4.0 MB)");
+            $"Downloading .NET SDK {Version}: 25% 1.0 MB / 4.0 MB",
+            $"Downloading .NET SDK {Version}: 50% 2.0 MB / 4.0 MB",
+            $"Downloading .NET SDK {Version}: 75% 3.0 MB / 4.0 MB",
+            $"Downloaded .NET SDK {Version} 4.0 MB / 4.0 MB");
     }
 
     [TestMethod]
-    public void NoneMode_DoesNotRequestKnownMaximum()
+    public void NoneMode_DoesNotRequestIntermediateProgress()
     {
         using var reporter = ProgressTargets.Create(ProgressMode.None).CreateProgressReporter();
-        CaptureLines(() => reporter.AddTask("Installing .NET SDK", 100).RequiresKnownMaximum.Should().BeFalse());
+        CaptureLines(() => reporter.AddTask("Installing .NET SDK", 100).WantsIntermediateProgress.Should().BeFalse());
     }
 
     [TestMethod]
     [DataRow("sdk install 10.0 --no-progress", ProgressMode.None)]
-    [DataRow("sdk install 10.0 --no-progress --progress bars", ProgressMode.None)]
     [DataRow("sdk install 10.0 --no-progress false --progress lines", ProgressMode.Lines)]
     [DataRow("sdk install 10.0 --progress bars", ProgressMode.Bars)]
     [DataRow("sdk install 10.0 --progress lines", ProgressMode.Lines)]

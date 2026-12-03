@@ -1,6 +1,8 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using Microsoft.Dotnet.Installation;
+
 namespace Microsoft.DotNet.Tools.Bootstrapper;
 
 /// <summary>How install and download progress is displayed.</summary>
@@ -34,7 +36,14 @@ internal static class ProgressTargets
     {
         ProgressMode.None => new NullProgressTarget(),
         ProgressMode.Lines => new NonUpdatingProgressTarget(LinesProgressStepPercent),
-        ProgressMode.Json => new JsonProgressTarget(JsonProgressOutput.Events, JsonProgressOutput.TaskIds),
-        _ => new SpectreProgressTarget(),
+        ProgressMode.Bars => new SpectreProgressTarget(),
+        ProgressMode.Json => throw new InvalidOperationException("JSON progress requires a command-scoped output."),
+        _ => throw new ArgumentOutOfRangeException(nameof(mode), mode, "Progress mode must be resolved before creating a target."),
+    };
+
+    public static IProgressTarget Create(ProgressMode mode, JsonProgressOutput jsonOutput) => mode switch
+    {
+        ProgressMode.Json => new JsonProgressTarget(jsonOutput.Events, jsonOutput.TaskIds),
+        _ => Create(mode),
     };
 }

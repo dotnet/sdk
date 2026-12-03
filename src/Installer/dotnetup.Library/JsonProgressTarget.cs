@@ -21,11 +21,11 @@ public sealed class JsonProgressTarget(TextWriter output, ProgressTaskIds? taskI
     protected override void WriteStarted(int taskId, string description) =>
         WriteEvent("started", taskId, description, percent: null);
 
-    protected override void WriteStep(int taskId, string startDescription, string currentDescription, int percent) =>
-        WriteEvent("progress", taskId, currentDescription, percent);
+    protected override void WriteStep(int taskId, string description, string? detail, int percent) =>
+        WriteEvent("progress", taskId, FormatDescription(description, detail), percent);
 
-    protected override void WriteFinished(int taskId, string description) =>
-        WriteEvent("finished", taskId, description, percent: null);
+    protected override void WriteFinished(int taskId, string description, string? detail) =>
+        WriteEvent("finished", taskId, FormatDescription(description, detail), percent: null);
 
     private void WriteEvent(string eventName, int taskId, string description, int? percent)
     {
@@ -51,49 +51,83 @@ public sealed class JsonProgressTarget(TextWriter output, ProgressTaskIds? taskI
             output.Flush();
         }
     }
+
+    private static string FormatDescription(string description, string? detail) =>
+        string.IsNullOrEmpty(detail) ? description : $"{description} {detail}";
 }
 
 /// <summary>
 /// Reserves stdout for <see cref="JsonProgressTarget"/> events while a command runs with
 /// <c>--progress json</c>, moving all human-readable output to stderr.
+/// The console redirection is process-wide, so scopes are only supported serially.
 /// </summary>
-internal static class JsonProgressOutput
+internal sealed class JsonProgressOutput : IDisposable
 {
-    private static Scope? s_scope;
+    private static bool s_activeScope;
+    private readonly TextWriter _stdout;
+    private readonly IAnsiConsole _previousConsole;
+    private readonly int _previousWidth;
+    private bool _disposed;
 
-    /// <summary>The writer for JSON progress events: the original stdout inside <see cref="Begin"/>, otherwise stdout.</summary>
-    public static TextWriter Events => s_scope?.Events ?? Console.Out;
-
-    /// <summary>Task IDs shared by every JSON progress target inside <see cref="Begin"/>, so IDs are unique per command.</summary>
-    public static ProgressTaskIds TaskIds => s_scope?.TaskIds ?? new ProgressTaskIds();
-
-    public static IDisposable Begin()
+    private JsonProgressOutput()
     {
-        TextWriter stdout = Console.Out;
-        IAnsiConsole previousConsole = AnsiConsole.Console;
-
-        s_scope = new Scope(stdout, previousConsole);
-        Console.SetOut(Console.Error);
-        AnsiConsole.Console = AnsiConsole.Create(new AnsiConsoleSettings { Out = new AnsiConsoleOutput(Console.Error) });
-        if (Console.IsErrorRedirected)
+        if (s_activeScope)
         {
-            AnsiConsole.Profile.Width = int.MaxValue;
+            throw new InvalidOperationException("A JSON progress output scope is already active.");
         }
 
-        return s_scope;
+        s_activeScope = true;
+        _stdout = Console.Out;
+        _previousConsole = AnsiConsole.Console;
+        _previousWidth = _previousConsole.Profile.Width;
+        try
+        {
+            Console.SetOut(Console.Error);
+            AnsiConsole.Console = AnsiConsole.Create(new AnsiConsoleSettings { Out = new AnsiConsoleOutput(Console.Error) });
+            if (Console.IsErrorRedirected)
+            {
+                AnsiConsole.Profile.Width = int.MaxValue;
+            }
+        }
+        catch
+        {
+            try
+            {
+                Console.SetOut(_stdout);
+                AnsiConsole.Console = _previousConsole;
+                _previousConsole.Profile.Width = _previousWidth;
+            }
+            finally
+            {
+                s_activeScope = false;
+            }
+
+            throw;
+        }
     }
 
-    private sealed class Scope(TextWriter stdout, IAnsiConsole previousConsole) : IDisposable
+    public TextWriter Events => _stdout;
+    public ProgressTaskIds TaskIds { get; } = new();
+
+    public static JsonProgressOutput Begin() => new();
+
+    public void Dispose()
     {
-        public TextWriter Events => stdout;
-
-        public ProgressTaskIds TaskIds { get; } = new();
-
-        public void Dispose()
+        if (_disposed)
         {
-            Console.SetOut(stdout);
-            AnsiConsole.Console = previousConsole;
-            s_scope = null;
+            return;
+        }
+
+        try
+        {
+            Console.SetOut(_stdout);
+            AnsiConsole.Console = _previousConsole;
+            AnsiConsole.Profile.Width = _previousWidth;
+        }
+        finally
+        {
+            _disposed = true;
+            s_activeScope = false;
         }
     }
 }

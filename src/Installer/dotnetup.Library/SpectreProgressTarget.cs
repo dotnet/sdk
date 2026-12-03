@@ -1,6 +1,7 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using Microsoft.Dotnet.Installation;
 using Spectre.Console;
 
 namespace Microsoft.DotNet.Tools.Bootstrapper;
@@ -13,7 +14,9 @@ public class SpectreProgressTarget : IProgressTarget
     {
         private readonly TaskCompletionSource _overallTask = new();
         private readonly ProgressContext _progressContext;
-        private readonly List<ShimmerProgressTask> _tasks = [];
+        private readonly List<SpectreProgressTaskAdapter> _tasks = [];
+        private readonly List<ShimmerProgressTask> _shimmerTasks = [];
+        private readonly object _lock = new();
 
         public Reporter()
         {
@@ -29,47 +32,115 @@ public class SpectreProgressTarget : IProgressTarget
                     FinishedStyle = successAltStyle,
                     RemainingStyle = new Style(Color.Grey),
                 },
-                new PercentageColumn
-                {
-                    CompletedStyle = successAltStyle,
-                });
+                new PercentageColumn { CompletedStyle = successAltStyle });
 
-            var progressTask = progress.StartAsync(async ctx =>
+            _ = progress.StartAsync(async ctx =>
             {
                 tcs.SetResult(ctx);
                 await _overallTask.Task.ConfigureAwait(false);
             });
-
             _progressContext = tcs.Task.GetAwaiter().GetResult();
         }
 
         public IProgressTask AddTask(string description, double maxValue)
         {
-            var adapter = new SpectreProgressTaskAdapter(_progressContext.AddTask(description, maxValue: maxValue));
-            var task = new ShimmerProgressTask(adapter);
-            _tasks.Add(task);
-            return task;
+            var progressTask = _progressContext.AddTask(description, maxValue: maxValue);
+            var adapter = new SpectreProgressTaskAdapter(progressTask, this, description);
+            var shimmer = new ShimmerProgressTask(adapter, description);
+            lock (_lock)
+            {
+                _tasks.Add(adapter);
+                _shimmerTasks.Add(shimmer);
+                RenderDescriptions();
+            }
+            return shimmer;
         }
 
         public void Dispose()
         {
-            foreach (var task in _tasks)
+            foreach (var task in _shimmerTasks)
             {
-                task.StopShimmer();
+                task.Dispose();
             }
-
             _overallTask.TrySetResult();
         }
-    }
 
-    /// <summary>
-    /// Adapter that makes <see cref="Spectre.Console.ProgressTask"/> usable as a plain
-    /// <see cref="IProgressTask"/> backing store for <see cref="ShimmerProgressTask"/>.
-    /// </summary>
-    private sealed class SpectreProgressTaskAdapter(Spectre.Console.ProgressTask task) : IProgressTask
-    {
-        public string Description { get => task.Description; set => task.Description = value; }
-        public double Value { get => task.Value; set => task.Value = value; }
-        public double MaxValue { get => task.MaxValue; set => task.MaxValue = value; }
+        private void UpdateTask(SpectreProgressTaskAdapter task, string? displayDescription = null, string? detail = null, bool isMarkup = false)
+        {
+            lock (_lock)
+            {
+                task.SetPresentation(displayDescription, detail, isMarkup);
+                RenderDescriptions();
+            }
+        }
+
+        private void RenderDescriptions()
+        {
+            int width = _tasks.Max(task => task.Description.Length);
+            foreach (var task in _tasks)
+            {
+                task.Render(width);
+            }
+        }
+
+        private sealed class SpectreProgressTaskAdapter(
+            Spectre.Console.ProgressTask task,
+            Reporter reporter,
+            string description) : IProgressTask, IProgressTaskDisplay
+        {
+            private string? _displayDescription;
+            private string? _detail;
+            private bool _isMarkup;
+
+            public string Description { get; private set; } = description;
+            public bool WantsIntermediateProgress => true;
+
+            public void Report(double value, double? maxValue = null, string? detail = null)
+            {
+                if (maxValue is double maximum)
+                {
+                    task.MaxValue = maximum;
+                }
+                task.Value = value;
+                reporter.UpdateTask(this, detail: detail);
+            }
+
+            public void Complete(string description, string? detail = null)
+            {
+                task.Value = task.MaxValue;
+                Description = description;
+                reporter.UpdateTask(this, detail: detail);
+            }
+
+            public void SetDisplayDescription(string? description, string? detail, bool isMarkup) =>
+                reporter.UpdateTask(this, description, detail, isMarkup);
+
+            public void SetPresentation(string? displayDescription, string? detail, bool isMarkup)
+            {
+                if (displayDescription is not null)
+                {
+                    _displayDescription = displayDescription;
+                    _isMarkup = isMarkup;
+                }
+                else
+                {
+                    _displayDescription = null;
+                }
+                _detail = detail;
+            }
+
+            public void Render(int width)
+            {
+                string label = _displayDescription ?? Description;
+                if (!_isMarkup)
+                {
+                    label = label.EscapeMarkup();
+                }
+                string padded = label + new string(' ', Math.Max(0, width - Description.Length));
+                task.Description = string.IsNullOrEmpty(_detail)
+                    ? padded
+                    : $"{padded} {_detail.EscapeMarkup()}";
+            }
+        }
     }
 }

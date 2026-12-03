@@ -253,7 +253,7 @@ public class WindowsBundleArtifactTests : IDisposable
     [TestMethod]
     public void Commit_CancelRequestedWhileInstallerRuns_ReportsInstallerResultAndFlagsBatch()
     {
-        var batchContext = new InstallBatchContext(_reporter, 8);
+        var batchContext = new InstallBatchContext(_reporter);
         var runner = new FakeRunner(exitCode: 0) { RequestCancellation = true };
         var artifact = CreateArtifact(StableChannel, runner: runner, batchContext: batchContext);
         artifact.Prepare();
@@ -267,7 +267,7 @@ public class WindowsBundleArtifactTests : IDisposable
     [TestMethod]
     public void Commit_CancelRequestedAndInstallerFails_ReportsInstallerFailure()
     {
-        var batchContext = new InstallBatchContext(_reporter, 8);
+        var batchContext = new InstallBatchContext(_reporter);
         var artifact = CreateArtifact(StableChannel, runner: new FakeRunner(exitCode: 1603) { RequestCancellation = true }, batchContext: batchContext);
         artifact.Prepare();
 
@@ -280,7 +280,7 @@ public class WindowsBundleArtifactTests : IDisposable
     [TestMethod]
     public void ConsumePreparedInstalls_CancelRequestedDuringFirstInstaller_SkipsRemainingInstallers()
     {
-        var batchContext = new InstallBatchContext(_reporter, 8);
+        var batchContext = new InstallBatchContext(_reporter);
         var firstRunner = new FakeRunner(exitCode: 0) { RequestCancellation = true };
         var secondRunner = new FakeRunner(exitCode: 0);
         var first = Prepare(CreateArtifact(StableChannel, runner: firstRunner, batchContext: batchContext), StableChannel);
@@ -523,7 +523,7 @@ public class WindowsBundleArtifactTests : IDisposable
         var artifact = new WindowsBundleArtifact(
             CreateRequest(channel),
             new ReleaseVersion("10.0.100"),
-            batchContext ?? new InstallBatchContext(_reporter, 8),
+            batchContext ?? new InstallBatchContext(_reporter),
             downloader ?? CreateDownloader(),
             verifier ?? FakeVerifier.Trusted,
             runner ?? new FakeRunner(exitCode: 0),

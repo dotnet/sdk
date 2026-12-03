@@ -16,13 +16,13 @@ internal sealed class DotnetTarArchiveExtractor : ITarArchiveExtractor
         // the optional counting pass and the extraction pass.
         using var archiveStream = new FileStream(context.ArchivePath, FileMode.Open, FileAccess.Read, FileShare.Read);
 
-        IProgressTask? entryProgressTask = context.ProgressTask?.RequiresKnownMaximum == true
+        IProgressTask? entryProgressTask = context.ProgressTask?.WantsIntermediateProgress == true
             ? context.ProgressTask
             : null;
         if (entryProgressTask is not null)
         {
             long totalEntries = CountEntries(archiveStream, isGzip);
-            entryProgressTask.MaxValue = totalEntries > 0 ? totalEntries : 1;
+            entryProgressTask.Report(0, totalEntries > 0 ? totalEntries : 1);
         }
 
         archiveStream.Seek(0, SeekOrigin.Begin);
@@ -63,6 +63,7 @@ internal sealed class DotnetTarArchiveExtractor : ITarArchiveExtractor
         // A hardlink target can appear later in the archive, so create hardlinks only after
         // all regular files have been extracted.
         var deferredHardLinks = new List<(string DestinationPath, string TargetPath)>();
+        long completedEntries = 0;
         while (tarReader.GetNextEntry() is { } entry)
         {
             bool skip = context.ShouldSkipEntry?.Invoke(entry.Name) ?? false;
@@ -72,7 +73,8 @@ internal sealed class DotnetTarArchiveExtractor : ITarArchiveExtractor
             }
 
             context.OnEntryExtracted?.Invoke(entry.Name);
-            entryProgressTask?.Value += 1;
+            completedEntries++;
+            entryProgressTask?.Report(completedEntries);
         }
 
         CreateDeferredHardLinks(deferredHardLinks);

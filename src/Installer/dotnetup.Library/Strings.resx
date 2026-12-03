@@ -850,6 +850,10 @@ Or open a new terminal.</value>
     <value>How to display progress: auto (bars on a terminal, lines when output is redirected), bars, lines, none, or json (JSON Lines events on stdout; other output goes to stderr).</value>
     <comment>{Locked="auto"} {Locked="bars"} {Locked="lines"} {Locked="none"} {Locked="json"} {Locked="JSON Lines"} {Locked="stdout"} {Locked="stderr"}</comment>
   </data>
+  <data name="ProgressOptionsConflict" xml:space="preserve">
+    <value>Specify either --no-progress or --progress, not both.</value>
+    <comment>{Locked="--no-progress"} {Locked="--progress"}</comment>
+  </data>
   <data name="InstallingComponentsTo" xml:space="preserve">
     <value>Installing {0} to {1}...</value>
     <comment>{0} is a comma-separated list of components and versions; {1} is the install path.</comment>

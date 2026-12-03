@@ -54,7 +54,7 @@ internal sealed class WindowsBundleArtifact : IInstallArtifact
         _processRunner = processRunner ?? new BundleProcessRunner();
         _notices = notices ?? Console.Error;
         _batchContext = batchContext;
-        _progress = new ExtractorProgressTracker(batchContext.Reporter, request.Component, version.ToString(), batchContext.VersionDisplayWidth);
+        _progress = new ExtractorProgressTracker(batchContext.Reporter, request.Component, version.ToString());
 
         ScratchDirectory = Directory.CreateTempSubdirectory().FullName;
         _downloader = downloader ?? new DotnetDownloader(releaseManifest ?? ReleaseManifest.Default, policy: policy);
@@ -109,7 +109,6 @@ internal sealed class WindowsBundleArtifact : IInstallArtifact
         EnsureMicrosoftAuthenticodeSignature(download);
         HandleExitCode(RunInstaller(download.Path, InstallArguments));
 
-        installTask.Value = installTask.MaxValue;
         _progress.CompleteExtraction(installTask);
     }
 

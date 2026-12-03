@@ -11,7 +11,6 @@ internal class SdkUpdateCommand(ParseResult result, bool updateAllOverride = fal
 {
     private readonly bool _updateAll = updateAllOverride || result.GetValue(SdkUpdateCommandParser.UpdateAllOption);
     private readonly bool _updateGlobalJson = result.GetValue(SdkUpdateCommandParser.UpdateGlobalJsonOption);
-    private readonly ProgressMode _progress = CommonOptions.ResolveProgressMode(result);
     private readonly Verbosity _verbosity = result.GetValue(CommonOptions.VerbosityOption);
     private readonly string? _manifestPath = result.GetValue(CommonOptions.ManifestPathOption);
     private readonly string? _installPath = result.GetValue(CommonOptions.InstallPathOption);
@@ -25,7 +24,7 @@ internal class SdkUpdateCommand(ParseResult result, bool updateAllOverride = fal
             _manifestPath,
             _installPath,
             _updateAll ? null : InstallComponent.SDK,
-            _progress,
+            ProgressTarget,
             _updateGlobalJson,
             _verbosity);
     }

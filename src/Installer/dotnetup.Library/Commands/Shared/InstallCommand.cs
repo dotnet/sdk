@@ -23,6 +23,7 @@ internal abstract class InstallCommand : CommandBase
     public string? ManifestPath { get; }
     public bool Interactive { get; }
     public ProgressMode Progress { get; }
+    internal IProgressTarget CommandProgressTarget => ProgressTarget;
     public Verbosity Verbosity { get; }
     public bool RequireMuxerUpdate { get; }
     public bool Untracked { get; }

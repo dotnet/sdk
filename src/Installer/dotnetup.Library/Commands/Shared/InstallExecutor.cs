@@ -21,10 +21,12 @@ internal class InstallExecutor
     /// </summary>
     /// <param name="requests">The resolved install requests to execute.</param>
     /// <param name="progress">How to display progress.</param>
+    /// <param name="progressTarget">The command-scoped progress target.</param>
     /// <returns>The batch result containing successes and failures.</returns>
     public static InstallBatchResult ExecuteInstalls(
         List<ResolvedInstallRequest> requests,
-        ProgressMode progress)
+        ProgressMode progress,
+        IProgressTarget progressTarget)
     {
         if (requests.Count == 0)
         {
@@ -34,7 +36,7 @@ internal class InstallExecutor
         DotnetInstallRoot installRoot = requests[0].Request.InstallRoot;
         bool summaryOnly = progress == ProgressMode.None;
 
-        InstallSummaryDisplay.DisplayInstallingLine(requests, installRoot.Path, plain: summaryOnly);
+        InstallSummaryDisplay.DisplayInstallingLine(requests, installRoot.Path);
 
         if (requests.Any(r => UnsignedSourcePolicy.MayDownloadUnsigned(r.Request)))
         {
@@ -43,7 +45,6 @@ internal class InstallExecutor
 
         InstallBatchResult batchResult;
         {
-            IProgressTarget progressTarget = ProgressTargets.Create(progress);
             using var sharedReporter = new LazyProgressReporter(progressTarget);
             batchResult = InstallerOrchestratorSingleton.Instance.InstallMany(requests, sharedReporter);
         }
@@ -69,9 +70,10 @@ internal class InstallExecutor
     public static void ExecuteInstallsAndThrowOnFailure(
         List<ResolvedInstallRequest> requests,
         ProgressMode progress,
+        IProgressTarget progressTarget,
         InstallCommand command)
     {
-        var batchResult = ExecuteInstalls(requests, progress);
+        var batchResult = ExecuteInstalls(requests, progress, progressTarget);
         command.CompletedInstalls.AddRange(batchResult.Successes);
 
         int newlyInstalled = batchResult.Successes.Count(r => !r.WasAlreadyInstalled);

@@ -25,7 +25,7 @@ public class JsonProgressTargetTests
             File.WriteAllBytes(archivePath, new byte[1024 * 1024]);
             using (var reporter = new JsonProgressTarget(output).CreateProgressReporter())
             {
-                var tracker = new ExtractorProgressTracker(reporter, InstallComponent.SDK, Version, versionDisplayWidth: Version.Length + 10);
+                var tracker = new ExtractorProgressTracker(reporter, InstallComponent.SDK, Version);
 
                 var (download, downloadTask) = tracker.BeginDownload();
                 download.Should().NotBeNull();
@@ -34,12 +34,11 @@ public class JsonProgressTargetTests
                 tracker.CompleteDownload(downloadTask, archivePath);
 
                 var installTask = tracker.BeginExtraction();
-                installTask.MaxValue = 4;
-                for (int i = 0; i < 4; i++)
+                installTask.Report(0, 4);
+                for (int i = 1; i <= 4; i++)
                 {
-                    installTask.Value += 1;
+                    installTask.Report(i);
                 }
-
                 tracker.CompleteExtraction(installTask);
             }
 
@@ -47,8 +46,8 @@ public class JsonProgressTargetTests
             string sdk = InstallComponent.SDK.GetDisplayName();
             events.Select(e => (e.Event, e.Task, e.Description, e.Percent)).Should().Equal(
                 ("started", 1, $"{ProgressFormatting.ActionDownloading} {sdk} {Version}", null),
-                ("progress", 1, $"{ProgressFormatting.ActionDownloading} {sdk} {Version} (0.5 MB / 1.0 MB)", 50),
-                ("finished", 1, $"{ProgressFormatting.ActionDownloaded} {sdk} {Version} (1.0 MB / 1.0 MB)", null),
+                ("progress", 1, $"{ProgressFormatting.ActionDownloading} {sdk} {Version} 0.5 MB / 1.0 MB", 50),
+                ("finished", 1, $"{ProgressFormatting.ActionDownloaded} {sdk} {Version} 1.0 MB / 1.0 MB", null),
                 ("started", 2, $"{ProgressFormatting.ActionInstalling} {sdk} {Version}", null),
                 ("progress", 2, $"{ProgressFormatting.ActionInstalling} {sdk} {Version}", 25),
                 ("progress", 2, $"{ProgressFormatting.ActionInstalling} {sdk} {Version}", 50),
@@ -70,7 +69,7 @@ public class JsonProgressTargetTests
         {
             using var reporter = new JsonProgressTarget(output).CreateProgressReporter();
             var task = reporter.AddTask("Downloading dotnetup", 100);
-            var progress = new DownloadProgressReporter(task, "Downloading dotnetup");
+            var progress = new DownloadProgressReporter(task);
             progress.Report(new DownloadProgress(512, 1024));
             progress.Report(new DownloadProgress(1024, 1024));
             throw new InvalidOperationException("Hash mismatch.");
@@ -81,22 +80,20 @@ public class JsonProgressTargetTests
     }
 
     [TestMethod]
-    public void TargetsCreatedWithinOneCommand_ShareTaskIds()
+    public void TargetsCreatedForOneCommand_ShareTaskIds()
     {
         TextWriter originalOut = Console.Out;
         using var stdout = new StringWriter();
         try
         {
             Console.SetOut(stdout);
-            using (JsonProgressOutput.Begin())
+            using var output = JsonProgressOutput.Begin();
+            IProgressTarget target = ProgressTargets.Create(ProgressMode.Json, output);
+            for (int spec = 0; spec < 2; spec++)
             {
-                // Update installs each spec with its own target and reporter.
-                for (int spec = 0; spec < 2; spec++)
-                {
-                    using var reporter = ProgressTargets.Create(ProgressMode.Json).CreateProgressReporter();
-                    reporter.AddTask("Downloading .NET SDK", 100);
-                    reporter.AddTask("Installing .NET SDK", 100);
-                }
+                using var reporter = target.CreateProgressReporter();
+                reporter.AddTask("Downloading .NET SDK", 100);
+                reporter.AddTask("Installing .NET SDK", 100);
             }
         }
         finally
@@ -109,15 +106,20 @@ public class JsonProgressTargetTests
 
     [TestMethod]
     [DataRow("sdk install 10.0 --progress json", ProgressMode.Json)]
-    [DataRow("sdk install 10.0 --progress json --no-progress", ProgressMode.None)]
+    [DataRow("sdk install 10.0 --no-progress", ProgressMode.None)]
     [DataRow("self update --progress json", ProgressMode.Json)]
-    public void ResolveProgressMode_SelectsJsonOnlyWhenRequested(string commandLine, ProgressMode expected)
+    public void ResolveProgressMode_SelectsExpectedMode(string commandLine, ProgressMode expected)
     {
         var result = Parser.Parse(commandLine.Split(' '));
-
         result.Errors.Should().BeEmpty();
         CommonOptions.ResolveProgressMode(result).Should().Be(expected);
     }
+
+    [TestMethod]
+    [DataRow("sdk install 10.0 --progress json --no-progress")]
+    [DataRow("sdk install 10.0 --no-progress --progress lines")]
+    public void ProgressOptions_RejectConflictingExplicitValues(string commandLine) =>
+        Parser.Parse(commandLine.Split(' ')).Errors.Should().ContainSingle();
 
     [TestMethod]
     public void JsonProgressOutput_ReservesStdoutForEventsAndRestoresConsoles()
@@ -132,11 +134,11 @@ public class JsonProgressTargetTests
             Console.SetOut(stdout);
             Console.SetError(stderr);
 
-            using (JsonProgressOutput.Begin())
+            using (var jsonOutput = JsonProgressOutput.Begin())
             {
                 AnsiConsole.WriteLine("styled message");
                 Console.WriteLine("plain message");
-                JsonProgressOutput.Events.WriteLine("{}");
+                jsonOutput.Events.WriteLine("{}");
             }
 
             Console.WriteLine("after scope");
@@ -150,6 +152,26 @@ public class JsonProgressTargetTests
             Console.SetError(originalError);
             AnsiConsole.Console = originalConsole;
         }
+    }
+
+    [TestMethod]
+    public void JsonProgressOutput_RejectsNestedScope()
+    {
+        using var output = JsonProgressOutput.Begin();
+        FluentActions.Invoking(JsonProgressOutput.Begin).Should().Throw<InvalidOperationException>()
+            .WithMessage("*already active*");
+    }
+
+    [TestMethod]
+    public void ProgressTargetFactory_RejectsUnresolvedModes()
+    {
+        FluentActions.Invoking(() => ProgressTargets.Create(ProgressMode.Auto)).Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [TestMethod]
+    public void ProgressTargetFactory_MapsBarsModeToSpectre()
+    {
+        ProgressTargets.Create(ProgressMode.Bars).Should().BeOfType<SpectreProgressTarget>();
     }
 
     private static List<ProgressEvent> ReadEvents(StringWriter output) =>

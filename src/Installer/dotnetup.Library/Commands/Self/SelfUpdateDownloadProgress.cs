@@ -9,14 +9,12 @@ namespace Microsoft.DotNet.Tools.Bootstrapper.Commands.Self;
 /// <summary>Reports a self-update download using the shared installation progress targets.</summary>
 internal static class SelfUpdateDownloadProgress
 {
-    public static void Run(ProgressMode progress, Action<IProgress<DownloadProgress>> download)
+    public static void Run(IProgressTarget target, Action<IProgress<DownloadProgress>> download)
     {
-        IProgressTarget target = ProgressTargets.Create(progress);
         using var reporter = new LazyProgressReporter(target);
-        var description = Strings.SelfUpdateDownloading.EscapeMarkup();
+        var description = Strings.SelfUpdateDownloading;
         var task = reporter.AddTask(description, 100);
-        download(new DownloadProgressReporter(task, description));
-        task.Value = task.MaxValue;
-        task.Description = Strings.SelfUpdateDownloaded.EscapeMarkup();
+        download(new DownloadProgressReporter(task));
+        task.Complete(Strings.SelfUpdateDownloaded);
     }
 }

@@ -278,13 +278,6 @@ internal class InitWorkflows
         List<ResolvedInstallRequest> effectiveRequests = plan.InstallRequests;
         DotnetAccessMode accessMode = plan.AccessMode;
 
-        // Start the predownload now that the install requests are known, so the cache populates
-        // while the config is written. Lines and JSON progress skip it so they report the real transfer.
-        Task? predownloadTask = InstallRequestsOverride is null && effectiveRequests.Count > 0
-            && command.Progress is not (ProgressMode.Lines or ProgressMode.Json)
-            ? InstallerOrchestratorSingleton.PredownloadToCacheAsync(effectiveRequests[0])
-            : null;
-
         DotnetInstallRoot installRoot = GetInstallRootOrDefault(effectiveRequests, defaultInstallRoot);
         string? manifestPath = GetManifestPath(effectiveRequests);
 
@@ -298,7 +291,7 @@ internal class InitWorkflows
         try
         {
             effectiveRequests = RunPlannedInstalls(
-                command, effectiveRequests, plan.Migrations, installRoot, manifestPath, predownloadTask);
+                command, effectiveRequests, plan.Migrations, installRoot, manifestPath);
         }
         catch (DotnetInstallException ex)
         {
@@ -335,8 +328,7 @@ internal class InitWorkflows
         List<ResolvedInstallRequest> requests,
         List<MigrationWorkflow.MigrationSelection> migrations,
         DotnetInstallRoot installRoot,
-        string? manifestPath,
-        Task? predownloadTask)
+        string? manifestPath)
     {
         if (InstallRequestsOverride is { } runInstalls)
         {
@@ -346,10 +338,10 @@ internal class InitWorkflows
 
         if (migrations.Count > 0)
         {
-            return RunInstallsWithMigration(command, requests, migrations, installRoot, manifestPath, predownloadTask);
+            return RunInstallsWithMigration(command, requests, migrations, installRoot, manifestPath);
         }
 
-        RunInstallRequests(requests, predownloadTask, command.Progress, command);
+        RunInstallRequests(requests, command.Progress, command);
         return requests;
     }
 
@@ -377,8 +369,7 @@ internal class InitWorkflows
         List<ResolvedInstallRequest> effectiveRequests,
         List<MigrationWorkflow.MigrationSelection> toMigrate,
         DotnetInstallRoot installRoot,
-        string? manifestPath,
-        Task? predownloadTask)
+        string? manifestPath)
     {
         return MigrationWorkflow.ExecuteMigrationInPhases(
             effectiveRequests, toMigrate, command, installRoot, manifestPath,
@@ -388,17 +379,12 @@ internal class InitWorkflows
                 {
                     DisplayInstallLocation(requests[0]);
                 }
-                // Wait for the predownload to finish (if still running) before starting the real install,
-                // so the cache is populated and we avoid redundant downloads. Only meaningful for Phase 1.
-                predownloadTask?.GetAwaiter().GetResult();
-                predownloadTask = null;
-                InstallExecutor.ExecuteInstallsAndThrowOnFailure(requests, command.Progress, command);
+                InstallExecutor.ExecuteInstallsAndThrowOnFailure(requests, command.Progress, command.CommandProgressTarget, command);
             });
     }
 
     private static void RunInstallRequests(
         List<ResolvedInstallRequest> requests,
-        Task? predownloadTask,
         ProgressMode progress,
         InstallCommand command)
     {
@@ -407,11 +393,7 @@ internal class InitWorkflows
             DisplayInstallLocation(requests[0]);
         }
 
-        // Wait for the predownload to finish (if still running) before starting the real install,
-        // so the cache is populated and we avoid redundant downloads.
-        predownloadTask?.GetAwaiter().GetResult();
-
-        InstallExecutor.ExecuteInstallsAndThrowOnFailure(requests, progress, command);
+        InstallExecutor.ExecuteInstallsAndThrowOnFailure(requests, progress, command.CommandProgressTarget, command);
     }
 
     internal static void DisplayEnvironmentSetupProgress(IAnsiConsole console)

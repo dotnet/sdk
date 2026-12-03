@@ -11,19 +11,13 @@ namespace Microsoft.DotNet.Tools.Bootstrapper.Commands.Shared;
 
 /// <summary>
 /// Writes the lines that <see cref="InstallExecutor"/> prints before and after a batch install.
-/// <c>--no-progress</c> uses plain lines in request order; other progress modes use styled lines grouped by outcome.
+/// <c>--no-progress</c> uses plain result lines in request order; other progress modes use styled lines grouped by outcome.
 /// </summary>
 internal static class InstallSummaryDisplay
 {
     /// <summary>Writes "Installing X, Y, Z to &lt;path&gt;...".</summary>
-    internal static void DisplayInstallingLine(IReadOnlyList<ResolvedInstallRequest> requests, string installRootPath, bool plain)
+    internal static void DisplayInstallingLine(IReadOnlyList<ResolvedInstallRequest> requests, string installRootPath)
     {
-        if (plain)
-        {
-            SpectreAnsiConsole.WriteLine(string.Format(CultureInfo.CurrentCulture, Strings.InstallingComponentsTo, FormatGroupedRequests(requests), installRootPath));
-            return;
-        }
-
         var descriptions = requests.Select(r =>
             $"{r.Request.Component.GetDisplayName()} {DotnetupTheme.Accent($"{r.ResolvedVersion}")}");
         SpectreAnsiConsole.MarkupLine(string.Format(
@@ -32,12 +26,6 @@ internal static class InstallSummaryDisplay
             string.Join(", ", descriptions),
             DotnetupTheme.Accent(installRootPath.EscapeMarkup())));
     }
-
-    /// <summary>Formats requests as "dotnet (runtime) 8.0.27, 9.0.16, .NET SDK 10.0.100", grouping versions by component.</summary>
-    internal static string FormatGroupedRequests(IReadOnlyList<ResolvedInstallRequest> requests) =>
-        string.Join(", ", requests
-            .GroupBy(r => r.Request.Component)
-            .Select(group => $"{group.Key.GetDisplayName()} {string.Join(", ", group.Select(r => r.ResolvedVersion.ToString()))}"));
 
     /// <summary>
     /// Writes one plain, aligned line per request in request order, so concurrent downloads cannot change the

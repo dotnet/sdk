@@ -41,7 +41,7 @@ public class InstallerOrchestratorTests
         var validator = new MockInstallationValidator(validateResult: true);
 
         using var reporter = new LazyProgressReporter(new NullProgressTarget());
-        var batchContext = new InstallBatchContext(reporter, resolvedVersion.ToString().Length);
+        var batchContext = new InstallBatchContext(reporter);
 
         var prepared = InstallerOrchestratorSingleton.Instance.PrepareInstall(
             resolvedRequest,
@@ -246,7 +246,7 @@ public class InstallerOrchestratorTests
         using var artifact = InstallerOrchestratorSingleton.CreateInstallArtifact(
             MakeResolvedRequest(testEnv, InstallMechanism.Archive, untracked: false),
             new ReleaseManifest(),
-            new InstallBatchContext(reporter, 8));
+            new InstallBatchContext(reporter));
 
         artifact.Should().BeOfType<DotnetArchiveExtractor>();
     }
@@ -260,7 +260,7 @@ public class InstallerOrchestratorTests
         using var artifact = InstallerOrchestratorSingleton.CreateInstallArtifact(
             MakeResolvedRequest(testEnv, InstallMechanism.WindowsInstallerBundle, untracked: true),
             new ReleaseManifest(),
-            new InstallBatchContext(reporter, 8));
+            new InstallBatchContext(reporter));
 
         artifact.Should().BeOfType<WindowsBundleArtifact>();
     }
@@ -277,7 +277,7 @@ public class InstallerOrchestratorTests
         try
         {
             var request = MakeResolvedRequest(testEnv, mechanism, untracked: true);
-            var batch = new InstallBatchContext(reporter, 8);
+            var batch = new InstallBatchContext(reporter);
             using IInstallArtifact artifact = directBundle
                 ? new WindowsBundleArtifact(request.Request, request.ResolvedVersion, batch)
                 : InstallerOrchestratorSingleton.CreateInstallArtifact(request, new ReleaseManifest(), batch);
@@ -309,7 +309,7 @@ public class InstallerOrchestratorTests
 
         var prepared = InstallerOrchestratorSingleton.Instance.PrepareInstall(
             MakeResolvedRequest(testEnv, InstallMechanism.WindowsInstallerBundle, untracked: true),
-            new InstallBatchContext(reporter, 8),
+            new InstallBatchContext(reporter),
             out var alreadyInstalledResult,
             validator);
 
@@ -472,7 +472,7 @@ public class InstallerOrchestratorTests
     {
         using var testEnv = new TestEnvironment();
         using var reporter = new LazyProgressReporter(new NullProgressTarget());
-        var batchContext = new InstallBatchContext(reporter, 8);
+        var batchContext = new InstallBatchContext(reporter);
         var artifacts = new[] { new FakeArtifact(), new FakeArtifact() };
         var (results, failures) = ConsumePrepared(testEnv, batchContext, artifacts);
 
@@ -486,7 +486,7 @@ public class InstallerOrchestratorTests
     {
         using var testEnv = new TestEnvironment();
         using var reporter = new LazyProgressReporter(new NullProgressTarget());
-        var batchContext = new InstallBatchContext(reporter, 8);
+        var batchContext = new InstallBatchContext(reporter);
         var first = new FakeArtifact { OnCommit = batchContext.RequestCancellation };
         var second = new FakeArtifact();
         var (results, failures) = ConsumePrepared(testEnv, batchContext, first, second);
