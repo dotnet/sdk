@@ -111,21 +111,29 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.ParameterValidationAnalys
             analysisContext = analysisContext.WithTrackHazardousParameterUsages();
             var newOperationVisitor = new ParameterValidationDataFlowOperationVisitor(analysisContext);
 
-            foreach (var block in analysisContext.ControlFlowGraph.Blocks)
+            try
             {
-                var data = new ParameterValidationAnalysisData(dataFlowAnalysisResult[block].Data);
-                data = Flow(newOperationVisitor, block, data);
-
-                if (block.FallThroughSuccessor != null)
+                foreach (var block in analysisContext.ControlFlowGraph.Blocks)
                 {
-                    var fallThroughData = block.ConditionalSuccessor != null ? AnalysisDomain.Clone(data) : data;
-                    _ = FlowBranch(newOperationVisitor, block.FallThroughSuccessor, fallThroughData);
-                }
+                    var data = new ParameterValidationAnalysisData(dataFlowAnalysisResult[block].Data);
+                    data = Flow(newOperationVisitor, block, data);
 
-                if (block.ConditionalSuccessor != null)
-                {
-                    _ = FlowBranch(newOperationVisitor, block.ConditionalSuccessor, data);
+                    if (block.FallThroughSuccessor != null)
+                    {
+                        var fallThroughData = block.ConditionalSuccessor != null ? AnalysisDomain.Clone(data) : data;
+                        _ = FlowBranch(newOperationVisitor, block.FallThroughSuccessor, fallThroughData);
+                    }
+
+                    if (block.ConditionalSuccessor != null)
+                    {
+                        _ = FlowBranch(newOperationVisitor, block.ConditionalSuccessor, data);
+                    }
                 }
+            }
+            finally
+            {
+                // This visitor runs outside DataFlowAnalysis.Run, which disposes only the main visitor's cache.
+                newOperationVisitor.DisposeInterproceduralResultCache();
             }
 
             return new ParameterValidationAnalysisResult(dataFlowAnalysisResult, newOperationVisitor.HazardousParameterUsages);

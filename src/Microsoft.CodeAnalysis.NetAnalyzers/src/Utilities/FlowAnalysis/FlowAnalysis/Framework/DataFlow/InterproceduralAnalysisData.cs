@@ -37,8 +37,10 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             Func<IOperation, TAbstractAnalysisValue> getCachedAbstractValueFromCaller,
             Func<IMethodSymbol, ControlFlowGraph?> getInterproceduralControlFlowGraph,
             Func<IOperation, AnalysisEntity?> getAnalysisEntityForFlowCapture,
-            Func<ISymbol, ImmutableStack<IOperation>?> getInterproceduralCallStackForOwningSymbol)
+            Func<ISymbol, ImmutableStack<IOperation>?> getInterproceduralCallStackForOwningSymbol,
+            object? resultCache = null)
         {
+            ResultCache = resultCache;
             InitialAnalysisData = initialAnalysisData;
             InvocationInstance = invocationInstance;
             ThisOrMeInstanceForCaller = thisOrMeInstanceForCaller;
@@ -65,6 +67,12 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         public Func<IMethodSymbol, ControlFlowGraph?> GetInterproceduralControlFlowGraph { get; }
         public Func<IOperation, AnalysisEntity?> GetAnalysisEntityForFlowCapture { get; }
         public Func<ISymbol, ImmutableStack<IOperation>?> GetInterproceduralCallStackForOwningSymbol { get; }
+
+        /// <summary>
+        /// Interprocedural result cache shared by all interprocedural analyses of one root analysis.
+        /// Not part of equality.
+        /// </summary>
+        internal object? ResultCache { get; }
 
         protected override void ComputeHashCodeParts(ref RoslynHashCode hashCode)
         {
