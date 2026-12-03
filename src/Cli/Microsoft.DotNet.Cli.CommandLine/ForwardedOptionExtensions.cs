@@ -1,6 +1,7 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Collections.Concurrent;
 using System.CommandLine;
 using System.CommandLine.Parsing;
 
@@ -14,6 +15,7 @@ namespace Microsoft.DotNet.Cli.CommandLine;
 public static class ForwardedOptionExtensions
 {
     private static readonly Dictionary<Symbol, Func<ParseResult, IEnumerable<string>>> s_forwardingFunctions = [];
+    private static readonly ConcurrentDictionary<Option, byte> s_forwardDefaultsFirst = new();
     private static readonly Lock s_lock = new();
 
     extension(Option option)
@@ -140,6 +142,16 @@ public static class ForwardedOptionExtensions
         public Option<TValue> ForwardAsSingle(Func<TValue, string> format) => option.SetForwardingFunction(format);
 
         /// <summary>
+        /// Forwards this option's implicit value before other options, so explicit values can override the default.
+        /// Explicit values retain the existing option registration order.
+        /// </summary>
+        public Option<TValue> ForwardDefaultFirst()
+        {
+            s_forwardDefaultsFirst.TryAdd(option, 0);
+            return option;
+        }
+
+        /// <summary>
         /// Configures the Option to only forward if it has an explicitly provided value, and not to forward if the value is implicitly provided (either via a default value or via implicit value inference for zero-arity options). This is useful for options where you only want to forward if the user explicitly provided the option, and not forward if the option just happens to have a value.
         /// This is most commonly useful for boolean options with no default value factory, where S.CL will infer a value of 'true' if the option is present and 'false' if it is absent.
         /// </summary>
@@ -213,6 +225,7 @@ public static class ForwardedOptionExtensions
         /// <param name="command">If not provided, uses the <see cref="ParseResult.CommandResult" />'s <see cref="CommandResult.Command"/>.</param>
         public IEnumerable<string> OptionValuesToBeForwarded(IEnumerable<Option> options)
             => options
+                .OrderBy(o => s_forwardDefaultsFirst.ContainsKey(o) && parseResult.GetResult(o) is OptionResult { Implicit: true } ? 0 : 1)
                 .Select(o => o.ForwardingFunction)
                 .SelectMany(f => f is not null ? f(parseResult) : []);
 

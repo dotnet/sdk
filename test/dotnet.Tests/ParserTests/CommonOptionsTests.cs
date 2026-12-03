@@ -4,11 +4,18 @@
 using System.CommandLine;
 using Microsoft.DotNet.Cli;
 using Microsoft.DotNet.Cli.CommandLine;
+using Microsoft.DotNet.Cli.Commands.Restore;
+using Microsoft.DotNet.Cli.Commands.Run;
+using Microsoft.DotNet.Cli.Commands.Test;
+using Microsoft.DotNet.Cli.Utils;
+using BuildCommand = Microsoft.DotNet.Cli.Commands.Build.BuildCommand;
+using PackCommand = Microsoft.DotNet.Cli.Commands.Pack.PackCommand;
+using PublishCommand = Microsoft.DotNet.Cli.Commands.Publish.PublishCommand;
 
 namespace Microsoft.DotNet.Tests.ParserTests;
 
 [TestClass]
-public class CommonOptionsTests
+public class CommonOptionsTests : SdkTest
 {
     [TestMethod]
     public void ConfigurationDefaultsToEnvironmentVariable()
@@ -51,6 +58,183 @@ public class CommonOptionsTests
             result.GetValue(option).Should().Be("ExplicitConfiguration");
             result.OptionValuesToBeForwarded(command).Should().ContainSingle()
                 .Which.Should().Be("--property:Configuration=ExplicitConfiguration");
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("Configuration", originalConfiguration);
+        }
+    }
+
+    [TestMethod]
+    [DataRow("build")]
+    [DataRow("publish")]
+    public void ConfigurationPropertyOverridesEnvironmentVariable(string command)
+    {
+        string? originalConfiguration = Environment.GetEnvironmentVariable("Configuration");
+
+        try
+        {
+            Environment.SetEnvironmentVariable("Configuration", "EnvironmentConfiguration");
+
+            string[][] propertyArguments =
+            [
+                ["-p:Configuration=Debug"],
+                ["--property", "Configuration=Debug"],
+                ["-property:configuration=Debug"],
+                ["/property:CONFIGURATION=Debug"],
+                ["/p:Configuration=Debug"],
+                ["--p:Configuration=Debug"],
+                ["-p:Other=Value;configuration=Debug"],
+                ["-p:Configuration=Release", "-p:configuration=Debug"],
+                ["-p:Configuration=Debug", "-p:Other=Value"]
+            ];
+
+            foreach (var arguments in propertyArguments)
+            {
+                var result = Parser.Parse([command, .. arguments]);
+
+                result.Errors.Should().BeEmpty();
+                result.GetValue<string?>("--configuration").Should().Be("EnvironmentConfiguration");
+                var forwarded = result.OptionValuesToBeForwarded().ToArray();
+                forwarded.First().Should().Be("--property:Configuration=EnvironmentConfiguration");
+                MSBuildArgs.AnalyzeMSBuildArguments(forwarded, CommonOptions.CreatePropertyOption())
+                    .GlobalProperties!["Configuration"].Should().Be("Debug", string.Join(" ", arguments));
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("Configuration", originalConfiguration);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(true, true)]
+    public void ConfigurationForwardingPreservesExplicitOrderAndOnlyMovesItsDefault(bool configurationFirst, bool explicitConfiguration)
+    {
+        string? originalConfiguration = Environment.GetEnvironmentVariable("Configuration");
+        try
+        {
+            Environment.SetEnvironmentVariable("Configuration", "Release");
+            var command = new RootCommand();
+            var configuration = CommonOptions.CreateConfigurationOption("Configuration");
+            var property = CommonOptions.CreatePropertyOption();
+            var otherDefault = new Option<string>("--other") { DefaultValueFactory = _ => "Default" }
+                .ForwardAsSingle(value => $"other:{value}");
+            command.Options.Add(otherDefault);
+            command.Options.Add(configurationFirst ? configuration : property);
+            command.Options.Add(configurationFirst ? property : configuration);
+            string[] arguments = explicitConfiguration ? ["-p:Configuration=Debug", "-c", "Explicit"] : ["-p:Configuration=Debug"];
+            var result = command.Parse(arguments);
+            string[] expected = explicitConfiguration
+                ? configurationFirst
+                    ? ["other:Default", "--property:Configuration=Explicit", "--property:Configuration=Debug"]
+                    : ["other:Default", "--property:Configuration=Debug", "--property:Configuration=Explicit"]
+                : ["--property:Configuration=Release", "other:Default", "--property:Configuration=Debug"];
+
+            result.Errors.Should().BeEmpty();
+            result.OptionValuesToBeForwarded().Should().Equal(expected);
+            result.OptionValuesToBeForwarded(command.Options).Should().Equal(expected);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("Configuration", originalConfiguration);
+        }
+    }
+
+    [TestMethod]
+    [DataRow("build", false)]
+    [DataRow("publish", false)]
+    [DataRow("pack", false)]
+    [DataRow("build", true)]
+    [DataRow("publish", true)]
+    [DataRow("pack", true)]
+    public void FinalMSBuildArgumentsRespectConfigurationPrecedence(string command, bool explicitConfiguration)
+    {
+        string? originalConfiguration = Environment.GetEnvironmentVariable("Configuration");
+        try
+        {
+            Environment.SetEnvironmentVariable("Configuration", "Release");
+            var asset = TestAssetsManager.CopyTestAsset("HelloWorld", identifier: command + explicitConfiguration).WithSource();
+            string[] arguments = explicitConfiguration
+                ? [Path.Combine(asset.Path, "HelloWorld.csproj"), "--no-restore", "-p:Other=Value;configuration=Debug", "-c", "OptionConfiguration"]
+                : [Path.Combine(asset.Path, "HelloWorld.csproj"), "-p:Other=Value;configuration=Debug"];
+            var restoringCommand = (RestoringCommand)(command switch
+            {
+                "build" => BuildCommand.FromArgs(arguments),
+                "publish" => PublishCommand.FromArgs(arguments, CancellationToken.None),
+                _ => PackCommand.FromArgs(arguments, CancellationToken.None)
+            });
+            var finalArgs = MSBuildArgs.AnalyzeMSBuildArguments(restoringCommand.MSBuildArguments,
+                CommonOptions.CreatePropertyOption(), CommonOptions.CreateRestorePropertyOption());
+            var expected = explicitConfiguration && command != "pack" ? "OptionConfiguration" : "Debug";
+
+            finalArgs.GlobalProperties!["Configuration"].Should().Be(expected);
+            if (!explicitConfiguration)
+            {
+                finalArgs.RestoreGlobalProperties!["Configuration"].Should().Be(expected);
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("Configuration", originalConfiguration);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void RunAndMTPBuildOptionsRespectConfigurationPrecedence(bool explicitConfiguration)
+    {
+        string? originalConfiguration = Environment.GetEnvironmentVariable("Configuration");
+        try
+        {
+            Environment.SetEnvironmentVariable("Configuration", "Release");
+            var asset = TestAssetsManager.CopyTestAsset("HelloWorld", identifier: explicitConfiguration.ToString()).WithSource();
+            string[] arguments = explicitConfiguration
+                ? ["-p:configuration=Debug", "-c", "OptionConfiguration"]
+                : ["-p:configuration=Debug"];
+            var runCommand = RunCommand.FromArgs(["--project", Path.Combine(asset.Path, "HelloWorld.csproj"), .. arguments]);
+            var mtpDefinition = new TestCommandDefinition.MicrosoftTestingPlatform();
+            var mtpResult = mtpDefinition.Parse(arguments);
+            mtpResult.Errors.Should().BeEmpty();
+            var mtpOptions = MSBuildUtility.GetBuildOptions(mtpResult);
+            var mtpArgs = MSBuildArgs.AnalyzeMSBuildArguments(mtpOptions.MSBuildArgs, CommonOptions.CreatePropertyOption());
+            var expected = explicitConfiguration ? "OptionConfiguration" : "Debug";
+
+            runCommand.MSBuildArgs.GlobalProperties!["Configuration"].Should().Be("Debug");
+            mtpArgs.GlobalProperties!["Configuration"].Should().Be(expected);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("Configuration", originalConfiguration);
+        }
+    }
+
+    [TestMethod]
+    [DataRow("build", false)]
+    [DataRow("publish", false)]
+    [DataRow("build", true)]
+    [DataRow("publish", true)]
+    public void ConfigurationEnvironmentDefaultAndExplicitOptionArePreserved(string command, bool explicitConfiguration)
+    {
+        string? originalConfiguration = Environment.GetEnvironmentVariable("Configuration");
+
+        try
+        {
+            Environment.SetEnvironmentVariable("Configuration", "EnvironmentConfiguration");
+            string[] arguments = explicitConfiguration
+                ? ["-p:Configuration=PropertyConfiguration", "-c", "OptionConfiguration"]
+                : ["-p:Other=Value"];
+
+            var result = Parser.Parse([command, .. arguments]);
+            var expectedConfiguration = explicitConfiguration ? "OptionConfiguration" : "EnvironmentConfiguration";
+
+            result.Errors.Should().BeEmpty();
+            result.GetValue<string?>("--configuration").Should().Be(expectedConfiguration);
+            result.OptionValuesToBeForwarded().Should().Contain($"--property:Configuration={expectedConfiguration}");
         }
         finally
         {
