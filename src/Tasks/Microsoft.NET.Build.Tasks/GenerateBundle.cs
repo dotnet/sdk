@@ -77,8 +77,24 @@ namespace Microsoft.NET.Build.Tasks
 
         private async System.Threading.Tasks.Task ExecuteWithRetry()
         {
-            OSPlatform targetOS = GetTargetOS(RuntimeIdentifier);
-            Architecture targetArch = GetTargetArchitecture(RuntimeIdentifier);
+            OSPlatform targetOS = RuntimeIdentifier.StartsWith("win") ? OSPlatform.Windows :
+                                  RuntimeIdentifier.StartsWith("osx") ? OSPlatform.OSX :
+                                  RuntimeIdentifier.StartsWith("freebsd") ? OSPlatform.Create("FREEBSD") :
+                                  RuntimeIdentifier.StartsWith("openbsd") ? OSPlatform.Create("OPENBSD") :
+                                  RuntimeIdentifier.StartsWith("illumos") ? OSPlatform.Create("ILLUMOS") :
+                                  RuntimeIdentifier.StartsWith("solaris") ? OSPlatform.Create("SOLARIS") :
+                                  RuntimeIdentifier.StartsWith("haiku") ? OSPlatform.Create("HAIKU") :
+                                  OSPlatform.Linux;
+
+            Architecture targetArch = RuntimeIdentifier.EndsWith("-x64") || RuntimeIdentifier.Contains("-x64-") ? Architecture.X64 :
+                                      RuntimeIdentifier.EndsWith("-x86") || RuntimeIdentifier.Contains("-x86-") ? Architecture.X86 :
+                                      RuntimeIdentifier.EndsWith("-arm64") || RuntimeIdentifier.Contains("-arm64-") ? Architecture.Arm64 :
+                                      RuntimeIdentifier.EndsWith("-arm") || RuntimeIdentifier.Contains("-arm-") ? Architecture.Arm :
+#if !NETFRAMEWORK
+                                      RuntimeIdentifier.EndsWith("-riscv64") || RuntimeIdentifier.Contains("-riscv64-") ? Architecture.RiscV64 :
+                                      RuntimeIdentifier.EndsWith("-loongarch64") || RuntimeIdentifier.Contains("-loongarch64-") ? Architecture.LoongArch64 :
+#endif
+                                      throw new ArgumentException(nameof(RuntimeIdentifier));
 
             // Resolve OutputDir to an absolute path using TaskEnvironment so that relative
             // paths are interpreted against the project directory, not the process CWD.
@@ -88,44 +104,17 @@ namespace Microsoft.NET.Build.Tasks
             await RunBundler(resolvedOutputDir, targetOS, targetArch, version);
         }
 
-        internal static OSPlatform GetTargetOS(string runtimeIdentifier) =>
-            runtimeIdentifier.StartsWith("win") ? OSPlatform.Windows :
-            runtimeIdentifier.StartsWith("osx") ? OSPlatform.OSX :
-            runtimeIdentifier.StartsWith("freebsd") ? OSPlatform.Create("FREEBSD") :
-            runtimeIdentifier.StartsWith("openbsd") ? OSPlatform.Create("OPENBSD") :
-            runtimeIdentifier.StartsWith("illumos") ? OSPlatform.Create("ILLUMOS") :
-            runtimeIdentifier.StartsWith("solaris") ? OSPlatform.Create("SOLARIS") :
-            runtimeIdentifier.StartsWith("haiku") ? OSPlatform.Create("HAIKU") :
-            OSPlatform.Linux;
-
-        internal static Architecture GetTargetArchitecture(string runtimeIdentifier) =>
-            runtimeIdentifier.EndsWith("-x64") || runtimeIdentifier.Contains("-x64-") ? Architecture.X64 :
-            runtimeIdentifier.EndsWith("-x86") || runtimeIdentifier.Contains("-x86-") ? Architecture.X86 :
-            runtimeIdentifier.EndsWith("-arm64") || runtimeIdentifier.Contains("-arm64-") ? Architecture.Arm64 :
-            runtimeIdentifier.EndsWith("-arm") || runtimeIdentifier.Contains("-arm-") ? Architecture.Arm :
-#if !NETFRAMEWORK
-            runtimeIdentifier.EndsWith("-riscv64") || runtimeIdentifier.Contains("-riscv64-") ? Architecture.RiscV64 :
-            runtimeIdentifier.EndsWith("-loongarch64") || runtimeIdentifier.Contains("-loongarch64-") ? Architecture.LoongArch64 :
-#endif
-            throw new ArgumentException(nameof(RuntimeIdentifier));
-
-        internal static BundleOptions GetBundleOptions(bool includeNativeLibraries, bool includeAllContent, bool includeSymbols, bool enableCompression)
-        {
-            BundleOptions options = BundleOptions.None;
-            options |= includeNativeLibraries ? BundleOptions.BundleNativeBinaries : BundleOptions.None;
-            options |= includeAllContent ? BundleOptions.BundleAllContent : BundleOptions.None;
-            options |= includeSymbols ? BundleOptions.BundleSymbolFiles : BundleOptions.None;
-            options |= enableCompression ? BundleOptions.EnableCompression : BundleOptions.None;
-            return options;
-        }
-
         internal virtual async System.Threading.Tasks.Task RunBundler(
             string resolvedOutputDir,
             OSPlatform targetOS,
             Architecture targetArch,
             Version version)
         {
-            BundleOptions options = GetBundleOptions(IncludeNativeLibraries, IncludeAllContent, IncludeSymbols, EnableCompressionInSingleFile);
+            BundleOptions options = BundleOptions.None;
+            options |= IncludeNativeLibraries ? BundleOptions.BundleNativeBinaries : BundleOptions.None;
+            options |= IncludeAllContent ? BundleOptions.BundleAllContent : BundleOptions.None;
+            options |= IncludeSymbols ? BundleOptions.BundleSymbolFiles : BundleOptions.None;
+            options |= EnableCompressionInSingleFile ? BundleOptions.EnableCompression : BundleOptions.None;
 
             var bundler = new Bundler(
                 AppHostName,
