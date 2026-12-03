@@ -1292,6 +1292,49 @@ class C
         }
 
         [TestMethod]
+        public void Targets_before_PrepareForBundle_can_change_bundle_inputs()
+        {
+            var testProject = new TestProject()
+            {
+                Name = "SingleFileTest",
+                TargetFrameworks = ToolsetInfo.CurrentTargetFramework,
+                IsExe = true,
+            };
+            testProject.AdditionalProperties.Add("SelfContained", "true");
+
+            var testAsset = TestAssetsManager.CreateTestProject(testProject)
+                .WithProjectChanges(project =>
+                {
+                    var ns = project.Root.Name.Namespace;
+                    project.Root.Add(
+                        new XElement(ns + "Target",
+                            new XAttribute("Name", "ChangeBundleInputs"),
+                            new XAttribute("BeforeTargets", "PrepareForBundle"),
+                            new XElement(ns + "Error",
+                                new XAttribute("Condition", "'@(ResolvedFileToPublish->AnyHaveMetadataValue('RelativePath', 'SingleFileTest.dll'))' != 'true'"),
+                                new XAttribute("Text", "SingleFileTest.dll is not in ResolvedFileToPublish")),
+                            new XElement(ns + "ItemGroup",
+                                new XElement(ns + "ResolvedFileToPublish",
+                                    new XAttribute("Include", "$(MSBuildProjectDirectory)/native.dll"),
+                                    new XElement(ns + "RelativePath", "native.dll")))));
+                });
+
+            string projectDir = Path.Combine(testAsset.Path, testProject.Name);
+            File.Copy(SdkTestContext.Current.ToolsetUnderTest.DotNetHostPath, Path.Combine(projectDir, "native.dll"), overwrite: true);
+
+            var publishCommand = new PublishCommand(testAsset);
+            publishCommand
+                .Execute(PublishSingleFile, RuntimeIdentifier)
+                .Should()
+                .Pass()
+                .And
+                .NotHaveStdOutContaining("NETSDK1236");
+
+            var publishDir = GetPublishDirectory(publishCommand, ToolsetInfo.CurrentTargetFramework).FullName;
+            File.Exists(Path.Combine(publishDir, "native.dll")).Should().BeTrue();
+        }
+
+        [TestMethod]
         public void It_preserves_native_dependencies_on_subsequent_publish()
         {
             // This test validates the fix for https://github.com/dotnet/sdk/issues/52151
@@ -1350,6 +1393,117 @@ class C
 
             // And the native DLL should STILL be there
             File.Exists(nativeDllPath).Should().BeTrue($"Native DLL {nativeDll} should persist across multiple incremental publishes");
+        }
+
+        [TestMethod]
+        [DataRow(false, false)]
+        [DataRow(true, false)]
+        [DataRow(true, true)]
+        public void It_classifies_content_by_file_contents_for_single_file_publish(bool includeNative, bool includeAllContent)
+        {
+            var testProject = new TestProject()
+            {
+                Name = "SingleFileWithContent",
+                TargetFrameworks = ToolsetInfo.CurrentTargetFramework,
+                IsExe = true,
+            };
+            testProject.AdditionalProperties.Add("SelfContained", "true");
+            testProject.PackageReferences.Add(new TestPackageReference("Microsoft.Data.Sqlite", "9.0.8"));
+
+            var testAsset = TestAssetsManager.CreateTestProject(testProject, identifier: $"{includeNative}_{includeAllContent}");
+            var publishCommand = new PublishCommand(testAsset);
+            publishCommand.Execute(PublishSingleFile, RuntimeIdentifier).Should().Pass();
+
+            string publishDir = GetPublishDirectory(publishCommand).FullName;
+            string projectDir = Path.Combine(testAsset.Path, testProject.Name);
+            string contentDir = Path.Combine(projectDir, "Redist");
+            Directory.CreateDirectory(contentDir);
+            byte[] nativeContents = File.ReadAllBytes(Path.Combine(publishDir, GetNativeDll("e_sqlite3")));
+            File.WriteAllBytes(Path.Combine(contentDir, "native.dll"), nativeContents);
+            File.WriteAllBytes(Path.Combine(contentDir, "explicit.dll"), nativeContents);
+            const string textContent = "single-file content with a misleading extension";
+            File.WriteAllText(Path.Combine(contentDir, "content.dll"), textContent);
+            const string manifestContent = "native asset metadata on non-native content";
+            File.WriteAllText(Path.Combine(contentDir, "native-asset.manifest"), manifestContent);
+
+            testAsset.WithProjectChanges(project =>
+            {
+                var ns = project.Root.Name.Namespace;
+                project.Root.Add(
+                    new XElement(ns + "ItemGroup",
+                        new XElement(ns + "None",
+                            new XAttribute("Update", @"Redist\native.dll;Redist\content.dll;Redist\native-asset.manifest"),
+                            new XAttribute("Condition", "'$(IncludeTestContent)' != 'false'"),
+                            new XAttribute("CopyToPublishDirectory", "PreserveNewest")),
+                        new XElement(ns + "None",
+                            new XAttribute("Update", @"Redist\explicit.dll"),
+                            new XAttribute("CopyToPublishDirectory", "PreserveNewest"),
+                            new XAttribute("ExcludeFromSingleFile", "true"))),
+                    new XElement(ns + "Target",
+                        new XAttribute("Name", "MarkManifestAsNative"),
+                        new XAttribute("AfterTargets", "ComputeResolvedFilesToPublishList"),
+                        new XElement(ns + "ItemGroup",
+                            new XElement(ns + "ResolvedFileToPublish",
+                                new XAttribute("Update", "@(ResolvedFileToPublish)"),
+                                new XAttribute("Condition", "'%(ResolvedFileToPublish.Filename)%(ResolvedFileToPublish.Extension)' == 'native-asset.manifest'"),
+                                new XAttribute("AssetType", "native")))));
+            });
+
+            string[] args =
+            [
+                PublishSingleFile,
+                RuntimeIdentifier,
+                $"/p:IncludeNativeLibrariesForSelfExtract={includeNative}",
+                $"/p:IncludeAllContentForSelfExtract={includeAllContent}",
+                "/p:EnableCompressionInSingleFile=false"
+            ];
+            publishCommand.Execute(args).Should().Pass().And.NotHaveStdOutContaining("NETSDK1236");
+
+            string nativePath = Path.Combine(publishDir, "Redist", "native.dll");
+            string contentPath = Path.Combine(publishDir, "Redist", "content.dll");
+            string manifestPath = Path.Combine(publishDir, "Redist", "native-asset.manifest");
+            string explicitPath = Path.Combine(publishDir, "Redist", "explicit.dll");
+            string bundlePath = Path.Combine(publishDir, $"{testProject.Name}{Constants.ExeSuffix}");
+
+            File.Exists(nativePath).Should().Be(!includeNative);
+            File.Exists(contentPath).Should().Be(!includeAllContent);
+            File.Exists(manifestPath).Should().Be(!includeAllContent);
+            File.ReadAllBytes(explicitPath).Should().Equal(nativeContents);
+            if (!includeNative)
+            {
+                File.ReadAllBytes(nativePath).Should().Equal(nativeContents);
+            }
+            if (!includeAllContent)
+            {
+                File.ReadAllText(contentPath).Should().Be(textContent);
+                File.ReadAllText(manifestPath).Should().Be(manifestContent);
+            }
+
+            byte[] bundle = File.ReadAllBytes(bundlePath);
+            (bundle.AsSpan().IndexOf(nativeContents) >= 0).Should().Be(includeNative);
+            (bundle.AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes("Redist/native.dll")) >= 0).Should().Be(includeNative);
+            (bundle.AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes(textContent)) >= 0).Should().Be(includeAllContent);
+            (bundle.AsSpan().IndexOf(System.Text.Encoding.UTF8.GetBytes(manifestContent)) >= 0).Should().Be(includeAllContent);
+            new RunExeCommand(Log, bundlePath).Execute().Should().Pass().And.HaveStdOutContaining("Hello World");
+
+            DateTime bundleWriteTime = File.GetLastWriteTimeUtc(bundlePath);
+            WaitForUtcNowToAdvance();
+            publishCommand.Execute(args).Should().Pass().And.NotHaveStdOutContaining("NETSDK1236");
+            File.GetLastWriteTimeUtc(bundlePath).Should().Be(bundleWriteTime);
+            File.Exists(nativePath).Should().Be(!includeNative);
+            File.Exists(contentPath).Should().Be(!includeAllContent);
+            File.Exists(manifestPath).Should().Be(!includeAllContent);
+            File.ReadAllBytes(explicitPath).Should().Equal(nativeContents);
+
+            if (!includeNative)
+            {
+                publishCommand.Execute(args.Concat(["/p:IncludeTestContent=false"]).ToArray())
+                    .Should().Pass().And.NotHaveStdOutContaining("NETSDK1236");
+                File.Exists(nativePath).Should().BeFalse();
+                File.Exists(contentPath).Should().BeFalse();
+                File.Exists(manifestPath).Should().BeFalse();
+                File.Exists(explicitPath).Should().BeTrue();
+            }
         }
 
         [TestMethod]
