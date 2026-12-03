@@ -105,8 +105,8 @@ output goes to stderr.
 
 ```json
 {"version":1,"event":"started","task":1,"description":"Downloading .NET SDK 10.0.103"}
-{"version":1,"event":"progress","task":1,"description":"Downloading .NET SDK 10.0.103 (68.2 MB / 272.6 MB)","percent":25}
-{"version":1,"event":"finished","task":1,"description":"Downloaded .NET SDK 10.0.103 (272.6 MB / 272.6 MB)"}
+{"version":1,"event":"progress","task":1,"description":"Downloading .NET SDK 10.0.103","detail":"68.2 MB / 272.6 MB","percent":25}
+{"version":1,"event":"finished","task":1,"description":"Downloaded .NET SDK 10.0.103","detail":"272.6 MB / 272.6 MB"}
 ```
 
 | Field | Description |
@@ -115,6 +115,7 @@ output goes to stderr.
 | `event` | `started`, `progress`, or `finished`. Failed tasks get no `finished` event; use the exit code. |
 | `task` | Task ID, unique within one command. |
 | `description` | Display text. |
+| `detail` | Optional supplemental display text, such as downloaded and total bytes. |
 | `percent` | Whole-number completion, on `progress` events only. |
 
 Ignore unknown fields.

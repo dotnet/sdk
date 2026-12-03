@@ -44,15 +44,15 @@ public class JsonProgressTargetTests
 
             var events = ReadEvents(output);
             string sdk = InstallComponent.SDK.GetDisplayName();
-            events.Select(e => (e.Event, e.Task, e.Description, e.Percent)).Should().Equal(
-                ("started", 1, $"{ProgressFormatting.ActionDownloading} {sdk} {Version}", null),
-                ("progress", 1, $"{ProgressFormatting.ActionDownloading} {sdk} {Version} 0.5 MB / 1.0 MB", 50),
-                ("finished", 1, $"{ProgressFormatting.ActionDownloaded} {sdk} {Version} 1.0 MB / 1.0 MB", null),
-                ("started", 2, $"{ProgressFormatting.ActionInstalling} {sdk} {Version}", null),
-                ("progress", 2, $"{ProgressFormatting.ActionInstalling} {sdk} {Version}", 25),
-                ("progress", 2, $"{ProgressFormatting.ActionInstalling} {sdk} {Version}", 50),
-                ("progress", 2, $"{ProgressFormatting.ActionInstalling} {sdk} {Version}", 75),
-                ("finished", 2, $"{ProgressFormatting.ActionInstalled} {sdk} {Version}", null));
+            events.Select(e => (e.Event, e.Task, e.Description, e.Detail, e.Percent)).Should().Equal(
+                ("started", 1, $"{ProgressFormatting.ActionDownloading} {sdk} {Version}", null, null),
+                ("progress", 1, $"{ProgressFormatting.ActionDownloading} {sdk} {Version}", "0.5 MB / 1.0 MB", 50),
+                ("finished", 1, $"{ProgressFormatting.ActionDownloaded} {sdk} {Version}", "1.0 MB / 1.0 MB", null),
+                ("started", 2, $"{ProgressFormatting.ActionInstalling} {sdk} {Version}", null, null),
+                ("progress", 2, $"{ProgressFormatting.ActionInstalling} {sdk} {Version}", null, 25),
+                ("progress", 2, $"{ProgressFormatting.ActionInstalling} {sdk} {Version}", null, 50),
+                ("progress", 2, $"{ProgressFormatting.ActionInstalling} {sdk} {Version}", null, 75),
+                ("finished", 2, $"{ProgressFormatting.ActionInstalled} {sdk} {Version}", null, null));
             events.Should().OnlyContain(e => e.Version == JsonProgressTarget.EventVersion);
         }
         finally
@@ -76,7 +76,9 @@ public class JsonProgressTargetTests
         };
 
         download.Should().Throw<InvalidOperationException>();
-        ReadEvents(output).Select(e => (e.Event, e.Percent)).Should().Equal(("started", (int?)null), ("progress", 50));
+        ReadEvents(output).Select(e => (e.Event, e.Detail, e.Percent)).Should().Equal(
+            ("started", null, (int?)null),
+            ("progress", "0.0 MB / 0.0 MB", 50));
     }
 
     [TestMethod]
@@ -185,9 +187,10 @@ public class JsonProgressTargetTests
                     root.GetProperty("event").GetString()!,
                     root.GetProperty("task").GetInt32(),
                     root.GetProperty("description").GetString()!,
+                    root.TryGetProperty("detail", out var detail) ? detail.GetString() : null,
                     root.TryGetProperty("percent", out var percent) ? percent.GetInt32() : null);
             })
             .ToList();
 
-    private sealed record ProgressEvent(int Version, string Event, int Task, string Description, int? Percent);
+    private sealed record ProgressEvent(int Version, string Event, int Task, string Description, string? Detail, int? Percent);
 }

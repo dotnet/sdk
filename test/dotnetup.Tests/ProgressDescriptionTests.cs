@@ -10,6 +10,8 @@ namespace Microsoft.DotNet.Tools.Dotnetup.Tests;
 [TestClass]
 public class ProgressDescriptionTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     private sealed class PlainProgressTask(string description) : IProgressTask, IProgressTaskDisplay
     {
         private readonly string _baseDescription = description;
@@ -57,6 +59,49 @@ public class ProgressDescriptionTests
     }
 
     [TestMethod]
+    public void SpectreProgressTaskDescription_ReportPreservesShimmerAndCompleteEscapesLabel()
+    {
+        var description = new SpectreProgressTaskDescription("Installing SDK [preview]");
+        description.SetDisplayDescription("[white bold]Installing[/] SDK [preview]", null, isMarkup: true);
+
+        description.Report("10 MB / 20 MB");
+        description.Render(0).Should().Be("[white bold]Installing[/] SDK [preview] 10 MB / 20 MB");
+
+        description.SetDisplayDescription(null, null, isMarkup: false);
+        description.Complete("Installed SDK [preview]", null);
+        description.Render(0).Should().Be("Installed SDK [[preview]]");
+    }
+
+    [TestMethod]
+    public async Task ShimmerProgressTask_CompleteWaitsForActiveTick()
+    {
+        const string description = "Installing SDK 11.0.100";
+        using var inner = new BlockingProgressTask(description);
+        using var shimmer = new ShimmerProgressTask(inner, description);
+
+        inner.TickStarted.Wait(TimeSpan.FromSeconds(5), TestContext.CancellationToken).Should().BeTrue();
+
+        Task releaseTick = Task.Run(async () =>
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(100), TestContext.CancellationToken).ConfigureAwait(false);
+            inner.AllowTickToFinish.Set();
+        }, TestContext.CancellationToken);
+
+        try
+        {
+            shimmer.Complete("Installed SDK 11.0.100");
+            inner.TickFinished.Wait(TimeSpan.FromSeconds(5), TestContext.CancellationToken).Should().BeTrue();
+            await releaseTick.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            inner.AllowTickToFinish.Set();
+        }
+
+        inner.Description.Should().Be("Installed SDK 11.0.100");
+    }
+
+    [TestMethod]
     public void ExtractorProgressTracker_CompletesWithInstalledDescription()
     {
         var recorder = new RecordingProgressReporter();
@@ -83,5 +128,36 @@ public class ProgressDescriptionTests
         public bool WantsIntermediateProgress => true;
         public void Report(double value, double? maxValue = null, string? detail = null) { }
         public void Complete(string description, string? detail = null) => CompletedDescription = description;
+    }
+
+    private sealed class BlockingProgressTask(string description) : IProgressTask, IProgressTaskDisplay, IDisposable
+    {
+        public ManualResetEventSlim TickStarted { get; } = new();
+        public ManualResetEventSlim TickFinished { get; } = new();
+        public ManualResetEventSlim AllowTickToFinish { get; } = new();
+        public string Description { get; private set; } = description;
+        public bool WantsIntermediateProgress => true;
+
+        public void Report(double value, double? maxValue = null, string? detail = null) { }
+
+        public void Complete(string description, string? detail = null) => Description = description;
+
+        public void SetDisplayDescription(string? description, string? detail, bool isMarkup)
+        {
+            if (description is not null)
+            {
+                TickStarted.Set();
+                AllowTickToFinish.Wait();
+                Description = description;
+                TickFinished.Set();
+            }
+        }
+
+        public void Dispose()
+        {
+            TickStarted.Dispose();
+            TickFinished.Dispose();
+            AllowTickToFinish.Dispose();
+        }
     }
 }

@@ -88,11 +88,9 @@ public class SpectreProgressTarget : IProgressTarget
             Reporter reporter,
             string description) : IProgressTask, IProgressTaskDisplay
         {
-            private string? _displayDescription;
-            private string? _detail;
-            private bool _isMarkup;
+            private readonly SpectreProgressTaskDescription _description = new(description);
 
-            public string Description { get; private set; } = description;
+            public string Description => _description.Description;
             public bool WantsIntermediateProgress => true;
 
             public void Report(double value, double? maxValue = null, string? detail = null)
@@ -102,41 +100,21 @@ public class SpectreProgressTarget : IProgressTarget
                     task.MaxValue = maximum;
                 }
                 task.Value = value;
-                reporter.UpdateTask(() => _detail = detail);
+                reporter.UpdateTask(() => _description.Report(detail));
             }
 
             public void Complete(string description, string? detail = null)
             {
                 task.Value = task.MaxValue;
-                reporter.UpdateTask(() =>
-                {
-                    Description = description;
-                    _detail = detail;
-                });
+                reporter.UpdateTask(() => _description.Complete(description, detail));
             }
 
             // This controls the temporary shimmer override. Report only changes detail; Complete changes
             // the underlying Description, after ShimmerProgressTask clears the override.
             public void SetDisplayDescription(string? description, string? detail, bool isMarkup) =>
-                reporter.UpdateTask(() =>
-                {
-                    _displayDescription = description;
-                    _isMarkup = description is not null && isMarkup;
-                    _detail = detail;
-                });
+                reporter.UpdateTask(() => _description.SetDisplayDescription(description, detail, isMarkup));
 
-            public void Render(int width)
-            {
-                string label = _displayDescription ?? Description;
-                if (!_isMarkup)
-                {
-                    label = label.EscapeMarkup();
-                }
-                string padded = label + new string(' ', Math.Max(0, width - Description.Length));
-                task.Description = string.IsNullOrEmpty(_detail)
-                    ? padded
-                    : $"{padded} {_detail.EscapeMarkup()}";
-            }
+            public void Render(int width) => task.Description = _description.Render(width);
         }
     }
 }

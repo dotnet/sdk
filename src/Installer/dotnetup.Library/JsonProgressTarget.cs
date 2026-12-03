@@ -9,8 +9,8 @@ namespace Microsoft.DotNet.Tools.Bootstrapper;
 
 /// <summary>
 /// Writes progress as JSON Lines for programs that render their own progress UI. Each line is one event:
-/// <c>{"version":1,"event":"started|progress|finished","task":1,"description":"...","percent":25}</c>,
-/// where <c>percent</c> appears only on <c>progress</c> events.
+/// <c>{"version":1,"event":"started|progress|finished","task":1,"description":"...","detail":"...","percent":25}</c>,
+/// where <c>detail</c> is optional and <c>percent</c> appears only on <c>progress</c> events.
 /// </summary>
 public sealed class JsonProgressTarget(TextWriter output, ProgressTaskIds? taskIds = null) : AppendOnlyProgressTarget(progressStepPercent: 1, taskIds)
 {
@@ -19,15 +19,15 @@ public sealed class JsonProgressTarget(TextWriter output, ProgressTaskIds? taskI
     private readonly object _writeLock = new();
 
     protected override void WriteStarted(int taskId, string description) =>
-        WriteEvent("started", taskId, description, percent: null);
+        WriteEvent("started", taskId, description, detail: null, percent: null);
 
     protected override void WriteStep(int taskId, string description, string? detail, int percent) =>
-        WriteEvent("progress", taskId, FormatDescription(description, detail), percent);
+        WriteEvent("progress", taskId, description, detail, percent);
 
     protected override void WriteFinished(int taskId, string description, string? detail) =>
-        WriteEvent("finished", taskId, FormatDescription(description, detail), percent: null);
+        WriteEvent("finished", taskId, description, detail, percent: null);
 
-    private void WriteEvent(string eventName, int taskId, string description, int? percent)
+    private void WriteEvent(string eventName, int taskId, string description, string? detail, int? percent)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var json = new Utf8JsonWriter(buffer))
@@ -37,6 +37,10 @@ public sealed class JsonProgressTarget(TextWriter output, ProgressTaskIds? taskI
             json.WriteString("event", eventName);
             json.WriteNumber("task", taskId);
             json.WriteString("description", description);
+            if (!string.IsNullOrEmpty(detail))
+            {
+                json.WriteString("detail", detail);
+            }
             if (percent is int value)
             {
                 json.WriteNumber("percent", value);
@@ -51,9 +55,6 @@ public sealed class JsonProgressTarget(TextWriter output, ProgressTaskIds? taskI
             output.Flush();
         }
     }
-
-    private static string FormatDescription(string description, string? detail) =>
-        string.IsNullOrEmpty(detail) ? description : $"{description} {detail}";
 }
 
 /// <summary>

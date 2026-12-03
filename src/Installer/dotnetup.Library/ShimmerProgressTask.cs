@@ -18,10 +18,11 @@ internal sealed class ShimmerProgressTask : IProgressTask, IDisposable
     private readonly string? _shimmerWord;
     private readonly string? _restEscaped;
     private readonly Timer? _shimmerTimer;
+    private readonly object _shimmerLock = new();
     private string? _detail;
     private double _maxValue = 100;
     private int _shimmerTick;
-    private volatile bool _shimmerStopped;
+    private bool _shimmerStopped;
 
     public ShimmerProgressTask(IProgressTask inner, string description)
     {
@@ -40,42 +41,48 @@ internal sealed class ShimmerProgressTask : IProgressTask, IDisposable
 
     private void OnShimmerTick(object? state)
     {
-        if (_shimmerStopped)
+        lock (_shimmerLock)
         {
-            return;
-        }
-
-        int tick = Interlocked.Increment(ref _shimmerTick);
-        int wordLen = _shimmerWord!.Length;
-        int center = (tick % (wordLen + 6)) - 3;
-        var sb = new StringBuilder();
-        for (int i = 0; i < wordLen; i++)
-        {
-            int distance = Math.Abs(i - center);
-            string ch = _shimmerWord[i].ToString().EscapeMarkup();
-            sb.Append(distance switch
+            if (_shimmerStopped)
             {
-                0 => $"[white bold]{ch}[/]",
-                1 => $"[grey85]{ch}[/]",
-                _ => $"[grey]{ch}[/]",
-            });
-        }
+                return;
+            }
 
-        sb.Append(_restEscaped);
-        _display!.SetDisplayDescription(sb.ToString(), _detail, isMarkup: true);
+            int tick = ++_shimmerTick;
+            int wordLen = _shimmerWord!.Length;
+            int center = (tick % (wordLen + 6)) - 3;
+            var sb = new StringBuilder();
+            for (int i = 0; i < wordLen; i++)
+            {
+                int distance = Math.Abs(i - center);
+                string ch = _shimmerWord[i].ToString().EscapeMarkup();
+                sb.Append(distance switch
+                {
+                    0 => $"[white bold]{ch}[/]",
+                    1 => $"[grey85]{ch}[/]",
+                    _ => $"[grey]{ch}[/]",
+                });
+            }
+
+            sb.Append(_restEscaped);
+            _display!.SetDisplayDescription(sb.ToString(), _detail, isMarkup: true);
+        }
     }
 
     private void StopShimmer()
     {
-        if (_shimmerStopped)
+        lock (_shimmerLock)
         {
-            return;
-        }
+            if (_shimmerStopped)
+            {
+                return;
+            }
 
-        _shimmerStopped = true;
-        _shimmerTimer?.Change(Timeout.Infinite, Timeout.Infinite);
-        _shimmerTimer?.Dispose();
-        _display?.SetDisplayDescription(null, _detail, isMarkup: false);
+            _shimmerStopped = true;
+            _shimmerTimer?.Change(Timeout.Infinite, Timeout.Infinite);
+            _shimmerTimer?.Dispose();
+            _display?.SetDisplayDescription(null, _detail, isMarkup: false);
+        }
     }
 
     public bool WantsIntermediateProgress => _inner.WantsIntermediateProgress;
@@ -83,7 +90,10 @@ internal sealed class ShimmerProgressTask : IProgressTask, IDisposable
     public void Report(double value, double? maxValue = null, string? detail = null)
     {
         _maxValue = maxValue ?? _maxValue;
-        _detail = detail;
+        lock (_shimmerLock)
+        {
+            _detail = detail;
+        }
         _inner.Report(value, maxValue, detail);
         if (value >= _maxValue)
         {
