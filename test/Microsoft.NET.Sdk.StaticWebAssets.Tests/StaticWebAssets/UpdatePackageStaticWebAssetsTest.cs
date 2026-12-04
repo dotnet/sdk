@@ -563,6 +563,316 @@ public class UpdatePackageStaticWebAssetsTest : IDisposable
         File.Exists(expectedPath).Should().BeTrue();
     }
 
+    [TestMethod]
+    [DataRow("css/site.css", "_content/MyLib/css/site.fp1234abcd.css", "css/site#[.{fingerprint}]?.css")]
+    [DataRow("Component.razor.js", "_content/MyLib/Component.fp1234abcd.razor.js", "Component#[.{fingerprint}]?.razor.js")]
+    [DataRow("LICENSE", "_content/MyLib/LICENSE.fp1234abcd", "LICENSE#[.{fingerprint}]?")]
+    public void Execute_PackageAssets_RestoresFingerprintTokenFromFingerprintedEndpoint(string relativePath, string fingerprintedRoute, string expectedRelativePath)
+    {
+        // Arrange - packages using the .props format ship RelativePath without the fingerprint token,
+        // but still ship the endpoint for the fingerprinted route.
+        var sourceFile = CreateTempFile("pkg", "staticwebassets", Path.GetFileName(relativePath), "content");
+        var asset = CreatePackageAsset(sourceFile, "MyLib", "_content/MyLib", relativePath, fingerprint: "fp1234abcd");
+
+        var task = new UpdatePackageStaticWebAssets
+        {
+            BuildEngine = _buildEngine.Object,
+            Assets = [asset],
+            Endpoints =
+            [
+                CreateEndpoint($"_content/MyLib/{relativePath}", sourceFile),
+                CreateFingerprintedEndpoint(fingerprintedRoute, sourceFile, "fp1234abcd"),
+            ],
+            IntermediateOutputPath = Path.Combine(_tempDir, "obj"),
+            ProjectPackageId = "ConsumerApp",
+            ProjectBasePath = "_content/consumerapp",
+        };
+
+        // Act
+        var result = task.Execute();
+
+        // Assert
+        result.Should().BeTrue();
+        task.UpdatedAssets.Should().HaveCount(1);
+        task.UpdatedAssets[0].GetMetadata("RelativePath").Should().Be(expectedRelativePath);
+        task.UpdatedAssets[0].ItemSpec.Should().Be(sourceFile);
+    }
+
+    [TestMethod]
+    [DataRow("MyLib.fp1234abcd.bundle.scp.css", "MyLib.bundle.scp.css", "MyLib#[.{fingerprint}]!.bundle.scp.css")]
+    [DataRow("app.fp1234abcd.lib.module.js", "app.lib.module.js", "app#[.{fingerprint}]!.lib.module.js")]
+    public void Execute_PackageAssets_FingerprintedFile_RestoresPreferredFingerprintToken(string relativePath, string plainRelativePath, string expectedRelativePath)
+    {
+        // Arrange - files with a preferred token ('#[.{fingerprint}]!') are fingerprinted on disk. Packages using the
+        // .props format ship them with the fingerprint in RelativePath and with endpoints for both routes.
+        var sourceFile = CreateTempFile("pkg", "staticwebassets", relativePath, "content");
+        var asset = CreatePackageAsset(sourceFile, "MyLib", "_content/MyLib", relativePath, fingerprint: "fp1234abcd");
+
+        var task = new UpdatePackageStaticWebAssets
+        {
+            BuildEngine = _buildEngine.Object,
+            Assets = [asset],
+            Endpoints =
+            [
+                CreateEndpoint($"_content/MyLib/{plainRelativePath}", sourceFile),
+                CreateFingerprintedEndpoint($"_content/MyLib/{relativePath}", sourceFile, "fp1234abcd", label: $"_content/MyLib/{plainRelativePath}"),
+            ],
+            IntermediateOutputPath = Path.Combine(_tempDir, "obj"),
+            ProjectPackageId = "ConsumerApp",
+            ProjectBasePath = "_content/consumerapp",
+        };
+
+        // Act
+        var result = task.Execute();
+
+        // Assert
+        result.Should().BeTrue();
+        task.UpdatedAssets[0].GetMetadata("RelativePath").Should().Be(expectedRelativePath);
+    }
+
+    [TestMethod]
+    public void Execute_PackageAssets_FingerprintedFileWithLabelOnly_RestoresRequiredFingerprintToken()
+    {
+        // Arrange - files with a required token ('#[.{fingerprint}]') only have the fingerprinted route, which is
+        // labeled with the non-fingerprinted path.
+        var sourceFile = CreateTempFile("pkg", "staticwebassets", "app.fp1234abcd.js", "content");
+        var asset = CreatePackageAsset(sourceFile, "MyLib", "_content/MyLib", "app.fp1234abcd.js", fingerprint: "fp1234abcd");
+
+        var task = new UpdatePackageStaticWebAssets
+        {
+            BuildEngine = _buildEngine.Object,
+            Assets = [asset],
+            Endpoints = [CreateFingerprintedEndpoint("_content/MyLib/app.fp1234abcd.js", sourceFile, "fp1234abcd", label: "_content/MyLib/app.js")],
+            IntermediateOutputPath = Path.Combine(_tempDir, "obj"),
+            ProjectPackageId = "ConsumerApp",
+            ProjectBasePath = "_content/consumerapp",
+        };
+
+        // Act
+        var result = task.Execute();
+
+        // Assert
+        result.Should().BeTrue();
+        task.UpdatedAssets[0].GetMetadata("RelativePath").Should().Be("app#[.{fingerprint}].js");
+    }
+
+    [TestMethod]
+    public void Execute_FrameworkAssets_RestoresFingerprintTokenBeforeMaterializing()
+    {
+        // Arrange - package endpoints for framework assets use the package base path, which the asset's logical path
+        // ignores for framework assets.
+        var sourceFile = CreateTempFile("source", "js", "framework.js", "content");
+        var asset = CreateFrameworkAsset(sourceFile, "FxLib", "_content/FxLib", "js/framework.js");
+        var intermediateOutput = Path.Combine(_tempDir, "obj");
+
+        var task = new UpdatePackageStaticWebAssets
+        {
+            BuildEngine = _buildEngine.Object,
+            Assets = [asset],
+            Endpoints =
+            [
+                CreateEndpoint("_content/FxLib/js/framework.js", sourceFile),
+                CreateFingerprintedEndpoint("_content/FxLib/js/framework.test-fingerprint.js", sourceFile, "test-fingerprint"),
+            ],
+            IntermediateOutputPath = intermediateOutput,
+            ProjectPackageId = "ConsumerApp",
+            ProjectBasePath = "/",
+        };
+
+        // Act
+        var result = task.Execute();
+
+        // Assert
+        result.Should().BeTrue();
+        var updated = task.UpdatedAssets[0];
+        updated.GetMetadata("RelativePath").Should().Be("js/framework#[.{fingerprint}]?.js");
+        updated.ItemSpec.Should().Be(Path.GetFullPath(Path.Combine(intermediateOutput, "fx", "FxLib", "js", "framework.js")));
+        File.Exists(updated.ItemSpec).Should().BeTrue();
+        task.RemappedEndpoints.Select(e => e.ItemSpec).Should().BeEquivalentTo(["js/framework.js", "js/framework.test-fingerprint.js"]);
+    }
+
+    [TestMethod]
+    public void Execute_PackageAlternativeAssets_KeepRelativePath()
+    {
+        // Arrange - compressed alternatives describe their primary asset's fingerprint in their own token, so they
+        // are left untouched.
+        var primaryFile = CreateTempFile("pkg", "site.css", "content");
+        var compressedFile = CreateTempFile("pkg", "site.css.gz", "content");
+        var asset = CreatePackageAsset(compressedFile, "MyLib", "_content/MyLib", "site.css.gz", fingerprint: "fp1234abcd");
+        asset.SetMetadata("AssetRole", "Alternative");
+        asset.SetMetadata("RelatedAsset", primaryFile);
+        asset.SetMetadata("AssetTraitName", "Content-Encoding");
+        asset.SetMetadata("AssetTraitValue", "gzip");
+
+        var task = new UpdatePackageStaticWebAssets
+        {
+            BuildEngine = _buildEngine.Object,
+            Assets = [asset],
+            Endpoints = [CreateFingerprintedEndpoint("_content/MyLib/site.css.fp1234abcd.gz", compressedFile, "fp1234abcd")],
+            IntermediateOutputPath = Path.Combine(_tempDir, "obj"),
+            ProjectPackageId = "ConsumerApp",
+            ProjectBasePath = "_content/consumerapp",
+        };
+
+        // Act
+        var result = task.Execute();
+
+        // Assert
+        result.Should().BeTrue();
+        task.UpdatedAssets[0].GetMetadata("RelativePath").Should().Be("site.css.gz");
+    }
+
+    [TestMethod]
+    public void Execute_PackageAssets_FingerprintedFileWithoutPlainEndpointOrLabel_KeepRelativePath()
+    {
+        // Arrange - without an endpoint for the non-fingerprinted route or a label there is no evidence of
+        // where the token was, so the relative path is kept.
+        var sourceFile = CreateTempFile("pkg", "staticwebassets", "app.fp1234abcd.js", "content");
+        var asset = CreatePackageAsset(sourceFile, "MyLib", "_content/MyLib", "app.fp1234abcd.js", fingerprint: "fp1234abcd");
+
+        var task = new UpdatePackageStaticWebAssets
+        {
+            BuildEngine = _buildEngine.Object,
+            Assets = [asset],
+            Endpoints = [CreateFingerprintedEndpoint("_content/MyLib/app.fp1234abcd.js", sourceFile, "fp1234abcd")],
+            IntermediateOutputPath = Path.Combine(_tempDir, "obj"),
+            ProjectPackageId = "ConsumerApp",
+            ProjectBasePath = "_content/consumerapp",
+        };
+
+        // Act
+        var result = task.Execute();
+
+        // Assert
+        result.Should().BeTrue();
+        task.UpdatedAssets[0].GetMetadata("RelativePath").Should().Be("app.fp1234abcd.js");
+    }
+
+    [TestMethod]
+    public void Execute_PackageAssets_WithoutFingerprintedEndpoint_KeepRelativePath()
+    {
+        // Arrange
+        var sourceFile = CreateTempFile("pkg", "site.css", "content");
+        var asset = CreatePackageAsset(sourceFile, "MyLib", "_content/MyLib", "site.css", fingerprint: "fp1234abcd");
+
+        var task = new UpdatePackageStaticWebAssets
+        {
+            BuildEngine = _buildEngine.Object,
+            Assets = [asset],
+            Endpoints = [CreateEndpoint("_content/MyLib/site.css", sourceFile)],
+            IntermediateOutputPath = Path.Combine(_tempDir, "obj"),
+            ProjectPackageId = "ConsumerApp",
+            ProjectBasePath = "_content/consumerapp",
+        };
+
+        // Act
+        var result = task.Execute();
+
+        // Assert
+        result.Should().BeTrue();
+        task.UpdatedAssets[0].GetMetadata("RelativePath").Should().Be("site.css");
+    }
+
+    [TestMethod]
+    public void Execute_PackageAssets_FingerprintedEndpointForDifferentFingerprint_KeepRelativePath()
+    {
+        // Arrange
+        var sourceFile = CreateTempFile("pkg", "site.css", "content");
+        var asset = CreatePackageAsset(sourceFile, "MyLib", "_content/MyLib", "site.css", fingerprint: "fp1234abcd");
+
+        var task = new UpdatePackageStaticWebAssets
+        {
+            BuildEngine = _buildEngine.Object,
+            Assets = [asset],
+            Endpoints = [CreateFingerprintedEndpoint("_content/MyLib/site.other12345.css", sourceFile, "other12345")],
+            IntermediateOutputPath = Path.Combine(_tempDir, "obj"),
+            ProjectPackageId = "ConsumerApp",
+            ProjectBasePath = "_content/consumerapp",
+        };
+
+        // Act
+        var result = task.Execute();
+
+        // Assert
+        result.Should().BeTrue();
+        task.UpdatedAssets[0].GetMetadata("RelativePath").Should().Be("site.css");
+    }
+
+    [TestMethod]
+    public void Execute_PackageAssets_FingerprintedEndpointForDifferentAsset_KeepRelativePath()
+    {
+        // Arrange
+        var sourceFile = CreateTempFile("pkg", "site.css", "content");
+        var otherFile = CreateTempFile("pkg", "other.css", "content");
+        var asset = CreatePackageAsset(sourceFile, "MyLib", "_content/MyLib", "site.css", fingerprint: "fp1234abcd");
+
+        var task = new UpdatePackageStaticWebAssets
+        {
+            BuildEngine = _buildEngine.Object,
+            Assets = [asset],
+            Endpoints = [CreateFingerprintedEndpoint("_content/MyLib/site.fp1234abcd.css", otherFile, "fp1234abcd")],
+            IntermediateOutputPath = Path.Combine(_tempDir, "obj"),
+            ProjectPackageId = "ConsumerApp",
+            ProjectBasePath = "_content/consumerapp",
+        };
+
+        // Act
+        var result = task.Execute();
+
+        // Assert
+        result.Should().BeTrue();
+        task.UpdatedAssets[0].GetMetadata("RelativePath").Should().Be("site.css");
+    }
+
+    [TestMethod]
+    public void Execute_PackageAssets_AlreadyTokenized_KeepRelativePath()
+    {
+        // Arrange
+        var sourceFile = CreateTempFile("pkg", "site.css", "content");
+        var asset = CreatePackageAsset(sourceFile, "MyLib", "_content/MyLib", "site#[.{fingerprint}]!.css", fingerprint: "fp1234abcd");
+
+        var task = new UpdatePackageStaticWebAssets
+        {
+            BuildEngine = _buildEngine.Object,
+            Assets = [asset],
+            Endpoints = [CreateFingerprintedEndpoint("_content/MyLib/site.fp1234abcd.css", sourceFile, "fp1234abcd")],
+            IntermediateOutputPath = Path.Combine(_tempDir, "obj"),
+            ProjectPackageId = "ConsumerApp",
+            ProjectBasePath = "_content/consumerapp",
+        };
+
+        // Act
+        var result = task.Execute();
+
+        // Assert
+        result.Should().BeTrue();
+        task.UpdatedAssets[0].GetMetadata("RelativePath").Should().Be("site#[.{fingerprint}]!.css");
+    }
+
+    [TestMethod]
+    public void Execute_PackageAssets_NoEndpoints_KeepRelativePath()
+    {
+        // Arrange
+        var sourceFile = CreateTempFile("pkg", "site.css", "content");
+        var asset = CreatePackageAsset(sourceFile, "MyLib", "_content/MyLib", "site.css", fingerprint: "fp1234abcd");
+
+        var task = new UpdatePackageStaticWebAssets
+        {
+            BuildEngine = _buildEngine.Object,
+            Assets = [asset],
+            IntermediateOutputPath = Path.Combine(_tempDir, "obj"),
+            ProjectPackageId = "ConsumerApp",
+            ProjectBasePath = "_content/consumerapp",
+        };
+
+        // Act
+        var result = task.Execute();
+
+        // Assert
+        result.Should().BeTrue();
+        task.UpdatedAssets[0].GetMetadata("RelativePath").Should().Be("site.css");
+    }
+
     // Helpers
 
     private string CreateTempFile(params string[] pathParts)
@@ -578,7 +888,7 @@ public class UpdatePackageStaticWebAssetsTest : IDisposable
         return filePath;
     }
 
-    private ITaskItem CreatePackageAsset(string filePath, string sourceId, string basePath, string relativePath)
+    private ITaskItem CreatePackageAsset(string filePath, string sourceId, string basePath, string relativePath, string fingerprint = "test-fingerprint")
     {
         var contentRoot = Path.GetDirectoryName(filePath) + Path.DirectorySeparatorChar;
         return new TaskItem(filePath, new Dictionary<string, string>
@@ -597,10 +907,26 @@ public class UpdatePackageStaticWebAssetsTest : IDisposable
             ["CopyToOutputDirectory"] = "Never",
             ["CopyToPublishDirectory"] = "PreserveNewest",
             ["OriginalItemSpec"] = filePath,
-            ["Fingerprint"] = "test-fingerprint",
+            ["Fingerprint"] = fingerprint,
             ["Integrity"] = "test-integrity",
             ["FileLength"] = "10",
             ["LastWriteTime"] = new DateTimeOffset(new DateTime(1990, 11, 15, 0, 0, 0, 0, DateTimeKind.Utc)).ToString(StaticWebAsset.DateTimeAssetFormat),
+        });
+    }
+
+    private static ITaskItem CreateFingerprintedEndpoint(string route, string assetFile, string fingerprint, string label = null)
+    {
+        var properties = label != null
+            ? $$"""[{"Name":"fingerprint","Value":"{{fingerprint}}"},{"Name":"label","Value":"{{label}}"}]"""
+            : $$"""[{"Name":"fingerprint","Value":"{{fingerprint}}"}]""";
+
+        return new TaskItem(route, new Dictionary<string, string>
+        {
+            ["Route"] = route,
+            ["AssetFile"] = assetFile,
+            ["Selectors"] = "[]",
+            ["ResponseHeaders"] = "[]",
+            ["EndpointProperties"] = properties,
         });
     }
 
