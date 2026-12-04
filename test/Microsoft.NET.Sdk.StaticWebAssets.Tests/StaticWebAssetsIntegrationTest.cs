@@ -9,13 +9,41 @@ using Microsoft.NET.TestFramework.Assertions;
 using Microsoft.NET.TestFramework.Utilities;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System.Reflection;
+using System.Text.Json;
 using Microsoft.AspNetCore.StaticWebAssets.Tasks;
+using static Microsoft.AspNetCore.StaticWebAssets.Tasks.GenerateStaticWebAssetsDevelopmentManifest;
 
 namespace Microsoft.NET.Sdk.StaticWebAssets.Tests
 {
     [TestClass]
     public class StaticWebAssetsIntegrationTest : AspNetSdkBaselineTest
     {
+        [TestMethod]
+        public void Build_ServesLinkedAssetFromProjectReference()
+        {
+            var projectDirectory = CreateAspNetSdkTestAsset("RazorAppWithP2PReference")
+                .WithProjectChanges((path, project) =>
+                {
+                    if (Path.GetFileName(path) == "ClassLibrary.csproj")
+                    {
+                        project.Root.Add(new XElement("ItemGroup",
+                            new XElement("Content",
+                                new XAttribute("Include", "../shared.txt"),
+                                new XAttribute("Link", "wwwroot/config/linked.txt"))));
+                    }
+                });
+            File.WriteAllText(Path.Combine(projectDirectory.TestRoot, "shared.txt"), "linked content");
+
+            var build = CreateBuildCommand(projectDirectory, "AppWithP2PReference");
+            ExecuteCommand(build).Should().Pass();
+
+            var outputDirectory = build.GetOutputDirectory(DefaultTfm, "Debug").ToString();
+            var manifestPath = Path.Combine(outputDirectory, "AppWithP2PReference.staticwebassets.runtime.json");
+            var manifest = JsonSerializer.Deserialize<StaticWebAssetsDevelopmentManifest>(File.ReadAllText(manifestPath));
+            var match = manifest.Root.Children["_content"].Children["ClassLibrary"].Children["config"].Children["linked.txt"].Asset;
+            File.ReadAllText(Path.Combine(manifest.ContentRoots[match.ContentRootIndex], match.SubPath)).Should().Be("linked content");
+        }
+
         // Build Standalone project
         [TestMethod]
         public void Build_GeneratesJsonManifestAndCopiesItToOutputFolder()
