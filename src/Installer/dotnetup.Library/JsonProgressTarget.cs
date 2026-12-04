@@ -65,7 +65,6 @@ public sealed class JsonProgressTarget(TextWriter output, ProgressTaskIds? taskI
 internal sealed class JsonProgressOutput : IDisposable
 {
     private static bool s_activeScope;
-    private readonly TextWriter _stdout;
     private readonly IAnsiConsole _previousConsole;
     private readonly int _previousWidth;
     private bool _disposed;
@@ -78,7 +77,7 @@ internal sealed class JsonProgressOutput : IDisposable
         }
 
         s_activeScope = true;
-        _stdout = Console.Out;
+        Events = Console.Out;
         _previousConsole = AnsiConsole.Console;
         _previousWidth = _previousConsole.Profile.Width;
         try
@@ -94,7 +93,7 @@ internal sealed class JsonProgressOutput : IDisposable
         {
             try
             {
-                Console.SetOut(_stdout);
+                Console.SetOut(Events);
                 AnsiConsole.Console = _previousConsole;
                 _previousConsole.Profile.Width = _previousWidth;
             }
@@ -107,7 +106,7 @@ internal sealed class JsonProgressOutput : IDisposable
         }
     }
 
-    public TextWriter Events => _stdout;
+    public TextWriter Events { get; }
     public ProgressTaskIds TaskIds { get; } = new();
 
     public static JsonProgressOutput Begin() => new();
@@ -121,7 +120,7 @@ internal sealed class JsonProgressOutput : IDisposable
 
         try
         {
-            Console.SetOut(_stdout);
+            Console.SetOut(Events);
             AnsiConsole.Console = _previousConsole;
             AnsiConsole.Profile.Width = _previousWidth;
         }
