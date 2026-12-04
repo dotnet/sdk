@@ -45,7 +45,7 @@ Copyright (c) .NET Foundation. All rights reserved.
        This allows the publish profile to set properties like RuntimeIdentifier and them be
        respected by the SDK. -->
   <Import Project="$(MSBuildThisFileDirectory)Microsoft.NET.Sdk.ImportPublishProfile.targets"
-          Condition="'$(PublishProfileImported)' != 'true'"/>
+          Condition="'$(PublishProfileImported)' != 'true' and '$(_PublishProfileTargetsImported)' != 'true'"/>
 
   <!--
     Expand TargetFramework to TargetFrameworkIdentifier and TargetFrameworkVersion,
