@@ -166,11 +166,11 @@ public class WindowsBundleArtifactTests : IDisposable
     {
         var reporter = new RecordingReporter();
         using var batchReporter = new LazyProgressReporter(new RecordingTarget(reporter));
-        var artifact = CreateArtifact(StableChannel, batchContext: new InstallBatchContext(batchReporter, 8));
+        var artifact = CreateArtifact(StableChannel, batchContext: new InstallBatchContext(batchReporter));
         artifact.Prepare();
 
         artifact.Commit();
-        IProgressTask installTask = reporter.Tasks.Last();
+        RecordedTask installTask = reporter.Tasks.Last();
         installTask.Description.Should().NotContain(ProgressFormatting.ActionInstalled);
 
         artifact.CompleteCommitProgress();
@@ -184,11 +184,11 @@ public class WindowsBundleArtifactTests : IDisposable
 
     private sealed class RecordingReporter : IProgressReporter
     {
-        public List<IProgressTask> Tasks { get; } = [];
+        public List<RecordedTask> Tasks { get; } = [];
 
         public IProgressTask AddTask(string description, double maxValue)
         {
-            var task = new RecordedTask { Description = description, MaxValue = maxValue };
+            var task = new RecordedTask(description);
             Tasks.Add(task);
             return task;
         }
@@ -196,11 +196,12 @@ public class WindowsBundleArtifactTests : IDisposable
         public void Dispose() { }
     }
 
-    private sealed class RecordedTask : IProgressTask
+    private sealed class RecordedTask(string description) : IProgressTask
     {
-        public string Description { get; set; } = string.Empty;
-        public double Value { get; set; }
-        public double MaxValue { get; set; }
+        public string Description { get; private set; } = description;
+        public bool WantsIntermediateProgress => true;
+        public void Report(double value, double? maxValue = null, string? detail = null) { }
+        public void Complete(string description, string? detail = null) => Description = description;
     }
 
     [TestMethod]
@@ -325,7 +326,7 @@ public class WindowsBundleArtifactTests : IDisposable
     [TestMethod]
     public void Commit_CancelRequestedWhileInstallerRuns_ReportsInstallerResultAndFlagsBatch()
     {
-        var batchContext = new InstallBatchContext(_reporter, 8);
+        var batchContext = new InstallBatchContext(_reporter);
         var runner = new FakeRunner(exitCode: 0) { RequestCancellation = true };
         var artifact = CreateArtifact(StableChannel, runner: runner, batchContext: batchContext);
         artifact.Prepare();
@@ -339,7 +340,7 @@ public class WindowsBundleArtifactTests : IDisposable
     [TestMethod]
     public void Commit_CancelRequestedAndInstallerFails_ReportsInstallerFailure()
     {
-        var batchContext = new InstallBatchContext(_reporter, 8);
+        var batchContext = new InstallBatchContext(_reporter);
         var artifact = CreateArtifact(StableChannel, runner: new FakeRunner(exitCode: 1603) { RequestCancellation = true }, batchContext: batchContext);
         artifact.Prepare();
 
@@ -352,7 +353,7 @@ public class WindowsBundleArtifactTests : IDisposable
     [TestMethod]
     public void ConsumePreparedInstalls_CancelRequestedDuringFirstInstaller_SkipsRemainingInstallers()
     {
-        var batchContext = new InstallBatchContext(_reporter, 8);
+        var batchContext = new InstallBatchContext(_reporter);
         var firstRunner = new FakeRunner(exitCode: 0) { RequestCancellation = true };
         var secondRunner = new FakeRunner(exitCode: 0);
         var first = Prepare(CreateArtifact(StableChannel, runner: firstRunner, batchContext: batchContext), StableChannel);
@@ -597,7 +598,7 @@ public class WindowsBundleArtifactTests : IDisposable
         var artifact = new WindowsBundleArtifact(
             CreateRequest(channel),
             new ReleaseVersion("10.0.100"),
-            batchContext ?? new InstallBatchContext(_reporter, 8),
+            batchContext ?? new InstallBatchContext(_reporter),
             downloader ?? CreateDownloader(),
             verifier ?? FakeVerifier.Trusted,
             runner ?? new FakeRunner(exitCode: 0),

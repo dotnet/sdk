@@ -5,61 +5,20 @@ using Spectre.Console;
 
 namespace Microsoft.DotNet.Tools.Bootstrapper;
 
-public class NonUpdatingProgressTarget : IProgressTarget
+/// <summary>
+/// Writes plain progress lines for redirected or non-interactive output: one when a task starts, one when it
+/// finishes, and, when <c>progressStepPercent</c> is positive, one each time a task crosses another step.
+/// </summary>
+public class NonUpdatingProgressTarget(int progressStepPercent = 0) : AppendOnlyProgressTarget(progressStepPercent)
 {
-    public IProgressReporter CreateProgressReporter() => new Reporter();
+    protected override void WriteStarted(int taskId, string description) =>
+        AnsiConsole.WriteLine(description + "...");
 
-    private sealed class Reporter : IProgressReporter
-    {
-        private readonly object _consoleLock = new();
+    protected override void WriteStep(int taskId, string description, string? detail, int percent) =>
+        AnsiConsole.WriteLine(FormattableString.Invariant($"{description}: {percent}%{FormatDetail(detail)}"));
 
-        public IProgressTask AddTask(string description, double maxValue)
-        {
-            var task = new ProgressTaskImpl(description, _consoleLock) { MaxValue = maxValue };
-            lock (_consoleLock)
-            {
-                AnsiConsole.WriteLine(description + "...");
-            }
-            return task;
-        }
+    protected override void WriteFinished(int taskId, string description, string? detail) =>
+        AnsiConsole.WriteLine(description + FormatDetail(detail));
 
-        public void Dispose()
-        {
-        }
-    }
-
-    private sealed class ProgressTaskImpl : IProgressTask
-    {
-#pragma warning disable IDE0032 // Setter has side-effect logic; not convertible to auto-property
-        private double _value;
-#pragma warning restore IDE0032
-        private int _completed;
-        private readonly object _consoleLock;
-
-        public ProgressTaskImpl(string description, object consoleLock)
-        {
-            Description = description;
-            _consoleLock = consoleLock;
-        }
-
-        public double Value
-        {
-            get => _value;
-            set
-            {
-                _value = value;
-                if (_value >= MaxValue && Interlocked.CompareExchange(ref _completed, 1, 0) == 0)
-                {
-                    lock (_consoleLock)
-                    {
-                        AnsiConsole.MarkupLine($"{DotnetupTheme.Brand("Completed:")} {Description}");
-                    }
-                }
-            }
-        }
-
-        public string Description { get; set; }
-        public double MaxValue { get; set; }
-        public bool RequiresKnownMaximum => false;
-    }
+    private static string FormatDetail(string? detail) => string.IsNullOrEmpty(detail) ? string.Empty : $" {detail}";
 }

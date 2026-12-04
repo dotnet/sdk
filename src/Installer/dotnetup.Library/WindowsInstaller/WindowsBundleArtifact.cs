@@ -56,7 +56,7 @@ internal sealed class WindowsBundleArtifact : IInstallArtifact
         _processRunner = processRunner ?? new BundleProcessRunner();
         _notices = notices ?? Console.Error;
         _batchContext = batchContext;
-        _progress = new ExtractorProgressTracker(batchContext.Reporter, request.Component, version.ToString(), batchContext.VersionDisplayWidth);
+        _progress = new ExtractorProgressTracker(batchContext.Reporter, request.Component, version.ToString());
 
         ScratchDirectory = Directory.CreateTempSubdirectory().FullName;
         _downloader = downloader ?? new DotnetDownloader(releaseManifest ?? ReleaseManifest.Default, policy: policy);
@@ -76,6 +76,8 @@ internal sealed class WindowsBundleArtifact : IInstallArtifact
     public ReleaseVersion? ProductVersion => _download?.ProductVersion;
 
     public IReadOnlyList<string> ExtractedSubcomponents => [];
+
+    public long? DownloadedBytes { get; private set; }
 
     public void Prepare()
     {
@@ -100,6 +102,7 @@ internal sealed class WindowsBundleArtifact : IInstallArtifact
 
         _lockedBundle = lockedBundle;
         _download = download;
+        DownloadedBytes = lockedBundle.Length;
         _progress.CompleteDownload(downloadTask, download.Path);
     }
 
@@ -119,7 +122,6 @@ internal sealed class WindowsBundleArtifact : IInstallArtifact
         // Set only after a successful Commit; validation and repair run before the row shows as installed.
         if (_installTask is { } installTask)
         {
-            installTask.Value = installTask.MaxValue;
             _progress.CompleteExtraction(installTask);
         }
     }
