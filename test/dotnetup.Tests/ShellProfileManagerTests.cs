@@ -465,6 +465,7 @@ public class ShellProfileManagerTests : IDisposable
         entry.Should().Contain($"if [ -x '{FakeDotnetupPath}' ]; then");
         entry.Should().Contain("eval");
         entry.Should().Contain("--shell bash");
+        entry.Should().Contain("--dotnet --dotnetup </dev/null");
         entry.Should().NotContain("--dotnetup-only");
     }
 
@@ -510,6 +511,7 @@ public class ShellProfileManagerTests : IDisposable
         entry.Should().Contain($"if [ -x '{FakeDotnetupPath}' ]; then");
         entry.Should().Contain("eval");
         entry.Should().Contain("--shell zsh");
+        entry.Should().Contain("--dotnet --dotnetup </dev/null");
         entry.Should().NotContain("--dotnetup-only");
     }
 
