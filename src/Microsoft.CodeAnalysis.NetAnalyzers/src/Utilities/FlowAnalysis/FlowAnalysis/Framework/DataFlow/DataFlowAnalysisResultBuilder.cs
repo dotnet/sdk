@@ -46,6 +46,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             ImmutableDictionary<IOperation, PredicateValueKind> predicateValueKindMap,
             (TAbstractAnalysisValue, PredicateValueKind)? returnValueAndPredicateKind,
             ImmutableDictionary<IOperation, IDataFlowAnalysisResult<TAbstractAnalysisValue>> interproceduralResultsMap,
+            ImmutableDictionary<(IOperation Operation, IMethodSymbol Method), IDataFlowAnalysisResult<TAbstractAnalysisValue>> interproceduralResultsByTargetMap,
             ImmutableDictionary<IMethodSymbol, IDataFlowAnalysisResult<TAbstractAnalysisValue>> standaloneLocalFunctionAnalysisResultsMap,
             LambdaAndLocalFunctionAnalysisInfo lambdaAndLocalFunctionAnalysisInfo,
             TAnalysisData entryBlockOutputData,
@@ -78,7 +79,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 null;
 
             return new DataFlowAnalysisResult<TBlockAnalysisResult, TAbstractAnalysisValue>(resultBuilder.ToImmutableDictionaryAndFree(), stateMap,
-                predicateValueKindMap, returnValueAndPredicateKind, interproceduralResultsMap,
+                predicateValueKindMap, returnValueAndPredicateKind, interproceduralResultsMap, interproceduralResultsByTargetMap,
                 standaloneLocalFunctionAnalysisResultsMap, lambdaAndLocalFunctionAnalysisInfo,
                 entryBlockOutputResult, exitBlockOutputResult, exceptionPathsExitBlockOutputResult,
                 mergedStateForUnhandledThrowOperations, analysisDataForUnhandledThrowOperations,
