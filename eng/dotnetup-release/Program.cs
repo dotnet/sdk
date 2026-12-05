@@ -115,6 +115,10 @@ try
             AkaMsUpdateJournal journal = await AkaMsLinkUpdater.UpdateAsync(plan, cdn, client, updateRollbackAllowed,
                 update => ReleaseFiles.WriteJsonAsync(Path.Combine(akaMetadataDirectory, "aka-ms-update.json"), update));
             Console.WriteLine($"Updated {journal.Channel} aka.ms links for {journal.Variant} {journal.Version}; rollback allowed: {journal.RollbackAllowed}.");
+            foreach (AkaMsUpdateFile file in journal.Files)
+            {
+                Console.WriteLine($"{file.ShortUrl} -> {file.ProposedTarget} ({file.OperationStatus}; previous: {file.PreviousTarget ?? "none"})");
+            }
         }
         finally
         {
