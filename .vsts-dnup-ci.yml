@@ -7,7 +7,6 @@ trigger:
     - dnup
     - release/dnup
     - release/dotnetup
-    - release/dev/jorobich/dnup-publishing
 
 pr:
   branches:
@@ -15,7 +14,6 @@ pr:
     - dnup
     - release/dnup
     - release/dotnetup
-    - release/dev/jorobich/dnup-publishing
 
 parameters:
 # When true, runs the pipeline in the same way as the PR pipeline.

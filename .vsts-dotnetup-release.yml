@@ -50,7 +50,7 @@ resources:
   - pipeline: dotnetup
     project: internal
     source: \dotnet\sdk\dotnet-dnup-official-ci
-    branch: refs/heads/release/dev/jorobich/dnup-publishing
+    branch: refs/heads/release/dnup
     tags:
     - PME Signed
     trigger: none
@@ -132,6 +132,10 @@ extends:
             $sourceBuildId = [int]$env:SOURCE_BUILD_ID
             $headers = @{ Authorization = "Bearer $env:SYSTEM_ACCESSTOKEN" }
             $sourceBuild = Invoke-RestMethod -Headers $headers -Uri "https://dev.azure.com/dnceng/internal/_apis/build/builds/$sourceBuildId`?api-version=7.1"
+            # The release tool comes from the selected run, so check the branch before executing it.
+            if ($sourceBuild.sourceBranch -cne 'refs/heads/release/dnup') {
+              throw "The source run must be from release/dnup; got '$($sourceBuild.sourceBranch)'."
+            }
             $sourceBuildPath = Join-Path $env:RELEASEMETADATADIRECTORY 'source-build.json'
             $sourceBuild | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $sourceBuildPath
             & (Join-Path $env:RELEASETOOLSDIRECTORY 'dotnetup-release.exe') prepare `
