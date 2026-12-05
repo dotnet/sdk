@@ -16,7 +16,7 @@ internal sealed class NativeSelfUpdateDownloadHandler : HttpMessageHandler
     {
         string version = advertisedVersion ?? files.Release.Version.ToString();
         ArtifactUri = new Uri($"https://ci.dot.net/public/dotnetup/{version}/dotnetup-win-x64.exe");
-        ChecksumUri = new Uri($"https://ci.dot.net/public-checksums/dotnetup/{version}/dotnetup-win-x64.exe.sha512");
+        ChecksumUri = new Uri(ArtifactUri.AbsoluteUri + ".sha512");
         DailyFinalUri = ArtifactUri;
         _replacementBytes = File.ReadAllBytes(files.ReplacementPath);
         PublishedHash = Convert.ToHexString(SHA512.HashData(_replacementBytes));

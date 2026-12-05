@@ -190,7 +190,9 @@ internal class DotnetDownloader : IArtifactDownloader
         using var resolver = new DailyChannelResolver(_releaseManifest, _httpClient);
         ResolvedDotnetupArtifact resolved = resolver.ResolveDotnetupArtifact(channel, rid);
         var location = BlobFeedUrlBuilder.GetDotnetupFeedLocation(resolved.Version, rid);
-        string hash = TryGetHashFromUrl(location.ChecksumUrl, resolved.Version, "dotnetup", requirePinnedUri: true)
+        var adjacentChecksumUrl = resolved.ArchiveUri.AbsoluteUri + ".sha512";
+        string hash = TryGetHashFromUrl(adjacentChecksumUrl, resolved.Version, "dotnetup", requirePinnedUri: true)
+            ?? TryGetHashFromUrl(location.ChecksumUrl, resolved.Version, "dotnetup", requirePinnedUri: true)
             ?? throw new DotnetInstallException(DotnetInstallErrorCode.ArchiveHashMissing, $"No checksum is published for dotnetup {resolved.Version} ({rid}).");
         return new ResolvedDownload(resolved.ArchiveUri, hash, rid, resolved.Version, IsUnsigned: true, IsDotnetup: true);
     }
