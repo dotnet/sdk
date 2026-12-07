@@ -577,7 +577,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
         }
 
         [TestMethod]
-        public void GivenARidSpecificLocalToolInstalledBeforeANormalOneTheNormalOneInstallsSucceeds()
+        public void GivenARidSpecificLocalToolInstalledFirstANormalLocalToolStillInstalls()
         {
             var ridSpecificTool = new TestToolBuilder.TestToolSettings()
             {
