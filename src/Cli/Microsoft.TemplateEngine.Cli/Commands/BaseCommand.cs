@@ -115,7 +115,8 @@ namespace Microsoft.TemplateEngine.Cli.Commands
         protected internal static async Task CheckTemplatesWithSubCommandName(
             TArgs args,
             TemplatePackageManager templatePackageManager,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            IReporter? reporter = null)
         {
             IReadOnlyList<ITemplateInfo> availableTemplates = await templatePackageManager.GetTemplatesAsync(cancellationToken).ConfigureAwait(false);
             string usedCommandAlias = args.ParseResult.CommandResult.IdentifierToken.Value;
@@ -124,12 +125,13 @@ namespace Microsoft.TemplateEngine.Cli.Commands
                 return;
             }
 
-            Reporter.Output.WriteLine(LocalizableStrings.Commands_TemplateShortNameCommandConflict_Info, usedCommandAlias);
+            reporter ??= Reporter.Output;
+            reporter.WriteLine(LocalizableStrings.Commands_TemplateShortNameCommandConflict_Info, usedCommandAlias);
 
             var example = Example.For<InstantiateCommand>(args.ParseResult).WithArguments(usedCommandAlias);
 
-            Reporter.Output.WriteCommand(example);
-            Reporter.Output.WriteLine();
+            reporter.WriteCommand(example);
+            reporter.WriteLine();
         }
 
         protected static void PrintDeprecationMessage<TDeprecatedCommand, TNewCommand>(ParseResult parseResult, Func<TNewCommand, Option>? additionalNewOptionSelector = null, IReporter? reporter = null)

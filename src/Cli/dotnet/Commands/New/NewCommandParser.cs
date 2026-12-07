@@ -29,6 +29,13 @@ internal static class NewCommandParser
 
     public static Command ConfigureCommand(NewCommandDefinition definition)
     {
+        definition.ListCommand.FormatOption.Action = new RouteVerboseToStdErrAction<NewListOutputFormat>(
+            definition.ListCommand.FormatOption,
+            NewListOutputFormat.json);
+        definition.LegacyListCommand.FormatOption.Action = new RouteVerboseToStdErrAction<NewListOutputFormat>(
+            definition.LegacyListCommand.FormatOption,
+            NewListOutputFormat.json);
+
         return NewCommandFactory.Create(GetEngineHost, definition);
 
         CliTemplateEngineHost GetEngineHost(ParseResult parseResult)
@@ -92,14 +99,9 @@ internal static class NewCommandParser
         }
     }
 
-    private static bool IsJsonFormatOption(ParseResult parseResult, Option<NewListOutputFormat> formatOption)
-    {
-        var optionResult = parseResult.GetResult(formatOption);
-        return optionResult != null
-            && !optionResult.Implicit
-            && !parseResult.Errors.Any(error => error.SymbolResult == optionResult)
-            && optionResult.GetValueOrDefault<NewListOutputFormat>() == NewListOutputFormat.json;
-    }
+    private static bool IsJsonFormatOption(ParseResult parseResult, Option<NewListOutputFormat> formatOption) =>
+        parseResult.HasOption(formatOption)
+        && parseResult.SafelyGetValueForOption(formatOption) == NewListOutputFormat.json;
 
     private static CliTemplateEngineHost CreateHost(
         bool disableSdkTemplates,

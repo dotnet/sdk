@@ -78,7 +78,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         [TestMethod]
         [DataRow("list --format json")]
         [DataRow("list TemplateWithConflictShortName --format json")]
-        public void JsonFormatDoesNotIncludeShortNameConflictHint(string command)
+        public void JsonFormatRoutesShortNameConflictHintToStdErr(string command)
         {
             string customHivePath = CreateTemporaryFolder(folderName: "Home");
             InstallTestTemplate("TemplateWithConflictShortName", _log, customHivePath);
@@ -91,7 +91,8 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
             result
                 .Should()
                 .ExitWith(0)
-                .And.NotHaveStdErr()
+                .And.HaveStdErrContaining("To instantiate the template with short name 'list', run:")
+                .And.HaveStdErrContaining("dotnet new create list")
                 .And.NotHaveStdOutContaining("To instantiate the template with short name 'list'");
 
             using JsonDocument document = JsonDocument.Parse(result.StdOut!);

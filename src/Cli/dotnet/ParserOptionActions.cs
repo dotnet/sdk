@@ -31,6 +31,26 @@ internal abstract class InvocableOptionAction(Option option) : SynchronousComman
 }
 
 #if !CLI_AOT
+internal abstract class LoggingConfigurationOptionAction(Option option) : InvocableOptionAction(option)
+{
+    public override bool Terminating => false;
+}
+
+internal sealed class RouteVerboseToStdErrAction<T>(Option<T> option, T targetValue) : LoggingConfigurationOptionAction(option)
+{
+    public override int Invoke(ParseResult parseResult)
+    {
+        if (parseResult.HasOption(option)
+            && EqualityComparer<T>.Default.Equals(parseResult.SafelyGetValueForOption(option), targetValue))
+        {
+            CommandLoggingContext.SetVerboseToStdErr(true);
+            Reporter.Reset();
+        }
+
+        return 0;
+    }
+}
+
 internal class HandleDiagnosticAction(Option<bool> option) : InvocableOptionAction(option)
 {
     public override bool Terminating => false;
@@ -54,17 +74,18 @@ internal class HandleDiagnosticAction(Option<bool> option) : InvocableOptionActi
         {
             Environment.SetEnvironmentVariable(CommandLoggingContext.Variables.Verbose, bool.TrueString);
             CommandLoggingContext.SetVerbose(true);
-            // The live tree uses TemplateEngine wrapper commands, so look the option up by name and type.
-            Option<Commands.New.NewListOutputFormat>? newListFormatOption = parseResult.CommandResult.Command.Options
-                .OfType<Option<Commands.New.NewListOutputFormat>>()
-                .FirstOrDefault(o => o.Name == Commands.New.NewListCommandDefinition.FormatOptionName);
-            if (newListFormatOption is not null
-                && parseResult.GetResult(newListFormatOption) is { Implicit: false } formatResult
-                && !parseResult.Errors.Any(error => error.SymbolResult == formatResult)
-                && formatResult.GetValueOrDefault<Commands.New.NewListOutputFormat>() == Commands.New.NewListOutputFormat.json)
+
+            // Global -d precedes the subcommand in token order, so System.CommandLine runs this preaction
+            // before subcommand option preactions. Run any logging-configuration preactions on the target
+            // command first so DotnetCliHomeUsed respects their stderr routing.
+            foreach (Option commandOption in parseResult.CommandResult.Command.Options)
             {
-                CommandLoggingContext.SetVerboseToStdErr(true);
+                if (commandOption.Action is LoggingConfigurationOptionAction loggingAction)
+                {
+                    loggingAction.Invoke(parseResult);
+                }
             }
+
             Reporter.Reset();
 
             var home = Env.GetEnvironmentVariable(CliFolderPathCalculator.DotnetHomeVariableName);
