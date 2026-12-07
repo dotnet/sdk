@@ -11,7 +11,6 @@ using Microsoft.Build.Execution;
 using Microsoft.DotNet.Cli.Commands.Run;
 using Microsoft.DotNet.Cli.Utils;
 using Microsoft.DotNet.FileBasedPrograms;
-using Microsoft.DotNet.ProjectTools;
 using Spectre.Console;
 
 namespace Microsoft.DotNet.Cli.Commands.Project.Convert;
@@ -37,8 +36,12 @@ internal sealed class ProjectConvertCommand : CommandBase<ProjectConvertCommandD
         _interactive = parseResult.GetValue(Definition.InteractiveOption);
     }
 
-    public override int Execute()
+    public override int Execute(CancellationToken cancellationToken) => ExecuteAsync(cancellationToken).AsTask().GetAwaiter().GetResult();
+
+    public async ValueTask<int> ExecuteAsync(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         // Check the entry point file path.
         string file = Path.GetFullPath(_file);
         if (!VirtualProjectBuilder.IsValidEntryPointPath(file))
@@ -49,17 +52,17 @@ internal sealed class ProjectConvertCommand : CommandBase<ProjectConvertCommandD
         string targetDirectory = DetermineOutputDirectory(file);
 
         // Create a project instance for evaluation.
-        var projectCollection = new ProjectCollection();
+        var projectCollection = new ProjectCollection().Wrap();
 
-        var builder = new VirtualProjectBuilder(file, VirtualProjectBuildingCommand.TargetFramework);
+        var builder = new VirtualProjectBuilder(BuildService.Instance, file, VirtualProjectBuildingCommand.TargetFramework);
 
-        builder.CreateProjectInstance(
+        var result = await builder.CreateProjectInstanceAsync(
             projectCollection,
             VirtualProjectBuildingCommand.ThrowingReporter,
-            out var projectInstance,
-            projectRootElement: out _,
-            out var evaluatedDirectives,
             validateAllDirectives: !_force);
+
+        var projectInstance = result.Project;
+        var evaluatedDirectives = result.EvaluatedDirectives;
 
         // When the entry point has #:ref directives, place all converted projects in subfolders.
         bool hasRefs = evaluatedDirectives.Any(static d => d is CSharpDirective.Ref);
@@ -70,16 +73,16 @@ internal sealed class ProjectConvertCommand : CommandBase<ProjectConvertCommandD
         if (hasRefs)
         {
             var usedFolderNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { entryPointName };
-            ValidateRefTargetDirectories(evaluatedDirectives, Path.GetDirectoryName(file)!,
+            await ValidateRefTargetDirectoriesAsync(evaluatedDirectives, Path.GetDirectoryName(file)!,
                 new HashSet<string>(StringComparer.OrdinalIgnoreCase), usedFolderNames);
         }
 
-        var convertedEntryPoint = ConvertFile(file, entryPointOutputDir, isEntryPointFile: true);
+        var convertedEntryPoint = await ConvertFileAsync(file, entryPointOutputDir, isEntryPointFile: true);
 
         // Convert referenced files (#:ref directives) into library projects.
         var convertedRefFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var refIncludeItems = new List<IncludedItem>();
-        ConvertReferencedFiles(evaluatedDirectives, Path.GetDirectoryName(file)!);
+        await ConvertReferencedFilesAsync(evaluatedDirectives, Path.GetDirectoryName(file)!);
 
         // Handle deletion of source files if requested.
         bool shouldDelete = _deleteSource || TryAskForDeleteSource();
@@ -108,12 +111,12 @@ internal sealed class ProjectConvertCommand : CommandBase<ProjectConvertCommandD
 
         return 0;
 
-        ConvertedFile ConvertFile(string sourceFile, string outputDirectory, bool isEntryPointFile)
+        async ValueTask<ConvertedFile> ConvertFileAsync(string sourceFile, string outputDirectory, bool isEntryPointFile)
         {
             var sourceDirectory = Path.GetDirectoryName(sourceFile)!;
 
             VirtualProjectBuilder fileBuilder;
-            ProjectInstance fileProjectInstance;
+            IProjectInstance fileProjectInstance;
             ImmutableArray<CSharpDirective> fileDirectives;
 
             if (isEntryPointFile)
@@ -124,19 +127,19 @@ internal sealed class ProjectConvertCommand : CommandBase<ProjectConvertCommandD
             }
             else
             {
-                fileBuilder = new VirtualProjectBuilder(sourceFile, VirtualProjectBuildingCommand.TargetFramework);
+                fileBuilder = new VirtualProjectBuilder(BuildService.Instance, sourceFile, VirtualProjectBuildingCommand.TargetFramework);
 
-                fileBuilder.CreateProjectInstance(
+                var result = await fileBuilder.CreateProjectInstanceAsync(
                     projectCollection,
                     VirtualProjectBuildingCommand.ThrowingReporter,
-                    out fileProjectInstance,
-                    projectRootElement: out _,
-                    out fileDirectives,
                     validateAllDirectives: !_force);
+
+                fileProjectInstance = result.Project;
+                fileDirectives = result.EvaluatedDirectives;
             }
 
             // Find other items to copy over, e.g., default Content items like JSON files in Web apps.
-            var includeItems = FindIncludedItems(fileBuilder, fileProjectInstance, sourceFile).ToImmutableArray();
+            var includeItems = (await FindIncludedItemsAsync(fileBuilder, fileProjectInstance, sourceFile).ToArrayAsync()).ToImmutableArray();
 
             CreateDirectory(outputDirectory);
 
@@ -185,12 +188,13 @@ internal sealed class ProjectConvertCommand : CommandBase<ProjectConvertCommandD
             {
                 using var stream = File.Open(projectFile, FileMode.Create, FileAccess.Write);
                 using var writer = new StreamWriter(stream, Encoding.UTF8);
+                var unwrapped = fileProjectInstance.Unwrap();
                 VirtualProjectBuilder.WriteProjectFile(
                     writer,
                     projectDirectives,
-                    GetDefaultProperties(fileProjectInstance),
+                    GetDefaultProperties(unwrapped),
                     isVirtualProject: false,
-                    userSecretsId: isEntryPointFile ? DetermineUserSecretsId(fileProjectInstance) : null,
+                    userSecretsId: isEntryPointFile ? DetermineUserSecretsId(unwrapped) : null,
                     explicitProjectItems: explicitProjectItems);
             }
         }
@@ -270,7 +274,7 @@ internal sealed class ProjectConvertCommand : CommandBase<ProjectConvertCommandD
             }
         }
 
-        void ConvertReferencedFiles(ImmutableArray<CSharpDirective> directives, string sourceDirectory)
+        async ValueTask ConvertReferencedFilesAsync(ImmutableArray<CSharpDirective> directives, string sourceDirectory)
         {
             foreach (var directive in directives)
             {
@@ -290,16 +294,16 @@ internal sealed class ProjectConvertCommand : CommandBase<ProjectConvertCommandD
                 var refDir = Path.GetDirectoryName(refPath)!;
                 var refTargetDirectory = Path.Combine(targetDirectory, refName);
 
-                var convertedReference = ConvertFile(refPath, refTargetDirectory, isEntryPointFile: false);
+                var convertedReference = await ConvertFileAsync(refPath, refTargetDirectory, isEntryPointFile: false);
 
                 refIncludeItems.AddRange(convertedReference.IncludeItems);
 
                 // Recursively convert referenced files in the referenced file.
-                ConvertReferencedFiles(convertedReference.EvaluatedDirectives, refDir);
+                await ConvertReferencedFilesAsync(convertedReference.EvaluatedDirectives, refDir);
             }
         }
 
-        void ValidateRefTargetDirectories(ImmutableArray<CSharpDirective> directives, string sourceDirectory, HashSet<string> visited, HashSet<string> usedFolderNames)
+        async ValueTask ValidateRefTargetDirectoriesAsync(ImmutableArray<CSharpDirective> directives, string sourceDirectory, HashSet<string> visited, HashSet<string> usedFolderNames)
         {
             foreach (var directive in directives)
             {
@@ -330,27 +334,25 @@ internal sealed class ProjectConvertCommand : CommandBase<ProjectConvertCommandD
                 }
 
                 // Recursively validate transitive refs.
-                var refBuilder = new VirtualProjectBuilder(refPath, VirtualProjectBuildingCommand.TargetFramework);
-                refBuilder.CreateProjectInstance(
+                var refBuilder = new VirtualProjectBuilder(BuildService.Instance, refPath, VirtualProjectBuildingCommand.TargetFramework);
+                var result = await refBuilder.CreateProjectInstanceAsync(
                     projectCollection,
                     VirtualProjectBuildingCommand.ThrowingReporter,
-                    project: out _,
-                    projectRootElement: out _,
-                    out var refDirectives,
                     validateAllDirectives: !_force);
-                ValidateRefTargetDirectories(refDirectives, refDir, visited, usedFolderNames);
+                var refDirectives = result.EvaluatedDirectives;
+                await ValidateRefTargetDirectoriesAsync(refDirectives, refDir, visited, usedFolderNames);
             }
         }
 
-        IEnumerable<IncludedItem> FindIncludedItems(
-            VirtualProjectBuilder fileBuilder, ProjectInstance fileProjectInstance, string sourceFile)
+        async IAsyncEnumerable<IncludedItem> FindIncludedItemsAsync(
+            VirtualProjectBuilder fileBuilder, IProjectInstance fileProjectInstance, string sourceFile)
         {
             string sourceFileDirectory = PathUtilities.EnsureTrailingSlash(Path.GetDirectoryName(sourceFile)!);
 
             // Include only items we know are files.
-            var mapping = fileBuilder.GetItemMapping(fileProjectInstance, VirtualProjectBuildingCommand.ThrowingReporter);
+            var mapping = await fileBuilder.GetItemMappingAsync(fileProjectInstance, VirtualProjectBuildingCommand.ThrowingReporter);
 
-            var items = mapping.SelectMany(e => fileProjectInstance.GetItems(e.ItemType));
+            var items = mapping.SelectMany(e => fileProjectInstance.Unwrap().GetItems(e.ItemType));
 
             var topLevelFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -402,7 +404,15 @@ internal sealed class ProjectConvertCommand : CommandBase<ProjectConvertCommandD
                     bool.TrueString,
                     StringComparison.OrdinalIgnoreCase);
 
-                yield return new IncludedItem(item.ItemType, itemFullPath, itemRelativePath, fromIncludeDirective);
+                // Do not carry over SDK-inferred metadata such as Link when copying files.
+                var metadata = fromIncludeDirective
+                    ? item.GetMetadataValue(VirtualProjectBuilder.IncludeDirectiveMetadataNames)
+                        .Split(';', StringSplitOptions.RemoveEmptyEntries)
+                        .Select(name => (name, ProjectCollection.Escape(item.GetMetadataValue(name))))
+                        .ToImmutableArray()
+                    : [];
+
+                yield return new IncludedItem(item.ItemType, itemFullPath, itemRelativePath, fromIncludeDirective, metadata);
             }
         }
 
@@ -414,11 +424,10 @@ internal sealed class ProjectConvertCommand : CommandBase<ProjectConvertCommandD
         {
             // The converted project is evaluated after files are copied so SDK defaults can pick up
             // items such as Compile/None/Content naturally. Explicitly write only copied items that are
-            // missing from that evaluation, plus the entry point when Compile defaults do not include it.
+            // missing from that evaluation, updating metadata on items already included by defaults.
             var candidateItems = includeItems
                 .Where(static item => item.FromIncludeDirective)
-                .Select(item => (item.ItemType, item.RelativePath, OutputFullPath: Path.GetFullPath(Path.Combine(outputDirectory, item.RelativePath))))
-                .Distinct()
+                .Select(item => (item.ItemType, item.RelativePath, item.Metadata, OutputFullPath: Path.GetFullPath(Path.Combine(outputDirectory, item.RelativePath))))
                 .ToArray();
 
             using var outputProjectCollection = new ProjectCollection();
@@ -441,25 +450,50 @@ internal sealed class ProjectConvertCommand : CommandBase<ProjectConvertCommandD
                 }
             }
 
-            var addedExplicitItems = new HashSet<ProjectItemKey>(ProjectItemComparer.Instance);
+            var processedItems = new Dictionary<ProjectItemKey, List<ImmutableArray<(string Name, string Value)>>>(ProjectItemComparer.Instance);
             var explicitProjectItems = ImmutableArray.CreateBuilder<VirtualProjectBuilder.ExplicitProjectItem>();
 
             var entryPointOutputFullPath = Path.GetFullPath(entryPointOutputPath);
-            AddExplicitProjectItem("Compile", entryPointOutputFullPath, Path.GetRelativePath(outputDirectory, entryPointOutputFullPath));
+            var entryPointKey = new ProjectItemKey("Compile", entryPointOutputFullPath);
+            var entryPointMetadata = candidateItems.FirstOrDefault(item =>
+                ProjectItemComparer.Instance.Equals(new ProjectItemKey(item.ItemType, item.OutputFullPath), entryPointKey)).Metadata;
+            AddExplicitProjectItem("Compile", entryPointOutputFullPath, Path.GetRelativePath(outputDirectory, entryPointOutputFullPath), entryPointMetadata);
 
             foreach (var item in candidateItems)
             {
-                AddExplicitProjectItem(item.ItemType, item.OutputFullPath, item.RelativePath);
+                AddExplicitProjectItem(item.ItemType, item.OutputFullPath, item.RelativePath, item.Metadata);
             }
 
             return explicitProjectItems.ToImmutable();
 
-            void AddExplicitProjectItem(string itemType, string fullPath, string include)
+            void AddExplicitProjectItem(string itemType, string fullPath, string include, ImmutableArray<(string Name, string Value)> metadata)
             {
                 var itemKey = new ProjectItemKey(itemType, fullPath);
-                if (!automaticallyIncludedItems.Contains(itemKey) && addedExplicitItems.Add(itemKey))
+                if (metadata.IsDefault)
                 {
-                    explicitProjectItems.Add(new VirtualProjectBuilder.ExplicitProjectItem(itemType, include));
+                    metadata = [];
+                }
+
+                if (!processedItems.TryGetValue(itemKey, out var previousMetadata))
+                {
+                    previousMetadata = [];
+                    processedItems.Add(itemKey, previousMetadata);
+                }
+
+                if (previousMetadata.Any(previous => previous.SequenceEqual(metadata)))
+                {
+                    return;
+                }
+
+                bool isUpdate = previousMetadata.Count == 0 && automaticallyIncludedItems.Contains(itemKey);
+                previousMetadata.Add(metadata);
+                if (!isUpdate || !metadata.IsEmpty)
+                {
+                    explicitProjectItems.Add(new VirtualProjectBuilder.ExplicitProjectItem(itemType, include)
+                    {
+                        IsUpdate = isUpdate,
+                        Metadata = metadata,
+                    });
                 }
             }
         }
@@ -539,6 +573,7 @@ internal sealed class ProjectConvertCommand : CommandBase<ProjectConvertCommandD
                     result.Add(new CSharpDirective.Project(refDirective.Info, relativePath)
                     {
                         OriginalName = refDirective.OriginalName,
+                        Metadata = refDirective.Metadata,
                     });
                     continue;
                 }
@@ -571,7 +606,12 @@ internal sealed class ProjectConvertCommand : CommandBase<ProjectConvertCommandD
         ImmutableArray<CSharpDirective> EvaluatedDirectives,
         ImmutableArray<IncludedItem> IncludeItems);
 
-    private readonly record struct IncludedItem(string ItemType, string FullPath, string RelativePath, bool FromIncludeDirective);
+    private readonly record struct IncludedItem(
+        string ItemType,
+        string FullPath,
+        string RelativePath,
+        bool FromIncludeDirective,
+        ImmutableArray<(string Name, string Value)> Metadata);
 
     private readonly record struct ProjectItemKey(string ItemType, string FullPath);
 

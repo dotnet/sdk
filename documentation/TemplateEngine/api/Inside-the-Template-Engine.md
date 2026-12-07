@@ -206,9 +206,9 @@ Template engine also provides [default non-managed provider
 implementation](../../../src/TemplateEngine/Microsoft.TemplateEngine.Utils/DefaultTemplatePackageProvider.cs)
 that can be used by other hosts to build simple providers or base implementation
 on. Here are two examples:
-[SdkTemplates](../../../src/Cli/dotnet/commands/dotnet-new/BuiltInTemplatePackageProvider.cs)
+[SdkTemplates](../../../src/Cli/dotnet/Commands/New/BuiltInTemplatePackageProvider.cs)
 and
-[OptionalWorkloads](../../../src/Cli/dotnet/commands/dotnet-new/OptionalWorkloadProvider.cs).
+[OptionalWorkloads](../../../src/Cli/dotnet/Commands/New/OptionalWorkloadProvider.cs).
 
 ### Prioritizing the providers
 
@@ -241,6 +241,12 @@ Template engine provides two installer implementations:
 
 You can use them when implementing your own providers, they are available from
 IComponentManager.
+
+When package verification is enabled, downloaded signed NuGet packages are
+verified using `dotnet nuget verify --all` before installation. Unsigned packages
+are accepted only when NuGet's `signatureValidationMode` is `accept` and the
+source does not declare `allRepositorySigned=true`. A client policy of `require`
+or a repository signing requirement rejects unsigned packages.
 
 ## [Mount point](../../../src/TemplateEngine/Microsoft.TemplateEngine.Abstractions/Mount/IMountPoint.cs)
 

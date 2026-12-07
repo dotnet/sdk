@@ -339,16 +339,21 @@ namespace Microsoft.DotNet.Cli.Test.Tests
         [DataRow("m", false)]
         [DataRow("n", true)]
         [DataRow("d", true)]
-        [DataRow("diag", true)]
+        [DataRow("diag", true, IgnoreMessage = "https://github.com/dotnet/sdk/issues/54781")]
         public void ItUsesVerbosityPassedToDefineVerbosityOfConsoleLoggerOfTheTests(string verbosity, bool shouldShowPassedTests)
         {
             // Copy and restore VSTestCore project in output directory of project dotnet-vstest.Tests
             var testProjectDirectory = CopyAndRestoreVSTestDotNetCoreTestApp([verbosity, shouldShowPassedTests]);
 
-            // Call test
+            new DotnetCommand(Log, "build")
+                .WithWorkingDirectory(testProjectDirectory)
+                .Execute("--no-restore")
+                .Should().Pass();
+
+            // Keep MSBuild logging from interleaving with VSTest's separately configured console logger.
             CommandResult result = new DotnetTestCommand(Log, disableNewOutput: true)
                                         .WithWorkingDirectory(testProjectDirectory)
-                                        .Execute("-v", verbosity);
+                                        .Execute("--no-build", "-v", verbosity, "-clp:Verbosity=Quiet");
 
             // Verify
             if (!SdkTestContext.IsLocalized())

@@ -24,6 +24,16 @@ namespace Microsoft.TemplateEngine.Core.Matching
 
         public int OldestRequiredSequenceNumber => _activePaths.Count == 0 ? _expectedSequenceNumber : _activePaths[0].StartSequenceNumber;
 
+        internal void AdvanceTo(int sequenceNumber)
+        {
+            if (sequenceNumber >= _expectedSequenceNumber)
+            {
+                // Operations can consume input without passing the skipped bytes through Accept.
+                _activePaths.Clear();
+                _expectedSequenceNumber = sequenceNumber;
+            }
+        }
+
         //TODO: Figure out how to do readahead detection better - tracking the last seen sequence number
         //  is too slow
         public bool Accept(byte data, ref int sequenceNumber, out TerminalLocation<T>? terminal)
@@ -96,7 +106,7 @@ namespace Microsoft.TemplateEngine.Core.Matching
                 {
                     //If we matched another byte, advance the current node in
                     //  the path and log the encountered terminal (if applicable)
-                    if (path.CurrentNode.NextNodes.TryGetValue(data, out next))
+                    if (path.CurrentNode.TryGetNextNode(data, out next))
                     {
                         path.CurrentNode = next;
 
@@ -121,7 +131,7 @@ namespace Microsoft.TemplateEngine.Core.Matching
             }
 
             //Try to start a new path in the trie
-            if (_trie.NextNodes.TryGetValue(data, out next))
+            if (_trie.TryGetNextNode(data, out next))
             {
                 TriePath<T> path = new TriePath<T>(sequenceNumber)
                 {

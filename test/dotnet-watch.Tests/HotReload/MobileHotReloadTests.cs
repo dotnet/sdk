@@ -23,8 +23,8 @@ public class MobileHotReloadTests : DotNetWatchTestBase
 
         App.Start(testAsset, []);
 
-        await App.WaitForOutputLineContaining("Started");
-        await App.WaitForOutputLineContaining(MessageDescriptor.WaitingForChanges);
+        await App.WaitUntilOutputContains("Started");
+        await App.WaitUntilOutputContains(MessageDescriptor.WaitingForChanges);
 
         // Verify the app is detected as requiring WebSocket transport with a dynamically assigned port
         await App.WaitUntilOutputContains(MessageDescriptor.ApplicationKind_WebSockets);
@@ -38,6 +38,27 @@ public class MobileHotReloadTests : DotNetWatchTestBase
             """Console.WriteLine("Changed!");"""));
 
         await App.AssertOutputLineStartsWith("Changed!");
+    }
+
+    [TestMethod]
+    public async Task BootstrapValuesAreNotInheritedByRunOrBuild()
+    {
+        var testAsset = TestAssets.CopyTestAsset("WatchMobileApp").WithSource()
+            .WithProjectChanges(project =>
+            {
+                project.Root!.Add(
+                    new XElement("Target",
+                        new XAttribute("Name", "CheckHotReloadBootstrapEnvironment"),
+                        new XAttribute("BeforeTargets", "Build;ComputeRunArguments"),
+                        new XElement("Error",
+                            new XAttribute("Condition", "'$(DOTNET_WATCH_HOTRELOAD_WEBSOCKET_ENDPOINT)' != '' or '$(DOTNET_WATCH_HOTRELOAD_WEBSOCKET_KEY)' != ''"),
+                            new XAttribute("Text", "Hot Reload bootstrap values must not be inherited by run or build."))));
+            });
+
+        App.Start(testAsset, []);
+        await App.WaitUntilOutputContains("Started");
+        await App.WaitUntilOutputContains("WebSocket client connected");
+        App.AssertOutputDoesNotContain("Hot Reload bootstrap values must not be inherited");
     }
 
     [TestMethod]

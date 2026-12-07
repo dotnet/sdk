@@ -4,11 +4,9 @@
 #nullable disable
 
 using System.Collections.Concurrent;
-using Microsoft.DotNet.Cli.Extensions;
 using Microsoft.DotNet.Cli.NugetPackageDownloader;
 using Microsoft.DotNet.Cli.ToolPackage;
 using Microsoft.DotNet.Cli.Utils;
-using Microsoft.DotNet.Cli.Utils.Extensions;
 using Microsoft.Extensions.EnvironmentAbstractions;
 using NuGet.Common;
 using NuGet.Configuration;
@@ -72,7 +70,7 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
         RestoreActionConfig restoreActionConfig = null,
         Func<IEnumerable<Task>> timer = null,
         bool verifySignatures = false,
-        bool shouldUsePackageSourceMapping = false,
+        bool shouldUsePackageSourceMapping = true,
         VerbosityOptions verbosityOptions = VerbosityOptions.normal,
         string currentWorkingDirectory = null)
     {
@@ -137,13 +135,15 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
     /// <param name="reporter">Reporter for user-facing output; defaults to <see cref="NullReporter"/> if not provided.</param>
     /// <param name="restoreActionConfig">NuGet restore configuration; defaults to a new instance if not provided.</param>
     /// <param name="shouldUsePackageSourceMapping">Whether package source mapping is in use; defaults to <see langword="true"/>.</param>
+    /// <param name="currentWorkingDirectory">Captured directory for resolving NuGet configuration.</param>
     public static NuGetPackageDownloader CreateForWorkloads(
         DirectoryPath packageInstallDir,
         bool verifyNuGetSignatures,
         ILogger verboseLogger = null,
         IReporter reporter = null,
         RestoreActionConfig restoreActionConfig = null,
-        bool shouldUsePackageSourceMapping = true)
+        bool shouldUsePackageSourceMapping = true,
+        string currentWorkingDirectory = null)
     {
         return new NuGetPackageDownloader(
             packageInstallDir,
@@ -153,10 +153,12 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
             reporter,
             restoreActionConfig: restoreActionConfig,
             verifySignatures: verifyNuGetSignatures,
-            shouldUsePackageSourceMapping: shouldUsePackageSourceMapping);
+            shouldUsePackageSourceMapping: shouldUsePackageSourceMapping,
+            currentWorkingDirectory: currentWorkingDirectory);
     }
 
     public async Task<string> DownloadPackageAsync(PackageId packageId,
+        CancellationToken cancellationToken,
         NuGetVersion packageVersion = null,
         PackageSourceLocation packageSourceLocation = null,
         bool includePreview = false,
@@ -164,10 +166,14 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
         DirectoryPath? downloadFolder = null,
         PackageSourceMapping packageSourceMapping = null)
     {
-        CancellationToken cancellationToken = CancellationToken.None;
-
-        (var source, var resolvedPackageVersion) = await GetPackageSourceAndVersion(packageId, packageVersion,
-            packageSourceLocation, includePreview, includeUnlisted ?? packageVersion is not null, packageSourceMapping).ConfigureAwait(false);
+        (var source, var resolvedPackageVersion) = await GetPackageSourceAndVersion(
+            packageId,
+            cancellationToken,
+            packageVersion,
+            packageSourceLocation,
+            includePreview,
+            includeUnlisted ?? packageVersion is not null,
+            packageSourceMapping).ConfigureAwait(false);
 
         FindPackageByIdResource resource = null;
         SourceRepository repository = GetSourceRepository(source);
@@ -198,7 +204,9 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
             destinationStream,
             _cacheSettings,
             _verboseLogger,
-            cancellationToken));
+            cancellationToken),
+            cancellationToken,
+            timer: _retryTimer ?? (() => ExponentialRetry.Timer(ExponentialRetry.Intervals, cancellationToken)));
         destinationStream.Close();
 
         if (!success)
@@ -211,7 +219,7 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
         // Delete file if verification fails
         try
         {
-            await VerifySigning(nupkgPath, repository);
+            await VerifySigning(nupkgPath, repository, cancellationToken);
         }
         catch (NuGetPackageInstallerException)
         {
@@ -251,7 +259,7 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
     /// </remarks>
     /// <param name="nupkgPath">Full path to the downloaded <c>.nupkg</c> file.</param>
     /// <param name="repository">The NuGet source repository the package was downloaded from.</param>
-    private async Task VerifySigning(string nupkgPath, SourceRepository repository)
+    private async Task VerifySigning(string nupkgPath, SourceRepository repository, CancellationToken cancellationToken)
     {
         if (!_verifySignatures && !_validationMessagesDisplayed)
         {
@@ -268,7 +276,7 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
         }
 
         if (repository is not null &&
-            await repository.GetResourceAsync<RepositorySignatureResource>().ConfigureAwait(false) is RepositorySignatureResource resource &&
+            await repository.GetResourceAsync<RepositorySignatureResource>(cancellationToken).ConfigureAwait(false) is RepositorySignatureResource resource &&
             resource.AllRepositorySigned)
         {
             string commandOutput;
@@ -280,8 +288,8 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
             //
             // With source mapping:    NuGetVerify() = valid NuGet signature (any trusted signer)
             //   -> Package source mapping already constrains feeds, so first-party requirement is relaxed.
-            if ((!_shouldUsePackageSourceMapping && !_firstPartyNuGetPackageSigningVerifier.Verify(new FilePath(nupkgPath), out commandOutput)) ||
-                (_shouldUsePackageSourceMapping && !FirstPartyNuGetPackageSigningVerifier.NuGetVerify(new FilePath(nupkgPath), out commandOutput, _currentWorkingDirectory)))
+            if ((!_shouldUsePackageSourceMapping && !_firstPartyNuGetPackageSigningVerifier.Verify(new FilePath(nupkgPath), cancellationToken, out commandOutput)) ||
+                (_shouldUsePackageSourceMapping && !FirstPartyNuGetPackageSigningVerifier.NuGetVerify(new FilePath(nupkgPath), cancellationToken, out commandOutput, _currentWorkingDirectory)))
             {
                 throw new NuGetPackageInstallerException(string.Format(CliStrings.FailedToValidatePackageSigning, commandOutput));
             }
@@ -299,11 +307,12 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
     }
 
     public async Task<string> GetPackageUrl(PackageId packageId,
+        CancellationToken cancellationToken,
         NuGetVersion packageVersion = null,
         PackageSourceLocation packageSourceLocation = null,
         bool includePreview = false)
     {
-        (var source, var resolvedPackageVersion) = await GetPackageSourceAndVersion(packageId, packageVersion, packageSourceLocation, includePreview).ConfigureAwait(false);
+        (var source, var resolvedPackageVersion) = await GetPackageSourceAndVersion(packageId, cancellationToken, packageVersion, packageSourceLocation, includePreview).ConfigureAwait(false);
 
         SourceRepository repository = GetSourceRepository(source);
         if (repository.PackageSource.IsLocal)
@@ -314,14 +323,17 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
             );
         }
 
-        ServiceIndexResourceV3 serviceIndexResource = repository.GetResourceAsync<ServiceIndexResourceV3>().Result;
+        ServiceIndexResourceV3 serviceIndexResource = await repository.GetResourceAsync<ServiceIndexResourceV3>(cancellationToken).ConfigureAwait(false);
         IReadOnlyList<Uri> packageBaseAddress =
             serviceIndexResource?.GetServiceEntryUris(ServiceTypes.PackageBaseAddress);
 
         return GetNupkgUrl(packageBaseAddress[0].ToString(), packageId, resolvedPackageVersion);
     }
 
-    public async Task<IEnumerable<string>> ExtractPackageAsync(string packagePath, DirectoryPath targetFolder)
+    public async Task<IEnumerable<string>> ExtractPackageAsync(
+        string packagePath,
+        DirectoryPath targetFolder,
+        CancellationToken cancellationToken)
     {
         await using FileStream packageStream = File.OpenRead(packagePath);
         PackageFolderReader packageReader = new(targetFolder.Value);
@@ -331,8 +343,6 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
             null,
             _verboseLogger);
         NuGetPackagePathResolver packagePathResolver = new(targetFolder.Value);
-        CancellationToken cancellationToken = CancellationToken.None;
-
         var allFilesInPackage = await PackageExtractor.ExtractPackageAsync(
             targetFolder.Value,
             packageStream,
@@ -351,10 +361,21 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
                 var permissionList = FileList.Deserialize(workloadUnixFilePermissions);
                 foreach (var fileAndPermission in permissionList.File)
                 {
+                    string fullPath = Path.GetFullPath(Path.Combine(targetFolder.Value, fileAndPermission.Path));
+
+                    // Because packages are assumed fully trusted, this check exists to prevent improperly authored packages
+                    // from accidentally modifying files they may not have intended to modify. It is not intended to police
+                    // the set of capabilities available to the package.
+                    if (!fullPath.StartsWith(Path.GetFullPath(targetFolder.Value) + Path.DirectorySeparatorChar))
+                    {
+                        throw new GracefulException(string.Format(CliStrings.ResolvedPathEscapesTargetDirectory, fullPath, targetFolder.Value));
+                    }
+
                     _filePermissionSetter
                         .SetPermission(
-                            Path.Combine(targetFolder.Value, fileAndPermission.Path),
-                            fileAndPermission.Permission);
+                            fullPath,
+                            fileAndPermission.Permission,
+                            cancellationToken);
                 }
             }
         }
@@ -362,21 +383,24 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
         return allFilesInPackage;
     }
 
-    public async Task<IEnumerable<IPackageSearchMetadata>> GetLatestVersionsOfPackage(string packageId, bool includePreview, int numberOfResults)
+    public async Task<IEnumerable<IPackageSearchMetadata>> GetLatestVersionsOfPackage(
+        string packageId,
+        bool includePreview,
+        int numberOfResults,
+        CancellationToken cancellationToken)
     {
         IEnumerable<PackageSource> packageSources = LoadNuGetSources(new PackageId(packageId), null, null);
-        return (await GetLatestVersionsInternalAsync(packageId, packageSources, includePreview, CancellationToken.None, numberOfResults)).Select(result => result.Item2);
+        return (await GetLatestVersionsInternalAsync(packageId, packageSources, includePreview, cancellationToken, numberOfResults)).Select(result => result.Item2);
     }
 
     private async Task<(PackageSource, NuGetVersion)> GetPackageSourceAndVersion(PackageId packageId,
+         CancellationToken cancellationToken,
          NuGetVersion packageVersion = null,
          PackageSourceLocation packageSourceLocation = null,
          bool includePreview = false,
          bool includeUnlisted = false,
          PackageSourceMapping packageSourceMapping = null)
     {
-        CancellationToken cancellationToken = CancellationToken.None;
-
         IPackageSearchMetadata packageMetadata;
 
         IEnumerable<PackageSource> packagesSources = LoadNuGetSources(packageId, packageSourceLocation, packageSourceMapping);
@@ -523,7 +547,7 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
             {
                 throw new NuGetPackageInstallerException(string.Format(CliStrings.FailedToFindSourceUnderPackageSourceMapping, packageId));
             }
-            defaultSources = [.. defaultSources.Where(source => sources.Contains(source.Name))];
+            defaultSources = [.. defaultSources.Where(source => sources.Contains(source.Name, StringComparer.OrdinalIgnoreCase))];
             if (defaultSources.Count == 0)
             {
                 throw new NuGetPackageInstallerException(string.Format(CliStrings.FailedToMapSourceUnderPackageSourceMapping, packageId));
@@ -772,17 +796,21 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
             if (stableVersions.Any())
             {
                 var results = stableVersions.OrderByDescending(r => r.package.Identity.Version);
-                return numberOfResults > 0 /* 0 indicates 'all' */ ? results.Take(numberOfResults) : results;
+                return TakeRequestedResults(results, numberOfResults);
             }
         }
 
         IEnumerable<(PackageSource, IPackageSearchMetadata)> latestVersions = accumulativeSearchResults
             .OrderByDescending(r => r.package.Identity.Version);
-        return latestVersions.Take(numberOfResults);
+        return TakeRequestedResults(latestVersions, numberOfResults);
     }
+
+    private static IEnumerable<T> TakeRequestedResults<T>(IEnumerable<T> results, int numberOfResults)
+        => numberOfResults > 0 ? results.Take(numberOfResults) : results;
 
     public async Task<NuGetVersion> GetBestPackageVersionAsync(PackageId packageId,
         VersionRange versionRange,
+        CancellationToken cancellationToken,
          PackageSourceLocation packageSourceLocation = null)
     {
         if (versionRange.MinVersion != null && versionRange.MaxVersion != null && versionRange.MinVersion == versionRange.MaxVersion)
@@ -790,16 +818,16 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
             return versionRange.MinVersion;
         }
 
-        return (await GetBestPackageVersionAndSourceAsync(packageId, versionRange, packageSourceLocation)
+        return (await GetBestPackageVersionAndSourceAsync(packageId, versionRange, cancellationToken, packageSourceLocation)
             .ConfigureAwait(false))
             .version;
     }
 
     public async Task<(NuGetVersion version, PackageSource source)> GetBestPackageVersionAndSourceAsync(PackageId packageId,
         VersionRange versionRange,
-         PackageSourceLocation packageSourceLocation = null)
+        CancellationToken cancellationToken,
+        PackageSourceLocation packageSourceLocation = null)
     {
-        CancellationToken cancellationToken = CancellationToken.None;
         IPackageSearchMetadata packageMetadata;
 
         IEnumerable<PackageSource> packagesSources = LoadNuGetSources(packageId, packageSourceLocation);
@@ -926,20 +954,29 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
             _verboseLogger.LogWarning(e.ToString());
             foundPackages = Enumerable.Empty<PackageSearchMetadata>();
         }
+        catch (FatalProtocolException e)
+        {
+            throw new NuGetPackageInstallerException($"{string.Format(CliStrings.FailedToLoadNuGetSource, source.Source)}: {e.Message}", e);
+        }
 
         return (source, foundPackages);
     }
 
     public async Task<NuGetVersion> GetLatestPackageVersion(PackageId packageId,
+         CancellationToken cancellationToken,
          PackageSourceLocation packageSourceLocation = null,
          bool includePreview = false)
     {
-        return (await GetLatestPackageVersions(packageId, numberOfResults: 1, packageSourceLocation, includePreview)).First();
+        return (await GetLatestPackageVersions(packageId, numberOfResults: 1, cancellationToken, packageSourceLocation, includePreview)).First();
     }
 
-    public async Task<IEnumerable<NuGetVersion>> GetLatestPackageVersions(PackageId packageId, int numberOfResults, PackageSourceLocation packageSourceLocation = null, bool includePreview = false)
+    public async Task<IEnumerable<NuGetVersion>> GetLatestPackageVersions(
+        PackageId packageId,
+        int numberOfResults,
+        CancellationToken cancellationToken,
+        PackageSourceLocation packageSourceLocation = null,
+        bool includePreview = false)
     {
-        CancellationToken cancellationToken = CancellationToken.None;
         IEnumerable<PackageSource> packagesSources = LoadNuGetSources(packageId, packageSourceLocation);
 
         return (await GetLatestVersionsInternalAsync(packageId.ToString(), packagesSources,

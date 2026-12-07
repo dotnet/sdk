@@ -10,7 +10,6 @@ using System.Text.Json.Serialization;
 using Microsoft.Build.Evaluation;
 using Microsoft.DotNet.Cli.Utils;
 using Microsoft.DotNet.FileBasedPrograms;
-using Microsoft.DotNet.ProjectTools;
 
 namespace Microsoft.DotNet.Cli.Commands.Run.Api;
 
@@ -21,25 +20,40 @@ namespace Microsoft.DotNet.Cli.Commands.Run.Api;
 [RequiresDynamicCode("Uses MSBuild Object Model types, which are not AOT-safe")]
 internal sealed class RunApiCommand(ParseResult parseResult) : CommandBase(parseResult)
 {
-    public override int Execute()
-    {
-        for (string? line; (line = Console.ReadLine()) != null;)
-        {
-            if (string.IsNullOrWhiteSpace(line))
-            {
-                continue;
-            }
+    public override int Execute(CancellationToken cancellationToken) =>
+        ExecuteAsync(cancellationToken).GetAwaiter().GetResult();
 
-            try
+    internal async Task<int> ExecuteAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var inputHandle = Console.OpenStandardInputHandle();
+            using Stream inputStream = inputHandle.IsInvalid ? Stream.Null : new FileStream(inputHandle, FileAccess.Read);
+            using var inputReader = new StreamReader(inputStream, Console.InputEncoding, detectEncodingFromByteOrderMarks: false);
+            // Unix FileStream cancellation cannot interrupt a read already blocked in the OS.
+            for (string? line; (line = await inputReader.ReadLineAsync(cancellationToken).AsTask()
+                .WaitAsync(cancellationToken).ConfigureAwait(false)) != null;)
             {
-                RunApiInput input = JsonSerializer.Deserialize(line, RunFileApiJsonSerializerContext.Default.RunApiInput)!;
-                RunApiOutput output = input.Execute();
-                Respond(output);
+                if (string.IsNullOrWhiteSpace(line))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    RunApiInput input = JsonSerializer.Deserialize(line, RunFileApiJsonSerializerContext.Default.RunApiInput)!;
+                    RunApiOutput output = input.Execute();
+                    Respond(output);
+                }
+                catch (Exception ex)
+                {
+                    Respond(new RunApiOutput.Error { Message = ex.Message, Details = ex.ToString() });
+                }
             }
-            catch (Exception ex)
-            {
-                Respond(new RunApiOutput.Error { Message = ex.Message, Details = ex.ToString() });
-            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The stdin read was cancelled (e.g. Ctrl+C/SIGTERM); exit the loop gracefully.
         }
 
         return 0;
@@ -70,24 +84,22 @@ internal abstract class RunApiInput
         public override RunApiOutput Execute()
         {
             var builder = new VirtualProjectBuilder(
+                BuildService.Instance,
                 entryPointFileFullPath: EntryPointFileFullPath,
                 targetFramework: VirtualProjectBuildingCommand.TargetFramework,
                 artifactsPath: ArtifactsPath);
 
             var errorReporter = ErrorReporters.CreateCollectingReporter(out var diagnostics);
 
-            builder.CreateProjectInstance(
-                new ProjectCollection(),
+            var result = builder.CreateProjectInstanceAsync(
+                new ProjectCollection().Wrap(),
                 errorReporter,
-                project: out _,
-                out var projectRootElement,
-                out var evaluatedDirectives,
-                validateAllDirectives: true);
+                validateAllDirectives: true).AsTask().GetAwaiter().GetResult();
 
             var csprojWriter = new StringWriter();
             VirtualProjectBuilder.WriteProjectFile(
                 csprojWriter,
-                evaluatedDirectives,
+                result.EvaluatedDirectives,
                 VirtualProjectBuilder.GetDefaultProperties(VirtualProjectBuildingCommand.TargetFramework),
                 isVirtualProject: true,
                 entryPointFilePath: EntryPointFileFullPath,
@@ -96,7 +108,7 @@ internal abstract class RunApiInput
             return new RunApiOutput.Project
             {
                 Content = csprojWriter.ToString(),
-                ProjectPath = projectRootElement.FullPath,
+                ProjectPath = result.ProjectRootElement.FullPath!,
                 Diagnostics = diagnostics.ToImmutableArray(),
             };
         }
@@ -112,7 +124,10 @@ internal abstract class RunApiInput
         {
             var msbuildArgs = MSBuildArgs.FromVerbosity(VerbosityOptions.quiet);
             var buildCommand = new VirtualProjectBuildingCommand(
-                EntryPointFileFullPath, msbuildArgs, artifactsPath: ArtifactsPath);
+                EntryPointFileFullPath,
+                msbuildArgs,
+                CommandServices.CreateDefault(),
+                artifactsPath: ArtifactsPath);
 
             buildCommand.MarkArtifactsFolderUsed();
 
@@ -133,7 +148,10 @@ internal abstract class RunApiInput
                 readCodeFromStdin: false,
                 environmentVariables: ReadOnlyDictionary<string, string>.Empty);
 
-            var result = runCommand.ReadLaunchProfileSettings();
+            var result = runCommand.ReadLaunchProfileSettings(
+                buildCommand.CreateProjectInstance,
+                expandExecutableProfile: true,
+                out _);
             var targetCommand = (Utils.Command)runCommand.GetTargetCommand(result.Profile, buildCommand.CreateProjectInstance, cachedRunProperties: null, runPropertiesFromEvaluation: false, logger: null);
 
             return new RunApiOutput.RunCommand

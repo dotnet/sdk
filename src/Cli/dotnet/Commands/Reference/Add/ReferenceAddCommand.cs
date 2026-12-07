@@ -8,7 +8,7 @@ using Microsoft.Build.Evaluation;
 using Microsoft.DotNet.Cli.Commands.Package;
 using Microsoft.DotNet.Cli.Commands.Run;
 using Microsoft.DotNet.Cli.Utils;
-using Microsoft.DotNet.ProjectTools;
+using Microsoft.DotNet.FileBasedPrograms;
 using NuGet.Frameworks;
 
 namespace Microsoft.DotNet.Cli.Commands.Reference.Add;
@@ -28,7 +28,7 @@ internal sealed class ReferenceAddCommand : CommandBase<ReferenceAddCommandDefin
             parseResult);
     }
 
-    public override int Execute()
+    public override int Execute(CancellationToken cancellationToken)
     {
         using var projects = new ProjectCollection();
         bool interactive = _parseResult.GetValue(Definition.InteractiveOption);

@@ -7,6 +7,7 @@ using System.Text.Encodings.Web;
 using Microsoft.Build.Execution;
 using Microsoft.CodeAnalysis;
 using Microsoft.DotNet.HotReload;
+using Microsoft.DotNet.FileBasedPrograms;
 using Microsoft.DotNet.ProjectTools;
 using Microsoft.Extensions.Logging;
 
@@ -39,7 +40,7 @@ internal sealed class HotReloadDotNetWatcher
         _selectionPrompt = selectionPrompt;
         if (!context.Options.NonInteractive)
         {
-            var consoleInput = new ConsoleInputReader(_console, context.Options.LogLevel, context.EnvironmentOptions.SuppressEmojis);
+            var consoleInput = new ConsoleInputReader(_console, context.Options.GetEffectiveLogLevel(context.EnvironmentOptions), context.EnvironmentOptions.SuppressEmojis);
 
             var noPrompt = context.EnvironmentOptions.RestartOnRudeEdit;
             if (noPrompt)
@@ -52,9 +53,7 @@ internal sealed class HotReloadDotNetWatcher
 
         _designTimeBuildGraphFactory = new ProjectGraphFactory(
             context.RootProjects,
-            buildProperties: EvaluationResult.GetGlobalBuildProperties(
-                context.BuildArguments,
-                context.EnvironmentOptions),
+            buildProperties: EvaluationResult.GetGlobalBuildProperties(context.BuildArguments),
             context.BuildLogger,
             context.Options,
             context.EnvironmentOptions);
@@ -87,11 +86,13 @@ internal sealed class HotReloadDotNetWatcher
             using var iterationCancellationSource = CancellationTokenSource.CreateLinkedTokenSource(shutdownCancellationToken, forceRestartCancellationSource.Token);
             var iterationCancellationToken = iterationCancellationSource.Token;
 
+            var runningProjectsManager = new RunningProjectsManager(_context.ProcessRunner, _context.Logger);
+
             var suppressWaitForFileChange = false;
             EvaluationResult? evaluationResult = null;
             RunningProject? mainRunningProject = null;
             IRuntimeProcessLauncher? runtimeProcessLauncher = null;
-            CompilationHandler? compilationHandler = null;
+            ManagedCodeWorkspace? workspace = null;
             Action<ChangedPath>? fileChangedCallback = null;
             LoadedProjectGraph? projectGraph = null;
             BuildProjectsResult? rootProjectsBuildResult = null;
@@ -104,12 +105,16 @@ internal sealed class HotReloadDotNetWatcher
                     _context.MainProjectOptions,
                     frameworkSelector: _selectionPrompt != null ? _selectionPrompt.SelectTargetFrameworkAsync : null,
                     deviceSelector: _selectionPrompt != null ? _selectionPrompt.SelectDeviceAsync : null,
+                    evaluatedProjectGraph: null,
                     iterationCancellationToken);
 
                 // Try load project graph and perform design-time build even if the build failed.
                 // This allows us to watch the project and source files for changes that will trigger restart.
 
-                projectGraph = rootProjectsBuildResult.ProjectGraph ?? TryLoadProjectGraph(rootProjectsBuildResult.MainProjectTargetFramework, iterationCancellationToken);
+                projectGraph = rootProjectsBuildResult.ProjectGraph ?? TryLoadProjectGraph(
+                    rootProjectsBuildResult.MainProjectTargetFramework,
+                    rootProjectsBuildResult.SelectedDevice,
+                    iterationCancellationToken);
                 if (projectGraph == null)
                 {
                     continue;
@@ -132,7 +137,7 @@ internal sealed class HotReloadDotNetWatcher
                     continue;
                 }
 
-                compilationHandler = new CompilationHandler(_context);
+                workspace = new ManagedCodeWorkspace(_context.Logger, runningProjectsManager);
 
                 // The session must start after the project is built and design time build completes,
                 // so that the EnC service can read document checksums from the PDB and the solution
@@ -141,9 +146,9 @@ internal sealed class HotReloadDotNetWatcher
                 // Starting the session hydrates the contents of solution documents from disk.
                 // Session must be started before we start accepting file changes to avoid race condition
                 // when the EnC session hydrates solution documents with their file content after the changes have already been observed.
-                await compilationHandler.StartSessionAsync(evaluationResult.ProjectGraph.Graph, iterationCancellationToken);
+                await workspace.StartSessionAsync(evaluationResult.ProjectGraph.Graph, iterationCancellationToken);
 
-                var projectLauncher = new ProjectLauncher(_context, projectGraph, compilationHandler, iteration);
+                var projectLauncher = new ProjectLauncher(_context, projectGraph, runningProjectsManager, iteration);
 
                 var runtimeProcessLauncherFactory = _runtimeProcessLauncherFactory;
 
@@ -154,7 +159,6 @@ internal sealed class HotReloadDotNetWatcher
                     {
                         TargetFramework = rootProjectsBuildResult.MainProjectTargetFramework,
                         Device = rootProjectsBuildResult.SelectedDevice,
-                        DeviceRuntimeIdentifier = rootProjectsBuildResult.SelectedDeviceRuntimeIdentifier,
                     };
 
                     if (projectGraph.Graph.GraphRoots.Single()?.GetCapabilities().Contains(AspireServiceFactory.AppHostProjectCapability) == true)
@@ -196,6 +200,8 @@ internal sealed class HotReloadDotNetWatcher
                         // error has been reported:
                         return;
                     }
+
+                    workspace.PrepareCompilation(mainRunningProject.ProjectNode.ProjectInstance.FullPath, iterationCancellationToken);
 
                     // Cancel iteration as soon as the main process exits, so that we don't spent time loading solution, etc. when the process is already dead.
                     mainRunningProject.Process.ExitedCancellationToken.Register(iterationCancellationSource.Cancel);
@@ -248,13 +254,19 @@ internal sealed class HotReloadDotNetWatcher
                     }
                     while (changedFiles is []);
 
-                    var updates = new HotReloadProjectUpdatesBuilder();
+                    var updatesBuilder = new ProjectUpdatesBuilder()
+                    {
+                        Logger = _context.Logger,
+                        HotReloadService = workspace.HotReloadService,
+                        ManagedCodeSnapshot = workspace.CurrentSnapshot,
+                        RunningProjects = runningProjectsManager.CurrentRunningProjects
+                    };
+
                     var stopwatch = Stopwatch.StartNew();
 
-                    await compilationHandler.GetStaticAssetUpdatesAsync(updates, changedFiles, evaluationResult, stopwatch, iterationCancellationToken);
+                    await updatesBuilder.AddStaticAssetUpdatesAsync(changedFiles, evaluationResult, stopwatch, iterationCancellationToken);
 
-                    await compilationHandler.GetManagedCodeUpdatesAsync(
-                        updates,
+                    await updatesBuilder.AddManagedCodeUpdatesAsync(
                         restartPrompt: async (projectNames, cancellationToken) =>
                         {
                             // stop before waiting for user input:
@@ -266,26 +278,32 @@ internal sealed class HotReloadDotNetWatcher
                         autoRestart: _context.Options.NonInteractive || _rudeEditRestartPrompt?.AutoRestartPreference is true,
                         iterationCancellationToken);
 
+                    if (updatesBuilder.ProjectsToRestart is not [])
+                    {
+                        await RunningProjectsManager.TerminatePeripheralProcessesAsync(updatesBuilder.ProjectsToRestart, iterationCancellationToken);
+                    }
+
                     // Terminate root process if it had rude edits or is non-reloadable.
-                    if (updates.ProjectsToRestart.Any(static project => project.Options.IsMainProject))
+                    if (updatesBuilder.ProjectsToRestart.Any(static project => project.Options.IsMainProject))
                     {
                         Debug.Assert(mainRunningProject != null);
                         mainRunningProject.InitiateRestart();
                         break;
                     }
 
-                    if (updates.ProjectsToRebuild is not [])
+                    if (updatesBuilder.ProjectsToRebuild is not [])
                     {
                         while (true)
                         {
                             iterationCancellationToken.ThrowIfCancellationRequested();
 
                             var result = await BuildProjectsAsync(
-                                [.. updates.ProjectsToRebuild.Select(ProjectRepresentation.FromProjectOrEntryPointFilePath)],
+                                [.. updatesBuilder.ProjectsToRebuild.Select(ProjectRepresentation.FromProjectOrEntryPointFilePath)],
                                 fileWatcher,
                                 mainProjectOptions,
                                 frameworkSelector: null,
                                 deviceSelector: null,
+                                evaluationResult.ProjectGraph,
                                 iterationCancellationToken);
 
                             if (result.Success)
@@ -301,24 +319,24 @@ internal sealed class HotReloadDotNetWatcher
 
                         // Changes made since last snapshot of the accumulator shouldn't be included in next Hot Reload update.
                         // Apply them to the workspace.
-                        _ = await CaptureChangedFilesSnapshot(updates.ProjectsToRebuild);
+                        _ = await CaptureChangedFilesSnapshot(updatesBuilder.ProjectsToRebuild);
 
-                        _context.Logger.Log(MessageDescriptor.ProjectsRebuilt, updates.ProjectsToRebuild.Count);
+                        _context.Logger.Log(MessageDescriptor.ProjectsRebuilt, updatesBuilder.ProjectsToRebuild.Count);
                     }
 
                     // Deploy dependencies after rebuilding and before restarting.
-                    if (updates.ProjectsToRedeploy is not [])
+                    if (updatesBuilder.ProjectsToRedeploy is not [])
                     {
-                        await DeployProjectDependenciesAsync(evaluationResult, updates.ProjectsToRedeploy, iterationCancellationToken);
-                        _context.Logger.Log(MessageDescriptor.ProjectDependenciesDeployed, updates.ProjectsToRedeploy.Count);
+                        await DeployProjectDependenciesAsync(evaluationResult, updatesBuilder.ProjectsToRedeploy, iterationCancellationToken);
+                        _context.Logger.Log(MessageDescriptor.ProjectDependenciesDeployed, updatesBuilder.ProjectsToRedeploy.Count);
                     }
 
                     // Apply updates only after dependencies have been deployed,
                     // so that updated code doesn't attempt to access the dependency before it has been deployed.
-                    await compilationHandler.ApplyManagedCodeAndStaticAssetUpdatesAndRelaunchAsync(updates.ManagedCodeUpdates, updates.StaticAssetsToUpdate, changedFiles, evaluationResult.ProjectGraph, stopwatch, iterationCancellationToken);
-                    if (updates.ProjectsToRestart is not [])
+                    await runningProjectsManager.ApplyManagedCodeAndStaticAssetUpdatesAndRelaunchAsync(updatesBuilder, changedFiles, evaluationResult.ProjectGraph, stopwatch, iterationCancellationToken);
+                    if (updatesBuilder.ProjectsToRestart is not [])
                     {
-                        await compilationHandler.RestartPeripheralProjectsAsync(updates.ProjectsToRestart, shutdownCancellationToken);
+                        await runningProjectsManager.RestartPeripheralProjectsAsync(updatesBuilder.ProjectsToRestart, shutdownCancellationToken);
                     }
 
                     async Task<ImmutableArray<ChangedFile>> CaptureChangedFilesSnapshot(IReadOnlyList<string> rebuiltProjects)
@@ -370,14 +388,15 @@ internal sealed class HotReloadDotNetWatcher
                             {
                                 iterationCancellationToken.ThrowIfCancellationRequested();
 
-                                projectGraph = TryLoadProjectGraph(targetFramework, iterationCancellationToken);
+                                projectGraph = TryLoadProjectGraph(targetFramework, mainProjectOptions?.Device, iterationCancellationToken);
                                 if (projectGraph != null)
                                 {
                                     fileWatcher.WatchFiles(projectGraph.BuildFiles);
 
-                                    evaluationResult = await TryEvaluateProjectGraphAsync(projectGraph, targetFramework, restore: true, iterationCancellationToken);
-                                    if (evaluationResult != null)
+                                    var newEvaluationResult = await TryEvaluateProjectGraphAsync(projectGraph, targetFramework, restore: true, iterationCancellationToken);
+                                    if (newEvaluationResult != null)
                                     {
+                                        evaluationResult = newEvaluationResult;
                                         break;
                                     }
                                 }
@@ -391,7 +410,7 @@ internal sealed class HotReloadDotNetWatcher
                             // additional files/directories may have been added:
                             evaluationResult.WatchFileItems(fileWatcher);
 
-                            await compilationHandler.UpdateProjectGraphAsync(evaluationResult.ProjectGraph.Graph, iterationCancellationToken);
+                            await workspace.UpdateProjectGraphAsync(evaluationResult.ProjectGraph.Graph, iterationCancellationToken);
 
                             if (shutdownCancellationToken.IsCancellationRequested)
                             {
@@ -443,7 +462,7 @@ internal sealed class HotReloadDotNetWatcher
                         {
                             // Update the workspace to reflect changes in the file content:.
                             // If the project was re-evaluated the Roslyn solution is already up to date.
-                            await compilationHandler.UpdateFileContentAsync(changedFiles, iterationCancellationToken);
+                            await workspace.UpdateFileContentAsync(changedFiles, iterationCancellationToken);
                         }
 
                         return [.. changedFiles];
@@ -473,11 +492,10 @@ internal sealed class HotReloadDotNetWatcher
                     await runtimeProcessLauncher.DisposeAsync();
                 }
 
-                if (compilationHandler != null)
-                {
-                    // Non-cancellable - can only be aborted by forced Ctrl+C, which immediately kills the dotnet-watch process.
-                    await compilationHandler.TerminatePeripheralProcessesAndDispose(CancellationToken.None);
-                }
+                // Non-cancellable - can only be aborted by forced Ctrl+C, which immediately kills the dotnet-watch process.
+                await runningProjectsManager.TerminatePeripheralProcessesAsync(CancellationToken.None);
+
+                workspace?.Dispose();
 
                 if (mainRunningProject != null)
                 {
@@ -934,8 +952,21 @@ internal sealed class HotReloadDotNetWatcher
             };
     }
 
-    private LoadedProjectGraph? TryLoadProjectGraph(string? virtualProjectTargetFramework, CancellationToken cancellationToken)
-        => _designTimeBuildGraphFactory.TryLoadProjectGraph(projectGraphRequired: true, virtualProjectTargetFramework, cancellationToken);
+    private LoadedProjectGraph? TryLoadProjectGraph(string? virtualProjectTargetFramework, DeviceId? device, CancellationToken cancellationToken)
+    {
+        var properties = ImmutableDictionary<string, string>.Empty;
+        if (device is { } selectedDevice)
+        {
+            properties = properties.Add(PropertyNames.Device, MSBuildPropertyEscaping.Escape(selectedDevice.Name));
+
+            if (selectedDevice.RuntimeIdentifier != null)
+            {
+                properties = properties.Add(PropertyNames.RuntimeIdentifier, selectedDevice.RuntimeIdentifier);
+            }
+        }
+
+        return _designTimeBuildGraphFactory.TryLoadProjectGraph(projectGraphRequired: true, virtualProjectTargetFramework, cancellationToken, properties);
+    }
 
     private ValueTask<EvaluationResult?> TryEvaluateProjectGraphAsync(LoadedProjectGraph projectGraph, string? mainProjectTargetFramework, bool restore, CancellationToken cancellationToken)
         => EvaluationResult.TryCreateAsync(
@@ -955,11 +986,10 @@ internal sealed class HotReloadDotNetWatcher
     }
 
     // internal for testing
-    internal sealed class BuildProjectsResult(string? mainProjectTargetFramework, string? selectedDevice, string? selectedDeviceRuntimeIdentifier, LoadedProjectGraph? projectGraph, bool success)
+    internal sealed class BuildProjectsResult(string? mainProjectTargetFramework, DeviceId? selectedDevice, LoadedProjectGraph? projectGraph, bool success)
     {
         public string? MainProjectTargetFramework { get; } = mainProjectTargetFramework;
-        public string? SelectedDevice { get; } = selectedDevice;
-        public string? SelectedDeviceRuntimeIdentifier { get; } = selectedDeviceRuntimeIdentifier;
+        public DeviceId? SelectedDevice { get; } = selectedDevice;
         public LoadedProjectGraph? ProjectGraph { get; } = projectGraph;
         public bool Success { get; } = success;
     }
@@ -971,6 +1001,7 @@ internal sealed class HotReloadDotNetWatcher
         ProjectOptions? mainProjectOptions,
         Func<IReadOnlyList<string>, CancellationToken, ValueTask<string>>? frameworkSelector,
         Func<IReadOnlyList<DeviceInfo>, CancellationToken, ValueTask<DeviceInfo>>? deviceSelector,
+        LoadedProjectGraph? evaluatedProjectGraph,
         CancellationToken cancellationToken)
     {
         Debug.Assert(projects.Any());
@@ -978,7 +1009,6 @@ internal sealed class HotReloadDotNetWatcher
         LoadedProjectGraph? projectGraph = null;
         var targetFramework = mainProjectOptions?.TargetFramework;
         var selectedDevice = mainProjectOptions?.Device;
-        var selectedDeviceRuntimeIdentifier = mainProjectOptions?.DeviceRuntimeIdentifier;
 
         _context.Logger.Log(MessageDescriptor.BuildStartedNotification, projects);
 
@@ -988,7 +1018,7 @@ internal sealed class HotReloadDotNetWatcher
         {
             var success = await BuildWithFrameworkAndDeviceSelectionAsync();
             _context.Logger.Log(MessageDescriptor.BuildCompletedNotification, (projects, success));
-            return new BuildProjectsResult(targetFramework, selectedDevice, selectedDeviceRuntimeIdentifier, projectGraph, success);
+            return new BuildProjectsResult(targetFramework, selectedDevice, projectGraph, success);
         }
         finally
         {
@@ -1036,16 +1066,16 @@ internal sealed class HotReloadDotNetWatcher
             if (mainProjectOptions == null ||
                 (!needsFrameworkSelection && !needsDeviceSelection))
             {
-                return await BuildAsync(BuildAction.RestoreAndBuild, targetFramework);
+                return await BuildAsync(BuildAction.RestoreAndBuild, targetFramework, selectedDevice);
             }
 
-            if (!await BuildAsync(BuildAction.RestoreOnly, targetFramework: null))
+            if (!await BuildAsync(BuildAction.RestoreOnly, targetFramework: null, selectedDevice))
             {
                 return false;
             }
 
             // load project graph after restore so that props and targets files from packages are imported:
-            projectGraph = TryLoadProjectGraph(targetFramework, cancellationToken);
+            projectGraph = TryLoadProjectGraph(targetFramework, selectedDevice, cancellationToken);
             if (projectGraph == null)
             {
                 return false;
@@ -1085,33 +1115,65 @@ internal sealed class HotReloadDotNetWatcher
                 if (projectNodeForDeviceCheck != null
                     && projectNodeForDeviceCheck.ProjectInstance.Targets.ContainsKey(TargetNames.ComputeAvailableDevices))
                 {
-                    var deviceInfo = await TrySelectDeviceAsync(projectGraph, rootProject, targetFramework, deviceSelector, cancellationToken);
-                    if (deviceInfo == null)
+                    if (await TrySelectDeviceAsync(projectGraph, rootProject, targetFramework, deviceSelector, cancellationToken) is not { } deviceInfo)
                     {
                         return false;
                     }
 
-                    selectedDevice = deviceInfo.Id;
-                    selectedDeviceRuntimeIdentifier = deviceInfo.RuntimeIdentifier;
-                    _context.Logger.LogDebug("Selected device: {DeviceId}", selectedDevice);
+                    var device = new DeviceId(deviceInfo.Id, deviceInfo.RuntimeIdentifier);
+                    selectedDevice = device;
+                    _context.Logger.LogDebug("Selected device: {DeviceId}", device.Name);
+                    projectGraph = null;
 
                     // If the device provides a RuntimeIdentifier, re-restore so the assets file
                     // includes the RID target. This mirrors the dotnet-run behavior.
-                    if (!string.IsNullOrEmpty(selectedDeviceRuntimeIdentifier))
+                    if (device.RuntimeIdentifier != null &&
+                        !await BuildAsync(BuildAction.RestoreOnly, targetFramework, device))
                     {
-                        if (!await BuildAsync(BuildAction.RestoreOnly, targetFramework, deviceInfo))
-                        {
-                            return false;
-                        }
+                        return false;
+                    }
+
+                    // Reevaluate with the selected Device and RuntimeIdentifier as global properties,
+                    // so that RID-specific outputs and imports flow to referenced projects.
+                    projectGraph = TryLoadProjectGraph(targetFramework, device, cancellationToken);
+                    if (projectGraph == null)
+                    {
+                        return false;
                     }
                 }
             }
 
-            return await BuildAsync(BuildAction.BuildOnly, targetFramework, selectedDevice != null ? new DeviceInfo(selectedDevice, null, null, null, selectedDeviceRuntimeIdentifier) : null);
+            return await BuildAsync(BuildAction.BuildOnly, targetFramework, selectedDevice);
         }
 
-        async Task<bool> BuildAsync(BuildAction action, string? targetFramework, DeviceInfo? device = null)
+        async Task<bool> BuildAsync(BuildAction action, string? targetFramework, DeviceId? device = null)
         {
+            if (evaluatedProjectGraph != null && device is { } selectedDevice)
+            {
+                foreach (var project in projects)
+                {
+                    var nodes = evaluatedProjectGraph.GetProjectNodes(project.ProjectGraphPath);
+                    var node = nodes is [var singleNode] ? singleNode : evaluatedProjectGraph.TryGetProjectNode(project.ProjectGraphPath, targetFramework);
+                    if (node == null)
+                    {
+                        return false;
+                    }
+
+                    // The graph node inherits the app's RuntimeIdentifier, so its IsRidAgnostic value is always false.
+                    var projectDevice = new DeviceId(
+                        selectedDevice.Name,
+                        node.ProjectInstance.GetBooleanPropertyValue(PropertyNames.IsRunnableApplication)
+                            ? node.ProjectInstance.GetPropertyValue(PropertyNames.RuntimeIdentifier)
+                            : null);
+                    if (!await BuildFileOrProjectOrSolutionAsync(project.ProjectOrEntryPointFilePath, node.ProjectInstance.GetTargetFramework(), projectDevice, action, cancellationToken))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
             if (projects is [var singleProject])
             {
                 return await BuildFileOrProjectOrSolutionAsync(singleProject.ProjectOrEntryPointFilePath, targetFramework, device, action, cancellationToken);
@@ -1121,16 +1183,19 @@ internal sealed class HotReloadDotNetWatcher
 
             var projectPaths = projects.Where(p => p.PhysicalPath != null).Select(p => p.PhysicalPath!).ToArray();
 
-            if (projectPaths is [var singleProjectPath])
+            // Solution builds do not support a global RuntimeIdentifier.
+            if (projectPaths.Length == 1 || !string.IsNullOrEmpty(device?.RuntimeIdentifier))
             {
-                if (!await BuildFileOrProjectOrSolutionAsync(singleProjectPath, targetFramework, device, action, cancellationToken))
+                foreach (var projectPath in projectPaths)
                 {
-                    return false;
+                    if (!await BuildFileOrProjectOrSolutionAsync(projectPath, targetFramework, device, action, cancellationToken))
+                    {
+                        return false;
+                    }
                 }
             }
             else if (projectPaths is not [])
             {
-                var solutionFile = Path.Combine(Path.GetTempFileName() + ".slnx");
                 var solutionElement = new XElement("Solution");
 
                 foreach (var projectPath in projectPaths)
@@ -1139,25 +1204,13 @@ internal sealed class HotReloadDotNetWatcher
                 }
 
                 var doc = new XDocument(solutionElement);
-                doc.Save(solutionFile);
 
-                try
+                // The file is kept open during the build: other processes can read it but not modify it.
+                using var solutionFile = _context.TemporaryFileManager.Create(".slnx", doc.Save);
+
+                if (!await BuildFileOrProjectOrSolutionAsync(solutionFile.FilePath, targetFramework, device, action, cancellationToken))
                 {
-                    if (!await BuildFileOrProjectOrSolutionAsync(solutionFile, targetFramework, device, action, cancellationToken))
-                    {
-                        return false;
-                    }
-                }
-                finally
-                {
-                    try
-                    {
-                        File.Delete(solutionFile);
-                    }
-                    catch
-                    {
-                        // ignore
-                    }
+                    return false;
                 }
             }
 
@@ -1234,7 +1287,7 @@ internal sealed class HotReloadDotNetWatcher
         return await deviceSelector(devices, cancellationToken);
     }
 
-    private async Task<bool> BuildFileOrProjectOrSolutionAsync(string path, string? targetFramework, DeviceInfo? device, BuildAction action, CancellationToken cancellationToken)
+    private async Task<bool> BuildFileOrProjectOrSolutionAsync(string path, string? targetFramework, DeviceId? device, BuildAction action, CancellationToken cancellationToken)
     {
         var arguments = new List<string>
         {
@@ -1250,14 +1303,14 @@ internal sealed class HotReloadDotNetWatcher
             arguments.Add(targetFramework);
         }
 
-        if (device != null)
+        if (device is { } selectedDevice)
         {
-            arguments.Add($"-p:Device={device.Id}");
+            arguments.Add($"-p:Device={MSBuildPropertyEscaping.Escape(selectedDevice.Name)}");
 
-            if (!string.IsNullOrEmpty(device.RuntimeIdentifier))
+            if (selectedDevice.RuntimeIdentifier != null)
             {
                 arguments.Add("--runtime");
-                arguments.Add(device.RuntimeIdentifier);
+                arguments.Add(selectedDevice.RuntimeIdentifier);
             }
         }
 
@@ -1289,7 +1342,7 @@ internal sealed class HotReloadDotNetWatcher
                 }
                 : null,
 
-            // pass user-specified build arguments last to override defaults:
+            // dotnet-watch reserved properties are added after user-specified build arguments to override defaults:
             Arguments = arguments
         };
 

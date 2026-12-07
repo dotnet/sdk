@@ -5,7 +5,11 @@ namespace Microsoft.DotNet.Watch;
 
 internal static class PropertyNames
 {
+    public const string Device = nameof(Device);
+    public const string RuntimeIdentifier = nameof(RuntimeIdentifier);
+    public const string IsRunnableApplication = "_IsRunnableApplication";
     public const string TargetFramework = nameof(TargetFramework);
+    public const string NetCoreSdkVersion = nameof(NetCoreSdkVersion);
     public const string TargetFrameworkIdentifier = nameof(TargetFrameworkIdentifier);
     public const string TargetFrameworkMoniker = nameof(TargetFrameworkMoniker);
     public const string TargetPath = nameof(TargetPath);
@@ -18,11 +22,11 @@ internal static class PropertyNames
     public const string HotReloadAutoRestart = nameof(HotReloadAutoRestart);
     public const string DefaultItemExcludes = nameof(DefaultItemExcludes);
     public const string CustomCollectWatchItems = nameof(CustomCollectWatchItems);
-    public const string DotNetWatchBuild = nameof(DotNetWatchBuild);
     public const string DesignTimeBuild = nameof(DesignTimeBuild);
     public const string SkipCompilerExecution = nameof(SkipCompilerExecution);
     public const string ProvideCommandLineArgs = nameof(ProvideCommandLineArgs);
     public const string NonExistentFile = nameof(NonExistentFile);
+    public const string HotReloadBrowserToolsEnabled = nameof(HotReloadBrowserToolsEnabled);
     public const string StartupHookSupport = nameof(StartupHookSupport);
     public const string MetadataUpdaterSupport = nameof(MetadataUpdaterSupport);
     public const string Optimize = nameof(Optimize);

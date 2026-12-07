@@ -26,6 +26,15 @@ Never manually update the xlf file even if a translation is wrong. Report a bug 
 External -- https://aka.ms/provide-feedback
 Internal -- https://aka.ms/icxLocFeedback
 
+When diagnosing a missing translation in the Native AOT CLI, compare the same
+command with `DOTNET_CLI_ENABLEAOT=true` and `false` in the same complete SDK
+installation. Set `DOTNET_CLI_UI_LANGUAGE` to the affected culture, and check a
+translated string as well as output parity: both paths can otherwise fall back
+to English and appear to match. For example, `dotnet build --help` with `zh-CN`
+should show `.NET 生成器` (dotnet/sdk#55820). Also verify a localized first-run
+message using a fresh CLI home with developer-certificate generation and global
+tool PATH changes disabled.
+
 ### Loc Updates
 These are triggered automatically by the loc system as new translations come in. We generally accept these unless we notice it removing translations.
 https://github.com/dotnet/sdk/pulls?q=is%3Apr+author%3Adotnet-bot+onelocbuild
@@ -33,7 +42,7 @@ https://github.com/dotnet/sdk/pulls?q=is%3Apr+author%3Adotnet-bot+onelocbuild
 ### Loc Builds
 We typically only localize the primary development branch. We move to vNext once we get to RC1 and only then, localize all new strings introduced in that release. That way we can continue to add messages in the 4xx release of an SDK.
 
-This is controlled https://github.com/dotnet/sdk/blob/main/eng/pipelines/templates/jobs/sdk-job-matrix.yml#L86 and requires a change both here and in the loc system to align branches.
+This is controlled by the OneLocBuild stage in [`.vsts-ci.yml`](../../.vsts-ci.yml) and requires a change both there and in the loc system to align branches.
 
 ### Translation directives
 There are a ton of translations directives our localization system understands. Here are some of the most common in this repo:

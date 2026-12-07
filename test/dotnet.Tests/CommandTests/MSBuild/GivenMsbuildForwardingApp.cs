@@ -3,7 +3,12 @@
 
 #nullable disable
 
+using System.Diagnostics;
+using Microsoft.DotNet.Cli;
 using Microsoft.DotNet.Cli.Commands.MSBuild;
+using Microsoft.DotNet.Cli.Telemetry;
+using Microsoft.DotNet.Cli.Utils;
+using Moq;
 
 namespace Microsoft.DotNet.Cli.MSBuild.Tests
 {
@@ -19,7 +24,7 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
         public void DotnetExeIsExecuted()
         {
             var msbuildPath = "<msbuildpath>";
-            new MSBuildForwardingApp(new string[0], msbuildPath)
+            new MSBuildForwardingApp(Array.Empty<string>(), msbuildPath, TestCommandServices.CreateNonLLM())
                 .GetProcessStartInfo().FileName.Should().EndWith("dotnet.exe");
         }
 
@@ -28,7 +33,7 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
         public void DotnetIsExecuted()
         {
             var msbuildPath = "<msbuildpath>";
-            new MSBuildForwardingApp(new string[0], msbuildPath)
+            new MSBuildForwardingApp(Array.Empty<string>(), msbuildPath, TestCommandServices.CreateNonLLM())
                 .GetProcessStartInfo().FileName.Should().EndWith("dotnet");
         }
 
@@ -39,8 +44,23 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
         public void ItSetsEnvironmentalVariables(string envVarName)
         {
             var msbuildPath = "<msbuildpath>";
-            var startInfo = new MSBuildForwardingApp(new string[0], msbuildPath).GetProcessStartInfo();
+            var startInfo = new MSBuildForwardingApp(Array.Empty<string>(), msbuildPath, TestCommandServices.CreateNonLLM()).GetProcessStartInfo();
             startInfo.Environment.ContainsKey(envVarName).Should().BeTrue();
+        }
+
+        [TestMethod]
+        public void ItPropagatesTheCurrentActivityContext()
+        {
+            using var activity = new Activity("invocation")
+                .SetIdFormat(ActivityIdFormat.W3C)
+                .Start();
+            activity.TraceStateString = "vendor=value";
+
+            var startInfo = new MSBuildForwardingApp(Array.Empty<string>(), "<msbuildpath>", TestCommandServices.CreateNonLLM()).GetProcessStartInfo();
+
+            startInfo.Environment[Activities.TRACEPARENT]
+                .Should().Be($"00-{activity.TraceId}-{activity.SpanId}-{(byte)activity.Context.TraceFlags:x2}");
+            startInfo.Environment[Activities.TRACESTATE].Should().Be(activity.TraceStateString);
         }
 
         [TestMethod]
@@ -48,7 +68,7 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
         {
             var msbuildPath = "<msbuildpath>";
             var envVar = "MSBuildExtensionsPath";
-            new DirectoryInfo(new MSBuildForwardingApp(new string[0], msbuildPath)
+            new DirectoryInfo(new MSBuildForwardingApp(Array.Empty<string>(), msbuildPath, TestCommandServices.CreateNonLLM())
                                 .GetProcessStartInfo()
                                 .Environment[envVar])
                 .Should()
@@ -60,7 +80,7 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
         {
             var msbuildPath = "<msbuildpath>";
             var envVar = "MSBuildSDKsPath";
-            new DirectoryInfo(new MSBuildForwardingApp(new string[0], msbuildPath)
+            new DirectoryInfo(new MSBuildForwardingApp(Array.Empty<string>(), msbuildPath, TestCommandServices.CreateNonLLM())
                                 .GetProcessStartInfo()
                                 .Environment[envVar])
                 .Should()
@@ -72,7 +92,7 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
         {
             var msbuildPath = "<msbuildpath>";
             var envVar = "DOTNET_CLI_TELEMETRY_SESSIONID";
-            var startInfo = new MSBuildForwardingApp(new string[0], msbuildPath)
+            var startInfo = new MSBuildForwardingApp(Array.Empty<string>(), msbuildPath, TestCommandServices.CreateNonLLM())
                 .GetProcessStartInfo();
 
             string sessionId = startInfo.Environment[envVar];
@@ -83,8 +103,45 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
             //  for session ID, so ignore if they already set it
             if (sessionId != "test")
             {
-                (sessionId == null || Guid.TryParse(sessionId, out _))
-                    .Should().BeTrue("DOTNET_CLI_TELEMETRY_SESSIONID should be null or current session id");
+                (sessionId == null || Guid.TryParse(sessionId, out _) || sessionId == TelemetryClient.CurrentSessionId)
+                    .Should().BeTrue("DOTNET_CLI_TELEMETRY_SESSIONID should be null, current session id, or a guid");
+            }
+        }
+
+        [TestMethod]
+        // TelemetryClient static state is process-wide and is accessed by code that cannot participate in a resource lock.
+        [DoNotParallelize]
+        public void ItUsesSeededTelemetrySessionId()
+        {
+            const string sessionId = "gha-12345-1";
+            var msbuildPath = "<msbuildpath>";
+            var environmentProvider = new Mock<IEnvironmentProvider>(MockBehavior.Strict);
+
+            TelemetryClient.DisabledForTests = true;
+            TelemetryClient.DisabledForTests = false;
+
+            try
+            {
+                environmentProvider
+                    .Setup(p => p.GetEnvironmentVariableAsBool(EnvironmentVariableNames.TELEMETRY_OPTOUT, It.IsAny<bool>()))
+                    .Returns(false);
+                environmentProvider
+                    .Setup(p => p.GetEnvironmentVariable(EnvironmentVariableNames.DOTNET_CLI_TELEMETRY_SESSIONID))
+                    .Returns(sessionId);
+                environmentProvider
+                    .Setup(p => p.GetEnvironmentVariable(EnvironmentVariableNames.COPILOT_AGENT_SESSION_ID))
+                    .Returns((string)null);
+
+                _ = new TelemetryClient(sessionId: null, environmentProvider: environmentProvider.Object);
+
+                var startInfo = new MSBuildForwardingApp(Array.Empty<string>(), msbuildPath, TestCommandServices.CreateNonLLM())
+                    .GetProcessStartInfo();
+
+                startInfo.Environment["DOTNET_CLI_TELEMETRY_SESSIONID"].Should().Be(sessionId);
+            }
+            finally
+            {
+                TelemetryClient.DisabledForTests = true;
             }
         }
 
@@ -92,7 +149,7 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
         public void ItDoesNotSetCurrentWorkingDirectory()
         {
             var msbuildPath = "<msbuildpath>";
-            var startInfo = new MSBuildForwardingApp(new string[0], msbuildPath)
+            var startInfo = new MSBuildForwardingApp(Array.Empty<string>(), msbuildPath, TestCommandServices.CreateNonLLM())
                 .GetProcessStartInfo().WorkingDirectory.Should().Be("");
         }
 
@@ -108,12 +165,12 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
             }
 
             var msbuildPath = "<msbuildpath>";
-            var startInfo = new MSBuildForwardingApp(new string[0], msbuildPath).GetProcessStartInfo();
+            var startInfo = new MSBuildForwardingApp(new string[0], msbuildPath, TestCommandServices.CreateNonLLM()).GetProcessStartInfo();
             startInfo.Environment["MSBUILDUSESERVER"].Should().Be("1");
         }
 
         [TestMethod]
-        [DoNotParallelize]
+        [ResourceLock(WellKnownResources.EnvironmentVariables)]
         [DataRow(null, "0")]
         [DataRow("", "0")]
         [DataRow("0", "0")]
@@ -129,7 +186,7 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
                 Environment.SetEnvironmentVariable("MSBUILDUSESERVER", msbuildUseServer);
 
                 var msbuildPath = "<msbuildpath>";
-                var startInfo = new MSBuildForwardingApp(new string[0], msbuildPath).GetProcessStartInfo();
+                var startInfo = new MSBuildForwardingApp(new string[0], msbuildPath, TestCommandServices.CreateNonLLM()).GetProcessStartInfo();
                 startInfo.Environment["MSBUILDUSESERVER"].Should().Be(expected);
             }
             finally
@@ -137,6 +194,35 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
                 Environment.SetEnvironmentVariable("DOTNET_CLI_USE_MSBUILD_SERVER", originalUseMSBuildServer);
                 Environment.SetEnvironmentVariable("MSBUILDUSESERVER", originalMSBuildUseServer);
             }
+        }
+
+        [TestMethod]
+        public void ItDoesNotStartOutOfProcessMSBuildAfterCancellation()
+        {
+            using var cancellationTokenSource = new CancellationTokenSource();
+            cancellationTokenSource.Cancel();
+
+            var forwardingApp = new MSBuildForwardingAppWithoutLogging(
+                MSBuildArgs.FromOtherArgs(),
+                msbuildPath: "<msbuildpath>",
+                forceOutOfProc: true);
+
+            Action execute = () => forwardingApp.Execute(cancellationTokenSource.Token);
+
+            execute.Should().Throw<OperationCanceledException>();
+        }
+
+        [TestMethod]
+        public void ItDoesNotStartInProcessMSBuildAfterCancellation()
+        {
+            using var cancellationTokenSource = new CancellationTokenSource();
+            cancellationTokenSource.Cancel();
+
+            var forwardingApp = new MSBuildForwardingAppWithoutLogging(MSBuildArgs.FromOtherArgs());
+
+            Action execute = () => forwardingApp.ExecuteInProc([], cancellationTokenSource.Token);
+
+            execute.Should().Throw<OperationCanceledException>();
         }
     }
 }

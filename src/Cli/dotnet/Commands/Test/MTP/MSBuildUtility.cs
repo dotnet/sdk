@@ -14,6 +14,8 @@ using Microsoft.DotNet.Cli.Commands.Run;
 using Microsoft.DotNet.Cli.CommandLine;
 using Microsoft.DotNet.Cli.Extensions;
 using Microsoft.DotNet.Cli.Utils;
+using Microsoft.DotNet.FileBasedPrograms;
+using Microsoft.DotNet.ProjectTools;
 using Microsoft.VisualStudio.SolutionPersistence.Model;
 using System.Diagnostics.CodeAnalysis;
 using System.Collections.Immutable;
@@ -22,6 +24,9 @@ namespace Microsoft.DotNet.Cli.Commands.Test;
 
 internal static class MSBuildUtility
 {
+    public static BuildOptions GetBuildOptions(ParseResult parseResult)
+        => TestCommandOptions.GetBuildOptions(parseResult);
+
     // Related: https://github.com/dotnet/msbuild/pull/7992
     // Related: https://github.com/dotnet/msbuild/issues/12711
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "ProjectShouldBuild")]
@@ -31,9 +36,13 @@ internal static class MSBuildUtility
     public static (IEnumerable<ParallelizableTestModuleGroupWithSequentialInnerModules> Projects, int BuildExitCode) GetProjectsFromSolution(
         string solutionFilePath,
         BuildOptions buildOptions,
-        FacadeLogger? logger)
+        MSBuildSession buildSession,
+        CancellationToken cancellationToken)
     {
-        int buildExitCode = BuildOrRestoreProjectOrSolution(solutionFilePath, buildOptions);
+        using var _ = MSBuildForwardingAppWithoutLogging.SetMSBuildRequiredEnvironmentVariables();
+
+        solutionFilePath = Path.GetFullPath(solutionFilePath, buildSession.WorkingDirectory);
+        int buildExitCode = BuildOrRestoreProjectOrSolution(solutionFilePath, buildOptions, buildSession, cancellationToken);
 
         if (buildExitCode != 0)
         {
@@ -70,10 +79,9 @@ internal static class MSBuildUtility
             .Where(p => p.Item1.IncludeInBuild)
             .Select(p => (p.AbsolutePath, (string?)p.Item1.ConfigurationName, (string?)p.Item1.PlatformName));
 
-        using var collection = new ProjectCollection(globalProperties, loggers: logger is null ? null : [logger], toolsetDefinitionLocations: ToolsetDefinitionLocations.Default);
+        var collection = buildSession.ProjectCollection;
         var evaluationContext = EvaluationContext.Create(EvaluationContext.SharingPolicy.Shared);
-        var (projects, deviceBuildExitCode) = GetProjectsProperties(collection, evaluationContext, projectPaths, buildOptions, logger);
-        collection.UnloadAllProjects();
+        var (projects, deviceBuildExitCode) = GetProjectsProperties(collection, evaluationContext, projectPaths, buildOptions, globalProperties, buildSession, cancellationToken);
 
         return (projects, deviceBuildExitCode != 0 ? deviceBuildExitCode : buildExitCode);
     }
@@ -82,33 +90,101 @@ internal static class MSBuildUtility
     public static (IEnumerable<ParallelizableTestModuleGroupWithSequentialInnerModules> Projects, int BuildExitCode) GetProjectsFromProject(
         string projectFilePath,
         BuildOptions buildOptions,
-        FacadeLogger? logger)
+        MSBuildSession buildSession,
+        CancellationToken cancellationToken)
     {
+        using var _ = MSBuildForwardingAppWithoutLogging.SetMSBuildRequiredEnvironmentVariables();
+
+        projectFilePath = Path.GetFullPath(projectFilePath, buildSession.WorkingDirectory);
+        if (VirtualProjectBuilder.IsValidEntryPointPath(projectFilePath))
+        {
+            return GetProjectsFromFile(projectFilePath, buildOptions, buildSession, cancellationToken);
+        }
+
         // Pre-build device selection: evaluate the project to select devices BEFORE building,
         // so that device-provided RuntimeIdentifiers are included in the build.
-        var deviceSelection = SolutionAndProjectUtility.SelectDevicesBeforeBuild(
+        var deviceEvaluation = SolutionAndProjectUtility.EvaluateProjectForDeviceSelection(
             projectFilePath,
             buildOptions,
-            logger: logger);
+            buildSession);
+        var deviceSelection = deviceEvaluation is not null
+            ? SolutionAndProjectUtility.SelectDevicesBeforeBuild(
+                projectFilePath,
+                buildOptions,
+                buildSession,
+                deviceEvaluation)
+            : null;
 
         if (deviceSelection is not null)
         {
-            return BuildPerTfmWithDevices(projectFilePath, buildOptions, deviceSelection, logger);
+            return BuildPerTfmWithDevices(projectFilePath, buildOptions, deviceSelection, buildSession, cancellationToken);
         }
 
-        int buildExitCode = BuildOrRestoreProjectOrSolution(projectFilePath, buildOptions);
+        int buildExitCode = BuildOrRestoreProjectOrSolution(projectFilePath, buildOptions, buildSession, cancellationToken);
 
         if (buildExitCode != 0)
         {
             return (Array.Empty<ParallelizableTestModuleGroupWithSequentialInnerModules>(), buildExitCode);
         }
 
-        var msbuildArgs = MSBuildArgs.AnalyzeMSBuildArguments(buildOptions.MSBuildArgs, CommonOptions.CreatePropertyOption(), CommonOptions.CreateRestorePropertyOption(), CommonOptions.CreateMSBuildTargetOption(), CommonOptions.CreateVerbosityOption(), CommonOptions.CreateNoLogoOption());
-
-        using var collection = new ProjectCollection(globalProperties: CommonRunHelpers.GetGlobalPropertiesFromArgs(msbuildArgs), logger is null ? null : [logger], toolsetDefinitionLocations: ToolsetDefinitionLocations.Default);
+        var collection = buildSession.ProjectCollection;
+        // A fresh evaluation context: the one device selection used above ran before the build, so it
+        // caches a view of the file system that predates the build outputs.
         var evaluationContext = EvaluationContext.Create(EvaluationContext.SharingPolicy.Shared);
-        IEnumerable<ParallelizableTestModuleGroupWithSequentialInnerModules> projects = SolutionAndProjectUtility.GetProjectProperties(projectFilePath, collection, evaluationContext, buildOptions, logger, configuration: null, platform: null);
-        collection.UnloadAllProjects();
+        var msbuildArgs = SolutionAndProjectUtility.AnalyzeStandardTestMSBuildArgs(buildOptions.MSBuildArgs);
+        IEnumerable<ParallelizableTestModuleGroupWithSequentialInnerModules> projects = SolutionAndProjectUtility.GetProjectProperties(
+            projectFilePath, collection, evaluationContext, buildOptions, buildSession, configuration: null, platform: null,
+            CommonRunHelpers.GetGlobalPropertiesFromArgs(msbuildArgs));
+        return (projects, buildExitCode);
+    }
+
+    [RequiresDynamicCode("Uses MSBuild Object Model types, which are not AOT-safe")]
+    private static (IEnumerable<ParallelizableTestModuleGroupWithSequentialInnerModules> Projects, int BuildExitCode) GetProjectsFromFile(
+        string entryPointFilePath,
+        BuildOptions buildOptions,
+        MSBuildSession buildSession,
+        CancellationToken cancellationToken)
+    {
+        var msbuildArgs = SolutionAndProjectUtility.AnalyzeStandardTestMSBuildArgs(buildOptions.MSBuildArgs);
+        string fullEntryPointFilePath = Path.GetFullPath(entryPointFilePath);
+        var buildCommand = new VirtualProjectBuildingCommand(
+            fullEntryPointFilePath,
+            msbuildArgs,
+            CommandServices.CreateDefault())
+        {
+            NoRestore = buildOptions.HasNoRestore,
+            NoCache = true,
+        };
+
+        int buildExitCode = buildOptions.HasNoBuild ? 0 : buildCommand.Execute(cancellationToken);
+        if (buildExitCode != 0)
+        {
+            return ([], buildExitCode);
+        }
+
+        Dictionary<string, string> globalProperties = CommonRunHelpers.GetGlobalPropertiesFromArgs(msbuildArgs);
+        ProjectInstance EvaluateProject(string? targetFramework)
+        {
+            var properties = new Dictionary<string, string>(globalProperties, StringComparer.OrdinalIgnoreCase);
+            if (targetFramework is not null)
+            {
+                properties[ProjectProperties.TargetFramework] = targetFramework;
+            }
+
+            var evaluationCommand = new VirtualProjectBuildingCommand(
+                fullEntryPointFilePath,
+                msbuildArgs,
+                CommandServices.CreateDefault());
+            return evaluationCommand.CreateProjectInstance(buildSession.ProjectCollection, properties);
+        }
+
+        IEnumerable<ParallelizableTestModuleGroupWithSequentialInnerModules> projects =
+            SolutionAndProjectUtility.GetProjectProperties(
+                VirtualProjectBuilder.GetVirtualProjectPath(fullEntryPointFilePath),
+                EvaluateProject,
+                buildOptions,
+                buildSession);
+
         return (projects, buildExitCode);
     }
 
@@ -121,7 +197,8 @@ internal static class MSBuildUtility
         string projectFilePath,
         BuildOptions buildOptions,
         SolutionAndProjectUtility.DeviceSelectionResult deviceSelection,
-        FacadeLogger? logger,
+        MSBuildSession buildSession,
+        CancellationToken cancellationToken,
         string? configuration = null,
         string? platform = null)
     {
@@ -137,7 +214,7 @@ internal static class MSBuildUtility
 
             if (device is not null)
             {
-                perTfmArgs = perTfmArgs.Append($"-p:Device={device}");
+                perTfmArgs = perTfmArgs.Append($"-p:Device={MSBuildPropertyEscaping.Escape(device)}");
             }
 
             if (!string.IsNullOrEmpty(rid))
@@ -157,11 +234,13 @@ internal static class MSBuildUtility
 
             var perTfmBuildOptions = buildOptions with
             {
+                HasNoRestore = buildOptions.HasNoRestore ||
+                    (deviceSelection.RestoreWasPerformed && string.IsNullOrEmpty(rid)),
                 MSBuildArgs = perTfmArgs,
                 Device = device,
             };
 
-            int exitCode = BuildOrRestoreProjectOrSolution(projectFilePath, perTfmBuildOptions);
+            int exitCode = BuildOrRestoreProjectOrSolution(projectFilePath, perTfmBuildOptions, buildSession, cancellationToken);
             if (exitCode != 0)
             {
                 return (Array.Empty<ParallelizableTestModuleGroupWithSequentialInnerModules>(), exitCode);
@@ -169,13 +248,13 @@ internal static class MSBuildUtility
 
             var msbuildArgs = SolutionAndProjectUtility.AnalyzeStandardTestMSBuildArgs(perTfmBuildOptions.MSBuildArgs);
 
-            using var collection = new ProjectCollection(
-                globalProperties: CommonRunHelpers.GetGlobalPropertiesFromArgs(msbuildArgs),
-                logger is null ? null : [logger],
-                toolsetDefinitionLocations: ToolsetDefinitionLocations.Default);
+            // The target framework, device and runtime identifier of this iteration are passed as
+            // per-project global properties instead of through a project collection of their own: every
+            // project built in the session has to come from the collection the session owns.
+            var perTfmGlobalProperties = CommonRunHelpers.GetGlobalPropertiesFromArgs(msbuildArgs);
             var evaluationContext = EvaluationContext.Create(EvaluationContext.SharingPolicy.Shared);
             IEnumerable<ParallelizableTestModuleGroupWithSequentialInnerModules> modules = SolutionAndProjectUtility.GetProjectProperties(
-                projectFilePath, collection, evaluationContext, perTfmBuildOptions, logger, configuration, platform);
+                projectFilePath, buildSession.ProjectCollection, evaluationContext, perTfmBuildOptions, buildSession, configuration, platform, perTfmGlobalProperties);
 
             allGroups.AddRange(modules);
         }
@@ -204,151 +283,12 @@ internal static class MSBuildUtility
         return (allGroups, 0);
     }
 
-    public static BuildOptions GetBuildOptions(ParseResult parseResult)
-    {
-        var definition = (TestCommandDefinition.MicrosoftTestingPlatform)parseResult.CommandResult.Command;
-
-        LoggerUtility.SeparateLoggerArguments(parseResult.UnmatchedTokens, out var loggerArgs, out var otherArgs);
-
-        if (parseResult.GetValue(definition.NoLogoOption) && !otherArgs.Contains("--no-banner"))
-        {
-            otherArgs = otherArgs.Add("--no-banner");
-        }
-
-        var (positionalProjectOrSolution, positionalTestModules) = GetPositionalArguments(ref otherArgs);
-
-        var msbuildArgs = parseResult.OptionValuesToBeForwarded(definition)
-            .Concat(loggerArgs);
-
-        string? resultsDirectory = parseResult.GetValue(definition.ResultsDirectoryOption);
-        if (resultsDirectory is not null)
-        {
-            resultsDirectory = Path.GetFullPath(resultsDirectory);
-        }
-
-        string? configFile = parseResult.GetValue(definition.ConfigFileOption);
-        if (configFile is not null)
-        {
-            configFile = Path.GetFullPath(configFile);
-        }
-
-        string? diagnosticOutputDirectory = parseResult.GetValue(definition.DiagnosticOutputDirectoryOption);
-        if (diagnosticOutputDirectory is not null)
-        {
-            diagnosticOutputDirectory = Path.GetFullPath(diagnosticOutputDirectory);
-        }
-
-        var projectOrSolutionOptionValue = parseResult.GetValue(definition.ProjectOrSolutionOption);
-        var testModulesFilterOptionValue = parseResult.GetValue(definition.TestModulesFilterOption);
-
-        if ((projectOrSolutionOptionValue is not null && positionalProjectOrSolution is not null) ||
-            (testModulesFilterOptionValue is not null && positionalTestModules is not null))
-        {
-            throw new GracefulException(CliCommandStrings.CmdMultipleBuildPathOptionsErrorDescription);
-        }
-
-        PathOptions pathOptions = new(
-            positionalProjectOrSolution ?? parseResult.GetValue(definition.ProjectOrSolutionOption),
-            parseResult.GetValue(definition.SolutionOption),
-            positionalTestModules ?? parseResult.GetValue(definition.TestModulesFilterOption),
-            resultsDirectory,
-            configFile,
-            diagnosticOutputDirectory);
-
-        return new BuildOptions(
-            pathOptions,
-            parseResult.GetValue(definition.NoRestoreOption),
-            parseResult.GetValue(definition.NoBuildOption),
-            parseResult.HasOption(definition.VerbosityOption) ? parseResult.GetValue(definition.VerbosityOption) : null,
-            parseResult.GetValue(definition.NoLaunchProfileOption),
-            parseResult.GetValue(definition.NoLaunchProfileArgumentsOption),
-            otherArgs,
-            msbuildArgs,
-            Device: parseResult.GetValue(definition.DeviceOption),
-            ListDevices: parseResult.GetValue(definition.ListDevicesOption),
-            EnvironmentVariables: parseResult.GetValue(definition.EnvOption) ?? ImmutableDictionary<string, string>.Empty);
-    }
-
-    private static (string? PositionalProjectOrSolution, string? PositionalTestModules) GetPositionalArguments(ref ImmutableArray<string> otherArgs)
-    {
-        string? positionalProjectOrSolution = null;
-        string? positionalTestModules = null;
-
-        // In case there is a valid case, users can opt-out.
-        // Note that the validation here is added to have a "better" error message for scenarios that will already fail.
-        // So, disabling validation is okay if the user scenario is valid.
-        bool throwOnUnexpectedFilePassedAsNonFirstPositionalArgument = Environment.GetEnvironmentVariable("DOTNET_TEST_DISABLE_SWITCH_VALIDATION") is not ("true" or "1");
-
-        for (int i = 0; i < otherArgs.Length; i++)
-        {
-            var token = otherArgs[i];
-            if ((token.EndsWith(".sln", StringComparison.OrdinalIgnoreCase) ||
-                token.EndsWith(".slnf", StringComparison.OrdinalIgnoreCase) ||
-                token.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase)) && File.Exists(token))
-            {
-                if (i == 0)
-                {
-                    positionalProjectOrSolution = token;
-                    otherArgs = otherArgs.RemoveAt(0);
-                    break;
-                }
-                else if (throwOnUnexpectedFilePassedAsNonFirstPositionalArgument)
-                {
-                    throw new GracefulException(CliCommandStrings.TestCommandUseSolution);
-                }
-            }
-            else if (Path.GetExtension(token).EndsWith("proj", StringComparison.OrdinalIgnoreCase) && File.Exists(token))
-            {
-                // Any MSBuild project extension ending in "proj" (.csproj, .vbproj, .fsproj, and traversal
-                // container projects such as dirs.proj / *.proj). This mirrors ValidateProjectOrSolutionPath,
-                // which accepts any "*proj" extension. Recognizing it here ensures the project path is not
-                // accidentally forwarded to the test application as an argument.
-                if (i == 0)
-                {
-                    positionalProjectOrSolution = token;
-                    otherArgs = otherArgs.RemoveAt(0);
-                    break;
-                }
-                else if (throwOnUnexpectedFilePassedAsNonFirstPositionalArgument)
-                {
-                    throw new GracefulException(CliCommandStrings.TestCommandUseProject);
-                }
-            }
-            else if ((token.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ||
-                      token.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) &&
-                     File.Exists(token))
-            {
-                if (i == 0)
-                {
-                    positionalTestModules = token;
-                    otherArgs = otherArgs.RemoveAt(0);
-                    break;
-                }
-                else if (throwOnUnexpectedFilePassedAsNonFirstPositionalArgument)
-                {
-                    throw new GracefulException(CliCommandStrings.TestCommandUseTestModules);
-                }
-            }
-            else if (Directory.Exists(token))
-            {
-                if (i == 0)
-                {
-                    positionalProjectOrSolution = token;
-                    otherArgs = otherArgs.RemoveAt(0);
-                    break;
-                }
-                else if (throwOnUnexpectedFilePassedAsNonFirstPositionalArgument)
-                {
-                    throw new GracefulException(CliCommandStrings.TestCommandUseDirectoryWithSwitch);
-                }
-            }
-        }
-
-        return (positionalProjectOrSolution, positionalTestModules);
-    }
-
     [RequiresDynamicCode("Uses MSBuild Object Model types, which are not AOT-safe")]
-    private static int BuildOrRestoreProjectOrSolution(string filePath, BuildOptions buildOptions)
+    private static int BuildOrRestoreProjectOrSolution(
+        string filePath,
+        BuildOptions buildOptions,
+        MSBuildSession buildSession,
+        CancellationToken cancellationToken)
     {
         if (buildOptions.HasNoBuild)
         {
@@ -376,11 +316,13 @@ internal static class MSBuildUtility
             if (buildOptions.EnvironmentVariables.Count > 0 &&
                 Path.GetExtension(filePath).EndsWith("proj", StringComparison.OrdinalIgnoreCase))
             {
+                using var activity = Activities.PerformanceSource.StartActivity("test-environment-discovery");
                 var globalProperties = CommonRunHelpers.GetGlobalPropertiesFromArgs(parsedMSBuildArgs);
                 using var collection = new ProjectCollection(globalProperties);
                 var project = ProjectInstance.FromFile(filePath, new ProjectOptions
                 {
                     GlobalProperties = globalProperties,
+                    EvaluationStage = ProjectEvaluationStage.Items,
                     ProjectCollection = collection,
                 });
 
@@ -395,7 +337,18 @@ internal static class MSBuildUtility
                 }
             }
 
-            return new RestoringCommand(parsedMSBuildArgs, buildOptions.HasNoRestore).Execute();
+            var command = new RestoringCommand(
+                parsedMSBuildArgs,
+                buildOptions.HasNoRestore,
+                msbuildPath: null,
+                userProfileDir: null,
+                advertiseWorkloadUpdates: null,
+                CommandServices.CreateDefault(),
+                workingDirectory: buildSession.WorkingDirectory);
+
+            return buildSession.RequiresOutOfProcessBuild
+                ? command.ExecuteOutOfProc(buildSession.WorkingDirectory, cancellationToken)
+                : command.Execute(cancellationToken);
         }
         finally
         {
@@ -409,59 +362,62 @@ internal static class MSBuildUtility
         EvaluationContext evaluationContext,
         IEnumerable<(string ProjectFilePath, string? Configuration, string? Platform)> projects,
         BuildOptions buildOptions,
-        FacadeLogger? logger)
+        IReadOnlyDictionary<string, string> globalProperties,
+        MSBuildSession buildSession,
+        CancellationToken cancellationToken)
     {
         var allProjects = new ConcurrentBag<ParallelizableTestModuleGroupWithSequentialInnerModules>();
-        var nonDeviceProjects = new List<(string ProjectFilePath, string? Configuration, string? Platform)>();
-
-        // Phase 1: Handle device projects sequentially. Per-TFM builds use in-process MSBuild
-        // (BuildManager.DefaultBuildManager), which is a process-wide singleton and cannot run concurrently.
-        foreach (var project in projects)
-        {
-            var deviceSelection = SolutionAndProjectUtility.SelectDevicesBeforeBuild(
-                project.ProjectFilePath,
-                buildOptions,
-                projectCollection,
-                evaluationContext,
-                logger);
-
-            if (deviceSelection is not null)
-            {
-                var (modules, exitCode) = BuildPerTfmWithDevices(
-                    project.ProjectFilePath,
-                    buildOptions,
-                    deviceSelection,
-                    logger,
-                    project.Configuration,
-                    project.Platform);
-                if (exitCode != 0)
-                {
-                    return (allProjects, exitCode);
-                }
-
-                foreach (var module in modules)
-                {
-                    allProjects.Add(module);
-                }
-            }
-            else
-            {
-                nonDeviceProjects.Add(project);
-            }
-        }
-
-        // Phase 2: Handle non-device projects in parallel (existing behavior).
+        var solutionProjects = projects.ToArray();
+        var deviceProjects = new (
+            string ProjectFilePath,
+            string? Configuration,
+            string? Platform,
+            SolutionAndProjectUtility.DeviceSelectionEvaluation Evaluation)?[solutionProjects.Length];
         var gracefulExceptions = new ConcurrentQueue<GracefulException>();
-        Parallel.ForEach(
-            nonDeviceProjects,
-            // We don't use --max-parallel-test-modules here.
-            // If user wants to limit the test applications run in parallel, we don't want to punish them and force the evaluation to also be limited.
+
+        // Phase 1: Evaluate projects in parallel. Non-device projects are processed immediately
+        // using the same instances, while device projects are retained for the sequential phase.
+        Parallel.For(
+            fromInclusive: 0,
+            toExclusive: solutionProjects.Length,
             new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount },
-            (project) =>
+            index =>
             {
+                var project = solutionProjects[index];
                 try
                 {
-                    IEnumerable<ParallelizableTestModuleGroupWithSequentialInnerModules> projectsMetadata = SolutionAndProjectUtility.GetProjectProperties(project.ProjectFilePath, projectCollection, evaluationContext, buildOptions, logger, project.Configuration, project.Platform);
+                    var evaluation = SolutionAndProjectUtility.EvaluateProjectForDeviceSelection(
+                        project.ProjectFilePath,
+                        buildOptions,
+                        buildSession,
+                        evaluationContext,
+                        project.Configuration,
+                        project.Platform,
+                        // The solution was already restored and built above, so IsTestingPlatformApplication
+                        // imported from NuGet packages is reliable here.
+                        requireTestingPlatformApplication: true);
+
+                    if (evaluation?.SupportsDeviceSelection == true)
+                    {
+                        deviceProjects[index] = (
+                            project.ProjectFilePath,
+                            project.Configuration,
+                            project.Platform,
+                            evaluation);
+                        return;
+                    }
+
+                    IEnumerable<ParallelizableTestModuleGroupWithSequentialInnerModules> projectsMetadata =
+                        SolutionAndProjectUtility.GetProjectProperties(
+                            project.ProjectFilePath,
+                            projectCollection,
+                            evaluationContext,
+                            buildOptions,
+                            buildSession,
+                            project.Configuration,
+                            project.Platform,
+                            globalProperties,
+                            preEvaluatedProjects: evaluation?.EvaluatedProjects);
                     foreach (var projectMetadata in projectsMetadata)
                     {
                         allProjects.Add(projectMetadata);
@@ -476,6 +432,49 @@ internal static class MSBuildUtility
         if (gracefulExceptions.TryDequeue(out GracefulException? gracefulException))
         {
             throw gracefulException;
+        }
+
+        // Phase 2: Select, build and inspect device projects sequentially. These operations use
+        // in-process MSBuild and may prompt for a device, so they cannot run concurrently.
+        foreach (var deviceProject in deviceProjects)
+        {
+            if (deviceProject is not { } project)
+            {
+                continue;
+            }
+
+            var deviceSelection = SolutionAndProjectUtility.SelectDevicesBeforeBuild(
+                project.ProjectFilePath,
+                buildOptions,
+                buildSession,
+                project.Evaluation,
+                project.Configuration,
+                project.Platform);
+
+            if (deviceSelection is not null)
+            {
+                var (modules, exitCode) = BuildPerTfmWithDevices(
+                    project.ProjectFilePath,
+                    buildOptions,
+                    deviceSelection,
+                    buildSession,
+                    cancellationToken,
+                    project.Configuration,
+                    project.Platform);
+                if (exitCode != 0)
+                {
+                    return (allProjects, exitCode);
+                }
+
+                foreach (var module in modules)
+                {
+                    allProjects.Add(module);
+                }
+            }
+            else
+            {
+                throw new InvalidOperationException($"Device selection unexpectedly returned no result for '{project.ProjectFilePath}'.");
+            }
         }
 
         return (allProjects, 0);

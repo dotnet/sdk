@@ -22,27 +22,31 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         [TestMethod]
         public async Task CA2241CSharpStringAsync()
         {
-            await VerifyCS.VerifyAnalyzerAsync(@"
-using System;
+            await VerifyCS.VerifyAnalyzerAsync("""
 
-public class C
-{
-    void Method()
-    {
-        var a = String.Format("""", 1);
-        var b = String.Format(""{0}"", 1, 2);
-        var c = String.Format(""{0} {1}"", 1, 2, 3);
-        var d = String.Format(""{0} {1} {2}"", 1, 2, 3, 4);
-        var e = string.Format(""{0} {0}"", 1, 2);
+                using System;
 
-        IFormatProvider p = null;
-        var f = String.Format(p, """", 1);
-        var g = String.Format(p, ""{0}"", 1, 2);
-        var h = String.Format(p, ""{0} {1}"", 1, 2, 3);
-        var i = String.Format(p, ""{0} {1} {2}"", 1, 2, 3, 4);
-    }
-}
-",
+                public class C
+                {
+                    void Method()
+                    {
+                        var a = String.Format("", 1);
+                        var b = String.Format("{0}", 1, 2);
+                        var c = String.Format("{0} {1}", 1, 2, 3);
+                        var d = String.Format("{0} {1} {2}", 1, 2, 3, 4);
+                        var e = string.Format("{0} {0}", 1, 2);
+
+                        IFormatProvider p = null;
+                        var f = String.Format(p, "", 1);
+                        var g = String.Format(p, "{0}", 1, 2);
+                        var h = String.Format(p, "{0} {1}", 1, 2, 3);
+                        var i = String.Format(p, "{0} {1} {2}", 1, 2, 3, 4);
+                        var j = string.Format(arg0: 1, format: "{0}");
+                        var k = string.Format(arg0: 1, format: "{0} {1}");
+                    }
+                }
+
+                """,
             GetCSharpResultAt(8, 17),
             GetCSharpResultAt(9, 17),
             GetCSharpResultAt(10, 17),
@@ -52,27 +56,30 @@ public class C
             GetCSharpResultAt(15, 17),
             GetCSharpResultAt(16, 17),
             GetCSharpResultAt(17, 17),
-            GetCSharpResultAt(18, 17));
+            GetCSharpResultAt(18, 17),
+            GetCSharpResultAt(20, 17));
         }
 
         [TestMethod]
         public async Task CA2241CSharpConsoleWriteAsync()
         {
-            await VerifyCS.VerifyAnalyzerAsync(@"
-using System;
+            await VerifyCS.VerifyAnalyzerAsync("""
 
-public class C
-{
-    void Method()
-    {
-        Console.Write("""", 1);
-        Console.Write(""{0}"", 1, 2);
-        Console.Write(""{0} {1}"", 1, 2, 3);
-        Console.Write(""{0} {1} {2}"", 1, 2, 3, 4);
-        Console.Write(""{0} {1} {2} {3}"", 1, 2, 3, 4, 5);
-    }
-}
-",
+                using System;
+
+                public class C
+                {
+                    void Method()
+                    {
+                        Console.Write("", 1);
+                        Console.Write("{0}", 1, 2);
+                        Console.Write("{0} {1}", 1, 2, 3);
+                        Console.Write("{0} {1} {2}", 1, 2, 3, 4);
+                        Console.Write("{0} {1} {2} {3}", 1, 2, 3, 4, 5);
+                    }
+                }
+
+                """,
             GetCSharpResultAt(8, 9),
             GetCSharpResultAt(9, 9),
             GetCSharpResultAt(10, 9),
@@ -83,21 +90,23 @@ public class C
         [TestMethod]
         public async Task CA2241CSharpConsoleWriteLineAsync()
         {
-            await VerifyCS.VerifyAnalyzerAsync(@"
-using System;
+            await VerifyCS.VerifyAnalyzerAsync("""
 
-public class C
-{
-    void Method()
-    {
-        Console.WriteLine("""", 1);
-        Console.WriteLine(""{0}"", 1, 2);
-        Console.WriteLine(""{0} {1}"", 1, 2, 3);
-        Console.WriteLine(""{0} {1} {2}"", 1, 2, 3, 4);
-        Console.WriteLine(""{0} {1} {2} {3}"", 1, 2, 3, 4, 5);
-    }
-}
-",
+                using System;
+
+                public class C
+                {
+                    void Method()
+                    {
+                        Console.WriteLine("", 1);
+                        Console.WriteLine("{0}", 1, 2);
+                        Console.WriteLine("{0} {1}", 1, 2, 3);
+                        Console.WriteLine("{0} {1} {2}", 1, 2, 3, 4);
+                        Console.WriteLine("{0} {1} {2} {3}", 1, 2, 3, 4, 5);
+                    }
+                }
+
+                """,
             GetCSharpResultAt(8, 9),
             GetCSharpResultAt(9, 9),
             GetCSharpResultAt(10, 9),
@@ -108,67 +117,69 @@ public class C
         [TestMethod]
         public async Task CA2241CSharpPassingAsync()
         {
-            await VerifyCS.VerifyAnalyzerAsync(@"
-using System;
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
 
-public class C
-{
-    void Method()
-    {
-        var a = String.Format(""{0}"", 1);
-        var b = String.Format(""{0} {1}"", 1, 2);
-        var c = String.Format(""{0} {1} {2}"", 1, 2, 3);
-        var d = String.Format(""{0} {1} {2} {3}"", 1, 2, 3, 4);
-        var e = String.Format(""{0} {1} {2} {0}"", 1, 2, 3);
-        var f = String.Format(""{0} {0} {0} {0}"", 1);
+                public class C
+                {
+                    void Method()
+                    {
+                        var a = String.Format("{0}", 1);
+                        var b = String.Format("{0} {1}", 1, 2);
+                        var c = String.Format("{0} {1} {2}", 1, 2, 3);
+                        var d = String.Format("{0} {1} {2} {3}", 1, 2, 3, 4);
+                        var e = String.Format("{0} {1} {2} {0}", 1, 2, 3);
+                        var f = String.Format("{0} {0} {0} {0}", 1);
 
-        Console.Write(""{0}"", 1);
-        Console.Write(""{0} {1}"", 1, 2);
-        Console.Write(""{0} {1} {2}"", 1, 2, 3);
-        Console.Write(""{0} {1} {2} {3}"", 1, 2, 3, 4);
-        Console.Write(""{0} {1} {2} {3} {4}"", 1, 2, 3, 4, 5);
-        Console.Write(""{0} {1} {2} {3} {0}"", 1, 2, 3, 4);
-        Console.Write(""{0} {0} {0} {0} {0}"", 1);
+                        Console.Write("{0}", 1);
+                        Console.Write("{0} {1}", 1, 2);
+                        Console.Write("{0} {1} {2}", 1, 2, 3);
+                        Console.Write("{0} {1} {2} {3}", 1, 2, 3, 4);
+                        Console.Write("{0} {1} {2} {3} {4}", 1, 2, 3, 4, 5);
+                        Console.Write("{0} {1} {2} {3} {0}", 1, 2, 3, 4);
+                        Console.Write("{0} {0} {0} {0} {0}", 1);
 
-        Console.WriteLine(""{0}"", 1);
-        Console.WriteLine(""{0} {1}"", 1, 2);
-        Console.WriteLine(""{0} {1} {2}"", 1, 2, 3);
-        Console.WriteLine(""{0} {1} {2} {3}"", 1, 2, 3, 4);
-        Console.WriteLine(""{0} {1} {2} {3} {4}"", 1, 2, 3, 4, 5);
-        Console.WriteLine(""{0} {1} {2} {3} {0}"", 1, 2, 3, 4);
-        Console.WriteLine(""{0} {0} {0} {0} {0}"", 1);
-    }
-}
-");
+                        Console.WriteLine("{0}", 1);
+                        Console.WriteLine("{0} {1}", 1, 2);
+                        Console.WriteLine("{0} {1} {2}", 1, 2, 3);
+                        Console.WriteLine("{0} {1} {2} {3}", 1, 2, 3, 4);
+                        Console.WriteLine("{0} {1} {2} {3} {4}", 1, 2, 3, 4, 5);
+                        Console.WriteLine("{0} {1} {2} {3} {0}", 1, 2, 3, 4);
+                        Console.WriteLine("{0} {0} {0} {0} {0}", 1);
+                    }
+                }
+                """);
         }
 
         [TestMethod]
         public async Task CA2241CSharpDifferentDiagnosticsAsync()
         {
-            await VerifyCS.VerifyAnalyzerAsync(@"
-using System;
+            await VerifyCS.VerifyAnalyzerAsync("""
 
-public class C
-{
-    void Method()
-    {
-        var a = String.Format(""{1}"", 1);
-        var b = String.Format(""{0} {1}"", 1, 2);
-        var c = String.Format(""{0} {1}"", 1, 2, 3);
-        var d = String.Format(""{0} {1} {2"", 1, 2, 3);
+                using System;
 
-        Console.Write(""{1}"", 1);
-        Console.Write(""{0} {1}"", 1, 2);
-        Console.Write(""{0} {1}"", 1, 2, 3);
-        Console.Write(""{0} {1} {2"", 1, 2, 3);
+                public class C
+                {
+                    void Method()
+                    {
+                        var a = String.Format("{1}", 1);
+                        var b = String.Format("{0} {1}", 1, 2);
+                        var c = String.Format("{0} {1}", 1, 2, 3);
+                        var d = String.Format("{0} {1} {2", 1, 2, 3);
 
-        Console.WriteLine(""{1}"", 1);
-        Console.WriteLine(""{0} {1}"", 1, 2);
-        Console.WriteLine(""{0} {1}"", 1, 2, 3);
-        Console.WriteLine(""{0} {1} {2"", 1, 2, 3);
-    }
-}
-",
+                        Console.Write("{1}", 1);
+                        Console.Write("{0} {1}", 1, 2);
+                        Console.Write("{0} {1}", 1, 2, 3);
+                        Console.Write("{0} {1} {2", 1, 2, 3);
+
+                        Console.WriteLine("{1}", 1);
+                        Console.WriteLine("{0} {1}", 1, 2);
+                        Console.WriteLine("{0} {1}", 1, 2, 3);
+                        Console.WriteLine("{0} {1} {2", 1, 2, 3);
+                    }
+                }
+
+                """,
             GetCSharpResultAt(8, 17, ProvideCorrectArgumentsToFormattingMethodsAnalyzer.ArgumentCountRule),
             GetCSharpResultAt(10, 17, ProvideCorrectArgumentsToFormattingMethodsAnalyzer.ArgumentCountRule),
             GetCSharpResultAt(11, 17, ProvideCorrectArgumentsToFormattingMethodsAnalyzer.InvalidFormatRule),
@@ -183,19 +194,21 @@ public class C
         [TestMethod]
         public async Task CA2241CSharpExplicitObjectArraySupportedAsync()
         {
-            await VerifyCS.VerifyAnalyzerAsync(@"
-using System;
+            await VerifyCS.VerifyAnalyzerAsync("""
 
-public class C
-{
-    void Method()
-    {
-        var s = String.Format(""{0} {1} {2} {3}"", new object[] {1, 2});
-        Console.Write(""{0} {1} {2} {3}"", new object[] {1, 2, 3, 4, 5});
-        Console.WriteLine(""{0} {1} {2} {3}"", new object[] {1, 2, 3, 4, 5});
-    }
-}
-",
+                using System;
+
+                public class C
+                {
+                    void Method()
+                    {
+                        var s = String.Format("{0} {1} {2} {3}", new object[] {1, 2});
+                        Console.Write("{0} {1} {2} {3}", new object[] {1, 2, 3, 4, 5});
+                        Console.WriteLine("{0} {1} {2} {3}", new object[] {1, 2, 3, 4, 5});
+                    }
+                }
+
+                """,
             GetCSharpResultAt(8, 17),
             GetCSharpResultAt(9, 9),
             GetCSharpResultAt(10, 9));
@@ -208,42 +221,46 @@ public class C
             await new VerifyCS.Test
             {
                 ReferenceAssemblies = ReferenceAssemblies.NetFramework.Net472.Default,
-                TestCode = @"
-using System;
+                TestCode = """
+                    using System;
 
-public class C
-{
-    void Method()
-    {
-        Console.Write(""{0} {1} {2} {3} {4}"", 1, 2, 3, 4, __arglist(5));
-        Console.WriteLine(""{0} {1} {2} {3} {4}"", 1, 2, 3, 4, __arglist(5));
-    }
-}
-",
+                    public class C
+                    {
+                        void Method()
+                        {
+                            Console.Write("{0} {1} {2} {3} {4}", 1, 2, 3, 4, __arglist(5));
+                            Console.WriteLine("{0} {1} {2} {3} {4}", 1, 2, 3, 4, __arglist(5));
+                        }
+                    }
+                    """,
             }.RunAsync(CancellationToken.None);
         }
 
         [TestMethod]
         public async Task CA2241VBStringAsync()
         {
-            await VerifyVB.VerifyAnalyzerAsync(@"
-Imports System
+            await VerifyVB.VerifyAnalyzerAsync("""
 
-Public Class C
-    Sub Method()
-        Dim a = String.Format("""", 1)
-        Dim b = String.Format(""{0}"", 1, 2)
-        Dim c = String.Format(""{0} {1}"", 1, 2, 3)
-        Dim d = String.Format(""{0} {1} {2}"", 1, 2, 3, 4)
+                Imports System
 
-        Dim p as IFormatProvider = Nothing
-        Dim e = String.Format(p, """", 1)
-        Dim f = String.Format(p, ""{0}"", 1, 2)
-        Dim g = String.Format(p, ""{0} {1}"", 1, 2, 3)
-        Dim h = String.Format(p, ""{0} {1} {2}"", 1, 2, 3, 4)
-    End Sub
-End Class
-",
+                Public Class C
+                    Sub Method()
+                        Dim a = String.Format("", 1)
+                        Dim b = String.Format("{0}", 1, 2)
+                        Dim c = String.Format("{0} {1}", 1, 2, 3)
+                        Dim d = String.Format("{0} {1} {2}", 1, 2, 3, 4)
+
+                        Dim p as IFormatProvider = Nothing
+                        Dim e = String.Format(p, "", 1)
+                        Dim f = String.Format(p, "{0}", 1, 2)
+                        Dim g = String.Format(p, "{0} {1}", 1, 2, 3)
+                        Dim h = String.Format(p, "{0} {1} {2}", 1, 2, 3, 4)
+                        Dim i = String.Format(arg0:=1, format:="{0}")
+                        Dim j = String.Format(arg0:=1, format:="{0} {1}")
+                    End Sub
+                End Class
+
+                """,
             GetBasicResultAt(6, 17),
             GetBasicResultAt(7, 17),
             GetBasicResultAt(8, 17),
@@ -252,7 +269,8 @@ End Class
             GetBasicResultAt(12, 17),
             GetBasicResultAt(13, 17),
             GetBasicResultAt(14, 17),
-            GetBasicResultAt(15, 17));
+            GetBasicResultAt(15, 17),
+            GetBasicResultAt(17, 17));
         }
 
         [TestMethod]
@@ -263,19 +281,21 @@ End Class
             // since VB bind it to __arglist version where we skip analysis
             // due to a bug - https://github.com/dotnet/roslyn/issues/7346
             // we might skip it only in C# since VB doesn't support __arglist
-            await VerifyVB.VerifyAnalyzerAsync(@"
-Imports System
+            await VerifyVB.VerifyAnalyzerAsync("""
 
-Public Class C
-    Sub Method()
-        Console.Write("""", 1)
-        Console.Write(""{0}"", 1, 2)
-        Console.Write(""{0} {1}"", 1, 2, 3)
-        Console.Write(""{0} {1} {2}"", 1, 2, 3, 4)
-        Console.Write(""{0} {1} {2} {3}"", 1, 2, 3, 4, 5)
-    End Sub
-End Class
-",
+                Imports System
+
+                Public Class C
+                    Sub Method()
+                        Console.Write("", 1)
+                        Console.Write("{0}", 1, 2)
+                        Console.Write("{0} {1}", 1, 2, 3)
+                        Console.Write("{0} {1} {2}", 1, 2, 3, 4)
+                        Console.Write("{0} {1} {2} {3}", 1, 2, 3, 4, 5)
+                    End Sub
+                End Class
+
+                """,
             GetBasicResultAt(6, 9),
             GetBasicResultAt(7, 9),
             GetBasicResultAt(8, 9),
@@ -293,19 +313,21 @@ End Class
             // since VB bind it to __arglist version where we skip analysis
             // due to a bug - https://github.com/dotnet/roslyn/issues/7346
             // we might skip it only in C# since VB doesn't support __arglist
-            await VerifyVB.VerifyAnalyzerAsync(@"
-Imports System
+            await VerifyVB.VerifyAnalyzerAsync("""
 
-Public Class C
-    Sub Method()
-        Console.WriteLine("""", 1)
-        Console.WriteLine(""{0}"", 1, 2)
-        Console.WriteLine(""{0} {1}"", 1, 2, 3)
-        Console.WriteLine(""{0} {1} {2}"", 1, 2, 3, 4)
-        Console.WriteLine(""{0} {1} {2} {3}"", 1, 2, 3, 4, 5)
-    End Sub
-End Class
-",
+                Imports System
+
+                Public Class C
+                    Sub Method()
+                        Console.WriteLine("", 1)
+                        Console.WriteLine("{0}", 1, 2)
+                        Console.WriteLine("{0} {1}", 1, 2, 3)
+                        Console.WriteLine("{0} {1} {2}", 1, 2, 3, 4)
+                        Console.WriteLine("{0} {1} {2} {3}", 1, 2, 3, 4, 5)
+                    End Sub
+                End Class
+
+                """,
             GetBasicResultAt(6, 9),
             GetBasicResultAt(7, 9),
             GetBasicResultAt(8, 9),
@@ -318,46 +340,48 @@ End Class
         [TestMethod]
         public async Task CA2241VBPassingAsync()
         {
-            await VerifyVB.VerifyAnalyzerAsync(@"
-Imports System
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Imports System
 
-Public Class C
-    Sub Method()
-        Dim a = String.Format(""{0}"", 1)
-        Dim b = String.Format(""{0} {1}"", 1, 2)
-        Dim c = String.Format(""{0} {1} {2}"", 1, 2, 3)
-        Dim d = String.Format(""{0} {1} {2} {3}"", 1, 2, 3, 4)
+                Public Class C
+                    Sub Method()
+                        Dim a = String.Format("{0}", 1)
+                        Dim b = String.Format("{0} {1}", 1, 2)
+                        Dim c = String.Format("{0} {1} {2}", 1, 2, 3)
+                        Dim d = String.Format("{0} {1} {2} {3}", 1, 2, 3, 4)
 
-        Console.Write(""{0}"", 1)
-        Console.Write(""{0} {1}"", 1, 2)
-        Console.Write(""{0} {1} {2}"", 1, 2, 3)
-        Console.Write(""{0} {1} {2} {3}"", 1, 2, 3, 4)
-        Console.Write(""{0} {1} {2} {3} {4}"", 1, 2, 3, 4, 5)
+                        Console.Write("{0}", 1)
+                        Console.Write("{0} {1}", 1, 2)
+                        Console.Write("{0} {1} {2}", 1, 2, 3)
+                        Console.Write("{0} {1} {2} {3}", 1, 2, 3, 4)
+                        Console.Write("{0} {1} {2} {3} {4}", 1, 2, 3, 4, 5)
 
-        Console.WriteLine(""{0}"", 1)
-        Console.WriteLine(""{0} {1}"", 1, 2)
-        Console.WriteLine(""{0} {1} {2}"", 1, 2, 3)
-        Console.WriteLine(""{0} {1} {2} {3}"", 1, 2, 3, 4)
-        Console.WriteLine(""{0} {1} {2} {3} {4}"", 1, 2, 3, 4, 5)
-    End Sub
-End Class
-");
+                        Console.WriteLine("{0}", 1)
+                        Console.WriteLine("{0} {1}", 1, 2)
+                        Console.WriteLine("{0} {1} {2}", 1, 2, 3)
+                        Console.WriteLine("{0} {1} {2} {3}", 1, 2, 3, 4)
+                        Console.WriteLine("{0} {1} {2} {3} {4}", 1, 2, 3, 4, 5)
+                    End Sub
+                End Class
+                """);
         }
 
         [TestMethod]
         public async Task CA2241VBExplicitObjectArraySupportedAsync()
         {
-            await VerifyVB.VerifyAnalyzerAsync(@"
-Imports System
+            await VerifyVB.VerifyAnalyzerAsync("""
 
-Public Class C
-    Sub Method()
-        Dim s = String.Format(""{0} {1} {2} {3}"", New Object() {1, 2})
-        Console.Write(""{0} {1} {2} {3}"", New Object() {1, 2, 3, 4, 5})
-        Console.WriteLine(""{0} {1} {2} {3}"", New Object() {1, 2, 3, 4, 5})
-    End Sub
-End Class
-",
+                Imports System
+
+                Public Class C
+                    Sub Method()
+                        Dim s = String.Format("{0} {1} {2} {3}", New Object() {1, 2})
+                        Console.Write("{0} {1} {2} {3}", New Object() {1, 2, 3, 4, 5})
+                        Console.WriteLine("{0} {1} {2} {3}", New Object() {1, 2, 3, 4, 5})
+                    End Sub
+                End Class
+
+                """,
             GetBasicResultAt(6, 17),
             GetBasicResultAt(7, 9),
             GetBasicResultAt(8, 9));
@@ -366,26 +390,26 @@ End Class
         [TestMethod]
         public async Task CA2241CSharpFormatStringParserAsync()
         {
-            await VerifyCS.VerifyAnalyzerAsync(@"
-using System;
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
 
-public class C
-{
-    void Method()
-    {
-        var a = String.Format(""{0,-4 :xd}"", 1);
-        var b = String.Format(""{0   ,    5 : d} {1}"", 1, 2);
-        var c = String.Format(""{0:d} {1} {2}"", 1, 2, 3);
-        var d = String.Format(""{0, 5} {1} {2} {3}"", 1, 2, 3, 4);
+                public class C
+                {
+                    void Method()
+                    {
+                        var a = String.Format("{0,-4 :xd}", 1);
+                        var b = String.Format("{0   ,    5 : d} {1}", 1, 2);
+                        var c = String.Format("{0:d} {1} {2}", 1, 2, 3);
+                        var d = String.Format("{0, 5} {1} {2} {3}", 1, 2, 3, 4);
 
-        Console.Write(""{0,1}"", 1);
-        Console.Write(""{0:   x} {1}"", 1, 2);
-        Console.Write(""{{escape}}{0} {1} {2}"", 1, 2, 3);
-        Console.Write(""{0: {{escape}} x} {1} {2} {3}"", 1, 2, 3, 4);
-        Console.Write(""{0 , -10  :   {{escape}}  y} {1} {2} {3} {4}"", 1, 2, 3, 4, 5);
-    }
-}
-");
+                        Console.Write("{0,1}", 1);
+                        Console.Write("{0:   x} {1}", 1, 2);
+                        Console.Write("{{escape}}{0} {1} {2}", 1, 2, 3);
+                        Console.Write("{0: {{escape}} x} {1} {2} {3}", 1, 2, 3, 4);
+                        Console.Write("{0 , -10  :   {{escape}}  y} {1} {2} {3} {4}", 1, 2, 3, 4, 5);
+                    }
+                }
+                """);
         }
 
         [TestMethod]
@@ -407,22 +431,26 @@ public class C
                 {
                     Sources =
                     {
-                        @"
-class Test
-{
-    public static string MyFormat(string format, params object[] args) => format;
+                        """
 
-    void M1(string param)
-    {
-        var a = MyFormat("""", 1);
-    }
-}"
+                            class Test
+                            {
+                                public static string MyFormat(string format, params object[] args) => format;
+
+                                void M1(string param)
+                                {
+                                    var a = MyFormat("", 1);
+                                }
+                            }
+                            """
                     },
-                    AnalyzerConfigFiles = { ("/.editorconfig", $@"root = true
+                    AnalyzerConfigFiles = { ("/.editorconfig", $"""
+                        root = true
 
-[*]
-{editorConfigText}
-") }
+                        [*]
+                        {editorConfigText}
+
+                        """) }
                 }
             };
 
@@ -441,22 +469,26 @@ class Test
                 {
                     Sources =
                     {
-                        @"
-Class Test
-    Public Shared Function MyFormat(format As String, ParamArray args As Object()) As String
-        Return format
-    End Function
+                        """
 
-    Private Sub M1(ByVal param As String)
-        Dim a = MyFormat("""", 1)
-    End Sub
-End Class"
+                            Class Test
+                                Public Shared Function MyFormat(format As String, ParamArray args As Object()) As String
+                                    Return format
+                                End Function
+
+                                Private Sub M1(ByVal param As String)
+                                    Dim a = MyFormat("", 1)
+                                End Sub
+                            End Class
+                            """
 },
-                    AnalyzerConfigFiles = { ("/.editorconfig", $@"root = true
+                    AnalyzerConfigFiles = { ("/.editorconfig", $"""
+                        root = true
 
-[*]
-{editorConfigText}
-") }
+                        [*]
+                        {editorConfigText}
+
+                        """) }
                 }
             };
 
@@ -484,22 +516,24 @@ End Class"
                 {
                     Sources =
                     {
-                        @"
-class Test
-{
-    string Formatted(double value1, double value2)
-    {
-        return value1 >= value2 ?
-            value1.ToString(""F1"", System.Globalization.CultureInfo.InvariantCulture) :
-            value2.ToString(""F1"", System.Globalization.CultureInfo.InvariantCulture);
-    }
-}"
+                        """
+                            class Test
+                            {
+                                string Formatted(double value1, double value2)
+                                {
+                                    return value1 >= value2 ?
+                                        value1.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) :
+                                        value2.ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
+                                }
+                            }
+                            """
                     },
-                    AnalyzerConfigFiles = { ("/.editorconfig", $@"root = true
+                    AnalyzerConfigFiles = { ("/.editorconfig", $"""
+                        root = true
 
-[*]
-{editorConfigText}
-") }
+                        [*]
+                        {editorConfigText}
+                        """) }
                 }
             };
 
@@ -511,22 +545,24 @@ class Test
                 {
                     Sources =
                     {
-                        @"
-Class Test
-    Private Function M1(ByVal value1 as Double, ByVal value2 as Double) As String
-        If value1 > value2
-            Return value1.ToString(""F1"", System.Globalization.CultureInfo.InvariantCulture)
-        Else
-            Return value2.ToString(""F1"", System.Globalization.CultureInfo.InvariantCulture)
-        End If
-    End Function
-End Class"
+                        """
+                            Class Test
+                                Private Function M1(ByVal value1 as Double, ByVal value2 as Double) As String
+                                    If value1 > value2
+                                        Return value1.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)
+                                    Else
+                                        Return value2.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)
+                                    End If
+                                End Function
+                            End Class
+                            """
 },
-                    AnalyzerConfigFiles = { ("/.editorconfig", $@"root = true
+                    AnalyzerConfigFiles = { ("/.editorconfig", $"""
+                        root = true
 
-[*]
-{editorConfigText}
-") }
+                        [*]
+                        {editorConfigText}
+                        """) }
                 }
             };
 
@@ -553,22 +589,26 @@ End Class"
                 {
                     Sources =
                     {
-                        @"
-class Test
-{
-    public static string MyFormat(string format, params object[] args) => format;
+                        """
 
-    void M1(string param)
-    {
-        var a = MyFormat("""", 1);
-    }
-}"
+                            class Test
+                            {
+                                public static string MyFormat(string format, params object[] args) => format;
+
+                                void M1(string param)
+                                {
+                                    var a = MyFormat("", 1);
+                                }
+                            }
+                            """
                     },
-                    AnalyzerConfigFiles = { ("/.editorconfig", $@"root = true
+                    AnalyzerConfigFiles = { ("/.editorconfig", $"""
+                        root = true
 
-[*]
-{editorConfigText}
-") }
+                        [*]
+                        {editorConfigText}
+
+                        """) }
                 }
             };
 
@@ -587,22 +627,26 @@ class Test
                 {
                     Sources =
                     {
-                        @"
-Class Test
-    Public Shared Function MyFormat(format As String, ParamArray args As Object()) As String
-        Return format
-    End Function
+                        """
 
-    Private Sub M1(ByVal param As String)
-        Dim a = MyFormat("""", 1)
-    End Sub
-End Class"
+                            Class Test
+                                Public Shared Function MyFormat(format As String, ParamArray args As Object()) As String
+                                    Return format
+                                End Function
+
+                                Private Sub M1(ByVal param As String)
+                                    Dim a = MyFormat("", 1)
+                                End Sub
+                            End Class
+                            """
 },
-                    AnalyzerConfigFiles = { ("/.editorconfig", $@"root = true
+                    AnalyzerConfigFiles = { ("/.editorconfig", $"""
+                        root = true
 
-[*]
-{editorConfigText}
-") }
+                        [*]
+                        {editorConfigText}
+
+                        """) }
                 }
             };
 
@@ -626,18 +670,20 @@ End Class"
                 {
                     Sources =
                     {
-                        @"
-using System.Diagnostics.CodeAnalysis;
+                        """
 
-class Test
-{
-    public static string MyFormat([StringSyntax(StringSyntaxAttribute.CompositeFormat)] string specification, params object[] args) => specification;
+                            using System.Diagnostics.CodeAnalysis;
 
-    void M1(string param)
-    {
-        var a = MyFormat("""", 1);
-    }
-}"
+                            class Test
+                            {
+                                public static string MyFormat([StringSyntax(StringSyntaxAttribute.CompositeFormat)] string specification, params object[] args) => specification;
+
+                                void M1(string param)
+                                {
+                                    var a = MyFormat("", 1);
+                                }
+                            }
+                            """
                     },
                     ReferenceAssemblies = ReferenceAssemblies.Net.Net70,
                 }
@@ -655,18 +701,20 @@ class Test
                 {
                     Sources =
                     {
-                        @"
-Imports System.Diagnostics.CodeAnalysis
+                        """
 
-Class Test
-    Public Shared Function MyFormat(<StringSyntax(StringSyntaxAttribute.CompositeFormat)> specification As String, ParamArray args As Object()) As String
-        Return specification
-    End Function
+                            Imports System.Diagnostics.CodeAnalysis
 
-    Private Sub M1(ByVal param As String)
-        Dim a = MyFormat("""", 1)
-    End Sub
-End Class"
+                            Class Test
+                                Public Shared Function MyFormat(<StringSyntax(StringSyntaxAttribute.CompositeFormat)> specification As String, ParamArray args As Object()) As String
+                                    Return specification
+                                End Function
+
+                                Private Sub M1(ByVal param As String)
+                                    Dim a = MyFormat("", 1)
+                                End Sub
+                            End Class
+                            """
                     },
                     ReferenceAssemblies = ReferenceAssemblies.Net.Net70,
                 }
@@ -828,6 +876,122 @@ End Class"
         }
 
         [TestMethod]
+        [WorkItem(57259, "https://github.com/dotnet/sdk/issues/57259")]
+        public async Task CSharpExtensionBlock_AnnotatedReceiver_ChecksArgumentCount()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp14,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net70,
+                MarkupOptions = MarkupOptions.UseFirstDescriptor,
+                TestCode = """
+                    using System;
+                    using System.Diagnostics.CodeAnalysis;
+
+                    static class Extensions
+                    {
+                        extension([StringSyntax(StringSyntaxAttribute.CompositeFormat)] string format)
+                        {
+                            public string Fmt(object arg) => string.Format(format, arg);
+                            public string Fmt(params object[] args) => string.Format(format, args);
+                            public string FmtP(IFormatProvider provider, object arg) => string.Format(provider, format, arg);
+                            public string FmtP(IFormatProvider provider, params object[] args) => string.Format(provider, format, args);
+                            public string Append([StringSyntax(StringSyntaxAttribute.CompositeFormat)] string other, params object[] args) => format + string.Format(other, args);
+                        }
+
+                        static void M(IFormatProvider provider, string unknownFormat, object[] unknownArgs)
+                        {
+                            [|"{0} {1}".Fmt(1)|];
+                            [|"{0}".Fmt(1, 2)|];
+                            [|"{0} {1}".FmtP(provider, 1)|];
+                            [|"{0}".FmtP(provider, 1, 2)|];
+
+                            "{0}".FmtP(provider, 1);
+                            "{0} {1}".FmtP(provider, 1, 2);
+                            [|"{0}".FmtP(args: new object[] { 1, 2 }, provider: provider)|];
+                            unknownFormat.Fmt(1);
+                            "{0}".FmtP(provider, unknownArgs);
+                            [|unknownFormat.Append("{0}", 1, 2)|];
+                            "{0} {1}"?[|.Fmt(1)|];
+                            "{0}"?.Fmt(1);
+                            unknownFormat?.Fmt(1);
+                        }
+                    }
+                    """,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        public async Task CSharpExtensionBlock_AnnotatedReceiver_OnlyChecksFormatWhenNoArguments()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp14,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net70,
+                TestCode = """
+                    using System.Diagnostics.CodeAnalysis;
+
+                    static class Extensions
+                    {
+                        extension([StringSyntax(StringSyntaxAttribute.CompositeFormat)] string format)
+                        {
+                            public void Parse() { }
+                        }
+
+                        extension(string text)
+                        {
+                            public void Ignore() { }
+                        }
+
+                        static void M()
+                        {
+                            "{0}".Parse();
+                            {|#0:"{".Parse()|};
+                            "{"?{|#1:.Parse()|};
+                            "{".Ignore();
+                        }
+                    }
+                    """,
+                ExpectedDiagnostics =
+                {
+                    VerifyCS.Diagnostic(ProvideCorrectArgumentsToFormattingMethodsAnalyzer.InvalidFormatRule).WithLocation(0),
+                    VerifyCS.Diagnostic(ProvideCorrectArgumentsToFormattingMethodsAnalyzer.InvalidFormatRule).WithLocation(1),
+                },
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        public async Task CSharpExtensionBlock_MixedFixedAndParamsArguments_OnlyChecksFormat()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp14,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net70,
+                TestCode = """
+                    using System.Diagnostics.CodeAnalysis;
+
+                    static class Extensions
+                    {
+                        extension([StringSyntax(StringSyntaxAttribute.CompositeFormat)] string format)
+                        {
+                            public string Fmt(object first, params object[] rest) =>
+                                string.Format(format, (object[])[first, .. rest]);
+                        }
+
+                        static void M(object[] unknownArgs)
+                        {
+                            "{0}".Fmt(1);
+                            "{0} {1} {2}".Fmt(1, 2, 3);
+                            "{0}".Fmt(1, unknownArgs);
+                            {|#0:"{".Fmt(1)|};
+                        }
+                    }
+                    """,
+                ExpectedDiagnostics = { VerifyCS.Diagnostic(ProvideCorrectArgumentsToFormattingMethodsAnalyzer.InvalidFormatRule).WithLocation(0) },
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
         [WorkItem(90357, "https://github.com/dotnet/runtime/issues/90357")]
         public async Task CA2241CSharpMethodWithNoPossibleArgumentsOnlyChecksFormat()
         {
@@ -837,19 +1001,21 @@ End Class"
                 {
                     Sources =
                     {
-                        @"
-using System.Diagnostics.CodeAnalysis;
+                        """
 
-class Test
-{
-    public static int Parse([StringSyntax(StringSyntaxAttribute.CompositeFormat)] string format) => -1;
+                            using System.Diagnostics.CodeAnalysis;
 
-    void M1(string param)
-    {
-        var a = Parse(""{0} {1}"");
-        var b = Parse(""{0 {1}"");
-    }
-}"
+                            class Test
+                            {
+                                public static int Parse([StringSyntax(StringSyntaxAttribute.CompositeFormat)] string format) => -1;
+
+                                void M1(string param)
+                                {
+                                    var a = Parse("{0} {1}");
+                                    var b = Parse("{0 {1}");
+                                }
+                            }
+                            """
                     },
                     ReferenceAssemblies = ReferenceAssemblies.Net.Net70,
                 }

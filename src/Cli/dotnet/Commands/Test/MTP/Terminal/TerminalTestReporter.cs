@@ -40,38 +40,64 @@ internal sealed partial class TerminalTestReporter : IDisposable
 
     private readonly List<TestRunArtifact> _artifacts = [];
     private readonly Lock _artifactsLock = new();
+    private readonly Lock _unselectedAssembliesLock = new();
+    private readonly List<(string Assembly, string? TargetFramework, string? Architecture, string? RuntimeFramework)> _unselectedAssemblies = [];
 
     private readonly TerminalTestReporterOptions _options;
+
+    private readonly TimeProvider _timeProvider;
+
+    private readonly bool _useCompactSummary;
 
     private readonly TestProgressStateAwareTerminal _terminalWithProgress;
 
     /// <summary>
     /// Whether to track and render currently running tests. Gated on both the caller-requested
-    /// <see cref="TerminalTestReporterOptions.ShowActiveTests"/> and the effective progress
-    /// capability of the console: if progress cannot actually be rendered (e.g. redirected stdout,
-    /// non-TTY, or ANSI not supported) there is no point allocating per-test running-state.
+    /// <see cref="TerminalTestReporterOptions.ShowActiveTests"/> and progress enablement.
+    /// Non-cursor progress uses this state to identify active and slow tests.
     /// </summary>
     private readonly bool _showActiveTests;
 
-    private int _handshakeFailuresCount;
-
-    private readonly object _handshakeFailuresLock = new();
-    private readonly List<HandshakeFailureRecord> _handshakeFailures = new();
+    private readonly ConcurrentQueue<HandshakeFailureRecord> _handshakeFailures = new();
 
     private readonly uint? _originalConsoleMode;
     private bool _isDiscovery;
     private bool _isHelp;
-    private bool _isRetry;
+    private volatile bool _isRetry;
     private DateTimeOffset? _testExecutionStartTime;
 
     private DateTimeOffset? _testExecutionEndTime;
 
     private int _buildErrorsCount;
 
-    private bool _wasCancelled;
+    private volatile bool _wasCancelled;
+    private volatile bool _moduleExecutionIncomplete;
 
-    public bool HasHandshakeFailure => _handshakeFailuresCount > 0;
+    public bool HasHandshakeFailure => !_handshakeFailures.IsEmpty;
+    internal bool ContextualModuleOutput => _options.ContextualModuleOutput;
+    internal void MarkModuleExecutionIncomplete() => _moduleExecutionIncomplete = true;
     public int TotalTests => _assemblies.Values.Sum(a => a.TotalTests);
+    public int SkippedTests => _assemblies.Values.Sum(a => a.SkippedTests);
+
+    internal ArtifactPostProcessingRunSummary CreateRunSummary(DateTimeOffset endTime, int exitCode, int testModuleCount)
+    {
+        TestProgressState[] assemblies = [.. _assemblies.Values];
+        long passedTests = assemblies.Sum(assembly => (long)assembly.PassedTests);
+        long failedTests = assemblies.Sum(assembly => (long)assembly.FailedTests);
+        long skippedTests = assemblies.Sum(assembly => (long)assembly.SkippedTests);
+        TimeSpan duration = _testExecutionStartTime is { } startTime && endTime > startTime
+            ? endTime - startTime
+            : TimeSpan.Zero;
+
+        return new ArtifactPostProcessingRunSummary(
+            passedTests + failedTests + skippedTests,
+            passedTests,
+            failedTests,
+            skippedTests,
+            duration,
+            exitCode,
+            testModuleCount);
+    }
 
     // Specifying no timeout, the regex is linear. And the timeout does not measure the regex only, but measures also any
     // thread suspends, so the regex gets blamed incorrectly.
@@ -83,17 +109,19 @@ internal sealed partial class TerminalTestReporter : IDisposable
     /// <summary>
     /// Initializes a new instance of the <see cref="TerminalTestReporter"/> class with custom terminal and manual refresh for testing.
     /// </summary>
-    public TerminalTestReporter(IConsole console, TerminalTestReporterOptions options)
+    public TerminalTestReporter(IConsole console, TerminalTestReporterOptions options, TimeProvider? timeProvider = null)
     {
         _options = options;
-        bool showProgress = _options.ShowProgress;
+        _timeProvider = timeProvider ?? TimeProvider.System;
+        bool showProgress = _options.ShowProgress && !_options.CollectTestMap;
 
         ITerminal terminal;
+        bool useCursorRenderer;
         if (_options.AnsiMode == AnsiMode.SimpleAnsi)
         {
             // We are told externally that we are in CI, use simplified ANSI mode.
             terminal = new SimpleAnsiTerminal(console);
-            showProgress = false;
+            useCursorRenderer = false;
         }
         else
         {
@@ -109,11 +137,17 @@ internal sealed partial class TerminalTestReporter : IDisposable
                 _ => throw new UnreachableException(),
             };
 
-            showProgress = showProgress && useAnsi;
+            useCursorRenderer = useAnsi;
             terminal = useAnsi ? new AnsiTerminal(console, _options.BaseDirectory) : new NonAnsiTerminal(console);
         }
 
-        _terminalWithProgress = new TestProgressStateAwareTerminal(terminal, showProgress);
+        _useCompactSummary = !useCursorRenderer;
+        IProgressRenderer renderer = useCursorRenderer
+            ? new CursorProgressRenderer()
+            : new SilenceDrivenHeartbeatRenderer(
+                _options.HeartbeatSilenceThreshold, _options.SlowTestThreshold,
+                () => CreateStopwatch(), () => _assemblies.Values, _options.ContextualModuleOutput, _options.ModuleDisplayName);
+        _terminalWithProgress = new TestProgressStateAwareTerminal(terminal, showProgress, renderer);
         _showActiveTests = _options.ShowActiveTests && showProgress;
     }
 
@@ -126,15 +160,100 @@ internal sealed partial class TerminalTestReporter : IDisposable
         _terminalWithProgress.StartShowingProgress(workerCount);
     }
 
+    /// <summary>
+    /// Enables retry-specific rendering for the current execution. This is a monotonic transition
+    /// because orchestrator and test-host handshakes can arrive on different connections.
+    /// </summary>
+    internal void EnableRetry()
+    {
+        _isRetry = true;
+        foreach (TestProgressState assembly in _assemblies.Values)
+        {
+            assembly.EnableRetry();
+        }
+    }
+
+    internal void AssemblyRunNotSelected(string assembly, string? targetFramework, string? architecture, string? runtimeFramework = null)
+    {
+        if (_isHelp || _isDiscovery || _wasCancelled)
+        {
+            return;
+        }
+
+        if (_options.ContextualModuleOutput)
+        {
+            lock (_unselectedAssembliesLock)
+            {
+                _unselectedAssemblies.Add((assembly, targetFramework, architecture, runtimeFramework));
+            }
+        }
+
+        _terminalWithProgress.WriteToTerminal(terminal => AppendUnselectedAssembly(terminal, assembly, targetFramework, architecture, runtimeFramework));
+    }
+
+    private void AppendUnselectedAssembly(ITerminal terminal, string assembly, string? targetFramework, string? architecture, string? runtimeFramework)
+    {
+        terminal.SetColor(TerminalColor.Default);
+        if (_options.ShowAssembly)
+        {
+            if (_options.ContextualModuleOutput)
+            {
+                AppendModuleIdentity(terminal, assembly, targetFramework, architecture, runtimeFramework);
+            }
+            else
+            {
+                AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assembly, targetFramework, architecture, runtimeFramework);
+                terminal.Append(' ');
+            }
+        }
+
+        if (_options.ContextualModuleOutput)
+        {
+            terminal.SetColor(TerminalColor.DarkYellow);
+            terminal.Append(CliCommandStrings.SkippedLowercase);
+            terminal.ResetColor();
+            terminal.Append(" (");
+            terminal.Append(CliCommandStrings.NoAffectedTestsSelected);
+            terminal.AppendLine(")");
+        }
+        else
+        {
+            terminal.AppendLine(CliCommandStrings.NoAffectedTestsSelected);
+        }
+        terminal.ResetColor();
+    }
+
     public void AssemblyRunStarted(string assembly, string? targetFramework, string? architecture, string executionId, string instanceId)
-        => AssemblyRunStarted(assembly, targetFramework, architecture, executionId, instanceId, attemptNumber: null);
+        => AssemblyRunStarted(assembly, targetFramework, architecture, executionId, instanceId, attemptNumber: null, runtimeFramework: null);
 
     public void AssemblyRunStarted(string assembly, string? targetFramework, string? architecture, string executionId, string instanceId, int attemptNumber)
-        => AssemblyRunStarted(assembly, targetFramework, architecture, executionId, instanceId, (int?)attemptNumber);
+        => AssemblyRunStarted(assembly, targetFramework, architecture, executionId, instanceId, attemptNumber, runtimeFramework: null);
 
-    private void AssemblyRunStarted(string assembly, string? targetFramework, string? architecture, string executionId, string instanceId, int? attemptNumber)
+    public void AssemblyRunStarted(string assembly, string? targetFramework, string? architecture, string executionId, string instanceId, int? attemptNumber, string? runtimeFramework)
+        => AssemblyRunStarted(assembly, targetFramework, architecture, executionId, instanceId, attemptNumber, settings: null, runtimeFramework);
+
+    internal void AssemblyRunStarted(
+        string assembly,
+        string? targetFramework,
+        string? architecture,
+        string executionId,
+        string instanceId,
+        int? attemptNumber,
+        TestApplicationSettings settings,
+        string? runtimeFramework = null)
+        => AssemblyRunStarted(assembly, targetFramework, architecture, executionId, instanceId, attemptNumber, (TestApplicationSettings?)settings, runtimeFramework);
+
+    private void AssemblyRunStarted(
+        string assembly,
+        string? targetFramework,
+        string? architecture,
+        string executionId,
+        string instanceId,
+        int? attemptNumber,
+        TestApplicationSettings? settings,
+        string? runtimeFramework)
     {
-        var assemblyRun = GetOrAddAssemblyRun(assembly, targetFramework, architecture, executionId);
+        var assemblyRun = GetOrAddAssemblyRun(assembly, targetFramework, architecture, executionId, settings, runtimeFramework);
         if (attemptNumber.HasValue)
         {
             assemblyRun.NotifyHandshake(instanceId, attemptNumber.Value);
@@ -146,16 +265,19 @@ internal sealed partial class TerminalTestReporter : IDisposable
 
         int currentAttemptNumber = assemblyRun.GetAttemptNumber(instanceId);
 
-        // If we fail to parse out the parameter correctly this will enable retry on re-run of the assembly within the same execution.
-        // Not good enough for general use, because we want to show (try 1) even on the first try, but this will at
-        // least show (try 2) etc. So user is still aware there is retry going on, and counts of tests won't break.
-        _isRetry |= assemblyRun.TryCount > 1;
+        // If no retry orchestrator handshake or legacy option signal was available, infer retry
+        // from a later assembly instance. This cannot label attempt 1, but it still labels attempt 2
+        // and later while preserving retry accounting.
+        if (assemblyRun.TryCount > 1)
+        {
+            assemblyRun.EnableRetry();
+        }
 
-        if (_options.ShowAssembly && _options.ShowAssemblyStartAndComplete)
+        if (!_options.CollectTestMap && _options.ShowAssembly && _options.ShowAssemblyStartAndComplete)
         {
             _terminalWithProgress.WriteToTerminal(terminal =>
             {
-                if (_isRetry)
+                if (assemblyRun.IsRetry)
                 {
                     terminal.SetColor(TerminalColor.DarkGray);
                     terminal.Append($"({string.Format(CliCommandStrings.Try, currentAttemptNumber)}) ");
@@ -164,13 +286,26 @@ internal sealed partial class TerminalTestReporter : IDisposable
 
                 terminal.Append(_isDiscovery ? CliCommandStrings.DiscoveringTestsFrom : CliCommandStrings.RunningTestsFrom);
                 terminal.Append(' ');
-                AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assembly, targetFramework, architecture);
+                if (_options.ContextualModuleOutput)
+                {
+                    AppendModuleIdentity(terminal, assembly, targetFramework, architecture, assemblyRun.RuntimeFramework, trailingSpace: false);
+                }
+                else
+                {
+                    AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assembly, targetFramework, architecture, assemblyRun.RuntimeFramework);
+                }
                 terminal.AppendLine();
             });
         }
     }
 
-    private TestProgressState GetOrAddAssemblyRun(string assembly, string? targetFramework, string? architecture, string executionId)
+    private TestProgressState GetOrAddAssemblyRun(
+        string assembly,
+        string? targetFramework,
+        string? architecture,
+        string executionId,
+        TestApplicationSettings? settings,
+        string? runtimeFramework)
     {
         if (_assemblies.TryGetValue(executionId, out TestProgressState? result))
         {
@@ -185,7 +320,22 @@ internal sealed partial class TerminalTestReporter : IDisposable
             }
 
             IStopwatch sw = CreateStopwatch();
-            result = new TestProgressState(Interlocked.Increment(ref _counter), assembly, targetFramework, architecture, sw, _isDiscovery);
+            result = new TestProgressState(
+                Interlocked.Increment(ref _counter),
+                assembly,
+                targetFramework,
+                architecture,
+                sw,
+                _isDiscovery,
+                settings?.TestResultVisibility ?? _options.ShowTestResults,
+                settings?.SlowestTestsCount ?? _options.SlowestTestsCount,
+                settings?.ShowFlakyTests ?? _options.ShowFlakyTests,
+                settings?.LegacyRetryEnabled ?? _isRetry,
+                runtimeFramework)
+            {
+                ShowStdout = settings?.ShowStdout ?? _options.ShowStdout,
+                ShowStderr = settings?.ShowStderr ?? _options.ShowStderr,
+            };
             int slotIndex = _terminalWithProgress.AddWorker(result);
             result.SlotIndex = slotIndex;
             _assemblies[executionId] = result;
@@ -197,11 +347,16 @@ internal sealed partial class TerminalTestReporter : IDisposable
     public void TestExecutionCompleted(DateTimeOffset endTime, int? exitCode)
     {
         _testExecutionEndTime = endTime;
+        StopTestMapCollectionProgress();
         _terminalWithProgress.StopShowingProgress();
 
         if (!_isHelp)
         {
-            if (_isDiscovery)
+            if (_options.CollectTestMap && !_isDiscovery)
+            {
+                _terminalWithProgress.WriteToTerminal(terminal => AppendTestMapCollectionSummary(terminal, exitCode));
+            }
+            else if (_isDiscovery)
             {
                 _terminalWithProgress.WriteToTerminal(terminal => AppendTestDiscoverySummary(terminal, exitCode));
             }
@@ -213,17 +368,143 @@ internal sealed partial class TerminalTestReporter : IDisposable
 
         NativeMethods.RestoreConsoleMode(_originalConsoleMode);
         _assemblies.Clear();
-        lock (_handshakeFailuresLock)
+        _handshakeFailures.Clear();
+        _moduleExecutionIncomplete = false;
+        lock (_unselectedAssembliesLock)
         {
-            _handshakeFailures.Clear();
+            _unselectedAssemblies.Clear();
         }
-        _handshakeFailuresCount = 0;
+        ClearCoverageSummaries();
+        lock (_erroredAssembliesLock)
+        {
+            _erroredAssemblies.Clear();
+        }
+
+        _artifactPostProcessingFailures = 0;
+        _deferredArtifactPostProcessingFailures.Clear();
         _buildErrorsCount = 0;
         _testExecutionStartTime = null;
         _testExecutionEndTime = null;
     }
 
     private void AppendTestRunSummary(ITerminal terminal, int? exitCode)
+    {
+        List<TestProgressState> assemblies = [.. _assemblies.Values.OrderBy(static assembly => assembly.Id)];
+        if (_options.ContextualModuleOutput && _options.ShowRunSummary)
+        {
+            AppendContextualSummary(terminal, exitCode, assemblies);
+            return;
+        }
+
+        if (!_useCompactSummary)
+        {
+            AppendTestRunArtifacts(terminal);
+        }
+
+        terminal.AppendLine();
+        if (_options.ShowRunSummary)
+        {
+            AppendTestRunResult(terminal, exitCode, assemblies);
+        }
+
+        AppendReportingStatus(terminal, assemblies);
+        if (_useCompactSummary)
+        {
+            if (_options.ShowRunSummary && _options.ShowAssembly && assemblies.Count > 1)
+            {
+                AppendAssemblySummaries(terminal, assemblies.Where(static assembly => !assembly.Success));
+            }
+
+            AppendExitCodeAndUrl(terminal, exitCode, isRun: true);
+            AppendHandshakeFailureRecap(terminal);
+            AppendErroredAssemblyRecap(terminal);
+
+            if (_options.ShowRunSummary && _options.ShowAssembly && !_options.ShowAssemblyStartAndComplete && assemblies.Count > 1)
+            {
+                AppendAssemblySummaries(terminal, assemblies.Where(static assembly => assembly.Success));
+            }
+        }
+
+        if (_options.ShowRunSummary)
+        {
+            AppendCoverageSummary(terminal, exitCode);
+            AppendFlakyTests(terminal, assemblies);
+        }
+
+        AppendSlowestTests(terminal, assemblies);
+        if (_useCompactSummary)
+        {
+            AppendTestRunArtifacts(terminal);
+        }
+        else
+        {
+            AppendExitCodeAndUrl(terminal, exitCode, isRun: true);
+            AppendHandshakeFailureRecap(terminal);
+            AppendErroredAssemblyRecap(terminal);
+        }
+    }
+
+    private void AppendContextualSummary(ITerminal terminal, int? exitCode, List<TestProgressState> assemblies)
+    {
+        (string Assembly, string? TargetFramework, string? Architecture, string? RuntimeFramework)[] unselected;
+        lock (_unselectedAssembliesLock)
+        {
+            unselected = [.. _unselectedAssemblies];
+        }
+
+        int passed = assemblies.Count(static assembly => assembly.Success);
+        int failed = assemblies.Count - passed;
+        AppendExitCodeAndUrl(terminal, exitCode, isRun: true);
+        terminal.AppendLine();
+        terminal.Append($"##[group]{CliCommandStrings.TestRunSummary}");
+        // A rejected retry or an exception after registration can refer to an existing
+        // module, so these failures cannot reliably be counted as additional modules.
+        bool hasModuleTotals = _handshakeFailures.IsEmpty && !_moduleExecutionIncomplete;
+        if (hasModuleTotals)
+        {
+            terminal.Append($" {passed} {CliCommandStrings.PassedLowercase}, {failed} {CliCommandStrings.FailedLowercase}");
+        }
+        if (unselected.Length > 0)
+        {
+            terminal.Append($"{(hasModuleTotals ? "," : string.Empty)} {unselected.Length} {CliCommandStrings.SkippedLowercase} ({CliCommandStrings.NoAffectedTestsSelected})");
+        }
+
+        terminal.AppendLine();
+        AppendAssemblySummaries(terminal, assemblies.Where(static assembly => !assembly.Success));
+        foreach (var (assembly, targetFramework, architecture, runtimeFramework) in unselected)
+        {
+            terminal.Append(SingleIndentation);
+            AppendUnselectedAssembly(terminal, assembly, targetFramework, architecture, runtimeFramework);
+        }
+
+        AppendAssemblySummaries(terminal, assemblies.Where(static assembly => assembly.Success));
+        AppendHandshakeFailureRecap(terminal);
+        AppendErroredAssemblyRecap(terminal);
+        AppendReportingStatus(terminal, assemblies);
+        AppendFlakyTests(terminal, assemblies);
+        AppendSlowestTests(terminal, assemblies);
+        terminal.AppendLine();
+        terminal.AppendLine("##[endgroup]");
+        AppendCoverageSummary(terminal, exitCode, contextual: true);
+        int artifactCount;
+        lock (_artifactsLock)
+        {
+            artifactCount = _artifacts.Count;
+        }
+
+        if (artifactCount > 0)
+        {
+            terminal.AppendLine();
+            terminal.AppendLine(string.Format(CultureInfo.CurrentCulture, "##[group]" + CliCommandStrings.ArtifactCount, artifactCount));
+            AppendTestRunArtifacts(terminal);
+            terminal.AppendLine();
+            terminal.AppendLine("##[endgroup]");
+        }
+
+        AppendTestRunResult(terminal, exitCode, assemblies);
+    }
+
+    private void AppendTestRunArtifacts(ITerminal terminal)
     {
         TestRunArtifact[] artifacts;
         lock (_artifactsLock)
@@ -241,8 +522,8 @@ internal sealed partial class TerminalTestReporter : IDisposable
 
         foreach (IGrouping<bool, TestRunArtifact> artifactGroup in artifactGroups)
         {
-            terminal.Append(SingleIndentation);
-            terminal.AppendLine(artifactGroup.Key ? CliCommandStrings.OutOfProcessArtifactsProduced : CliCommandStrings.InProcessArtifactsProduced);
+            string heading = artifactGroup.Key ? CliCommandStrings.OutOfProcessArtifactsProduced : CliCommandStrings.InProcessArtifactsProduced;
+            terminal.AppendLine($"{SingleIndentation}{heading} {artifactGroup.Count()}");
             foreach (TestRunArtifact artifact in artifactGroup)
             {
                 terminal.Append(DoubleIndentation);
@@ -260,96 +541,73 @@ internal sealed partial class TerminalTestReporter : IDisposable
             }
         }
 
-        terminal.AppendLine();
+    }
 
-        int totalTests = _assemblies.Values.Sum(a => a.TotalTests);
-        int totalFailedTests = _assemblies.Values.Sum(a => a.FailedTests);
-        int totalSkippedTests = _assemblies.Values.Sum(a => a.SkippedTests);
+    private void AppendTestRunResult(ITerminal terminal, int? exitCode, List<TestProgressState> assemblies)
+    {
+        // Single-pass aggregation: compute all summary counters in one foreach instead of separate LINQ calls.
+        int totalTests = 0;
+        int totalFailedTests = 0;
+        int totalSkippedTests = 0;
+        int totalPassedTests = 0;
+        int totalRetriedTests = 0;
+        int totalRetriedExecutions = 0;
+        int totalFlakyTests = 0;
+        int failedAssembliesWithoutFailedTests = 0;
 
-        bool notEnoughTests = totalTests < _options.MinimumExpectedTests;
-        bool allTestsWereSkipped = totalTests == 0 || totalTests == totalSkippedTests;
-        bool anyTestFailed = totalFailedTests > 0;
-        bool anyAssemblyFailed = _assemblies.Values.Any(a => !a.Success) || HasHandshakeFailure;
-        bool runFailed = anyAssemblyFailed || anyTestFailed || notEnoughTests || allTestsWereSkipped || _wasCancelled;
-        terminal.SetColor(runFailed ? TerminalColor.DarkRed : TerminalColor.DarkGreen);
-
-        terminal.Append(CliCommandStrings.TestRunSummary);
-        terminal.Append(' ');
-
-        if (_wasCancelled)
+        foreach (TestProgressState assembly in assemblies)
         {
-            terminal.Append(CliCommandStrings.Aborted);
-        }
-        else if (notEnoughTests)
-        {
-            terminal.Append(string.Format(CultureInfo.CurrentCulture, CliCommandStrings.MinimumExpectedTestsPolicyViolation, totalTests, _options.MinimumExpectedTests));
-        }
-        else if (anyTestFailed || HasHandshakeFailure)
-        {
-            // Handshake failures take precedence over "Zero tests ran": when an assembly failed to
-            // hand-shake we want the headline to reflect that the run failed, not that no tests ran
-            // (which would imply a benign empty run). We intentionally do NOT escalate the broader
-            // anyAssemblyFailed here, because a project that legitimately contains zero tests exits
-            // with ExitCodes.ZeroTests (non-zero) and would otherwise be misclassified as a failure.
-            terminal.Append(string.Format(CultureInfo.CurrentCulture, "{0}!", CliCommandStrings.Failed));
-        }
-        else if (allTestsWereSkipped)
-        {
-            terminal.Append(CliCommandStrings.ZeroTestsRan);
-        }
-        else if (anyAssemblyFailed)
-        {
-            terminal.Append(string.Format(CultureInfo.CurrentCulture, "{0}!", CliCommandStrings.Failed));
-        }
-        else
-        {
-            terminal.Append(string.Format(CultureInfo.CurrentCulture, "{0}!", CliCommandStrings.Passed));
-        }
-
-        if (!_options.ShowAssembly && _assemblies.Count == 1)
-        {
-            TestProgressState testProgressState = _assemblies.Values.Single();
-            terminal.SetColor(TerminalColor.DarkGray);
-            terminal.Append(" - ");
-            terminal.ResetColor();
-            AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, testProgressState.Assembly, testProgressState.TargetFramework, testProgressState.Architecture);
-        }
-
-        terminal.AppendLine();
-
-        if (_options.ShowAssembly && _assemblies.Count > 1)
-        {
-            foreach (TestProgressState assemblyRun in _assemblies.Values)
+            totalTests += assembly.TotalTests;
+            totalFailedTests += assembly.FailedTests;
+            totalSkippedTests += assembly.SkippedTests;
+            totalPassedTests += assembly.PassedTests;
+            totalRetriedTests += assembly.RetriedTests;
+            totalRetriedExecutions += assembly.RetriedExecutions;
+            totalFlakyTests += assembly.ShowFlakyTests ? assembly.FlakyTests : 0;
+            if (!assembly.Success)
             {
-                terminal.Append(SingleIndentation);
-                AppendAssemblySummary(assemblyRun, terminal);
+                if (assembly.FailedTests == 0)
+                {
+                    failedAssembliesWithoutFailedTests++;
+                }
             }
-
-            terminal.AppendLine();
         }
 
-        int total = _assemblies.Values.Sum(t => t.TotalTests);
-        int failed = _assemblies.Values.Sum(t => t.FailedTests);
-        int passed = _assemblies.Values.Sum(t => t.PassedTests);
-        int skipped = _assemblies.Values.Sum(t => t.SkippedTests);
-        int retried = _assemblies.Values.Sum(t => t.RetriedFailedTests);
+        // The command already applied session failures, cancellation, and per-module exit-code policies.
+        bool runFailed = exitCode is null || exitCode != ExitCode.Success;
+        bool ranZeroTests = totalTests == 0;
+        bool zeroTestsFailure = exitCode == ExitCode.ZeroTests;
+        bool minimumExpectedTestsFailure = exitCode == ExitCode.MinimumExpectedTestsPolicyViolation;
+        if (!_options.ContextualModuleOutput)
+        {
+            AppendVerdict();
+        }
+
+        if (!_options.ContextualModuleOutput && !_useCompactSummary && _options.ShowAssembly && assemblies.Count > 1)
+        {
+            AppendAssemblySummaries(terminal, assemblies);
+        }
+
+        int total = totalTests;
+        int failed = totalFailedTests;
+        int passed = totalPassedTests;
+        int skipped = totalSkippedTests;
 
         // If the process exited with non-zero exit code (t.Success is false)
         // And also we didn't receive any failed tests, we consider these as errors.
         // In addition, failing to handshake is also considered as an error.
         // Note: In case of handshake failure, we shouldn't add any entries to _assemblies dictionary.
         // So, this line cannot be double-counting handshake failures twice.
-        int error = _assemblies.Values.Count(t => !t.Success && t.FailedTests == 0) + _handshakeFailuresCount;
-        TimeSpan runDuration = _testExecutionStartTime != null && _testExecutionEndTime != null ? (_testExecutionEndTime - _testExecutionStartTime).Value : TimeSpan.Zero;
+        int error = failedAssembliesWithoutFailedTests + _handshakeFailures.Count;
+        TimeSpan runDuration = _testExecutionStartTime is not null && _testExecutionEndTime is not null ? (_testExecutionEndTime - _testExecutionStartTime).Value : TimeSpan.Zero;
 
         bool colorizeFailed = failed > 0;
         bool colorizeError = error > 0;
         bool colorizePassed = passed > 0 && _buildErrorsCount == 0 && failed == 0 && error == 0;
-        bool colorizeSkipped = skipped > 0 && skipped == total && _buildErrorsCount == 0 && failed == 0 && error == 0;
+        bool colorizeSkipped = skipped > 0;
 
         string errorText = $"{SingleIndentation}{CliCommandStrings.ErrorColon} {error}";
         string totalText = $"{SingleIndentation}{CliCommandStrings.TotalColon} {total}";
-        string retriedText = $" (+{retried} {CliCommandStrings.Retried})";
         string failedText = $"{SingleIndentation}{CliCommandStrings.FailedColon} {failed}";
         string passedText = $"{SingleIndentation}{CliCommandStrings.SucceededColon} {passed}";
         string skippedText = $"{SingleIndentation}{CliCommandStrings.SkippedColon} {skipped}";
@@ -364,14 +622,7 @@ internal sealed partial class TerminalTestReporter : IDisposable
         }
 
         terminal.ResetColor();
-        terminal.Append(totalText);
-        if (retried > 0)
-        {
-            terminal.SetColor(TerminalColor.DarkGray);
-            terminal.Append(retriedText);
-            terminal.ResetColor();
-        }
-        terminal.AppendLine();
+        terminal.AppendLine(totalText);
 
         if (colorizeFailed)
         {
@@ -409,13 +660,245 @@ internal sealed partial class TerminalTestReporter : IDisposable
             terminal.ResetColor();
         }
 
+        AppendRetrySummaryLines(terminal, totalFlakyTests, totalRetriedTests, totalRetriedExecutions);
+
         terminal.Append(durationText);
         AppendLongDuration(terminal, runDuration, wrapInParentheses: false, colorize: false);
         terminal.AppendLine();
 
-        AppendExitCodeAndUrl(terminal, exitCode, isRun: true);
+        if (_options.ContextualModuleOutput)
+        {
+            AppendVerdict();
+        }
 
-        AppendHandshakeFailureRecap(terminal);
+        void AppendVerdict()
+        {
+            terminal.SetColor(runFailed ? TerminalColor.DarkRed : ranZeroTests ? TerminalColor.Default : TerminalColor.DarkGreen);
+            terminal.Append(CliCommandStrings.TestRunSummary);
+            terminal.Append(' ');
+
+            if (!runFailed)
+            {
+                terminal.Append(ranZeroTests
+                    ? CliCommandStrings.ZeroTestsRan
+                    : string.Format(CultureInfo.CurrentCulture, "{0}!", CliCommandStrings.Passed));
+            }
+            else if (_wasCancelled)
+            {
+                terminal.Append(CliCommandStrings.Aborted);
+            }
+            else if (minimumExpectedTestsFailure && _options.MinimumExpectedTests > 0)
+            {
+                terminal.Append(string.Format(CultureInfo.CurrentCulture, CliCommandStrings.MinimumExpectedTestsPolicyViolation, totalTests, _options.MinimumExpectedTests));
+            }
+            else if (zeroTestsFailure)
+            {
+                terminal.Append(CliCommandStrings.ZeroTestsRan);
+            }
+            else
+            {
+                terminal.Append(string.Format(CultureInfo.CurrentCulture, "{0}!", CliCommandStrings.Failed));
+            }
+
+            if (!_options.ShowAssembly && assemblies.Count == 1)
+            {
+                TestProgressState state = assemblies[0];
+                terminal.SetColor(TerminalColor.DarkGray);
+                terminal.Append(" - ");
+                terminal.ResetColor();
+                AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, state.Assembly, state.TargetFramework, state.Architecture, state.RuntimeFramework);
+            }
+
+            terminal.AppendLine();
+        }
+    }
+
+    private void AppendAssemblySummaries(ITerminal terminal, IEnumerable<TestProgressState> assemblies)
+    {
+        bool wroteAssembly = false;
+        foreach (TestProgressState assembly in assemblies)
+        {
+            if (_useCompactSummary && !wroteAssembly)
+            {
+                terminal.AppendLine();
+            }
+
+            terminal.Append(SingleIndentation);
+            AppendAssemblySummary(assembly, terminal);
+            wroteAssembly = true;
+        }
+
+        if (wroteAssembly)
+        {
+            terminal.AppendLine();
+        }
+    }
+
+    /// <summary>
+    /// Appends the retry accounting lines that sit between the skipped count and the duration:
+    /// <c>flaky: N</c> (tests that failed at least once but eventually passed) and
+    /// <c>retried: N test(s), M extra run(s)</c>. Both are omitted entirely when nothing was retried, so a run
+    /// without retries keeps its historical summary byte-for-byte.
+    /// </summary>
+    private void AppendRetrySummaryLines(ITerminal terminal, int flakyTests, int retriedTests, int retriedExecutions)
+    {
+        // "flaky" is the headline value of retrying, so it is reported whenever it is non-zero unless the user
+        // explicitly turned the feature off.
+        if (flakyTests > 0)
+        {
+            terminal.SetColor(TerminalColor.DarkYellow);
+            terminal.AppendLine($"{SingleIndentation}{string.Format(CultureInfo.CurrentCulture, CliCommandStrings.FlakyLowercase, flakyTests)}");
+            terminal.ResetColor();
+        }
+
+        if (retriedTests > 0)
+        {
+            terminal.SetColor(TerminalColor.DarkGray);
+            terminal.Append($"{SingleIndentation}{CliCommandStrings.RetriedColon} ");
+            terminal.AppendLine(string.Format(CultureInfo.CurrentCulture, CliCommandStrings.RetriedTestsAndRuns, retriedTests, retriedExecutions));
+            terminal.ResetColor();
+        }
+    }
+
+    /// <summary>
+    /// Appends the "Flaky tests" section listing, by name, the tests that failed at least once but whose final
+    /// attempt passed. Retried tests that never recovered are deliberately not listed: they are already reported as
+    /// failures with their full error output, so a second listing would only duplicate. For a single assembly a flat
+    /// list is rendered; the multi-assembly orchestrator groups per assembly. No-op when the feature is off or when
+    /// no test was flaky.
+    /// </summary>
+    private void AppendFlakyTests(ITerminal terminal, List<TestProgressState> assemblies)
+    {
+        if (_options.ShowAssembly && assemblies.Count > 1)
+        {
+            bool headerWritten = false;
+            foreach (TestProgressState assembly in assemblies)
+            {
+                if (!assembly.ShowFlakyTests)
+                {
+                    continue;
+                }
+
+                IReadOnlyList<(string DisplayName, int Attempts)> flaky = assembly.GetFlakyTests();
+                if (flaky.Count == 0)
+                {
+                    continue;
+                }
+
+                if (!headerWritten)
+                {
+                    terminal.AppendLine();
+                    terminal.AppendLine(CliCommandStrings.FlakyTests);
+                    headerWritten = true;
+                }
+
+                terminal.Append(SingleIndentation);
+                AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assembly.Assembly, assembly.TargetFramework, assembly.Architecture, assembly.RuntimeFramework);
+                terminal.AppendLine();
+                foreach ((string displayName, int attempts) in flaky)
+                {
+                    terminal.Append(DoubleIndentation);
+                    AppendFlakyTestLine(terminal, displayName, attempts);
+                }
+            }
+
+            return;
+        }
+
+        IReadOnlyList<(string DisplayName, int Attempts)> tests = assemblies.Count == 1 && assemblies[0].ShowFlakyTests
+            ? assemblies[0].GetFlakyTests()
+            : [];
+        if (tests.Count == 0)
+        {
+            return;
+        }
+
+        terminal.AppendLine();
+        terminal.AppendLine(CliCommandStrings.FlakyTests);
+        foreach ((string displayName, int attempts) in tests)
+        {
+            terminal.Append(SingleIndentation);
+            AppendFlakyTestLine(terminal, displayName, attempts);
+        }
+    }
+
+    private static void AppendFlakyTestLine(ITerminal terminal, string displayName, int attempts)
+    {
+        terminal.Append(displayName);
+        terminal.SetColor(TerminalColor.DarkGray);
+        terminal.Append(' ');
+        terminal.Append(CliCommandStrings.FlakyTransition);
+        terminal.Append(" (");
+        terminal.Append(string.Format(CultureInfo.CurrentCulture, CliCommandStrings.FlakyAttempts, attempts));
+        terminal.Append(')');
+        terminal.ResetColor();
+        terminal.AppendLine();
+    }
+
+    /// <summary>
+    /// Appends the opt-in "Slowest tests" section, ranking the longest-running tests by their reported execution
+    /// duration. For a single assembly a flat list is rendered; for the multi-assembly orchestrator each assembly
+    /// gets its own sub-list so the ranking stays scoped per assembly. No-op when the feature is off or when no
+    /// timed tests were recorded.
+    /// </summary>
+    private void AppendSlowestTests(ITerminal terminal, List<TestProgressState> assemblies)
+    {
+        if (_options.ShowAssembly && assemblies.Count > 1)
+        {
+            bool headerWritten = false;
+            foreach (TestProgressState assembly in assemblies)
+            {
+                IReadOnlyList<(string DisplayName, TimeSpan Duration)> slowest = assembly.GetSlowestTests(assembly.SlowestTestsCount);
+                if (slowest.Count == 0)
+                {
+                    continue;
+                }
+
+                if (!headerWritten)
+                {
+                    terminal.AppendLine();
+                    terminal.AppendLine(CliCommandStrings.SlowestTests);
+                    headerWritten = true;
+                }
+
+                terminal.Append(SingleIndentation);
+                AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assembly.Assembly, assembly.TargetFramework, assembly.Architecture, assembly.RuntimeFramework);
+                terminal.AppendLine();
+                foreach ((string displayName, TimeSpan duration) in slowest)
+                {
+                    terminal.Append(DoubleIndentation);
+                    AppendSlowestTestLine(terminal, displayName, duration);
+                }
+            }
+
+            return;
+        }
+
+        // Single assembly: a flat list.
+        int count = assemblies.Count == 1 ? assemblies[0].SlowestTestsCount : 0;
+        IReadOnlyList<(string DisplayName, TimeSpan Duration)> tests = assemblies.Count == 1
+            ? assemblies[0].GetSlowestTests(count)
+            : [];
+        if (tests.Count == 0)
+        {
+            return;
+        }
+
+        terminal.AppendLine();
+        terminal.AppendLine(CliCommandStrings.SlowestTests);
+        foreach ((string displayName, TimeSpan duration) in tests)
+        {
+            terminal.Append(SingleIndentation);
+            AppendSlowestTestLine(terminal, displayName, duration);
+        }
+    }
+
+    private static void AppendSlowestTestLine(ITerminal terminal, string displayName, TimeSpan duration)
+    {
+        AppendLongDuration(terminal, duration, wrapInParentheses: false);
+        terminal.Append(' ');
+        terminal.Append(displayName);
+        terminal.AppendLine();
     }
 
     private void AppendHandshakeFailureRecap(ITerminal terminal)
@@ -424,15 +907,10 @@ internal sealed partial class TerminalTestReporter : IDisposable
         // diagnostic output before the summary — the user sees the actionable failure context
         // (assembly, exit code, stdout, stderr) at the end of the run rather than having to scroll
         // back. See https://github.com/dotnet/sdk/issues/51608.
-        HandshakeFailureRecord[] failures;
-        lock (_handshakeFailuresLock)
+        HandshakeFailureRecord[] failures = _handshakeFailures.ToArray();
+        if (failures.Length == 0)
         {
-            if (_handshakeFailures.Count == 0)
-            {
-                return;
-            }
-
-            failures = _handshakeFailures.ToArray();
+            return;
         }
 
         terminal.AppendLine();
@@ -443,7 +921,14 @@ internal sealed partial class TerminalTestReporter : IDisposable
         foreach (HandshakeFailureRecord failure in failures)
         {
             terminal.Append(SingleIndentation);
-            AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, failure.AssemblyPath, failure.TargetFramework, architecture: null);
+            if (_options.ContextualModuleOutput && !string.IsNullOrEmpty(failure.AssemblyPath))
+            {
+                AppendModuleIdentity(terminal, failure.AssemblyPath, failure.TargetFramework, architecture: null, trailingSpace: false);
+            }
+            else
+            {
+                AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, failure.AssemblyPath, failure.TargetFramework, architecture: null);
+            }
             terminal.AppendLine();
             AppendExecutableSummary(terminal, failure.ExitCode, failure.OutputData, failure.ErrorData);
         }
@@ -458,18 +943,43 @@ internal sealed partial class TerminalTestReporter : IDisposable
             return;
         }
 
-        terminal.AppendLine(string.Format(isRun ? CliCommandStrings.TestRunExitCode : CliCommandStrings.TestDiscoveryExitCode, exitCode));
+        string description = GetExitCodeDescription(exitCode.Value);
+        terminal.AppendLine(string.Format(
+            CultureInfo.CurrentCulture,
+            isRun ? CliCommandStrings.TestRunExitCode : CliCommandStrings.TestDiscoveryExitCode,
+            exitCode,
+            description));
     }
+
+    internal static string GetExitCodeDescription(int exitCode)
+        => exitCode switch
+        {
+            ExitCode.GenericFailure => CliCommandStrings.ExitCodeGenericFailureDescription,
+            ExitCode.AtLeastOneTestFailed => CliCommandStrings.ExitCodeAtLeastOneTestFailedDescription,
+            ExitCode.TestSessionAborted => CliCommandStrings.ExitCodeTestSessionAbortedDescription,
+            ExitCode.InvalidPlatformSetup => CliCommandStrings.ExitCodeInvalidPlatformSetupDescription,
+            ExitCode.InvalidCommandLine => CliCommandStrings.ExitCodeInvalidCommandLineDescription,
+            ExitCode.TestHostProcessExitedNonGracefully => CliCommandStrings.ExitCodeTestHostProcessExitedNonGracefullyDescription,
+            ExitCode.ZeroTests => CliCommandStrings.ExitCodeZeroTestsDescription,
+            ExitCode.MinimumExpectedTestsPolicyViolation => CliCommandStrings.ExitCodeMinimumExpectedTestsPolicyViolationDescription,
+            ExitCode.TestAdapterTestSessionFailure => CliCommandStrings.ExitCodeTestAdapterTestSessionFailureDescription,
+            ExitCode.DependentProcessExited => CliCommandStrings.ExitCodeDependentProcessExitedDescription,
+            ExitCode.IncompatibleProtocolVersion => CliCommandStrings.ExitCodeIncompatibleProtocolVersionDescription,
+            ExitCode.TestExecutionStoppedForMaxFailedTests => CliCommandStrings.ExitCodeTestExecutionStoppedForMaxFailedTestsDescription,
+            ExitCode.CoverageThresholdFailed => CliCommandStrings.ExitCodeCoverageThresholdFailedDescription,
+            ExitCode.TestExecutionStoppedAtDeadline => CliCommandStrings.ExitCodeTestExecutionStoppedAtDeadlineDescription,
+            _ => CliCommandStrings.ExitCodeUnknownDescription,
+        };
 
     /// <summary>
     /// Print a build result summary to the output.
     /// </summary>
-    private static void AppendAssemblyResult(ITerminal terminal, TestProgressState state)
+    private void AppendAssemblyResult(ITerminal terminal, TestProgressState state)
     {
         if (state.ExitCode == ExitCode.ZeroTests)
         {
-            terminal.SetColor(TerminalColor.DarkRed);
-            terminal.Append(CliCommandStrings.ZeroTestsRan);
+            terminal.SetColor(_options.AllowZeroTests ? TerminalColor.DarkGreen : TerminalColor.DarkRed);
+            terminal.Append(_options.AllowZeroTests ? CliCommandStrings.PassedLowercase : CliCommandStrings.ZeroTestsRan);
             terminal.ResetColor();
         }
         else if (!state.Success)
@@ -512,30 +1022,41 @@ internal sealed partial class TerminalTestReporter : IDisposable
             asm.TestNodeResultsState?.RemoveRunningTestNode(instanceId, testNodeUid);
         }
 
+        // Record the reported duration for the "slowest tests" summary section. All outcomes are included (a slow
+        // test that then fails is still slow). Called on every completion so a retry that reports no timing clears
+        // the stale duration of its earlier attempt instead of leaving it in the ranking.
+        if (asm.SlowestTestsCount > 0)
+        {
+            asm.RecordTestDuration(testNodeUid, displayName, duration);
+        }
+
         switch (outcome)
         {
             case TestOutcome.Error:
             case TestOutcome.Timeout:
             case TestOutcome.Canceled:
             case TestOutcome.Fail:
-                asm.ReportFailedTest(testNodeUid, instanceId);
+                asm.ReportFailedTest(testNodeUid, displayName, instanceId);
                 break;
             case TestOutcome.Passed:
-                asm.ReportPassingTest(testNodeUid, instanceId);
+                asm.ReportPassingTest(testNodeUid, displayName, instanceId);
                 break;
             case TestOutcome.Skipped:
-                asm.ReportSkippedTest(testNodeUid, instanceId);
+                asm.ReportSkippedTest(testNodeUid, displayName, instanceId);
                 break;
         }
 
         int attempt = asm.GetAttemptNumber(instanceId);
+        _terminalWithProgress.NotifyTestCompleted();
         _terminalWithProgress.UpdateWorker(asm.SlotIndex);
-        if (outcome != TestOutcome.Passed || _options.ShowPassedTests)
+        if (!_options.CollectTestMap && IsTestResultVisible(outcome, asm.TestResultVisibility))
         {
+            bool isFailed = outcome is TestOutcome.Fail or TestOutcome.Error or TestOutcome.Timeout or TestOutcome.Canceled;
             _terminalWithProgress.WriteToTerminal(terminal => RenderTestCompleted(
                 terminal,
                 assembly,
                 attempt,
+                asm.IsRetry,
                 targetFramework,
                 architecture,
                 displayName,
@@ -545,15 +1066,34 @@ internal sealed partial class TerminalTestReporter : IDisposable
                 exceptions,
                 expected,
                 actual,
-                standardOutput,
-                errorOutput));
+                GetOutputToShow(asm.ShowStdout, standardOutput, isFailed),
+                GetOutputToShow(asm.ShowStderr, errorOutput, isFailed),
+                asm.RuntimeFramework));
         }
     }
+
+    private static string? GetOutputToShow(OutputShowMode mode, string? output, bool isFailed) => mode switch
+    {
+        OutputShowMode.All => output,
+        OutputShowMode.Failed => isFailed ? output : null,
+        OutputShowMode.None => null,
+        _ => throw new UnreachableException(),
+    };
+
+    private static bool IsTestResultVisible(TestOutcome outcome, TestResultVisibility visibility) => outcome switch
+    {
+        TestOutcome.Passed => (visibility & TestResultVisibility.Passed) != 0,
+        TestOutcome.Skipped => (visibility & TestResultVisibility.Skipped) != 0,
+        TestOutcome.Fail or TestOutcome.Error or TestOutcome.Timeout or TestOutcome.Canceled =>
+            (visibility & TestResultVisibility.Failed) != 0,
+        _ => throw new NotSupportedException(),
+    };
 
     internal /* for testing */ void RenderTestCompleted(
         ITerminal terminal,
         string assembly,
         int attempt,
+        bool isRetry,
         string? targetFramework,
         string? architecture,
         string displayName,
@@ -564,13 +1104,9 @@ internal sealed partial class TerminalTestReporter : IDisposable
         string? expected,
         string? actual,
         string? standardOutput,
-        string? errorOutput)
+        string? errorOutput,
+        string? runtimeFramework = null)
     {
-        if (outcome == TestOutcome.Passed && !_options.ShowPassedTests)
-        {
-            return;
-        }
-
         TerminalColor color = outcome switch
         {
             TestOutcome.Error or TestOutcome.Fail or TestOutcome.Canceled or TestOutcome.Timeout => TerminalColor.DarkRed,
@@ -587,9 +1123,14 @@ internal sealed partial class TerminalTestReporter : IDisposable
             _ => throw new NotSupportedException(),
         };
 
+        if (_options.ContextualModuleOutput)
+        {
+            AppendModuleIdentity(terminal, assembly, targetFramework, architecture, runtimeFramework);
+        }
+
         terminal.SetColor(color);
         terminal.Append(outcomeText);
-        if (_isRetry)
+        if (isRetry)
         {
             terminal.SetColor(TerminalColor.DarkGray);
             terminal.Append($" ({string.Format(CliCommandStrings.Try, attempt)})");
@@ -611,13 +1152,13 @@ internal sealed partial class TerminalTestReporter : IDisposable
             terminal.Append(informativeMessage);
         }
 
-        if (_options.ShowAssembly)
+        if (_options.ShowAssembly && !_options.ContextualModuleOutput)
         {
             terminal.AppendLine();
             terminal.Append(SingleIndentation);
             terminal.Append(CliCommandStrings.FromFile);
             terminal.Append(' ');
-            AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assembly, targetFramework, architecture);
+            AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assembly, targetFramework, architecture, runtimeFramework);
         }
 
         terminal.AppendLine();
@@ -722,37 +1263,91 @@ internal sealed partial class TerminalTestReporter : IDisposable
         }
 
         terminal.SetColor(TerminalColor.DarkGray);
-        terminal.Append(SingleIndentation);
-        terminal.AppendLine(CliCommandStrings.StandardOutput);
-        string? standardOutputWithoutSpecialChars = NormalizeSpecialCharacters(standardOutput);
-        AppendIndentedLine(terminal, standardOutputWithoutSpecialChars, DoubleIndentation);
-        terminal.Append(SingleIndentation);
-        terminal.AppendLine(CliCommandStrings.StandardError);
-        string? standardErrorWithoutSpecialChars = NormalizeSpecialCharacters(standardError);
-        AppendIndentedLine(terminal, standardErrorWithoutSpecialChars, DoubleIndentation);
+        if (!string.IsNullOrWhiteSpace(standardOutput))
+        {
+            terminal.Append(SingleIndentation);
+            terminal.AppendLine(CliCommandStrings.StandardOutput);
+            string? standardOutputWithoutSpecialChars = NormalizeSpecialCharacters(standardOutput);
+            AppendIndentedLine(terminal, standardOutputWithoutSpecialChars, DoubleIndentation);
+        }
+        if (!string.IsNullOrWhiteSpace(standardError))
+        {
+            terminal.Append(SingleIndentation);
+            terminal.AppendLine(CliCommandStrings.StandardError);
+            string? standardErrorWithoutSpecialChars = NormalizeSpecialCharacters(standardError);
+            AppendIndentedLine(terminal, standardErrorWithoutSpecialChars, DoubleIndentation);
+        }
         terminal.ResetColor();
     }
 
-    private static void AppendAssemblyLinkTargetFrameworkAndArchitecture(ITerminal terminal, string assembly, string? targetFramework, string? architecture)
+    private void AppendModuleIdentity(ITerminal terminal, string assembly, string? targetFramework, string? architecture, string? runtimeFramework = null, bool trailingSpace = true)
+        => AppendModuleIdentity(terminal, assembly, targetFramework, architecture, runtimeFramework, _options.ModuleDisplayName, trailingSpace);
+
+    internal static void AppendModuleIdentity(ITerminal terminal, string assembly, string? targetFramework, string? architecture, string? runtimeFramework, Func<string, string?, string>? displayName, bool trailingSpace = true)
     {
-        terminal.AppendLink(assembly, lineNumber: null);
-        if (targetFramework != null || architecture != null)
+        uint hash = 2166136261;
+        unchecked
         {
-            terminal.Append(" (");
-            if (targetFramework != null)
+            foreach (char character in assembly)
             {
-                terminal.Append(targetFramework);
-                if (architecture != null)
+                hash = (hash ^ character) * 16777619;
+            }
+
+            if (targetFramework is not null)
+            {
+                foreach (char character in targetFramework)
                 {
-                    terminal.Append('|');
+                    hash = (hash ^ character) * 16777619;
                 }
             }
+        }
 
-            if (architecture != null)
+        terminal.SetColor((hash % 4) switch
+        {
+            0 => TerminalColor.Cyan,
+            1 => TerminalColor.DarkCyan,
+            2 => TerminalColor.Magenta,
+            _ => TerminalColor.DarkMagenta,
+        });
+        string module = displayName?.Invoke(assembly, targetFramework) ?? assembly;
+        string identity = TestFrameworkDisplay.GetDisplayName(targetFramework, architecture, runtimeFramework);
+        string label = identity.Length > 0 ? $"[{module} {identity}]" : $"[{module}]";
+        terminal.Append(MakeIdentityControlCharactersVisible(label));
+        terminal.ResetColor();
+        if (trailingSpace)
+        {
+            terminal.Append(' ');
+        }
+    }
+
+    private static string MakeIdentityControlCharactersVisible(string text)
+    {
+        foreach (char character in text)
+        {
+            if (char.IsControl(character))
             {
-                terminal.Append(architecture);
+                return string.Create(text.Length, text, static (buffer, value) =>
+                {
+                    for (int i = 0; i < value.Length; i++)
+                    {
+                        char current = value[i];
+                        buffer[i] = char.IsControl(current) ? (char)(0x2400 + current) : current;
+                    }
+                });
             }
+        }
 
+        return text;
+    }
+
+    private static void AppendAssemblyLinkTargetFrameworkAndArchitecture(ITerminal terminal, string assembly, string? targetFramework, string? architecture, string? runtimeFramework = null)
+    {
+        terminal.AppendLink(assembly, lineNumber: null);
+        string displayName = TestFrameworkDisplay.GetDisplayName(targetFramework, architecture, runtimeFramework);
+        if (displayName.Length > 0)
+        {
+            terminal.Append(" (");
+            terminal.Append(displayName);
             terminal.Append(')');
         }
     }
@@ -827,10 +1422,20 @@ internal sealed partial class TerminalTestReporter : IDisposable
         }
     }
 
+    internal void ReleaseInvocationLifetimeWorker(string executionId)
+    {
+        if (_assemblies.TryGetValue(executionId, out TestProgressState? assemblyRun))
+        {
+            // Cleanup keeps the process alive, but its slot can be reused. Process exit still reports the summary.
+            _terminalWithProgress.RemoveWorker(assemblyRun.SlotIndex);
+            assemblyRun.SlotIndex = -1;
+        }
+    }
+
     internal void AssemblyRunCompleted(string executionId,
         // These parameters are useful only for "remote" runs in dotnet test, where we are reporting on multiple processes.
         // In single process run, like with testing platform .exe we report these via messages, and run exit.
-        int exitCode, string? outputData, string? errorData)
+        int exitCode, string? outputData, string? errorData, bool hasIncompleteTestResults = false)
     {
         // Defense in depth: under the current TestApplicationHandler routing this branch is
         // unreachable in normal operation. OnTestProcessExited only calls AssemblyRunCompleted
@@ -846,19 +1451,21 @@ internal sealed partial class TerminalTestReporter : IDisposable
             return;
         }
 
+        RecordCoverageApplicationExit(exitCode);
         assemblyRun.ExitCode = exitCode;
+        assemblyRun.HasIncompleteTestResults = hasIncompleteTestResults;
         assemblyRun.Success = (exitCode == ExitCode.Success || exitCode == ExitCode.ZeroTests)
-            && assemblyRun.FailedTests == 0;
+            && assemblyRun.FailedTests == 0 && !hasIncompleteTestResults;
         assemblyRun.Stopwatch.Stop();
 
         _terminalWithProgress.RemoveWorker(assemblyRun.SlotIndex);
 
-        if (!_isHelp && !_isDiscovery && _options.ShowAssembly && _options.ShowAssemblyStartAndComplete)
+        if (!_isHelp && !_isDiscovery && !_options.CollectTestMap && _options.ShowAssembly && _options.ShowAssemblyStartAndComplete)
         {
             _terminalWithProgress.WriteToTerminal(terminal => AppendAssemblySummary(assemblyRun, terminal));
         }
 
-        if (exitCode == 0)
+        if (exitCode == 0 || (_options.AllowZeroTests && exitCode == ExitCode.ZeroTests))
         {
             // Report nothing, we don't want to report on success, because then we will also report on test-discovery etc.
             return;
@@ -866,8 +1473,17 @@ internal sealed partial class TerminalTestReporter : IDisposable
 
         _terminalWithProgress.WriteToTerminal(terminal =>
         {
+            if (_options.ContextualModuleOutput)
+            {
+                AppendModuleIdentity(terminal, assemblyRun.Assembly, assemblyRun.TargetFramework, assemblyRun.Architecture, assemblyRun.RuntimeFramework);
+            }
+
             AppendExecutableSummary(terminal, exitCode, outputData, errorData);
         });
+        if (!assemblyRun.Success && assemblyRun.FailedTests == 0)
+        {
+            RecordErroredAssembly(assemblyRun, exitCode, outputData, errorData);
+        }
     }
 
     internal void HandshakeFailure(string assemblyPath, string? targetFramework, int exitCode, string outputData, string errorData, bool reportEvenWhenHelp = false)
@@ -886,19 +1502,22 @@ internal sealed partial class TerminalTestReporter : IDisposable
             return;
         }
 
-        Interlocked.Increment(ref _handshakeFailuresCount);
-        lock (_handshakeFailuresLock)
-        {
-            _handshakeFailures.Add(new HandshakeFailureRecord(assemblyPath, targetFramework, exitCode, outputData, errorData));
-        }
+        _handshakeFailures.Enqueue(new HandshakeFailureRecord(assemblyPath, targetFramework, exitCode, outputData, errorData));
 
         _terminalWithProgress.WriteToTerminal(terminal =>
         {
             terminal.ResetColor();
-            AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assemblyPath, targetFramework, architecture: null);
-            terminal.Append(' ');
+            if (_options.ContextualModuleOutput && !string.IsNullOrEmpty(assemblyPath))
+            {
+                AppendModuleIdentity(terminal, assemblyPath, targetFramework, architecture: null);
+            }
+            else
+            {
+                AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assemblyPath, targetFramework, architecture: null);
+                terminal.Append(' ');
+            }
             terminal.SetColor(TerminalColor.DarkRed);
-            terminal.Append(CliCommandStrings.ZeroTestsRan);
+            terminal.Append(_options.CollectTestMap ? CliCommandStrings.TestMapCollectionFailed : CliCommandStrings.ZeroTestsRan);
             terminal.ResetColor();
             terminal.AppendLine();
             AppendExecutableSummary(terminal, exitCode, outputData, errorData);
@@ -969,18 +1588,64 @@ internal sealed partial class TerminalTestReporter : IDisposable
             // escape char
             .Replace('\x001b', '\x241b');
 
-    private static void AppendAssemblySummary(TestProgressState assemblyRun, ITerminal terminal)
+    private void AppendAssemblySummary(TestProgressState assemblyRun, ITerminal terminal)
     {
         terminal.ResetColor();
 
-        AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assemblyRun.Assembly, assemblyRun.TargetFramework, assemblyRun.Architecture);
-        terminal.Append(' ');
+        if (_options.ContextualModuleOutput)
+        {
+            AppendModuleIdentity(terminal, assemblyRun.Assembly, assemblyRun.TargetFramework, assemblyRun.Architecture, assemblyRun.RuntimeFramework);
+        }
+        else
+        {
+            AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assemblyRun.Assembly, assemblyRun.TargetFramework, assemblyRun.Architecture, assemblyRun.RuntimeFramework);
+            terminal.Append(' ');
+        }
         AppendAssemblyResult(terminal, assemblyRun);
         terminal.Append(' ');
-        AppendAssemblyTestCounts(terminal, assemblyRun);
+        if (_options.ContextualModuleOutput)
+        {
+            AppendContextualTestCounts(terminal, assemblyRun);
+        }
+        else
+        {
+            AppendAssemblyTestCounts(terminal, assemblyRun);
+        }
         terminal.Append(' ');
         AppendLongDuration(terminal, assemblyRun.Stopwatch.Elapsed);
         terminal.AppendLine();
+    }
+
+    private static void AppendContextualTestCounts(ITerminal terminal, TestProgressState state)
+    {
+        AppendCount(state.PassedTests, CliCommandStrings.PassedLowercase, TerminalColor.DarkGreen);
+        terminal.Append(", ");
+        AppendCount(state.FailedTests, CliCommandStrings.FailedLowercase, TerminalColor.DarkRed);
+        terminal.Append(", ");
+        AppendCount(state.SkippedTests, CliCommandStrings.SkippedLowercase, TerminalColor.DarkYellow);
+        if (state.RetriedFailedTests > 0)
+        {
+            terminal.Append(", ");
+            terminal.Append(CliCommandStrings.RetriedColon);
+            terminal.Append(' ');
+            terminal.Append(state.RetriedFailedTests.ToString("N0", CultureInfo.CurrentCulture));
+        }
+
+        void AppendCount(int count, string label, TerminalColor color)
+        {
+            if (count > 0)
+            {
+                terminal.SetColor(color);
+            }
+
+            terminal.Append(count.ToString("N0", CultureInfo.CurrentCulture));
+            terminal.Append(' ');
+            terminal.Append(label);
+            if (count > 0)
+            {
+                terminal.ResetColor();
+            }
+        }
     }
 
     /// <summary>
@@ -1044,13 +1709,29 @@ internal sealed partial class TerminalTestReporter : IDisposable
         }
     }
 
-    public void Dispose() => _terminalWithProgress.Dispose();
+    public void Dispose()
+    {
+        StopTestMapCollectionProgress();
+        _terminalWithProgress.Dispose();
+        NativeMethods.RestoreConsoleMode(_originalConsoleMode);
+    }
 
-    public void ArtifactAdded(bool outOfProcess, string? assembly, string? targetFramework, string? architecture, string? executionId, string? testName, string path)
+    public void ArtifactAdded(
+        bool outOfProcess, string? assembly, string? targetFramework, string? architecture,
+        string? executionId, string? testName, string path, string? instanceId = null, string? sessionUid = null)
     {
         lock (_artifactsLock)
         {
             _artifacts.Add(new TestRunArtifact(outOfProcess, assembly, targetFramework, architecture, executionId, testName, path));
+        }
+
+        if (!outOfProcess)
+        {
+            RecordCoverageInputOrigin(path, executionId, instanceId, sessionUid);
+        }
+        else
+        {
+            CoverageArtifactReplaced(path);
         }
     }
 
@@ -1060,12 +1741,83 @@ internal sealed partial class TerminalTestReporter : IDisposable
         {
             _artifacts.RemoveAll(artifact => paths.Contains(artifact.Path));
         }
+
+        lock (_coverageLock)
+        {
+            foreach (string path in paths)
+            {
+                _mergedCoverageSummaries.Remove(path);
+            }
+        }
     }
 
     internal void WriteMessage(string text) =>
         _terminalWithProgress.WriteToTerminal(terminal =>
         {
             terminal.Append(text);
+        });
+
+    internal void WriteModuleMessage(string assembly, string? targetFramework, string? architecture, string text, SystemConsoleColor? color = null, CancellationToken cancellationToken = default)
+    {
+        if (!_options.ContextualModuleOutput)
+        {
+            WriteMessage(text);
+            return;
+        }
+
+        _terminalWithProgress.WriteToTerminal(terminal =>
+        {
+            int start = 0;
+            bool previousLineWasCommand = false;
+            while (start < text.Length)
+            {
+                int newline = text.IndexOf('\n', start);
+                int end = newline < 0 ? text.Length : newline;
+                bool hasCarriageReturn = newline >= 0 && end > start && text[end - 1] == '\r';
+                string line = text.Substring(start, end - start - (hasCarriageReturn ? 1 : 0));
+                bool command = line.Contains("##vso[", StringComparison.Ordinal)
+                    || line.Contains("##[", StringComparison.Ordinal)
+                    || line.TrimStart().StartsWith("::", StringComparison.Ordinal);
+                if (command && !previousLineWasCommand)
+                {
+                    terminal.ResetColor();
+                    terminal.AppendLine();
+                }
+                else if (!command)
+                {
+                    AppendModuleIdentity(terminal, assembly, targetFramework, architecture);
+                    if (color is not null)
+                    {
+                        terminal.SetColor(ToTerminalColor(color.ConsoleColor));
+                    }
+                }
+
+                terminal.Append(line);
+                if (!command && color is not null)
+                {
+                    terminal.ResetColor();
+                }
+
+                if (newline >= 0)
+                {
+                    terminal.Append(hasCarriageReturn ? "\r\n" : "\n");
+                    start = newline + 1;
+                }
+                else
+                {
+                    terminal.AppendLine();
+                    break;
+                }
+
+                previousLineWasCommand = command;
+            }
+        }, cancellationToken);
+    }
+
+    internal void WriteInformationMessage(string text) =>
+        _terminalWithProgress.WriteToTerminal(terminal =>
+        {
+            terminal.AppendLine(text);
         });
 
     internal void WriteWarningMessage(string text) =>
@@ -1104,6 +1856,11 @@ internal sealed partial class TerminalTestReporter : IDisposable
         });
     }
 
+    public void MarkCancelled()
+    {
+        _wasCancelled = true;
+    }
+
     internal void TestDiscovered(
         string executionId,
         DiscoveredTestInfo test)
@@ -1136,14 +1893,14 @@ internal sealed partial class TerminalTestReporter : IDisposable
         var assemblies = _assemblies.Select(asm => asm.Value).OrderBy(a => a.Assembly).Where(a => a is not null).ToList();
 
         int totalTests = _assemblies.Values.Sum(a => a.TotalTests);
-        bool runFailed = _wasCancelled || totalTests < 1;
+        bool runFailed = _wasCancelled || totalTests < 1 || exitCode != ExitCode.Success;
 
         foreach (TestProgressState assembly in assemblies)
         {
             List<DiscoveredTestInfo> discoveredTestNames = assembly.DiscoveredTestNames;
             terminal.Append(string.Format(CultureInfo.CurrentCulture, CliCommandStrings.DiscoveredTestsInAssembly, discoveredTestNames.Count));
             terminal.Append(" - ");
-            AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assembly.Assembly, assembly.TargetFramework, assembly.Architecture);
+            AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assembly.Assembly, assembly.TargetFramework, assembly.Architecture, assembly.RuntimeFramework);
             terminal.AppendLine();
             foreach (DiscoveredTestInfo test in discoveredTestNames)
             {

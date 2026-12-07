@@ -4,11 +4,53 @@
 using System.Globalization;
 using System.Text;
 using Microsoft.TemplateEngine.Core.Contracts;
+using Microsoft.TemplateEngine.Core.Operations;
+using Microsoft.VisualStudio.TestTools.UnitTesting.Combinatorial;
 
 namespace Microsoft.TemplateEngine.Core.UnitTests
 {
     public partial class ConditionalTests
     {
+        [TestMethod]
+        [CombinatorialData]
+        public void VerifyFalseConditionAtEndOfFile(
+            [CombinatorialValues(false, true)] bool xmlStyle,
+            [CombinatorialValues("\n", "\r\n")] string newline,
+            [CombinatorialValues(16, 50, 1024)] int bufferSize,
+            [CombinatorialValues(0, 1, 2)] int trailingNewlines)
+        {
+            string value = xmlStyle
+                ? $"Hello{newline}<!--#if (1.2 > 2.5){newline}#endif -->"
+                : $"Hello{newline}#if (1.2 > 2.5){newline}#endif";
+            string expected = $"Hello{newline}";
+            for (int i = 0; i < trailingNewlines; ++i)
+            {
+                value += newline;
+                if (i > 0)
+                {
+                    expected += newline;
+                }
+            }
+
+            VariableCollection vc = new VariableCollection();
+            IProcessor processor = xmlStyle ? SetupXmlStyleProcessor(vc) : SetupCStyleNoCommentsProcessor(vc);
+            RunAndVerify(value, expected, processor, bufferSize);
+        }
+
+        [TestMethod]
+        public void VerifyFalseConditionAtEndOfFileWithOverlappingToken()
+        {
+            string value = "#if (1.2 > 2.5)\n#endif\n";
+            string replacementToken = value + "X";
+            IOperationProvider[] operations = CStyleNoCommentsConditionalOperations;
+            Array.Resize(ref operations, operations.Length + 1);
+            operations[operations.Length - 1] = new Replacement(replacementToken.TokenConfig(), "replacement", null, true);
+
+            VariableCollection vc = new VariableCollection();
+            IProcessor processor = SetupTestProcessor(operations, vc);
+            RunAndVerify(value, string.Empty, processor, 1024);
+        }
+
         [TestMethod]
         public void VerifyIfEndifTrueCondition()
         {
@@ -1443,21 +1485,29 @@ There";
         [DataRow("zh-CHT", "Hello\r\n#if (2.5 < 25)\r\nvalue\r\n#endif\r\nThere", "Hello\r\nvalue\r\nThere")]
         public void VerifyIfElseEndifConditionUsesDouble(string culture, string value, string expected)
         {
-            if (!string.IsNullOrEmpty(culture))
+            CultureInfo currentCulture = CultureInfo.CurrentCulture;
+            try
             {
-                CultureInfo.CurrentCulture = culture == "invariant" ? CultureInfo.InvariantCulture : new CultureInfo(culture);
+                if (!string.IsNullOrEmpty(culture))
+                {
+                    CultureInfo.CurrentCulture = culture == "invariant" ? CultureInfo.InvariantCulture : new CultureInfo(culture);
+                }
+
+                byte[] valueBytes = Encoding.UTF8.GetBytes(value);
+                MemoryStream input = new MemoryStream(valueBytes);
+                MemoryStream output = new MemoryStream();
+
+                VariableCollection vc = new VariableCollection();
+                IProcessor processor = SetupCStyleNoCommentsProcessor(vc);
+
+                //Changes should be made
+                bool changed = processor.Run(input, output, 28);
+                Verify(Encoding.UTF8, output, changed, value, expected);
             }
-
-            byte[] valueBytes = Encoding.UTF8.GetBytes(value);
-            MemoryStream input = new MemoryStream(valueBytes);
-            MemoryStream output = new MemoryStream();
-
-            VariableCollection vc = new VariableCollection();
-            IProcessor processor = SetupCStyleNoCommentsProcessor(vc);
-
-            //Changes should be made
-            bool changed = processor.Run(input, output, 28);
-            Verify(Encoding.UTF8, output, changed, value, expected);
+            finally
+            {
+                CultureInfo.CurrentCulture = currentCulture;
+            }
         }
 
         [TestMethod]

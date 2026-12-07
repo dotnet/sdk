@@ -9,15 +9,15 @@ using Microsoft.DotNet.Cli.Utils.Extensions;
 namespace Microsoft.DotNet.Cli.Commands.Test;
 
 [RequiresDynamicCode("Uses MSBuild Object Model types, which are not AOT-safe")]
-internal sealed class MSBuildHandler(BuildOptions buildOptions, FacadeLogger? logger) : ITestHandler
+internal sealed class MSBuildHandler(BuildOptions buildOptions, MSBuildSession buildSession) : ITestHandler
 {
     private readonly BuildOptions _buildOptions = buildOptions;
-    private readonly FacadeLogger? _logger = logger;
+    private readonly MSBuildSession _buildSession = buildSession;
 
     private readonly ConcurrentBag<ParallelizableTestModuleGroupWithSequentialInnerModules> _testApplications = [];
 
 
-    public bool Initialize()
+    public bool Initialize(CancellationToken cancellationToken)
     {
         PathOptions pathOptions = _buildOptions.PathOptions;
 
@@ -27,8 +27,8 @@ internal sealed class MSBuildHandler(BuildOptions buildOptions, FacadeLogger? lo
         }
 
         (IEnumerable<ParallelizableTestModuleGroupWithSequentialInnerModules> projects, int buildExitCode) = isSolution ?
-            MSBuildUtility.GetProjectsFromSolution(projectOrSolutionFilePath, _buildOptions, _logger) :
-            MSBuildUtility.GetProjectsFromProject(projectOrSolutionFilePath, _buildOptions, _logger);
+            MSBuildUtility.GetProjectsFromSolution(projectOrSolutionFilePath, _buildOptions, _buildSession, cancellationToken) :
+            MSBuildUtility.GetProjectsFromProject(projectOrSolutionFilePath, _buildOptions, _buildSession, cancellationToken);
 
         LogProjectProperties(projects);
 
@@ -72,13 +72,33 @@ internal sealed class MSBuildHandler(BuildOptions buildOptions, FacadeLogger? lo
 
     public int RunTestApplications(TestApplicationActionQueue actionQueue)
     {
-        foreach (var testApp in _testApplications)
+        List<ParallelizableTestModuleGroupWithSequentialInnerModules> groups = [.. _testApplications];
+        if (actionQueue.ConfigureInvocationLifetime(groups.SelectMany(static group => group)) is { } owner)
+        {
+            // Other modules wait for invocation setup in the owner, so the owner must be scheduled first.
+            int ownerGroupIndex = groups.FindIndex(group => group.Any(module => ReferenceEquals(module, owner)));
+            if (ownerGroupIndex > 0)
+            {
+                ParallelizableTestModuleGroupWithSequentialInnerModules ownerGroup = groups[ownerGroupIndex];
+                groups.RemoveAt(ownerGroupIndex);
+                groups.Insert(0, ownerGroup);
+            }
+        }
+
+        foreach (var testApp in groups)
         {
             actionQueue.Enqueue(testApp);
         }
 
         return actionQueue.CompleteEnqueueAndWait();
     }
+
+    public IEnumerable<TestModule> EnumerateTestModules()
+        => _testApplications.SelectMany(static moduleGroup => moduleGroup);
+
+    public IEnumerable<string?> GetTestApplicationWorkingDirectories()
+        => _testApplications.SelectMany(static group => group)
+            .Select(static module => module.RunProperties.WorkingDirectory);
 
     private static void LogProjectProperties(IEnumerable<ParallelizableTestModuleGroupWithSequentialInnerModules> moduleGroups)
     {

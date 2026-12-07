@@ -196,10 +196,14 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
                     m.Parameters[0].Type.SpecialType == SpecialType.System_String);
                 var notSupportedExceptionType = context.Compilation.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemNotSupportedException);
                 var crossPlatform = HasCrossPlatformProperty(context.Options, context.Compilation);
+                var osPlatformTypeArray = osPlatformType != null ? ImmutableArray.Create(osPlatformType) : ImmutableArray<INamedTypeSymbol>.Empty;
+                var valueContentMapper = osPlatformType != null
+                    ? CreateValueContentMapper(osPlatformType, osPlatformCreateMethod, stringType)
+                    : null;
 
                 context.RegisterOperationBlockStartAction(
-                    context => AnalyzeOperationBlock(context, guardMethods.ToImmutableArray(), runtimeIsOSPlatformMethod, osPlatformCreateMethod, crossPlatform,
-                                    osPlatformType, stringType, platformSpecificMembers, msBuildPlatforms, notSupportedExceptionType, relatedPlatforms));
+                    context => AnalyzeOperationBlock(context, guardMethods.ToImmutableArray(), runtimeIsOSPlatformMethod, valueContentMapper, crossPlatform,
+                                    osPlatformType, osPlatformTypeArray, platformSpecificMembers, msBuildPlatforms, notSupportedExceptionType, relatedPlatforms));
             });
 
             static List<IMethodSymbol> GetOperatingSystemGuardMethods(IMethodSymbol? runtimeIsOSPlatformMethod,
@@ -303,14 +307,38 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
             compilation.SyntaxTrees.FirstOrDefault() is { } tree &&
             options.GetBoolOptionValue(EditorConfigOptionNames.EnablePlatformAnalyzerOnPreNet5Target, SupportedCsAllPlatforms, tree, compilation, false);
 
+        private static Func<IOperation, ValueContentAbstractValue> CreateValueContentMapper(
+            INamedTypeSymbol osPlatformType, IMethodSymbol? osPlatformCreateMethod, INamedTypeSymbol stringType)
+        {
+            // Cached mapping delegates must not share a capture with per-block pooled state.
+            return GetValueContentValue;
+
+            ValueContentAbstractValue GetValueContentValue(IOperation operation)
+            {
+                Debug.Assert(operation.Type!.Equals(osPlatformType));
+                if (operation is IInvocationOperation invocation &&
+                    invocation.TargetMethod.Equals(osPlatformCreateMethod) &&
+                    invocation.Arguments.Length == 1 &&
+                    invocation.Arguments[0].Value is { } argument &&
+                    argument.ConstantValue.HasValue &&
+                    argument.ConstantValue.Value is string platformName &&
+                    platformName.Length > 0)
+                {
+                    return ValueContentAbstractValue.Create(platformName, stringType);
+                }
+
+                return ValueContentAbstractValue.MayBeContainsNonLiteralState;
+            }
+        }
+
         private void AnalyzeOperationBlock(
             OperationBlockStartAnalysisContext context,
             ImmutableArray<IMethodSymbol> guardMethods,
             IMethodSymbol? runtimeIsOSPlatformMethod,
-            IMethodSymbol? osPlatformCreateMethod,
+            Func<IOperation, ValueContentAbstractValue>? valueContentMapper,
             bool crossPlatform,
             INamedTypeSymbol? osPlatformType,
-            INamedTypeSymbol stringType,
+            ImmutableArray<INamedTypeSymbol> osPlatformTypeArray,
             ConcurrentDictionary<ISymbol, PlatformAttributes> platformSpecificMembers,
             ImmutableArray<string> msBuildPlatforms,
             ITypeSymbol? notSupportedExceptionType,
@@ -321,7 +349,6 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
                 return;
             }
 
-            var osPlatformTypeArray = osPlatformType != null ? ImmutableArray.Create(osPlatformType) : ImmutableArray<INamedTypeSymbol>.Empty;
             var platformSpecificOperations = PooledConcurrentDictionary<KeyValuePair<IOperation, ISymbol>,
                 (SmallDictionary<string, Versions> attributes, SmallDictionary<string, Versions>? csAttributes)>.GetInstance();
 
@@ -343,7 +370,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
                 {
                     if (platformSpecificOperations.IsEmpty ||
                         guardMethods.IsEmpty ||
-                        !(context.OperationBlocks.GetControlFlowGraph() is { } cfg))
+                        !(context.GetControlFlowGraph() is { } cfg))
                     {
                         return;
                     }
@@ -355,7 +382,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
                         context.Options, SupportedCsAllPlatforms, performValueContentAnalysis,
                         pessimisticAnalysis: false,
                         valueContentAnalysisResult: out var valueContentAnalysisResult, additionalSupportedValueTypes: osPlatformTypeArray,
-                        getValueContentValueForAdditionalSupportedValueTypeOperation: osPlatformTypeArray.IsEmpty ? null : GetValueContentValue);
+                        getValueContentValueForAdditionalSupportedValueTypeOperation: valueContentMapper);
 
                     if (analysisResult == null)
                     {
@@ -388,23 +415,6 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
                 return;
 
                 OperationVisitor CreateOperationVisitor(GlobalFlowStateAnalysisContext context) => new(guardMethods, osPlatformType, relatedPlatforms, context);
-
-                ValueContentAbstractValue GetValueContentValue(IOperation operation)
-                {
-                    Debug.Assert(operation.Type!.Equals(osPlatformType));
-                    if (operation is IInvocationOperation invocation &&
-                        invocation.TargetMethod.Equals(osPlatformCreateMethod) &&
-                        invocation.Arguments.Length == 1 &&
-                        invocation.Arguments[0].Value is { } argument &&
-                        argument.ConstantValue.HasValue &&
-                        argument.ConstantValue.Value is string platformName &&
-                        platformName.Length > 0)
-                    {
-                        return ValueContentAbstractValue.Create(platformName, stringType);
-                    }
-
-                    return ValueContentAbstractValue.MayBeContainsNonLiteralState;
-                }
             });
         }
 
@@ -1342,6 +1352,12 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
                 return;
             }
 
+            // A 'nameof' expression only captures the name of the member at compile time, the member itself is never accessed
+            if (operation.GetAncestor<INameOfOperation>(OperationKind.NameOf) != null)
+            {
+                return;
+            }
+
             var symbol = GetOperationSymbol(operation);
 
             if (symbol == null || symbol is ITypeSymbol type && type.SpecialType != SpecialType.None)
@@ -1415,6 +1431,14 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
                         containingSymbol = method.AssociatedSymbol!;
                     }
 
+                    // MergePlatformAttributes clears a guard member's inherited platform requirements so it can be referenced
+                    // from any call site, therefore its body cannot rely on them either. The assembly wide requirements
+                    // still hold though, as every call site within the assembly is bound by them
+                    if (HasGuardAttribute(containingSymbol) && containingSymbol.ContainingAssembly is { } containingAssembly)
+                    {
+                        containingSymbol = containingAssembly;
+                    }
+
                     if (TryGetOrCreatePlatformAttributes(containingSymbol, true, crossPlatform, platformSpecificMembers, relatedPlatforms, out var callSiteAttributes))
                     {
                         if (callSiteAttributes.Callsite != Callsite.Empty &&
@@ -1435,6 +1459,19 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
 
         private static bool OperationHasOnlyAssemblyAttributesAndCalledFromSameAssembly(PlatformAttributes operationAttributes, ISymbol symbol, ISymbol containingSymbol) =>
             operationAttributes.IsAssemblyAttribute && containingSymbol.ContainingAssembly == symbol.ContainingAssembly;
+
+        private static bool HasGuardAttribute(ISymbol symbol)
+        {
+            foreach (AttributeData attribute in symbol.GetAttributes())
+            {
+                if (attribute.AttributeClass?.Name is SupportedOSPlatformGuardAttribute or UnsupportedOSPlatformGuardAttribute)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         private static bool UsedInCreatingNotSupportedException(IArgumentOperation operation, ITypeSymbol? notSupportedExceptionType)
         {
@@ -1538,10 +1575,10 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
                                 diagnosticAttribute.SupportedFirst = (Version)attributeToCheck.Clone();
                             }
 
+                            // A narrower minimum supported version does not remove the upper unsupported bound.
                             if (attribute.UnsupportedFirst != null &&
                                 (!mandatorySupportFound.Value ||
-                                  !(SuppressedByCallSiteSupported(attribute, callSiteAttribute.SupportedFirst) ||
-                                  SuppressedByCallSiteUnsupported(callSiteAttribute, attribute.UnsupportedFirst))))
+                                  !SuppressedByCallSiteUnsupported(callSiteAttribute, attribute.UnsupportedFirst)))
                             {
                                 diagnosticAttribute.UnsupportedFirst = (Version)attribute.UnsupportedFirst.Clone();
                                 diagnosticAttribute.UnsupportedMessage = attribute.UnsupportedMessage;
@@ -1820,7 +1857,9 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
 
                     if (attribute.AttributeClass.Name is SupportedOSPlatformGuardAttribute or UnsupportedOSPlatformGuardAttribute)
                     {
-                        parentAttributes = new PlatformAttributes(); // The API is for guard, clear parent attributes
+                        // Guard references have no inherited requirements. CheckOperationAttributes restores the
+                        // assembly context when analyzing the guard's body.
+                        parentAttributes = new PlatformAttributes();
                         return;
                     }
 

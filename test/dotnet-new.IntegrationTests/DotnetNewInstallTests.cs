@@ -36,17 +36,21 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         [TestMethod]
         public void CanInstallToPathWithAt()
         {
-            string path = Path.Combine(Path.GetTempPath(), "repro@4");
+            string testRoot = CreateTemporaryFolder();
+            string path = Path.Combine(testRoot, "repro@4");
             try
             {
                 Directory.CreateDirectory(path);
                 new DotnetNewCommand(_log, "console", "-o", path, "-n", "myconsole").WithVirtualHive().Execute().Should().Pass();
-                new DotnetCommand(_log, "add", "package", "--project", Path.Combine(path, "myconsole.csproj"), "Microsoft.Azure.Functions.Worker.ProjectTemplates", "-v", "4.0.5086", "--package-directory", path).Execute().Should().Pass();
-                new DotnetNewCommand(_log, "install", Path.Combine(path, "microsoft.azure.functions.worker.projecttemplates/4.0.5086/microsoft.azure.functions.worker.projecttemplates.4.0.5086.nupkg")).WithVirtualHive().Execute().Should().Pass();
+                new DotnetCommand(_log, "add", "package", "--project", Path.Combine(path, "myconsole.csproj"), "Microsoft.Azure.WebJobs.ProjectTemplates", "-v", "4.0.5590", "--package-directory", path).Execute().Should().Pass();
+                new DotnetNewCommand(_log, "install", Path.Combine(path, "microsoft.azure.webjobs.projecttemplates/4.0.5590/microsoft.azure.webjobs.projecttemplates.4.0.5590.nupkg")).WithVirtualHive().Execute().Should().Pass();
             }
             finally
             {
-                Directory.Delete(path, recursive: true);
+                if (!PathUtility.TryDeleteDirectory(testRoot))
+                {
+                    _log.WriteLine($"Failed to delete temporary directory '{testRoot}'.");
+                }
             }
         }
 
@@ -157,7 +161,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         [TestMethod]
         public void CanInstallRemoteNuGetPackageWithPrereleaseVersion()
         {
-            new DotnetNewCommand(_log, "-i", "Microsoft.Azure.WebJobs.ProjectTemplates@4.0.1844-preview1", "--nuget-source", "https://api.nuget.org/v3/index.json")
+            new DotnetNewCommand(_log, "-i", "Microsoft.Azure.WebJobs.ProjectTemplates@4.0.1844-preview1", "--nuget-source", "https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet-public/nuget/v3/index.json")
                 .WithCustomHive(CreateTemporaryFolder(folderName: "Home"))
                 .WithWorkingDirectory(CreateTemporaryFolder())
                 .Execute()
@@ -176,7 +180,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         public void CanInstallRemoteNuGetPackageWithNuGetSource(string commandName)
         {
             string home = CreateTemporaryFolder(folderName: "Home");
-            new DotnetNewCommand(_log, commandName, "Take.Blip.Client.Templates", "--nuget-source", "https://api.nuget.org/v3/index.json")
+            new DotnetNewCommand(_log, commandName, "Microsoft.Android.Templates", "--nuget-source", "https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet-public/nuget/v3/index.json")
                 .WithCustomHive(home)
                 .WithWorkingDirectory(CreateTemporaryFolder())
                 .Execute()
@@ -185,10 +189,10 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
                 .And
                 .NotHaveStdErr()
                 .And.HaveStdOutContaining("The following template packages will be installed:")
-                .And.HaveStdOutMatching($"Success: Take\\.Blip\\.Client\\.Templates@([\\d\\.a-z-])+ installed the following templates:")
-                .And.HaveStdOutContaining("blip-console");
+                .And.HaveStdOutMatching($"Success: Microsoft\\.Android\\.Templates@([\\d\\.a-z-])+ installed the following templates:")
+                .And.HaveStdOutContaining("android");
 
-            new DotnetNewCommand(_log, commandName, "Take.Blip.Client.Templates", "--add-source", "https://api.nuget.org/v3/index.json")
+            new DotnetNewCommand(_log, commandName, "Microsoft.Android.Templates", "--add-source", "https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet-public/nuget/v3/index.json")
                 .WithCustomHive(home)
                 .WithWorkingDirectory(CreateTemporaryFolder())
                 .Execute()
@@ -197,8 +201,8 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
                 .And
                 .NotHaveStdErr()
                 .And.HaveStdOutContaining("The following template packages will be installed:")
-                .And.HaveStdOutMatching($"Success: Take\\.Blip\\.Client\\.Templates@([\\d\\.a-z-])+ installed the following templates:")
-                .And.HaveStdOutContaining("blip-console");
+                .And.HaveStdOutMatching($"Success: Microsoft\\.Android\\.Templates@([\\d\\.a-z-])+ installed the following templates:")
+                .And.HaveStdOutContaining("android");
         }
 
         [TestMethod]
@@ -299,13 +303,74 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         public void CannotInstallUnknownRemotePackage(string commandName)
         {
             string home = CreateTemporaryFolder(folderName: "Home");
+            string workingDirectory = CreateTemporaryFolder();
+            string feed = Directory.CreateDirectory(Path.Combine(workingDirectory, "feed")).FullName;
+            File.WriteAllText(
+               Path.Combine(workingDirectory, "NuGet.Config"),
+               $"""
+               <configuration>
+                 <packageSources>
+                   <clear />
+                   <add key="testFeed" value="{feed}" />
+                 </packageSources>
+                 <packageSourceMapping>
+                   <clear />
+                 </packageSourceMapping>
+               </configuration>
+               """);
 
             new DotnetNewCommand(_log, commandName, "BlaBlaBla")
                .WithCustomHive(home)
-               .WithWorkingDirectory(CreateTemporaryFolder())
+               .WithWorkingDirectory(workingDirectory)
                .Execute()
-               .Should().Fail()
-               .And.HaveStdErrContaining("BlaBlaBla could not be installed, the package does not exist");
+               .Should().ExitWith(103)
+               .And.HaveStdErrContaining("BlaBlaBla could not be installed.")
+               .And.HaveStdErrContaining($"BlaBlaBla was not found in NuGet feeds {feed}.");
+        }
+
+        [TestMethod]
+        [DataRow]
+        [DataRow("-d")]
+        [DataRow("--verbosity", "quiet")]
+        [DataRow("--verbosity", "minimal")]
+        [DataRow("--verbosity", "diagnostic")]
+        public void CannotInstallPackageWithoutMatchingSourceMapping(params string[] verbosityArgs)
+        {
+            string workingDirectory = CreateTemporaryFolder();
+            File.WriteAllText(
+               Path.Combine(workingDirectory, "NuGet.Config"),
+               """
+               <configuration>
+                 <packageSources>
+                   <clear />
+                   <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
+                 </packageSources>
+                 <packageSourceMapping>
+                   <clear />
+                   <packageSource key="nuget.org">
+                     <package pattern="Microsoft.*" />
+                   </packageSource>
+                 </packageSourceMapping>
+               </configuration>
+               """);
+
+            CommandResult result = new DotnetNewCommand(_log, ["install", "Avalonia.Templates", .. verbosityArgs])
+               .WithCustomHive(CreateTemporaryFolder(folderName: "Home"))
+               .WithWorkingDirectory(workingDirectory)
+               .Execute();
+
+            result.Should().ExitWith(103).And.NotHaveStdOutContaining("Success:");
+            if (verbosityArgs.Contains("quiet"))
+            {
+                result.Should().NotHaveStdErr().And.NotHaveStdOut();
+            }
+            else
+            {
+                result.Should()
+                    .HaveStdErrContaining("Avalonia.Templates could not be installed.")
+                    .And.HaveStdErrContaining("Package source mapping is enabled, but no source was found for package Avalonia.Templates.")
+                    .And.NotHaveStdErrContaining("the package does not exist");
+            }
         }
 
         [TestMethod]
@@ -320,7 +385,8 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
                .WithWorkingDirectory(CreateTemporaryFolder())
                .Execute()
                .Should().Fail()
-               .And.HaveStdErrContaining("Microsoft.DotNet.Web.ProjectTemplates.5.0@16.0.0 could not be installed, the package does not exist");
+               .And.HaveStdErrContaining("Microsoft.DotNet.Web.ProjectTemplates.5.0@16.0.0 could not be installed.")
+               .And.HaveStdErrContaining("Microsoft.DotNet.Web.ProjectTemplates.5.0 was not found in NuGet feeds");
         }
 
         [TestMethod]

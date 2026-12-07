@@ -25,27 +25,50 @@ jobs:
           RANDOM_SEED:   ${{ github.aw.import-inputs.random_seed   }}
         shell: bash
         run: |
-          # Collect pool entries with non-empty secrets from COPILOT_PAT_0..COPILOT_PAT_9.
+          # Collect pool entries that authenticate successfully with GitHub.
           PAT_NUMBERS=()
           POOL_INDICATORS=(➖ ➖ ➖ ➖ ➖ ➖ ➖ ➖ ➖ ➖)
+          CONFIGURED_PAT_COUNT=0
 
           for i in $(seq 0 9); do
             var="COPILOT_PAT_${i}"
             val="${!var}"
             if [ -n "$val" ]; then
-              PAT_NUMBERS+=(${i})
-              POOL_INDICATORS[${i}]="🟪"
+              CONFIGURED_PAT_COUNT=$((CONFIGURED_PAT_COUNT + 1))
+              if response=$(GH_TOKEN="$val" timeout 15 gh api --hostname github.com --include --silent user 2>&1); then
+                PAT_NUMBERS+=("${i}")
+                POOL_INDICATORS[i]="🟪"
+              else
+                status=$(sed -n 's/^HTTP[^ ]* \([0-9][0-9][0-9]\).*/\1/p' <<< "$response" | head -n 1)
+                if [ -n "$status" ]; then
+                  POOL_INDICATORS[i]="❌"
+                  echo "::warning::Ignoring COPILOT_PAT_${i}: authentication check returned HTTP ${status}"
+                else
+                  POOL_INDICATORS[i]="❔"
+                  echo "::warning::Ignoring COPILOT_PAT_${i}: authentication check could not reach GitHub"
+                fi
+              fi
             fi
           done
 
           # If none of the entries in the pool have values, emit a warning
           # and do not set an output value. The consumer can fall back to
           # using COPILOT_GITHUB_TOKEN.
-          if [ ${#PAT_NUMBERS[@]} -eq 0 ]; then
+          if [ "$CONFIGURED_PAT_COUNT" -eq 0 ]; then
             warning_message="::warning::None of the PAT pool entries had values "
             warning_message+="(checked COPILOT_PAT_0 through COPILOT_PAT_9)"
             echo "$warning_message"
             exit 0
+          fi
+
+          if [ ${#PAT_NUMBERS[@]} -eq 0 ]; then
+            {
+              echo "|0|1|2|3|4|5|6|7|8|9|"
+              echo "|-|-|-|-|-|-|-|-|-|-|"
+              (IFS='|'; printf '|%s' "${POOL_INDICATORS[@]}"; printf '|\n')
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::None of the configured PAT pool entries authenticated successfully"
+            exit 1
           fi
 
           # Select a random index using the seed if specified
@@ -53,17 +76,20 @@ jobs:
             RANDOM=$RANDOM_SEED
           fi
 
-          PAT_INDEX=$(( RANDOM % ${#PAT_NUMBERS[@]} ))
-          PAT_NUMBER="${PAT_NUMBERS[$PAT_INDEX]}"
-          POOL_INDICATORS[${PAT_NUMBER}]="✅"
+          PAT_COUNT=${#PAT_NUMBERS[@]}
+          PAT_INDEX=$(( RANDOM % PAT_COUNT ))
+          PAT_NUMBER="${PAT_NUMBERS[PAT_INDEX]}"
+          POOL_INDICATORS[PAT_NUMBER]="✅"
 
           echo "Pool size: ${#PAT_NUMBERS[@]}"
           echo "Selected PAT number ${PAT_NUMBER} (index: ${PAT_INDEX})"
 
           # Emit a markdown table of the pool entries to the step summary
-          echo "|0|1|2|3|4|5|6|7|8|9|" >> "$GITHUB_STEP_SUMMARY"
-          echo "|-|-|-|-|-|-|-|-|-|-|" >> "$GITHUB_STEP_SUMMARY"
-          (IFS='|'; printf '|%s' "${POOL_INDICATORS[@]}"; printf '|\n') >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "|0|1|2|3|4|5|6|7|8|9|"
+            echo "|-|-|-|-|-|-|-|-|-|-|"
+            (IFS='|'; printf '|%s' "${POOL_INDICATORS[@]}"; printf '|\n')
+          } >> "$GITHUB_STEP_SUMMARY"
 
           # Set the PAT number as the output
           echo "copilot_pat_number=${PAT_NUMBER}" >> "$GITHUB_OUTPUT"

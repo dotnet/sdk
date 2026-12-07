@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Analyzer.Utilities;
 using Analyzer.Utilities.Extensions;
 using Analyzer.Utilities.PooledObjects;
@@ -21,7 +22,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         where TAnalysisResult : DataFlowAnalysisResult<TBlockAnalysisResult, TAbstractAnalysisValue>
         where TBlockAnalysisResult : AbstractBlockAnalysisResult
     {
-        private static readonly BoundedCache<IOperation, SingleThreadedConcurrentDictionary<TAnalysisContext, TAnalysisResult>> s_resultCache =
+        private static readonly ConditionalWeakTable<Compilation, BoundedCache<IOperation, SingleThreadedConcurrentDictionary<TAnalysisContext, TAnalysisResult>>> s_resultCachesByCompilation =
             new();
 
         protected DataFlowAnalysis(AbstractAnalysisDomain<TAnalysisData> analysisDomain, DataFlowOperationVisitor<TAnalysisData, TAnalysisContext, TAnalysisResult, TAbstractAnalysisValue> operationVisitor)
@@ -40,13 +41,14 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 throw new ArgumentNullException(nameof(analysisContext));
             }
 
-            // Don't add interprocedural analysis result to our static results cache.
+            // Don't add interprocedural analysis results to the compilation's results cache.
             if (!cacheResult || analysisContext.InterproceduralAnalysisData != null)
             {
                 return Run(analysisContext);
             }
 
-            var analysisResultsMap = s_resultCache.GetOrCreateValue(analysisContext.ControlFlowGraph.OriginalOperation);
+            var compilationCache = s_resultCachesByCompilation.GetValue(analysisContext.WellKnownTypeProvider.Compilation, static _ => new());
+            var analysisResultsMap = compilationCache.GetOrCreateValue(analysisContext.ControlFlowGraph.OriginalOperation);
             return analysisResultsMap.GetOrAdd(analysisContext, _ => Run(analysisContext));
         }
 
@@ -140,7 +142,9 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                             continue;
                         }
 
-                        if (block.IsReachable)
+                        // Keep blocks rejected by a prerequisite analysis in the unreachable pass; otherwise they can
+                        // flow into live successors during exception analysis.
+                        if (OperationVisitor.GetBlockReachability(block))
                         {
                             worklist.Add(block.Ordinal);
                         }
@@ -221,7 +225,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 var block = cfg.Blocks[blockOrdinal];
 
                 // Ensure that we execute potential nested catch blocks before the finally region.
-                if (pendingBlocksNeedingAtLeastOnePass.Any())
+                if (pendingBlocksNeedingAtLeastOnePass.Count > 0)
                 {
                     var finallyRegion = block.GetInnermostRegionStartedByBlock(ControlFlowRegionKind.Finally);
                     if (finallyRegion?.EnclosingRegion!.Kind == ControlFlowRegionKind.TryAndFinally)
@@ -230,17 +234,20 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                         var tryRegion = finallyRegion.EnclosingRegion.NestedRegions[0];
                         Debug.Assert(tryRegion.Kind == ControlFlowRegionKind.Try);
 
-                        var nestedCatchBlockOrdinals = pendingBlocksNeedingAtLeastOnePass.Where(
-                            p => p >= tryRegion.FirstBlockOrdinal &&
-                                 p <= tryRegion.LastBlockOrdinal &&
-                                 cfg.Blocks[p].GetInnermostRegionStartedByBlock(ControlFlowRegionKind.Catch) != null);
-                        if (nestedCatchBlockOrdinals.Any())
+                        var hasNestedCatchBlockOrdinals = false;
+                        foreach (var ordinal in pendingBlocksNeedingAtLeastOnePass)
                         {
-                            foreach (var catchBlockOrdinal in nestedCatchBlockOrdinals)
+                            if (ordinal >= tryRegion.FirstBlockOrdinal &&
+                                ordinal <= tryRegion.LastBlockOrdinal &&
+                                cfg.Blocks[ordinal].GetInnermostRegionStartedByBlock(ControlFlowRegionKind.Catch) != null)
                             {
-                                worklist.Add(catchBlockOrdinal);
+                                worklist.Add(ordinal);
+                                hasNestedCatchBlockOrdinals = true;
                             }
+                        }
 
+                        if (hasNestedCatchBlockOrdinals)
+                        {
                             // Also add back the finally start block to be processed after catch blocks.
                             worklist.Add(blockOrdinal);
                             continue;
@@ -581,9 +588,16 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             bool HasUnprocessedPredecessorBlock(BasicBlock block)
             {
                 var predecessorsWithBranches = block.GetPredecessorsWithBranches(cfg);
-                return predecessorsWithBranches.Any(predecessorWithBranch =>
-                    predecessorWithBranch.predecessorBlock.Ordinal < block.Ordinal &&
-                    pendingBlocksNeedingAtLeastOnePass.Contains(predecessorWithBranch.predecessorBlock.Ordinal));
+
+                foreach (var (predecessorBlock, _) in predecessorsWithBranches)
+                {
+                    if (predecessorBlock.Ordinal < block.Ordinal && pendingBlocksNeedingAtLeastOnePass.Contains(predecessorBlock.Ordinal))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
             }
 
             // If this block starts a catch/filter region, return the enclosing TryAndCatch region.

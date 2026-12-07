@@ -1,19 +1,17 @@
 ﻿// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-#if HAS_IOPERATION
-
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
-using Analyzer.Utilities.Lightup;
 using Analyzer.Utilities.PooledObjects;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.FlowAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
@@ -178,7 +176,7 @@ namespace Analyzer.Utilities.Extensions
                 }
                 else
                 {
-                    foreach (var child in operation.Children)
+                    foreach (var child in operation.ChildOperations)
                     {
                         operationsToProcess.Enqueue(child);
                     }
@@ -442,17 +440,61 @@ namespace Analyzer.Utilities.Extensions
         /// across analyzers and analyzer callbacks to re-use the control flow graph.
         /// </summary>
         /// <remarks>Also see <see cref="IMethodSymbolExtensions.s_methodToTopmostOperationBlockCache"/></remarks>
-        private static readonly BoundedCache<Compilation, ConcurrentDictionary<IOperation, ControlFlowGraph?>> s_operationToCfgCache
+        private static readonly ConditionalWeakTable<Compilation, ConditionalWeakTable<IOperation, ControlFlowGraphCacheEntry>> s_operationToCfgCachesByCompilation
             = new();
 
         public static bool TryGetEnclosingControlFlowGraph(this IOperation operation, [NotNullWhen(returnValue: true)] out ControlFlowGraph? cfg)
+            => operation.TryGetEnclosingControlFlowGraph(out cfg, getControlFlowGraph: null);
+
+        public static bool TryGetEnclosingControlFlowGraph(
+            this IOperation operation, [NotNullWhen(returnValue: true)] out ControlFlowGraph? cfg,
+            Func<ControlFlowGraph>? getControlFlowGraph)
+            => TryGetEnclosingControlFlowGraphCore(operation, out cfg, getControlFlowGraph,
+                static (root, factory) => CreateControlFlowGraph(root, factory));
+
+        internal static bool TryGetEnclosingControlFlowGraph<TArg>(
+            this IOperation operation, [NotNullWhen(returnValue: true)] out ControlFlowGraph? cfg,
+            TArg argument, Func<TArg, ControlFlowGraph> getControlFlowGraph)
+            => TryGetEnclosingControlFlowGraphCore(operation, out cfg, (argument, getControlFlowGraph),
+                static (root, state) => CreateControlFlowGraph(root, () => state.getControlFlowGraph(state.argument)));
+
+        private static bool TryGetEnclosingControlFlowGraphCore<TArg>(
+            IOperation operation, [NotNullWhen(returnValue: true)] out ControlFlowGraph? cfg,
+            TArg argument, Func<IOperation, TArg, ControlFlowGraph?> createControlFlowGraph)
         {
             operation = operation.GetRoot();
             RoslynDebug.Assert(operation.SemanticModel is not null);
-            var operationToCfgMap = s_operationToCfgCache.GetOrCreateValue(operation.SemanticModel.Compilation);
-            cfg = operationToCfgMap.GetOrAdd(operation, CreateControlFlowGraph);
+            // Keep an existing graph canonical, including one created for an interprocedural call.
+            // A host factory is invoked only on a miss and is never retained by this cache.
+            var compilationCache = s_operationToCfgCachesByCompilation.GetValue(operation.SemanticModel.Compilation, static _ => new());
+            var entry = compilationCache.GetValue(operation, static _ => new ControlFlowGraphCacheEntry());
+            cfg = entry.GetOrCreate(operation, argument, createControlFlowGraph);
             return cfg != null;
         }
+
+        private sealed class ControlFlowGraphCacheEntry
+        {
+            private readonly WeakReference<ControlFlowGraph?> _graph = new(null);
+
+            public ControlFlowGraph? GetOrCreate<TArg>(
+                IOperation root, TArg argument, Func<IOperation, TArg, ControlFlowGraph?> createControlFlowGraph)
+            {
+                lock (this)
+                {
+                    if (!_graph.TryGetTarget(out var graph) || graph is null)
+                    {
+                        graph = createControlFlowGraph(root, argument);
+                        _graph.SetTarget(graph);
+                    }
+
+                    return graph;
+                }
+            }
+        }
+
+        public static bool TryGetEnclosingControlFlowGraph(
+            this OperationAnalysisContext context, [NotNullWhen(returnValue: true)] out ControlFlowGraph? cfg)
+            => context.Operation.TryGetEnclosingControlFlowGraph(out cfg, context, static state => state.GetControlFlowGraph());
 
         public static ControlFlowGraph? GetEnclosingControlFlowGraph(this IBlockOperation blockOperation)
         {
@@ -462,24 +504,24 @@ namespace Analyzer.Utilities.Extensions
             return cfg;
         }
 
-        private static ControlFlowGraph? CreateControlFlowGraph(IOperation operation)
+        private static ControlFlowGraph? CreateControlFlowGraph(IOperation operation, Func<ControlFlowGraph>? getControlFlowGraph)
         {
             switch (operation)
             {
                 case IBlockOperation blockOperation:
-                    return ControlFlowGraph.Create(blockOperation);
+                    return getControlFlowGraph is null ? ControlFlowGraph.Create(blockOperation) : getControlFlowGraph();
 
                 case IMethodBodyOperation methodBodyOperation:
-                    return ControlFlowGraph.Create(methodBodyOperation);
+                    return getControlFlowGraph is null ? ControlFlowGraph.Create(methodBodyOperation) : getControlFlowGraph();
 
                 case IConstructorBodyOperation constructorBodyOperation:
-                    return ControlFlowGraph.Create(constructorBodyOperation);
+                    return getControlFlowGraph is null ? ControlFlowGraph.Create(constructorBodyOperation) : getControlFlowGraph();
 
                 case IFieldInitializerOperation fieldInitializerOperation:
-                    return ControlFlowGraph.Create(fieldInitializerOperation);
+                    return getControlFlowGraph is null ? ControlFlowGraph.Create(fieldInitializerOperation) : getControlFlowGraph();
 
                 case IPropertyInitializerOperation propertyInitializerOperation:
-                    return ControlFlowGraph.Create(propertyInitializerOperation);
+                    return getControlFlowGraph is null ? ControlFlowGraph.Create(propertyInitializerOperation) : getControlFlowGraph();
 
                 case IParameterInitializerOperation:
                     // We do not support flow analysis for parameter initializers
@@ -489,7 +531,7 @@ namespace Analyzer.Utilities.Extensions
                     // Attribute blocks have OperationKind.None (prior to IAttributeOperation support) or
                     // OperationKind.Attribute, but we do not support flow analysis for attributes.
                     // Gracefully return null for this case and fire an assert for any other OperationKind.
-                    Debug.Assert(operation.Kind is OperationKind.None or OperationKindEx.Attribute, $"Unexpected root operation kind: {operation.Kind}");
+                    Debug.Assert(operation.Kind is OperationKind.None or OperationKind.Attribute, $"Unexpected root operation kind: {operation.Kind}");
                     return null;
             }
         }
@@ -567,22 +609,10 @@ namespace Analyzer.Utilities.Extensions
         {
             return pattern switch
             {
-#if CODEANALYSIS_V3_OR_BETTER
                 IDeclarationPatternOperation declarationPattern => declarationPattern.MatchedType,
                 IRecursivePatternOperation recursivePattern => recursivePattern.MatchedType,
                 IDiscardPatternOperation discardPattern => discardPattern.InputType,
-#else
-                IDeclarationPatternOperation declarationPattern => declarationPattern.DeclaredSymbol switch
-                {
-                    ILocalSymbol local => local.Type,
-
-                    IDiscardSymbol discard => discard.Type,
-
-                    _ => null,
-                },
-#endif
                 IConstantPatternOperation constantPattern => constantPattern.Value.Type,
-
                 _ => null,
             };
         }
@@ -797,8 +827,8 @@ namespace Analyzer.Utilities.Extensions
 
         public static bool HasAnyExplicitDescendant(this IOperation operation, Func<IOperation, bool>? descendIntoOperation = null)
         {
-            using var stack = ArrayBuilder<IEnumerator<IOperation>>.GetInstance();
-            stack.Add(operation.Children.GetEnumerator());
+            using var stack = ArrayBuilder<IOperation.OperationList.Enumerator>.GetInstance();
+            stack.Add(operation.ChildOperations.GetEnumerator());
 
             while (stack.Any())
             {
@@ -819,7 +849,7 @@ namespace Analyzer.Utilities.Extensions
                             return true;
                         }
 
-                        stack.Add(current.Children.GetEnumerator());
+                        stack.Add(current.ChildOperations.GetEnumerator());
                     }
                 }
             }
@@ -903,7 +933,6 @@ namespace Analyzer.Utilities.Extensions
 
         // Copied from roslyn https://github.com/dotnet/roslyn/blob/main/src/Workspaces/SharedUtilitiesAndExtensions/Compiler/Core/Extensions/OperationExtensions.cs#L25
 
-#if CODEANALYSIS_V3_OR_BETTER
         /// <summary>
         /// Returns the <see cref="ValueUsageInfo"/> for the given operation.
         /// This extension can be removed once https://github.com/dotnet/roslyn/issues/25057 is implemented.
@@ -1151,8 +1180,5 @@ namespace Analyzer.Utilities.Extensions
                 ICompoundAssignmentOperation or ICoalesceAssignmentOperation => true,
                 _ => false,
             };
-#endif
     }
 }
-
-#endif
