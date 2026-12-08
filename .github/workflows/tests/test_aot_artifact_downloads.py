@@ -52,11 +52,12 @@ curl() {
     esac
   done
 }
-""", encoding="utf-8")
+""", encoding="utf-8", newline="\n")
             if os.name == "nt":
                 # Native Windows jq emits CRLF. Match the Linux workflow's output.
-                with env_script.open("a", encoding="utf-8") as script:
+                with env_script.open("a", encoding="utf-8", newline="\n") as script:
                     script.write("jq() { command jq \"$@\" | tr -d '\\r'; }\n")
+            self.assertNotIn(b"\r", env_script.read_bytes())
             env = dict(os.environ, BASH_ENV=env_script.as_posix(), FIXTURES=root.as_posix())
             output = root / "output"
             result = subprocess.run(
