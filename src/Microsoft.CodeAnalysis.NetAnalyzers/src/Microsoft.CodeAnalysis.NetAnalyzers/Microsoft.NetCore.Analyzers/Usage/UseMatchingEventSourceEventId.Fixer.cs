@@ -73,8 +73,45 @@ namespace Microsoft.NetCore.Analyzers.Usage
                 }
 
                 replacement ??= editor.Generator.LiteralExpression(expectedEventId);
-                editor.ReplaceNode(node, replacement.WithTriviaFrom(node));
+                replacement = replacement.WithTriviaFrom(node);
+
+                // A replacement of a different type or value can make overload resolution pick a
+                // WriteEvent overload declared on the derived type; cast to int to keep targeting EventSource.
+                if (!BindsToEventSourceOverload(model, node, replacement, cancellationToken))
+                {
+                    replacement = editor.Generator.ConvertExpression(
+                        editor.Generator.TypeExpression(SpecialType.System_Int32),
+                        replacement.WithoutTrivia())
+                        .WithTriviaFrom(node);
+                }
+
+                editor.ReplaceNode(node, replacement);
             }
+        }
+
+        private static bool BindsToEventSourceOverload(SemanticModel model, SyntaxNode node, SyntaxNode replacement, CancellationToken cancellationToken)
+        {
+            if (model.Compilation.GetTypeByMetadataName(WellKnownTypeNames.SystemDiagnosticsTracingEventSource) is not { } eventSourceType)
+            {
+                return true;
+            }
+
+            IOperation? operation = model.GetOperation(node, cancellationToken);
+            while (operation is not null and not IInvocationOperation)
+            {
+                operation = operation.Parent;
+            }
+
+            if (operation is not IInvocationOperation invocation)
+            {
+                return true;
+            }
+
+            SyntaxNode invocationSyntax = invocation.Syntax;
+            SyntaxNode newInvocation = invocationSyntax.ReplaceNode(node, replacement);
+            ISymbol? symbol = model.GetSpeculativeSymbolInfo(invocationSyntax.SpanStart, newInvocation, SpeculativeBindingOption.BindAsExpression).Symbol;
+            return symbol is IMethodSymbol method
+                && SymbolEqualityComparer.Default.Equals(method.OriginalDefinition.ContainingType, eventSourceType);
         }
 
         private static IFieldReferenceOperation? GetEventIdField(SemanticModel model, SyntaxNode node, CancellationToken cancellationToken)

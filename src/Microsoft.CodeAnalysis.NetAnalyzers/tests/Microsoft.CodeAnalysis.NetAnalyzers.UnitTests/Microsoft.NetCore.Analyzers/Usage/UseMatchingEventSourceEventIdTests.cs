@@ -190,6 +190,92 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
         }
 
         [TestMethod]
+        public async Task DerivedWriteEventOverload_CastsToInt_VB()
+        {
+            await VerifyVB.VerifyCodeFixAsync("""
+                Imports System.Diagnostics.Tracing
+
+                Class MySource
+                    Inherits EventSource
+                    Private Const ShortId As Short = 1
+
+                    <[Event](ShortId)>
+                    Public Sub Started()
+                        WriteEvent({|#0:2|})
+                    End Sub
+
+                    <[Event](3)>
+                    Public Sub Stopped()
+                        WriteEvent({|#1:4|})
+                    End Sub
+
+                    Private Overloads Sub WriteEvent(value As Short)
+                    End Sub
+                End Class
+                """,
+                new[] { VBResult(0, 1, 2), VBResult(1, 3, 4) },
+                """
+                Imports System.Diagnostics.Tracing
+
+                Class MySource
+                    Inherits EventSource
+                    Private Const ShortId As Short = 1
+
+                    <[Event](ShortId)>
+                    Public Sub Started()
+                        WriteEvent(CType(ShortId, Integer))
+                    End Sub
+
+                    <[Event](3)>
+                    Public Sub Stopped()
+                        WriteEvent(3)
+                    End Sub
+
+                    Private Overloads Sub WriteEvent(value As Short)
+                    End Sub
+                End Class
+                """);
+        }
+
+        [TestMethod]
+        public async Task DerivedWriteEventOverload_CastsToInt_CS()
+        {
+            await VerifyCS.VerifyCodeFixAsync("""
+                using System.Diagnostics.Tracing;
+
+                class MySource : EventSource
+                {
+                    private const char CharId = 'a';
+
+                    [Event(CharId)]
+                    public void Started() => WriteEvent({|#0:1|});
+
+                    [Event(2)]
+                    public void Stopped() => WriteEvent({|#1:3|});
+
+                    private void WriteEvent(char value) { }
+                }
+                """,
+                new[] { CSResult(0, 97, 1), CSResult(1, 2, 3) },
+                """
+                using System.Diagnostics.Tracing;
+
+                class MySource : EventSource
+                {
+                    private const char CharId = 'a';
+
+                    [Event(CharId)]
+                    public void Started() => WriteEvent((int)CharId);
+
+                    [Event(2)]
+                    public void Stopped() => WriteEvent(2);
+
+                    private void WriteEvent(char value) { }
+                }
+                """);
+        }
+
+        [TestMethod]
         public async Task IndirectInheritance_Diagnostic_CS()
         {
             await VerifyCS.VerifyCodeFixAsync("""
