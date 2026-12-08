@@ -21,6 +21,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class DisposableFieldsShouldBeDisposedTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         [DataRow("object", true)]
         [DataRow("System.Threading.Lock", true)]
@@ -85,7 +87,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     .WithArguments("WorkerHost", "_worker", "PeriodicWorker"));
             }
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)
