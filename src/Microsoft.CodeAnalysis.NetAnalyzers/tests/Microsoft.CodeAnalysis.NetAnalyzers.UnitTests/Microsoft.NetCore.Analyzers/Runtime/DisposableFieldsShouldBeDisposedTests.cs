@@ -24,12 +24,15 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         public TestContext TestContext { get; set; }
 
         [TestMethod]
-        [DataRow("object", true)]
-        [DataRow("System.Threading.Lock", true)]
-        [DataRow("object", false)]
-        [DataRow("System.Threading.Lock", false)]
+        [DataRow("object", "_worker.Dispose();", false)]
+        [DataRow("System.Threading.Lock", "_worker.Dispose();", false)]
+        // Touch records the worker's NotDisposed state in the caller before entering the helper.
+        [DataRow("object", "_worker.Touch();", true)]
+        [DataRow("System.Threading.Lock", "_worker.Touch();", true)]
+        [DataRow("object", "", true)]
+        [DataRow("System.Threading.Lock", "", true)]
         [WorkItem(57136, "https://github.com/dotnet/sdk/issues/57136")]
-        public async Task DisposableFieldDisposedBeforeHelperCallWithLockAndFinallyAsync(string gateType, bool disposeWorker)
+        public async Task DisposableFieldTrackingAcrossHelperWithLockAsync(string gateType, string firstWorkerCall, bool expectDiagnostic)
         {
             var test = new VerifyCS.Test
             {
@@ -46,7 +49,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
                         public void Dispose()
                         {
-                            {{(disposeWorker ? "_worker.Dispose();" : "")}}
+                            {{firstWorkerCall}}
                             try
                             {
                                 StopWorker();
@@ -67,6 +70,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
                         public void Dispose() => Stop();
 
+                        public void Touch() { }
+
                         public void Stop()
                         {
                             lock (_gate)
@@ -80,7 +85,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 LanguageVersion = LanguageVersion.CSharp13,
             };
 
-            if (!disposeWorker)
+            if (expectDiagnostic)
             {
                 test.ExpectedDiagnostics.Add(VerifyCS.Diagnostic()
                     .WithLocation(0)
