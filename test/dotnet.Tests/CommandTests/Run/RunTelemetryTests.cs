@@ -293,7 +293,7 @@ public class RunTelemetryTests : SdkTest
                 readCodeFromStdin: false,
                 environmentVariables: new Dictionary<string, string>());
 
-            command.Execute().Should().Be(0);
+            command.Execute(TestContext.CancellationToken).Should().Be(0);
 
             var runEvent = events.Should().ContainSingle(entry => entry.eventName == "run").Subject;
             runEvent.properties.Should().NotBeNull();
