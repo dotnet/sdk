@@ -1389,6 +1389,7 @@ namespace GenerateDocumentationAndConfigFiles
         private static void WriteFileIfDifferent(string path, string contents)
         {
             var bytes = Encoding.UTF8.GetBytes(contents);
+            // Preserve timestamps so warm SDK builds do not recopy unchanged analyzer configuration.
             if (!File.Exists(path) || !File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes))
             {
                 File.WriteAllBytes(path, bytes);
