@@ -105,6 +105,7 @@ curl() {
     def test_unrelated_artifacts_and_unmatched_platforms_are_not_downloaded(self):
         for pr_names, base_names in (
             (["Windows_x64_AOT_Assets"], ["Windows_x64_AOT_Assets"]),
+            (["Windows_x64_AOT_Assets_Attempt2"], ["Windows_x64_AOT_Assets_Attempt2"]),
             (["Windows_x64_AOT_AotSizeAnalysis_Attempt2"],
              ["Linux_x64_AOT_AotSizeAnalysis_Attempt2"]),
         ):
