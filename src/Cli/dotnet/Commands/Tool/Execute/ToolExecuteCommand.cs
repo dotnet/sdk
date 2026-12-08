@@ -53,7 +53,7 @@ internal sealed class ToolExecuteCommand : CommandBase<ToolExecuteCommandDefinit
         _toolManifestFinder = toolManifestFinder ?? new ToolManifestFinder(new DirectoryPath(currentWorkingDirectory ?? Directory.GetCurrentDirectory()));
     }
 
-    public override int Execute() => ExecuteAsync(CancellationToken.None).GetAwaiter().GetResult();
+    public override int Execute(CancellationToken cancellationToken) => ExecuteAsync(cancellationToken).GetAwaiter().GetResult();
 
     internal async Task<int> ExecuteAsync(CancellationToken cancellationToken)
     {
@@ -110,7 +110,12 @@ internal sealed class ToolExecuteCommand : CommandBase<ToolExecuteCommandDefinit
                     _toolManifestFinder,
                     localToolsResolverCache);
 
-                return ToolRunCommand.ExecuteCommand(localToolsCommandResolver, toolManifestPackage.CommandNames.Single().Value, _forwardArguments, _allowRollForward);
+                return ToolRunCommand.ExecuteCommand(
+                    localToolsCommandResolver,
+                    toolManifestPackage.CommandNames.Single().Value,
+                    _forwardArguments,
+                    _allowRollForward,
+                    cancellationToken);
             }
         }
 
@@ -174,10 +179,8 @@ internal sealed class ToolExecuteCommand : CommandBase<ToolExecuteCommandDefinit
         if (toolPackage is null &&
             !_toolPackageDownloader.TryGetDownloadedTool(packageId, bestVersion!, targetFramework: null, verbosity: _verbosity, out toolPackage))
         {
-            //  We've already determined which source we will use and will use it to download the package.
-            //  So set the package location here to override the source feeds to just the source we already resolved to.
-            //  This does mean that we won't work with feeds that have a primary package but where the RID-specific packages are on
-            //  other feeds, but this is probably OK.
+            //  We've already determined which source we will use for the primary package.
+            //  Package source mapping (if applicable) for RID-specific packages will be handled when those are downloaded (see ToolPackageDownloaderBase.DownloadTool)
             var downloadPackageLocation = new PackageLocation(
                 nugetConfig: _configFile != null ? new(_configFile) : null,
                 sourceFeedOverrides: _sources,
@@ -187,6 +190,7 @@ internal sealed class ToolExecuteCommand : CommandBase<ToolExecuteCommandDefinit
             toolPackage = _toolPackageDownloader.InstallPackage(
                 downloadPackageLocation,
                 packageId: packageId,
+                cancellationToken: cancellationToken,
                 verbosity: _verbosity,
                 versionRange: new VersionRange(bestVersion!, true, bestVersion!, true),
                 isGlobalToolRollForward: false,
@@ -199,7 +203,7 @@ internal sealed class ToolExecuteCommand : CommandBase<ToolExecuteCommandDefinit
         toolExecuteActivity?.SetTag("tool.runner", toolPackage.Command.Runner);
         var commandSpec = ToolCommandSpecCreator.CreateToolCommandSpec(toolPackage.Command.Name.Value, toolPackage.Command.Executable.Value, toolPackage.Command.Runner, _allowRollForward, _forwardArguments);
         var command = CommandFactoryUsingResolver.Create(commandSpec);
-        var result = command.Execute();
+        var result = command.Execute(cancellationToken);
         return result.ExitCode;
     }
 

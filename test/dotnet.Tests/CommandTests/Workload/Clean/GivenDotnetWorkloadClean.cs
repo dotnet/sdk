@@ -67,7 +67,7 @@ namespace Microsoft.DotNet.Cli.Workload.Clean.Tests
 
 
             var cleanCommand = cleanAll ? GenerateWorkloadCleanAllCommand(workloadResolver, userProfileDir, dotnetRoot) : GenerateWorkloadCleanCommand(workloadResolver, userProfileDir, dotnetRoot);
-            cleanCommand.Execute();
+            cleanCommand.Execute(CancellationToken.None);
 
             AssertExtraneousPacksAreRemoved(extraPackPath, extraPackRecordPath);
             AssertValidPackCountsMatchExpected(installRoot, expectedPackCount: cleanAll ? 0 : 7, expectedPackRecordCount: cleanAll ? 0 : 8);
@@ -96,16 +96,18 @@ namespace Microsoft.DotNet.Cli.Workload.Clean.Tests
 
             var extraAboveBandPackRecordPath = MakePackRecord(installRoot, aboveSdkFeatureBand);
             var extraBelowBandPackRecordPath = MakePackRecord(installRoot, belowSdkFeatureBand);
+            var extraPreviewBandPackRecordPath = MakePackRecord(installRoot, $"{_sdkFeatureVersion}-preview.26568");
             var extraPackPath = MakePack(installRoot);
             var workloadInstallationRecordDirectory = Path.Combine(installRoot, "metadata", "workloads", _sdkFeatureVersion, "InstalledWorkloads");
             var oldWorkloadInstallationRecordDirectory = workloadInstallationRecordDirectory.Replace(_sdkFeatureVersion, belowSdkFeatureBand);
             MakePseudoWorkloadRecord(oldWorkloadInstallationRecordDirectory);
 
             var cleanCommand = GenerateWorkloadCleanAllCommand(workloadResolver, userProfileDir, dotnetRoot);
-            cleanCommand.Execute();
+            cleanCommand.Execute(CancellationToken.None);
 
             AssertExtraneousPacksAreRemoved(extraPackPath, extraBelowBandPackRecordPath, true);
             AssertExtraneousPacksAreRemoved(extraPackPath, extraAboveBandPackRecordPath);
+            AssertExtraneousPacksAreRemoved(extraPackPath, extraPreviewBandPackRecordPath);
             AssertWorkloadInstallationRecordIsRemoved(workloadInstallationRecordDirectory);
             AssertWorkloadInstallationRecordIsRemoved(oldWorkloadInstallationRecordDirectory);
             AssertValidPackCountsMatchExpected(installRoot, expectedPackCount: 0, expectedPackRecordCount: 0);
@@ -120,7 +122,7 @@ namespace Microsoft.DotNet.Cli.Workload.Clean.Tests
             var installCommand = new WorkloadInstallCommand(installParseResult, reporter: _reporter, workloadResolverFactory: workloadResolverFactory, nugetPackageDownloader: nugetDownloader,
                 workloadManifestUpdater: _manifestUpdater, tempDirPath: testDirectory);
 
-            installCommand.Execute();
+            installCommand.Execute(CancellationToken.None);
         }
 
         private WorkloadCleanCommand GenerateWorkloadCleanCommand(WorkloadResolver workloadResolver, string userProfileDir, string dotnetRoot)
