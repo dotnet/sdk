@@ -343,7 +343,7 @@ jobs:
         displayName: 🟣 Publish NativeAOT Size Analysis
         inputs:
           targetPath: $(Build.ArtifactStagingDirectory)/aot-size-analysis
-          artifactName: $(System.PhaseName)_AotSizeAnalysis
+          artifactName: $(System.PhaseName)_AotSizeAnalysis_Attempt$(System.JobAttempt)
         continueOnError: true
         condition: not(canceled())
 
