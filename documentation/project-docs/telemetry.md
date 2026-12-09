@@ -174,7 +174,7 @@ Spans can have [Microsoft-internal classification tags](#microsoft-internal-user
 | --- | --- | --- |
 | `main` | CLI invocation, including the Native AOT bridge. See the [managed](../../src/Cli/dotnet/Program.cs) and [Native AOT](../../src/Cli/dotnet-aot/NativeEntryPoint.cs) entry points. | `process.pid`, `process.exit.code` (integers), `process.executable.name` (`dotnet`), `cli.runtime` (`managed` or `aot`), `command.name` (also used as the display name), and `dotnet.globalJson` (unhashed [host state](#toplevelparsercommand)). Execution determines which attributes are available. |
 | `telemetry-setup`, `parse`, `first-time-use`, `invocation`, `confirm-run-from-source` | Provider setup, argument parsing, [first-use setup](../../src/Cli/dotnet/FirstRunExperience.cs), [built-in command invocation](../../src/Cli/dotnet/CommandInvocation.cs), or [confirmation prompt](../../src/Cli/dotnet/InteractiveConsole.cs), respectively. | None. |
-| `lookup-external-command`, `resolve-command` | External command lookup and each [resolver attempt](../../src/Cli/dotnet/CommandFactory/CommandResolution/CompositeCommandResolver.cs). | Lookup: `command.name` (the external command name), `sdk.root` (SDK directory, Native AOT only). Resolver: `lookup.type` (resolver type), `lookup.status` (`found` or `notfound`), `lookup.command` (resolved path on success), `lookup.root_path` ([global tools lookup directory](../../src/Cli/dotnet/CommandFactory/CommandResolution/DotnetToolsCommandResolver.cs) when applicable). These attributes are not hashed. |
+| `lookup-external-command`, `resolve-command` | External command lookup and each [resolver attempt](../../src/Cli/dotnet/CommandFactory/CommandResolution/CompositeCommandResolver.cs). | Lookup: `command.name` (the external command name), `sdk.root` (SDK directory, Native AOT only). Resolver: `lookup.type` (resolver type), `lookup.status` (`found` or `notfound`), `lookup.command` (resolved path on success), `lookup.root_path` (the [SDK-bundled tools directory](../../src/Cli/dotnet/CommandFactory/CommandResolution/DotnetToolsCommandResolver.cs), `<sdk>/DotnetTools`, when applicable). These attributes are not hashed. |
 | `execute-extensible-command` | Launch of an external command. | None. |
 | `hostfxr-initialization`, `coreclr-invocation` | Native AOT invokes the [managed fallback](../../src/Cli/dotnet-aot/ManagedHost.cs). | None. |
 | `msbuild` | One build request handled by the [SDK's MSBuild logger](../../src/Cli/dotnet/Commands/MSBuild/MSBuildLogger.cs). | None. The span records the build result as status and contains the forwarded events below. |
@@ -588,7 +588,8 @@ reports `BuildInsightsSchemaVersion`, `TaskCount`
 `Tasks` is a JSON string with up to 100 entries, ordered by descending execution
 count. Each entry supplies `Name`, `TotalMilliseconds`, `ExecutionsCount`,
 `IsCustom`, and `IsNuget`. It can also supply `TotalMemoryBytes`, `FactoryName`,
-and `TaskHostRuntime`. MSBuild hashes custom task names and unrecognized factory names.
+and `TaskHostRuntime`. MSBuild hashes custom task names and unrecognized factory names
+from their original UTF-8 bytes, without case normalization, and emits lowercase hex.
 
 <!-- These producer links point to the dependency revision used to verify the schema. -->
 [msbuild-build]: https://github.com/dotnet/dotnet/blob/2bef9ab3a91a1c959dd5a6509cabab0a98abfeca/src/msbuild/src/Framework/Telemetry/BuildTelemetry.cs
