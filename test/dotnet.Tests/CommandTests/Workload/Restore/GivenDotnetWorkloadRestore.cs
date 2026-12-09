@@ -143,6 +143,45 @@ public class GivenDotnetWorkloadRestore : SdkTest
             .And.NotHaveStdErrContaining("Unhandled exception");
     }
 
+    [TestMethod]
+    public void ItSetsDotnetHostPathForProjectEvaluationAndWorkloadDiscovery()
+    {
+        if (IsRunningInContainer())
+        {
+            // Skipping test in a Helix container environment due to read-only DOTNET_ROOT, which causes workload restore to fail when writing workload metadata.
+            return;
+        }
+
+        var projectDirectory = TestAssetsManager.CreateTestDirectory().Path;
+        File.WriteAllText(Path.Combine(projectDirectory, "dirs.proj"), """
+            <Project>
+              <PropertyGroup>
+                <EvaluationDotnetHostPath>$(DOTNET_HOST_PATH)</EvaluationDotnetHostPath>
+              </PropertyGroup>
+
+              <Target Name="_GetRequiredWorkloads">
+                <PropertyGroup>
+                  <TargetDotnetHostPath>$([System.Environment]::GetEnvironmentVariable('DOTNET_HOST_PATH'))</TargetDotnetHostPath>
+                </PropertyGroup>
+                <Error Condition="'$(EvaluationDotnetHostPath)' == ''" Text="DOTNET_HOST_PATH was not set during project evaluation." />
+                <Error Condition="'$(TargetDotnetHostPath)' == ''" Text="DOTNET_HOST_PATH was not set during _GetRequiredWorkloads." />
+                <Message Importance="High" Text="EvaluationDotnetHostPath=$(EvaluationDotnetHostPath)" />
+                <Message Importance="High" Text="TargetDotnetHostPath=$(TargetDotnetHostPath)" />
+              </Target>
+            </Project>
+            """);
+
+        var command = new DotnetWorkloadCommand(Log, "restore", "dirs.proj", "--skip-manifest-update")
+            .WithWorkingDirectory(projectDirectory);
+        command.EnvironmentToRemove.Add("DOTNET_HOST_PATH");
+
+        string expectedHostPath = SdkTestContext.Current.ToolsetUnderTest.DotNetHostPath;
+        command.Execute()
+            .Should().Pass()
+            .And.HaveStdOutContaining($"EvaluationDotnetHostPath={expectedHostPath}")
+            .And.HaveStdOutContaining($"TargetDotnetHostPath={expectedHostPath}");
+    }
+
     private bool IsRunningInContainer()
     {
         if (!File.Exists("/.dockerenv"))
