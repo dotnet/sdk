@@ -32,6 +32,7 @@ public abstract class PackageAddCommandDefinitionBase : Command
         
     public static Option<string> CreateFrameworkOption() => new Option<string>("--framework", "-f")
     {
+        TelemetryPolicy = CommonOptions.FrameworkTelemetryPolicy,
         Description = CommandDefinitionStrings.PackageAddCmdFrameworkDescription,
         HelpName = CommandDefinitionStrings.PackageAddCmdFramework
     }.ForwardAsSingle(o => $"--framework {o}");

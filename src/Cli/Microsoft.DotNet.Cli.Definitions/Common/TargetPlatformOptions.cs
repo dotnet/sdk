@@ -18,13 +18,19 @@ internal readonly struct TargetPlatformOptions
     public readonly Option<string> ArchitectureOption = new("--arch", "-a")
     {
         Description = CommandDefinitionStrings.ArchitectureOptionDescription,
-        HelpName = CommandDefinitionStrings.ArchArgumentName
+        HelpName = CommandDefinitionStrings.ArchArgumentName,
+        TelemetryPolicy = ArchitectureTelemetryPolicy
     };
+
+    /// <summary>Architecture names from <see cref="System.Runtime.InteropServices.Architecture"/>, plus the accepted <c>amd64</c> alias.</summary>
+    internal static TelemetryValuePolicy ArchitectureTelemetryPolicy { get; } = TelemetryValuePolicy.AllowList(
+        [.. Enum.GetNames<System.Runtime.InteropServices.Architecture>().Select(name => name.ToLowerInvariant()), "amd64"]);
 
     public readonly Option<string> OperatingSystemOption = new("--os")
     {
         Description = CommandDefinitionStrings.OperatingSystemOptionDescription,
-        HelpName = CommandDefinitionStrings.OSArgumentName
+        HelpName = CommandDefinitionStrings.OSArgumentName,
+        TelemetryPolicy = TelemetryValuePolicy.Hash
     };
 
     public TargetPlatformOptions(Option runtimeOption)
@@ -60,7 +66,8 @@ internal readonly struct TargetPlatformOptions
         {
             HelpName = CommandDefinitionStrings.RuntimeIdentifierArgumentName,
             Description = description,
-            IsDynamic = true
+            IsDynamic = true,
+            TelemetryPolicy = TelemetryValuePolicy.Hash
         }.ForwardAsMany(RuntimeArgFunc!);
 
     public IEnumerable<string> ResolveArchOptionToRuntimeIdentifier(string? arg, ParseResult parseResult)

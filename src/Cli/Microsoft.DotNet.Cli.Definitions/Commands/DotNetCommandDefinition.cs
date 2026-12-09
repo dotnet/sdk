@@ -4,6 +4,7 @@
 using System.CommandLine;
 using System.CommandLine.Completions;
 using System.CommandLine.StaticCompletions;
+using Microsoft.DotNet.Cli.CommandLine;
 using Microsoft.DotNet.Cli.Commands.Build;
 using Microsoft.DotNet.Cli.Commands.BuildServer;
 using Microsoft.DotNet.Cli.Commands.Clean;
@@ -174,5 +175,6 @@ internal sealed class DotNetCommandDefinition : RootCommand
         Subcommands.Add(InternalReportInstallSuccessCommand = new());
         Subcommands.Add(WorkloadCommand = new());
         Subcommands.Add(CompletionsCommand = new());
+        CompletionsCommand.ShellArgument.TelemetryPolicy = TelemetryValuePolicy.AllowList([.. ShellNames.All]);
     }
 }

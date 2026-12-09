@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.CommandLine;
+using Microsoft.DotNet.Cli.CommandLine;
 
 namespace Microsoft.DotNet.Cli.Commands.New;
 
@@ -35,9 +36,9 @@ public sealed class NewCreateCommandDefinition : Command
         this.AddNoLegacyUsageValidators();
     }
 
-    public static Argument<string> CreateShortNameArgument() => new("template-short-name")
+    public static Argument<string> CreateShortNameArgument() => new Argument<string>("template-short-name")
     {
         Description = CommandDefinitionStrings.Command_Instantiate_Argument_ShortName,
         Arity = new ArgumentArity(0, 1)
-    };
+    }.WithTelemetry(TelemetryValuePolicy.Hash);
 }

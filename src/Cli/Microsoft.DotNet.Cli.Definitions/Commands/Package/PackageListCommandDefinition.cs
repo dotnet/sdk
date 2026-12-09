@@ -36,6 +36,7 @@ internal abstract class PackageListCommandDefinitionBase : Command
 
     public readonly Option FrameworkOption = new Option<IEnumerable<string>>("--framework", "-f")
     {
+        TelemetryPolicy = CommonOptions.FrameworkTelemetryPolicy,
         Description = CommandDefinitionStrings.PackageListCmdFrameworkDescription,
         HelpName = CommandDefinitionStrings.PackageListCmdFramework
     }.ForwardAsManyArgumentsEachPrefixedByOption("--framework")
@@ -99,6 +100,7 @@ internal abstract class PackageListCommandDefinitionBase : Command
 
     public readonly Option OutputVersionOption = new Option<int>("--output-version")
     {
+        TelemetryPolicy = TelemetryValuePolicy.AllowList("1"),
         Description = CommandDefinitionStrings.CmdOutputVersionDescription
     }.ForwardAsSingle(o => $"--output-version:{o}");
 

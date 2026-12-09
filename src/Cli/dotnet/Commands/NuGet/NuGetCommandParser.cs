@@ -8,6 +8,14 @@ namespace Microsoft.DotNet.Cli.Commands.NuGet;
 
 internal static class NuGetCommandParser
 {
+#if !CLI_AOT
+    internal static void ConfigureWhyTelemetry(Command command)
+    {
+        Command why = command.Subcommands.Single(c => c.Name == "why");
+        why.Options.Single(o => o.Name == "--framework").TelemetryPolicy = TelemetryValuePolicy.Hash;
+    }
+#endif
+
     public static void ConfigureCommand(Command command)
     {
         command.SetAction(NuGetCommand.Run);

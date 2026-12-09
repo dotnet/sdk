@@ -73,6 +73,7 @@ public static class SharedOptionsFactory
     {
         return new(LanguageOptionName, "-lang")
         {
+            TelemetryPolicy = TelemetryValuePolicy.AllowList("C#", "F#", "VB"),
             Arity = new ArgumentArity(1, 1),
             Description = CommandDefinitionStrings.Option_LanguageFilter
         };
@@ -84,6 +85,7 @@ public static class SharedOptionsFactory
     {
         return new(TypeOptionName)
         {
+            TelemetryPolicy = TelemetryValuePolicy.AllowList("project", "item", "solution"),
             Arity = new ArgumentArity(1, 1),
             Description = CommandDefinitionStrings.Option_TypeFilter
         };
@@ -140,7 +142,7 @@ public static class SharedOptionsFactory
             AllowMultipleArgumentsPerToken = true,
             CustomParser = ParseCommaSeparatedValues
         };
-        option.AcceptOnlyFromAmong(
+        option.AcceptOnlyFromAmongWithTracking(
             TabularOutputSettingsColumnNames.Author,
             TabularOutputSettingsColumnNames.Language,
             TabularOutputSettingsColumnNames.Type,

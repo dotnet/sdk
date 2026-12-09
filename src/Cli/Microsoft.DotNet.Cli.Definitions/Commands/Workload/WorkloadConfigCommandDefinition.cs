@@ -23,7 +23,7 @@ internal sealed class WorkloadConfigCommandDefinition : WorkloadCommandDefinitio
     public WorkloadConfigCommandDefinition()
         : base("config", CommandDefinitionStrings.WorkloadConfigCommandDescription)
     {
-        UpdateMode.AcceptOnlyFromAmong(UpdateMode_WorkloadSet, UpdateMode_Manifests);
+        UpdateMode.AcceptOnlyFromAmongWithTracking(UpdateMode_WorkloadSet, UpdateMode_Manifests);
 
         Options.Add(UpdateMode);
     }

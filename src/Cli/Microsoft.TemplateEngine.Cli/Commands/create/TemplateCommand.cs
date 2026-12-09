@@ -3,6 +3,7 @@
 
 using System.CommandLine;
 using Microsoft.DotNet.Cli.Commands.New;
+using Microsoft.DotNet.Cli.CommandLine;
 using Microsoft.DotNet.Cli.Utils;
 using Microsoft.TemplateEngine.Abstractions;
 using Microsoft.TemplateEngine.Abstractions.Constraints;
@@ -44,6 +45,8 @@ namespace Microsoft.TemplateEngine.Cli.Commands
             _environmentSettings = environmentSettings;
             _templatePackageManager = templatePackageManager;
             _template = template;
+            // Template short names come from installed packages, so they are reported hashed.
+            this.HashTelemetryName = true;
             foreach (var item in templateGroup.ShortNames.Skip(1))
             {
                 Aliases.Add(item);

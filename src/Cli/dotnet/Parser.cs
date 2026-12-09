@@ -6,6 +6,7 @@ using System.CommandLine.Help;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using Microsoft.DotNet.Cli.CommandLine;
 using Microsoft.DotNet.Cli.Commands;
 using Microsoft.DotNet.Cli.Commands.Build;
 using Microsoft.DotNet.Cli.Commands.BuildServer;
@@ -138,6 +139,7 @@ public static class Parser
             {
                 helpOption.Action = new PrintHelpAction(helpOption, DotnetHelpBuilder.Instance.Value);
                 helpOption.Description = CliStrings.ShowHelpDescription;
+                helpOption.TelemetryPolicy = TelemetryValuePolicy.Presence;
                 break;
             }
         }
@@ -227,6 +229,7 @@ public static class Parser
             }
             else if (option is HelpOption helpOption)
             {
+                helpOption.TelemetryPolicy = TelemetryValuePolicy.Presence;
 #if CLI_AOT
                 // On the AOT path some commands keep their static definition, but the managed CLI produces
                 // their help dynamically with content that has no static equivalent:
@@ -278,6 +281,7 @@ public static class Parser
         // Add `why` subcommand to the definition instead.
         var nugetCommand = rootCommand.NuGetCommand;
         NuGet.CommandLine.XPlat.Commands.Why.WhyCommand.GetWhyCommand(nugetCommand, NuGetVirtualProjectBuilder.Instance);
+        NuGetCommandParser.ConfigureWhyTelemetry(nugetCommand);
 
         NuGetCommandParser.ConfigureCommand(nugetCommand);
 

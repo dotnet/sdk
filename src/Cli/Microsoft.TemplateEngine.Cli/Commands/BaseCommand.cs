@@ -76,6 +76,7 @@ namespace Microsoft.TemplateEngine.Cli.Commands
             : base(hostBuilder, definition)
         {
             this.DocsLink = definition.DocsLink;
+            this.HashTelemetryName = definition.HashTelemetryName;
             Hidden = definition.Hidden;
             TreatUnmatchedTokensAsErrors = definition.TreatUnmatchedTokensAsErrors;
 
