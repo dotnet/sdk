@@ -479,8 +479,12 @@ process-wide state:
   test that reads the variable.
 - **Test-infrastructure helper that wasn't thread-safe:** #54960, fixed in
   `TestContextOutputHelper`.
-- **Shared on-disk or install state between tests:** #55194, #56020, #56230,
-  each fixed by serializing the tests involved.
+- **Interleaved output from concurrent target frameworks:** #55194, addressed by
+  disabling target-framework parallelism in [#55197](https://github.com/dotnet/sdk/pull/55197).
+- **Concurrent SDK processes on two-core Helix agents:** #56019 and #56229,
+  mitigated by serialization in [#56020](https://github.com/dotnet/sdk/pull/56020)
+  and [#56230](https://github.com/dotnet/sdk/pull/56230); shared disk/install state
+  was not established as the cause.
 - **Cross-process concurrency in an external API:** #44878, the Visual Studio
   setup COM API, fixed with a named mutex in product code.
 - **Repo-wide parallelism decisions:** #54956 and #54967. #45148 is closed
@@ -489,7 +493,7 @@ process-wide state:
 
 So tests do the writing, which MSTEST0074 to MSTEST0076 already cover. The gap
 is on the reading side: product code that reads ambient state directly, and
-mutable statics in shared test helpers. Neither is a direct write in a test
+mutable instance state in shared test helpers. Neither is a direct write in a test
 method, so the MSTest rules can't see them.
 
 **A new rule only where the evidence points.**
@@ -506,8 +510,9 @@ method, so the MSTest rules can't see them.
     environment-scope helpers. They're then checked like
     `Environment.SetEnvironmentVariable`.
 
-  A separate "static mutable field written from a parallel test" rule fits
-  #54960, but that's one issue; I'd hold it until more evidence appears.
+  A separate "static mutable field written from a parallel test" rule would not
+  catch #54960, which involved concurrent access to an instance-owned `StringBuilder`;
+  hold that proposal until evidence of static-field races appears.
 
 **Keeping false positives low enough that rules aren't routinely suppressed.**
 
