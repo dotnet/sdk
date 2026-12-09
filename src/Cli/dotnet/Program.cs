@@ -11,7 +11,6 @@ using Microsoft.DotNet.Cli.CommandFactory.CommandResolution;
 using Microsoft.DotNet.Cli.Telemetry;
 using Microsoft.DotNet.Cli.Utils.Extensions;
 using Microsoft.DotNet.ProjectTools;
-using Microsoft.DotNet.Utilities;
 using NuGet.Frameworks;
 using CommandResult = System.CommandLine.Parsing.CommandResult;
 
@@ -34,7 +33,6 @@ public class Program
         // used in the main activity creation below.
         TelemetryInstance = new TelemetryClient();
         TelemetryEventEntry.Subscribe(TelemetryInstance.TrackEvent);
-        TelemetryEventEntry.TelemetryFilter = new TelemetryFilter(Sha256Hasher.HashWithNormalizedCasing);
         var postTelemetry = DateTime.UtcNow;
 
         s_mainActivity = Activities.Source.CreateActivity("main", TelemetryClient.ActivityKind, TelemetryClient.ParentActivityContext)
@@ -118,7 +116,7 @@ public class Program
         }
         catch (Exception e) when (!e.ShouldBeDisplayedAsError())
         {
-            TelemetryEventEntry.SendFiltered(e);
+            UnexpectedExceptionTelemetry.Track(TelemetryInstance, e);
             Reporter.Error.WriteLine(e.ToString().Red().Bold());
             s_mainActivity?.AddTag("process.exit.code", exitCode)?.SetStatus(ActivityStatusCode.Error);
             return exitCode;

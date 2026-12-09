@@ -12,7 +12,6 @@ using Microsoft.DotNet.Cli.Telemetry;
 using System.CommandLine;
 using System.Diagnostics;
 using Microsoft.DotNet.NativeWrapper;
-using Microsoft.DotNet.Utilities;
 using NuGet.Frameworks;
 
 namespace Microsoft.DotNet.Cli;
@@ -164,17 +163,12 @@ static unsafe partial class NativeEntryPoint
             // the TelemetryClient property so AOT command actions (e.g. --cli-schema) can reuse it.
             TelemetryClient = new Telemetry.TelemetryClient(sessionId: null);
 
-            // Route the specialized telemetry events (installer success,
-            // commandresolution/commandresolved, ...) into the AOT telemetry client, mirroring the
-            // managed Program.cs setup. Without a subscriber these events - including the one
-            // CompositeCommandResolver already raises during external command resolution - are
-            // silently dropped on the AOT path. Subscribe at most once per process; the handler
-            // routes to whichever TelemetryClient is current.
+            // Route shared events such as command resolution to the current AOT telemetry client.
+            // Subscribe once per process to avoid duplicate events.
             if (!s_telemetryEventsSubscribed)
             {
                 s_telemetryEventsSubscribed = true;
                 TelemetryEventEntry.Subscribe((eventName, properties) => TelemetryClient?.TrackEvent(eventName, properties));
-                TelemetryEventEntry.TelemetryFilter = new TelemetryFilter(Sha256Hasher.HashWithNormalizedCasing);
             }
 
             DateTime postTelemetry = DateTime.UtcNow;

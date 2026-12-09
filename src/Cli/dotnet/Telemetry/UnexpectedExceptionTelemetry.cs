@@ -2,36 +2,19 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Globalization;
-using Microsoft.DotNet.Cli.Utils;
 
 namespace Microsoft.DotNet.Cli.Telemetry;
 
-internal class TelemetryFilter(Func<string, string>? hash) : ITelemetryFilter
+internal static class UnexpectedExceptionTelemetry
 {
-    private const string ExceptionEventName = "mainCatchException/exception";
-    private readonly Func<string, string> _hash = hash ?? throw new ArgumentNullException(nameof(hash));
-
-    public IEnumerable<TelemetryEntryFormat> Filter(InstallerSuccessReport report)
+    internal static void Track(ITelemetryClient telemetry, Exception exception)
     {
-        var reportProperties = new Dictionary<string, string?>
+        telemetry.TrackEvent("mainCatchException/exception", new Dictionary<string, string?>
         {
-            { "exeName", report.ExeName }
-        };
-        return Hash([new TelemetryEntryFormat("install/reportsuccess", reportProperties)]);
+            ["exceptionType"] = exception.GetType().ToString(),
+            ["detail"] = ExceptionToStringWithoutMessage(exception)
+        });
     }
-
-    public IEnumerable<TelemetryEntryFormat> Filter(Exception exception)
-    {
-        var exceptionProperties = new Dictionary<string, string?>
-        {
-            { "exceptionType", exception.GetType().ToString() },
-            { "detail", ExceptionToStringWithoutMessage(exception) }
-        };
-        return Hash([new TelemetryEntryFormat(ExceptionEventName, exceptionProperties)]);
-    }
-
-    public IEnumerable<TelemetryEntryFormat> Hash(IEnumerable<TelemetryEntryFormat> entries) =>
-        entries.Select(entry => entry.EventName == ExceptionEventName ? entry : entry.WithAppliedToPropertiesValue(_hash));
 
     private static string ExceptionToStringWithoutMessage(Exception e)
     {
