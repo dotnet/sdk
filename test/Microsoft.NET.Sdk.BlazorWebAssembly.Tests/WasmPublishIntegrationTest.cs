@@ -49,7 +49,7 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
             };
 
             publishDirectory.Should().HaveFiles(expectedFiles);
-            publishDirectory.Should().NotHaveFile("blazorwasm-minimal.runtimeconfig.json");
+            AssertRuntimeConfigDiagnostics(Path.Combine(publishDirectory.FullName, "blazorwasm-minimal.runtimeconfig.json"), metrics: false, diagnostics: false);
 
             // Verify web.config
             var content = File.ReadAllText(Path.Combine(publishDirectory.ToString(), "web.config"));
@@ -107,7 +107,6 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
 
             File.ReadAllText(buildConfig).Should().Be(originalConfig);
             AssertPublishDiagnostics(publish, expectedPublishMetrics, expectedPublishDiagnostics);
-            publish.GetOutputDirectory(DefaultTfm).Should().NotHaveFile("blazorwasm-minimal.runtimeconfig.json");
         }
 
         [TestMethod]
@@ -134,7 +133,6 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
             var publish = CreatePublishCommand(testInstance);
             ExecuteCommand(publish, "-p:NoBuild=true", "-p:MetricsSupport=false").Should().Pass();
             AssertPublishDiagnostics(publish, metrics: false, diagnostics: true);
-            publish.GetOutputDirectory(targetFramework).Should().NotHaveFile("VanillaWasm.runtimeconfig.json");
         }
 
         [TestMethod]
@@ -158,6 +156,12 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
             ExecuteCommand(publish, "-p:PublishProfile=Diagnostics").Should().Pass();
 
             AssertPublishDiagnostics(publish, expectedMetrics, expectedDiagnostics);
+            AssertRuntimeConfigDiagnostics(Path.Combine(publish.GetOutputDirectory(DefaultTfm).FullName, "blazorwasm-minimal.runtimeconfig.json"), expectedMetrics, expectedDiagnostics);
+
+            // A later build without the profile regenerates the build runtimeconfig with the build defaults.
+            var build = CreateBuildCommand(testInstance);
+            ExecuteCommand(build).Should().Pass();
+            AssertRuntimeConfigDiagnostics(Path.Combine(build.GetOutputDirectory(DefaultTfm).FullName, "blazorwasm-minimal.runtimeconfig.json"), metrics: true, diagnostics: true);
         }
 
         private const string PublishHostOptionsFile = "publish-host-options.txt";
@@ -753,7 +757,7 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
                 "RazorClassLibrary.dll",
                 "blazorwasm.dll"
             });
-            publishOutputDirectory.Should().NotHaveFile("blazorwasm.runtimeconfig.json");
+            AssertRuntimeConfigDiagnostics(Path.Combine(publishOutputDirectory.FullName, "blazorwasm.runtimeconfig.json"), metrics: false, diagnostics: false);
 
             var blazorPublishDirectory = Path.Combine(publishOutputDirectory.ToString(), "wwwroot");
             publishOutputDirectory.Should().HaveFiles(new[]

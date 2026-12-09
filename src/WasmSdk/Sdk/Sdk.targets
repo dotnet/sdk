@@ -79,12 +79,20 @@ Copyright (c) .NET Foundation. All rights reserved.
   <!--
     Publish omits managed diagnostics unless the app resolves OpenTelemetry or opts in. Defaults are recognized by
     the _*IsDefault markers set where the WebAssembly defaults are assigned; explicit values are left unchanged.
-    The Browser pack applies the publish-time RuntimeHostConfigurationOption items to the published boot config.
+
+    When the build is known to be for publish, resolve before the runtimeconfig is generated so it gets the publish
+    values; the next regular build regenerates it with the build values. Otherwise (for example -t:Publish or
+    NoBuild) resolve before publish and the Browser pack applies the items to the published boot config.
   -->
+  <PropertyGroup>
+    <_WasmResolvePublishDiagnosticsBeforeTargets>PrepareForPublish</_WasmResolvePublishDiagnosticsBeforeTargets>
+    <_WasmResolvePublishDiagnosticsBeforeTargets Condition="'$(_IsPublishing)' == 'true' or '$(DeployOnBuild)' == 'true' or '$(WasmBuildingForNestedPublish)' == 'true'">_GenerateRuntimeConfigurationFilesInputCache;PrepareForPublish</_WasmResolvePublishDiagnosticsBeforeTargets>
+  </PropertyGroup>
+
   <Target Name="_WasmResolvePublishDiagnostics"
           DependsOnTargets="ResolveAssemblyReferences"
-          BeforeTargets="PrepareForPublish"
-          Condition="'$(RuntimeIdentifier)' == 'browser-wasm' and '$(_WasmTargetingNET120OrLater)' == 'true' and '$(WasmBuildingForNestedPublish)' != 'true'">
+          BeforeTargets="$(_WasmResolvePublishDiagnosticsBeforeTargets)"
+          Condition="'$(RuntimeIdentifier)' == 'browser-wasm' and '$(_WasmTargetingNET120OrLater)' == 'true'">
     <PropertyGroup>
       <_WasmPublishDiagnostics>false</_WasmPublishDiagnostics>
       <_WasmPublishDiagnostics Condition="@(ReferenceCopyLocalPaths->WithMetadataValue('Filename', 'OpenTelemetry')->WithMetadataValue('Extension', '.dll')->Count()) != 0">true</_WasmPublishDiagnostics>
@@ -99,23 +107,6 @@ Copyright (c) .NET Foundation. All rights reserved.
         <Value>$(_WasmPublishDiagnostics)</Value>
         <Trim>true</Trim>
       </RuntimeHostConfigurationOption>
-    </ItemGroup>
-  </Target>
-
-  <!-- The build runtimeconfig can contain different switch values, so publish only the boot config. -->
-  <Target Name="_WasmOmitPublishRuntimeConfig"
-          AfterTargets="ComputeResolvedFilesToPublishList"
-          Condition="'$(RuntimeIdentifier)' == 'browser-wasm' and '$(_WasmTargetingNET120OrLater)' == 'true' and '$(WasmBuildingForNestedPublish)' != 'true'">
-    <ItemGroup>
-      <ResolvedFileToPublish Remove="$(ProjectRuntimeConfigFilePath)" />
-    </ItemGroup>
-  </Target>
-
-  <Target Name="_WasmOmitRuntimeConfigForReferencingProjects"
-          AfterTargets="AddDepsJsonAndRuntimeConfigToPublishItemsForReferencingProjects"
-          Condition="'$(RuntimeIdentifier)' == 'browser-wasm' and '$(_WasmTargetingNET120OrLater)' == 'true' and '$(WasmBuildingForNestedPublish)' != 'true'">
-    <ItemGroup>
-      <AllPublishItemsFullPathWithTargetPath Remove="$(ProjectRuntimeConfigFilePath)" />
     </ItemGroup>
   </Target>
 

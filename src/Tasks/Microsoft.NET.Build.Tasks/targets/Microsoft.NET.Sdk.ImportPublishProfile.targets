@@ -13,8 +13,6 @@ Copyright (c) .NET Foundation. All rights reserved.
   <PropertyGroup>
     <!-- Default to having imported the publish profile so the Web SDK doesn't also attempt to do so. -->
     <PublishProfileImported>true</PublishProfileImported>
-    <!-- Lets an SDK that imports this file early (Blazor WebAssembly) skip the later import in BeforeCommon.targets. -->
-    <_PublishProfileTargetsImported>true</_PublishProfileTargetsImported>
     <_PublishProfileDesignerFolder Condition="'$(AppDesignerFolder)' != ''">$(AppDesignerFolder)</_PublishProfileDesignerFolder>
     <_PublishProfileDesignerFolder Condition="'$(_PublishProfileDesignerFolder)' == ''">Properties</_PublishProfileDesignerFolder>
     <_PublishProfileRootFolder Condition="'$(_PublishProfileRootFolder)' == ''">$(MSBuildProjectDirectory)\$(_PublishProfileDesignerFolder)\PublishProfiles\</_PublishProfileRootFolder>
