@@ -128,7 +128,7 @@ test('uses tracked committed files and never modifies checkout, index, or HEAD',
 test('excludes docs, prompts, localization, generated attributes, vendoring and test input trees', async t => {
     const ignored = [
         'docs/example.cs', 'documentation/example.targets', '.github/agents/sample.js',
-        '.github/prompts/sample.ps1', '.github/skills/check/example.cs',
+        '.github/prompts/sample.ps1', '.agents/skills/check/example.cs',
         'test/TestAssets/Example/Program.cs', 'test/Suite/Fixtures/Input.cs',
         'test/Suite/TestData/Program.cs', 'test/Suite/Baselines/Sample.xml',
         'test/Suite/Snapshots/Program.cs', 'src/Resources.resx', 'src/Resources.xlf',
