@@ -68,6 +68,7 @@ public sealed class EnvironmentProviderTests
     [DataRow("class C : CommandBase { public C() { Func<string?> f = () => Environment.GetEnvironmentVariable(\"X\"); } }")]
     [DataRow("class C : CommandBase { public C() { string? Read() => Environment.GetEnvironmentVariable(\"X\"); _ = Read(); } }")]
     [DataRow("class C { public static CommandBase Create() { _ = Environment.GetEnvironmentVariable(\"X\"); return null!; } }")]
+    [DataRow("class C { public void M() { ICommand Create() { _ = Environment.GetEnvironmentVariable(\"X\"); return null!; } } }")]
     [DataRow("class C { public static System.CommandLine.Command Create() => new D(Environment.GetEnvironmentVariable(\"X\")); } class D(string? x) : System.CommandLine.Command;")]
     [DataRow("class C { public static ICommand Create() { _ = Environment.GetEnvironmentVariable(\"X\"); return null!; } }")]
     [DataRow("class C : ForwardingApp { public C() { _ = Environment.GetEnvironmentVariable(\"X\"); } }")]

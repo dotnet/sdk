@@ -102,6 +102,12 @@ public sealed class UseEnvironmentProviderAnalyzer : DiagnosticAnalyzer
         {
             switch (ancestor)
             {
+                case LocalFunctionStatementSyntax localFunction:
+                    if (IsCommand(model.GetDeclaredSymbol(localFunction, context.CancellationToken)?.ReturnType, commandTypes))
+                    {
+                        return true;
+                    }
+                    break;
                 case MethodDeclarationSyntax method:
                     return IsCommand(model.GetDeclaredSymbol(method, context.CancellationToken)?.ReturnType, commandTypes);
                 case ConstructorDeclarationSyntax constructor:
