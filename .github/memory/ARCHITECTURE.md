@@ -45,9 +45,10 @@ Command definitions also own explicit telemetry collection metadata through
 The shared
 [`CommandInvocationTelemetry`](../../src/Cli/dotnet/Telemetry/CommandInvocationTelemetry.cs)
 collector captures approved parser data and emits one completion event.
-[`Program`](../../src/Cli/dotnet/Program.cs) owns managed completion.
-[`NativeEntryPoint`](../../src/Cli/dotnet-aot/NativeEntryPoint.cs) owns completion only
-for in-process execution, not managed fallback.
+[`Program`](../../src/Cli/dotnet/Program.cs) emits completion for managed execution
+(including AOT fallback), and
+[`NativeEntryPoint`](../../src/Cli/dotnet-aot/NativeEntryPoint.cs) emits completion
+when it executes the command in-process.
 
 ### MSBuild SDK Import Pair
 

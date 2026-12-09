@@ -189,14 +189,13 @@ Maintainers often found these problems in CLI reviews:
   ([#26427](https://github.com/dotnet/sdk/pull/26427), [#27042](https://github.com/dotnet/sdk/pull/27042)).
   Do not rename existing telemetry properties
   ([#29131](https://github.com/dotnet/sdk/pull/29131)).
-  Invocation collection uses declarative symbol metadata. Commands report their `Name`.
-  Set `HashTelemetryName` on commands whose names come from user or machine state.
-  Add an explicit `TelemetryValuePolicy` beside an option, argument, or shared factory
-  only after reviewing its privacy requirements. Unannotated `bool` and enum values are collected by default; other unannotated values are omitted.
-  Keep paths, credentials, source URLs, and arbitrary passthrough values omitted.
-  Hashing alone does not make a value safe. See the
-  [invocation contract](../../documentation/project-docs/telemetry.md#commandcomplete)
-  and [shared collector](dotnet/Telemetry/CommandInvocationTelemetry.cs).
+  Commands report their symbol `Name`; set `HashTelemetryName` when a command name
+  comes from user or machine state. Set `TelemetryPolicy` on an option, argument, or
+  shared factory only after reviewing its privacy requirements. Unannotated `bool` and
+  enum values are collected by default; other unannotated values are omitted. Do not
+  collect paths, credentials, source URLs, or arbitrary passthrough values, even as
+  hashes. See the [`command/complete` telemetry rules](../../documentation/project-docs/telemetry.md#commandcomplete)
+  and [`CommandInvocationTelemetry`](dotnet/Telemetry/CommandInvocationTelemetry.cs).
 
 ## Per-command services
 

@@ -81,6 +81,6 @@ Everything above, plus:
 - [ ] Help description in `CommandDefinitionStrings.resx`; runtime message in `CliCommandStrings.resx`.
 - [ ] `.xlf` files regenerated via `/t:UpdateXlf` (not hand-edited), resx + xlf committed together.
 - [ ] No heavy dependency leaked into `Definitions`.
-- [ ] Commands are reported by `Name`; dynamically named commands set `HashTelemetryName`. Each non-`bool`, non-enum option or argument has a reviewed policy or remains omitted; `bool` and enum values are collected by default. Use `AcceptOnlyFromAmongWithTracking` for fixed product-defined value sets. Follow the [invocation contract](../../../documentation/project-docs/telemetry.md#commandcomplete).
+- [ ] Fixed commands report their `Name`; commands named from user or machine state set `HashTelemetryName`. Each option or argument has a reviewed `TelemetryPolicy` or remains omitted. Unannotated `bool` and enum values are collected by default. Use `AcceptOnlyFromAmongWithTracking` for fixed product-defined value sets. Follow the [`command/complete` telemetry rules](../../../documentation/project-docs/telemetry.md#commandcomplete).
 - [ ] For in-process AOT execution, followed **add-dotnet-aot-command** (managed fallback applies otherwise).
 - [ ] Tests added/updated; Verify `*.verified.txt` snapshots promoted if CLI output changed.
