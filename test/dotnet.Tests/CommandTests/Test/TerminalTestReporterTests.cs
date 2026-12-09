@@ -17,6 +17,30 @@ namespace dotnet.Tests.CommandTests.Test;
 public class TerminalTestReporterTests
 {
     [TestMethod]
+    [DataRow("foot", true)]
+    [DataRow("foot-extra", true)]
+    [DataRow("wezterm", true)]
+    [DataRow("wezterm-extra", true)]
+    [DataRow("prefix-foot", false)]
+    [DataRow("WEZTERM", false)]
+    [DataRow("xterm-256color", true)]
+    [DataRow("not-xterm", false)]
+    [DataRow("rxvt-unicode", true)]
+    [DataRow("screen-256color", true)]
+    [DataRow("custom-tmux", true)]
+    [DataRow("custom-alacritty", true)]
+    [DataRow("eterm", true)]
+    [DataRow("eterm-color", false)]
+    [DataRow("eterm-color-ansi", true)]
+    [DataRow("dumb", false)]
+    [DataRow("", false)]
+    [DataRow(null, false)]
+    public void AnsiDetection_RecognizesSupportedTerminals(string? termType, bool expected)
+    {
+        Microsoft.DotNet.Cli.Commands.Test.Terminal.AnsiDetector.IsAnsiSupported(termType).Should().Be(expected);
+    }
+
+    [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
     public void ModuleIdentity_AppendsNormalizedLabelAsOneString(bool trailingSpace)

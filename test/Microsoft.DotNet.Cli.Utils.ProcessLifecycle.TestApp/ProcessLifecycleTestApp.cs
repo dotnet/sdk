@@ -66,6 +66,10 @@ public static partial class ProcessLifecycleTestApp
         using CancellationTokenRegistration registration = childMode is "uncooperative" or "repeated"
             ? cancellationToken.Register(() => WriteMarker(markerPath, "signal-cancelled"))
             : default;
+        // Cooperative cancellation tests must not race the automatic shutdown deadline on busy workers.
+        using IDisposable? cooperativeTimeout = childMode == "cooperative"
+            ? ProcessLifecycle.OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan)
+            : null;
 
         WriteMarker(markerPath, "ready");
 
