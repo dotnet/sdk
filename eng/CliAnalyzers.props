@@ -1,0 +1,24 @@
+<Project>
+  <!-- Repo-only references: never flow the architectural rule into shipped SDK packages. -->
+  <PropertyGroup>
+    <_CliAnalyzerSourceRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', 'src', 'Cli'))</_CliAnalyzerSourceRoot>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' and
+                            '$(IsRoslynComponent)' != 'true' and
+                            '$(IsTestProject)' != 'true' and
+                            $(MSBuildProjectDirectory.StartsWith('$(_CliAnalyzerSourceRoot)'))">
+    <_UseCliAnalyzers>true</_UseCliAnalyzers>
+    <CliAnalyzerSourceRoot>$(_CliAnalyzerSourceRoot)</CliAnalyzerSourceRoot>
+    <!-- Report-only onboarding, even in the repo's warnings-as-errors builds. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);SDKCLI0001</WarningsNotAsErrors>
+    <MSBuildWarningsNotAsErrors>$(MSBuildWarningsNotAsErrors);SDKCLI0001</MSBuildWarningsNotAsErrors>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_UseCliAnalyzers)' == 'true'">
+    <CompilerVisibleProperty Include="CliAnalyzerSourceRoot" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\src\Cli\Microsoft.DotNet.Cli.Analyzers\Microsoft.DotNet.Cli.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\src\Cli\Microsoft.DotNet.Cli.Analyzers.CodeFixes\Microsoft.DotNet.Cli.Analyzers.CodeFixes.csproj"
+                      Condition="'$(DotNetBuildSourceOnly)' != 'true'"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

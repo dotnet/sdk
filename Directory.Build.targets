@@ -2,6 +2,7 @@
 
   <!-- Apply the MSBuild thread-safe task analyzer to projects that set IsMSBuildTaskProject=true. -->
   <Import Project="eng\MSBuildTaskAuthoringAnalyzer.props" />
+  <Import Project="eng\CliAnalyzers.props" />
 
   <PropertyGroup>
     <!--

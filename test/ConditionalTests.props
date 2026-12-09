@@ -37,6 +37,18 @@
          RunAlways:    Conditions under which the scope always runs regardless of changed files.
                        Supported values: CI (non-PR builds). -->
   <ItemGroup>
+    <ConditionalTestScope Include="CliAnalyzers">
+      <Mechanism>project</Mechanism>
+      <TestProjects>test/Microsoft.DotNet.Cli.Analyzers.Tests/Microsoft.DotNet.Cli.Analyzers.Tests.csproj</TestProjects>
+      <TriggerPaths>
+        Directory.Build.targets;
+        eng/CliAnalyzers.props;
+        src/Cli/Microsoft.DotNet.Cli.Analyzers/**;
+        src/Cli/Microsoft.DotNet.Cli.Analyzers.CodeFixes/**;
+        test/Microsoft.DotNet.Cli.Analyzers.Tests/**
+      </TriggerPaths>
+      <RunAlways>CI</RunAlways>
+    </ConditionalTestScope>
     <ConditionalTestScope Include="CliResources">
       <Mechanism>project</Mechanism>
       <TestProjects>

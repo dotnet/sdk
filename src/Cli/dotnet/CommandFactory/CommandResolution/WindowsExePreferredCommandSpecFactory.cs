@@ -48,7 +48,9 @@ public class WindowsExePreferredCommandSpecFactory : IPlatformCommandSpecFactory
         string command,
         IEnumerable<string> args)
     {
+#pragma warning disable SDKCLI0001 // Baseline: resolving the cmd wrapper currently reads ComSpec in this helper.
         var comSpec = Environment.GetEnvironmentVariable("ComSpec") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe");
+#pragma warning restore SDKCLI0001
 
         // Handle the case where ComSpec is already the command
         if (command.Equals(comSpec, StringComparison.OrdinalIgnoreCase))
