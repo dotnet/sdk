@@ -44,6 +44,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, "search", "template-does-not-exist", optionName, optionValue)
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -57,6 +58,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, "search", "template-does-not-exist")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .WithEnvironmentVariable("DOTNET_CLI_CONTEXT_OUTPUT", "false")
                 .WithEnvironmentVariable("DOTNET_CLI_CONTEXT_ERROR", "false")
                 .Execute();
@@ -76,6 +78,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, "search", "template-does-not-exist", optionName, optionValue)
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -96,6 +99,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, "search", "template-does-not-exist", optionName, optionValue)
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -121,6 +125,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
                     ? new[] { "search", "template-does-not-exist", optionName }
                     : new[] { "search", "template-does-not-exist", optionName, optionValue })
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()

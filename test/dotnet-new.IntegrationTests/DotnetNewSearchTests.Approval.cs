@@ -15,6 +15,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase)
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should().Fail();
@@ -32,6 +33,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
 
             CommandResult commandResult = new DotnetNewCommand(_log, "search", "do-not-exist")
                   .WithCustomHive(customHivePath)
+                  .WithTestSearchCache()
                   .WithoutBuiltInTemplates()
                   .Execute();
 
