@@ -107,22 +107,32 @@ imports:
 
 environment: copilot-pat-pool
 
-# Pin the apply_patch replay fix and immutable images (github/gh-aw-firewall#8944).
+# Pin a firewall release with the apply_patch replay fix and a reviewed installer checksum.
 # Keep in sync with build-failure-analysis-command.md.
 sandbox:
   agent:
     id: awf
-    version: "v0.28.66"
+    version: "v0.29.11"
     images:
-      agent: "ghcr.io/github/gh-aw-firewall/agent:0.28.66@sha256:69ca942c4cc616d89ab3fdb832d258d686a7226ae25d786eac5cc59ba5262fa5"
-      apiProxy: "ghcr.io/github/gh-aw-firewall/api-proxy:0.28.66@sha256:d4f7800524e6aca169ce4d153b3bfd4c008ef4b656069949907b13e26827795a"
-      cliProxy: "ghcr.io/github/gh-aw-firewall/cli-proxy:0.28.66@sha256:c94782367d77dc9be38071213e71edf87978937ccf60ed8b208e4e962e7009aa"
-      squid: "ghcr.io/github/gh-aw-firewall/squid:0.28.66@sha256:2661fc7dd99f332fa6da2f6de9fd64fa6f3b07dc35eb038c538c52ad552b0527"
+      agent: "ghcr.io/github/gh-aw-firewall/agent:0.29.11@sha256:8774a73c351395b41d2ad0af4ddb4689007c67de3cd08bd9f43bb8a0e300690e"
+      api-proxy: "ghcr.io/github/gh-aw-firewall/api-proxy:0.29.11@sha256:88d2d0e315a504d93fd4fb8847fd0f6b7f4469f41a6fc6047b3dc9654c56ab2c"
+      cli-proxy: "ghcr.io/github/gh-aw-firewall/cli-proxy:0.29.11@sha256:97782bc0d8ff7f80f19ae2fdc5e1668517aa732a6fa077e64b8d3919238496d2"
+      squid: "ghcr.io/github/gh-aw-firewall/squid:0.29.11@sha256:861739ecf924dd2db5e5fb652db2ad82aaafd1615623297ddabc8f41a36b2847"
 
 engine:
   id: copilot
   env:
     COPILOT_GITHUB_TOKEN: ${{ case(needs.pat_pool.outputs.pat_number == '0', secrets.COPILOT_PAT_0, needs.pat_pool.outputs.pat_number == '1', secrets.COPILOT_PAT_1, needs.pat_pool.outputs.pat_number == '2', secrets.COPILOT_PAT_2, needs.pat_pool.outputs.pat_number == '3', secrets.COPILOT_PAT_3, needs.pat_pool.outputs.pat_number == '4', secrets.COPILOT_PAT_4, needs.pat_pool.outputs.pat_number == '5', secrets.COPILOT_PAT_5, needs.pat_pool.outputs.pat_number == '6', secrets.COPILOT_PAT_6, needs.pat_pool.outputs.pat_number == '7', secrets.COPILOT_PAT_7, needs.pat_pool.outputs.pat_number == '8', secrets.COPILOT_PAT_8, needs.pat_pool.outputs.pat_number == '9', secrets.COPILOT_PAT_9, 'NO COPILOT PAT AVAILABLE') }}
+    GH_AW_BUILD_OUTCOME: ${{ steps.agent-context.outputs.GH_AW_BUILD_OUTCOME }}
+    GH_AW_BINLOG_DIR: ${{ steps.agent-context.outputs.GH_AW_BINLOG_DIR }}
+    GH_AW_BINLOG_PATH: ${{ steps.agent-context.outputs.GH_AW_BINLOG_PATH }}
+    GH_AW_BINLOG_HOST_PATH: ${{ steps.agent-context.outputs.GH_AW_BINLOG_HOST_PATH }}
+    GH_AW_PR_NUMBER: ${{ steps.agent-context.outputs.GH_AW_PR_NUMBER }}
+    GH_AW_PR_HEAD_SHA: ${{ steps.agent-context.outputs.GH_AW_PR_HEAD_SHA }}
+    GH_AW_PR_MERGE_SHA: ${{ steps.agent-context.outputs.GH_AW_PR_MERGE_SHA }}
+    GH_AW_MISSING_LEGS: ${{ steps.agent-context.outputs.GH_AW_MISSING_LEGS }}
+    GH_AW_WORKSPACE: ${{ steps.agent-context.outputs.GH_AW_WORKSPACE }}
+    GH_AW_BINLOG_LIST: ${{ steps.agent-context.outputs.GH_AW_BINLOG_LIST }}
 
 
 # Custom job that reuses the binlogs from the failed Azure DevOps build instead
@@ -135,12 +145,13 @@ engine:
 # binlogs have been retrieved from the failed Azure DevOps build.
 steps:
   - name: Download analysis artifact
-    uses: actions/download-artifact@v8.0.1
+    uses: actions/download-artifact@v8.0.2
     with:
       name: build-failure-analysis-data
       path: /tmp/binlogs
 
   - name: Export agent context
+    id: agent-context
     shell: bash
     env:
       GH_AW_BINLOG_FOUND_VALUE: ${{ needs.fetch-binlog.outputs.binlog-found }}
@@ -177,7 +188,7 @@ steps:
         echo "GH_AW_BINLOG_LIST<<GH_AW_EOF"
         printf '%s' "$LIST"
         echo "GH_AW_EOF"
-      } >> "$GITHUB_ENV"
+      } >> "$GITHUB_OUTPUT"
 
 
 ---

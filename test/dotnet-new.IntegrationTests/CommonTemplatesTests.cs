@@ -1,9 +1,8 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-using System.Diagnostics;
+using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
-using Microsoft.DotNet.Cli.Utils;
 using Microsoft.Extensions.Logging;
 using Microsoft.TemplateEngine.Authoring.TemplateVerifier;
 using Microsoft.TemplateEngine.TestHelper;
@@ -147,6 +146,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
 
         [TestMethod]
         [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+        [UnsupportedOSPlatform("windows")]
         public void NuGetConfigPermissions()
         {
             string templateShortName = "nugetconfig";
@@ -162,21 +162,8 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
                 .And.NotHaveStdErr()
                 .And.HaveStdOutContaining($@"The template ""{expectedTemplateName}"" was created successfully.");
 
-            var process = Process.Start(new ProcessStartInfo()
-            {
-                FileName = "/bin/sh",
-                Arguments = "-c \"ls -la\"",
-                WorkingDirectory = workingDir
-            });
-
-            new Command(process)
-                .WorkingDirectory(workingDir)
-                .CaptureStdOut()
-                .CaptureStdErr()
-                .Execute()
-                .Should()
-                .ExitWith(0)
-                .And.HaveStdOutMatching("^-rw-------.*nuget.config$", RegexOptions.Multiline);
+            File.GetUnixFileMode(Path.Combine(workingDir, "nuget.config")).Should().Be(
+                UnixFileMode.UserRead | UnixFileMode.UserWrite);
 
             Directory.Delete(workingDir, true);
         }
@@ -186,8 +173,6 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         [DataRow(new object[] { "console", "VB" })]
         public async Task AotVariants(string name, string language)
         {
-            string currentDefaultFramework = ToolsetInfo.CurrentTargetFramework;
-
             string workingDir = CreateTemporaryFolder(folderName: $"{name}-{language}");
             string outputDir = "MyProject";
             string projName = name;
@@ -230,7 +215,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
             .WithCustomEnvironment(environmentUnderTest!)
             .WithCustomScrubbers(
                 ScrubbersDefinition.Empty
-                    .AddScrubber(sb => sb.Replace($"<TargetFramework>{currentDefaultFramework}</TargetFramework>", "<TargetFramework>%FRAMEWORK%</TargetFramework>"))
+                    .AddScrubber(sb => sb.Replace($"<TargetFramework>{CommonTemplateTargetFramework}</TargetFramework>", "<TargetFramework>%FRAMEWORK%</TargetFramework>"))
                     .AddScrubber(sb => sb.Replace(finalProjectName, "%PROJECT_PATH%").UnixifyDirSeparators().ScrubByRegex("(^  Restored .* \\()(.*)(\\)\\.)", "$1%DURATION%$3", RegexOptions.Multiline), "txt")
                     .AddScrubber(sb => sb.ScrubMSBuildDebugLogMessage(), "txt")
             );
@@ -356,8 +341,6 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
             bool supportsImplicitUsings,
             bool supportsFileScopedNs)
         {
-            string currentDefaultFramework = ToolsetInfo.CurrentTargetFramework;
-
             string workingDir = CreateTemporaryFolder(folderName: $"{name}-{langVersion ?? "null"}-{framework ?? "null"}");
             string outputDir = "MyProject";
             string projName = name;
@@ -430,7 +413,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
             .WithCustomScrubbers(
                 ScrubbersDefinition.Empty
                     .AddScrubber(sb => sb.Replace($"<LangVersion>{langVersion}</LangVersion>", "<LangVersion>%LANG%</LangVersion>"))
-                    .AddScrubber(sb => sb.Replace($"<TargetFramework>{framework ?? currentDefaultFramework}</TargetFramework>", "<TargetFramework>%FRAMEWORK%</TargetFramework>"))
+                    .AddScrubber(sb => sb.Replace($"<TargetFramework>{framework ?? CommonTemplateTargetFramework}</TargetFramework>", "<TargetFramework>%FRAMEWORK%</TargetFramework>"))
                     .AddScrubber(sb => sb.Replace(finalProjectName, "%PROJECT_PATH%").UnixifyDirSeparators().ScrubByRegex("(^  Restored .* \\()(.*)(\\)\\.)", "$1%DURATION%$3", RegexOptions.Multiline), "txt")
                     .AddScrubber(sb => sb.ScrubMSBuildDebugLogMessage(), "txt")
             );
