@@ -97,9 +97,6 @@ public partial class HelpBuilder
         public static string GetCommandUsageLabel(Command symbol)
             => GetIdentifierSymbolUsageLabel(symbol, symbol.Aliases);
 
-        internal static string GetCommandUsageLabel(Command symbol, Func<Argument, string> getArgumentUsageLabel)
-            => GetIdentifierSymbolUsageLabel(symbol, symbol.Aliases, getArgumentUsageLabel: getArgumentUsageLabel);
-
         /// <inheritdoc cref="GetCommandUsageLabel(Command)"/>
         public static string GetOptionUsageLabel(Option symbol) => GetOptionUsageLabel(symbol, null);
 
@@ -138,7 +135,7 @@ public partial class HelpBuilder
         public static Func<HelpContext, bool> CommandUsageSection() =>
             ctx =>
             {
-                ctx.HelpBuilder.WriteHeading(LocalizationResources.HelpUsageTitle(), ctx.HelpBuilder.GetUsage(ctx), ctx.Output);
+                ctx.HelpBuilder.WriteHeading(LocalizationResources.HelpUsageTitle(), ctx.HelpBuilder.GetUsage(ctx.Command), ctx.Output);
                 return true;
             };
 
@@ -237,11 +234,7 @@ public partial class HelpBuilder
         public static Func<HelpContext, bool> AdditionalArgumentsSection() =>
             ctx => ctx.HelpBuilder.WriteAdditionalArguments(ctx);
 
-        private static string GetIdentifierSymbolUsageLabel(
-            Symbol symbol,
-            ICollection<string>? aliasSet,
-            string? helpName = null,
-            Func<Argument, string>? getArgumentUsageLabel = null)
+        private static string GetIdentifierSymbolUsageLabel(Symbol symbol, ICollection<string>? aliasSet, string? helpName = null)
         {
             var aliases = aliasSet is null
                 ? new[] { symbol.Name }
@@ -259,9 +252,7 @@ public partial class HelpBuilder
             {
                 if (!argument.Hidden)
                 {
-                    var argumentFirstColumnText = argument is Argument commandArgument && getArgumentUsageLabel is not null
-                        ? getArgumentUsageLabel(commandArgument)
-                        : GetArgumentUsageLabel(argument, helpName);
+                    var argumentFirstColumnText = GetArgumentUsageLabel(argument, helpName);
 
                     if (!string.IsNullOrWhiteSpace(argumentFirstColumnText))
                     {

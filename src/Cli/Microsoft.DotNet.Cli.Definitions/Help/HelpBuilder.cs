@@ -208,10 +208,7 @@ public partial class HelpBuilder
             var firstColumnText = customization?.GetFirstColumn?.Invoke(context)
                 ?? (symbol is Option option
                         ? Default.GetOptionUsageLabel(option, isInheritedOption ? option.HelpName ?? "" : null)
-                        : Default.GetCommandUsageLabel((Command)symbol, argument =>
-                            _customizationsBySymbol?.TryGetValue(argument, out var argumentCustomization) == true
-                                ? argumentCustomization.GetFirstColumn?.Invoke(context) ?? Default.GetArgumentUsageLabel(argument)
-                                : Default.GetArgumentUsageLabel(argument)));
+                        : Default.GetCommandUsageLabel((Command)symbol));
 
             var customizedSymbolDescription = customization?.GetSecondColumn?.Invoke(context);
 
@@ -335,7 +332,7 @@ public partial class HelpBuilder
         }
     }
 
-    private string FormatArgumentUsage(IList<Argument> arguments, HelpContext context)
+    private string FormatArgumentUsage(IList<Argument> arguments)
     {
         var sb = new StringBuilder(arguments.Count * 100);
 
@@ -355,20 +352,15 @@ public partial class HelpBuilder
                     : "";
 
             var isOptional = IsOptional(argument);
-            string usageLabel = $"<{argument.Name}>";
-            if (_customizationsBySymbol?.TryGetValue(argument, out var customization) == true)
-            {
-                usageLabel = customization.GetFirstColumn?.Invoke(context) ?? usageLabel;
-            }
 
             if (isOptional)
             {
-                sb.Append($"[{usageLabel}{arityIndicator}");
+                sb.Append($"[<{argument.Name}>{arityIndicator}");
                 (end ??= new()).Add(']');
             }
             else
             {
-                sb.Append($"{usageLabel}{arityIndicator}");
+                sb.Append($"<{argument.Name}>{arityIndicator}");
             }
 
             sb.Append(' ');
@@ -394,9 +386,8 @@ public partial class HelpBuilder
             argument.Arity.MinimumNumberOfValues == 0;
     }
 
-    private string GetUsage(HelpContext context)
+    private string GetUsage(Command command)
     {
-        Command command = context.Command;
         return string.Join(" ", GetUsageParts().Where(x => !string.IsNullOrWhiteSpace(x)));
 
         IEnumerable<string> GetUsageParts()
@@ -418,7 +409,7 @@ public partial class HelpBuilder
 
                 if (parentCommand.Arguments.Any())
                 {
-                    yield return FormatArgumentUsage(parentCommand.Arguments, context);
+                    yield return FormatArgumentUsage(parentCommand.Arguments);
                 }
             }
 

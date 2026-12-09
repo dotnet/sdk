@@ -18,10 +18,11 @@ public class HelpRenderingTests
     {
         Action assertUnchanged = CaptureState(Parser.RootCommand);
         HelpBuilder builder = Parser.DotnetHelpBuilder.Instance.Value;
+        Render(builder, Parser.RootCommand.AddCommand);
         Render(builder, Parser.RootCommand.AddCommand.PackageCommand);
+        Render(builder, Parser.RootCommand.PackageCommand);
         Render(builder, Parser.RootCommand.PackageCommand.AddCommand);
-        Render(builder, Parser.RootCommand.WorkloadCommand.SearchCommand);
-        Render(builder, Parser.RootCommand.WorkloadCommand.SearchCommand.VersionCommand);
+        Render(builder, Parser.RootCommand.ListCommand.ReferenceCommand);
         Render(builder, Parser.RootCommand.BuildCommand);
         assertUnchanged();
     }
@@ -30,13 +31,11 @@ public class HelpRenderingTests
     public void HelpPreservesSharedSymbolsAndCompletions()
     {
         DotNetCommandDefinition root = new();
-        Parser.DotnetHelpBuilder builder = new();
-        Parser.DotnetHelpBuilder.ConfigureHelp(root, builder);
+        HelpBuilder builder = new();
         root.AddCommand.ProjectOrFileArgument.CompletionSources.Add(_ => [new CompletionItem("project.csproj")]);
         root.AddCommand.PackageCommand.PackageIdArgument.CompletionSources.Add(_ => [new CompletionItem("Example.Package")]);
         root.PackageCommand.AddCommand.PackageIdArgument.CompletionSources.Add(_ => [new CompletionItem("Example.Package")]);
         Action assertUnchanged = CaptureState(root);
-        string versionDescription = root.WorkloadCommand.SearchCommand.VersionCommand.Description!;
 
         foreach (Command command in new Command[]
         {
@@ -44,8 +43,6 @@ public class HelpRenderingTests
             root.AddCommand.PackageCommand,
             root.PackageCommand.AddCommand,
             root.ListCommand.ReferenceCommand,
-            root.WorkloadCommand.SearchCommand,
-            root.WorkloadCommand.SearchCommand.VersionCommand,
             root.BuildCommand
         })
         {
@@ -59,16 +56,13 @@ public class HelpRenderingTests
         Assert.AreSequenceEqual(["Example.Package"], root.PackageCommand.AddCommand.PackageIdArgument.GetCompletions(CompletionContext.Empty).Select(c => c.Label).ToArray());
         Assert.DoesNotContain("Example.Package", Render(builder, root.AddCommand.PackageCommand));
         Assert.DoesNotContain("Example.Package", Render(builder, root.PackageCommand.AddCommand));
-        Assert.Contains(CliStrings.ShortWorkloadSearchVersionDescription, Render(builder, root.WorkloadCommand.SearchCommand));
-        Assert.Contains(versionDescription.Split('\n')[0].TrimEnd('\r'), Render(builder, root.WorkloadCommand.SearchCommand.VersionCommand));
     }
 
     [TestMethod]
-    public void ParentHelpDoesNotInvokeCustomizedArgumentCompletions()
+    public void ParentHelpDoesNotInvokePackageIdCompletions()
     {
         DotNetCommandDefinition root = new();
-        Parser.DotnetHelpBuilder builder = new();
-        Parser.DotnetHelpBuilder.ConfigureHelp(root, builder);
+        HelpBuilder builder = new();
         int completionCalls = 0;
         root.AddCommand.PackageCommand.PackageIdArgument.CompletionSources.Add(_ =>
         {
@@ -82,8 +76,13 @@ public class HelpRenderingTests
         });
         Action assertUnchanged = CaptureState(root);
 
-        Assert.DoesNotContain("Example.Package", Render(builder, root.AddCommand));
-        Assert.DoesNotContain("Example.Package", Render(builder, root.PackageCommand));
+        string addHelp = Render(builder, root.AddCommand);
+        string packageHelp = Render(builder, root.PackageCommand);
+
+        Assert.Contains($"package <{CommonArguments.PackageIdArgumentName}>", addHelp);
+        Assert.Contains($"add <{CommonArguments.PackageIdArgumentName}>", packageHelp);
+        Assert.DoesNotContain("Example.Package", addHelp);
+        Assert.DoesNotContain("Example.Package", packageHelp);
         Assert.AreEqual(0, completionCalls);
         assertUnchanged();
     }
@@ -92,15 +91,12 @@ public class HelpRenderingTests
     public void HelpParseAndCompletionAreIndependentOfRenderOrder()
     {
         DotNetCommandDefinition root = new();
-        Parser.DotnetHelpBuilder builder = new();
-        Parser.DotnetHelpBuilder.ConfigureHelp(root, builder);
+        HelpBuilder builder = new();
         Command[] commands =
         [
             root.ListCommand,
             root.ListCommand.ReferenceCommand,
             root.ListCommand.PackageCommand,
-            root.WorkloadCommand.SearchCommand,
-            root.WorkloadCommand.SearchCommand.VersionCommand,
             root.AddCommand.PackageCommand,
             root.PackageCommand.AddCommand
         ];
@@ -120,31 +116,6 @@ public class HelpRenderingTests
             Assert.AreEqual("Example.Package", current.GetValue(root.PackageCommand.AddCommand.PackageIdArgument).Id);
             Assert.AreSequenceEqual(completion, root.Parse("package add --").GetCompletions().Select(c => c.Label).ToArray());
         }
-    }
-
-    [TestMethod]
-    public void ListReferenceHelpCustomizesOnlyTheDisplayedParentArgument()
-    {
-        DotNetCommandDefinition root = new();
-        Argument<string> argument = ListCommandDefinition.CreateSlnOrProjectArgument(CliStrings.SolutionOrProjectArgumentName, "Original description");
-        root.ListCommand.Arguments[0] = argument;
-        Parser.DotnetHelpBuilder builder = new();
-        Parser.DotnetHelpBuilder.ConfigureHelp(root, builder);
-        Action assertUnchanged = CaptureState(root);
-        string parentHelp = Render(builder, root.ListCommand);
-        string packageHelp = Render(builder, root.ListCommand.PackageCommand);
-
-        string referenceHelp = Render(builder, root.ListCommand.ReferenceCommand);
-
-        Assert.Contains($"[<{CliStrings.ProjectArgumentName}>]", referenceHelp);
-        Assert.Contains(CliStrings.ProjectArgumentDescription, referenceHelp);
-        Assert.DoesNotContain("Original description", referenceHelp);
-        Assert.AreEqual(parentHelp, Render(builder, root.ListCommand));
-        Assert.AreEqual(packageHelp, Render(builder, root.ListCommand.PackageCommand));
-        ParseResult parsed = root.Parse("list project.csproj reference");
-        Assert.IsEmpty(parsed.Errors);
-        Assert.AreEqual("project.csproj", parsed.GetValue(argument));
-        assertUnchanged();
     }
 
     [TestMethod]

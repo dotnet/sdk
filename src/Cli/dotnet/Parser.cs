@@ -76,6 +76,7 @@ public static class Parser
         var rootCommand = new DotNetCommandDefinition();
 
         NormalizeRootOptions(rootCommand);
+
 #if CLI_AOT
         ConfigureAotActions(rootCommand);
 #else
@@ -84,8 +85,6 @@ public static class Parser
             ConfigureManagedActions(rootCommand);
         }
 #endif
-
-        DotnetHelpBuilder.ConfigureHelp(rootCommand, DotnetHelpBuilder.Instance.Value);
 
         rootCommand.SetAction(parseResult =>
         {
@@ -133,14 +132,11 @@ public static class Parser
 
         DotNetCommandDefinition.EnsureExecutableName();
         RootCommand rootCommand = new();
-        // ConfigureHelp registers customizations keyed by this tree's symbols. A per-call builder keeps
-        // them out of the shared singleton, which in-process callers (tests) may render from concurrently.
-        DotnetHelpBuilder helpBuilder = new(DotnetHelpBuilder.Instance.Value.MaxWidth);
         foreach (Option option in rootCommand.Options)
         {
             if (option is HelpOption helpOption)
             {
-                helpOption.Action = new PrintHelpAction(helpOption, helpBuilder);
+                helpOption.Action = new PrintHelpAction(helpOption, DotnetHelpBuilder.Instance.Value);
                 helpOption.Description = CliStrings.ShowHelpDescription;
                 break;
             }
@@ -167,7 +163,6 @@ public static class Parser
         }
 #endif
 
-        DotnetHelpBuilder.ConfigureHelp(rootCommand, helpBuilder);
         parseResult = rootCommand.Parse(args, ParserConfiguration);
         return true;
     }
@@ -530,7 +525,7 @@ public static class Parser
 
     internal class DotnetHelpBuilder : HelpBuilder
     {
-        internal DotnetHelpBuilder(int maxWidth = int.MaxValue) : base(maxWidth) { }
+        private DotnetHelpBuilder(int maxWidth = int.MaxValue) : base(maxWidth) { }
 
         public static Lazy<HelpBuilder> Instance = new(() =>
         {
@@ -548,49 +543,6 @@ public static class Parser
 
             return dotnetHelpBuilder;
         });
-
-        internal static void ConfigureHelp(Command rootCommand, HelpBuilder helpBuilder)
-        {
-            Stack<Command> commands = new([rootCommand]);
-            while (commands.TryPop(out Command? command))
-            {
-                if (command is ListCommandDefinition listCommand)
-                {
-                    foreach (Argument argument in listCommand.Arguments)
-                    {
-                        if (argument.Name == CliStrings.SolutionOrProjectArgumentName)
-                        {
-                            helpBuilder.CustomizeSymbol(
-                                argument,
-                                firstColumnText: context => context.Command is ListReferenceCommandDefinition ? $"<{CliStrings.ProjectArgumentName}>" : null,
-                                secondColumnText: context => context.Command is ListReferenceCommandDefinition ? CliStrings.ProjectArgumentDescription : null);
-                        }
-                    }
-                }
-
-                if (command.Name is AddCommandDefinition.Name or AddPackageCommandDefinition.Name)
-                {
-                    foreach (Argument argument in command.Arguments)
-                    {
-                        helpBuilder.CustomizeSymbol(
-                            argument,
-                            firstColumnText: _ => $"<{(string.IsNullOrWhiteSpace(argument.HelpName) ? argument.Name : argument.HelpName)}>");
-                    }
-                }
-
-                if (command is WorkloadSearchCommandDefinition workloadSearchCommand)
-                {
-                    helpBuilder.CustomizeSymbol(
-                        workloadSearchCommand.VersionCommand,
-                        secondColumnText: CliStrings.ShortWorkloadSearchVersionDescription);
-                }
-
-                foreach (Command subcommand in command.Subcommands)
-                {
-                    commands.Push(subcommand);
-                }
-            }
-        }
 
         public static void AdditionalOption(HelpContext context)
         {
@@ -661,6 +613,13 @@ public static class Parser
             }
             else
             {
+                if (command is WorkloadSearchCommandDefinition workloadSearchCommand)
+                {
+                    // TODO: Replace with a short-help/long-help concept for command descriptions instead of
+                    // modifying the shared command (https://github.com/dotnet/sdk/issues/52136).
+                    workloadSearchCommand.VersionCommand.Description = CliStrings.ShortWorkloadSearchVersionDescription;
+                }
+
                 base.Write(context);
             }
         }
