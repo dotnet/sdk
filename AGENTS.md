@@ -178,6 +178,10 @@ Never hardcode the current TFM in a project. See
   registering them as a scope in [`test/ConditionalTests.props`](test/ConditionalTests.props).
   See [`documentation/project-docs/pr-test-filtering.md`](documentation/project-docs/pr-test-filtering.md) for details.
 
+## Reviewing code
+
+To review a pull request or local changes, use the [`code-review` skill](.github/skills/code-review/SKILL.md).
+
 ## Investigating PR validation failures
 
 1. Read the PR and its comments/reviews. Check for references to other PRs or issues where the problem might have already been solved.
@@ -196,3 +200,7 @@ required checklist for memory, instructions, `AGENTS.md`, skills, agents, contri
 documentation, help, snapshots, and localized resources.
 
 If the change is genuinely internal and unobservable to users, contributors, or agents, no artifact update is needed — but make that a deliberate call, not an oversight.
+
+Correct once: when a task fixes a recurring agent failure, also fix its cause in the harness
+(the owning `AGENTS.md`, skill, memory file, test, or analyzer) so the same correction is not
+needed again; `update-docs` lists where each kind of fix belongs.
