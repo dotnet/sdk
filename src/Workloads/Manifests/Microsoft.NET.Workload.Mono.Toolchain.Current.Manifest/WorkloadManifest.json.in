@@ -117,20 +117,10 @@
     },
     "microsoft-net-runtime-mono-tooling": {
       "abstract": true,
-      "description": "Shared native build tooling",
-      "packs": [
-        "Microsoft.NET.Runtime.MonoTargets.Sdk.${NetVersion}"
-      ]
+      "description": "Shared native build tooling"
     }
   },
   "packs": {
-    "Microsoft.NET.Runtime.MonoTargets.Sdk.${NetVersion}": {
-      "kind": "Sdk",
-      "version": "${RuntimeVersion}",
-      "alias-to": {
-        "any": "Microsoft.NET.Runtime.MonoTargets.Sdk"
-      }
-    },
     "Microsoft.NET.Runtime.LibraryBuilder.Sdk.${NetVersion}": {
       "kind": "Sdk",
       "version": "${RuntimeVersion}",
