@@ -133,6 +133,8 @@ public static class Parser
 
         DotNetCommandDefinition.EnsureExecutableName();
         RootCommand rootCommand = new();
+        // ConfigureHelp registers customizations keyed by this tree's symbols. A per-call builder keeps
+        // them out of the shared singleton, which in-process callers (tests) may render from concurrently.
         DotnetHelpBuilder helpBuilder = new(DotnetHelpBuilder.Instance.Value.MaxWidth);
         foreach (Option option in rootCommand.Options)
         {
