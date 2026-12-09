@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 
 namespace Microsoft.CodeAnalysis.FlowAnalysis
@@ -14,12 +15,15 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis
     public sealed class BranchWithInfo
     {
         /// <summary>
-        /// PERF: Locals and flow captures going out of scope only depend on the <see cref="ControlFlowBranch"/>, but are
+        /// PERF: Locals and flow captures going out of scope only depend on the regions left by the <see cref="ControlFlowBranch"/>, but are
         /// consumed on every flow through the branch, i.e. on every fixed point iteration of every (interprocedural) analysis.
-        /// Compute them once per branch. The cache lives as long as the control flow graph that owns the branch.
+        /// A branch leaves a chain of regions, from the innermost to the outermost, where each region is the enclosing region of the previous one.
+        /// So the outermost leaving region and its transitive nested regions contain all the regions left by the branch.
+        /// Compute them once per outermost leaving region, which is shared by all the branches leaving it, such as all the early returns of a method.
+        /// The cache lives as long as the control flow graph that owns the region.
         /// </summary>
-        private static readonly ConditionalWeakTable<ControlFlowBranch, LeavingRegionsInfo> s_leavingRegionsInfoCache = new();
-        private static readonly ConditionalWeakTable<ControlFlowBranch, LeavingRegionsInfo>.CreateValueCallback s_computeLeavingRegionsInfo = ComputeLeavingRegionsInfo;
+        private static readonly ConditionalWeakTable<ControlFlowRegion, LeavingRegionsInfo> s_leavingRegionsInfoCache = new();
+        private static readonly ConditionalWeakTable<ControlFlowRegion, LeavingRegionsInfo>.CreateValueCallback s_computeLeavingRegionsInfo = ComputeLeavingRegionsInfo;
 
         internal BranchWithInfo(ControlFlowBranch branch)
             : this(branch, GetLeavingRegionsInfo(branch))
@@ -106,35 +110,38 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis
         }
 
         private static LeavingRegionsInfo GetLeavingRegionsInfo(ControlFlowBranch branch)
-            => branch.LeavingRegions.IsEmpty
-                ? LeavingRegionsInfo.Empty
-                : s_leavingRegionsInfoCache.GetValue(branch, s_computeLeavingRegionsInfo);
-
-        private static LeavingRegionsInfo ComputeLeavingRegionsInfo(ControlFlowBranch branch)
         {
-            // Preserve the ordering of the previous LINQ based implementation:
-            // regions in pre-order (region followed by its transitive nested regions), de-duplicated by first occurrence.
-            var visitedRegions = new HashSet<ControlFlowRegion>();
+            var leavingRegions = branch.LeavingRegions;
+            if (leavingRegions.IsEmpty)
+            {
+                return LeavingRegionsInfo.Empty;
+            }
+
+#if DEBUG
+            for (var i = 1; i < leavingRegions.Length; i++)
+            {
+                Debug.Assert(leavingRegions[i - 1].EnclosingRegion == leavingRegions[i], "Leaving regions must be a chain of enclosing regions.");
+            }
+#endif
+
+            return s_leavingRegionsInfoCache.GetValue(leavingRegions[leavingRegions.Length - 1], s_computeLeavingRegionsInfo);
+        }
+
+        private static LeavingRegionsInfo ComputeLeavingRegionsInfo(ControlFlowRegion outermostLeavingRegion)
+        {
+            // Regions in pre-order: region followed by its transitive nested regions.
             var locals = ImmutableArray.CreateBuilder<ILocalSymbol>();
             var flowCaptures = ImmutableArray.CreateBuilder<CaptureId>();
             var stack = new Stack<ControlFlowRegion>();
-            foreach (var leavingRegion in branch.LeavingRegions)
+            stack.Push(outermostLeavingRegion);
+            while (stack.Count > 0)
             {
-                stack.Push(leavingRegion);
-                while (stack.Count > 0)
+                var region = stack.Pop();
+                locals.AddRange(region.Locals);
+                flowCaptures.AddRange(region.CaptureIds);
+                for (var i = region.NestedRegions.Length - 1; i >= 0; i--)
                 {
-                    var region = stack.Pop();
-                    if (!visitedRegions.Add(region))
-                    {
-                        continue;
-                    }
-
-                    locals.AddRange(region.Locals);
-                    flowCaptures.AddRange(region.CaptureIds);
-                    for (var i = region.NestedRegions.Length - 1; i >= 0; i--)
-                    {
-                        stack.Push(region.NestedRegions[i]);
-                    }
+                    stack.Push(region.NestedRegions[i]);
                 }
             }
 
