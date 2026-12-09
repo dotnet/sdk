@@ -596,6 +596,68 @@ namespace Microsoft.NET.Publish.Tests
         }
 
         [TestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void It_uses_PublishSelfContained_for_publish_with_no_build(bool publishSingleFile)
+        {
+            var testProject = new TestProject()
+            {
+                Name = "SingleFileTest",
+                TargetFrameworks = ToolsetInfo.CurrentTargetFramework,
+                RuntimeIdentifier = RuntimeInformation.RuntimeIdentifier,
+                IsExe = true,
+            };
+            testProject.AdditionalProperties.Add("PublishSelfContained", "true");
+            testProject.AdditionalProperties.Add("PublishSingleFile", publishSingleFile.ToString());
+            TestAsset testAsset = TestAssetsManager.CreateTestProject(testProject);
+
+            var buildCommand = new BuildCommand(testAsset);
+            buildCommand.Execute().Should().Pass();
+
+            var outputDirectory = buildCommand.GetOutputDirectory(
+                ToolsetInfo.CurrentTargetFramework,
+                runtimeIdentifier: RuntimeInformation.RuntimeIdentifier);
+            string runtimeConfigPath = Path.Combine(outputDirectory.FullName, $"{testProject.Name}.runtimeconfig.json");
+            string buildRuntimeConfig = File.ReadAllText(runtimeConfigPath);
+            buildRuntimeConfig.Should().Contain("\"framework\"");
+            string depsFilePath = Path.Combine(outputDirectory.FullName, $"{testProject.Name}.deps.json");
+            string buildDepsFile = File.ReadAllText(depsFilePath);
+
+            var publishCommand = new PublishCommand(testAsset);
+            publishCommand.Execute("/p:NoBuild=true").Should().Pass();
+
+            File.ReadAllText(runtimeConfigPath).Should().Be(buildRuntimeConfig);
+            File.ReadAllText(depsFilePath).Should().Be(buildDepsFile);
+
+            var intermediateDirectory = publishCommand.GetIntermediateDirectory(
+                ToolsetInfo.CurrentTargetFramework,
+                runtimeIdentifier: RuntimeInformation.RuntimeIdentifier);
+            string publishRuntimeConfigPath = Path.Combine(
+                intermediateDirectory.FullName,
+                "publish",
+                $"{testProject.Name}.runtimeconfig.json");
+            File.ReadAllText(publishRuntimeConfigPath).Should().Contain("\"includedFrameworks\"");
+
+            var publishDirectory = GetPublishDirectory(publishCommand);
+            if (!publishSingleFile)
+            {
+                publishDirectory.Should().HaveFile($"{testProject.Name}.deps.json");
+            }
+
+            string singleFilePath = Path.Combine(
+                publishDirectory.FullName,
+                $"{testProject.Name}{Constants.ExeSuffix}");
+            var runCommand = new RunExeCommand(Log, singleFilePath)
+                .WithEnvironmentVariable("DOTNET_ROOT", string.Empty)
+                .WithEnvironmentVariable($"DOTNET_ROOT_{RuntimeInformation.OSArchitecture.ToString().ToUpperInvariant()}", string.Empty);
+            runCommand
+                .Execute()
+                .Should()
+                .Pass()
+                .And.HaveStdOutContaining("Hello World");
+        }
+
+        [TestMethod]
         [DataRow(true, false)]
         [DataRow(false, false)]
         [DataRow(true, true)]

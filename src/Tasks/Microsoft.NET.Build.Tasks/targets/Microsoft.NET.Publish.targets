@@ -608,6 +608,7 @@ Copyright (c) .NET Foundation. All rights reserved.
     -->
   <Target Name="ComputeResolvedFilesToPublishList"
           DependsOnTargets="_ComputeResolvedCopyLocalPublishAssets;
+                            _GenerateRuntimeConfigurationFilesForNoBuildPublish;
                             _ComputeCopyToPublishDirectoryItems;
                             ComputeRefAssembliesToPublish">
     <ItemGroup>
@@ -721,6 +722,7 @@ Copyright (c) .NET Foundation. All rights reserved.
   <Target Name="_ResolveCopyLocalAssetsForPublish"
           DependsOnTargets="ResolveLockFileCopyLocalFiles;
                             _ComputeUseBuildDependencyFile;
+                            _ComputeNoBuildPublishSelfContainedMismatch;
                             _DefaultMicrosoftNETPlatformLibrary;
                             ResolveRuntimePackAssets;
                             _ComputePackageReferencePublish">
@@ -1228,6 +1230,43 @@ Copyright (c) .NET Foundation. All rights reserved.
 
   <!--
     ============================================================
+    _ComputeNoBuildPublishSelfContainedMismatch
+
+    A regular build doesn't apply PublishSelfContained, so when publishing with NoBuild, the runtimeconfig.json and
+    deps.json files from the build can describe a different deployment model than the publish (for example,
+    framework-dependent build outputs for a self-contained publish). In that case, generate publish-specific
+    versions of these files instead of reusing the build's. See https://github.com/dotnet/sdk/issues/57491.
+    ============================================================
+    -->
+  <Target Name="_ComputeNoBuildPublishSelfContainedMismatch"
+          DependsOnTargets="_ComputeUseBuildDependencyFile">
+    <PropertyGroup Condition="'$(NoBuild)' == 'true' and '$(_SelfContainedForBuild)' != '' and '$(_SelfContainedForBuild)' != '$(SelfContained)'">
+      <_NoBuildPublishSelfContainedDiffersFromBuild>true</_NoBuildPublishSelfContainedDiffersFromBuild>
+      <_UseBuildDependencyFile>false</_UseBuildDependencyFile>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="_GenerateRuntimeConfigurationFilesForNoBuildPublish"
+          DependsOnTargets="_PrepareRuntimeConfigurationFilesForNoBuildPublish;
+                            _GenerateRuntimeConfigurationFilesForNoBuildPublishCore" />
+
+  <!-- Redirect the runtimeconfig.json file and its input cache to the intermediate directory so that the build outputs aren't modified. -->
+  <Target Name="_PrepareRuntimeConfigurationFilesForNoBuildPublish"
+          DependsOnTargets="_ComputeNoBuildPublishSelfContainedMismatch">
+    <PropertyGroup Condition="'$(_NoBuildPublishSelfContainedDiffersFromBuild)' == 'true'">
+      <_NoBuildPublishRuntimeConfigDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'publish'))</_NoBuildPublishRuntimeConfigDirectory>
+      <ProjectRuntimeConfigFilePath>$(_NoBuildPublishRuntimeConfigDirectory)$(ProjectRuntimeConfigFileName)</ProjectRuntimeConfigFilePath>
+      <ProjectRuntimeConfigDevFilePath></ProjectRuntimeConfigDevFilePath>
+      <_GenerateRuntimeConfigurationPropertyInputsCache>$(_NoBuildPublishRuntimeConfigDirectory)$(MSBuildProjectName).genruntimeconfig.cache</_GenerateRuntimeConfigurationPropertyInputsCache>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="_GenerateRuntimeConfigurationFilesForNoBuildPublishCore"
+          Condition="'$(_NoBuildPublishSelfContainedDiffersFromBuild)' == 'true'"
+          DependsOnTargets="GenerateBuildRuntimeConfigurationFiles" />
+
+  <!--
+    ============================================================
                                         GenerateSingleFileBundle
 
     Bundle the ResolvedFileToPublish items into one file in PublishDir
@@ -1442,6 +1481,7 @@ Copyright (c) .NET Foundation. All rights reserved.
     -->
   <Target Name="GeneratePublishDependencyFile"
           DependsOnTargets="_ComputeUseBuildDependencyFile;
+                            _ComputeNoBuildPublishSelfContainedMismatch;
                             _ComputeIntermediateDepsFilePath;
                             _DefaultMicrosoftNETPlatformLibrary;
                             _HandlePackageFileConflicts;
