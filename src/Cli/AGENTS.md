@@ -198,25 +198,12 @@ The repo-only `SDKCLI0001` analyzer warns on direct
 Use an injected [`IEnvironmentProvider`](Microsoft.DotNet.Cli.Utils/IEnvironmentProvider.cs);
 do not replace injection with `Env`, a new provider, or another ambient singleton.
 
-The rule covers `dotnet/CommandFactory`, constructors and initializers of recognized
-command/forwarding types, and factories returning those types, including nested
-lambdas/local functions. Ordinary execution methods, process startup, telemetry,
-and arbitrary helper call graphs are not analyzed. This is intentionally narrower
-than all environment reads under `Commands/`; lack of a diagnostic does not establish
-test isolation. See the [analyzer](Microsoft.DotNet.Cli.Analyzers/UseEnvironmentProviderAnalyzer.cs)
-for the exact semantic type set.
+The analyzer does not follow helper calls; no warning does not guarantee test
+isolation. See the [analyzer source](Microsoft.DotNet.Cli.Analyzers/UseEnvironmentProviderAnalyzer.cs)
+for the exact scope.
 
-Existing violations have call-local `#pragma warning disable/restore SDKCLI0001`
-pairs with `Baseline:` justifications. Do not widen these regions or add new reads
-inside them: pragmas suppress every call in their region, not only the legacy call.
-Remove the pair when migrating the legacy read. New intentional exceptions need a
-specific justification and the smallest possible region, not file/directory exclusions.
-
-The IDE fix uses an existing unambiguous non-null provider parameter, local, or
-readonly instance field. It does not change constructors or service plumbing.
-Build-only references and warning-only onboarding are owned by
-[`eng/CliAnalyzers.props`](../../eng/CliAnalyzers.props); these analyzers must not
-be packaged with the SDK.
+Keep `SDKCLI0001` suppressions call-local with a justification comment, and remove
+`Baseline:` pragma pairs when migrating legacy reads.
 
 ### Command services
 
