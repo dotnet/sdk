@@ -1,6 +1,9 @@
 name: PR Analysis
 on:
-  pull_request_target:
+  # Uses pull_request (not pull_request_target): this check only reads labels from the event
+  # payload and needs no secrets or write token. GitHub blocks pull_request_target on public
+  # repositories by default: https://gh.io/securely-using-pull_request_target
+  pull_request:
     types: [opened, synchronize, labeled, unlabeled, ready_for_review]
 permissions:
   contents: read
