@@ -1,13 +1,12 @@
 name: Validate Agent Skills
 
-# Runs .github/skills/ValidateSkill.cs against every skill directory in
-# .github/skills and .claude/skills. See .github/skills/AGENTS.md.
+# Runs .agents/skills/ValidateSkill.cs against every skill directory in
+# .agents/skills. See .agents/skills/AGENTS.md.
 
 on:
   pull_request:
     paths:
-      - '.github/skills/**'
-      - '.claude/skills/**'
+      - '.agents/skills/**'
       - '.github/workflows/validate-skills.yml'
   workflow_dispatch:
 
@@ -34,7 +33,7 @@ jobs:
       - name: Validate skills
         shell: pwsh
         run: |
-          $skillDirs = Get-ChildItem -Path .github/skills, .claude/skills -Directory -ErrorAction SilentlyContinue
+          $skillDirs = Get-ChildItem -LiteralPath .agents/skills -Directory
           if (-not $skillDirs) {
             Write-Output '::error::No skill directories found.'
             exit 1
@@ -43,7 +42,7 @@ jobs:
           $failed = @()
           foreach ($dir in $skillDirs) {
             $relativeDir = [IO.Path]::GetRelativePath($PWD, $dir.FullName).Replace('\', '/')
-            $output = dotnet .github/skills/ValidateSkill.cs $dir.FullName 2>&1
+            $output = dotnet .agents/skills/ValidateSkill.cs $dir.FullName 2>&1
             if ($LASTEXITCODE -eq 0) {
               Write-Output "${relativeDir}: $($output -join ' ')"
             }
@@ -54,6 +53,6 @@ jobs:
           }
 
           if ($failed.Count -gt 0) {
-            Write-Output "Skill validation failed for $($failed.Count) of $($skillDirs.Count) skill(s). Run 'dotnet .github/skills/ValidateSkill.cs <skill-dir>' locally to reproduce."
+            Write-Output "Skill validation failed for $($failed.Count) of $($skillDirs.Count) skill(s). Run 'dotnet .agents/skills/ValidateSkill.cs <skill-dir>' locally to reproduce."
             exit 1
           }
