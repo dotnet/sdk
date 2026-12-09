@@ -14,6 +14,9 @@ namespace Microsoft.NET.TestFramework.Generated;
 /// Opens a <see cref="TestAttempt"/> around every test when <c>DOTNET_SDK_TEST_STATE_DIAGNOSTICS=1</c>; does nothing otherwise.
 /// </summary>
 [TestClass]
+#if WINDOWS
+[OSCondition(OperatingSystems.Windows)]
+#endif
 public static class TestStateDiagnosticsHooks
 {
     // The attempt is set in a synchronous method so its AsyncLocal flows into TestInitialize, the test, and TestCleanup.
