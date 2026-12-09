@@ -75,7 +75,7 @@ template, analyzer, or default behavior. Route the update by category:
   The label triggers a policy reply asking the author to file a dotnet/docs
   breaking-change issue.
 - **New `NETSDK` diagnostic:** regenerate `.xlf` files so the
-  [diagnostic detection workflow](../../workflows/detect-netsdk-diagnostics.yml) detects the
+  [diagnostic detection workflow](../../../.github/workflows/detect-netsdk-diagnostics.yml) detects the
   code and applies `sdk-diagnostic-docs-needed`, and note that dotnet/docs needs a page
   under `docs/core/tools/sdk-errors/`.
 - **Telemetry change:** update [telemetry.md](../../../documentation/project-docs/telemetry.md)
