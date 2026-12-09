@@ -1175,6 +1175,39 @@ Commands:
         }
 
         [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void ItAddsRefForSelectedFrameworkWithoutEvaluatingOtherAliases(bool useAlias)
+        {
+            var testRoot = TestAssetsManager.CreateTestDirectory(identifier: useAlias.ToString()).Path;
+            var appProject = CreateMinimalProject(testRoot, "App");
+            var libProject = CreateMinimalProject(testRoot, "Lib");
+            var selectedFramework = useAlias ? "Modern" : ToolsetInfo.CurrentTargetFramework;
+            File.WriteAllText(appProject, $"""
+                <Project Sdk="Microsoft.NET.Sdk">
+                    <PropertyGroup>
+                        <TargetFrameworks>Unavailable;{selectedFramework}</TargetFrameworks>
+                    </PropertyGroup>
+                    <PropertyGroup Condition="'$(TargetFramework)' == 'Modern'">
+                        <TargetFrameworkIdentifier>.NETCoreApp</TargetFrameworkIdentifier>
+                        <TargetFrameworkVersion>v{ToolsetInfo.CurrentTargetFrameworkVersion}</TargetFrameworkVersion>
+                    </PropertyGroup>
+                    <Import Project="UnavailableAlias.targets" Condition="'$(TargetFramework)' == 'Unavailable'" />
+                </Project>
+                """);
+            var requestedFramework = selectedFramework.ToUpperInvariant();
+
+            var cmd = new DotnetCommand(Log, "reference", "add", libProject, "--project", appProject, "-f", requestedFramework)
+                .WithWorkingDirectory(testRoot)
+                .Execute();
+
+            cmd.Should().Pass();
+            cmd.StdErr.Should().BeEmpty();
+            var csproj = new ProjDir(Path.GetDirectoryName(appProject)!).CsProj();
+            csproj.NumberOfProjectReferencesWithIncludeAndConditionContaining("Lib.csproj", $"== '{requestedFramework}'").Should().Be(1);
+        }
+
+        [TestMethod]
         public void WhenDirectoryContainingProjectIsGivenReferenceIsAdded()
         {
             var setup = Setup();

@@ -36,7 +36,7 @@ internal class MsbuildProject
     public string ProjectDirectory { get; private set; }
 
     private readonly ProjectCollection _projects;
-    private List<(string Value, NuGetFramework Framework, bool IsAlias)> _cachedTfms = null;
+    private List<NuGetFramework> _cachedTfms = null;
     private IEnumerable<string> cachedRuntimeIdentifiers;
     private IEnumerable<string> cachedConfigurations;
     private ProjectInstance _cachedEvaluatedProject;
@@ -142,7 +142,14 @@ internal class MsbuildProject
 
     public IEnumerable<NuGetFramework> GetTargetFrameworks()
     {
-        return GetResolvedTargetFrameworks().Select(tfm => tfm.Framework);
+        if (_cachedTfms != null)
+        {
+            return _cachedTfms;
+        }
+
+        var project = GetEvaluatedProject();
+        _cachedTfms = [.. project.GetTargetFrameworkValues().Select(value => ResolveTargetFramework(project, value))];
+        return _cachedTfms;
     }
 
     /// <summary>
@@ -165,21 +172,16 @@ internal class MsbuildProject
     /// <returns><see langword="true"/> if the project targets the given framework.</returns>
     public bool TryGetTargetFramework(string frameworkString, out NuGetFramework framework)
     {
-        var resolvedTargetFrameworks = GetResolvedTargetFrameworks();
-        foreach (var tfm in resolvedTargetFrameworks)
-        {
-            if (tfm.IsAlias && string.Equals(tfm.Value, frameworkString, StringComparison.OrdinalIgnoreCase))
-            {
-                framework = tfm.Framework;
-                return true;
-            }
-        }
-
+        var project = GetEvaluatedProject();
         framework = NuGetFramework.Parse(frameworkString);
-        foreach (var tfm in resolvedTargetFrameworks)
+        foreach (var value in project.GetTargetFrameworkValues())
         {
-            if (!tfm.IsAlias && framework.Equals(tfm.Framework))
+            var candidate = NuGetFramework.Parse(value);
+            if (candidate.IsUnsupported
+                ? string.Equals(value, frameworkString, StringComparison.OrdinalIgnoreCase)
+                : framework.Equals(candidate))
             {
+                framework = ResolveTargetFramework(project, value);
                 return true;
             }
         }
@@ -187,24 +189,12 @@ internal class MsbuildProject
         return false;
     }
 
-    private List<(string Value, NuGetFramework Framework, bool IsAlias)> GetResolvedTargetFrameworks()
-    {
-        if (_cachedTfms != null)
-        {
-            return _cachedTfms;
-        }
-
-        var project = GetEvaluatedProject();
-        _cachedTfms = [.. project.GetTargetFrameworkValues().Select(value => ResolveTargetFramework(project, value))];
-        return _cachedTfms;
-    }
-
-    private (string Value, NuGetFramework Framework, bool IsAlias) ResolveTargetFramework(ProjectInstance project, string targetFramework)
+    private NuGetFramework ResolveTargetFramework(ProjectInstance project, string targetFramework)
     {
         var framework = NuGetFramework.Parse(targetFramework);
         if (!framework.IsUnsupported)
         {
-            return (targetFramework, framework, false);
+            return framework;
         }
 
         // The value is not a framework name, so it may be a TargetFramework alias. Like NuGet restore, determine
@@ -216,11 +206,11 @@ internal class MsbuildProject
         var targetFrameworkMoniker = innerProject.GetPropertyValue("TargetFrameworkMoniker");
         if (string.IsNullOrWhiteSpace(targetFrameworkMoniker))
         {
-            return (targetFramework, framework, false);
+            return framework;
         }
 
         var targetPlatformMoniker = innerProject.GetPropertyValue("TargetPlatformMoniker");
-        return (targetFramework, NuGetFramework.ParseComponents(targetFrameworkMoniker, targetPlatformMoniker), true);
+        return NuGetFramework.ParseComponents(targetFrameworkMoniker, targetPlatformMoniker);
     }
 
     public IEnumerable<string> GetConfigurations()

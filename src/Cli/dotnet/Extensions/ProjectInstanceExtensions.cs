@@ -2,7 +2,6 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using Microsoft.Build.Execution;
-using NuGet.Frameworks;
 
 namespace Microsoft.DotNet.Cli.Extensions;
 
@@ -56,13 +55,6 @@ public static class ProjectInstanceExtensions
             .Concat(projectInstance.GetPropertyCommaSeparatedValues("RuntimeIdentifiers"))
             .Select(value => value.ToLower())
             .Distinct();
-    }
-
-    public static IEnumerable<NuGetFramework> GetTargetFrameworks(this ProjectInstance projectInstance)
-    {
-        return projectInstance
-            .GetTargetFrameworkValues()
-            .Select((frameworkString) => NuGetFramework.Parse(frameworkString));
     }
 
     /// <summary>
