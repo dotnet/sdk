@@ -99,6 +99,21 @@ public static partial class ProcessLifecycleTestApp
             return GetSignalExitCode(cancellationToken);
         }
 
+        if (childMode == "signal-owning-child")
+        {
+            int exitCode = ProcessLifecycle.ExecuteSignalOwningChildProcess(() =>
+            {
+                cancellationToken.WaitHandle.WaitOne();
+                WriteMarker(markerPath, "signal-cancelled");
+                return 0;
+            });
+
+            // Simulate CLI shutdown work that outlasts the automatic forceful deadline.
+            Thread.Sleep(TimeSpan.FromMilliseconds(1500));
+            WriteMarker(markerPath, "shutdown-completed");
+            return exitCode;
+        }
+
         cancellationToken.WaitHandle.WaitOne();
         WriteMarker(
             markerPath,
