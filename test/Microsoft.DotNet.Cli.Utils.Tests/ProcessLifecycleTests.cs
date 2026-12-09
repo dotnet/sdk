@@ -107,6 +107,25 @@ public class ProcessLifecycleTests : SdkTest
     }
 
     [TestMethod]
+    public void SignalOwningChildExitCodeIsNotReplacedAfterSoftCancellationTimeout()
+    {
+        var testDirectory = TestAssetsManager.CreateTestDirectory();
+        using Process child = StartChild("signal-owning-child", testDirectory.Path);
+        try
+        {
+            WaitForMarker(testDirectory.Path, "ready");
+            SendSignal(child, testDirectory.Path, PosixSignal.SIGINT);
+            WaitForMarker(testDirectory.Path, "shutdown-completed");
+            child.WaitForExit(s_waitTimeout).Should().BeTrue();
+            child.ExitCode.Should().Be(0);
+        }
+        finally
+        {
+            StopChild(child);
+        }
+    }
+
+    [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
     public void SecondSigIntBypassesSoftCancellationTimeoutOverride()
     {
