@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class EnumStorageShouldBeInt32Tests
     {
+        public TestContext TestContext { get; set; }
+
         #region CSharpUnitTests
 
         [TestMethod]
@@ -55,7 +57,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -73,7 +75,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(5, 17, EnumStorageShouldBeInt32Analyzer.Rule, "TestEnum1", "long"));
         }
 
@@ -92,7 +94,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(5, 17, EnumStorageShouldBeInt32Analyzer.Rule, "TestEnum2", "sbyte"));
         }
 
@@ -111,7 +113,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(5, 17, EnumStorageShouldBeInt32Analyzer.Rule, "TestEnum3", "ushort"));
         }
         #endregion
@@ -148,7 +150,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Class
                 End Module
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -164,7 +166,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Enum
                 End Module
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(4, 17, EnumStorageShouldBeInt32Analyzer.Rule, "TestEnum1", "Long"));
         }
 
@@ -181,7 +183,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Enum
                 End Module
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(4, 17, EnumStorageShouldBeInt32Analyzer.Rule, "TestEnum2", "Byte"));
         }
 
@@ -198,7 +200,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Enum
                 End Module
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(4, 17, EnumStorageShouldBeInt32Analyzer.Rule, "TestEnum3", "UShort"));
         }
         #endregion

@@ -20,6 +20,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class IdentifiersShouldNotMatchKeywordsMemberParameterRuleTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharpDiagnosticForKeywordNamedParameterOfPublicVirtualMethodInPublicClassAsync()
         {
@@ -29,7 +31,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public virtual void F(int @int) {}
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(4, 31, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.F(int)", "int", "int"));
         }
 
@@ -42,7 +44,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Public Overridable Sub F([int] As Integer)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(3, 30, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.F(Integer)", "int", "int"));
         }
 
@@ -55,7 +57,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public virtual void F(int @int, float @float) {}
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(4, 31, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.F(int, float)", "int", "int"),
                 GetCSharpResultAt(4, 43, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.F(int, float)", "float", "float"));
         }
@@ -69,7 +71,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Public Overridable Sub F([int] As Integer, [float] As Single)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(3, 30, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.F(Integer, Single)", "int", "int"),
                 GetBasicResultAt(3, 48, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.F(Integer, Single)", "float", "float"));
         }
@@ -82,7 +84,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public virtual void F(int @iNt) {}
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -93,7 +95,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Public Overridable Sub F([iNt] As Integer)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
         [TestMethod]
         public async Task CSharpDiagnosticForCaseInsensitiveKeywordNamedParameterOfPublicVirtualMethodInPublicClassAsync()
@@ -104,7 +106,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public virtual void F(int @aDdHaNdLeR) {}
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(4, 31, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.F(int)", "aDdHaNdLeR", "AddHandler"));
         }
 
@@ -117,7 +119,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Public Overridable Sub F([aDdHaNdLeR] As Integer)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(3, 30, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.F(Integer)", "aDdHaNdLeR", "AddHandler"));
         }
 
@@ -130,7 +132,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     protected virtual void F(int @int) {}
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(4, 34, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.F(int)", "int", "int"));
         }
 
@@ -143,7 +145,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Protected Overridable Sub F([int] As Integer)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(3, 33, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.F(Integer)", "int", "int"));
         }
 
@@ -155,7 +157,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     internal virtual void F(int @int) {}
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -166,7 +168,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Friend Overridable Sub F([int] As Integer)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -177,7 +179,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public void F(int @int) {}
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -188,7 +190,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Public Sub F([int] As Integer)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -199,7 +201,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public void F(int int2) {}
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -210,7 +212,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Public Overridable Sub F([int2] As Integer)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -221,7 +223,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public void F(int @int) {}
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -232,7 +234,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Public Overridable Sub F([int] As Integer)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -244,7 +246,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     void F(int @int);
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(4, 16, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "I.F(int)", "int", "int"));
         }
 
@@ -256,7 +258,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 Public Interface I
                     Sub F([int] As Integer)
                 End Interface
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(3, 11, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "I.F(Integer)", "int", "int"));
         }
 
@@ -268,7 +270,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     void F(int @int);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -278,7 +280,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 Friend Interface I
                     Sub F([int] As Integer)
                 End Interface
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -295,7 +297,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public override void F(int @int) {}
                 }
-                """,
+                """, TestContext.CancellationToken,
                 // Diagnostic for the virtual in C, but none for the override in D.
                 GetCSharpResultAt(4, 31, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.F(int)", "int", "int"));
         }
@@ -316,7 +318,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Public Overrides Sub F([int] As Integer)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 // Diagnostic for the virtual in C, but none for the override in D.
                 GetBasicResultAt(3, 30, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.F(Integer)", "int", "int"));
         }
@@ -335,7 +337,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public new void F(int @int) {}
                 }
-                """,
+                """, TestContext.CancellationToken,
                 // Diagnostic for the virtual in C, but none for the override in D.
                 GetCSharpResultAt(4, 31, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.F(int)", "int", "int"));
         }
@@ -356,7 +358,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Public Shadows Sub F([int] As Integer)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 // Diagnostic for the virtual in C, but none for the override in D.
                 GetBasicResultAt(3, 30, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.F(Integer)", "int", "int"));
         }
@@ -375,7 +377,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public virtual new void F(int @int) {}
                 }
-                """,
+                """, TestContext.CancellationToken,
                 // Diagnostics for both the virtual in C, and the virtual new method in D.
                 GetCSharpResultAt(4, 31, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.F(int)", "int", "int"),
                 GetCSharpResultAt(9, 35, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "D.F(int)", "int", "int"));
@@ -397,7 +399,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Public Overridable Shadows Sub F([int] As Integer)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 // Diagnostics for both the virtual in C, and the virtual new method in D.
                 GetBasicResultAt(3, 30, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.F(Integer)", "int", "int"),
                 GetBasicResultAt(10, 38, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "D.F(Integer)", "int", "int"));
@@ -415,7 +417,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         get { return 0; }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 // TODO: FxCop doesn't mention the "get", but the formatting we use displays the "get" for
                 // C# (but not for VB, as shown in the next test).
                 GetCSharpResultAt(4, 33, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.this[int].get", "int", "int"));
@@ -433,7 +435,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         End Get
                     End Property
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(3, 44, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.P(Integer)", "int", "int"));
         }
 
@@ -449,7 +451,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         protected virtual void F(int @int) {}
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(6, 38, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.D.F(int)", "int", "int"));
         }
 
@@ -464,7 +466,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         End Sub
                     End Class
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(4, 37, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.D.F(Integer)", "iNtEgEr", "Integer"));
         }
 
@@ -495,7 +497,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """) },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -517,7 +519,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """) },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -550,7 +552,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         """) },
                     ExpectedDiagnostics = { GetCSharpResultAt(4, 31, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.F(int)", "int", "int"), },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -575,7 +577,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         """) },
                     ExpectedDiagnostics = { GetBasicResultAt(3, 30, IdentifiersShouldNotMatchKeywordsAnalyzer.MemberParameterRule, "C.F(Integer)", "int", "int"), },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, DiagnosticDescriptor rule, params string[] arguments)

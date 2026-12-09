@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class CA1012Tests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestCSPublicAbstractClassAsync()
         {
@@ -34,7 +36,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(code, fix);
+            await VerifyCS.VerifyCodeFixAsync(code, fix, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -52,7 +54,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(code, fix);
+            await VerifyVB.VerifyCodeFixAsync(code, fix, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -66,7 +68,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(code, code);
+            await VerifyCS.VerifyCodeFixAsync(code, code, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -78,7 +80,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(code, code);
+            await VerifyVB.VerifyCodeFixAsync(code, code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -92,7 +94,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(code, code);
+            await VerifyCS.VerifyCodeFixAsync(code, code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -104,7 +106,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(code, code);
+            await VerifyVB.VerifyCodeFixAsync(code, code, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -119,7 +121,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(code, code);
+            await VerifyCS.VerifyCodeFixAsync(code, code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -141,7 +143,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Class
                 End Structure
                 """;
-            await VerifyVB.VerifyCodeFixAsync(code, fix);
+            await VerifyVB.VerifyCodeFixAsync(code, fix, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -165,7 +167,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(code, fix);
+            await VerifyCS.VerifyCodeFixAsync(code, fix, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -187,7 +189,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Class
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(code, fix);
+            await VerifyVB.VerifyCodeFixAsync(code, fix, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -202,7 +204,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(code, code);
+            await VerifyCS.VerifyCodeFixAsync(code, code, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -216,7 +218,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Class
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(code, code);
+            await VerifyVB.VerifyCodeFixAsync(code, code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -244,7 +246,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(code, fix);
+            await VerifyCS.VerifyCodeFixAsync(code, fix, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -272,7 +274,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Class
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(code, fix);
+            await VerifyVB.VerifyCodeFixAsync(code, fix, TestContext.CancellationToken);
         }
     }
 }

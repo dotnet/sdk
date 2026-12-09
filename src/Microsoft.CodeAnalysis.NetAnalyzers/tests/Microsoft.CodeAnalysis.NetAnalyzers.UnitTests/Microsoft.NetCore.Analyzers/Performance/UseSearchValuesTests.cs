@@ -17,6 +17,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     [TestClass]
     public class UseSearchValuesTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestIndexOfAnyAnalyzer()
         {
@@ -1170,10 +1172,10 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await VerifyCodeFixAsync(LanguageVersion.CSharp7_3, source, expected);
         }
 
-        private static async Task VerifyAnalyzerAsync(LanguageVersion languageVersion, string source) =>
+        private async Task VerifyAnalyzerAsync(LanguageVersion languageVersion, string source) =>
             await VerifyCodeFixAsync(languageVersion, source, expected: null);
 
-        private static async Task VerifyCodeFixAsync(LanguageVersion languageVersion, string source, string expected, bool topLevelStatements = false)
+        private async Task VerifyCodeFixAsync(LanguageVersion languageVersion, string source, string expected, bool topLevelStatements = false)
         {
             await new VerifyCS.Test
             {
@@ -1182,7 +1184,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 TestCode = source,
                 FixedCode = expected,
                 TestState = { OutputKind = topLevelStatements ? OutputKind.ConsoleApplication : null },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

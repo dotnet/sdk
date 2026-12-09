@@ -13,6 +13,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class ModuleInitializerAttributeShouldNotBeUsedInLibrariesTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         [DataRow("public", "public", false)]
         [DataRow("public", "internal", false)]
@@ -41,7 +43,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 },
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -72,7 +74,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 },
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -105,7 +107,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 },
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -130,7 +132,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
                 // CS8814 is reported on inaccessible initializers
                 CompilerDiagnostics = CompilerDiagnostics.None
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -158,7 +160,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
                 // CS8814 is reported on inaccessible initializers 
                 CompilerDiagnostics = CompilerDiagnostics.None
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -183,7 +185,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
                 // CS8815 is reported on non-void initializers
                 CompilerDiagnostics = CompilerDiagnostics.None
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -208,7 +210,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
                 // CS8815 is reported on instance initializers
                 CompilerDiagnostics = CompilerDiagnostics.None
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -233,7 +235,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
                 // CS8816 is reported on Generic type initializers
                 CompilerDiagnostics = CompilerDiagnostics.None
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -258,7 +260,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
                 // CS8816 is reported on Generic initializers
                 CompilerDiagnostics = CompilerDiagnostics.None
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

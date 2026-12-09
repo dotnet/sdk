@@ -13,6 +13,8 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests;
 [TestClass]
 public class PreferQuotedFileBasedProgramDirectiveTests
 {
+    public TestContext TestContext { get; set; }
+
     private static DiagnosticResult Expected(string kind, int line = 1)
         => new DiagnosticResult(PreferQuotedFileBasedProgramDirective.Rule).WithLocation("Test0.cs", line, 1).WithArguments(kind);
 
@@ -44,7 +46,7 @@ public class PreferQuotedFileBasedProgramDirectiveTests
             },
             CodeFixTestBehaviors = CodeFixTestBehaviors.SkipLocalDiagnosticCheck,
             SolutionTransforms = { EnableFileBasedProgramFeature },
-        }.RunAsync(CancellationToken.None);
+        }.RunAsync(TestContext.CancellationToken);
     }
 
     [TestMethod]
@@ -75,7 +77,7 @@ public class PreferQuotedFileBasedProgramDirectiveTests
             },
             CodeFixTestBehaviors = CodeFixTestBehaviors.SkipLocalDiagnosticCheck,
             SolutionTransforms = { EnableFileBasedProgramFeature },
-        }.RunAsync(CancellationToken.None);
+        }.RunAsync(TestContext.CancellationToken);
     }
 
     [TestMethod]
@@ -110,7 +112,7 @@ public class PreferQuotedFileBasedProgramDirectiveTests
             },
             CodeFixTestBehaviors = CodeFixTestBehaviors.SkipLocalDiagnosticCheck,
             SolutionTransforms = { EnableFileBasedProgramFeature },
-        }.RunAsync(CancellationToken.None);
+        }.RunAsync(TestContext.CancellationToken);
     }
 
     [TestMethod]
@@ -143,7 +145,7 @@ public class PreferQuotedFileBasedProgramDirectiveTests
             },
             CodeFixTestBehaviors = CodeFixTestBehaviors.SkipLocalDiagnosticCheck,
             SolutionTransforms = { EnableFileBasedProgramFeature },
-        }.RunAsync(CancellationToken.None);
+        }.RunAsync(TestContext.CancellationToken);
     }
 
     [TestMethod]
@@ -176,7 +178,7 @@ public class PreferQuotedFileBasedProgramDirectiveTests
             },
             CodeFixTestBehaviors = CodeFixTestBehaviors.SkipLocalDiagnosticCheck,
             SolutionTransforms = { EnableFileBasedProgramFeature },
-        }.RunAsync(CancellationToken.None);
+        }.RunAsync(TestContext.CancellationToken);
     }
 
     [TestMethod]
@@ -214,7 +216,7 @@ public class PreferQuotedFileBasedProgramDirectiveTests
             CodeFixTestBehaviors = CodeFixTestBehaviors.SkipLocalDiagnosticCheck,
             NumberOfFixAllIterations = 1,
             SolutionTransforms = { EnableFileBasedProgramFeature },
-        }.RunAsync(CancellationToken.None);
+        }.RunAsync(TestContext.CancellationToken);
     }
 
     [TestMethod]
@@ -241,7 +243,7 @@ public class PreferQuotedFileBasedProgramDirectiveTests
                 },
             },
             SolutionTransforms = { EnableFileBasedProgramFeature },
-        }.RunAsync(CancellationToken.None);
+        }.RunAsync(TestContext.CancellationToken);
     }
 
     [TestMethod]
@@ -263,7 +265,7 @@ public class PreferQuotedFileBasedProgramDirectiveTests
                 },
             },
             SolutionTransforms = { EnableFileBasedProgramFeature },
-        }.RunAsync(CancellationToken.None);
+        }.RunAsync(TestContext.CancellationToken);
     }
 
     [TestMethod]
@@ -283,7 +285,7 @@ public class PreferQuotedFileBasedProgramDirectiveTests
                 ExpectedDiagnostics = { Expected("package") },
             },
             SolutionTransforms = { EnableFileBasedProgramFeature },
-        }.RunAsync(CancellationToken.None);
+        }.RunAsync(TestContext.CancellationToken);
     }
 
     [TestMethod]
@@ -320,7 +322,7 @@ public class PreferQuotedFileBasedProgramDirectiveTests
             },
             CodeFixTestBehaviors = CodeFixTestBehaviors.SkipLocalDiagnosticCheck,
             SolutionTransforms = { EnableFileBasedProgramFeature },
-        }.RunAsync(CancellationToken.None);
+        }.RunAsync(TestContext.CancellationToken);
     }
 
     [TestMethod]
@@ -352,7 +354,7 @@ public class PreferQuotedFileBasedProgramDirectiveTests
             },
             CodeFixTestBehaviors = CodeFixTestBehaviors.SkipLocalDiagnosticCheck,
             SolutionTransforms = { EnableFileBasedProgramFeature },
-        }.RunAsync(CancellationToken.None);
+        }.RunAsync(TestContext.CancellationToken);
     }
 
     [TestMethod]
@@ -389,7 +391,7 @@ public class PreferQuotedFileBasedProgramDirectiveTests
             },
             CodeFixTestBehaviors = CodeFixTestBehaviors.SkipLocalDiagnosticCheck,
             SolutionTransforms = { EnableFileBasedProgramFeature },
-        }.RunAsync(CancellationToken.None);
+        }.RunAsync(TestContext.CancellationToken);
     }
 
     private static Solution EnableFileBasedProgramFeature(Solution solution, ProjectId projectId)

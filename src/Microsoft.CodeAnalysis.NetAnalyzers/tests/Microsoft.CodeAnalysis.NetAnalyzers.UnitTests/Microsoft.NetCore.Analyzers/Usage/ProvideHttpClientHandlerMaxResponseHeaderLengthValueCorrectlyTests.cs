@@ -14,6 +14,8 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
     [TestClass]
     public class ProvideHttpClientHandlerMaxResponseHeaderLengthValueCorrectlyTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA2262_ProvideCorrectValueFor_HttpClientHandlerMaxResponseHeader_DiagnosticAsync()
         {
@@ -66,7 +68,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                                 }
 
 
-                """,
+                """, TestContext.CancellationToken,
             VerifyCS.Diagnostic(ProvideHttpClientHandlerMaxResponseHeaderLengthValueCorrectly.RuleId).WithLocation(0).WithArguments(242426),
             VerifyCS.Diagnostic(ProvideHttpClientHandlerMaxResponseHeaderLengthValueCorrectly.RuleId).WithLocation(1).WithArguments(242424),
             VerifyCS.Diagnostic(ProvideHttpClientHandlerMaxResponseHeaderLengthValueCorrectly.RuleId).WithLocation(2).WithArguments(1414),
@@ -89,7 +91,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                                     End Sub
                                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             VerifyVB.Diagnostic(ProvideHttpClientHandlerMaxResponseHeaderLengthValueCorrectly.RuleId).WithLocation(0).WithArguments(65536)
             );
         }

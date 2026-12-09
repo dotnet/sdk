@@ -17,6 +17,8 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
     [TestClass]
     public class AvoidInfiniteRecursionTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task PropertySetterRecursion_DiagnosticAsync()
         {
@@ -32,7 +34,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(8, 13, AvoidInfiniteRecursion.Rule, "Abc"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -44,7 +46,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         End Set
                     End Property
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(5, 13, AvoidInfiniteRecursion.Rule, "Abc"));
         }
 
@@ -66,7 +68,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 17, AvoidInfiniteRecursion.MaybeRule, "Abc"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -80,7 +82,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         End Set
                     End Property
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 17, AvoidInfiniteRecursion.MaybeRule, "Abc"));
         }
 
@@ -102,7 +104,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 17, AvoidInfiniteRecursion.MaybeRule, "Abc"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -116,7 +118,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         End Set
                     End Property
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 17, AvoidInfiniteRecursion.MaybeRule, "Abc"));
         }
 
@@ -136,7 +138,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class A
@@ -148,7 +150,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         End Set
                     End Property
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -167,7 +169,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class A
@@ -179,7 +181,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         End Set
                     End Property
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -200,7 +202,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 32, AvoidInfiniteRecursion.MaybeRule, "Abc"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -217,7 +219,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         End Set
                     End Property
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(8, 37, AvoidInfiniteRecursion.MaybeRule, "Abc"));
         }
 
@@ -238,7 +240,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 32, AvoidInfiniteRecursion.MaybeRule, "Abc"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -254,7 +256,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         End Set
                     End Property
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(8, 37, AvoidInfiniteRecursion.MaybeRule, "Abc"));
         }
 
@@ -281,7 +283,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -301,7 +303,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         End Set
                     End Property
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -326,7 +328,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(14, 17, AvoidInfiniteRecursion.MaybeRule, "Abc"));
         }
 
@@ -346,7 +348,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class A
@@ -358,7 +360,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         End Set
                     End Property
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private DiagnosticResult GetCSharpResultAt(int line, int column, DiagnosticDescriptor rule, string symbolName)

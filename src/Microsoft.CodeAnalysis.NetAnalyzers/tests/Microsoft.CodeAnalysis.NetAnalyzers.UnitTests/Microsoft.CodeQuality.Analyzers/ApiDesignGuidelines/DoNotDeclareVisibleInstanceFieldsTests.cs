@@ -17,6 +17,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class DoNotDeclareVisibleInstanceFieldsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharp_PublicVariable_PublicContainingTypeAsync()
         {
@@ -26,7 +28,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public string field;
                 }
-                """, GetCSharpResultAt(4, 19));
+                """, TestContext.CancellationToken, GetCSharpResultAt(4, 19));
         }
 
         [TestMethod]
@@ -37,7 +39,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 Public Class A
                     Public field As System.String
                 End Class
-                """, GetBasicResultAt(3, 12));
+                """, TestContext.CancellationToken, GetBasicResultAt(3, 12));
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -53,7 +55,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public string field;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -67,7 +69,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Public field As System.String
                     End Class
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -78,7 +80,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     string field;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -88,7 +90,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 Public Class A
                     Dim field As System.String
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -99,7 +101,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public static string field;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -109,7 +111,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 Public Class A
                     Public Shared field as System.String
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -120,7 +122,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public static readonly string field;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -130,7 +132,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 Public Class A
                     Public Shared ReadOnly field as System.String
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -141,7 +143,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public const string field = "X";
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -151,7 +153,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 Public Class A
                     Public Const field as System.String = "X"
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -163,7 +165,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     protected string field;
                 }
-                """, GetCSharpResultAt(4, 22));
+                """, TestContext.CancellationToken, GetCSharpResultAt(4, 22));
         }
 
         [TestMethod]
@@ -174,7 +176,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 Public Class A
                     Protected field As System.String
                 End Class
-                """, GetBasicResultAt(3, 15));
+                """, TestContext.CancellationToken, GetBasicResultAt(3, 15));
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -190,7 +192,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                 protected string field;
                             }
                         }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -205,7 +207,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             End Class
                         End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -216,7 +218,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {
                             protected static string field;
                         }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -226,7 +228,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Public Class A
                             Protected Shared field as System.String
                         End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -237,7 +239,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {
                             protected static readonly string field;
                         }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -247,7 +249,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Public Class A
                             Protected Shared ReadOnly field as System.String
                         End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -258,7 +260,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {
                             protected const string field = "X";
                         }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -268,7 +270,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Public Class A
                             Protected Const field as System.String = "X"
                         End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -280,7 +282,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     protected internal string field;
                 }
-                """, GetCSharpResultAt(4, 31));
+                """, TestContext.CancellationToken, GetCSharpResultAt(4, 31));
         }
 
         [TestMethod]
@@ -291,7 +293,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 Public Class A
                     Protected Friend field As System.String
                 End Class
-                """, GetBasicResultAt(3, 22));
+                """, TestContext.CancellationToken, GetBasicResultAt(3, 22));
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -307,7 +309,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                 protected internal string field;
                             }
                         }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -322,7 +324,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             End Class
                         End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -333,7 +335,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {
                             protected internal static string field;
                         }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -343,7 +345,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Public Class A
                             Protected Friend Shared field as System.String
                         End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -354,7 +356,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {
                             protected internal static readonly string field;
                         }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -364,7 +366,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Public Class A
                             Protected Friend Shared ReadOnly field as System.String
                         End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -375,7 +377,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {
                             protected internal const string field = "X";
                         }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -385,7 +387,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Public Class A
                             Protected Friend Const field as System.String = "X"
                         End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4149, "https://github.com/dotnet/roslyn-analyzers/issues/4149")]
@@ -405,7 +407,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public int F;
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.Runtime.InteropServices
@@ -419,7 +421,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 Public Structure S
                     Public F As Integer
                 End Structure
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4149, "https://github.com/dotnet/roslyn-analyzers/issues/4149")]
@@ -452,7 +454,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             var vbCode = """
                 Public Structure S
@@ -473,7 +475,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column)

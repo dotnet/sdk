@@ -12,6 +12,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     [TestClass]
     public sealed class ConstantExpectedTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         [DataRow("char", "char.MinValue", "char.MaxValue")]
         [DataRow("sbyte", "sbyte.MinValue", "sbyte.MaxValue")]
@@ -1086,7 +1088,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         .WithArguments("int"));
         }
 
-        private static async Task TestCSAsync(string source, params DiagnosticResult[] diagnosticResults)
+        private async Task TestCSAsync(string source, params DiagnosticResult[] diagnosticResults)
         {
             var test = new VerifyCS.Test
             {
@@ -1095,10 +1097,10 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.Preview,
             };
             test.ExpectedDiagnostics.AddRange(diagnosticResults);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task TestCSMissingAttributeAsync(string source, params DiagnosticResult[] diagnosticResults)
+        private async Task TestCSMissingAttributeAsync(string source, params DiagnosticResult[] diagnosticResults)
         {
             var test = new VerifyCS.Test
             {
@@ -1108,7 +1110,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             };
             test.TestState.Sources.Add(SimilarAttributeSource);
             test.ExpectedDiagnostics.AddRange(diagnosticResults);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         private const string SimilarAttributeSource = """

@@ -21,6 +21,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class PreferAsSpanOverSubstringTests
     {
+        public TestContext TestContext { get; set; }
+
         public static IEnumerable<object[]> Data_SubstringAsSpanPair_CS
         {
             get
@@ -78,7 +80,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -119,7 +121,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -157,7 +159,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -204,7 +206,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_MultipleArguments_WithAvailableSpanOverloads
@@ -271,7 +273,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -309,7 +311,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_NamedArguments_CS
@@ -444,7 +446,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_NamedArguments_VB
@@ -587,7 +589,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_WhenRoscharOverloadAlreadySelected_SubstringConvertedToAsSpan
@@ -644,7 +646,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -675,7 +677,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_NestedViolations
@@ -747,7 +749,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 NumberOfIncrementalIterations = incrementalIterations,
             };
             test.TestState.ExpectedDiagnostics.AddRange(locations.Select(CS.DiagnosticAt));
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -781,7 +783,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 NumberOfIncrementalIterations = incrementalIterations,
             };
             test.TestState.ExpectedDiagnostics.AddRange(locations.Select(VB.DiagnosticAt));
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -810,7 +812,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -847,7 +849,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -882,7 +884,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -925,7 +927,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -972,7 +974,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 options = options.WithGlobalImports(globalSystemImport);
                 return solution.WithProjectCompilationOptions(id, options);
             });
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         //  No VB counterpart because imports must precede all declarations in VB.
@@ -1007,7 +1009,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ExpectedDiagnostics = { CS.DiagnosticAt(0) },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1041,7 +1043,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ExpectedDiagnostics = { CS.DiagnosticAt(0) },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1095,7 +1097,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_MultipleCandidateOverloads_SingleBestCandidate_CS
@@ -1140,7 +1142,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ExpectedDiagnostics = { CS.DiagnosticAt(0) },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_MultipleCandidateOVerloads_SingleBestCandidate_VB
@@ -1208,7 +1210,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_MultipleCandidateOverloads_Ambiguous_CS
@@ -1251,7 +1253,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ExpectedDiagnostics = { CS.DiagnosticAt(0) },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_MultipleCandidateOverloads_Ambiguous_VB
@@ -1312,7 +1314,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_NoRoscharOverload_CS
@@ -1366,7 +1368,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_NoRoscharOverload_VB
@@ -1425,7 +1427,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_InvalidOverloads_CS
@@ -1494,7 +1496,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_InvalidOverloads_VB
@@ -1569,7 +1571,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1621,7 +1623,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1673,7 +1675,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1735,7 +1737,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1799,7 +1801,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         //  No VB counterpart because VB doesn't support ref-like types in APIs.
@@ -1835,7 +1837,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         //  No VB counterpart because VB doesn't support ref-like types in APIs.
@@ -1886,7 +1888,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1909,7 +1911,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = testCode,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1942,7 +1944,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         #region Helpers

@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
     [TestClass]
     public class ProvideCorrectArgumentToEnumHasFlagTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA2248_EnumTypesAreDifferent_DiagnosticAsync()
         {
@@ -34,7 +36,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         {|#0:m.HasFlag(OtherEnum.A)|};
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 VerifyCS.Diagnostic(ProvideCorrectArgumentToEnumHasFlag.DifferentTypeRule).WithLocation(0).WithArguments("OtherEnum", "MyEnum"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -56,7 +58,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         {|#0:m.HasFlag(OtherEnum.A)|}
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 VerifyVB.Diagnostic(ProvideCorrectArgumentToEnumHasFlag.DifferentTypeRule).WithLocation(0).WithArguments("OtherEnum", "MyEnum"));
         }
 
@@ -76,7 +78,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         m.HasFlag(MyEnum.A);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -92,7 +94,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         m.HasFlag(MyEnum.A)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -110,7 +112,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         m.HasFlag(MyEnum.A);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -125,7 +127,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         m.HasFlag(MyEnum.A)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -145,7 +147,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         {|#0:m.HasFlag(OtherEnum.A)|};
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 VerifyCS.Diagnostic(ProvideCorrectArgumentToEnumHasFlag.DifferentTypeRule).WithLocation(0).WithArguments("OtherEnum", "MyEnum"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -165,7 +167,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         {|#0:m.HasFlag(OtherEnum.A)|}
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 VerifyVB.Diagnostic(ProvideCorrectArgumentToEnumHasFlag.DifferentTypeRule).WithLocation(0).WithArguments("OtherEnum", "MyEnum"));
         }
 
@@ -188,7 +190,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         {|#0:m.HasFlag(null)|};
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 VerifyCS.Diagnostic(ProvideCorrectArgumentToEnumHasFlag.DifferentTypeRule).WithLocation(0).WithArguments("<null>", "MyEnum"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -210,7 +212,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         {|#0:m.HasFlag(Nothing)|}
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 VerifyVB.Diagnostic(ProvideCorrectArgumentToEnumHasFlag.DifferentTypeRule).WithLocation(0).WithArguments("<Nothing>", "MyEnum"));
         }
 
@@ -235,7 +237,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         value.GetType() == flag.GetType()
                             && value.HasFlag(flag);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4180, "https://github.com/dotnet/roslyn-analyzers/issues/4180")]
@@ -257,7 +259,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     public bool HaveFlag(T1 flag) =>
                         value.HasFlag(flag);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
     }
 }

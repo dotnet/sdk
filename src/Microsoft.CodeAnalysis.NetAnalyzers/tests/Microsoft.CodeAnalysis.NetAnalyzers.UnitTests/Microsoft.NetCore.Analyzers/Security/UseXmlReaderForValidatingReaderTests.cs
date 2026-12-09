@@ -12,6 +12,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class UseXmlReaderForValidatingReaderTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestStreamAndXmlNodeTypeAndXmlParseContextParametersDiagnosticAsync()
         {
@@ -28,7 +30,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var obj = new XmlValidatingReader(xmlFragment, fragType, context);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 19, "XmlValidatingReader", "XmlValidatingReader"));
         }
 
@@ -47,7 +49,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var obj = new XmlValidatingReader(xmlFragment, fragType, context);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 19, "XmlValidatingReader", "XmlValidatingReader"));
         }
 
@@ -65,7 +67,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var obj = new XmlValidatingReader(xmlReader);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)

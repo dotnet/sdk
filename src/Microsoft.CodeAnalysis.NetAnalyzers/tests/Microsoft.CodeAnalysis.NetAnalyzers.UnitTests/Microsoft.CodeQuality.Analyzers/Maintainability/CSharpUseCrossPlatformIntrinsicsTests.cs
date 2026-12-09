@@ -14,6 +14,8 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     [TestClass]
     public partial class CSharpUseCrossPlatformIntrinsicsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public void DiagnosticDescriptors_HaveCorrectTitleAndDescription()
         {
@@ -61,7 +63,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 },
                 FixedCode = fixedCode,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net80
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -100,7 +102,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 },
                 FixedCode = fixedCode,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net80
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -139,7 +141,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 },
                 FixedCode = fixedCode,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net80
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -173,7 +175,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 test.ExpectedDiagnostics.Add(VerifyCS.Diagnostic(Rules[(int)RuleKind.op_Addition]).WithLocation(location));
             }
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
 
             static string ExpressionBodiedMethod(string expression)
                 => "using System;\r\n"
@@ -206,7 +208,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 test.ExpectedDiagnostics.Add(VerifyCS.Diagnostic(Rules[(int)RuleKind.op_Addition]).WithLocation(location));
             }
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
 
             static string MethodBody(IEnumerable<string> statements)
                 => "using System;\r\n"

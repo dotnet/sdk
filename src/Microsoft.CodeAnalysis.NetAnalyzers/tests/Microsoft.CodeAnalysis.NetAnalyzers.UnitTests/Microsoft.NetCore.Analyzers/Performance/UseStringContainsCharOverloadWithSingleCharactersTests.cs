@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     [TestClass]
     public class UseStringContainsCharOverloadWithSingleCharactersTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharp_RegularStringLiteral_FixedAsync()
         {
@@ -177,7 +179,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.NetStandard.NetStandard20
             };
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -201,7 +203,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     End Class
                     """
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -225,7 +227,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     End Class
                     """
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -276,17 +278,17 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     End Class
                     """
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyCSCodeFixWithGivenReferenceAssembliesAsync(string source, ReferenceAssemblies referenceAssemblies, string fixedSource)
+        private async Task VerifyCSCodeFixWithGivenReferenceAssembliesAsync(string source, ReferenceAssemblies referenceAssemblies, string fixedSource)
         {
             await new VerifyCS.Test()
             {
                 TestCode = source,
                 ReferenceAssemblies = referenceAssemblies,
                 FixedCode = fixedSource
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

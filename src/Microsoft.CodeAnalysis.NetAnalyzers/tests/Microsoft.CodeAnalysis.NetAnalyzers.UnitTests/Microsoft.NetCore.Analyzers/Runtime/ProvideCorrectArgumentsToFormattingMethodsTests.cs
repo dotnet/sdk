@@ -17,6 +17,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class ProvideCorrectArgumentsToFormattingMethodsTests
     {
+        public TestContext TestContext { get; set; }
+
         #region Diagnostic Tests
 
         [TestMethod]
@@ -46,7 +48,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 17),
             GetCSharpResultAt(9, 17),
             GetCSharpResultAt(10, 17),
@@ -79,7 +81,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 9),
             GetCSharpResultAt(9, 9),
             GetCSharpResultAt(10, 9),
@@ -106,7 +108,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 9),
             GetCSharpResultAt(9, 9),
             GetCSharpResultAt(10, 9),
@@ -148,7 +150,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.WriteLine("{0} {0} {0} {0} {0}", 1);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -179,7 +181,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 17, ProvideCorrectArgumentsToFormattingMethodsAnalyzer.ArgumentCountRule),
             GetCSharpResultAt(10, 17, ProvideCorrectArgumentsToFormattingMethodsAnalyzer.ArgumentCountRule),
             GetCSharpResultAt(11, 17, ProvideCorrectArgumentsToFormattingMethodsAnalyzer.InvalidFormatRule),
@@ -208,7 +210,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 17),
             GetCSharpResultAt(9, 9),
             GetCSharpResultAt(10, 9));
@@ -233,7 +235,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -260,7 +262,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(6, 17),
             GetBasicResultAt(7, 17),
             GetBasicResultAt(8, 17),
@@ -295,7 +297,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(6, 9),
             GetBasicResultAt(7, 9),
             GetBasicResultAt(8, 9),
@@ -327,7 +329,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(6, 9),
             GetBasicResultAt(7, 9),
             GetBasicResultAt(8, 9),
@@ -363,7 +365,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.WriteLine("{0} {1} {2} {3} {4}", 1, 2, 3, 4, 5)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -381,7 +383,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(6, 17),
             GetBasicResultAt(7, 9),
             GetBasicResultAt(8, 9));
@@ -409,7 +411,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.Write("{0 , -10  :   {{escape}}  y} {1} {2} {3} {4}", 1, 2, 3, 4, 5);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -461,7 +463,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     GetCSharpResultAt(8, 17));
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var basicTest = new VerifyVB.Test
             {
@@ -499,7 +501,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     GetBasicResultAt(8, 17));
             }
 
-            await basicTest.RunAsync(CancellationToken.None);
+            await basicTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -537,7 +539,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
             };
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var basicTest = new VerifyVB.Test
             {
@@ -566,7 +568,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
             };
 
-            await basicTest.RunAsync(CancellationToken.None);
+            await basicTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -619,7 +621,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     GetCSharpResultAt(8, 17));
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var basicTest = new VerifyVB.Test
             {
@@ -657,7 +659,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     GetBasicResultAt(8, 17));
             }
 
-            await basicTest.RunAsync(CancellationToken.None);
+            await basicTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -693,7 +695,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 // Test0.cs(10,17): warning CA2241: Provide correct arguments to formatting methods
                 GetCSharpResultAt(10, 17));
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var basicTest = new VerifyVB.Test
             {
@@ -724,7 +726,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 // Test0.vb(10,17): warning CA2241: Provide correct arguments to formatting methods
                 GetBasicResultAt(10, 17));
 
-            await basicTest.RunAsync(CancellationToken.None);
+            await basicTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -800,7 +802,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     ReferenceAssemblies = ReferenceAssemblies.Net.Net70,
                 },
                 MarkupOptions = MarkupOptions.UseFirstDescriptor,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -872,7 +874,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     ReferenceAssemblies = ReferenceAssemblies.Net.Net70,
                 },
                 MarkupOptions = MarkupOptions.UseFirstDescriptor,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -918,7 +920,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -957,7 +959,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(ProvideCorrectArgumentsToFormattingMethodsAnalyzer.InvalidFormatRule).WithLocation(0),
                     VerifyCS.Diagnostic(ProvideCorrectArgumentsToFormattingMethodsAnalyzer.InvalidFormatRule).WithLocation(1),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -988,7 +990,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                     """,
                 ExpectedDiagnostics = { VerifyCS.Diagnostic(ProvideCorrectArgumentsToFormattingMethodsAnalyzer.InvalidFormatRule).WithLocation(0) },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1024,7 +1026,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             csharpTest.ExpectedDiagnostics.Add(
                 GetCSharpResultAt(11, 17, ProvideCorrectArgumentsToFormattingMethodsAnalyzer.InvalidFormatRule));
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
         #endregion

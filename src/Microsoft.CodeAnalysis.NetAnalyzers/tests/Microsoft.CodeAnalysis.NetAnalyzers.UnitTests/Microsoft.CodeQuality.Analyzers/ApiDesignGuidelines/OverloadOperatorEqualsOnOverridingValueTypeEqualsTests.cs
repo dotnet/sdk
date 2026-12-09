@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 {
     public partial class OverloadOperatorEqualsOnOverridingValueTypeEqualsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA2231NoWarningCSharpAsync()
         {
@@ -39,7 +41,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             return true;
                         }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -57,7 +59,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         }
                     }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2231CSharpResultAt(4, 19));
         }
 
@@ -85,7 +87,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             }
                         }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -110,7 +112,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             return true;
                         }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -136,7 +138,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         }
                     }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2231CSharpResultAt(4, 19),
             GetCA2231CSharpResultAt(11, 23));
         }
@@ -164,7 +166,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             return false;
                         }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -182,7 +184,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -196,7 +198,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return True
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -212,7 +214,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Function
                 End Structure
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2231BasicResultAt(4, 18));
         }
 
@@ -235,7 +237,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         End Function
                     End Structure
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -255,7 +257,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return True
                     End Function
                 End Structure
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -277,7 +279,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Structure
                 End Structure
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2231BasicResultAt(4, 18),
             GetCA2231BasicResultAt(9, 22));
         }
@@ -301,7 +303,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return True
                     End Operator
                 End Structure
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCA2231CSharpResultAt(int line, int column)

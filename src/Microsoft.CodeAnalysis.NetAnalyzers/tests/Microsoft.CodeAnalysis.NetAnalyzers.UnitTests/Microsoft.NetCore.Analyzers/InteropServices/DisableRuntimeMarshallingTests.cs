@@ -17,6 +17,8 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests.Microsoft.NetCore.Analyz
     [TestClass]
     public class DisableRuntimeMarshallingTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CS_PInvokeWithSetLastError_Emits_Diagnostic()
         {
@@ -1653,7 +1655,7 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests.Microsoft.NetCore.Analyz
             await VerifyVBAnalyzerAsync(source);
         }
 
-        private static async Task VerifyCSAnalyzerWithAdditionalSourceAsync(string source, string additionalSourceFile)
+        private async Task VerifyCSAnalyzerWithAdditionalSourceAsync(string source, string additionalSourceFile)
         {
             var test = new VerifyCS.Test
             {
@@ -1665,10 +1667,10 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests.Microsoft.NetCore.Analyz
 
             test.TestState.Sources.Add(additionalSourceFile);
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyCSAnalyzerWithAdditionalAssemblyAsync(string source, string additionalReferencedAssemblySource)
+        private async Task VerifyCSAnalyzerWithAdditionalAssemblyAsync(string source, string additionalReferencedAssemblySource)
         {
             var test = new VerifyCS.Test
             {
@@ -1687,15 +1689,15 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests.Microsoft.NetCore.Analyz
             test.TestState.AdditionalProjects.Add(AdditionalAssemblyName, additionalProject);
             test.TestState.AdditionalProjectReferences.Add(AdditionalAssemblyName);
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
-        private static Task VerifyCSAnalyzerAsync(string source, bool allowUnsafeBlocks = false)
+        private Task VerifyCSAnalyzerAsync(string source, bool allowUnsafeBlocks = false)
         {
             return VerifyCSCodeFixAsync(source, source, allowUnsafeBlocks);
         }
 
-        private static async Task VerifyCSCodeFixAsync(string source, string codeFix, bool allowUnsafeBlocks = false)
+        private async Task VerifyCSCodeFixAsync(string source, string codeFix, bool allowUnsafeBlocks = false)
         {
             var test = new VerifyCS.Test
             {
@@ -1720,10 +1722,10 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests.Microsoft.NetCore.Analyz
             test.FixedState.MarkupHandling = MarkupMode.Allow;
             test.MarkupOptions = MarkupOptions.UseFirstDescriptor;
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyVBAnalyzerAsync(string source)
+        private async Task VerifyVBAnalyzerAsync(string source)
         {
             var test = new VerifyVB.Test
             {
@@ -1733,7 +1735,7 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests.Microsoft.NetCore.Analyz
             };
             test.MarkupOptions = MarkupOptions.UseFirstDescriptor;
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
     }
 }

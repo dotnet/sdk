@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class ParameterNamesShouldMatchBaseDeclarationTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task VerifyNoFalsePositivesAreReportedAsync()
         {
@@ -24,49 +26,49 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                            {
                                                public void TestMethod() { }
                                            }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyCS.VerifyAnalyzerAsync("""
                 public class TestClass
                                            {
                                                public void TestMethod(string arg1, string arg2) { }
                                            }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyCS.VerifyAnalyzerAsync("""
                 public class TestClass
                                            {
                                                public void TestMethod(string arg1, string arg2, __arglist) { }
                                            }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyCS.VerifyAnalyzerAsync("""
                 public class TestClass
                                            {
                                                public void TestMethod(string arg1, string arg2, params string[] arg3) { }
                                            }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class TestClass
                                               Public Sub TestMethod()
                                               End Sub
                                           End Class
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class TestClass
                                               Public Sub TestMethod(arg1 As String, arg2 As String)
                                               End Sub
                                           End Class
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class TestClass
                                               Public Sub TestMethod(arg1 As String, arg2 As String, ParamArray arg3() As String)
                                               End Sub
                                           End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -82,7 +84,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                            {
                                                public override void TestMethod(string arg1, string arg2) { }
                                            }
-                """,
+                """, TestContext.CancellationToken,
                          GetCSharpResultAt(8, 71, "void TestClass.TestMethod(string arg1, string arg2)", "arg1", "baseArg1", "void BaseClass.TestMethod(string baseArg1, string baseArg2)"),
                          GetCSharpResultAt(8, 84, "void TestClass.TestMethod(string arg1, string arg2)", "arg2", "baseArg2", "void BaseClass.TestMethod(string baseArg1, string baseArg2)"));
 
@@ -96,7 +98,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                            {
                                                public override void TestMethod(string arg1, string arg2, __arglist) { }
                                            }
-                """,
+                """, TestContext.CancellationToken,
                          GetCSharpResultAt(8, 71, "void TestClass.TestMethod(string arg1, string arg2, __arglist)", "arg1", "baseArg1", "void BaseClass.TestMethod(string baseArg1, string baseArg2, __arglist)"),
                          GetCSharpResultAt(8, 84, "void TestClass.TestMethod(string arg1, string arg2, __arglist)", "arg2", "baseArg2", "void BaseClass.TestMethod(string baseArg1, string baseArg2, __arglist)"));
 
@@ -110,7 +112,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                            {
                                                public override void TestMethod(string arg1, string arg2, params string[] arg3) { }
                                            }
-                """,
+                """, TestContext.CancellationToken,
                          GetCSharpResultAt(8, 71, "void TestClass.TestMethod(string arg1, string arg2, params string[] arg3)", "arg1", "baseArg1", "void BaseClass.TestMethod(string baseArg1, string baseArg2, params string[] baseArg3)"),
                          GetCSharpResultAt(8, 84, "void TestClass.TestMethod(string arg1, string arg2, params string[] arg3)", "arg2", "baseArg2", "void BaseClass.TestMethod(string baseArg1, string baseArg2, params string[] baseArg3)"),
                          GetCSharpResultAt(8, 106, "void TestClass.TestMethod(string arg1, string arg2, params string[] arg3)", "arg3", "baseArg3", "void BaseClass.TestMethod(string baseArg1, string baseArg2, params string[] baseArg3)"));
@@ -126,7 +128,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                               Public Overrides Sub TestMethod(arg1 As String, arg2 As String)
                                               End Sub
                                           End Class
-                """,
+                """, TestContext.CancellationToken,
                          GetBasicResultAt(8, 63, "Sub TestClass.TestMethod(arg1 As String, arg2 As String)", "arg1", "baseArg1", "Sub BaseClass.TestMethod(baseArg1 As String, baseArg2 As String)"),
                          GetBasicResultAt(8, 79, "Sub TestClass.TestMethod(arg1 As String, arg2 As String)", "arg2", "baseArg2", "Sub BaseClass.TestMethod(baseArg1 As String, baseArg2 As String)"));
 
@@ -141,7 +143,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                               Public Overrides Sub TestMethod(arg1 As String, arg2 As String, ParamArray arg3 As String())
                                               End Sub
                                           End Class
-                """,
+                """, TestContext.CancellationToken,
                          GetBasicResultAt(8, 63, "Sub TestClass.TestMethod(arg1 As String, arg2 As String, ParamArray arg3 As String())", "arg1", "baseArg1", "Sub BaseClass.TestMethod(baseArg1 As String, baseArg2 As String, ParamArray baseArg3 As String())"),
                          GetBasicResultAt(8, 79, "Sub TestClass.TestMethod(arg1 As String, arg2 As String, ParamArray arg3 As String())", "arg2", "baseArg2", "Sub BaseClass.TestMethod(baseArg1 As String, baseArg2 As String, ParamArray baseArg3 As String())"),
                          GetBasicResultAt(8, 106, "Sub TestClass.TestMethod(arg1 As String, arg2 As String, ParamArray arg3 As String())", "arg3", "baseArg3", "Sub BaseClass.TestMethod(baseArg1 As String, baseArg2 As String, ParamArray baseArg3 As String())"));
@@ -160,7 +162,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                            {
                                                internal override void TestMethod(string arg1, string arg2) { }
                                            }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyCS.VerifyAnalyzerAsync("""
                 internal abstract class BaseClass
@@ -172,7 +174,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                            {
                                                public override void TestMethod(string arg1, string arg2, __arglist) { }
                                            }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyCS.VerifyAnalyzerAsync("""
                 internal class OuterClass
@@ -187,7 +189,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                    public override void TestMethod(string arg1, string arg2, params string[] arg3) { }
                                                }
                                            }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Friend MustInherit Class BaseClass
@@ -200,7 +202,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                               Public Overrides Sub TestMethod(arg1 As String, arg2 As String)
                                               End Sub
                                           End Class
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public MustInherit Class BaseClass
@@ -213,7 +215,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                               Friend Overrides Sub TestMethod(arg1 As String, arg2 As String, ParamArray arg3 As String())
                                               End Sub
                                           End Class
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Friend Class OuterClass
@@ -228,7 +230,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                   End Sub
                                               End Class
                                           End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -244,7 +246,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                            {
                                                public void TestMethod(string arg1, string arg2) { }
                                            }
-                """,
+                """, TestContext.CancellationToken,
                          GetCSharpResultAt(8, 62, "void TestClass.TestMethod(string arg1, string arg2)", "arg1", "baseArg1", "void IBase.TestMethod(string baseArg1, string baseArg2)"),
                          GetCSharpResultAt(8, 75, "void TestClass.TestMethod(string arg1, string arg2)", "arg2", "baseArg2", "void IBase.TestMethod(string baseArg1, string baseArg2)"));
 
@@ -258,7 +260,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                            {
                                                public void TestMethod(string arg1, string arg2, __arglist) { }
                                            }
-                """,
+                """, TestContext.CancellationToken,
                          GetCSharpResultAt(8, 62, "void TestClass.TestMethod(string arg1, string arg2, __arglist)", "arg1", "baseArg1", "void IBase.TestMethod(string baseArg1, string baseArg2, __arglist)"),
                          GetCSharpResultAt(8, 75, "void TestClass.TestMethod(string arg1, string arg2, __arglist)", "arg2", "baseArg2", "void IBase.TestMethod(string baseArg1, string baseArg2, __arglist)"));
 
@@ -272,7 +274,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                            {
                                                public void TestMethod(string arg1, string arg2, params string[] arg3) { }
                                            }
-                """,
+                """, TestContext.CancellationToken,
                          GetCSharpResultAt(8, 62, "void TestClass.TestMethod(string arg1, string arg2, params string[] arg3)", "arg1", "baseArg1", "void IBase.TestMethod(string baseArg1, string baseArg2, params string[] baseArg3)"),
                          GetCSharpResultAt(8, 75, "void TestClass.TestMethod(string arg1, string arg2, params string[] arg3)", "arg2", "baseArg2", "void IBase.TestMethod(string baseArg1, string baseArg2, params string[] baseArg3)"),
                          GetCSharpResultAt(8, 97, "void TestClass.TestMethod(string arg1, string arg2, params string[] arg3)", "arg3", "baseArg3", "void IBase.TestMethod(string baseArg1, string baseArg2, params string[] baseArg3)"));
@@ -288,7 +290,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                               Public Sub TestMethod(arg1 As String, arg2 As String) Implements IBase.TestMethod
                                               End Sub
                                           End Class
-                """,
+                """, TestContext.CancellationToken,
                         GetBasicResultAt(8, 53, "Sub TestClass.TestMethod(arg1 As String, arg2 As String)", "arg1", "baseArg1", "Sub IBase.TestMethod(baseArg1 As String, baseArg2 As String)"),
                         GetBasicResultAt(8, 69, "Sub TestClass.TestMethod(arg1 As String, arg2 As String)", "arg2", "baseArg2", "Sub IBase.TestMethod(baseArg1 As String, baseArg2 As String)"));
 
@@ -303,7 +305,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                               Public Sub TestMethod(arg1 As String, arg2 As String, ParamArray arg3() As String) Implements IBase.TestMethod
                                               End Sub
                                           End Class
-                """,
+                """, TestContext.CancellationToken,
                         GetBasicResultAt(8, 53, "Sub TestClass.TestMethod(arg1 As String, arg2 As String, ParamArray arg3 As String())", "arg1", "baseArg1", "Sub IBase.TestMethod(baseArg1 As String, baseArg2 As String, ParamArray baseArg3 As String())"),
                         GetBasicResultAt(8, 69, "Sub TestClass.TestMethod(arg1 As String, arg2 As String, ParamArray arg3 As String())", "arg2", "baseArg2", "Sub IBase.TestMethod(baseArg1 As String, baseArg2 As String, ParamArray baseArg3 As String())"),
                         GetBasicResultAt(8, 96, "Sub TestClass.TestMethod(arg1 As String, arg2 As String, ParamArray arg3 As String())", "arg3", "baseArg3", "Sub IBase.TestMethod(baseArg1 As String, baseArg2 As String, ParamArray baseArg3 As String())"));
@@ -322,7 +324,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                            {
                                                void IBase.TestMethod(string arg1, string arg2) { }
                                            }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyCS.VerifyAnalyzerAsync("""
                 public interface IBase
@@ -334,7 +336,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                            {
                                                void IBase.TestMethod(string arg1, string arg2, __arglist) { }
                                            }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyCS.VerifyAnalyzerAsync("""
                 public interface IBase
@@ -346,7 +348,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                            {
                                                void IBase.TestMethod(string arg1, string arg2, params string[] arg3) { }
                                            }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -363,7 +365,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                               Public Sub AnotherTestMethod(arg1 As String, arg2 As String) Implements IBase.TestMethod
                                               End Sub
                                           End Class
-                """,
+                """, TestContext.CancellationToken,
                         GetBasicResultAt(8, 60, "Sub TestClass.AnotherTestMethod(arg1 As String, arg2 As String)", "arg1", "baseArg1", "Sub IBase.TestMethod(baseArg1 As String, baseArg2 As String)"),
                         GetBasicResultAt(8, 76, "Sub TestClass.AnotherTestMethod(arg1 As String, arg2 As String)", "arg2", "baseArg2", "Sub IBase.TestMethod(baseArg1 As String, baseArg2 As String)"));
 
@@ -378,7 +380,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                               Public Sub AnotherTestMethod(arg1 As String, arg2 As String, ParamArray arg3 As String()) Implements IBase.TestMethod
                                               End Sub
                                           End Class
-                """,
+                """, TestContext.CancellationToken,
                         GetBasicResultAt(8, 60, "Sub TestClass.AnotherTestMethod(arg1 As String, arg2 As String, ParamArray arg3 As String())", "arg1", "baseArg1", "Sub IBase.TestMethod(baseArg1 As String, baseArg2 As String, ParamArray baseArg3 As String())"),
                         GetBasicResultAt(8, 76, "Sub TestClass.AnotherTestMethod(arg1 As String, arg2 As String, ParamArray arg3 As String())", "arg2", "baseArg2", "Sub IBase.TestMethod(baseArg1 As String, baseArg2 As String, ParamArray baseArg3 As String())"),
                         GetBasicResultAt(8, 103, "Sub TestClass.AnotherTestMethod(arg1 As String, arg2 As String, ParamArray arg3 As String())", "arg3", "baseArg3", "Sub IBase.TestMethod(baseArg1 As String, baseArg2 As String, ParamArray baseArg3 As String())"));
@@ -392,14 +394,14 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                            {
                                                public override void {|CS0115:TestMethod|}(string arg1, string arg2) { }
                                            }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class TestClass
                                               Public Overrides Sub {|BC30284:TestMethod|}(arg1 As String, arg2 As String)
                                               End Sub
                                           End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -419,7 +421,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                            {
                                                public override void TestMethod(string arg1, string arg2) { }
                                            }
-                """,
+                """, TestContext.CancellationToken,
                          GetCSharpResultAt(12, 71, "void TestClass.TestMethod(string arg1, string arg2)", "arg1", "baseArg1", "void BaseClass.TestMethod(string baseArg1, string baseArg2)"),
                          GetCSharpResultAt(12, 84, "void TestClass.TestMethod(string arg1, string arg2)", "arg2", "baseArg2", "void BaseClass.TestMethod(string baseArg1, string baseArg2)"));
 
@@ -438,7 +440,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                               Public Overrides Sub TestMethod(arg1 As String, arg2 As String)
                                               End Sub
                                           End Class
-                """,
+                """, TestContext.CancellationToken,
                          GetBasicResultAt(12, 63, "Sub TestClass.TestMethod(arg1 As String, arg2 As String)", "arg1", "baseArg1", "Sub BaseClass.TestMethod(baseArg1 As String, baseArg2 As String)"),
                          GetBasicResultAt(12, 79, "Sub TestClass.TestMethod(arg1 As String, arg2 As String)", "arg2", "baseArg2", "Sub BaseClass.TestMethod(baseArg1 As String, baseArg2 As String)"));
         }
@@ -456,7 +458,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                            {
                                                public new void TestMethod(string arg1, string arg2) { }
                                            }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class BaseClass
@@ -470,7 +472,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                               Public Shadows Sub TestMethod(arg1 As String, arg2 As String)
                                               End Sub
                                           End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -491,7 +493,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                            {
                                                public override void TestMethod(string arg1, string arg2) { }
                                            }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyCS.VerifyAnalyzerAsync("""
                 public abstract class BaseClass
@@ -508,7 +510,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                            {
                                                public override void TestMethod(string interfaceArg1, string interfaceArg2) { }
                                            }
-                """,
+                """, TestContext.CancellationToken,
                          GetCSharpResultAt(13, 71, "void TestClass.TestMethod(string interfaceArg1, string interfaceArg2)", "interfaceArg1", "arg1", "void BaseClass.TestMethod(string arg1, string arg2)"),
                          GetCSharpResultAt(13, 93, "void TestClass.TestMethod(string interfaceArg1, string interfaceArg2)", "interfaceArg2", "arg2", "void BaseClass.TestMethod(string arg1, string arg2)"));
 
@@ -528,7 +530,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                               Public Overrides Sub TestMethod(arg1 As String, arg2 As String) Implements ITest.TestMethod
                                               End Sub
                                           End Class
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public MustInherit Class BaseClass
@@ -546,7 +548,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                               Public Overrides Sub TestMethod(interfaceArg1 As String, interfaceArg2 As String) Implements ITest.TestMethod
                                               End Sub
                                           End Class
-                """,
+                """, TestContext.CancellationToken,
                        GetBasicResultAt(13, 63, "Sub TestClass.TestMethod(interfaceArg1 As String, interfaceArg2 As String)", "interfaceArg1", "arg1", "Sub BaseClass.TestMethod(arg1 As String, arg2 As String)"),
                        GetBasicResultAt(13, 88, "Sub TestClass.TestMethod(interfaceArg1 As String, interfaceArg2 As String)", "interfaceArg2", "arg2", "Sub BaseClass.TestMethod(arg1 As String, arg2 As String)"));
         }
@@ -569,7 +571,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                            {
                                                public void TestMethod(string arg1, string arg2) { }
                                            }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Interface ITest1
@@ -586,7 +588,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                               Public Sub TestMethod(arg1 As String, arg2 As String) Implements ITest1.TestMethod, ITest2.TestMethod
                                               End Sub
                                           End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -607,7 +609,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                            {
                                                public void TestMethod(string arg1, string arg2, string otherArg3) { }
                                            }
-                """,
+                """, TestContext.CancellationToken,
                          GetCSharpResultAt(13, 88, "void TestClass.TestMethod(string arg1, string arg2, string otherArg3)", "otherArg3", "arg3", "void ITest1.TestMethod(string arg1, string arg2, string arg3)"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -625,7 +627,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                               Public Sub TestMethod(arg1 As String, arg2 As String, otherArg3 As String) Implements ITest1.TestMethod, ITest2.TestMethod
                                               End Sub
                                           End Class
-                """,
+                """, TestContext.CancellationToken,
                          GetBasicResultAt(12, 85, "Sub TestClass.TestMethod(arg1 As String, arg2 As String, otherArg3 As String)", "otherArg3", "arg3", "Sub ITest1.TestMethod(arg1 As String, arg2 As String, arg3 As String)"));
         }
 
@@ -648,7 +650,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                public void TestMethod(string arg1, string arg2) { }
                                                int ITest2.TestMethod { get; set; }
                                            }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Interface ITest1
@@ -667,7 +669,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                                               Private Property TestMethodFromITest2 As Integer Implements ITest2.TestMethod
                                           End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -685,7 +687,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                public void TestMethod(string arg1) { }
                                                public void TestMethod(string arg1, string arg2) { }
                                            }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Interface ITest
@@ -702,7 +704,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                               Public Sub TestMethod(arg1 As String, arg2 As String) Implements ITest.TestMethod
                                               End Sub
                                           End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -722,7 +724,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                 }
                                 """;
 
-            return VerifyCS.VerifyAnalyzerAsync(code);
+            return VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -742,7 +744,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                 }
                                 """;
 
-            return VerifyCS.VerifyAnalyzerAsync(code);
+            return VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -762,7 +764,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                 }
                                 """;
 
-            return VerifyCS.VerifyAnalyzerAsync(code);
+            return VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, string violatingMember, string violatingParameter, string baseParameter, string baseMember)

@@ -12,6 +12,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotUseWeakKDFAlgorithmTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestMD5DiagnosticAsync()
         {
@@ -40,7 +42,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(8, 34, "Rfc2898DeriveBytes"),
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -71,7 +73,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(8, 34, "Rfc2898DeriveBytes"),
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -88,7 +90,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var rfc2898DeriveBytes = new Rfc2898DeriveBytes(password, salt);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 34, "Rfc2898DeriveBytes"));
         }
 
@@ -127,7 +129,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(15, 28, "DerivedClass"),
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -168,7 +170,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(17, 28, "DerivedClass"),
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -188,7 +190,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var subClass = new TestClass(password, salt, iterations, HashAlgorithmName.MD5);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -214,7 +216,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                             """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -247,7 +249,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                             """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -283,7 +285,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                             """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)

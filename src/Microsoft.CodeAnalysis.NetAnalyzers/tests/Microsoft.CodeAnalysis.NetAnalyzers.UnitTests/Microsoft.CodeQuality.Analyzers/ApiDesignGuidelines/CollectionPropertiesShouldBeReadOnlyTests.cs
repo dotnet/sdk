@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class CollectionPropertiesShouldBeReadOnlyTests
     {
+        public TestContext TestContext { get; set; }
+
         private static DiagnosticResult GetBasicResultAt(int line, int column, string propertyName)
 #pragma warning disable RS0030 // Do not use banned APIs
             => VerifyVB.Diagnostic()
@@ -42,7 +44,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public System.Collections.ICollection Col { get; set; }
                 }
 
-                """, GetCSharpResultAt(6, 43, "Col"));
+                """, TestContext.CancellationToken, GetCSharpResultAt(6, 43, "Col"));
         }
 
         [TestMethod, WorkItem(1900, "https://github.com/dotnet/roslyn-analyzers/issues/1900")]
@@ -57,7 +59,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public System.Collections.Generic.ICollection<int> Col { get; set; }
                 }
 
-                """, GetCSharpResultAt(6, 56, "Col"));
+                """, TestContext.CancellationToken, GetCSharpResultAt(6, 56, "Col"));
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -88,7 +90,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public System.Collections.ICollection Col { get; set; }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -102,7 +104,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Public Property Col As System.Collections.ICollection
                 End Class
 
-                """, GetBasicResultAt(5, 21, "Col"));
+                """, TestContext.CancellationToken, GetBasicResultAt(5, 21, "Col"));
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -146,7 +148,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         End Property
                     End Class
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -161,7 +163,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public System.Collections.Generic.List<T> Col { get; set; }
                 }
 
-                """, GetCSharpResultAt(6, 47, "Col"));
+                """, TestContext.CancellationToken, GetCSharpResultAt(6, 47, "Col"));
         }
 
         [TestMethod]
@@ -179,7 +181,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public System.Collections.ICollection Col5 { get; protected set; }
                     public System.Collections.ICollection Col6 { get; private set; }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -192,7 +194,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public int[] Col { get; set; }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -209,7 +211,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         set { }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -222,7 +224,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public string Name { get; set; }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -245,7 +247,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public ReadOnlyDictionary<string, int> P2 { get; protected set; }
                     public ReadOnlyObservableCollection<string> P3 { get; protected set; }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.Collections.Generic
@@ -259,7 +261,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Public Property P2 As ReadOnlyDictionary(Of String, Integer)
                     Public Property P3 As ReadOnlyObservableCollection(Of String)
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1900, "https://github.com/dotnet/roslyn-analyzers/issues/1900")]
@@ -275,7 +277,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public ImmutableList<int> ImmList { get; set; }
                     public ImmutableDictionary<A, int> ImmDictionary { get; set; }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1900, "https://github.com/dotnet/roslyn-analyzers/issues/1900")]
@@ -292,7 +294,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public IImmutableList<int> ImmList { get; set; }
                     public IImmutableDictionary<A, int> ImmDictionary { get; set; }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1900, "https://github.com/dotnet/roslyn-analyzers/issues/1900")]
@@ -422,7 +424,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -444,7 +446,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     [System.Runtime.Serialization.DataMember]
                     public System.Collections.ICollection Col { get; set; }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4461, "https://github.com/dotnet/roslyn-analyzers/issues/4461")]
@@ -459,7 +461,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                     public record MyRecord(IList<int> Items);
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4461, "https://github.com/dotnet/roslyn-analyzers/issues/4461")]
@@ -482,7 +484,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public IList<int> L { get; init; }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -500,7 +502,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                 	ICollection<int> {|#0:Collection|} { get; set; }
                 }
-                """, DiagnosticResult.CompilerWarning(CollectionPropertiesShouldBeReadOnlyAnalyzer.RuleId).WithLocation(0));
+                """, TestContext.CancellationToken, DiagnosticResult.CompilerWarning(CollectionPropertiesShouldBeReadOnlyAnalyzer.RuleId).WithLocation(0));
         }
     }
 }

@@ -13,6 +13,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     [TestClass]
     public class PreferReadOnlySpanOverSpanTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task SpanParameter_NotWritten_ProducesDiagnostic()
         {
@@ -1620,7 +1622,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     (solution, projectId) => solution.WithProjectCompilationOptions(projectId,
                         ((CSharpCompilationOptions)solution.GetProject(projectId)!.CompilationOptions!).WithAllowUnsafe(true))
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2572,10 +2574,10 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     (solution, projectId) => solution.WithProjectCompilationOptions(projectId,
                         ((CSharpCompilationOptions)solution.GetProject(projectId)!.CompilationOptions!).WithAllowUnsafe(true))
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyAnalyzerAsync(
+        private async Task VerifyAnalyzerAsync(
             [StringSyntax("C#-test")] string source,
             LanguageVersion languageVersion = LanguageVersion.Default)
         {
@@ -2584,10 +2586,10 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 TestCode = source,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
                 LanguageVersion = languageVersion,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyFixerAsync(
+        private async Task VerifyFixerAsync(
             [StringSyntax("C#-test")] string source,
             [StringSyntax("C#-test")] string fixedSource,
             LanguageVersion languageVersion = LanguageVersion.Default)
@@ -2598,7 +2600,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 FixedCode = fixedSource,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
                 LanguageVersion = languageVersion,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

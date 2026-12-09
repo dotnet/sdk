@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.Documentation.UnitTests
     [TestClass]
     public class AvoidUsingCrefTagsWithAPrefixTests
     {
+        public TestContext TestContext { get; set; }
+
         #region No Diagnostic Tests
 
         [TestMethod]
@@ -29,7 +31,7 @@ namespace Microsoft.CodeQuality.Analyzers.Documentation.UnitTests
                 {
                     public void F() { }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 ''' <summary>
@@ -40,7 +42,7 @@ namespace Microsoft.CodeQuality.Analyzers.Documentation.UnitTests
                     Public Sub F()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion
@@ -60,7 +62,7 @@ namespace Microsoft.CodeQuality.Analyzers.Documentation.UnitTests
                     public void F() { }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
     // Test0.cs(3,21): warning CA1200: Avoid using cref tags with a prefix
     GetCSharpResultAt(3, 21),
     // Test0.cs(3,55): warning CA1200: Avoid using cref tags with a prefix
@@ -76,7 +78,7 @@ namespace Microsoft.CodeQuality.Analyzers.Documentation.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
     // Test0.vb(3,21): warning CA1200: Avoid using cref tags with a prefix
     GetBasicResultAt(3, 21),
     // Test0.vb(3,55): warning CA1200: Avoid using cref tags with a prefix

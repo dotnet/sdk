@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class UseOrdinalStringComparisonFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         #region Code fix tests
 
         [TestMethod]
@@ -42,7 +44,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             if (string.Equals(a, b, System.StringComparison.OrdinalIgnoreCase)) { }
                         }
                     }
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -72,7 +74,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             End If
                         End Sub
                     End Class
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -102,7 +104,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             if (a.Equals(b, System.StringComparison.Ordinal)) { }
                         }
                     }
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -136,7 +138,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             End If
                         End Sub
                     End Class
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -209,7 +211,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     // Not everything is fixed; we use markup to indicate the remaining ones.
                     MarkupHandling = MarkupMode.Allow,
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -300,7 +302,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     // Not everything is fixed; we use markup to indicate the remaining ones.
                     MarkupHandling = MarkupMode.Allow,
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -324,7 +326,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             if (a.Equals(b.Equals(c, System.StringComparison.Ordinal).ToString(), System.StringComparison.Ordinal)) { }
                         }
                     }
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -346,7 +348,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             End If
                         End Sub
                     End Class
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -370,7 +372,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             if (a.Equals(b.Equals(c, System.StringComparison.Ordinal).ToString(), System.StringComparison.OrdinalIgnoreCase)) { }
                         }
                     }
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -392,7 +394,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             End If
                         End Sub
                     End Class
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -410,7 +412,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(source, source);
+            await VerifyCS.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -425,7 +427,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
                 """;
 
-            await VerifyVB.VerifyCodeFixAsync(source, source);
+            await VerifyVB.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
         }
 
         #endregion
