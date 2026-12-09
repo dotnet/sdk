@@ -87,7 +87,7 @@ Copyright (c) .NET Foundation. All rights reserved.
   <PropertyGroup Condition="'$(_IsPublishing)' == 'true' and ('$(PublishSelfContained)' == 'true' or '$(PublishSelfContained)' == 'false')">
     <_SelfContainedForBuild>$(SelfContained)</_SelfContainedForBuild>
     <_SelfContainedForBuild Condition="'$(_SelfContainedForBuild)' == '' and
-                                       '$(RuntimeIdentifier)' != '' and
+                                       ('$(RuntimeIdentifier)' != '' or '$(UseCurrentRuntimeIdentifier)' == 'true') and
                                        '$(_TargetFrameworkVersionWithoutV)' != '' and
                                        $([MSBuild]::VersionLessThan($(_TargetFrameworkVersionWithoutV), '8.0'))">true</_SelfContainedForBuild>
     <_SelfContainedForBuild Condition="'$(_SelfContainedForBuild)' == ''">false</_SelfContainedForBuild>

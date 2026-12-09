@@ -609,7 +609,9 @@ namespace Microsoft.NET.Publish.Tests
             };
             testProject.AdditionalProperties.Add("PublishSelfContained", "true");
             testProject.AdditionalProperties.Add("PublishSingleFile", publishSingleFile.ToString());
-            TestAsset testAsset = TestAssetsManager.CreateTestProject(testProject);
+            // The dev file adds probing paths, which must not be dropped with NETSDK1048 when publish regenerates runtimeconfig.json.
+            testProject.AdditionalProperties.Add("GenerateRuntimeConfigDevFile", "true");
+            TestAsset testAsset = TestAssetsManager.CreateTestProject(testProject, identifier: publishSingleFile.ToString());
 
             var buildCommand = new BuildCommand(testAsset);
             buildCommand.Execute().Should().Pass();
@@ -620,13 +622,19 @@ namespace Microsoft.NET.Publish.Tests
             string runtimeConfigPath = Path.Combine(outputDirectory.FullName, $"{testProject.Name}.runtimeconfig.json");
             string buildRuntimeConfig = File.ReadAllText(runtimeConfigPath);
             buildRuntimeConfig.Should().Contain("\"framework\"");
+            string runtimeConfigDevPath = Path.Combine(outputDirectory.FullName, $"{testProject.Name}.runtimeconfig.dev.json");
+            string buildRuntimeConfigDev = File.ReadAllText(runtimeConfigDevPath);
             string depsFilePath = Path.Combine(outputDirectory.FullName, $"{testProject.Name}.deps.json");
             string buildDepsFile = File.ReadAllText(depsFilePath);
 
             var publishCommand = new PublishCommand(testAsset);
-            publishCommand.Execute("/p:NoBuild=true").Should().Pass();
+            publishCommand.Execute("/p:NoBuild=true")
+                .Should()
+                .Pass()
+                .And.NotHaveStdOutContaining("NETSDK1048");
 
             File.ReadAllText(runtimeConfigPath).Should().Be(buildRuntimeConfig);
+            File.ReadAllText(runtimeConfigDevPath).Should().Be(buildRuntimeConfigDev);
             File.ReadAllText(depsFilePath).Should().Be(buildDepsFile);
 
             var intermediateDirectory = publishCommand.GetIntermediateDirectory(
@@ -655,6 +663,77 @@ namespace Microsoft.NET.Publish.Tests
                 .Should()
                 .Pass()
                 .And.HaveStdOutContaining("Hello World");
+        }
+
+        [TestMethod]
+        public void It_replaces_self_contained_runtime_files_on_later_framework_dependent_publish_with_no_build()
+        {
+            var testProject = new TestProject()
+            {
+                Name = "NoBuildToggleTest",
+                TargetFrameworks = ToolsetInfo.CurrentTargetFramework,
+                RuntimeIdentifier = RuntimeInformation.RuntimeIdentifier,
+                IsExe = true,
+            };
+            TestAsset testAsset = TestAssetsManager.CreateTestProject(testProject);
+
+            new BuildCommand(testAsset).Execute().Should().Pass();
+
+            var publishCommand = new PublishCommand(testAsset);
+            publishCommand.Execute("/p:NoBuild=true", "/p:PublishSelfContained=true").Should().Pass();
+
+            var publishDirectory = GetPublishDirectory(publishCommand);
+            string publishRuntimeConfigPath = Path.Combine(publishDirectory.FullName, $"{testProject.Name}.runtimeconfig.json");
+            string publishDepsFilePath = Path.Combine(publishDirectory.FullName, $"{testProject.Name}.deps.json");
+            File.ReadAllText(publishRuntimeConfigPath).Should().Contain("\"includedFrameworks\"");
+            File.ReadAllText(publishDepsFilePath).Should().Contain("runtimepack.");
+
+            // The build's framework-dependent files are older than the self-contained files already in the publish directory.
+            publishCommand.Execute("/p:NoBuild=true", "/p:PublishSelfContained=false").Should().Pass();
+
+            string publishRuntimeConfig = File.ReadAllText(publishRuntimeConfigPath);
+            publishRuntimeConfig.Should().Contain("\"framework\"");
+            publishRuntimeConfig.Should().NotContain("\"includedFrameworks\"");
+            File.ReadAllText(publishDepsFilePath).Should().NotContain("runtimepack.");
+
+            new RunExeCommand(Log, Path.Combine(publishDirectory.FullName, $"{testProject.Name}{Constants.ExeSuffix}"))
+                .Execute()
+                .Should()
+                .Pass()
+                .And.HaveStdOutContaining("Hello World");
+        }
+
+        [TestMethod]
+        public void It_uses_framework_dependent_runtime_files_for_publish_with_no_build_after_implied_self_contained_build()
+        {
+            // Before .NET 8, a RuntimeIdentifier implies SelfContained, including one inferred from UseCurrentRuntimeIdentifier.
+            var testProject = new TestProject()
+            {
+                Name = "NoBuildImpliedSelfContainedTest",
+                TargetFrameworks = "net7.0",
+                IsExe = true,
+            };
+            testProject.AdditionalProperties["UseCurrentRuntimeIdentifier"] = "true";
+            testProject.AdditionalProperties["PublishSelfContained"] = "false";
+            testProject.AdditionalProperties["CheckEolTargetFramework"] = "false";
+            TestAsset testAsset = TestAssetsManager.CreateTestProject(testProject);
+
+            var buildCommand = new BuildCommand(testAsset);
+            buildCommand.Execute().Should().Pass();
+
+            var outputDirectory = buildCommand.GetOutputDirectory("net7.0", runtimeIdentifier: RuntimeInformation.RuntimeIdentifier);
+            File.ReadAllText(Path.Combine(outputDirectory.FullName, $"{testProject.Name}.runtimeconfig.json"))
+                .Should().Contain("\"includedFrameworks\"");
+
+            var publishCommand = new PublishCommand(testAsset);
+            publishCommand.Execute("/p:NoBuild=true").Should().Pass();
+
+            var publishDirectory = GetPublishDirectory(publishCommand, "net7.0");
+            string publishRuntimeConfig = File.ReadAllText(Path.Combine(publishDirectory.FullName, $"{testProject.Name}.runtimeconfig.json"));
+            publishRuntimeConfig.Should().Contain("\"framework\"");
+            publishRuntimeConfig.Should().NotContain("\"includedFrameworks\"");
+            File.ReadAllText(Path.Combine(publishDirectory.FullName, $"{testProject.Name}.deps.json"))
+                .Should().NotContain("runtimepack.");
         }
 
         [TestMethod]
