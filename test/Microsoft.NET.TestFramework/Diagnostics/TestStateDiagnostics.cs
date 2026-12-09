@@ -52,6 +52,7 @@ public sealed class TestStateDiagnostics : IDisposable
     private long _nextAttemptId;
     private int _startsSinceCheckpoint;
     private bool _checkpointInProgress;
+    private bool _checkpointDeferredUntilQuiescent;
     private int _summaryWritten;
 
     public TestStateDiagnostics(
@@ -122,12 +123,16 @@ public sealed class TestStateDiagnostics : IDisposable
         {
             if (_options.CheckpointEvery > 0)
             {
+                bool waitedForCheckpoint = false;
                 while (_checkpointInProgress)
                 {
+                    waitedForCheckpoint = true;
                     Monitor.Wait(_lock);
                 }
 
-                if (_startsSinceCheckpoint >= _options.CheckpointEvery)
+                if (!waitedForCheckpoint
+                    && !_checkpointDeferredUntilQuiescent
+                    && _startsSinceCheckpoint >= _options.CheckpointEvery)
                 {
                     RunCheckpointLocked();
                 }
@@ -138,8 +143,11 @@ public sealed class TestStateDiagnostics : IDisposable
 
             attempt = new TestAttempt(++_nextAttemptId, displayName, fullName, sequence, _clock(), cancellationToken);
             _active.Add(attempt.Id, attempt);
-            _checkpointBatch.Add(attempt);
-            _startsSinceCheckpoint++;
+            if (_options.CheckpointEvery > 0)
+            {
+                _checkpointBatch.Add(attempt);
+                _startsSinceCheckpoint++;
+            }
 
             Emit(TestStateEventKind.TestStarted, sequence,
                 ("attempt", attempt.Id),
@@ -174,6 +182,11 @@ public sealed class TestStateDiagnostics : IDisposable
             while (_history.Count > Math.Max(1, _options.HistoryCapacity))
             {
                 _history.Dequeue();
+            }
+
+            if (_active.Count == 0)
+            {
+                _checkpointDeferredUntilQuiescent = false;
             }
 
             Emit(TestStateEventKind.TestEnded, sequence,
@@ -368,6 +381,7 @@ public sealed class TestStateDiagnostics : IDisposable
             if (_active.Count > 0)
             {
                 // Keep the batch and the baseline: the next checkpoint widens the window instead of guessing.
+                _checkpointDeferredUntilQuiescent = true;
                 Emit(TestStateEventKind.CheckpointNotQuiescent, sequence,
                     ("waitedMs", stopwatch.ElapsedMilliseconds),
                     ("stillRunning", Describe(_active.Values)));
@@ -481,13 +495,30 @@ public sealed class TestStateDiagnostics : IDisposable
         }
 
         string path = Path.Combine(directory, $"state-diagnostics-{assemblyName}-{processId.ToString(CultureInfo.InvariantCulture)}.jsonl");
+        JsonLinesTestStateDiagnosticsSink sink;
+        try
+        {
+            sink = new JsonLinesTestStateDiagnosticsSink(path);
+        }
+        catch (Exception exception) when (IsFileSystemException(exception))
+        {
+            return null;
+        }
+
         var engine = new TestStateDiagnostics(
             TestStateDiagnosticsOptions.FromEnvironment(),
             ProcessAmbientStateSource.Instance,
-            new JsonLinesTestStateDiagnosticsSink(path));
+            sink);
         AppDomain.CurrentDomain.ProcessExit += (_, _) => engine.WriteSummary();
         return engine;
     }
+
+    private static bool IsFileSystemException(Exception exception)
+        => exception is IOException
+            or UnauthorizedAccessException
+            or System.Security.SecurityException
+            or ArgumentException
+            or NotSupportedException;
 
     private sealed class WriteRecord
     {

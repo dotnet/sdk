@@ -127,8 +127,8 @@ public sealed class JsonLinesTestStateDiagnosticsSink : ITestStateDiagnosticsSin
 
     public JsonLinesTestStateDiagnosticsSink(string path)
     {
-        Path = path;
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+        Path = System.IO.Path.GetFullPath(path);
+        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
     }
 
     public string Path { get; }

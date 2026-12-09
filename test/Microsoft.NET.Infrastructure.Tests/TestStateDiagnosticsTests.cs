@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Globalization;
+using System.Reflection;
 using Microsoft.NET.TestFramework.Diagnostics;
 
 namespace Microsoft.NET.Infrastructure.Tests;
@@ -116,12 +117,37 @@ public class TestStateDiagnosticsTests
         });
         var (a, _) = BeginInOwnFlow(engine, "A");
 
-        BeginInOwnFlow(engine, "B");
+        var (b, _) = BeginInOwnFlow(engine, "B");
 
         var notQuiescent = sink.OfKind(TestStateEventKind.CheckpointNotQuiescent).Should().ContainSingle().Subject;
         AttemptIds(notQuiescent["stillRunning"]).Should().BeEquivalentTo([a.Id]);
         sink.OfKind(TestStateEventKind.PersistentLeak).Should().BeEmpty();
         sink.OfKind(TestStateEventKind.CheckpointClean).Should().BeEmpty();
+
+        var (c, _) = BeginInOwnFlow(engine, "C");
+        sink.OfKind(TestStateEventKind.CheckpointNotQuiescent).Should().ContainSingle();
+
+        engine.End(a, "Passed");
+        engine.End(b, "Passed");
+        engine.End(c, "Passed");
+        BeginInOwnFlow(engine, "D");
+        sink.OfKind(TestStateEventKind.CheckpointClean).Should().ContainSingle()
+            .Which["batchSize"].Should().Be(3);
+    }
+
+    [TestMethod]
+    public void DisabledCheckpointsDoNotRetainCompletedAttempts()
+    {
+        var (engine, _, _, _) = Create(o => o.HistoryCapacity = 1);
+        var (a, _) = BeginInOwnFlow(engine, "A");
+        engine.End(a, "Passed");
+        var (b, _) = BeginInOwnFlow(engine, "B");
+        engine.End(b, "Passed");
+
+        var checkpointBatch = (ICollection<TestAttempt>)typeof(TestStateDiagnostics)
+            .GetField("_checkpointBatch", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(engine)!;
+        checkpointBatch.Should().BeEmpty();
     }
 
     [TestMethod]
@@ -242,6 +268,69 @@ public class TestStateDiagnosticsTests
         engine.WriteSummary();
         AttemptIds(sink.OfKind(TestStateEventKind.SessionSummary).Should().ContainSingle().Subject["stillRunning"])
             .Should().BeEquivalentTo([a.Id, b.Id]);
+    }
+
+    [TestMethod]
+    [ResourceLock(WellKnownResources.EnvironmentVariables)]
+    public void UnwritableOutputDirectoryDisablesDefaultDiagnostics()
+    {
+        string root = Path.Combine(AppContext.BaseDirectory, "state-diagnostics-" + Guid.NewGuid().ToString("N"));
+        string parentFile = Path.Combine(root, "not-a-directory");
+        string? previousEnabled = Environment.GetEnvironmentVariable(TestStateDiagnosticsOptions.EnableVariable);
+        string? previousDirectory = Environment.GetEnvironmentVariable(TestStateDiagnosticsOptions.OutputDirectoryVariable);
+        try
+        {
+            Directory.CreateDirectory(root);
+            File.WriteAllText(parentFile, string.Empty);
+            Environment.SetEnvironmentVariable(TestStateDiagnosticsOptions.EnableVariable, "1");
+            Environment.SetEnvironmentVariable(TestStateDiagnosticsOptions.OutputDirectoryVariable, parentFile);
+
+            MethodInfo createDefault = typeof(TestStateDiagnostics).GetMethod("CreateDefault", BindingFlags.NonPublic | BindingFlags.Static)!;
+            createDefault.Invoke(null, null).Should().BeNull();
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(TestStateDiagnosticsOptions.EnableVariable, previousEnabled);
+            Environment.SetEnvironmentVariable(TestStateDiagnosticsOptions.OutputDirectoryVariable, previousDirectory);
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [TestMethod]
+    [ResourceLock(WellKnownResources.CurrentDirectory)]
+    public void RelativeOutputPathIsResolvedBeforeTheCurrentDirectoryChanges()
+    {
+        string originalDirectory = Environment.CurrentDirectory;
+        string root = Path.Combine(AppContext.BaseDirectory, "state-diagnostics-" + Guid.NewGuid().ToString("N"));
+        string initialDirectory = Path.Combine(root, "initial");
+        string changedDirectory = Path.Combine(root, "changed");
+        try
+        {
+            Directory.CreateDirectory(initialDirectory);
+            Directory.CreateDirectory(changedDirectory);
+            Environment.CurrentDirectory = initialDirectory;
+            const string relativePath = "diagnostics/events.jsonl";
+            var sink = new JsonLinesTestStateDiagnosticsSink(relativePath);
+            string expectedPath = Path.GetFullPath(relativePath);
+
+            Environment.CurrentDirectory = changedDirectory;
+            sink.Write(new TestStateEvent("test", 1, 0, []));
+
+            sink.Path.Should().Be(expectedPath);
+            File.Exists(expectedPath).Should().BeTrue();
+            File.Exists(Path.Combine(changedDirectory, relativePath)).Should().BeFalse();
+        }
+        finally
+        {
+            Environment.CurrentDirectory = originalDirectory;
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
     }
 
     [TestMethod]

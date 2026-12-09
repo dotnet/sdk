@@ -14,7 +14,7 @@ The diagnostics are off by default. Set these environment variables for the test
 | Variable | Meaning |
 | --- | --- |
 | `DOTNET_SDK_TEST_STATE_DIAGNOSTICS` | `1` or `true` turns the diagnostics on. |
-| `DOTNET_SDK_TEST_STATE_DIAGNOSTICS_DIR` | Output directory. The default is `TestResults` beside the test assembly. |
+| `DOTNET_SDK_TEST_STATE_DIAGNOSTICS_DIR` | Output directory. Relative paths are resolved once when diagnostics initialize. If the directory cannot be created, diagnostics stay disabled and tests continue. The default is `TestResults` beside the test assembly. |
 | `DOTNET_SDK_TEST_STATE_DIAGNOSTICS_CHECKPOINT_EVERY` | Runs a quiescent checkpoint after every N test starts. The default, 0, turns checkpoints off. |
 | `DOTNET_SDK_TEST_DEADLINE_SECONDS` | Report-only soft deadline for each test. The default, 0, turns it off. |
 | `DOTNET_SDK_TEST_DEADLINE_GRACE_SECONDS` | How long a cancelled test can keep running before it is reported as unresponsive. The default is 30. |
@@ -51,7 +51,8 @@ Child test processes inherit these variables, so nested test runs write their ow
   - A difference is reported as `PersistentLeak` against the batch of tests since that
     baseline; no difference gives `CheckpointClean`.
   - If tests don't finish in time, the checkpoint reports `CheckpointNotQuiescent` and keeps
-    the batch.
+    the batch. Further checkpoints are deferred until all running tests finish, so queued
+    starts do not each incur another timeout.
 - A watchdog thread emits `DeadlineExceeded` for each test that runs past the deadline.
   It emits `UnresponsiveAfterCancellation` for each test still running after the grace
   period following cancellation of its token.
@@ -89,8 +90,9 @@ The TestFX requests are tracked in
 ## Known costs
 
 - A checkpoint blocks the next test start until the process is quiet, or until it times
-  out. Use large `CHECKPOINT_EVERY` values, or turn checkpoints off when you only need
-  cohort reports.
+  out. After a timeout, further checkpoint waits are deferred until all running tests finish.
+  Use large `CHECKPOINT_EVERY` values, or turn checkpoints off when you only need cohort
+  reports.
 - The console is compared by writer identity: the type plus the object hash. Restoring the
   original writer is therefore not reported. Replacing it with an equivalent new instance
   is reported.
