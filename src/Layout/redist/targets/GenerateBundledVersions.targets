@@ -332,8 +332,10 @@
         Include="$(ProductMonikerRid)" />
 
       <Net120AppHostRids Include="@(Net110AppHostRids);openharmony-arm64;openharmony-x64" />
+      <Net120AppHostRids Remove="android-x86;linux-bionic-x86" />
 
       <Net120RuntimePackRids Include="@(Net110RuntimePackRids);openharmony-arm64;openharmony-x64" />
+      <Net120RuntimePackRids Remove="iossimulator-x64;tvossimulator-x64;android-x86;linux-bionic-x86" />
 
       <NetCoreAppHostRids Include="@(Net120AppHostRids)" />
 
@@ -407,10 +409,6 @@
         " />
 
       <Net110MonoRuntimePackRids Include="@(Net100MonoRuntimePackRids)" />
-
-      <Net120MonoRuntimePackRids Include="@(Net110MonoRuntimePackRids)" />
-
-      <MonoRuntimePackRids Include="@(Net120MonoRuntimePackRids)" />
 
       <AspNetCore30RuntimePackRids Include="
         win-x64;
@@ -609,6 +607,7 @@
         " />
 
       <Net120NativeAOTRuntimePackRids Include="@(Net110NativeAOTRuntimePackRids);openharmony-arm64;openharmony-x64" />
+      <Net120NativeAOTRuntimePackRids Remove="iossimulator-x64;tvossimulator-x64;android-x86;linux-bionic-x86" />
 
       <NativeAOTRuntimePackRids Include="
         @(Net120NativeAOTRuntimePackRids);
@@ -791,14 +790,7 @@ Copyright (c) .NET Foundation. All rights reserved.
                          TargetFramework="net12.0"
                          AspNetCorePackVersion="$(MicrosoftAspNetCoreAppRuntimePackageVersion)" />
 
-    <KnownRuntimePack Include="Microsoft.NETCore.App"
-                      TargetFramework="net12.0"
-                      RuntimeFrameworkName="Microsoft.NETCore.App"
-                      LatestRuntimeFrameworkVersion="$(MicrosoftNETCoreAppRuntimePackageVersion)"
-                      RuntimePackNamePatterns="Microsoft.NETCore.App.Runtime.Mono.**RID**"
-                      RuntimePackRuntimeIdentifiers="@(MonoRuntimePackRids, '%3B')"
-                      RuntimePackLabels="Mono"
-                      />
+    <!-- Mono runtime packs are not produced after .NET 11. -->
 
     <KnownFrameworkReference Include="Microsoft.WindowsDesktop.App"
                               TargetFramework="net12.0"
@@ -1735,6 +1727,7 @@ Copyright (c) .NET Foundation. All rights reserved.
       the Windows SDK version to allow multi-targeting, which is required to allow customers to gradually migrate.
       Both CsWinRT 3.0 and 2.x will be supported for a period of time, and packages can target both of them.
     -->
+    <WindowsSdkSupportedTargetPlatformVersion Include="10.0.28000.1" WindowsSdkPackageVersion="$(MicrosoftWindowsSDKNETRef10_0_28000PackageVersion)" MinimumNETVersion="10.0" />
     <WindowsSdkSupportedTargetPlatformVersion Include="10.0.26100.1" WindowsSdkPackageVersion="$(MicrosoftWindowsSDKNETRef10_0_26100PackageVersion)" MinimumNETVersion="10.0" />
     <WindowsSdkSupportedTargetPlatformVersion Include="10.0.22621.1" WindowsSdkPackageVersion="$(MicrosoftWindowsSDKNETRef10_0_22621PackageVersion)" MinimumNETVersion="10.0" />
     <WindowsSdkSupportedTargetPlatformVersion Include="10.0.22000.1" WindowsSdkPackageVersion="$(MicrosoftWindowsSDKNETRef10_0_22000PackageVersion)" MinimumNETVersion="10.0" />
@@ -1744,6 +1737,7 @@ Copyright (c) .NET Foundation. All rights reserved.
     <WindowsSdkSupportedTargetPlatformVersion Include="10.0.17763.1" WindowsSdkPackageVersion="$(MicrosoftWindowsSDKNETRef10_0_17763PackageVersion)" MinimumNETVersion="10.0" />
 
     <!-- Supported Windows versions using CsWinRT 2.x -->
+    <WindowsSdkSupportedTargetPlatformVersion Include="10.0.28000.0" WindowsSdkPackageVersion="$(MicrosoftWindowsSDKNETRef10_0_28000PackageVersion)" MinimumNETVersion="10.0" />
     <WindowsSdkSupportedTargetPlatformVersion Include="10.0.26100.0" WindowsSdkPackageVersion="$(MicrosoftWindowsSDKNETRef10_0_26100PackageVersion)" MinimumNETVersion="10.0" />
     <WindowsSdkSupportedTargetPlatformVersion Include="10.0.22621.0" WindowsSdkPackageVersion="$(MicrosoftWindowsSDKNETRef10_0_22621PackageVersion)" MinimumNETVersion="10.0" />
     <WindowsSdkSupportedTargetPlatformVersion Include="10.0.22000.0" WindowsSdkPackageVersion="$(MicrosoftWindowsSDKNETRef10_0_22000PackageVersion)" MinimumNETVersion="10.0" />

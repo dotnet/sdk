@@ -13,7 +13,7 @@ namespace Microsoft.DotNet.Cli.Commands.Clean.FileBasedAppArtifacts;
 
 internal sealed class CleanFileBasedAppArtifactsCommand(ParseResult parseResult) : CommandBase<CleanFileBasedAppArtifactsCommandDefinition>(parseResult)
 {
-    public override int Execute()
+    public override int Execute(CancellationToken cancellationToken)
     {
         bool dryRun = _parseResult.GetValue(Definition.DryRunOption);
 
@@ -125,13 +125,12 @@ internal sealed class CleanFileBasedAppArtifactsCommand(ParseResult parseResult)
             var startInfo = new ProcessStartInfo
             {
                 FileName = new Muxer().MuxerPath,
-                Arguments = ArgumentEscaper.EscapeAndConcatenateArgArrayForProcessStart(
-                [
+                ArgumentList =
+                {
                     CleanCommandDefinition.Name,
                     CleanFileBasedAppArtifactsCommandDefinition.Name,
                     CleanFileBasedAppArtifactsCommandDefinition.AutomaticOptionName,
-                ]),
-                UseShellExecute = false,
+                },
                 CreateNoWindow = true,
             };
 
