@@ -104,16 +104,6 @@ option, forward it with `ForwardAsPathProperty`/`ForwardAsOutputPath` in the def
 the `ForwardAsLiteral*` override in the managed parser. Keep explicit `-p:` values on their
 existing MSBuild-syntax path; they are not literals.
 
-Run direct in-process MSBuild evaluations and builds inside
-`MSBuildForwardingAppWithoutLogging.SetMSBuildRequiredEnvironmentVariables()` so SDK resolvers and
-NuGet credential-provider plugins see the same `DOTNET_HOST_PATH`, `MSBuildExtensionsPath`, and
-`MSBuildSDKsPath` as forwarded MSBuild
-([`MSBuildForwardingAppWithoutLogging`](Microsoft.DotNet.Cli.Utils/MSBuildForwardingAppWithoutLogging.cs),
-[`RunCommandSelector`](dotnet/Commands/Run/RunCommandSelector.cs)). A `ProjectCollection` without
-loggers discards evaluation errors such as SDK-resolver failures; attach a logger or collect
-them before reporting an `InvalidProjectFileException`
-([`WorkloadRestoreCommand`](dotnet/Commands/Workload/Restore/WorkloadRestoreCommand.cs)).
-
 When changing AOT-linked commands, resources, dependencies, or first-run behavior,
 follow the [size and trimming contracts](dotnet-aot/DESIGN.md#size-and-trimming-contracts).
 
