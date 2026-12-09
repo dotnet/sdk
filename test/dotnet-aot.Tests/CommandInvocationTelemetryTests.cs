@@ -38,6 +38,18 @@ public class CommandInvocationTelemetryTests
         Assert.DoesNotContain("option.unannotated", client.Properties.Keys);
     }
 
+    [TestMethod]
+    public void NuGetWhyReportsSameIdentityAsManagedCli()
+    {
+        // Also proves that the NuGet well-known framework list is readable after Native AOT compilation.
+        RecordingClient client = new();
+        new CommandInvocationTelemetry(Parser.Parse(["nuget", "why", "Newtonsoft.Json", "--framework", "net10.0", "--framework", "net10"]))
+            .Complete(client, 0, TimeSpan.Zero);
+        Assert.AreEqual("dotnet nuget why", client.Properties!["command"]);
+        Assert.AreEqual("""["net10.0","1ef21b93dd9e908633a6d84f809252bcbeaace719f0204f678d337e318549b1a"]""",
+            client.Properties["option.framework"]);
+    }
+
     private sealed class RecordingClient : ITelemetryClient
     {
         public bool Enabled => true;

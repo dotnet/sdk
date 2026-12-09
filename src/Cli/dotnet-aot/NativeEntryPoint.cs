@@ -263,7 +263,7 @@ static unsafe partial class NativeEntryPoint
                     if (genericCommandHelp || parseResult.CanBeInvoked())
                     {
                         // Parse errors here usually mean the command is contributed dynamically by the managed
-                        // CLI (e.g. NuGet's `package update`/`why`) and absent from the static AOT tree, so defer.
+                        // CLI (e.g. NuGet's `package update`) and absent from the static AOT tree, so defer.
                         if (parseResult.Errors.Count == 0)
                         {
                             try

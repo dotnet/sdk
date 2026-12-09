@@ -240,7 +240,8 @@ public static class Parser
                 //   * `package` gains NuGet-contributed subcommands (e.g. `package update`) only in the managed
                 //     CLI. Help suppresses the parse error for the unknown subcommand, so without this the
                 //     static parent's help would be printed and omit those subcommands. (`nuget why` needs no
-                //     entry: help for the `nuget` tree is forwarded to the NuGet CLI in both modes.)
+                //     entry: help for the `nuget` tree is forwarded to the NuGet CLI in both modes, so its
+                //     static stub never renders help.)
                 // Rendering the static definition's help here would omit all of that, so defer help for those
                 // subtrees to the managed CLI to keep the output in parity.
                 helpOption.Action = new AotPrintHelpAction(
@@ -276,12 +277,10 @@ public static class Parser
         // Currently `new` command implementation replaces the definition entirely:
         rootCommand.Subcommands[rootCommand.Subcommands.IndexOf(rootCommand.NewCommand)] = NewCommandParser.ConfigureCommand(rootCommand.NewCommand);
 
-        // TODO: https://github.com/dotnet/sdk/issues/52661
-        // https://github.com/NuGet/NuGet.Client/blob/bf048eb714eb6b1912ba868edca4c7cfec454841/src/NuGet.Core/NuGet.CommandLine.XPlat/Commands/Why/WhyCommand.cs
-        // Add `why` subcommand to the definition instead.
+        // The `nuget why` definition is a static stub so AOT resolves the same command identity.
+        // Swap in NuGet's implementation, which owns the parsing and help text.
         var nugetCommand = rootCommand.NuGetCommand;
-        NuGet.CommandLine.XPlat.Commands.Why.WhyCommand.GetWhyCommand(nugetCommand, NuGetVirtualProjectBuilder.Instance);
-        NuGetCommandParser.ConfigureWhyTelemetry(nugetCommand);
+        NuGetCommandParser.ReplaceWhyCommand(nugetCommand);
 
         NuGetCommandParser.ConfigureCommand(nugetCommand);
 

@@ -33,6 +33,15 @@ public class TelemetryCommandTests : SdkTest
     }
 
     [TestMethod]
+    public void ReplacedCommandKeepsStaticTelemetryMetadata()
+    {
+        // `nuget why` is replaced by NuGet's own command; it must keep the AOT stub's identity and policies.
+        var properties = Complete(Parser.Parse(["nuget", "why", "Newtonsoft.Json", "--framework", "net10.0"]));
+        properties["command"].Should().Be("dotnet nuget why");
+        properties["option.framework"].Should().Be("""["net10.0"]""");
+    }
+
+    [TestMethod]
     public void ImplicitOptionAndArgumentDefaultsAreNotCollected()
     {
         RootCommand root = new();
