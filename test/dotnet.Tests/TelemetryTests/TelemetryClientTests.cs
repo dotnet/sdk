@@ -143,14 +143,48 @@ public class TelemetryClientTests : SdkTest
         var events = mainOperation["events"]?.AsArray();
         events.Should().NotBeNull();
 
-        var finishEvent = events.FirstOrDefault(n => n?["name"]?.GetValue<string>() == "dotnet/cli/command/finish");
-        finishEvent.Should().NotBeNull();
+        var completionEvents = events.Where(n => n?["name"]?.GetValue<string>() == "dotnet/cli/command/complete").ToArray();
+        completionEvents.Should().ContainSingle();
+        events.Should().NotContain(n => n!["name"]!.GetValue<string>() == "dotnet/cli/command/finish"
+            || n["name"]!.GetValue<string>().Contains("levelparser/command"));
 
-        var tags = finishEvent["tags"];
+        var tags = completionEvents.Single()!["tags"];
         tags.Should().NotBeNull();
 
         var exitCode = tags["exitCode"]?.GetValue<string>();
         exitCode.Should().Be(exitCodeExpected);
+        double.Parse(tags!["durationMs"]!.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture).Should().BeGreaterThanOrEqualTo(0);
+    }
+
+    [TestMethod]
+    [DataRow("true", "--version", "dotnet", "aot")]
+    [DataRow("true", "build --help", "dotnet build", "aot")]
+    [DataRow("true", "package update --help", "dotnet package update", "managed")]
+    [DataRow("false", "build --help", "dotnet build", "managed")]
+    [DataRow("true", "publish -r", "dotnet publish", "managed")]
+    public void OnlyTheExecutingRuntimeReportsCompletion(string enableAot, string command, string expectedChain, string expectedRuntime)
+    {
+        string directory = TestAssetsManager.CreateTestDirectory().Path;
+        string log = Path.Combine(directory, "completion.json");
+        new DotnetCommand(Log, command.Split(' '))
+            .WithWorkingDirectory(directory)
+            .WithEnvironmentVariable("DOTNET_CLI_ENABLEAOT", enableAot)
+            .WithEnvironmentVariable("DOTNET_CLI_TELEMETRY_OPTOUT", "false")
+            .WithEnvironmentVariable("DOTNET_CLI_TELEMETRY_DISABLE_TRACE_EXPORT", "true")
+            .WithEnvironmentVariable("DOTNET_CLI_TELEMETRY_LOG_PATH", log)
+            .Execute();
+
+        JsonArray activities = JsonNode.Parse(File.ReadAllText(log))!["activities"]!.AsArray();
+        var completions = activities.SelectMany(activity => activity!["events"]!.AsArray()
+                .Where(e => e!["name"]!.GetValue<string>() == "dotnet/cli/command/complete")
+                .Select(e => (Activity: activity, Event: e)))
+            .ToArray();
+        completions.Should().ContainSingle();
+        completions[0].Event!["tags"]!["command"]!.GetValue<string>().Should().Be(expectedChain);
+        completions[0].Activity!["tags"]!["cli.runtime"]!.GetValue<string>().Should().Be(expectedRuntime);
+        activities.SelectMany(a => a!["events"]!.AsArray()).Should().NotContain(e =>
+            e!["name"]!.GetValue<string>() == "dotnet/cli/command/finish"
+            || e["name"]!.GetValue<string>().Contains("levelparser/command"));
     }
 
     [TestMethod]

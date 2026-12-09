@@ -71,6 +71,8 @@ public class Program
 
     public static int Main(string[] args)
     {
+        long invocationStarted = Stopwatch.GetTimestamp();
+        CommandInvocationTelemetry? invocation = null;
         using IDisposable processLifecycle = ProcessLifecycle.Initialize();
         using AutomaticEncodingRestorer encodingRestorer = new();
 
@@ -90,7 +92,7 @@ public class Program
         var exitCode = 1;
         try
         {
-            exitCode = ProcessArgsAndExecute(args);
+            exitCode = ProcessArgsAndExecute(args, out invocation);
             s_mainActivity?.AddTag("process.exit.code", exitCode)?.SetStatus(ActivityStatusCode.Ok);
             return exitCode;
         }
@@ -123,21 +125,31 @@ public class Program
         }
         finally
         {
-            TelemetryInstance.TrackEvent("command/finish", new Dictionary<string, string?> { { "exitCode", exitCode.ToString() } });
+            if (TelemetryInstance.Enabled)
+            {
+                (invocation ?? new CommandInvocationTelemetry(null, s_globalJsonState))
+                    .Complete(TelemetryInstance, exitCode, Stopwatch.GetElapsedTime(invocationStarted));
+            }
             Shutdown(ProcessLifecycle.IsSignalTerminationRequested, exitCode);
             TelemetryClient.WriteLogIfNecessary();
         }
     }
 
-    internal static int ProcessArgsAndExecute(string[] args)
+    internal static int ProcessArgsAndExecute(string[] args) => ProcessArgsAndExecute(args, out _);
+
+    private static int ProcessArgsAndExecute(string[] args, out CommandInvocationTelemetry? invocation)
     {
+        invocation = null;
         ParseResult parseResult = ParseArgs(args, out bool genericCommandHelp);
+        if (TelemetryInstance.Enabled)
+        {
+            invocation = CommandInvocationTelemetry.Capture(parseResult, s_globalJsonState);
+        }
         // Run the cross-cutting first-run experience (first-time-use notice, telemetry message,
         // ASP.NET dev cert, global-tools PATH, workload integrity check). Terminating options such as
         // "dotnet --version" are skipped inside Setup.
         FirstRunExperience.Setup(parseResult);
 
-        TelemetryEventEntry.SendFiltered(new ParseResultWithGlobalJsonState(parseResult, s_globalJsonState));
         if (genericCommandHelp || parseResult.CanBeInvoked())
         {
             return CommandInvocation.ExecuteInternalCommand(parseResult, ProcessLifecycle.CancellationToken);

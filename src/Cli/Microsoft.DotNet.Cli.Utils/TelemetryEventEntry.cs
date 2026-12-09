@@ -1,8 +1,6 @@
 ﻿// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-using System.CommandLine;
-
 namespace Microsoft.DotNet.Cli.Utils;
 
 public static class TelemetryEventEntry
@@ -14,12 +12,6 @@ public static class TelemetryEventEntry
     {
         EntryPosted?.Invoke(typeof(TelemetryEventEntry), new InstrumentationEventArgs(eventName, properties));
     }
-
-    public static void SendFiltered(ParseResult parseResult) =>
-        SendFiltered(TelemetryFilter.Filter(parseResult));
-
-    public static void SendFiltered(ParseResultWithGlobalJsonState parseData) =>
-        SendFiltered(TelemetryFilter.Filter(parseData));
 
     public static void SendFiltered(InstallerSuccessReport report) =>
         SendFiltered(TelemetryFilter.Filter(report));
@@ -50,10 +42,6 @@ public class BlockFilter : ITelemetryFilter
 {
     private static readonly TelemetryEntryFormat[] s_emptyEntries = [];
 
-    public IEnumerable<TelemetryEntryFormat> Filter(ParseResult parseResult) => s_emptyEntries;
-
-    public IEnumerable<TelemetryEntryFormat> Filter(ParseResultWithGlobalJsonState parseData) => s_emptyEntries;
-
     public IEnumerable<TelemetryEntryFormat> Filter(InstallerSuccessReport report) => s_emptyEntries;
 
     public IEnumerable<TelemetryEntryFormat> Filter(Exception exception) => s_emptyEntries;
@@ -76,5 +64,3 @@ public class TelemetryEntryFormat(string eventName, IDictionary<string, string?>
         return new TelemetryEntryFormat(EventName, appliedProperties);
     }
 }
-
-public record ParseResultWithGlobalJsonState(ParseResult ParseResult, string? GlobalJsonState);

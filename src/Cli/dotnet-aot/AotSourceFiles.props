@@ -53,15 +53,9 @@
     <Compile Include="$(MSBuildThisFileDirectory)..\dotnet\Telemetry\MacAddressGetter.cs" Link="Telemetry\MacAddressGetter.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\dotnet\Telemetry\DevDeviceIDGetter.cs" Link="Telemetry\DevDeviceIDGetter.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\dotnet\Telemetry\ExternalTelemetryProperties.cs" Link="Telemetry\ExternalTelemetryProperties.cs" />
-    <!-- Telemetry filter + parse-result log rules so the AOT bridge can emit the same "classic"
-         toplevelparser/command + sublevelparser/command events the managed CLI does, for commands
-         it handles in-process. -->
+    <!-- Shared invocation collection and independent installer/exception filtering. -->
     <Compile Include="$(MSBuildThisFileDirectory)..\dotnet\Telemetry\TelemetryFilter.cs" Link="Telemetry\TelemetryFilter.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\dotnet\Telemetry\IParseResultLogRule.cs" Link="Telemetry\IParseResultLogRule.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\dotnet\Telemetry\AllowListToSendFirstArgument.cs" Link="Telemetry\AllowListToSendFirstArgument.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\dotnet\Telemetry\AllowListToSendFirstAppliedOptions.cs" Link="Telemetry\AllowListToSendFirstAppliedOptions.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\dotnet\Telemetry\AllowListToSendVerbSecondVerbFirstArgument.cs" Link="Telemetry\AllowListToSendVerbSecondVerbFirstArgument.cs" />
-    <Compile Include="$(MSBuildThisFileDirectory)..\dotnet\Telemetry\TopLevelCommandNameAndOptionToLog.cs" Link="Telemetry\TopLevelCommandNameAndOptionToLog.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\dotnet\Telemetry\CommandInvocationTelemetry.cs" Link="Telemetry\CommandInvocationTelemetry.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\dotnet\Extensions\ActivityExtensions.cs" Link="ActivityExtensions.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)..\dotnet\Extensions\ParseResultExtensions.cs" Link="ParseResultExtensions.cs" />
     <!-- Shared first-run experience. The AOT path runs the same DotnetFirstTimeUseConfigurer the managed
