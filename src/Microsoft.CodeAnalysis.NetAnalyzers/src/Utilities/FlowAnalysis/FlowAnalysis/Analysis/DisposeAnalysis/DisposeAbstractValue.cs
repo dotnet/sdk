@@ -79,8 +79,8 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.DisposeAnalysis
         protected override bool ComputeEqualsByHashCodeParts(CacheBasedEquatable<DisposeAbstractValue> obj)
         {
             var other = (DisposeAbstractValue)obj;
-            return HashUtilities.Combine(DisposingOrEscapingOperations) == HashUtilities.Combine(other.DisposingOrEscapingOperations)
-                && Kind.GetHashCode() == other.Kind.GetHashCode();
+            return Kind == other.Kind
+                && DisposingOrEscapingOperations.SetEqualsSet(other.DisposingOrEscapingOperations);
         }
     }
 }

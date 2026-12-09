@@ -262,7 +262,7 @@ namespace GenerateDocumentationAndConfigFiles
                 var fileWithPath = Path.Combine(directory.FullName, propsFileName);
 
                 // This doesn't need validation as the generated file is part of artifacts.
-                File.WriteAllText(fileWithPath, fileContents);
+                WriteFileIfDifferent(fileWithPath, fileContents);
 
                 if (!string.IsNullOrEmpty(disableNetAnalyzersImport))
                 {
@@ -1206,7 +1206,7 @@ namespace GenerateDocumentationAndConfigFiles
 #pragma warning disable CA1308 // Normalize strings to uppercase - Need to use 'ToLowerInvariant' for file names in non-Windows platforms
             var configFilePath = Path.Combine(directory.FullName, fileName.ToLowerInvariant());
 #pragma warning restore CA1308 // Normalize strings to uppercase
-            File.WriteAllText(configFilePath, text);
+            WriteFileIfDifferent(configFilePath, text);
             return;
 
             // Local functions
@@ -1386,6 +1386,16 @@ namespace GenerateDocumentationAndConfigFiles
             }
         }
 
+        private static void WriteFileIfDifferent(string path, string contents)
+        {
+            var bytes = Encoding.UTF8.GetBytes(contents);
+            // Preserve timestamps so warm SDK builds do not recopy unchanged analyzer configuration.
+            if (!File.Exists(path) || !File.ReadAllBytes(path).AsSpan().SequenceEqual(bytes))
+            {
+                File.WriteAllBytes(path, bytes);
+            }
+        }
+
         private static string GetSeverityString(DiagnosticSeverity? severity)
         {
             if (!severity.HasValue)
@@ -1417,7 +1427,7 @@ namespace GenerateDocumentationAndConfigFiles
                 """;
             var directory = Directory.CreateDirectory(targetsFileDir);
             var fileWithPath = Path.Combine(directory.FullName, targetsFileName);
-            File.WriteAllText(fileWithPath, fileContents);
+            WriteFileIfDifferent(fileWithPath, fileContents);
 
             static string GetCommonContents(string packageName, IOrderedEnumerable<string> categories)
             {

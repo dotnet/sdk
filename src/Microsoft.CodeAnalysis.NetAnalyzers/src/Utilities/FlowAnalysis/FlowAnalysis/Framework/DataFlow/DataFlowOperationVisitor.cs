@@ -115,6 +115,113 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         private readonly ImmutableDictionary<IOperation, IDataFlowAnalysisResult<TAbstractAnalysisValue>>.Builder _interproceduralResultsBuilder;
 
         /// <summary>
+        /// PERF: Context sensitive interprocedural analysis for a callsite is re-executed every time the caller's block
+        /// containing the callsite is re-visited during fixed point computation. Remember the inputs of the last
+        /// analysis of each callsite, so we can re-use the prior result when the callee would be analyzed with equivalent inputs.
+        /// Lazily allocated, as a visitor is created for every (interprocedural) analysis and most never analyze a callsite.
+        /// Visitors are single-threaded, so no synchronization is needed.
+        /// </summary>
+        private Dictionary<IOperation, InterproceduralCallsiteMemo>? _interproceduralCallsiteMemos;
+
+#if DEBUG
+        /// <summary>
+        /// Indicates that a callee is being re-analyzed on this thread by <see cref="AssertMemoizedResultMatchesNewAnalysis"/>.
+        /// </summary>
+        [ThreadStatic]
+        private static bool s_isVerifyingMemoizedResult;
+#endif
+
+        /// <summary>
+        /// Releases the initial analysis data retained by <see cref="_interproceduralCallsiteMemos"/>.
+        /// Must be invoked once the analysis using this visitor is complete, including on failure.
+        /// </summary>
+        internal void DisposeInterproceduralCallsiteMemos()
+        {
+            if (_interproceduralCallsiteMemos == null)
+            {
+                return;
+            }
+
+            foreach (var memo in _interproceduralCallsiteMemos.Values)
+            {
+                memo.Context.InterproceduralAnalysisData?.InitialAnalysisData?.Dispose();
+            }
+
+            _interproceduralCallsiteMemos = null;
+        }
+
+        /// <summary>
+        /// Inputs of the last context sensitive interprocedural analysis of a callsite, see <see cref="_interproceduralCallsiteMemos"/>.
+        /// </summary>
+        private sealed class InterproceduralCallsiteMemo
+        {
+            public InterproceduralCallsiteMemo(TAnalysisContext context, CallerValueReadRecorder callerValueReads)
+            {
+                Context = context;
+                CallerValueReads = callerValueReads;
+            }
+
+            /// <summary>
+            /// Context used to analyze the callee. It owns its initial analysis data.
+            /// </summary>
+            public TAnalysisContext Context { get; }
+
+            /// <summary>
+            /// Caller values read by the callee analysis, which are not part of <see cref="Context"/>.
+            /// </summary>
+            public CallerValueReadRecorder CallerValueReads { get; }
+        }
+
+        /// <summary>
+        /// Records the caller's abstract values that a callee analysis reads through
+        /// <see cref="InterproceduralAnalysisData{TAnalysisData, TAnalysisContext, TAbstractAnalysisValue}.GetCachedAbstractValueFromCaller"/>.
+        /// For example, the callee reads the value of the instance receiver of a method delegate created by the caller
+        /// when it invokes that delegate. These values are mutable caller state that is not part of the callee's analysis context,
+        /// so a memoized callee result can only be re-used if the caller still has the same value for every recorded operation.
+        /// </summary>
+        private sealed class CallerValueReadRecorder
+        {
+            private readonly DataFlowOperationVisitor<TAnalysisData, TAnalysisContext, TAnalysisResult, TAbstractAnalysisValue> _caller;
+            private Dictionary<IOperation, TAbstractAnalysisValue>? _reads;
+
+            public CallerValueReadRecorder(DataFlowOperationVisitor<TAnalysisData, TAnalysisContext, TAnalysisResult, TAbstractAnalysisValue> caller)
+            {
+                _caller = caller;
+            }
+
+            public TAbstractAnalysisValue GetCachedAbstractValue(IOperation operation)
+            {
+                var value = _caller.GetCachedAbstractValue(operation);
+
+                // The caller does not execute while the callee is analyzed, so every read of an operation returns the same value.
+                _reads ??= new Dictionary<IOperation, TAbstractAnalysisValue>();
+                _reads[operation] = value;
+                return value;
+            }
+
+            /// <summary>
+            /// Determines if the caller's current value of every operation read by the callee analysis is unchanged.
+            /// </summary>
+            public bool AreReadValuesUnchanged()
+            {
+                if (_reads == null)
+                {
+                    return true;
+                }
+
+                foreach (var read in _reads)
+                {
+                    if (!EqualityComparer<TAbstractAnalysisValue>.Default.Equals(_caller.GetCachedAbstractValue(read.Key), read.Value))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+        }
+
+        /// <summary>
         /// Dictionary storing context insensitive interprocedural analysis results for escaped local function.
         /// </summary>
         private readonly ImmutableDictionary<IMethodSymbol, IDataFlowAnalysisResult<TAbstractAnalysisValue>>.Builder _standaloneLocalFunctionAnalysisResultsBuilder;
@@ -2197,6 +2304,151 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             return false;
         }
 
+        private bool TryGetMemoizedInterproceduralAnalysisResult(
+            IOperation originalOperation,
+            TAnalysisContext context,
+            [NotNullWhen(returnValue: true)] out TAnalysisResult? analysisResult)
+        {
+            if (_interproceduralCallsiteMemos != null &&
+                _interproceduralCallsiteMemos.TryGetValue(originalOperation, out var memo) &&
+                IsEquivalentInterproceduralAnalysisContext(memo.Context, context) &&
+                memo.CallerValueReads.AreReadValuesUnchanged() &&
+                TryGetInterproceduralAnalysisResult(originalOperation, out analysisResult))
+            {
+                return true;
+            }
+
+            analysisResult = default;
+            return false;
+        }
+
+        /// <summary>
+        /// Determines if analyzing the callee with <paramref name="context"/> is equivalent to analyzing it with <paramref name="priorContext"/>,
+        /// both created by this visitor for the same callsite. The remaining context properties, such as the analyzer options or the
+        /// interprocedural analysis configuration, are copied from this visitor's own context by
+        /// <see cref="AbstractDataFlowAnalysisContext{TAnalysisData, TAnalysisContext, TAnalysisResult, TAbstractAnalysisValue}.ForkForInterproceduralAnalysis"/>.
+        /// </summary>
+        private bool IsEquivalentInterproceduralAnalysisContext(TAnalysisContext priorContext, TAnalysisContext context)
+        {
+            if (!ReferenceEquals(priorContext.ControlFlowGraph, context.ControlFlowGraph) ||
+                !SymbolEqualityComparer.Default.Equals(priorContext.OwningSymbol, context.OwningSymbol) ||
+                !ReferenceEquals(priorContext.PointsToAnalysisResult, context.PointsToAnalysisResult) ||
+                !ReferenceEquals(priorContext.CopyAnalysisResult, context.CopyAnalysisResult) ||
+                !ReferenceEquals(priorContext.ValueContentAnalysisResult, context.ValueContentAnalysisResult) ||
+                priorContext.InterproceduralAnalysisData is not { } priorData ||
+                context.InterproceduralAnalysisData is not { } data ||
+                !priorData.EqualsIgnoringInitialAnalysisData(data))
+            {
+                return false;
+            }
+
+            return (priorData.InitialAnalysisData, data.InitialAnalysisData) switch
+            {
+                (null, null) => true,
+                ({ } priorInitial, { } initial) => IsEquivalentAnalysisData(priorInitial, initial),
+                _ => false,
+            };
+        }
+
+        /// <summary>
+        /// Analysis specific <see cref="Equals(TAnalysisData, TAnalysisData)"/> only compares the tracked values,
+        /// so also compare the predicate analysis reachability flag, which determines the reachability of the callee's blocks.
+        /// </summary>
+        private bool IsEquivalentAnalysisData(TAnalysisData value1, TAnalysisData value2)
+            => Equals(value1, value2) &&
+                (!PredicateAnalysis || IsReachableBlockData(value1) == IsReachableBlockData(value2));
+
+#if DEBUG
+        /// <summary>
+        /// Verifies that re-using <paramref name="memoizedResult"/> for a callsite is indistinguishable from re-analyzing the callee
+        /// with <paramref name="context"/>. This makes every test that exercises interprocedural analysis a regression test for the
+        /// inputs compared by <see cref="TryGetMemoizedInterproceduralAnalysisResult"/>. It compares the exit block data, the return value,
+        /// the unhandled exception data, the task wrapped values, the escaped and analyzed lambdas and local functions, the value and predicate
+        /// kind of every operation, recursively for the nested interprocedural results, and the analysis specific parts of the result compared by
+        /// <see cref="IsEquivalentAnalysisResultSpecific"/>. Other block results are not compared, as the entry block data is the compared
+        /// initial analysis data and the remaining block data only depends on it.
+        /// </summary>
+        private void AssertMemoizedResultMatchesNewAnalysis(TAnalysisContext context, TAnalysisResult memoizedResult)
+        {
+            // The new analysis has its own memoized callsites. They are not verified, as the cost would grow exponentially
+            // with the length of the interprocedural call chain. The same callsites are verified when they are re-used outside of a verification.
+            if (s_isVerifyingMemoizedResult)
+            {
+                return;
+            }
+
+            TAnalysisResult? newResult;
+            s_isVerifyingMemoizedResult = true;
+            try
+            {
+                newResult = TryGetOrComputeAnalysisResult(context);
+            }
+            finally
+            {
+                s_isVerifyingMemoizedResult = false;
+            }
+
+            if (newResult == null)
+            {
+                Debug.Fail("Interprocedural analysis of a memoized callsite failed.");
+                return;
+            }
+
+            var memoizedData = GetExitBlockOutputData(memoizedResult);
+            var newData = GetExitBlockOutputData(newResult);
+            Debug.Assert(IsEquivalentAnalysisData(memoizedData, newData), "Memoized callee exit data differs from a new analysis.");
+            memoizedData.Dispose();
+            newData.Dispose();
+
+            Debug.Assert(
+                memoizedResult.ReturnValueAndPredicateKind.HasValue == newResult.ReturnValueAndPredicateKind.HasValue &&
+                (!memoizedResult.ReturnValueAndPredicateKind.HasValue ||
+                    memoizedResult.ReturnValueAndPredicateKind.Value.PredicateValueKind == newResult.ReturnValueAndPredicateKind!.Value.PredicateValueKind &&
+                    EqualityComparer<TAbstractAnalysisValue>.Default.Equals(
+                        memoizedResult.ReturnValueAndPredicateKind.Value.Value, newResult.ReturnValueAndPredicateKind!.Value.Value)),
+                "Memoized callee return value differs from a new analysis.");
+
+            var memoizedThrowData = memoizedResult.AnalysisDataForUnhandledThrowOperations as Dictionary<ThrownExceptionInfo, TAnalysisData>;
+            var newThrowData = newResult.AnalysisDataForUnhandledThrowOperations as Dictionary<ThrownExceptionInfo, TAnalysisData>;
+            Debug.Assert(
+                memoizedThrowData?.Count == newThrowData?.Count &&
+                (memoizedThrowData == null ||
+                    memoizedThrowData.All(entry => newThrowData!.TryGetValue(entry.Key, out var newValue) && IsEquivalentAnalysisData(entry.Value, newValue))),
+                "Memoized callee unhandled exception data differs from a new analysis.");
+
+            var memoizedTaskWrappedValues = memoizedResult.TaskWrappedValuesMap as Dictionary<PointsToAbstractValue, TAbstractAnalysisValue>;
+            var newTaskWrappedValues = newResult.TaskWrappedValuesMap as Dictionary<PointsToAbstractValue, TAbstractAnalysisValue>;
+            Debug.Assert(
+                memoizedTaskWrappedValues?.Count == newTaskWrappedValues?.Count &&
+                (memoizedTaskWrappedValues == null ||
+                    memoizedTaskWrappedValues.All(entry => newTaskWrappedValues!.TryGetValue(entry.Key, out var newValue) &&
+                        EqualityComparer<TAbstractAnalysisValue>.Default.Equals(entry.Value, newValue))),
+                "Memoized callee task wrapped values differ from a new analysis.");
+
+            var memoizedLambdaInfo = memoizedResult.LambdaAndLocalFunctionAnalysisInfo;
+            var newLambdaInfo = newResult.LambdaAndLocalFunctionAnalysisInfo;
+            Debug.Assert(
+                memoizedLambdaInfo.EscapedLocalFunctions.SetEquals(newLambdaInfo.EscapedLocalFunctions) &&
+                memoizedLambdaInfo.AnalyzedLocalFunctions.SetEquals(newLambdaInfo.AnalyzedLocalFunctions) &&
+                memoizedLambdaInfo.EscapedLambdas.SetEquals(newLambdaInfo.EscapedLambdas) &&
+                memoizedLambdaInfo.AnalyzedLambdas.SetEquals(newLambdaInfo.AnalyzedLambdas),
+                "Memoized callee lambda and local function analysis info differs from a new analysis.");
+
+            Debug.Assert(
+                memoizedResult is not IDataFlowAnalysisResultVerification<TAbstractAnalysisValue> verification ||
+                    verification.HasEquivalentOperationResults(newResult),
+                "Memoized callee operation values differ from a new analysis.");
+
+            Debug.Assert(IsEquivalentAnalysisResultSpecific(memoizedResult, newResult), "Memoized callee analysis specific result differs from a new analysis.");
+        }
+
+        /// <summary>
+        /// Determines if the analysis specific parts of <paramref name="memoizedResult"/> that a caller consumes,
+        /// such as the hazardous usages found in the callee, are equivalent to the ones of <paramref name="newResult"/>.
+        /// </summary>
+        protected virtual bool IsEquivalentAnalysisResultSpecific(TAnalysisResult memoizedResult, TAnalysisResult newResult) => true;
+#endif
+
         private TAbstractAnalysisValue PerformInterproceduralAnalysis(
             Func<ControlFlowGraph?> getCfg,
             IMethodSymbol invokedMethod,
@@ -2274,7 +2526,8 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             // Compute optional interprocedural analysis data for context-sensitive analysis.
             bool isContextSensitive = isLambdaOrLocalFunction || InterproceduralAnalysisKind == InterproceduralAnalysisKind.ContextSensitive;
             bool initialDataIsTrimmed = false;
-            var interproceduralAnalysisData = isContextSensitive ? ComputeInterproceduralAnalysisData(out initialDataIsTrimmed) : null;
+            var callerValueReads = isContextSensitive ? new CallerValueReadRecorder(this) : null;
+            var interproceduralAnalysisData = callerValueReads != null ? ComputeInterproceduralAnalysisData(callerValueReads, out initialDataIsTrimmed) : null;
             TAnalysisResult? analysisResult;
 
             try
@@ -2290,11 +2543,35 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 }
                 else
                 {
-                    // Execute interprocedural analysis and get result.
-                    analysisResult = TryGetOrComputeAnalysisResult(interproceduralDataFlowAnalysisContext);
-                    if (analysisResult == null)
+                    // Execute interprocedural analysis and get result, re-using the prior result for this callsite
+                    // if the callee was already analyzed with equivalent inputs.
+                    if (TryGetMemoizedInterproceduralAnalysisResult(originalOperation, interproceduralDataFlowAnalysisContext, out var memoizedResult))
                     {
-                        return defaultValue;
+                        analysisResult = memoizedResult;
+#if DEBUG
+                        AssertMemoizedResultMatchesNewAnalysis(interproceduralDataFlowAnalysisContext, memoizedResult);
+#endif
+                    }
+                    else
+                    {
+                        analysisResult = TryGetOrComputeAnalysisResult(interproceduralDataFlowAnalysisContext);
+                        if (analysisResult == null)
+                        {
+                            return defaultValue;
+                        }
+
+                        if (callerValueReads != null)
+                        {
+                            _interproceduralCallsiteMemos ??= new Dictionary<IOperation, InterproceduralCallsiteMemo>();
+                            if (_interproceduralCallsiteMemos.TryGetValue(originalOperation, out var priorMemo))
+                            {
+                                priorMemo.Context.InterproceduralAnalysisData?.InitialAnalysisData?.Dispose();
+                            }
+
+                            // The memoized context owns its initial analysis data, so it must not be disposed below.
+                            _interproceduralCallsiteMemos[originalOperation] = new InterproceduralCallsiteMemo(interproceduralDataFlowAnalysisContext, callerValueReads);
+                            interproceduralAnalysisData = null;
+                        }
                     }
 
                     wasAnalyzed = true;
@@ -2428,7 +2705,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 return hasEscapes;
             }
 
-            InterproceduralAnalysisData<TAnalysisData, TAnalysisContext, TAbstractAnalysisValue> ComputeInterproceduralAnalysisData(out bool isTrimmed)
+            InterproceduralAnalysisData<TAnalysisData, TAnalysisContext, TAbstractAnalysisValue> ComputeInterproceduralAnalysisData(CallerValueReadRecorder callerValueReads, out bool isTrimmed)
             {
                 RoslynDebug.Assert(cfg != null);
 
@@ -2452,7 +2729,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                     _addressSharedEntitiesProvider.GetAddressedSharedEntityMap(),
                     ImmutableStack.CreateRange(_interproceduralCallStack),
                     newMethodsBeingAnalyzed,
-                    getCachedAbstractValueFromCaller: GetCachedAbstractValue,
+                    getCachedAbstractValueFromCaller: callerValueReads.GetCachedAbstractValue,
                     getInterproceduralControlFlowGraph: GetInterproceduralControlFlowGraph,
                     getAnalysisEntityForFlowCapture: GetAnalysisEntityForFlowCapture,
                     getInterproceduralCallStackForOwningSymbol: GetInterproceduralCallStackForOwningSymbol);

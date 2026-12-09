@@ -465,7 +465,7 @@ async function finalizeBlockers({
             '2. Remove the relevant Ignore for the listed tests, preserving unrelated ignores and conditions.',
             '   Remove or update each TODO/workaround only when justified; otherwise retain it and record why.',
             `3. Cover a justified change with the smallest appropriate regression check. Use the repository`,
-            `   [run-tests skill](${base}/blob/${encodedBranch}/.github/skills/run-tests/SKILL.md) for SDK tests`,
+            `   [run-tests skill](${base}/blob/${encodedBranch}/.agents/skills/run-tests/SKILL.md) for SDK tests`,
             '   on the required platform. Verify that the tests actually execute rather than being skipped or selecting zero tests.',
             '4. If tests pass, submit the focused change. Otherwise retain the new failure evidence and unresolved',
             '   prerequisites here; do not assume the original root cause or silently discard failures.',
@@ -652,7 +652,7 @@ export function buildProposal({ repository, targetBranch = 'main', headSha, grou
         ...(group.kind === 'ignore' ? [
             `1. Work against \`${targetBranch}\`; check the source, all prerequisites above, dependency consumption, and required platform.`,
             '2. Remove the relevant Ignore for the listed tests, preserving unrelated ignores and conditions.',
-            `3. Use the repository [run-tests skill](${base}/blob/${encodedBranch}/.github/skills/run-tests/SKILL.md)`,
+            `3. Use the repository [run-tests skill](${base}/blob/${encodedBranch}/.agents/skills/run-tests/SKILL.md)`,
             '   for the smallest relevant test selection on the required platform. Verify that the tests actually execute',
             '   rather than being skipped or selecting zero tests.',
             '4. If they pass, submit the focused re-enable change. If they fail, retain the new failure evidence in this',
@@ -662,7 +662,7 @@ export function buildProposal({ repository, targetBranch = 'main', headSha, grou
             '   across supported versions. Historical compatibility reasons may still require this code.',
             '2. Remove or update the TODO/workaround only when justified; otherwise retain it and record the evidence here.',
             `3. Cover a justified change with the smallest appropriate regression check. For SDK tests, use the`,
-            `   [run-tests skill](${base}/blob/${encodedBranch}/.github/skills/run-tests/SKILL.md) and verify actual execution.`,
+            `   [run-tests skill](${base}/blob/${encodedBranch}/.agents/skills/run-tests/SKILL.md) and verify actual execution.`,
             '4. Retain failures and unresolved prerequisites in this tracking task; upstream closure is not proof of safety.',
         ]),
         ...(history.length ? [

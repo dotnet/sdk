@@ -195,9 +195,8 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.PointsToAnalysis
             var other = (PointsToAbstractValue)obj;
             return Kind == other.Kind
                 && NullState == other.NullState
-                && (ReferenceEquals(Locations, other.Locations) || Locations.SetEquals(other.Locations))
-                && (ReferenceEquals(LValueCapturedOperations, other.LValueCapturedOperations) ||
-                    LValueCapturedOperations.SetEquals(other.LValueCapturedOperations));
+                && Locations.SetEqualsSet(other.Locations)
+                && LValueCapturedOperations.SetEqualsSet(other.LValueCapturedOperations);
         }
     }
 }
