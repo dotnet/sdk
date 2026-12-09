@@ -270,15 +270,79 @@ for the separate detection and telemetry integration layers.
 
 ### Core CLI Events
 
-#### `command/finish`
+#### `command/complete`
 
-**When fired**: At the end of every dotnet CLI command execution
+**When fired**: Once when an invocation completes, including help requests and parse failures.
+Delivery remains best-effort. Abrupt process termination can prevent completion.
 
-**Properties**:
+The managed CLI owns completion after AOT fallback. The AOT entry point reports completion only when it executes the invocation itself.
+Neither runtime emits the legacy `toplevelparser/command`, `sublevelparser/command`, or `command/finish` events.
 
-- `exitCode`: The exit code of the command
+| Property | Collected value |
+| --- | --- |
+| `command` | Space-separated canonical command chain, including `dotnet`. For example, both `sln list` and `solution list` report `dotnet solution list`. |
+| `commandKind` | `root`, `built-in`, `external`, `dynamic`, or `unknown`. |
+| `exitCode` | Final exit code, as an invariant-culture string. |
+| `durationMs` | Elapsed milliseconds in the executing runtime, including parsing and command execution, but excluding telemetry shutdown. AOT fallback time is not included in the managed duration. |
+| `globalJson` | Resolver status for `global.json`, when available. No file contents or path. |
+| `help` | `true` when the selected action prints help, otherwise `false`. Omitted if parsing did not complete. |
+| `parseError` | `true` when parsing found errors, otherwise `false`. No error messages or rejected tokens. Omitted if parsing did not complete. |
+| `option.<name>` | Explicitly supplied, approved option value. Names use the definition's canonical spelling without leading dashes, not the supplied alias. |
+| `argument.<name>` | Explicitly supplied, approved argument value. |
 
-**Description**: Tracks the completion status of any dotnet command
+Option and argument keys omit the command chain because the `command` property records it.
+A symbol whose arity accepts at most one value reports one string. If the value is repeated, the last value is reported.
+A symbol that accepts more than one value reports a JSON array that preserves token order, including repeated values.
+For example, `build -c Debug` reports `option.configuration` as `Debug`, and `build -c Staging` reports a normalized SHA-256 hash.
+If commands at different levels of the chain define a symbol with the same name and both receive a value, the deepest command's value is reported.
+Boolean options and arguments report their parsed `true` or `false` value.
+Implicit defaults, environment defaults, and values from files are not collected.
+If parsing finds errors, the event retains the approved command chain but omits all option and argument values.
+
+Commands report their definition `Name`, so aliases normalize to the canonical spelling.
+Commands whose names come from user or machine state, such as installed template commands, set `HashTelemetryName` and are reported as a normalized SHA-256 hash with `commandKind=dynamic`. The `dotnet new` template short-name argument is hashed likewise.
+External command names and implicit file-based application paths are not included.
+The event identifies an external invocation or file shorthand as `command=dotnet`, `commandKind=external`.
+Unrecognized tokens, application arguments, and MSBuild property values are not collected.
+
+**Collection rules**
+
+[`SymbolTelemetryExtensions`](../../src/Cli/Microsoft.DotNet.Cli.CommandLine/SymbolTelemetryExtensions.cs)
+stores dependency-light metadata on command, option, and argument objects.
+Definitions in
+[`Microsoft.DotNet.Cli.Definitions`](../../src/Cli/Microsoft.DotNet.Cli.Definitions)
+declare the collection policy beside each symbol or shared factory.
+Option and argument policies added by NuGet-contributed commands are applied at their registration boundary.
+
+- Commands are reported by `Name` without annotation. Set `HashTelemetryName` on a command whose name is not product-defined.
+- `TelemetryValuePolicy.AllowList(...)` collects only exact approved values, with case-insensitive comparison and the approved spelling.
+  Use `AcceptOnlyFromAmongWithTracking(...)` instead of `AcceptOnlyFromAmong(...)` for a fixed set of product-defined values, so the parser restriction and the allowlist come from one list.
+  Use this only for closed sets of product-defined values. For open-ended values, use `TelemetryValuePolicy.Hash` so all values are collected without exposing their contents.
+- `TelemetryValuePolicy.AllowListOrHash(...)` reports approved values with the approved spelling and hashes all other values.
+  Use it for open-ended values that have well-known, product-defined members. An overload accepts a factory, which is read only when a value is supplied.
+- `TelemetryValuePolicy.Hash` hashes each explicit token through `Sha256Hasher.HashWithNormalizedCasing`, which uses invariant uppercase normalization.
+- `TelemetryValuePolicy.Presence` records only `"true"`, without reading the supplied value.
+- Without a policy, `bool` and enum options and arguments (including nullable and array forms) report their parsed value, because those values are product-defined and cannot carry user data. Enum values are reported by member name. Other unannotated values are omitted. An explicit policy overrides these defaults.
+
+Hashing is not permission to collect secrets.
+Credentials, source URLs, paths, package identities from private feeds, and arbitrary application values remain omitted.
+The reviewed policies cover safe flags and approved values across build, package, tool, workload, formatting, testing, solution, and template commands.
+Configurations report `Debug` and `Release` directly and hash other values.
+Target frameworks report the short folder names of NuGet's `FrameworkConstants.CommonFrameworks` directly, for example `net10.0` or `netstandard2.0`. Other frameworks, such as platform-specific frameworks and aliases, are hashed.
+Runtime identifiers, target names, and workload IDs use explicit hash policies.
+
+[`CommandInvocationTelemetry`](../../src/Cli/dotnet/Telemetry/CommandInvocationTelemetry.cs)
+captures the approved data before command execution can change the parser tree.
+It serializes values and applies hashing centrally for both managed and Native AOT execution.
+It does not change the telemetry exporter.
+
+**Migration**
+
+Consumers must replace joins across parser and finish events with the single `dotnet/cli/command/complete` record.
+Command identities, flags, and approved values are readable. Only symbols with a hash or allowlist-or-hash policy contain hashes.
+This intentionally replaces the legacy blanket hashing and command-specific parser event schema.
+
+Specialized command-resolution, build, run, test, template, installer, and unexpected-exception events remain independent.
 
 ---
 
@@ -291,30 +355,6 @@ for the separate detection and telemetry integration layers.
 - `command`: The command hierarchy as a string
 
 **Description**: Tracks schema generation for the CLI
-
----
-
-#### `toplevelparser/command`
-
-**When fired**: For every top-level dotnet command
-
-**Properties**:
-
-- `verb`: Top-level command name (build, restore, publish, etc.)
-
-**Measurements**: Performance data (startup time, parse time, etc.)
-
-**Description**: Tracks usage patterns of main dotnet commands
-
----
-
-#### `sublevelparser/command`
-
-**When fired**: For subcommands and specific command options
-
-**Properties**: Various depending on command (verbosity, configuration, framework, etc.)
-
-**Description**: Tracks detailed command option usage
 
 ---
 
@@ -337,7 +377,8 @@ for the separate detection and telemetry integration layers.
 
 **Properties**:
 
-- `exeName`: Name of the install method that was used - one of `debianpackage`, a specific macOS `.pkg` file name, or a specific Windows exe installer file name.
+- `exeName`: SHA-256 hash of the installer file name or install method (such as `debianpackage`).
+  The command converts the value to uppercase before it hashes it and does not include the directory.
 
 **Description**: Tracks successful tool installations
 
@@ -350,7 +391,7 @@ for the separate detection and telemetry integration layers.
 **Properties**:
 
 - `exceptionType`: Type of exception
-- `detail`: Exception details (sensitive message removed)
+- `detail`: Exception types and stack traces. This property does not include exception messages, including messages from inner exceptions.
 
 **Description**: Tracks unhandled exceptions for diagnostics
 
