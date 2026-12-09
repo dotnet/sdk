@@ -9,15 +9,14 @@ get reviewed, are validated, and are deleted when they no longer earn their keep
 
 - `AGENTS.md`
 - `.github/memory/`
-- `.github/skills/**/SKILL.md`
-- `.claude/skills/**/SKILL.md`
+- `.agents/skills/**/SKILL.md`
 - `.github/agents/*.agent.md`
 - `.github/workflows/*.md`
 - `.github/workflows/shared/*.md`
 - `.github/copilot/settings.json`
 
 Each artifact has one job. Before adding content, find the layer that already owns
-the subject: the [`update-docs` skill](../../.github/skills/update-docs/SKILL.md)
+the subject: the [`update-docs` skill](../../.agents/skills/update-docs/SKILL.md)
 describes what belongs in memory, `AGENTS.md`, skills, agents, and contributor
 documentation. Link to the owning artifact instead of copying its content.
 
@@ -54,8 +53,8 @@ artifact, plus an area owner for area-specific guidance. Reviewers check that:
   [`check-markdown-links` workflow](../../.github/workflows/check-markdown-links.yml)
   checks Markdown files on pull requests, except paths it ignores such as
   `.github/workflows` and `eng/common`. Check links in ignored paths manually.
-- **Skills.** Run `dotnet .github/skills/ValidateSkill.cs <skill-dir>` and follow the
-  checklist in [`.github/skills/AGENTS.md`](../../.github/skills/AGENTS.md).
+- **Skills.** Run `dotnet .agents/skills/ValidateSkill.cs <skill-dir>` and follow the
+  checklist in [`.agents/skills/AGENTS.md`](../../.agents/skills/AGENTS.md).
 - **Memory.** Keep [`INDEX.md`](../../.github/memory/INDEX.md) listing exactly the
   memory files that exist, and give each file accurate `coverage:` frontmatter.
 - **Agentic workflows.** Regenerate the `.lock.yml` with `gh aw compile` and commit it

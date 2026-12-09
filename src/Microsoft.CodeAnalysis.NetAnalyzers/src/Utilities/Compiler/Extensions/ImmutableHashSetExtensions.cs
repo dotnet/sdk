@@ -89,6 +89,26 @@ namespace System.Collections.Immutable
             return true;
         }
 
+        /// <summary>
+        /// Same as <see cref="ImmutableHashSet{T}.SetEquals(IEnumerable{T})"/>, without allocating a copy of <paramref name="set2"/>
+        /// when both sets use the same equality comparer.
+        /// </summary>
+        public static bool SetEqualsSet<T>(this ImmutableHashSet<T> set1, ImmutableHashSet<T> set2)
+        {
+            if (ReferenceEquals(set1, set2))
+            {
+                return true;
+            }
+
+            if (!set1.KeyComparer.Equals(set2.KeyComparer))
+            {
+                // Counts and lookups are only meaningful with the comparer of 'set1'.
+                return set1.SetEquals(set2);
+            }
+
+            return set1.Count == set2.Count && set1.IsSubsetOfSet(set2);
+        }
+
         public static void AddIfNotNull<T>(this ImmutableHashSet<T>.Builder builder, T? item)
             where T : class
         {
