@@ -154,6 +154,41 @@ or a package/buildTransitive dependency. Current-SDK builds use the CLI
 generator, while multi-targeted owners retain the existing Microsoft generator
 for .NET Framework targets.
 
+## Command-line conventions
+
+Maintainers often found these problems in CLI reviews:
+
+- **Options.** Option names are lowercase ([#24446](https://github.com/dotnet/sdk/pull/24446)).
+  Do not use a short alias that already has a different meaning in the CLI, such as
+  `-f` ([#18502](https://github.com/dotnet/sdk/pull/18502)). An option with a fixed set
+  of values restricts them in the parser, with an enum or `AcceptOnlyFromAmong`
+  ([#29017](https://github.com/dotnet/sdk/pull/29017)).
+- **Boolean flags.** `Option<bool>` accepts an optional value by default (arity
+  `ZeroOrOne`), so `--flag false` parses. A flag that does not take an explicit `true`
+  or `false` sets `Arity = ArgumentArity.Zero`, so the forwarding code cannot ignore a
+  value ([#26963](https://github.com/dotnet/sdk/pull/26963)). Some options, such as
+  `--self-contained`, accept `true` or `false` on purpose.
+- **Validation.** Validation that needs only the parsed tokens belongs in the command
+  definition or parser, not in the command handler
+  ([#28333](https://github.com/dotnet/sdk/pull/28333)). Validation that needs files,
+  projects, or other run-time state belongs in the command.
+- **Arguments.** Pass arguments as a `string[]`, not as one joined string
+  ([#26155](https://github.com/dotnet/sdk/pull/26155)). Split `key=value` input only at
+  the first `=` ([#28059](https://github.com/dotnet/sdk/pull/28059)). Parse-error
+  handling must not break commands that forward arguments, such as `dotnet msbuild`
+  ([#23677](https://github.com/dotnet/sdk/pull/23677)).
+- **Messages.** A message tells the user why the problem occurred and includes the
+  related value, such as the workload ID or the `global.json` path
+  ([#25358](https://github.com/dotnet/sdk/pull/25358), [#25733](https://github.com/dotnet/sdk/pull/25733)).
+  CLI messages do not refer to Visual Studio, unless Visual Studio owns the affected
+  state, such as workloads that the Visual Studio Installer manages
+  ([#28811](https://github.com/dotnet/sdk/pull/28811)).
+- **Telemetry.** Hash values that a user can define, such as custom target names and
+  TFMs, in the same way as the existing events
+  ([#26427](https://github.com/dotnet/sdk/pull/26427), [#27042](https://github.com/dotnet/sdk/pull/27042)).
+  Do not rename existing telemetry properties
+  ([#29131](https://github.com/dotnet/sdk/pull/29131)).
+
 ## Per-command services
 
 [`CommandServices`](dotnet/CommandServices.cs) holds immutable service dependencies.
@@ -199,9 +234,10 @@ target-produced project state, and the session's success/failure cleanup. Cover 
 
 In `--solution` runs,
 [`device selection`](dotnet/Commands/Test/MTP/SolutionAndProjectUtility.cs) applies only to
-test projects (`IsTestProject` or `IsTestingPlatformApplication`). App and library projects, such as
-MAUI heads, can import `ComputeAvailableDevices` in their inner builds and must not prompt for a device. The single-project
-path evaluates before restore, so it must not apply this NuGet-dependent gate.
+MTP test applications (`IsTestingPlatformApplication`); `IsTestProject` is a VSTest concept and must not
+opt a project in. App and library projects, such as MAUI heads, can import `ComputeAvailableDevices` in
+their inner builds and must not prompt for a device. The single-project path evaluates before restore, so
+it must not apply this NuGet-dependent gate.
 
 Parent-process operations must also use the captured invocation directory: pass it through background
 workload updates to both `global.json` discovery and NuGet configuration, and initialize absolute MTP
@@ -233,8 +269,24 @@ Keep the assembly target framework separate from its executing runtime.
 [`TestApplicationHandler`](dotnet/Commands/Test/MTP/TestApplicationHandler.cs) prefers
 the evaluated project's `TargetFramework`, then optional handshake `TargetFramework`
 metadata (field 21). Missing target metadata stays unknown; never infer it from the
-runtime or output directory. Handshake `Framework` (field 2) remains runtime information,
+runtime or output directory. Project metadata takes precedence; when it is absent, a
+first test-host TFM can refine a provisional orchestrator TFM before retries begin.
+Handshake `Framework` (field 2) remains runtime information,
 and `Architecture` identifies the executing process, not the assembly's AnyCPU setting.
+
+The SDK advertises `TestInProgressSupported=true` (field 22) on accepted handshake replies:
+its serializer and handler support those messages even with protocol 1.0. Test hosts must
+not send them when this optional capability is absent or false, because older 1.0 SDKs
+cannot decode them. Older hosts that do not send progress retain module-only heartbeat.
+
+For parallel Azure Pipelines runs, the SDK associates each host's ordinary output with its
+module while preserving workflow-command lines verbatim. Keep same-name modules with the same
+target distinguishable without changing their artifact identities. The SDK asks compatible
+hosts to disable live Azure DevOps groups; older hosts may still emit overlapping groups.
+After the bounded stream drain, contextual forwarding closes before the final summary and
+warns if output may have been truncated. See
+[`TestApplication`](dotnet/Commands/Test/MTP/TestApplication.cs) and
+[`TestApplicationHandler`](dotnet/Commands/Test/MTP/TestApplicationHandler.cs).
 
 The shared
 [`TestFrameworkDisplay`](dotnet/Commands/Test/MTP/Terminal/TestFrameworkDisplay.cs)
