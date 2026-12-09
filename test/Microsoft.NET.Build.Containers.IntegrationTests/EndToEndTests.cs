@@ -58,7 +58,7 @@ public class EndToEndTests : SdkTest, IDisposable
 
         // Build the image
 
-        Registry registry = new(DockerRegistryManager.LocalRegistry, logger, RegistryMode.Push);
+        Registry registry = new(DockerRegistryManager.LocalRegistry, logger, RegistryMode.Push, TestContext.CancellationToken);
 
         ImageBuilder imageBuilder = await registry.GetImageManifestAsync(
             DockerRegistryManager.RuntimeBaseImage,
@@ -106,7 +106,7 @@ public class EndToEndTests : SdkTest, IDisposable
 
         // Build the image
 
-        Registry registry = new(DockerRegistryManager.LocalRegistry, logger, RegistryMode.Push);
+        Registry registry = new(DockerRegistryManager.LocalRegistry, logger, RegistryMode.Push, TestContext.CancellationToken);
 
         ImageBuilder imageBuilder = await registry.GetImageManifestAsync(
             DockerRegistryManager.RuntimeBaseImage,
@@ -215,7 +215,7 @@ public class EndToEndTests : SdkTest, IDisposable
 
         // Build the image
 
-        Registry registry = new(DockerRegistryManager.LocalRegistry, logger, RegistryMode.Push);
+        Registry registry = new(DockerRegistryManager.LocalRegistry, logger, RegistryMode.Push, TestContext.CancellationToken);
 
         ImageBuilder imageBuilder = await registry.GetImageManifestAsync(
             DockerRegistryManager.RuntimeBaseImage,
@@ -287,7 +287,7 @@ public class EndToEndTests : SdkTest, IDisposable
     private async Task<(BuiltImage image, SourceImageReference sourceReference, DestinationImageReference destinationReference)> BuildDockerImageWithArciveDestinationAsync(string archiveFile, string[] tags, string testName)
     {
         ILogger logger = LoggerFactory.CreateLogger(testName);
-        Registry registry = new(DockerRegistryManager.LocalRegistry, logger, RegistryMode.Push);
+        Registry registry = new(DockerRegistryManager.LocalRegistry, logger, RegistryMode.Push, TestContext.CancellationToken);
 
         ImageBuilder imageBuilder = await registry.GetImageManifestAsync(
             DockerRegistryManager.RuntimeBaseImage,
@@ -1591,7 +1591,7 @@ public class EndToEndTests : SdkTest, IDisposable
         string publishDirectory = BuildLocalApp(tfm: ToolsetInfo.CurrentTargetFramework, rid: rid);
 
         // Build the image
-        Registry registry = new(DockerRegistryManager.BaseImageSource, logger, RegistryMode.Push);
+        Registry registry = new(DockerRegistryManager.BaseImageSource, logger, RegistryMode.Push, TestContext.CancellationToken);
         var isWin = rid.StartsWith("win");
         ImageBuilder? imageBuilder = await registry.GetImageManifestAsync(
             DockerRegistryManager.RuntimeBaseImage,
@@ -1645,7 +1645,7 @@ public class EndToEndTests : SdkTest, IDisposable
         string publishDirectory = BuildLocalApp(tfm: ToolsetInfo.CurrentTargetFramework, rid: rid);
 
         // Build the image
-        Registry registry = new(DockerRegistryManager.BaseImageSource, logger, RegistryMode.Push);
+        Registry registry = new(DockerRegistryManager.BaseImageSource, logger, RegistryMode.Push, TestContext.CancellationToken);
         ImageBuilder? imageBuilder = await registry.GetImageManifestAsync(
             DockerRegistryManager.RuntimeBaseImage,
             DockerRegistryManager.Net8PreviewWindowsSpecificImageTag,
@@ -1670,7 +1670,7 @@ public class EndToEndTests : SdkTest, IDisposable
         var destinationReference = new DestinationImageReference(new ArchiveFileRegistry(archivePath), NewImageName(), new[] { rid });
 
         (var taskLog, var errors) = SetupTaskLog();
-        var telemetry = new Telemetry(sourceReference, destinationReference, taskLog);
+        var telemetry = new Telemetry(sourceReference, destinationReference, taskLog, TestContext.CancellationToken);
 
         await ImagePublisher.PublishImageAsync(builtImage, sourceReference, destinationReference, false, taskLog, telemetry, CancellationToken.None)
             .ConfigureAwait(false);
@@ -1699,6 +1699,62 @@ public class EndToEndTests : SdkTest, IDisposable
             cni.BuildEngine = buildEngine;
             return (cni.Log, errors);
         }
+    }
+
+    [TestMethod]
+    public void MultiArchArchivePreservesLabelsAndEnvironmentVariables()
+    {
+        DirectoryInfo newProjectDir = CreateNewProject("webapp");
+        string projectPath = Path.Combine(newProjectDir.FullName, $"{nameof(MultiArchArchivePreservesLabelsAndEnvironmentVariables)}.csproj");
+        string projectContent = File.ReadAllText(projectPath).Replace("</Project>",
+            """
+                <PropertyGroup>
+                    <Description>Schedules jobs; runs them: 100%253B</Description>
+                </PropertyGroup>
+                <ItemGroup>
+                    <ContainerLabel Include="example.custom" Value="It's a; b:c=100%253B" />
+                    <ContainerLabel Include="example.empty" Value="" />
+                    <ContainerEnvironmentVariable Include="EXAMPLE_VALUE" Value="It's a; b:c=100%253B" />
+                    <ContainerEnvironmentVariable Include="EXAMPLE_EMPTY" Value="" />
+                    <ContainerPort Include="8082" Type="tcp" />
+                </ItemGroup>
+            </Project>
+            """);
+        File.WriteAllText(projectPath, projectContent);
+
+        var publishResult = new DotnetCommand(
+            Log,
+            "publish",
+            "/t:PublishContainer",
+            "/p:RuntimeIdentifiers=\"linux-x64;linux-arm64\"",
+            $"/p:ContainerBaseImage={DockerRegistryManager.FullyQualifiedBaseImageAspNet}",
+            $"/p:ContainerRepository={NewImageName()}",
+            "/p:ContainerArchiveOutputPath=archive.tar.gz",
+            "-getItem:GeneratedContainer")
+            .WithWorkingDirectory(newProjectDir.FullName)
+            .Execute();
+
+        publishResult.Should().Pass();
+        File.Exists(Path.Combine(newProjectDir.FullName, "archive.tar.gz")).Should().BeTrue();
+        using var result = JsonDocument.Parse(publishResult.StdOut!);
+        var containers = result.RootElement.GetProperty("Items").GetProperty("GeneratedContainer").EnumerateArray().ToArray();
+        var architectures = new HashSet<string>();
+        foreach (var container in containers)
+        {
+            using var configuration = JsonDocument.Parse(container.GetProperty("Configuration").GetString()!);
+            architectures.Add(configuration.RootElement.GetProperty("architecture").GetString()!);
+            var config = configuration.RootElement.GetProperty("config");
+            var labels = config.GetProperty("Labels");
+            labels.GetProperty("org.opencontainers.image.description").GetString().Should().Be("Schedules jobs; runs them: 100%3B");
+            labels.GetProperty("example.custom").GetString().Should().Be("It's a; b:c=100%3B");
+            labels.GetProperty("example.empty").GetString().Should().BeEmpty();
+            var environment = config.GetProperty("Env").EnumerateArray().Select(item => item.GetString()).ToArray();
+            environment.Should().Contain("EXAMPLE_VALUE=It's a; b:c=100%3B");
+            environment.Should().Contain("EXAMPLE_EMPTY=");
+            config.GetProperty("ExposedPorts").TryGetProperty("8082/tcp", out _).Should().BeTrue();
+        }
+        architectures.Should().BeEquivalentTo(["amd64", "arm64"]);
+        newProjectDir.Delete(true);
     }
 
     [TestMethod]
