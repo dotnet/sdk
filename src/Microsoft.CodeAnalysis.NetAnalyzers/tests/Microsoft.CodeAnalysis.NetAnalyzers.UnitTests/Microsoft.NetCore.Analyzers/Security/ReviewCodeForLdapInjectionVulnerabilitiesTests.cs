@@ -16,6 +16,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class ReviewCodeForLdapInjectionVulnerabilitiesTests : TaintedDataAnalyzerTestBase<ReviewCodeForLdapInjectionVulnerabilities, ReviewCodeForLdapInjectionVulnerabilities>
     {
+
         protected override DiagnosticDescriptor Rule => ReviewCodeForLdapInjectionVulnerabilities.Rule;
 
         [TestMethod]
@@ -61,7 +62,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(16, 38, 9, 27, "DirectorySearcher.DirectorySearcher(string filter)", "void WebForm.Page_Load(object sender, EventArgs e)", "NameValueCollection HttpRequest.Params", "void WebForm.Page_Load(object sender, EventArgs e)"),
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -106,7 +107,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetBasicResultAt(16, 45, 9, 34, "Sub DirectorySearcher.New(filter As String)", "Sub WebForm.Page_Load(send As Object, e As EventArgs)", "Property HttpRequest.Params As NameValueCollection", "Sub WebForm.Page_Load(send As Object, e As EventArgs)"),
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]

@@ -17,6 +17,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class PropertyNamesShouldNotMatchGetMethodsTests
     {
+        public TestContext TestContext { get; set; }
+
         private static string FormatCSharpTestTemplate(string propertyAccessibility, string methodAccessibility) => $$"""
 
             using System;
@@ -97,7 +99,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         return DateTime.Today.ToString();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -113,7 +115,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         public async Task CSharp_CA1721_PropertyNamesMatchGetMethodNames_Exposed_DiagnosticsAsync(string propertyAccessibility, string methodAccessibility)
         {
             await VerifyCS.VerifyAnalyzerAsync(
-                FormatCSharpTestTemplate(propertyAccessibility, methodAccessibility),
+                FormatCSharpTestTemplate(propertyAccessibility, methodAccessibility), TestContext.CancellationToken,
                 GetCA1721CSharpResultAt(
                     line: 6,
                     column: $"    {propertyAccessibility} DateTime ".Length + 1,
@@ -121,7 +123,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     otherIdentifierName: "GetDate"));
 
             await VerifyCS.VerifyAnalyzerAsync(
-                FormatCSharpNotExternallyVisibleTestTemplate(propertyAccessibility, methodAccessibility));
+                FormatCSharpNotExternallyVisibleTestTemplate(propertyAccessibility, methodAccessibility), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -132,7 +134,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         [DataRow("", "")]
         public async Task CSharp_CA1721_PropertyNamesMatchGetMethodNames_Unexposed_NoDiagnosticsAsync(string propertyAccessibility, string methodAccessibility)
         {
-            await VerifyCS.VerifyAnalyzerAsync(FormatCSharpTestTemplate(propertyAccessibility, methodAccessibility));
+            await VerifyCS.VerifyAnalyzerAsync(FormatCSharpTestTemplate(propertyAccessibility, methodAccessibility), TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -156,7 +158,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         [DataRow("", "protected internal")]
         public async Task CSharp_CA1721_PropertyNamesMatchGetMethodNames_MixedExposure_NoDiagnosticsAsync(string propertyAccessibility, string methodAccessibility)
         {
-            await VerifyCS.VerifyAnalyzerAsync(FormatCSharpTestTemplate(propertyAccessibility, methodAccessibility));
+            await VerifyCS.VerifyAnalyzerAsync(FormatCSharpTestTemplate(propertyAccessibility, methodAccessibility), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -181,7 +183,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         get { return DateTime.Today; }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCA1721CSharpResultAt(line: 14, column: 21, identifierName: "Date", otherIdentifierName: "GetDate"));
         }
 
@@ -207,7 +209,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         return DateTime.Today.ToString();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCA1721CSharpResultAt(line: 14, column: 19, identifierName: "Date", otherIdentifierName: "GetDate"));
         }
 
@@ -227,7 +229,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return Me.Date.ToString()
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -243,7 +245,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         public async Task Basic_CA1721_PropertyNamesMatchGetMethodNames_Exposed_DiagnosticsAsync(string propertyAccessibility, string methodAccessibility)
         {
             await VerifyVB.VerifyAnalyzerAsync(
-                FormatBasicTestTemplate(propertyAccessibility, methodAccessibility),
+                FormatBasicTestTemplate(propertyAccessibility, methodAccessibility), TestContext.CancellationToken,
                 GetCA1721BasicResultAt(
                     line: 5,
                     column: $"    {propertyAccessibility} ReadOnly Property ".Length + 1,
@@ -251,7 +253,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     otherIdentifierName: "GetDate"));
 
             await VerifyVB.VerifyAnalyzerAsync(
-                FormatBasicNotExternallyVisibleTestTemplate(propertyAccessibility, methodAccessibility));
+                FormatBasicNotExternallyVisibleTestTemplate(propertyAccessibility, methodAccessibility), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -261,7 +263,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         [DataRow("Friend", "Friend")]
         public async Task Basic_CA1721_PropertyNamesMatchGetMethodNames_Unexposed_NoDiagnosticsAsync(string propertyAccessibility, string methodAccessibility)
         {
-            await VerifyVB.VerifyAnalyzerAsync(FormatBasicTestTemplate(propertyAccessibility, methodAccessibility));
+            await VerifyVB.VerifyAnalyzerAsync(FormatBasicTestTemplate(propertyAccessibility, methodAccessibility), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -279,7 +281,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         [DataRow("Friend", "Protected Friend")]
         public async Task Basic_CA1721_PropertyNamesMatchGetMethodNames_MixedExposure_NoDiagnosticsAsync(string propertyAccessibility, string methodAccessibility)
         {
-            await VerifyVB.VerifyAnalyzerAsync(FormatBasicTestTemplate(propertyAccessibility, methodAccessibility));
+            await VerifyVB.VerifyAnalyzerAsync(FormatBasicTestTemplate(propertyAccessibility, methodAccessibility), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -303,7 +305,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         End Get
                     End Property
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             GetCA1721BasicResultAt(line: 12, column: 30, identifierName: "Date", otherIdentifierName: "GetDate"));
         }
 
@@ -327,7 +329,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return DateTime.Today.ToString()
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             GetCA1721BasicResultAt(line: 13, column: 21, identifierName: "Date", otherIdentifierName: "GetDate"));
         }
 
@@ -340,7 +342,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public T Type { get; }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Class T
@@ -348,7 +350,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 Class C
                     Public Property Type As T
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2085, "https://github.com/dotnet/roslyn-analyzers/issues/2085")]
@@ -366,7 +368,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public static int Value { get; }
                     public int GetValue(int i) => i;
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class C1
@@ -384,7 +386,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return i
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2914, "https://github.com/dotnet/roslyn-analyzers/issues/2914")]
@@ -414,7 +416,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public override int GetValue(int i) => i * 2;
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1721CSharpResultAt(line: 4, column: 24, identifierName: "Value", otherIdentifierName: "GetValue"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -459,7 +461,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Function
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
         GetCA1721BasicResultAt(line: 3, column: 42, identifierName: "Value", otherIdentifierName: "GetValue"));
         }
 
@@ -490,7 +492,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public override int GetValue(int i) => i * 2;
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1721CSharpResultAt(line: 10, column: 16, identifierName: "Value", otherIdentifierName: "GetValue"),
             GetCA1721CSharpResultAt(line: 20, column: 16, identifierName: "Value", otherIdentifierName: "GetValue"));
 
@@ -535,7 +537,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 End Class
 
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1721BasicResultAt(line: 15, column: 21, identifierName: "Value", otherIdentifierName: "GetValue"),
             GetCA1721BasicResultAt(line: 29, column: 30, identifierName: "Value", otherIdentifierName: "GetValue"));
         }
@@ -565,7 +567,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public override int Something => 2;
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1721CSharpResultAt(line: 10, column: 24, identifierName: "Value", otherIdentifierName: "GetValue"),
             GetCA1721CSharpResultAt(line: 11, column: 24, identifierName: "Something", otherIdentifierName: "GetSomething"));
 
@@ -613,7 +615,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Property
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1721BasicResultAt(line: 13, column: 42, identifierName: "Value", otherIdentifierName: "GetValue"),
             GetCA1721BasicResultAt(line: 15, column: 33, identifierName: "Something", otherIdentifierName: "GetSomething"));
         }
@@ -657,7 +659,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         return 1;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -701,7 +703,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return 1
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2956, "https://github.com/dotnet/roslyn-analyzers/issues/2956")]
@@ -726,7 +728,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         return i;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1721CSharpResultAt(6, 16, "PropertyValue", "GetPropertyValue"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -749,7 +751,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return i
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1721BasicResultAt(5, 30, "PropertyValue", "GetPropertyValue"));
         }
 
@@ -775,7 +777,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         return i;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -797,7 +799,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return i
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #region Helpers

@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class TypesThatOwnDisposableFieldsShouldBeDisposableAnalyzerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA1001CSharpTestWithNoDisposableTypeAsync()
         {
@@ -25,7 +27,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {
                         }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -38,7 +40,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                         FileStream newFile;
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -63,7 +65,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             throw new System.NotImplementedException();
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -94,7 +96,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp10,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -131,7 +133,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             throw new System.NotImplementedException();
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -152,7 +154,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             var obj = new NoDisposeClass() { newFile = new FileStream("data.txt", FileMode.Append) };
                         }
                     }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyCS.VerifyAnalyzerAsync("""
                 using System.IO;
@@ -166,7 +168,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             newFile = fs;
                         }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -203,7 +205,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             throw new System.NotImplementedException();
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -246,7 +248,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp10,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -293,7 +295,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     public class SomeClass
     {
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -329,7 +331,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         GC.SuppressFinalize(this);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1562, "https://github.com/dotnet/roslyn-analyzers/issues/1562")]
@@ -362,7 +364,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(54089, "https://github.com/dotnet/sdk/issues/54089")]
@@ -389,7 +391,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             throw new NotImplementedException();
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(54089, "https://github.com/dotnet/sdk/issues/54089")]
@@ -426,7 +428,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             throw new NotImplementedException();
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -439,7 +441,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public static MemoryStream DataStream { get; } = new MemoryStream();
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -468,7 +470,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     },
                 },
                 ExpectedDiagnostics = { },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1562, "https://github.com/dotnet/roslyn-analyzers/issues/1562")]
@@ -502,7 +504,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public ValueTask DisposeAsync() => _disposableMember.DisposeAsync();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -516,7 +518,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
 
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -528,7 +530,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Public Class NoDisposeClass
                 	    Dim newFile As FileStream
                     End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -554,7 +556,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Throw New System.NotImplementedException()
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
                 Imports System.IO
@@ -576,7 +578,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Throw New System.NotImplementedException()
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
                 Imports System.IO
@@ -600,7 +602,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Throw New System.NotImplementedException()
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -638,7 +640,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Throw New NotImplementedException()
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -657,7 +659,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             obj.newFile = New FileStream("data.txt", FileMode.Append)
                         End Sub
                     End Class
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.IO
@@ -668,7 +670,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             newFile = fs
                         End Sub
                     End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -704,7 +706,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Throw New System.NotImplementedException()
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -746,7 +748,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
        Public Class SomeClass
        End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -786,7 +788,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                       End Sub 'Dispose
 
                    End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1562, "https://github.com/dotnet/roslyn-analyzers/issues/1562")]
@@ -816,7 +818,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             End Sub
         End Class
     End Namespace
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(54089, "https://github.com/dotnet/sdk/issues/54089")]
@@ -842,7 +844,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Throw New NotImplementedException()
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(54089, "https://github.com/dotnet/sdk/issues/54089")]
@@ -876,7 +878,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Throw New NotImplementedException()
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -888,7 +890,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 Public Class Class1
                     Public Shared ReadOnly Property DataStream As MemoryStream = New MemoryStream()
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -916,7 +918,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     },
                 },
                 ExpectedDiagnostics = { },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3905, "https://github.com/dotnet/roslyn-analyzers/issues/3905")]
@@ -956,7 +958,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         throw new System.NotImplementedException();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
                 Imports System.IO
@@ -989,7 +991,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Throw New System.NotImplementedException()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3905, "https://github.com/dotnet/roslyn-analyzers/issues/3905")]
@@ -1031,7 +1033,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         throw new System.NotImplementedException();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
                 Imports System.IO
@@ -1066,7 +1068,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Throw New System.NotImplementedException()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3905, "https://github.com/dotnet/roslyn-analyzers/issues/3905")]
@@ -1117,7 +1119,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -1156,7 +1158,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         End Sub
                     End Class
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1196,7 +1198,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             throw new NotImplementedException();
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1235,7 +1237,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Throw New NotImplementedException()
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1268,7 +1270,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     // Some content
     }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1306,7 +1308,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             throw new NotImplementedException();
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1339,7 +1341,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         Public Sub Dispose() Implements IDisposable.Dispose
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1375,7 +1377,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Throw New NotImplementedException()
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1418,7 +1420,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             throw new NotImplementedException();
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1461,7 +1463,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Throw New NotImplementedException()
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
     }
 }

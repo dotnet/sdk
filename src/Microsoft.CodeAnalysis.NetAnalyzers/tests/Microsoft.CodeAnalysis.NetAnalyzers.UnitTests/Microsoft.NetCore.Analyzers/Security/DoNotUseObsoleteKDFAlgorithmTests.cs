@@ -12,6 +12,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotUseObsoleteKDFAlgorithmTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestNormalMethodOfPasswordDeriveBytesDiagnosticAsync()
         {
@@ -27,7 +29,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         passwordDeriveBytes.GetBytes(1);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, "PasswordDeriveBytes", "GetBytes"));
         }
 
@@ -53,7 +55,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         derivedClass.CryptDeriveKey(algname, alghashname, keySize, rgbIV);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(16, 9, "PasswordDeriveBytes", "CryptDeriveKey"));
         }
 
@@ -72,7 +74,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rfc2898DeriveBytes.CryptDeriveKey(algname, alghashname, keySize, rgbIV);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, "Rfc2898DeriveBytes", "CryptDeriveKey"));
         }
 
@@ -98,7 +100,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         derivedClass.CryptDeriveKey(algname, alghashname, keySize, rgbIV);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(16, 9, "Rfc2898DeriveBytes", "CryptDeriveKey"));
         }
 
@@ -116,7 +118,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rfc2898DeriveBytes.GetBytes(1);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -133,7 +135,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new Rfc2898DeriveBytes(password, salt);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -150,7 +152,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new PasswordDeriveBytes(password, salt);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -179,7 +181,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new DerivedClass(password, salt).GetBytes(cb);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)

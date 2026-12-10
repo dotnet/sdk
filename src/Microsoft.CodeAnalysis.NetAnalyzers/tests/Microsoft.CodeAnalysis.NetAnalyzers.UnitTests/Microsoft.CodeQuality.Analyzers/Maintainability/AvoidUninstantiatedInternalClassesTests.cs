@@ -19,6 +19,8 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     [TestClass]
     public class AvoidUninstantiatedInternalClassesTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod, WorkItem(6049, "https://github.com/dotnet/roslyn-analyzers/issues/6049")]
         public async Task CA1812_CSharp_Diagnostic_FileUninstantiatedInternalClassAsync()
         {
@@ -28,7 +30,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 TestCode = source,
                 FixedCode = source,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp11,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -37,7 +39,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             await VerifyCS.VerifyAnalyzerAsync(
 """
     internal class C { }
-    """,
+    """, TestContext.CancellationToken,
                 GetCSharpResultAt(1, 16, "C"));
         }
 
@@ -48,7 +50,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
 """
     Friend Class C
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(1, 14, "C"));
         }
 
@@ -56,7 +58,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
         public async Task CA1812_CSharp_NoDiagnostic_UninstantiatedInternalStructAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(
-"internal struct CInternal { }");
+"internal struct CInternal { }", TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -66,14 +68,14 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
 """
     Friend Structure CInternal
     End Structure
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
         public async Task CA1812_CSharp_NoDiagnostic_UninstantiatedPublicClassAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(
-"public class C { }");
+"public class C { }", TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -83,7 +85,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
 """
     Public Class C
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -97,7 +99,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     {
         private readonly C _c = new C();
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -111,7 +113,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     Public Class D
          Private _c As New C
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -123,7 +125,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     {
         internal class D { }
     }
-    """,
+    """, TestContext.CancellationToken,
                 GetCSharpResultAt(3, 20, "C.D"));
         }
 
@@ -136,7 +138,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
         Friend Class D
         End Class
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(2, 18, "C.D"));
         }
 
@@ -151,7 +153,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
 
         internal class D { }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -165,7 +167,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
         Friend Class D
         End Class
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -176,14 +178,14 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
 """
     Friend Module M
     End Module
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
         public async Task CA1812_CSharp_NoDiagnostic_InternalAbstractClassAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(
-"internal abstract class A { }");
+"internal abstract class A { }", TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -193,7 +195,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
 """
     Friend MustInherit Class A
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -204,7 +206,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 {
                     internal delegate void Del();
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -214,7 +216,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 Namespace N
                     Friend Delegate Sub Del()
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -226,7 +228,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     {
         internal enum E {}  // C# enums don't care if there are any members.
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -239,7 +241,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             None            ' VB enums require at least one member.
         End Enum
     End Namespace
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -251,7 +253,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
 
     internal class MyAttribute: Attribute {}
     internal class MyOtherAttribute: MyAttribute {}
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -268,7 +270,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     Friend Class MyOtherAttribute
         Inherits MyAttribute
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -289,7 +291,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -310,7 +312,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -331,7 +333,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -353,7 +355,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -376,7 +378,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -399,7 +401,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -411,7 +413,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     {
         private void Main() {}
     }
-    """,
+    """, TestContext.CancellationToken,
                 GetCSharpResultAt(1, 16, "C"));
         }
 
@@ -424,7 +426,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
         Private Sub Main()
         End Sub
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(1, 14, "C"));
         }
 
@@ -451,7 +453,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                      // error BC30737: No accessible 'Main' method with an appropriate signature was found in 'TestProject'.
                      DiagnosticResult.CompilerError("BC30737"),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         // The following tests are just to ensure that the messages are formatted properly
@@ -465,7 +467,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     {
         internal class C { }
     }
-    """,
+    """, TestContext.CancellationToken,
                 GetCSharpResultAt(3, 20, "C"));
         }
 
@@ -478,7 +480,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
         Friend Class C
         End Class
     End Namespace
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(2, 18, "C"));
         }
 
@@ -494,7 +496,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             internal class D { }
         }
     }
-    """,
+    """, TestContext.CancellationToken,
                 GetCSharpResultAt(5, 24, "C.D"));
         }
 
@@ -509,7 +511,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             End Class
         End Class
     End Namespace
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(3, 22, "C.D"));
         }
 
@@ -532,7 +534,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     internal class C
     {
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -552,7 +554,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     <Export>
     Friend Class C
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -574,7 +576,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     internal class C
     {
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -594,7 +596,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     <Export>
     Friend Class C
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -612,7 +614,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             return null;
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -629,7 +631,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             Return Nothing
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -649,7 +651,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     internal class C : ConfigurationSection
     {
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -667,7 +669,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     Friend Class C
         Inherits ConfigurationSection
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -692,7 +694,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             return true;
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -720,7 +722,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             Return True
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -735,7 +737,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
         public override void Write(string message) { }
         public override void WriteLine(string message) { }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -754,7 +756,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
         Public Overrides Sub WriteLine(message As String)
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -773,7 +775,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     {
         private readonly C.C2 _c2 = new C.C2();
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -789,7 +791,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     Public Class D
         Private _c2 As new C.C2
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -803,7 +805,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
         {
         }
     }
-    """,
+    """, TestContext.CancellationToken,
                 GetCSharpResultAt(3, 20, "C.C2"));
         }
 
@@ -816,7 +818,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
         Friend Class C2
         End Class
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(2, 18, "C.C2"));
         }
 
@@ -832,7 +834,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
         {
         }
     }
-    """,
+    """, TestContext.CancellationToken,
                 GetCSharpResultAt(1, 16, "C"));
         }
 
@@ -847,7 +849,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
         Private Class C2
         End Class
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(1, 14, "C"));
         }
 
@@ -860,7 +862,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     {
         internal static void F() { }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1370, "https://github.com/dotnet/roslyn-analyzers/issues/1370")]
@@ -894,7 +896,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             var y = new D();
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1370, "https://github.com/dotnet/roslyn-analyzers/issues/1370")]
@@ -932,7 +934,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             var y = new D();
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -944,13 +946,13 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
         Friend Sub F()
         End Sub
     End Module
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
         public async Task CA1812_CSharp_NoDiagnostic_EmptyInternalStaticClassAsync()
         {
-            await VerifyCS.VerifyAnalyzerAsync("internal static class S { }");
+            await VerifyCS.VerifyAnalyzerAsync("internal static class S { }", TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -963,7 +965,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     [assembly: InternalsVisibleTo("TestProject")]
 
     internal class C { }
-    """
+    """, TestContext.CancellationToken
                 );
         }
 
@@ -978,7 +980,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
 
     Friend Class C
     End Class
-    """
+    """, TestContext.CancellationToken
                 );
         }
 
@@ -1008,7 +1010,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             Dim y = New D()
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1370, "https://github.com/dotnet/roslyn-analyzers/issues/1370")]
@@ -1043,7 +1045,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             Dim y = New D()
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1154, "https://github.com/dotnet/roslyn-analyzers/issues/1154")]
@@ -1081,7 +1083,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1154, "https://github.com/dotnet/roslyn-analyzers/issues/1154")]
@@ -1118,7 +1120,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         End Function
                     End Class
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1158, "https://github.com/dotnet/roslyn-analyzers/issues/1158")]
@@ -1147,7 +1149,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         Console.WriteLine(Factory.Create<InstantiatedType>());
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1447, "https://github.com/dotnet/roslyn-analyzers/issues/1447")]
@@ -1211,7 +1213,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         M3<InstantiatedClass3, InstantiatedClass3, InstantiatedClass3>();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1158, "https://github.com/dotnet/roslyn-analyzers/issues/1158")]
@@ -1232,7 +1234,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         Return New T
                     End Function
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1158, "https://github.com/dotnet/roslyn-analyzers/issues/1158")]
@@ -1254,7 +1256,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         var factory = new Factory<InstantiatedType>();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1158, "https://github.com/dotnet/roslyn-analyzers/issues/1158")]
@@ -1274,7 +1276,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     Friend Class Factory(Of T As New)
                     End Class
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1158, "https://github.com/dotnet/roslyn-analyzers/issues/1158")]
@@ -1299,7 +1301,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         var list = new List<Factory<InstantiatedType>>();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(4, 16, "InstantiatedType"),
                 GetCSharpResultAt(8, 16, "Factory<T>"));
         }
@@ -1322,7 +1324,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         Dim a = New List(Of Factory(Of InstantiatedType))
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(5, 18, "Library.InstantiatedType"),
                 GetBasicResultAt(8, 18, "Library.Factory(Of T)"));
         }
@@ -1352,7 +1354,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         var factory = new Factory1<Factory2<InstantiatedType>>();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1158, "https://github.com/dotnet/roslyn-analyzers/issues/1158")]
@@ -1375,7 +1377,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         Dim a = New Factory1(Of Factory2(Of InstantiatedType))
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1739, "https://github.com/dotnet/roslyn-analyzers/issues/1739")]
@@ -1395,7 +1397,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     where TState : JobStateBase<TState>, new()
                 {
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2751, "https://github.com/dotnet/roslyn-analyzers/issues/2751")]
@@ -1408,7 +1410,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 internal interface ISomeInterface {}
 
                 internal class CSomeClass {}
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2751, "https://github.com/dotnet/roslyn-analyzers/issues/2751")]
@@ -1432,7 +1434,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
 
                 internal class CSomeClass {}
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.cs(16,16): warning CA1812: CSomeClass is an internal class that is apparently never instantiated. If so, remove the code from the assembly. If this class is intended to contain only static members, make it static (Shared in Visual Basic).
                 GetCSharpResultAt(16, 16, "CSomeClass"));
         }
@@ -1456,7 +1458,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
         ("SomeNamespace.MyTextBoxDesigner, TestProject")]
             public class MyTextBox { }
         }
-        """);
+        """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1479,7 +1481,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
         ("SomeNamespace.MyTextBoxDesigner, TestProject, Version=1.0.0.0, Culture=neutral, PublicKeyToken=123")]
             public class MyTextBox { }
         }
-        """);
+        """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1499,7 +1501,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 """ + attributeFullName + """
     ("MyTextBoxDesigner, TestProject")]
     public class MyTextBox { }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1522,7 +1524,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
         (typeof(MyTextBoxDesigner))]
             public class MyTextBox { }
         }
-        """);
+        """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2957, "https://github.com/dotnet/roslyn-analyzers/issues/2957")]
@@ -1540,7 +1542,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     [Designer("SomeNamespace.MyTextBoxDesigner, TestProject", "SomeNamespace.SomeBaseType")]
                     public class MyTextBox { }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2957, "https://github.com/dotnet/roslyn-analyzers/issues/2957")]
@@ -1558,7 +1560,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     [Designer("SomeNamespace.MyTextBoxDesigner, TestProject", typeof(SomeBaseType))]
                     public class MyTextBox { }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2957, "https://github.com/dotnet/roslyn-analyzers/issues/2957")]
@@ -1576,7 +1578,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     [Designer(typeof(SomeNamespace.MyTextBoxDesigner), typeof(SomeBaseType))]
                     public class MyTextBox { }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1601,7 +1603,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 internal class MyTextBoxDesigner { }
             }
         }
-        """,
+        """, TestContext.CancellationToken,
                 // False-Positive: when evaluating the string of the DesignerAttribute the type symbol doesn't exist yet
                 GetCSharpResultAt(10, 24, "MyTextBox.MyTextBoxDesigner"));
         }
@@ -1627,7 +1629,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 internal class MyTextBoxDesigner { }
             }
         }
-        """);
+        """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3199, "https://github.com/dotnet/roslyn-analyzers/issues/3199")]
@@ -1668,7 +1670,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                             """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1878, "https://github.com/dotnet/roslyn-analyzers/issues/1878")]
@@ -1733,7 +1735,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         Return o.ToString()
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1878, "https://github.com/dotnet/roslyn-analyzers/issues/1878")]
@@ -1751,7 +1753,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         Return o.ToString()
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4052, "https://github.com/dotnet/roslyn-analyzers/issues/4052")]
@@ -1768,7 +1770,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         "int x = 0;",
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1802,7 +1804,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         .WithArguments("C"));
             }
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7223, "https://github.com/dotnet/roslyn-analyzers/issues/7223")]
@@ -1821,7 +1823,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             {
                 TestCode = code,
                 LanguageVersion = LanguageVersion.CSharp12
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7223, "https://github.com/dotnet/roslyn-analyzers/issues/7223")]
@@ -1843,7 +1845,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             {
                 TestCode = code,
                 LanguageVersion = LanguageVersion.CSharp12
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, string className)

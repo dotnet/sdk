@@ -224,6 +224,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     public class CSharpDoNotUseCountWhenAnyCanBeUsedTestsEnumerable
         : DoNotUseCountWhenAnyCanBeUsedTests
     {
+
         public CSharpDoNotUseCountWhenAnyCanBeUsedTestsEnumerable()
             : base(
                   new CSharpTestsSourceCodeProvider(
@@ -324,7 +325,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                                 _ = !GetData().Any();
                             }
                         }
-                        """);
+                        """, TestContext.CancellationToken);
         [TestMethod, WorkItem(7207, "https://github.com/dotnet/roslyn-analyzers/issues/7207")]
         public Task IsZeroPattern_Diagnostic() => VerifyDiagnosticForPatternAsync("enumerable.Count() is 0", "!enumerable.Any()");
 
@@ -425,7 +426,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { diagnosticResult },
                 LanguageVersion = LanguageVersion.CSharp9
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private Task VerifyNoDiagnosticForPatternAsync(string pattern)
@@ -449,7 +450,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             {
                 TestCode = code,
                 LanguageVersion = LanguageVersion.CSharp9
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 
@@ -457,6 +458,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     public class CSharpDoNotUseLongCountWhenAnyCanBeUsedTestsEnumerable
         : DoNotUseCountWhenAnyCanBeUsedTests
     {
+
         public CSharpDoNotUseLongCountWhenAnyCanBeUsedTestsEnumerable()
             : base(
                   new CSharpTestsSourceCodeProvider(
@@ -557,13 +559,14 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                                 _ = !GetData().Any();
                             }
                         }
-                        """);
+                        """, TestContext.CancellationToken);
     }
 
     [TestClass]
     public class BasicDoNotUseCountWhenAnyCanBeUsedTestsEnumerable
         : DoNotUseCountWhenAnyCanBeUsedTests
     {
+
         public BasicDoNotUseCountWhenAnyCanBeUsedTestsEnumerable()
             : base(
                   new BasicTestsSourceCodeProvider(
@@ -708,7 +711,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                                 b = Not GetData().Any()
                             End Sub
                         End Module
-                        """);
+                        """, TestContext.CancellationToken);
     }
 
     [TestClass]
@@ -819,7 +822,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                                 b = Not GetData().Any()
                             End Sub
                         End Module
-                        """);
+                        """, TestContext.CancellationToken);
     }
 
     public class CSharpDoNotUseCountWhenAnyCanBeUsedTestsQueryable
@@ -893,6 +896,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     public class CSharpDoNotUseCountAsyncWhenAnyAsyncCanBeUsedTestsQueryableExtensions
         : DoNotUseCountWhenAnyCanBeUsedTests
     {
+
         public CSharpDoNotUseCountAsyncWhenAnyAsyncCanBeUsedTestsQueryableExtensions()
             : base(
                   new CSharpTestsSourceCodeProvider(
@@ -1009,13 +1013,14 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                                 }
                             }
                         }
-                        """);
+                        """, TestContext.CancellationToken);
     }
 
     [TestClass]
     public class CSharpDoNotUseLongCountAsyncWhenAnyAsyncCanBeUsedTestsQueryableExtensions
         : DoNotUseCountWhenAnyCanBeUsedTests
     {
+
         public CSharpDoNotUseLongCountAsyncWhenAnyAsyncCanBeUsedTestsQueryableExtensions()
             : base(
                   new CSharpTestsSourceCodeProvider(
@@ -1132,13 +1137,14 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                                 }
                             }
                         }
-                        """);
+                        """, TestContext.CancellationToken);
     }
 
     [TestClass]
     public class BasicDoNotUseCountAsyncWhenAnyAsyncCanBeUsedTestsQueryableExtensions
             : DoNotUseCountWhenAnyCanBeUsedTests
     {
+
         public BasicDoNotUseCountAsyncWhenAnyAsyncCanBeUsedTestsQueryableExtensions()
             : base(
                   new BasicTestsSourceCodeProvider(
@@ -1309,13 +1315,14 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                                 End Sub
                             End Module
                         End Namespace
-                        """);
+                        """, TestContext.CancellationToken);
     }
 
     [TestClass]
     public class BasicDoNotUseLongCountAsyncWhenAnyAsyncCanBeUsedTestsQueryableExtensions
         : DoNotUseCountWhenAnyCanBeUsedTests
     {
+
         public BasicDoNotUseLongCountAsyncWhenAnyAsyncCanBeUsedTestsQueryableExtensions()
             : base(
                   new BasicTestsSourceCodeProvider(
@@ -1446,7 +1453,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                                 End Sub
                             End Module
                         End Namespace
-                        """);
+                        """, TestContext.CancellationToken);
     }
 
     public class CSharpDoNotUseCountAsyncWhenAnyAsyncCanBeUsedTestsEFCoreQueryableExtensions
@@ -1746,6 +1753,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     [TestClass]
     public class DoNotUseCountWhenAnyCanBeUsedNestedFixAllTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task NestedCountComparison_FixAllRewritesBoth_CSharpAsync()
         {
@@ -1773,7 +1782,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(source, fixedSource);
+            await VerifyCS.VerifyCodeFixAsync(source, fixedSource, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1799,7 +1808,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     End Function
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(source, fixedSource);
+            await VerifyVB.VerifyCodeFixAsync(source, fixedSource, TestContext.CancellationToken);
         }
     }
 }

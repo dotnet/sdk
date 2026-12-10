@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
         where TCSharpAnalyzer : SourceTriggeredTaintedDataAnalyzerBase, new()
         where TVisualBasicAnalyzer : SourceTriggeredTaintedDataAnalyzerBase, new()
     {
+        public TestContext TestContext { get; set; }
+
         protected abstract DiagnosticDescriptor Rule { get; }
 
         protected virtual IEnumerable<string> AdditionalCSharpSources { get; }
@@ -111,7 +113,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
             }
 
             test.ExpectedDiagnostics.AddRange(expected);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
             return (Volatile.Read(ref dataflowCount), Volatile.Read(ref valueContentCount));
         }
 
@@ -163,7 +165,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
             }
 
             test.TestState.ExpectedDiagnostics.AddRange(expected);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         protected async Task VerifyCSharpWithDependenciesAsync(string source, (string additionalFile, string fileContent) file, params DiagnosticResult[] expected)
@@ -186,7 +188,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
             test.TestState.AnalyzerConfigFiles.Add(file);
 
             test.TestState.ExpectedDiagnostics.AddRange(expected);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         protected DiagnosticResult GetBasicResultAt(int sinkLine, int sinkColumn, int sourceLine, int sourceColumn, string sink, string sinkContainingMethod, string source, string sourceContainingMethod)
@@ -218,7 +220,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
             }
 
             test.TestState.ExpectedDiagnostics.AddRange(expected);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
     }
 }

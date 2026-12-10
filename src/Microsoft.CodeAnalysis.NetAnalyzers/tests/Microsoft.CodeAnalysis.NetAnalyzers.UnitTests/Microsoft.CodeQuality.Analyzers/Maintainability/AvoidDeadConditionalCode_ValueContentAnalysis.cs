@@ -2264,7 +2264,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                 },
                 LanguageVersion = CSharpLanguageVersion.CSharp7_3
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1571, "https://github.com/dotnet/roslyn-analyzers/issues/1571")]
@@ -2358,7 +2358,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                 },
                 LanguageVersion = CSharpLanguageVersion.CSharp7_3
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
@@ -2717,10 +2717,10 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         {editorconfig}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyCSharp8AnalyzerAsync(string source, params DiagnosticResult[] expected)
+        private async Task VerifyCSharp8AnalyzerAsync(string source, params DiagnosticResult[] expected)
         {
             var test = new VerifyCS.Test
             {
@@ -2738,10 +2738,10 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             };
 
             test.ExpectedDiagnostics.AddRange(expected);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyCSharp8AnalyzerWithScanObserverAsync(
+        private async Task VerifyCSharp8AnalyzerWithScanObserverAsync(
             string source,
             Action<object, AnalysisEntityDataFlowScanKind, IOperation> observer,
             params DiagnosticResult[] expected)
@@ -2758,7 +2758,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             }
         }
 
-        private static async Task VerifyCSharpContextSensitiveAnalyzerAsync(string source)
+        private async Task VerifyCSharpContextSensitiveAnalyzerAsync(string source)
         {
             await new VerifyCS.Test
             {
@@ -2774,7 +2774,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         dotnet_code_quality.interprocedural_analysis_kind = ContextSensitive
                         """) },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
@@ -3831,7 +3831,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         {editorconfig}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3903,7 +3903,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     GetCSharpResultAt(39, 17, "t.A.IntProperty == 1", "true"));
             }
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4056, "https://github.com/dotnet/roslyn-analyzers/issues/4056")]
@@ -3945,7 +3945,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     // Test0.cs(14,20): warning CA1508: 't != null' is always 'true'. Remove or refactor the condition(s) to avoid dead code.
                     GetCSharpResultAt(14, 20, "t != null", "true")
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4056, "https://github.com/dotnet/roslyn-analyzers/issues/4056")]
@@ -4001,7 +4001,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     // Test0.cs(25,26): warning CA1508: 't == null' is always 'true'. Remove or refactor the condition(s) to avoid dead code.
                     GetCSharpResultAt(25, 26, "t == null", "true")
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4062, "https://github.com/dotnet/roslyn-analyzers/issues/4062")]
@@ -4033,7 +4033,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                 },
                 LanguageVersion = CSharpLanguageVersion.CSharp9
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4062, "https://github.com/dotnet/roslyn-analyzers/issues/4062")]
@@ -4105,7 +4105,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     // Test0.cs(10,20): warning CA1508: '(int)t == 10' is always 'true'. Remove or refactor the condition(s) to avoid dead code.
                     GetCSharpResultAt(10, 20, "(int)t == 10", "true")
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4056, "https://github.com/dotnet/roslyn-analyzers/issues/4056")]
@@ -4142,7 +4142,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                 },
                 LanguageVersion = CSharpLanguageVersion.CSharp9
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4056, "https://github.com/dotnet/roslyn-analyzers/issues/4056")]
@@ -4173,7 +4173,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                 },
                 LanguageVersion = CSharpLanguageVersion.CSharp9
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4056, "https://github.com/dotnet/roslyn-analyzers/issues/4056")]
@@ -4210,7 +4210,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                 },
                 LanguageVersion = CSharpLanguageVersion.CSharp9
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4056, "https://github.com/dotnet/roslyn-analyzers/issues/4056")]
@@ -4241,7 +4241,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                 },
                 LanguageVersion = CSharpLanguageVersion.CSharp9
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
 #if NETCOREAPP
@@ -4271,7 +4271,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
 
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 #endif
 
@@ -4289,7 +4289,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(source, source);
+            await VerifyCS.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
@@ -4394,7 +4394,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
@@ -4426,7 +4426,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
@@ -4499,7 +4499,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
@@ -4519,7 +4519,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                                     }
                                 }
                                 """;
-            return VerifyCS.VerifyAnalyzerAsync(code);
+            return VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
@@ -4539,7 +4539,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                                     }
                                 }
                                 """;
-            return VerifyCS.VerifyAnalyzerAsync(code);
+            return VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
@@ -4565,7 +4565,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             {
                 TestCode = code,
                 ExpectedDiagnostics = { new DiagnosticResult(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule).WithLocation(0).WithArguments("MyConstant == 16", "true") }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

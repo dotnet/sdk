@@ -76,6 +76,8 @@ the driver already implies them and the combination fails. To regenerate `.xlf` 
 - `Microsoft.CodeAnalysis.NetAnalyzers.UnitTests` sets
   `MSTestParallelizeScope=MethodLevel`. Keep new fixtures, data sources, process-global
   state, and filesystem paths safe for concurrent test methods.
+- Pass `TestContext.CancellationToken` to verifier runs and verification helpers so
+  runner cancellation reaches Roslyn.
 - Embedded C# test sources default to `LanguageVersion.CSharp7_3`; set `LanguageVersion`
   explicitly when the source uses newer syntax.
 - `test/ConditionalTests.props` registers a `NetAnalyzers` scope, so PR validation can skip

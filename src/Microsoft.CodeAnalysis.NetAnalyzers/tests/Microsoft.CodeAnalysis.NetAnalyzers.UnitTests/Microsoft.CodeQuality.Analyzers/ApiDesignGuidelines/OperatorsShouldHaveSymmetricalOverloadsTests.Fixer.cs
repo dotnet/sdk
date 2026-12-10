@@ -14,6 +14,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class OperatorsShouldHaveSymmetricalOverloadsFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharpTestEqualityAsync()
         {
@@ -33,7 +35,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             return !(a1 == a2);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -63,7 +65,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             return !(a1 == a2);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -85,7 +87,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             return !(a1 != a2);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -107,7 +109,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             throw new System.NotImplementedException();
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -129,7 +131,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             throw new System.NotImplementedException();
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -151,7 +153,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             throw new System.NotImplementedException();
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -173,7 +175,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             throw new System.NotImplementedException();
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -196,7 +198,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Return Not a1 = a2
         End Operator
     end class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -219,7 +221,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Return Not a1 <> a2
         End Operator
     end class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -242,7 +244,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Throw New System.NotImplementedException()
         End Operator
     end class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -277,7 +279,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Return Not a1 = a2
         End Operator
     end class
-    """);
+    """, TestContext.CancellationToken);
         }
     }
 }

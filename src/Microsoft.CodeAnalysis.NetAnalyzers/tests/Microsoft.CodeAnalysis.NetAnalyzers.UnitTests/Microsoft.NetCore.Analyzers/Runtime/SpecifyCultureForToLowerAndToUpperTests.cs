@@ -14,6 +14,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class SpecifyCultureForToLowerAndToUpperTests
     {
+        public TestContext TestContext { get; set; }
+
         #region Diagnostic tests
 
         [TestMethod]
@@ -29,7 +31,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a?.[|ToLower|]();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -43,7 +45,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a?.[|ToLower|]()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -59,7 +61,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a?.[|ToUpper|]();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -73,7 +75,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a?.[|ToUpper|]()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -93,7 +95,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a?.ToLower(culture);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -110,7 +112,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a?.ToLower(culture)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -130,7 +132,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a?.ToUpper(culture);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -147,7 +149,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a?.ToUpper(culture)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion

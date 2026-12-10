@@ -134,7 +134,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         local.ToString()
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 VerifyVB.Diagnostic(UseConcreteTypeAnalyzer.UseConcreteTypeForLocal)
                     .WithLocation(0).WithArguments("local", "Object", "D"));
         }
@@ -735,7 +735,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     (solution, projectId) => solution.WithProjectCompilationOptions(projectId,
                         ((CSharpCompilationOptions)solution.GetProject(projectId)!.CompilationOptions!).WithAllowUnsafe(true))
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2122,7 +2122,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestCSAsync(Source);
         }
 
-        private static async Task TestCSAsync([StringSyntax("C#-test")] string source, params DiagnosticResult[] diagnosticResults)
+        private async Task TestCSAsync([StringSyntax("C#-test")] string source, params DiagnosticResult[] diagnosticResults)
         {
             var test = new VerifyCS.Test
             {
@@ -2132,10 +2132,10 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             };
 
             test.ExpectedDiagnostics.AddRange(diagnosticResults);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task TestCSAsync([StringSyntax("C#-test")] string source, string editorConfigText, params DiagnosticResult[] diagnosticResults)
+        private async Task TestCSAsync([StringSyntax("C#-test")] string source, string editorConfigText, params DiagnosticResult[] diagnosticResults)
         {
             var test = new VerifyCS.Test
             {
@@ -2156,7 +2156,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             };
 
             test.ExpectedDiagnostics.AddRange(diagnosticResults);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
     }
 }

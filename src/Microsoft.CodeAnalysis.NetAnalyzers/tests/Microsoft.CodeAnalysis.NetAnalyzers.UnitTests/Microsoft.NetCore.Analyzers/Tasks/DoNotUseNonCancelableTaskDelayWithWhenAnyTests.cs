@@ -13,6 +13,8 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
     [TestClass]
     public class DoNotUseNonCancelableTaskDelayWithWhenAnyTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task NoDiagnostic_TaskDelayWithCancellationToken_CSharp()
         {
@@ -35,7 +37,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
 
                     Task CreateTask() => Task.CompletedTask;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -60,7 +62,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                         Return Task.CompletedTask
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -83,7 +85,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
 
                     Task CreateTask() => Task.CompletedTask;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -107,7 +109,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
 
                     Task CreateTask() => Task.CompletedTask;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -131,7 +133,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                         Return Task.CompletedTask
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -155,7 +157,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
 
                     Task CreateTask() => Task.CompletedTask;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -180,7 +182,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
 
                     Task CreateTask() => Task.CompletedTask;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -201,7 +203,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
 
                     Task CreateTask() => Task.CompletedTask;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -234,7 +236,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
 
                     System.Threading.Tasks.Task CreateTask() => System.Threading.Tasks.Task.CompletedTask;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -255,7 +257,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
 
                     Task<int> CreateTask() => Task.FromResult(42);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -272,7 +274,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                         await Task.WhenAny(Task.Delay(1000));
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -293,7 +295,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
 
                     Task CreateTask() => Task.CompletedTask;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -318,7 +320,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                         Task CreateTask() => Task.CompletedTask;
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -338,7 +340,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                         }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -358,7 +360,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                         }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
     [TestClass]
     public class DoNotUseWhenAllOrWaitAllWithSingleArgumentTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task NoDiagnostic_CSharpAsync()
         {
@@ -90,7 +92,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -165,7 +167,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                         End Sub
                     End Module
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -252,7 +254,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                 }
             };
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -334,7 +336,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                 }
             };
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -379,7 +381,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
         Task CreateTask() => Task.CompletedTask;
         Task<object> CreateObjectTask() => Task.FromResult(new object());
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -430,7 +432,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
             Return Task.FromResult(New Object())
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
     }
 }

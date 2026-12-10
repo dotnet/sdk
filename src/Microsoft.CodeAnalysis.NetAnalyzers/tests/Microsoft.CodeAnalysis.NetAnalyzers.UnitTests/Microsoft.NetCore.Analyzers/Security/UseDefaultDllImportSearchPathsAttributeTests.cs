@@ -20,6 +20,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class UseDefaultDllImportSearchPathsAttributeTests
     {
+        public TestContext TestContext { get; set; }
+
         // It will try to retrieve the MessageBox from user32.dll, which will be searched in a default order.
         [TestMethod]
         public async Task Test_DllImportAttribute_DiagnosticAsync()
@@ -39,7 +41,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         MessageBox(new IntPtr(0), "Hello World!", "Hello Dialog", 0);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 30, UseDefaultDllImportSearchPathsAttribute.UseDefaultDllImportSearchPathsAttributeRule, "MessageBox"));
         }
 
@@ -61,7 +63,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         MessageBox(new IntPtr(0), "Hello World!", "Hello Dialog", 0);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 30, UseDefaultDllImportSearchPathsAttribute.UseDefaultDllImportSearchPathsAttributeRule, "MessageBox"));
         }
 
@@ -83,7 +85,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         MessageBox(new IntPtr(0), "Hello World!", "Hello Dialog", 0);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 30, UseDefaultDllImportSearchPathsAttribute.UseDefaultDllImportSearchPathsAttributeRule, "MessageBox"));
         }
 
@@ -106,7 +108,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         MessageBox(new IntPtr(0), "Hello World!", "Hello Dialog", 0);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 30, UseDefaultDllImportSearchPathsAttribute.DoNotUseUnsafeDllImportSearchPathRule, "AssemblyDirectory"));
         }
 
@@ -129,7 +131,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         MessageBox(new IntPtr(0), "Hello World!", "Hello Dialog", 0);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 30, UseDefaultDllImportSearchPathsAttribute.DoNotUseUnsafeDllImportSearchPathRule, "AssemblyDirectory"));
         }
 
@@ -152,7 +154,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         MessageBox(new IntPtr(0), "Hello World!", "Hello Dialog", 0);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 30, UseDefaultDllImportSearchPathsAttribute.DoNotUseUnsafeDllImportSearchPathRule, "AssemblyDirectory, ApplicationDirectory"));
         }
 
@@ -175,7 +177,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         MessageBox(new IntPtr(0), "Hello World!", "Hello Dialog", 0);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 30, UseDefaultDllImportSearchPathsAttribute.DoNotUseUnsafeDllImportSearchPathRule, "LegacyBehavior"));
         }
 
@@ -198,7 +200,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         MessageBox(new IntPtr(0), "Hello World!", "Hello Dialog", 0);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 30, UseDefaultDllImportSearchPathsAttribute.DoNotUseUnsafeDllImportSearchPathRule, "UseDllDirectoryForDependencies"));
         }
 
@@ -222,7 +224,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         MessageBox(new IntPtr(0), "Hello World!", "Hello Dialog", 0);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 30, UseDefaultDllImportSearchPathsAttribute.DoNotUseUnsafeDllImportSearchPathRule, "AssemblyDirectory"));
         }
 
@@ -247,7 +249,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         MessageBox(new IntPtr(0), "Hello World!", "Hello Dialog", 0);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 30, UseDefaultDllImportSearchPathsAttribute.DoNotUseUnsafeDllImportSearchPathRule, "ApplicationDirectory"));
         }
 
@@ -272,7 +274,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         MessageBox(new IntPtr(0), "Hello World!", "Hello Dialog", 0);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 30, UseDefaultDllImportSearchPathsAttribute.DoNotUseUnsafeDllImportSearchPathRule, "AssemblyDirectory"));
         }
 
@@ -318,7 +320,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
                         """) }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -361,7 +363,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
                         """) }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -404,7 +406,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
                         """) }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -423,7 +425,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         MessageBox(new IntPtr(0), "Hello World!", "Hello Dialog", 0);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         // user32.dll will be searched in UserDirectories, which is specified by DllImportSearchPath and is good.
@@ -445,7 +447,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         MessageBox(new IntPtr(0), "Hello World!", "Hello Dialog", 0);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -483,7 +485,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         {editorConfigText}
                         """) }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -520,7 +522,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         {editorConfigText}
                         """) }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         // In this case, [DefaultDllImportSearchPaths] is applied to the assembly.
@@ -544,7 +546,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         MessageBox(new IntPtr(0), "Hello World!", "Hello Dialog", 0);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         // It will have a compiler warning and recommend to use [DllImport] also.
@@ -564,7 +566,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         // It will have a compiler warning and recommend to use [DllImport] also.
@@ -585,7 +587,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         // Local methods with DllImport and no DllImportSearchPaths should warn
@@ -626,7 +628,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     //},
                 },
                 LanguageVersion = LanguageVersion.CSharp9,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         // [DllImport] is set with an absolute path, which will let the [DefaultDllImportSearchPaths] be ignored.
@@ -648,7 +650,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         MessageBox(new IntPtr(0), "Hello World!", "Hello Dialog", 0);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         // [DllImport] is set with an absolute path.
@@ -669,7 +671,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         MessageBox(new IntPtr(0), "Hello World!", "Hello Dialog", 0);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, OSCondition(OperatingSystems.Windows)]
@@ -690,7 +692,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         MessageBox(new IntPtr(0), "Hello World!", "Hello Dialog", 0);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, DiagnosticDescriptor rule, params string[] arguments)

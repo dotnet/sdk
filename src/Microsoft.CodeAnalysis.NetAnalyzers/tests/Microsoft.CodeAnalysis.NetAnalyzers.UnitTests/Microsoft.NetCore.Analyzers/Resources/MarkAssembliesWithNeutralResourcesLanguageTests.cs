@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Resources.UnitTests
     [TestClass]
     public class MarkAssembliesWithNeutralResourcesLanguageTests
     {
+        public TestContext TestContext { get; set; }
+
         private const string CSharpDesignerFile = """
             namespace DesignerFile {
                 [global::System.CodeDom.Compiler.GeneratedCodeAttribute("System.Resources.Tools.StronglyTypedResourceBuilder", "4.0.0.0")]
@@ -47,7 +49,7 @@ namespace Microsoft.NetCore.Analyzers.Resources.UnitTests
         [TestMethod]
         public async Task TestCSharpNoResourceFileAsync()
         {
-            await VerifyCS.VerifyAnalyzerAsync("class C {}");
+            await VerifyCS.VerifyAnalyzerAsync("class C {}", TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -56,7 +58,7 @@ namespace Microsoft.NetCore.Analyzers.Resources.UnitTests
             await VerifyVB.VerifyAnalyzerAsync("""
                 Class C
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -134,7 +136,7 @@ namespace Microsoft.NetCore.Analyzers.Resources.UnitTests
 
             csharpTest.ExpectedDiagnostics.AddRange(expected);
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
         private async Task VerifyBasicWithDependenciesAsync(string source, params DiagnosticResult[] expected)
@@ -153,7 +155,7 @@ namespace Microsoft.NetCore.Analyzers.Resources.UnitTests
 
             vbTest.ExpectedDiagnostics.AddRange(expected);
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
     }
 }

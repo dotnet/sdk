@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
     [TestClass]
     public class AvoidStringBuilderPInvokeParametersTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task NotPInvoke_NoDiagnostics_CSAsync()
         {
@@ -27,7 +29,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     private static extern void Method(StringBuilder sb);
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(source);
+            await VerifyCS.VerifyAnalyzerAsync(source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -47,7 +49,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                 }
                 """;
             await VerifyCS.VerifyAnalyzerAsync(
-                source,
+                source, TestContext.CancellationToken,
                 CSharpResult(0, "sb"),
                 CSharpResult(1, "sb1"),
                 CSharpResult(2, "sb2"));
@@ -65,7 +67,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(source);
+            await VerifyVB.VerifyAnalyzerAsync(source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -86,7 +88,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                 End Class
                 """;
             await VerifyVB.VerifyAnalyzerAsync(
-                source,
+                source, TestContext.CancellationToken,
                 BasicResult(0, "sb"),
                 BasicResult(1, "sb1"),
                 BasicResult(2, "sb2"));
