@@ -10,11 +10,12 @@ namespace Microsoft.NET.Build.Containers.Tasks;
 /// <summary>
 /// Serializes container items into a delimiter-safe property value and deserializes them back into items.
 /// </summary>
+[MSBuildMultiThreadableTask]
 public sealed class SerializeContainerItems : Microsoft.Build.Utilities.Task
 {
     /// <summary>
     /// Gets or sets the container items to serialize or the items produced by deserialization.
-    /// Each item uses its identity and <c>Value</c> metadata.
+    /// Each item uses its identity and the metadata selected by <see cref="MetadataNames"/>.
     /// </summary>
     [Output]
     public ITaskItem[] Items { get; set; } = Array.Empty<ITaskItem>();
@@ -30,6 +31,11 @@ public sealed class SerializeContainerItems : Microsoft.Build.Utilities.Task
     /// </summary>
     public bool Deserialize { get; set; }
 
+    /// <summary>
+    /// Gets or sets the metadata names used in order for serialization and deserialization.
+    /// </summary>
+    public string[] MetadataNames { get; set; } = ["Value"];
+
     public override bool Execute()
     {
         if (!Deserialize)
@@ -44,7 +50,14 @@ public sealed class SerializeContainerItems : Microsoft.Build.Utilities.Task
                     return false;
                 }
 
-                items[i] = [item.EvaluatedIncludeEscaped, item.GetMetadataValueEscaped("Value")];
+                var values = new string[MetadataNames.Length + 1];
+                values[0] = item.EvaluatedIncludeEscaped;
+                for (int j = 0; j < MetadataNames.Length; j++)
+                {
+                    values[j + 1] = item.GetMetadataValueEscaped(MetadataNames[j]);
+                }
+
+                items[i] = values;
             }
 
             SerializedItems = Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(items));
@@ -54,15 +67,19 @@ public sealed class SerializeContainerItems : Microsoft.Build.Utilities.Task
         try
         {
             string[][]? items = JsonSerializer.Deserialize<string[][]>(Convert.FromBase64String(SerializedItems));
-            if (items is null || items.Any(item => item is null || item.Length != 2 || item[0] is null || item[1] is null))
+            if (items is null || items.Any(item => item is null || item.Length != MetadataNames.Length + 1 || item.Any(value => value is null)))
             {
                 throw new InvalidDataException("Invalid serialized container items.");
             }
 
             Items = items.Select(item =>
             {
-                var result = new TaskItem(item[0]);
-                result.SetMetadata("Value", item[1]);
+                var result = new TaskItem(item[0], treatAsFilePath: false);
+                for (int i = 0; i < MetadataNames.Length; i++)
+                {
+                    result.SetMetadata(MetadataNames[i], item[i + 1]);
+                }
+
                 return (ITaskItem)result;
             }).ToArray();
             return true;

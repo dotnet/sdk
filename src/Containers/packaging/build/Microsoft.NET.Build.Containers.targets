@@ -387,9 +387,9 @@
       <Output TaskParameter="SerializedItems" PropertyName="_SerializedContainerEnvironmentVariables" />
     </SerializeContainerItems>
 
-    <ConvertContainerAnnotations Annotations="@(ContainerAnnotation)">
-      <Output TaskParameter="EncodedAnnotations" PropertyName="_SerializedContainerAnnotations" />
-    </ConvertContainerAnnotations>
+    <SerializeContainerItems Items="@(ContainerAnnotation)" MetadataNames="Value;Scope;SdkGenerated">
+      <Output TaskParameter="SerializedItems" PropertyName="_SerializedContainerAnnotations" />
+    </SerializeContainerItems>
 
     <ItemGroup>
       <_rids Include="$(ContainerRuntimeIdentifiers)" Condition="'$(ContainerRuntimeIdentifiers)' != ''" />
@@ -450,9 +450,9 @@
   </Target>
 
   <Target Name="_ParseItemsForPublishingSingleContainer">
-    <ConvertContainerAnnotations SerializedAnnotations="$(_SerializedContainerAnnotations)" Condition="'$(_SerializedContainerAnnotations)' != ''">
-      <Output TaskParameter="DecodedAnnotations" ItemName="ContainerAnnotation" />
-    </ConvertContainerAnnotations>
+    <SerializeContainerItems Deserialize="true" SerializedItems="$(_SerializedContainerAnnotations)" MetadataNames="Value;Scope;SdkGenerated" Condition="'$(_SerializedContainerAnnotations)' != ''">
+      <Output TaskParameter="Items" ItemName="ContainerAnnotation" />
+    </SerializeContainerItems>
     <ItemGroup>
       <OriginalImageTags Include="$(_ContainerImageTags)"/>
       <ContainerImageTags Include="@(OriginalImageTags->'%(Identity)-$(ContainerRuntimeIdentifier)')" />
