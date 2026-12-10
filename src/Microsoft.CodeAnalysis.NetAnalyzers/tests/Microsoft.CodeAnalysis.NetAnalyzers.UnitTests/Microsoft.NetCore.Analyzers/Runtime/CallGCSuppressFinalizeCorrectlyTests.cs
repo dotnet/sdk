@@ -17,6 +17,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class CallGCSuppressFinalizeCorrectlyTests
     {
+        public TestContext TestContext { get; set; }
+
         private const string GCSuppressFinalizeMethodSignature_CSharp = "GC.SuppressFinalize(object)";
         private const string GCSuppressFinalizeMethodSignature_Basic = "GC.SuppressFinalize(Object)";
 
@@ -58,7 +60,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -81,7 +83,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 	End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -111,7 +113,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -142,7 +144,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 	End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -184,7 +186,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             {
                 ReferenceAssemblies = AdditionalMetadataReferences.DefaultWithAsyncInterfaces,
                 TestCode = code
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -210,7 +212,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -233,7 +235,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 	End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -263,7 +265,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -294,7 +296,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 	End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -319,7 +321,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -342,7 +344,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 	End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -370,7 +372,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -397,7 +399,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 	End Class
                 End Class
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -421,7 +423,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -443,7 +445,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 	End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -467,7 +469,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -489,7 +491,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 	End Sub
                 End Structure
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -509,7 +511,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -528,7 +530,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 	End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -550,7 +552,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(csharpCode);
+            await VerifyCS.VerifyAnalyzerAsync(csharpCode, TestContext.CancellationToken);
 
             var vbCode = """
                 Imports System
@@ -567,7 +569,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(vbCode);
+            await VerifyVB.VerifyAnalyzerAsync(vbCode, TestContext.CancellationToken);
         }
 
         #endregion
@@ -614,7 +616,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 containingMethodName: "SealedDisposableWithFinalizer.Dispose()",
                 gcSuppressFinalizeMethodName: GCSuppressFinalizeMethodSignature_CSharp);
 
-            await VerifyCS.VerifyAnalyzerAsync(code, diagnosticResult);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken, diagnosticResult);
         }
 
         [TestMethod]
@@ -658,7 +660,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 containingMethodName: "SealedDisposableWithFinalizer.Dispose()",
                 gcSuppressFinalizeMethodName: GCSuppressFinalizeMethodSignature_Basic);
 
-            await VerifyVB.VerifyAnalyzerAsync(code, diagnosticResult);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken, diagnosticResult);
         }
 
         [TestMethod]
@@ -696,7 +698,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 containingMethodName: "DisposableWithFinalizer.Dispose()",
                 gcSuppressFinalizeMethodName: GCSuppressFinalizeMethodSignature_CSharp);
 
-            await VerifyCS.VerifyAnalyzerAsync(code, diagnosticResult);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken, diagnosticResult);
         }
 
         [TestMethod]
@@ -736,7 +738,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 containingMethodName: "DisposableWithFinalizer.Dispose()",
                 gcSuppressFinalizeMethodName: GCSuppressFinalizeMethodSignature_Basic);
 
-            await VerifyVB.VerifyAnalyzerAsync(code, diagnosticResult);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken, diagnosticResult);
         }
 
         [TestMethod]
@@ -774,7 +776,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 containingMethodName: "InternalDisposableWithFinalizer.Dispose()",
                 gcSuppressFinalizeMethodName: GCSuppressFinalizeMethodSignature_CSharp);
 
-            await VerifyCS.VerifyAnalyzerAsync(code, diagnosticResult);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken, diagnosticResult);
         }
 
         [TestMethod]
@@ -814,7 +816,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 containingMethodName: "InternalDisposableWithFinalizer.Dispose()",
                 gcSuppressFinalizeMethodName: GCSuppressFinalizeMethodSignature_Basic);
 
-            await VerifyVB.VerifyAnalyzerAsync(code, diagnosticResult);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken, diagnosticResult);
         }
 
         [TestMethod]
@@ -855,7 +857,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 containingMethodName: "NestedClassHolder.PrivateDisposableWithFinalizer.Dispose()",
                 gcSuppressFinalizeMethodName: GCSuppressFinalizeMethodSignature_CSharp);
 
-            await VerifyCS.VerifyAnalyzerAsync(code, diagnosticResult);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken, diagnosticResult);
         }
 
         [TestMethod]
@@ -899,7 +901,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 containingMethodName: "NestedClassHolder.PrivateDisposableWithFinalizer.Dispose()",
                 gcSuppressFinalizeMethodName: GCSuppressFinalizeMethodSignature_Basic);
 
-            await VerifyVB.VerifyAnalyzerAsync(code, diagnosticResult);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken, diagnosticResult);
         }
 
         [TestMethod]
@@ -932,7 +934,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 containingMethodName: "DisposableWithoutFinalizer.Dispose()",
                 gcSuppressFinalizeMethodName: GCSuppressFinalizeMethodSignature_CSharp);
 
-            await VerifyCS.VerifyAnalyzerAsync(code, diagnosticResult);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken, diagnosticResult);
         }
 
         [TestMethod]
@@ -964,7 +966,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 containingMethodName: "DisposableWithoutFinalizer.Dispose()",
                 gcSuppressFinalizeMethodName: GCSuppressFinalizeMethodSignature_Basic);
 
-            await VerifyVB.VerifyAnalyzerAsync(code, diagnosticResult);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken, diagnosticResult);
         }
 
         [TestMethod]
@@ -991,7 +993,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 containingMethodName: "DisposableComponent.Dispose()",
                 gcSuppressFinalizeMethodName: GCSuppressFinalizeMethodSignature_CSharp);
 
-            await VerifyCS.VerifyAnalyzerAsync(code, diagnosticResult);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken, diagnosticResult);
         }
 
         [TestMethod]
@@ -1022,7 +1024,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 containingMethodName: "DisposableComponent.Dispose()",
                 gcSuppressFinalizeMethodName: GCSuppressFinalizeMethodSignature_Basic);
 
-            await VerifyVB.VerifyAnalyzerAsync(code, diagnosticResult);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken, diagnosticResult);
         }
 
         [TestMethod]
@@ -1048,7 +1050,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 containingMethodName: "NotADisposableClass.NotADisposableClass()",
                 gcSuppressFinalizeMethodName: GCSuppressFinalizeMethodSignature_CSharp);
 
-            await VerifyCS.VerifyAnalyzerAsync(code, diagnosticResult);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken, diagnosticResult);
         }
 
         [TestMethod]
@@ -1073,7 +1075,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 containingMethodName: "NotADisposableClass.New()",
                 gcSuppressFinalizeMethodName: GCSuppressFinalizeMethodSignature_Basic);
 
-            await VerifyVB.VerifyAnalyzerAsync(code, diagnosticResult);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken, diagnosticResult);
         }
 
         [TestMethod]
@@ -1137,7 +1139,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 containingMethodName: "DisposableClassThatCallsGCSuppressFinalizeInTheWrongPlaces.Dispose(bool)",
                 gcSuppressFinalizeMethodName: GCSuppressFinalizeMethodSignature_CSharp);
 
-            await VerifyCS.VerifyAnalyzerAsync(code, diagnosticResult1, diagnosticResult2, diagnosticResult3, diagnosticResult4);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken, diagnosticResult1, diagnosticResult2, diagnosticResult3, diagnosticResult4);
         }
 
         [TestMethod]
@@ -1197,7 +1199,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 containingMethodName: "DisposableClassThatCallsGCSuppressFinalizeInTheWrongPlaces.Dispose(Boolean)",
                 gcSuppressFinalizeMethodName: GCSuppressFinalizeMethodSignature_Basic);
 
-            await VerifyVB.VerifyAnalyzerAsync(code, diagnosticResult1, diagnosticResult2, diagnosticResult3, diagnosticResult4);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken, diagnosticResult1, diagnosticResult2, diagnosticResult3, diagnosticResult4);
         }
 
         [TestMethod]
@@ -1236,7 +1238,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 containingMethodName: "DisposableClassThatCallsGCSuppressFinalizeWithTheWrongArguments.Dispose()",
                 gcSuppressFinalizeMethodName: GCSuppressFinalizeMethodSignature_CSharp);
 
-            await VerifyCS.VerifyAnalyzerAsync(code, diagnosticResult);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken, diagnosticResult);
         }
 
         [TestMethod]
@@ -1271,7 +1273,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 containingMethodName: "DisposableClassThatCallsGCSuppressFinalizeWithTheWrongArguments.Dispose()",
                 gcSuppressFinalizeMethodName: GCSuppressFinalizeMethodSignature_Basic);
 
-            await VerifyVB.VerifyAnalyzerAsync(code, diagnosticResult);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken, diagnosticResult);
         }
 
         #endregion

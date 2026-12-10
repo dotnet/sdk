@@ -52,7 +52,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -70,7 +70,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1(str, str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -95,7 +95,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -114,7 +114,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1(str, str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -138,7 +138,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -156,7 +156,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1(str, str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -183,7 +183,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         str = nonconst; // assignment with non-constant value after call should not affect
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -207,7 +207,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         str = nonconst ' assignment with non-constant value after call should not affect
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -235,7 +235,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         str = nonconst; // assignment with non-constant value after call should not affect
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -260,7 +260,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         str = nonconst ' assignment with non-constant value after call should not affect
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -285,7 +285,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -304,7 +304,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1(str, str)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -329,7 +329,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -348,7 +348,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1(str, str)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -389,7 +389,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(103, 21, "Command1.Command1(string cmd, string parameter2)", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($"""
@@ -423,7 +423,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Return Nothing
                     End Operator
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(140, 18, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"));
         }
 
@@ -465,7 +465,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(103, 21, "Command1.Command1(string cmd, string parameter2)", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($"""
@@ -501,7 +501,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Return Nothing
                     End Operator
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(142, 18, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"));
         }
 
@@ -532,7 +532,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     string SomeString() => "";
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(98, 21, "Adapter1.Adapter1(string cmd, string command)", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($"""
@@ -556,7 +556,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Return ""
                     End Function
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(134, 18, "Sub Adapter1.New(cmd As String, command As String)", "M1"));
         }
 
@@ -594,7 +594,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(99, 21, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"),
             GetCSharpResultAt(103, 13, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"));
 
@@ -624,7 +624,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         str = ""
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(135, 18, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"),
             GetBasicResultAt(139, 13, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"));
         }
@@ -650,7 +650,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Adapter c = new Adapter1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -668,7 +668,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Adapter1(str, str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -692,7 +692,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Adapter c = new Adapter1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -710,7 +710,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Adapter1(str, str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -737,7 +737,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = new Adapter1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -755,7 +755,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Adapter1(str, str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -783,7 +783,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = new Adapter1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($$"""
                 {{SetupCodeBasic}}
@@ -805,7 +805,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Adapter1(str, str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -832,7 +832,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(99, 21, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($$"""
@@ -853,7 +853,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Adapter1(str, str)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(135, 18, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"));
         }
 
@@ -882,7 +882,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = new Adapter1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -904,7 +904,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Adapter1(str, str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -935,7 +935,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(99, 21, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"),
             GetCSharpResultAt(103, 13, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"));
 
@@ -961,7 +961,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Adapter1(str, str)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(135, 18, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"),
             GetBasicResultAt(139, 13, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"));
         }
@@ -992,7 +992,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = new Adapter1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -1015,7 +1015,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Adapter1(str, str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1049,7 +1049,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(98, 21, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"),
             GetCSharpResultAt(102, 13, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"),
             GetCSharpResultAt(106, 13, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"));
@@ -1079,7 +1079,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Adapter1(str, str)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(134, 18, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"),
             GetBasicResultAt(138, 13, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"),
             GetBasicResultAt(142, 13, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"));
@@ -1119,7 +1119,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = new Adapter1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -1149,7 +1149,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Adapter1(str, str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1196,7 +1196,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
         GetCSharpResultAt(103, 21, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"),
         GetCSharpResultAt(107, 13, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"),
         GetCSharpResultAt(115, 13, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"));
@@ -1238,7 +1238,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Adapter1(str, str)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(138, 18, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"),
             GetBasicResultAt(142, 13, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"),
             GetBasicResultAt(150, 13, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"));
@@ -1271,7 +1271,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(100, 25, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($"""
@@ -1294,7 +1294,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         End While
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(135, 22, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"));
         }
 
@@ -1325,7 +1325,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(100, 25, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($"""
@@ -1348,7 +1348,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Next
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(135, 22, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"));
         }
 
@@ -1379,7 +1379,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(100, 25, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($$"""
@@ -1402,7 +1402,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Next
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(135, 22, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"));
         }
 
@@ -1431,7 +1431,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Adapter c2 = param == "" ? new Adapter1(param, param) : null;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -1452,7 +1452,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c2 As Adapter = If(param = "", New Adapter1(param, param), Nothing)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1483,7 +1483,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             // VB has no local functions.
         }
@@ -1517,7 +1517,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             // VB has no local functions.
         }
@@ -1572,7 +1572,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(121,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(121, 21, "Command1.Command1(string cmd, string parameter2)", "M1"),
             // Test0.cs(125,13): warning CA2100: Review if the query string passed to 'Command3.Command3(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -1610,7 +1610,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             // VB has no local functions.
         }
@@ -1644,7 +1644,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             // VB has no local functions.
         }
@@ -1677,7 +1677,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -1701,7 +1701,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1(str, str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1733,7 +1733,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -1758,7 +1758,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1(str, str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1811,7 +1811,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(121,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(121, 21, "Command1.Command1(string cmd, string parameter2)", "M1"),
             // Test0.cs(125,13): warning CA2100: Review if the query string passed to 'Command3.Command3(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -1860,7 +1860,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Command3(str2, str2)                  ' Diagnostic
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(156,28): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(156, 28, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(160,13): warning CA2100: Review if the query string passed to 'Sub Command3.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -1896,7 +1896,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -1921,7 +1921,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1(str, str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1953,7 +1953,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -1978,7 +1978,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1(str, str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -2006,7 +2006,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -2027,7 +2027,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1(str, str)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -2055,7 +2055,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -2076,7 +2076,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1(str, str)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -2104,7 +2104,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -2125,7 +2125,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1(str, str)
                     End Sub
                 End Structure
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -2171,7 +2171,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
 
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -2208,7 +2208,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Command1(str, str)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -2255,7 +2255,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
         // Test0.cs(118,13): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
         GetCSharpResultAt(118, 13, "Command1.Command1(string cmd, string parameter2)", "M1"));
 
@@ -2295,7 +2295,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Command1(str, str)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(153,13): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(153, 13, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"));
         }
@@ -2341,7 +2341,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
         // Test0.cs(107,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
         GetCSharpResultAt(107, 21, "Command1.Command1(string cmd, string parameter2)", "M1"),
         // Test0.cs(114,13): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -2379,7 +2379,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Command1(str, str)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(142,18): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(142, 18, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(149,13): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -2417,7 +2417,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(105,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(105, 21, "Command1.Command1(string cmd, string parameter2)", "M1"));
 
@@ -2447,7 +2447,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As Command = New Command1(str, str)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(143,28): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(143, 28, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"));
         }
@@ -2488,7 +2488,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($$"""
                 {{SetupCodeBasic}}
@@ -2522,7 +2522,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Command1(str, str)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -2556,7 +2556,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(105,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(105, 21, "Command1.Command1(string cmd, string parameter2)", "M1"));
 
@@ -2586,7 +2586,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As Command = New Command1(str, str)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(143,28): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(143, 28, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"));
         }
@@ -2628,7 +2628,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($$"""
                 {{SetupCodeBasic}}
@@ -2662,7 +2662,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Command1(str, str)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -2704,7 +2704,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($$"""
                 {{SetupCodeBasic}}
@@ -2740,7 +2740,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Command1(str, str)
                     End Sub
                 End Structure
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -2781,7 +2781,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(105,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(105, 21, "Command1.Command1(string cmd, string parameter2)", "M1"),
             // Test0.cs(112,13): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -2821,7 +2821,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Command1(str, str)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(143,28): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(143, 28, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(151,13): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -2864,7 +2864,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($$"""
                 {{SetupCodeBasic}}
@@ -2899,7 +2899,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Command1(str, str)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -2940,7 +2940,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(112,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(112, 21, "Command1.Command1(string cmd, string parameter2)", "M1"));
         }
@@ -2988,7 +2988,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -3016,7 +3016,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(99,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(99, 21, "Command1.Command1(string cmd, string parameter2)", "M1"));
 
@@ -3038,7 +3038,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As Command = New Command1(str, str)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(135,28): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(135, 28, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"));
         }
@@ -3073,7 +3073,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -3104,7 +3104,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Command1(str, str)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -3146,7 +3146,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(113,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(113, 21, "Command1.Command1(string cmd, string parameter2)", "M1"));
 
@@ -3183,7 +3183,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As Command = New Command1(str, str)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(150,28): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(150, 28, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"));
         }
@@ -3225,7 +3225,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -3259,7 +3259,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As Command = New Command1(str, str)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -3311,7 +3311,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(123,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(123, 21, "Command1.Command1(string cmd, string parameter2)", "M1"));
 
@@ -3354,7 +3354,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As Command = New Command1(str, str)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(156,28): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(156, 28, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"));
         }
@@ -3412,7 +3412,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(127,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(127, 21, "Command1.Command1(string cmd, string parameter2)", "M1"));
 
@@ -3458,7 +3458,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As Command = New Command1(str, str)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(159,28): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(159, 28, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"));
         }
@@ -3522,7 +3522,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     // /0/Test0.cs(126,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input
                     GetCSharpResultAt(126, 21, "Command1.Command1(string cmd, string parameter2)", "M1"),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -3574,7 +3574,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     // /0/Test0.vb(159,28): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input
                     GetBasicResultAt(159, 28, "Sub Command1.New(cmd As String, parameter2 As String)", "M1")
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -3612,7 +3612,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(106,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(106, 21, "Command1.Command1(string cmd, string parameter2)", "M1"),
             // Test0.cs(109,13): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -3647,7 +3647,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Command1(str, str)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(143,28): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(143, 28, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(146,13): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -3697,7 +3697,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = new Command1(str, str);
                      }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($$"""
                 {{SetupCodeBasic}}
@@ -3739,7 +3739,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Command1(str, str)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -3777,7 +3777,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(106,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(106, 21, "Command1.Command1(string cmd, string parameter2)", "M1"),
             // Test0.cs(109,13): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -3812,7 +3812,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Command1(str, str)
                     End Sub
                 End Structure
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(143,28): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(143, 28, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(146,13): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -3862,7 +3862,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = new Command1(str, str);
                      }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($$"""
                 {{SetupCodeBasic}}
@@ -3904,7 +3904,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Command1(str, str)
                     End Sub
                 End Structure
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -3951,7 +3951,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(108,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(108, 21, "Command1.Command1(string cmd, string parameter2)", "M1"),
             // Test0.cs(114,13): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -3993,7 +3993,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     Public Sub M2()
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(144,28): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(144, 28, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(150,13): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -4044,7 +4044,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(108,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(108, 21, "Command1.Command1(string cmd, string parameter2)", "M1"),
             // Test0.cs(114,13): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -4086,7 +4086,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     Public Sub M2()
                     End Sub
                 End Structure
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(144,28): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(144, 28, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(150,13): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -4146,7 +4146,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(109,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(109, 21, "Command1.Command1(string cmd, string parameter2)", "M1"),
             // Test0.cs(114,13): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -4198,7 +4198,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     Public Sub M3(ByRef t as Test)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(145,28): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(145, 28, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(150,13): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -4251,7 +4251,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(109,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(109, 21, "Command1.Command1(string cmd, string parameter2)", "M1"),
             // Test0.cs(114,13): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -4293,7 +4293,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     Public Sub M2(t As Test)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(145,28): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(145, 28, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(150,13): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -4342,7 +4342,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -4382,7 +4382,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     Public Sub M3(ByRef t as Test)
                     End Sub
                 End Structure
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -4424,7 +4424,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(109,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(109, 21, "Command1.Command1(string cmd, string parameter2)", "M1"));
 
@@ -4459,7 +4459,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     Public Sub M2(ByRef t as Test)
                     End Sub
                 End Structure
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(145,28): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(145, 28, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"));
         }
@@ -4506,7 +4506,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -4543,7 +4543,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     Public Sub M2(t As Test)
                     End Sub
                 End Structure
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -4569,7 +4569,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Adapter c = new Adapter1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -4588,7 +4588,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Adapter1(str, str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -4616,7 +4616,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(99,21): warning CA2100: Review if the query string passed to 'Adapter1.Adapter1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(99, 21, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"));
 
@@ -4638,7 +4638,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Adapter1(str, str)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(135,18): warning CA2100: Review if the query string passed to 'Sub Adapter1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(135, 18, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"));
         }
@@ -4666,7 +4666,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Adapter c = new Adapter1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -4685,7 +4685,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Adapter1(str, str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -4714,7 +4714,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(100,21): warning CA2100: Review if the query string passed to 'Adapter1.Adapter1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(100, 21, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"));
 
@@ -4737,7 +4737,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Adapter1(str, str)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(136,18): warning CA2100: Review if the query string passed to 'Sub Adapter1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(136, 18, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"));
         }
@@ -4765,7 +4765,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Adapter c = new Adapter1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($$"""
                 {{SetupCodeBasic}}
@@ -4784,7 +4784,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Adapter1(str, str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -4812,7 +4812,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(99, 21, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($$"""
@@ -4833,7 +4833,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Adapter1(str, str)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(135, 18, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"));
         }
 
@@ -4880,7 +4880,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = new Adapter1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -4918,7 +4918,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Adapter1(str, str)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -4968,7 +4968,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(107,21): warning CA2100: Review if the query string passed to 'Adapter1.Adapter1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(107, 21, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"),
             // Test0.cs(113,13): warning CA2100: Review if the query string passed to 'Adapter1.Adapter1(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -5015,7 +5015,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Adapter1(str, str)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(142,18): warning CA2100: Review if the query string passed to 'Sub Adapter1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(142, 18, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(148,13): warning CA2100: Review if the query string passed to 'Sub Adapter1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -5067,7 +5067,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = new Adapter1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -5105,7 +5105,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Adapter1(str, str)
                     End Sub
                 End Structure
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -5155,7 +5155,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(107,21): warning CA2100: Review if the query string passed to 'Adapter1.Adapter1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(107, 21, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"),
             // Test0.cs(113,13): warning CA2100: Review if the query string passed to 'Adapter1.Adapter1(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -5202,7 +5202,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Adapter1(str, str)
                     End Sub
                 End Structure
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(142,18): warning CA2100: Review if the query string passed to 'Sub Adapter1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(142, 18, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(148,13): warning CA2100: Review if the query string passed to 'Sub Adapter1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -5262,7 +5262,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = new Adapter1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -5313,7 +5313,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Adapter1(str, str)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -5368,7 +5368,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(119,21): warning CA2100: Review if the query string passed to 'Adapter1.Adapter1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(119, 21, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"),
             // Test0.cs(126,13): warning CA2100: Review if the query string passed to 'Adapter1.Adapter1(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -5423,7 +5423,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Adapter1(str, str)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(159,18): warning CA2100: Review if the query string passed to 'Sub Adapter1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(159, 18, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(166,13): warning CA2100: Review if the query string passed to 'Sub Adapter1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -5467,7 +5467,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(108,23): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(108, 23, "Command1.Command1(string cmd, string parameter2)", "M1"),
             // Test0.cs(112,15): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -5505,7 +5505,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(144,30): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(144, 30, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(148,15): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -5548,7 +5548,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         cmd = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($$"""
                 {{SetupCodeBasic}}
@@ -5580,7 +5580,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         cmd = New Command1(str, str)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -5608,7 +5608,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -5628,7 +5628,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1(str, str)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -5661,7 +5661,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(104,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(104, 21, "Command1.Command1(string cmd, string parameter2)", "M1"));
 
@@ -5694,7 +5694,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1(str, str)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(146,18): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(146, 18, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"));
         }
@@ -5744,7 +5744,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -5777,7 +5777,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         End If
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PredicateAnalysis)]
@@ -5811,7 +5811,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(99,25): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(99, 25, "Command1.Command1(string cmd, string parameter2)", "M1"),
             // Test0.cs(104,26): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -5839,7 +5839,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         End If
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(134,22): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(134, 22, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(138,23): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -5891,7 +5891,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -5924,7 +5924,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         End If
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PredicateAnalysis)]
@@ -5966,7 +5966,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(99,25): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(99, 25, "Command1.Command1(string cmd, string parameter2)", "M1"),
             // Test0.cs(104,26): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -6001,7 +6001,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         End If
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(134,22): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(134, 22, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(138,23): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -6056,7 +6056,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -6090,7 +6090,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         End If
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PredicateAnalysis)]
@@ -6142,7 +6142,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(101,25): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(101, 25, "Command1.Command1(string cmd, string parameter2)", "M1"),
             // Test0.cs(106,26): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -6186,7 +6186,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         End If
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(136,22): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(136, 22, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(140,23): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -6243,7 +6243,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -6276,7 +6276,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         End If
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PredicateAnalysis)]
@@ -6348,7 +6348,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(122,25): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(122, 25, "Command1.Command1(string cmd, string parameter2)", "M1"),
             // Test0.cs(125,30): warning CA2100: Review if the query string passed to 'Command2.Command2(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -6408,7 +6408,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         End If
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(154,32): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(154, 32, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(156,37): warning CA2100: Review if the query string passed to 'Sub Command2.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -6483,7 +6483,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(111,13): warning CA2100: Review if the query string passed to 'Command2.Command2(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(111, 13, "Command2.Command2(string cmd, string parameter2)", "M1"),
             // Test0.cs(120,17): warning CA2100: Review if the query string passed to 'Command2.Command2(string cmd, string parameter2)' in 'M2', accepts any user input.
@@ -6565,7 +6565,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Command1(param, param) ' param = str here
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(147,13): warning CA2100: Review if the query string passed to 'Sub Command2.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(147, 13, "Sub Command2.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(155,17): warning CA2100: Review if the query string passed to 'Sub Command2.New(cmd As String, parameter2 As String)' in 'M2', accepts any user input.
@@ -6695,7 +6695,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(159,21): warning CA2100: Review if the query string passed to 'Command2.Command2(string cmd, string parameter2)' in 'M3', accepts any user input.
             GetCSharpResultAt(159, 21, "Command2.Command2(string cmd, string parameter2)", "M3"),
             // Test0.cs(176,21): warning CA2100: Review if the query string passed to 'Command2.Command2(string cmd, string parameter2)' in 'M4', accepts any user input.
@@ -6793,7 +6793,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As Command = New Command1(param, param) ' param = str here.
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(183,28): warning CA2100: Review if the query string passed to 'Sub Command2.New(cmd As String, parameter2 As String)' in 'M3', accepts any user input.
             GetBasicResultAt(183, 28, "Sub Command2.New(cmd As String, parameter2 As String)", "M3"),
             // Test0.vb(196,28): warning CA2100: Review if the query string passed to 'Sub Command2.New(cmd As String, parameter2 As String)' in 'M4', accepts any user input.
@@ -6925,7 +6925,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(140,21): warning CA2100: Review if the query string passed to 'Command2.Command2(string cmd, string parameter2)' in 'M3', accepts any user input.
             GetCSharpResultAt(140, 21, "Command2.Command2(string cmd, string parameter2)", "M3"),
             // Test0.cs(159,21): warning CA2100: Review if the query string passed to 'Command2.Command2(string cmd, string parameter2)' in 'M4', accepts any user input.
@@ -7025,7 +7025,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As Command = New Command2(param, param) ' param is unknown here for ArgumentException.
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(167,28): warning CA2100: Review if the query string passed to 'Sub Command2.New(cmd As String, parameter2 As String)' in 'M3', accepts any user input.
             GetBasicResultAt(167, 28, "Sub Command2.New(cmd As String, parameter2 As String)", "M3"),
             // Test0.vb(180,28): warning CA2100: Review if the query string passed to 'Sub Command2.New(cmd As String, parameter2 As String)' in 'M4', accepts any user input.
@@ -7076,7 +7076,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         var c = new Command1(param, param); // param == str here from try and filter.
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -7107,7 +7107,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c = New Command1(param, param) ' param = str here from try and filter.
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PredicateAnalysis)]
@@ -7173,7 +7173,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         dotnet_code_quality.copy_analysis = true
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -7225,7 +7225,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         dotnet_code_quality.copy_analysis = true
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PredicateAnalysis)]
@@ -7361,7 +7361,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         GetCSharpResultAt(177, 25, "Command7.Command7(string cmd, string parameter2)", "M1"),
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -7479,7 +7479,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         GetBasicResultAt(204, 32, "Sub Command7.New(cmd As String, parameter2 As String)", "M1"),
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PredicateAnalysis)]
@@ -7529,7 +7529,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -7565,7 +7565,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         End If
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PredicateAnalysis)]
@@ -7626,7 +7626,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(117,25): warning CA2100: Review if the query string passed to 'Command2.Command2(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(117, 25, "Command2.Command2(string cmd, string parameter2)", "M1"),
             // Test0.cs(127,25): warning CA2100: Review if the query string passed to 'Command2.Command2(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -7676,7 +7676,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         End If
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(151,22): warning CA2100: Review if the query string passed to 'Sub Command2.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(151, 22, "Sub Command2.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(158,22): warning CA2100: Review if the query string passed to 'Sub Command2.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -7748,7 +7748,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(107,25): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(107, 25, "Command1.Command1(string cmd, string parameter2)", "M1"),
             // Test0.cs(113,25): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -7808,7 +7808,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         End If
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(140,22): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(140, 22, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(145,22): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -7867,7 +7867,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -7902,7 +7902,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         End If
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PredicateAnalysis)]
@@ -7981,7 +7981,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(117,25): warning CA2100: Review if the query string passed to 'Command2.Command2(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(117, 25, "Command2.Command2(string cmd, string parameter2)", "M1"),
             // Test0.cs(121,25): warning CA2100: Review if the query string passed to 'Command2.Command2(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -8051,7 +8051,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         End If
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(151,22): warning CA2100: Review if the query string passed to 'Sub Command2.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(151, 22, "Sub Command2.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(153,22): warning CA2100: Review if the query string passed to 'Sub Command2.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -8134,7 +8134,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(107,25): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(107, 25, "Command1.Command1(string cmd, string parameter2)", "M1"),
             // Test0.cs(116,25): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -8196,7 +8196,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         End If
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(140,22): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(140, 22, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(146,22): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -8258,7 +8258,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -8293,7 +8293,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         End If
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PredicateAnalysis)]
@@ -8337,7 +8337,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -8369,7 +8369,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         End If
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PredicateAnalysis)]
@@ -8459,7 +8459,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(142,25): warning CA2100: Review if the query string passed to 'Command2.Command2(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(142, 25, "Command2.Command2(string cmd, string parameter2)", "M1"),
             // Test0.cs(151,25): warning CA2100: Review if the query string passed to 'Command4.Command4(string cmd, string parameter2)' in 'M1', accepts any user input.
@@ -8538,7 +8538,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         End If
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(175,32): warning CA2100: Review if the query string passed to 'Sub Command2.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(175, 32, "Sub Command2.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(181,32): warning CA2100: Review if the query string passed to 'Sub Command4.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
@@ -8571,7 +8571,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(98,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(98, 21, "Command1.Command1(string cmd, string parameter2)", "M1"));
 
@@ -8592,7 +8592,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1(param, param)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(134,18): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(134, 18, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"));
         }
@@ -8629,7 +8629,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(106,13): warning CA2100: Review if the query string passed to 'Command2.Command2(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(106, 13, "Command2.Command2(string cmd, string parameter2)", "M1"));
         }
@@ -8697,7 +8697,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         dotnet_code_quality.copy_analysis = true
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -8752,7 +8752,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         dotnet_code_quality.copy_analysis = true
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PredicateAnalysis)]
@@ -8801,7 +8801,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(105,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M1', accepts any user input.
             GetCSharpResultAt(105, 21, "Command1.Command1(string cmd, string parameter2)", "M1"),
             // Test0.cs(112,21): warning CA2100: Review if the query string passed to 'Command1.Command1(string cmd, string parameter2)' in 'M2', accepts any user input.
@@ -8846,7 +8846,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c = New Command1(param2, param2)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(139,28): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M1', accepts any user input.
             GetBasicResultAt(139, 28, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"),
             // Test0.vb(145,28): warning CA2100: Review if the query string passed to 'Sub Command1.New(cmd As String, parameter2 As String)' in 'M2', accepts any user input.

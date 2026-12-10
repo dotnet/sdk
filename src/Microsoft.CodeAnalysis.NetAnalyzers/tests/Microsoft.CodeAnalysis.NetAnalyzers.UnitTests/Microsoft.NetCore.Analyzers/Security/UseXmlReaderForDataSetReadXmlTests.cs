@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class UseXmlReaderForDataSetReadXmlTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestReadXmlWithStreamParameterDiagnosticAsync()
         {
@@ -31,7 +33,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new DataSet().ReadXml(new FileStream("xmlFilename", FileMode.Open));
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 9, "DataSet", "ReadXml"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -46,7 +48,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         dataSet.ReadXml(new FileStream("xmlFilename", FileMode.Open))
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(9, 9, "DataSet", "ReadXml"));
         }
 
@@ -66,7 +68,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new DataSet().ReadXml(new FileStream("xmlFilename", FileMode.Open), XmlReadMode.Auto);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 9, "DataSet", "ReadXml"));
         }
 
@@ -85,7 +87,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new DataSet().ReadXml("Filename");
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, "DataSet", "ReadXml"));
         }
 
@@ -104,7 +106,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new DataSet().ReadXml("Filename", XmlReadMode.Auto);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, "DataSet", "ReadXml"));
         }
 
@@ -124,7 +126,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new DataSet().ReadXml(new StreamReader("TestFile.txt"));
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 9, "DataSet", "ReadXml"));
         }
 
@@ -144,7 +146,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new DataSet().ReadXml(new StreamReader("TestFile.txt"), XmlReadMode.Auto);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 9, "DataSet", "ReadXml"));
         }
 
@@ -164,7 +166,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new DataSet().ReadXmlSchema(new FileStream("xmlFilename", FileMode.Open));
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 9, "DataSet", "ReadXmlSchema"));
         }
 
@@ -183,7 +185,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new DataSet().ReadXmlSchema("Filename");
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, "DataSet", "ReadXmlSchema"));
         }
 
@@ -203,7 +205,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new DataSet().ReadXmlSchema(new StreamReader("TestFile.txt"));
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 9, "DataSet", "ReadXmlSchema"));
         }
 
@@ -223,7 +225,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new DataSet().ReadXml(new XmlTextReader(new FileStream("xmlFilename", FileMode.Open)));
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -242,7 +244,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new DataSet().ReadXml(new XmlTextReader(new FileStream("xmlFilename", FileMode.Open)), XmlReadMode.Auto);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -261,7 +263,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new DataSet().ReadXmlSchema(new XmlTextReader(new FileStream("xmlFilename", FileMode.Open)));
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -284,7 +286,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ReadXmlSerializable(new XmlTextReader(new FileStream("xmlFilename", FileMode.Open)));
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -301,7 +303,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ReadXmlSerializable(new XmlTextReader(new FileStream("xmlFilename", FileMode.Open)))
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -331,7 +333,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ReadXmlSerializable(new XmlTextReader(new FileStream("xmlFilename", FileMode.Open)));
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -361,7 +363,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ReadXmlSerializable(new XmlTextReader(new FileStream("xmlFilename", FileMode.Open)));
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -385,7 +387,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         testClass.ReadXml(new XmlTextReader(new FileStream("xmlFilename", FileMode.Open)));
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)

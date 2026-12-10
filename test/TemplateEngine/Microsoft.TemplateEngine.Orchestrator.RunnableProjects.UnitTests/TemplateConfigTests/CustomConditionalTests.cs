@@ -89,7 +89,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             IList<IOperationProvider> operations = new List<IOperationProvider>(ops);
 
             Assert.ContainsSingle(operations);
-            Assert.IsTrue(operations[0] is Conditional);
+            Assert.IsInstanceOfType<Conditional>(operations[0]);
 
             Conditional? conditionalOp = operations[0] as Conditional;
             Assert.IsNotNull(conditionalOp);
@@ -119,7 +119,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             IList<IOperationProvider> operations = new List<IOperationProvider>(ops);
 
             Assert.ContainsSingle(operations);
-            Assert.IsTrue(operations[0] is Conditional);
+            Assert.IsInstanceOfType<Conditional>(operations[0]);
 
             Conditional? conditionalOp = operations[0] as Conditional;
             Assert.IsNotNull(conditionalOp);
@@ -149,7 +149,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             IList<IOperationProvider> operations = new List<IOperationProvider>(ops);
 
             Assert.HasCount(3, operations);
-            Assert.IsTrue(operations[0] is Conditional);
+            Assert.IsInstanceOfType<Conditional>(operations[0]);
 
             Conditional? conditionalOp = operations[0] as Conditional;
             Assert.IsNotNull(conditionalOp);
@@ -189,7 +189,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             IList<IOperationProvider> operations = new List<IOperationProvider>(ops);
 
             Assert.HasCount(2, operations);  // conditional & pseudo comment balancer
-            Assert.IsTrue(operations[0] is Conditional);
+            Assert.IsInstanceOfType<Conditional>(operations[0]);
 
             Conditional? conditionalOp = operations[0] as Conditional;
             Assert.IsNotNull(conditionalOp);

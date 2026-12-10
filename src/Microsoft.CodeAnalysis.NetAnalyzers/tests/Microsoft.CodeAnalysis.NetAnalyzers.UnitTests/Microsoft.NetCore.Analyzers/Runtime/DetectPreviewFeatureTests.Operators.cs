@@ -37,7 +37,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
             var test = TestCS(csInput);
             test.ExpectedDiagnostics.Add(VerifyCS.Diagnostic(DetectPreviewFeatureAnalyzer.GeneralPreviewFeatureAttributeRule).WithLocation(0).WithArguments("op_UnaryPlus", DetectPreviewFeatureAnalyzer.DefaultURL));
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -68,7 +68,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 """;
             var test = TestCS(csInput);
             test.ExpectedDiagnostics.Add(VerifyCS.Diagnostic(DetectPreviewFeatureAnalyzer.GeneralPreviewFeatureAttributeRule).WithLocation(0).WithArguments("op_Addition", DetectPreviewFeatureAnalyzer.DefaultURL));
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
     }
 }

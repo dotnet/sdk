@@ -17,6 +17,8 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
     [TestClass]
     public class UseLiteralsWhereAppropriateTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA1802_Diagnostics_CSharpAsync()
         {
@@ -32,7 +34,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     static readonly int f7 = 8 + f6;
                     internal static readonly int f8 = 8 + f6;
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpEmptyStringResultAt(line: 4, column: 28, symbolName: "f1"),
                 GetCSharpDefaultResultAt(line: 5, column: 28, symbolName: "f2"),
                 GetCSharpDefaultResultAt(line: 6, column: 31, symbolName: "f4"),
@@ -60,7 +62,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         throw new System.NotImplementedException();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -77,7 +79,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     Shared ReadOnly f7 As Integer = 8 + f6
                     Friend Shared ReadOnly f8 As Integer = 8 + f6
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicEmptyStringResultAt(line: 3, column: 21, symbolName: "f1"),
                 GetBasicDefaultResultAt(line: 4, column: 21, symbolName: "f2"),
                 GetBasicDefaultResultAt(line: 5, column: 35, symbolName: "f4"),
@@ -109,7 +111,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         Throw New System.NotImplementedException()
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -154,7 +156,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 },
             };
             csTest.ExpectedDiagnostics.AddRange(expected);
-            await csTest.RunAsync(CancellationToken.None);
+            await csTest.RunAsync(TestContext.CancellationToken);
 
             expected = Array.Empty<DiagnosticResult>();
             if (reportDiagnostic)
@@ -189,7 +191,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 }
             };
             vbTest.ExpectedDiagnostics.AddRange(expected);
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -208,7 +210,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     	internal static readonly UIntPtr field2 = (nuint)0;
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -240,7 +242,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         internal const nint field = (nint)0;
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -272,7 +274,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         internal const nuint field = (nuint)0;
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6681, "https://github.com/dotnet/roslyn-analyzers/issues/6681")]
@@ -288,7 +290,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         private static readonly BindingFlags BindingFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6681, "https://github.com/dotnet/roslyn-analyzers/issues/6681")]
@@ -304,7 +306,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         private static readonly BindingFlags BindingFlags = (BindingFlags)(BindingFlags.Public | BindingFlags.NonPublic);
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6681, "https://github.com/dotnet/roslyn-analyzers/issues/6681")]
@@ -329,7 +331,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     }
                     """,
                 ExpectedDiagnostics = { new DiagnosticResult(UseLiteralsWhereAppropriateAnalyzer.DefaultRule).WithLocation(0).WithArguments("B") }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6681, "https://github.com/dotnet/roslyn-analyzers/issues/6681")]
@@ -354,7 +356,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     }
                     """,
                 ExpectedDiagnostics = { new DiagnosticResult(UseLiteralsWhereAppropriateAnalyzer.DefaultRule).WithLocation(0).WithArguments("BindingFlags") }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpDefaultResultAt(int line, int column, string symbolName)

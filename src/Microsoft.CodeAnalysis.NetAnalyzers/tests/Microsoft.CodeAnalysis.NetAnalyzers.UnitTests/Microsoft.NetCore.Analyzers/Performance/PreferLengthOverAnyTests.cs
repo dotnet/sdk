@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     [TestClass]
     public class PreferLengthOverAnyTests
     {
+        public TestContext TestContext { get; set; }
+
         private static readonly DiagnosticResult ExpectedDiagnostic = new DiagnosticResult(PreferLengthCountIsEmptyOverAnyAnalyzer.LengthDescriptor).WithLocation(0);
 
         [TestMethod]
@@ -44,7 +46,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(code, ExpectedDiagnostic, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(code, ExpectedDiagnostic, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -73,7 +75,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 End Class
                 """;
 
-            await VerifyVB.VerifyCodeFixAsync(code, ExpectedDiagnostic, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(code, ExpectedDiagnostic, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -100,7 +102,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(code, ExpectedDiagnostic, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(code, ExpectedDiagnostic, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -127,7 +129,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 End Class
                 """;
 
-            await VerifyVB.VerifyCodeFixAsync(code, ExpectedDiagnostic, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(code, ExpectedDiagnostic, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -154,7 +156,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(code, ExpectedDiagnostic, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(code, ExpectedDiagnostic, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -181,7 +183,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 End Class
                 """;
 
-            await VerifyVB.VerifyCodeFixAsync(code, ExpectedDiagnostic, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(code, ExpectedDiagnostic, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -198,7 +200,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -215,7 +217,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 End Class
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -232,7 +234,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -249,7 +251,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 End Class
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -271,7 +273,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7063, "https://github.com/dotnet/roslyn-analyzers/issues/7063")]
@@ -295,7 +297,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                                 }
                 """;
 
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7063, "https://github.com/dotnet/roslyn-analyzers/issues/7063")]
@@ -336,7 +338,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(code, ExpectedDiagnostic, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(code, ExpectedDiagnostic, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -370,7 +372,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     ExpectedDiagnostic,
                     new DiagnosticResult(PreferLengthCountIsEmptyOverAnyAnalyzer.LengthDescriptor).WithLocation(1),
                 },
-                fixedCode);
+                fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -404,7 +406,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     ExpectedDiagnostic,
                     new DiagnosticResult(PreferLengthCountIsEmptyOverAnyAnalyzer.LengthDescriptor).WithLocation(1),
                 },
-                fixedCode);
+                fixedCode, TestContext.CancellationToken);
         }
     }
 }

@@ -83,8 +83,8 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.CopyAnalysis
         protected override bool ComputeEqualsByHashCodeParts(CacheBasedEquatable<CopyAbstractValue> obj)
         {
             var other = (CopyAbstractValue)obj;
-            return HashUtilities.Combine(AnalysisEntities) == HashUtilities.Combine(other.AnalysisEntities)
-                && Kind.GetHashCode() == other.Kind.GetHashCode();
+            return Kind == other.Kind
+                && AnalysisEntities.SetEqualsSet(other.AnalysisEntities);
         }
     }
 }

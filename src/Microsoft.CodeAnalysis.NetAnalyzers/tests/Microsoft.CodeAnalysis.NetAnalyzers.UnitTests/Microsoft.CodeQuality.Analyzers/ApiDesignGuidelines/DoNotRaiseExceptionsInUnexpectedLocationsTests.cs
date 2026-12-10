@@ -17,6 +17,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class DoNotRaiseExceptionsInUnexpectedLocationsTests
     {
+        public TestContext TestContext { get; set; }
+
         #region Property and Event Tests
 
         [TestMethod]
@@ -38,7 +40,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public int PropWithException { get { throw new Exception(); } set { throw new NotSupportedException(); } }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -52,7 +54,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public int this[int x] { get { throw new ArgumentOutOfRangeException(); } set { throw new ArgumentOutOfRangeException(); } }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -105,7 +107,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Property
                 End Class
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -125,7 +127,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Property
                 End Class
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -143,7 +145,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                          GetCSharpPropertyResultAt(6, 30, "get_Prop1", "Exception"),
                          GetCSharpPropertyResultAt(7, 36, "get_Item", "Exception"),
                          GetCSharpAllowedExceptionsResultAt(8, 46, "add_Event1", "Exception"),
@@ -192,7 +194,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                         GetBasicPropertyResultAt(7, 12, "get_Prop1", "Exception"),
                         GetBasicPropertyResultAt(15, 12, "get_Item", "Exception"),
                         GetBasicAllowedExceptionsResultAt(24, 13, "add_Event1", "Exception"),
@@ -210,7 +212,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public int this[int x] { get { throw new KeyNotFoundException(); } }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         #endregion
@@ -238,7 +240,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 """;
 
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                          GetCSharpNoExceptionsResultAt(8, 9, "Equals", "Exception"),
                          GetCSharpNoExceptionsResultAt(12, 9, "GetHashCode", "ArgumentException"));
         }
@@ -261,7 +263,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                         GetBasicNoExceptionsResultAt(6, 9, "Equals", "Exception"),
                         GetBasicNoExceptionsResultAt(9, 9, "GetHashCode", "ArgumentException"));
         }
@@ -285,7 +287,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -304,7 +306,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 End Class
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -323,7 +325,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                          GetCSharpNoExceptionsResultAt(8, 9, "Equals", "Exception"));
         }
 
@@ -343,7 +345,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetCSharpNoExceptionsResultAt(8, 9, "System.IEquatable<C>.Equals", "Exception"));
         }
 
@@ -363,7 +365,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                         GetBasicNoExceptionsResultAt(7, 9, "Equals", "Exception"));
         }
 
@@ -383,7 +385,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetBasicNoExceptionsResultAt(7, 9, "Equals", "Exception"));
         }
 
@@ -411,7 +413,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                          GetCSharpAllowedExceptionsResultAt(8, 9, "GetHashCode", "Exception"));
         }
 
@@ -439,7 +441,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetCSharpAllowedExceptionsResultAt(8, 9, "System.Collections.IHashCodeProvider.GetHashCode", "Exception"));
         }
 
@@ -466,7 +468,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                         GetBasicAllowedExceptionsResultAt(7, 9, "GetHashCode", "Exception"));
         }
 
@@ -493,7 +495,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetBasicAllowedExceptionsResultAt(7, 9, "GetHashCode", "Exception"));
         }
 
@@ -517,7 +519,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                          GetCSharpNoExceptionsResultAt(8, 9, "Equals", "Exception"),
                          GetCSharpAllowedExceptionsResultAt(12, 9, "GetHashCode", "Exception"));
         }
@@ -542,7 +544,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetCSharpNoExceptionsResultAt(8, 9, "System.Collections.Generic.IEqualityComparer<C>.Equals", "Exception"),
                 GetCSharpAllowedExceptionsResultAt(12, 9, "System.Collections.Generic.IEqualityComparer<C>.GetHashCode", "Exception"));
         }
@@ -566,7 +568,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetBasicNoExceptionsResultAt(7, 9, "Equals", "Exception"),
                 GetBasicAllowedExceptionsResultAt(10, 9, "GetHashCode", "Exception"));
         }
@@ -590,7 +592,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                         GetBasicNoExceptionsResultAt(7, 9, "Equals", "Exception"),
                         GetBasicAllowedExceptionsResultAt(10, 9, "GetHashCode", "Exception"));
         }
@@ -611,7 +613,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                          GetCSharpNoExceptionsResultAt(8, 9, "Dispose", "Exception"));
         }
 
@@ -631,7 +633,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                         GetBasicNoExceptionsResultAt(7, 9, "Dispose", "Exception"));
         }
 
@@ -652,7 +654,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 """;
 
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                          GetCSharpNoExceptionsResultAt(8, 9, "ToString", "Exception"));
         }
 
@@ -671,7 +673,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                         GetBasicNoExceptionsResultAt(6, 9, "ToString", "Exception"));
         }
 
@@ -694,7 +696,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                          GetCSharpNoExceptionsResultAt(8, 9, ".cctor", "Exception"));
         }
 
@@ -713,7 +715,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                         GetBasicNoExceptionsResultAt(6, 9, ".cctor", "Exception"));
         }
 
@@ -733,7 +735,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                          GetCSharpNoExceptionsResultAt(8, 9, "Finalize", "Exception"));
         }
 
@@ -752,7 +754,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                         GetBasicNoExceptionsResultAt(6, 9, "Finalize", "Exception"));
         }
 
@@ -773,7 +775,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                 }
                                 """;
 
-            return VerifyCS.VerifyAnalyzerAsync(code);
+            return VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6963, "https://github.com/dotnet/roslyn-analyzers/issues/6963")]
@@ -791,7 +793,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                 End Class
                                 """;
 
-            return VerifyVB.VerifyAnalyzerAsync(code);
+            return VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6001, "https://github.com/dotnet/roslyn-analyzers/issues/6001")]
@@ -812,7 +814,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 TestCode = code,
                 FixedCode = code,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net70
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6001, "https://github.com/dotnet/roslyn-analyzers/issues/6001")]
@@ -831,7 +833,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 TestCode = code,
                 FixedCode = code,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net70
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         #endregion
@@ -858,7 +860,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 """;
 
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                          GetCSharpNoExceptionsResultAt(8, 9, "op_Equality", "Exception"),
                          GetCSharpNoExceptionsResultAt(12, 9, "op_Inequality", "Exception"));
         }
@@ -881,7 +883,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                         GetBasicNoExceptionsResultAt(6, 9, "op_Equality", "Exception"),
                         GetBasicNoExceptionsResultAt(9, 9, "op_Inequality", "Exception"));
         }
@@ -914,7 +916,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
                 """;
             await VerifyCS.VerifyAnalyzerAsync(
-                code,
+                code, TestContext.CancellationToken,
                 GetCSharpNoExceptionsResultAt(0, "op_LessThanOrEqual", "Exception"),
                 GetCSharpNoExceptionsResultAt(1, "op_GreaterThanOrEqual", "Exception"),
                 GetCSharpNoExceptionsResultAt(2, "op_LessThan", "Exception"),
@@ -943,7 +945,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 End Class
                 """;
             await VerifyVB.VerifyAnalyzerAsync(
-                code,
+                code, TestContext.CancellationToken,
                 GetBasicNoExceptionsResultAt(0, "op_LessThanOrEqual", "Exception"),
                 GetBasicNoExceptionsResultAt(1, "op_GreaterThanOrEqual", "Exception"),
                 GetBasicNoExceptionsResultAt(2, "op_LessThan", "Exception"),
@@ -971,7 +973,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 """;
 
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                          GetCSharpNoExceptionsResultAt(8, 9, "op_Implicit", "Exception"));
         }
 
@@ -993,7 +995,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                         GetBasicNoExceptionsResultAt(6, 9, "op_Implicit", "Exception"));
         }
         #endregion

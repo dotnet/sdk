@@ -12,6 +12,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotUseXslTransformTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestConstructXslTransformDiagnosticAsync()
         {
@@ -27,7 +29,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new XslTransform();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9));
         }
 
@@ -45,7 +47,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new TestClass();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -62,7 +64,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         xslTransform.Load("url");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column)

@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     [TestClass]
     public class AvoidUnusedPrivateFieldsTests
     {
+        public TestContext TestContext { get; set; }
+
         private const string CSharpMEFAttributesDefinition = """
 
             namespace System.ComponentModel.Composition
@@ -58,7 +60,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 {
                     private const string Message = "Test";
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -70,7 +72,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     private const string Message = "Test";
                     public string PublicMessage = $"Test: {Message}";
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -84,7 +86,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     private const string Message = "Test";
                     public List<string> PublicMessage = new List<string> { Message };
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1219, "https://github.com/dotnet/roslyn-analyzers/issues/1219")]
@@ -97,7 +99,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     [System.Runtime.InteropServices.FieldOffsetAttribute(8)]
                     private int fieldWithFieldOffsetAttribute;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1219, "https://github.com/dotnet/roslyn-analyzers/issues/1219")]
@@ -110,7 +112,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     [{|CS7036:System.Runtime.InteropServices.FieldOffsetAttribute|}]
                     private int {|CS0625:fieldWithFieldOffsetAttribute|};
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1219, "https://github.com/dotnet/roslyn-analyzers/issues/1219")]
@@ -129,7 +131,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 {
                     private int field;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1219, "https://github.com/dotnet/roslyn-analyzers/issues/1219")]
@@ -143,7 +145,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     private int field;
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1823CSharpResultAt(5, 17, "field"));
         }
 
@@ -158,7 +160,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     private int {|CS0625:field|};
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1823CSharpResultAt(5, 17, "field"));
         }
 
@@ -179,7 +181,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     private int field;
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1823CSharpResultAt(5, 17, "field"),
                 GetCA1823CSharpResultAt(11, 17, "field"));
         }
@@ -196,7 +198,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     [System.ComponentModel.Composition.ExportAttribute]
                     private int fieldWithMefV2ExportAttribute;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1217, "https://github.com/dotnet/roslyn-analyzers/issues/1217")]
@@ -211,7 +213,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     [{|CS1729:System.ComponentModel.Composition.ExportAttribute(0)|}]
                     private int fieldWithMefV2ExportAttribute;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1217, "https://github.com/dotnet/roslyn-analyzers/issues/1217")]
@@ -237,7 +239,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     GetCA1823CSharpResultAt(5, 17, "fieldWithMefV1ExportAttribute"),
                     GetCA1823CSharpResultAt(8, 17, "fieldWithMefV2ExportAttribute"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -262,7 +264,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     private int Value => Used1 + Used2;
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1823CSharpResultAt(7, 17, "Unused1"),
                 GetCA1823CSharpResultAt(8, 17, "Unused2"));
         }
@@ -283,7 +285,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         private object _item0;
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -310,7 +312,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     End Property
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1823BasicResultAt(6, 13, "Unused1"),
                 GetCA1823BasicResultAt(7, 13, "Unused2"));
         }
@@ -324,7 +326,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     <System.Runtime.InteropServices.FieldOffsetAttribute(8)> _
                     Private fieldWithFieldOffsetAttribute As Integer
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1219, "https://github.com/dotnet/roslyn-analyzers/issues/1219")]
@@ -336,7 +338,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     <System.Runtime.InteropServices.{|BC30455:FieldOffsetAttribute|}>
                     Private fieldWithFieldOffsetAttribute As Integer
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1219, "https://github.com/dotnet/roslyn-analyzers/issues/1219")]
@@ -353,7 +355,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 Public Class Class2
                     Private field As Integer
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1219, "https://github.com/dotnet/roslyn-analyzers/issues/1219")]
@@ -366,7 +368,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     Private field As Integer
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1823BasicResultAt(4, 13, "field"));
         }
 
@@ -380,7 +382,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     Private field As Integer
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1823BasicResultAt(4, 13, "field"));
         }
 
@@ -399,7 +401,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     Private field As Integer
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1823BasicResultAt(4, 13, "field"),
                 GetCA1823BasicResultAt(9, 13, "field"));
         }
@@ -417,7 +419,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     Private fieldWithMefV2ExportAttribute As Integer
                 End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1217, "https://github.com/dotnet/roslyn-analyzers/issues/1217")]
@@ -433,7 +435,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     Private fieldWithMefV2ExportAttribute As Integer
                 End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1217, "https://github.com/dotnet/roslyn-analyzers/issues/1217")]
@@ -458,7 +460,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     GetCA1823BasicResultAt(4, 13, "fieldWithMefV1ExportAttribute"),
                     GetCA1823BasicResultAt(7, 13, "fieldWithMefV2ExportAttribute"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCA1823CSharpResultAt(int line, int column, string fieldName)

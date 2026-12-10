@@ -14,6 +14,8 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
     [TestClass]
     public class SealMethodsThatSatisfyPrivateInterfacesFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestCSharp_OverriddenMethodChangedToSealedAsync()
         {
@@ -54,7 +56,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
         {
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -87,7 +89,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
         {
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -118,7 +120,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
         {
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -176,7 +178,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 },
                 CodeActionIndex = 1,
                 CodeActionEquivalenceKey = "MakeDeclaringTypeSealed",
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -234,7 +236,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 },
                 CodeActionIndex = 2,
                 CodeActionEquivalenceKey = "MakeDeclaringTypeInternal",
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -292,7 +294,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 },
                 CodeActionIndex = 1, // sealed option is not available because class is abstract
                 CodeActionEquivalenceKey = "MakeDeclaringTypeInternal",
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -333,7 +335,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
     public sealed class C : B, IFace
     {
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -389,7 +391,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 },
                 CodeActionIndex = 1,
                 CodeActionEquivalenceKey = "MakeDeclaringTypeInternal",
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -441,7 +443,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 },
                 CodeActionIndex = 0, // sealed option is not available because type is abstract
                 CodeActionEquivalenceKey = "MakeDeclaringTypeInternal",
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -482,7 +484,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
         Public NotOverridable Overrides Sub M() Implements IFace.M
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -513,7 +515,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
         Public Sub M() Implements IFace.M
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, Ignore("https://github.com/dotnet/roslyn-analyzers/issues/2285")]
@@ -543,7 +545,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
         Public Sub M() Implements IFace.M
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
     }
 }

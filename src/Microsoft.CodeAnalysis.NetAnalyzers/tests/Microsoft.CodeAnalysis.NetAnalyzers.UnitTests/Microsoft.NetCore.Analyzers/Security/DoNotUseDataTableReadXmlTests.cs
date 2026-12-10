@@ -12,6 +12,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotUseDataTableReadXmlTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task ReadXml_DiagnosticAsync()
         {
@@ -31,7 +33,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(12, 13, "XmlReadMode DataTable.ReadXml(Stream stream)"));
         }
 
@@ -58,7 +60,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(12, 13, "XmlReadMode DataTable.ReadXml(string fileName)"));
         }
 
@@ -80,7 +82,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)

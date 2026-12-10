@@ -13,6 +13,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     [TestClass]
     public class UseSpanClearInsteadOfFillTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestCodeFix()
         {
@@ -357,7 +359,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(source,
+            await VerifyCS.VerifyAnalyzerAsync(source, TestContext.CancellationToken,
                 DiagnosticResult.CompilerError("CS7036").WithSpan(9, 14, 9, 18));
         }
 
@@ -435,7 +437,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await VerifyCSCodeFixAsync(source, expected);
         }
 
-        private static Task VerifyCSCodeFixAsync(string source, string corrected)
+        private Task VerifyCSCodeFixAsync(string source, string corrected)
         {
             var test = new VerifyCS.Test
             {
@@ -445,7 +447,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 FixedCode = corrected,
             };
 
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
     }
 }

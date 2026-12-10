@@ -212,7 +212,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -235,7 +235,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -265,7 +265,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(13,24): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Dispose or Close on this field.
             GetCSharpResultAt(13, 24, "B", "a", "A"));
 
@@ -290,7 +290,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Sub Dispose() Implements IDisposable.Dispose
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(13,22): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Dispose or Close on this field.
             GetBasicResultAt(13, 22, "B", "a", "A"));
         }
@@ -321,7 +321,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -344,7 +344,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -374,7 +374,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(13,15): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Dispose or Close on this field.
             GetCSharpResultAt(13, 15, "B", "a", "A"));
 
@@ -399,7 +399,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Sub Dispose() Implements IDisposable.Dispose
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(13,13): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Dispose or Close on this field.
             GetBasicResultAt(13, 13, "B", "a", "A"));
         }
@@ -428,7 +428,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a2.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -450,7 +450,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a2.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -477,7 +477,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(13,15): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Dispose or Close on this field.
             GetCSharpResultAt(13, 15, "B", "a", "A"),
             // Test0.cs(14,24): warning CA2213: 'B' contains field 'a2' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Dispose or Close on this field.
@@ -502,7 +502,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Sub Dispose() Implements IDisposable.Dispose
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(13,13): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Dispose or Close on this field.
             GetBasicResultAt(13, 13, "B", "a", "A"),
             // Test0.vb(14,22): warning CA2213: 'B' contains field 'a2' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Dispose or Close on this field.
@@ -531,7 +531,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -551,7 +551,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Sub Dispose() Implements IDisposable.Dispose
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3042, "https://github.com/dotnet/roslyn-analyzers/issues/3042")]
@@ -586,7 +586,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -616,7 +616,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Sub
                     End Class
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3042, "https://github.com/dotnet/roslyn-analyzers/issues/3042")]
@@ -656,7 +656,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     GetCSharpResultAt(15, 24, "B", "a", "A"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -690,7 +690,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     GetBasicResultAt(16, 22, "B", "a", "A"),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3042, "https://github.com/dotnet/roslyn-analyzers/issues/3042")]
@@ -725,7 +725,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -754,7 +754,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Function
                     End Class
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3042, "https://github.com/dotnet/roslyn-analyzers/issues/3042")]
@@ -794,7 +794,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     GetCSharpResultAt(14, 24, "B", "a", "A"),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -827,7 +827,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     GetBasicResultAt(14, 22, "B", "a", "A"),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6075, "https://github.com/dotnet/roslyn-analyzers/issues/6075")]
@@ -869,7 +869,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -907,7 +907,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     	end function
                     end class
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -946,7 +946,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     	end function
                     end class
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6075, "https://github.com/dotnet/roslyn-analyzers/issues/6075")]
@@ -979,7 +979,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -1007,7 +1007,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     	end sub
                     end class
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1037,7 +1037,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -1061,7 +1061,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1092,7 +1092,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(13,15): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Dispose or Close on this field.
             GetCSharpResultAt(13, 15, "B", "a", "A"));
 
@@ -1118,7 +1118,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Sub Dispose() Implements IDisposable.Dispose
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(13,13): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Dispose or Close on this field.
             GetBasicResultAt(13, 13, "B", "a", "A"));
         }
@@ -1150,7 +1150,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -1174,7 +1174,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1205,7 +1205,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(13,15): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Dispose or Close on this field.
             GetCSharpResultAt(13, 15, "B", "a", "A"));
 
@@ -1231,7 +1231,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Sub Dispose() Implements IDisposable.Dispose
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(13,13): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Dispose or Close on this field.
             GetBasicResultAt(13, 13, "B", "a", "A"));
         }
@@ -1262,7 +1262,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -1285,7 +1285,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1313,7 +1313,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -1335,7 +1335,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Sub Dispose() Implements IDisposable.Dispose
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1388,7 +1388,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
             };
 
-            await csTest.RunAsync(CancellationToken.None);
+            await csTest.RunAsync(TestContext.CancellationToken);
 
             var vbCode = """
                 Imports System
@@ -1426,7 +1426,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
             };
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1478,7 +1478,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
             };
 
-            await csTest.RunAsync(CancellationToken.None);
+            await csTest.RunAsync(TestContext.CancellationToken);
 
             var vbCode = """
                 Imports System
@@ -1515,7 +1515,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
             };
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1546,7 +1546,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -1573,7 +1573,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1605,7 +1605,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(13,15): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Close or Dispose on this field.
             GetCSharpResultAt(13, 15, "B", "a", "A"));
 
@@ -1634,7 +1634,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Sub Dispose() Implements IDisposable.Dispose
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(13,13): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Close or Dispose on this field.
             GetBasicResultAt(13, 13, "B", "a", "A"));
         }
@@ -1667,7 +1667,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -1694,7 +1694,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1726,7 +1726,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(13,15): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Close or Dispose on this field.
             GetCSharpResultAt(13, 15, "B", "a", "A"));
 
@@ -1755,7 +1755,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Sub Dispose() Implements IDisposable.Dispose
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(13,13): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Close or Dispose on this field.
             GetBasicResultAt(13, 13, "B", "a", "A"));
         }
@@ -1791,7 +1791,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         b.a = new A();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -1818,7 +1818,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         b.a = new A()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1857,7 +1857,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         b.a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -1888,7 +1888,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         b.a.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1920,7 +1920,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         b.a = new A();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -1945,7 +1945,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         b.a = new A()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2006,7 +2006,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2055,7 +2055,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End If
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2099,7 +2099,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(8,20): warning CA2213: 'A' contains field 's' that is of IDisposable type 'Stream', but it is never disposed. Change the Dispose method on 'A' to call Close or Dispose on this field.
             GetCSharpResultAt(8, 20, "A", "s", "Stream"),
             // Test0.cs(9,24): warning CA2213: 'A' contains field 'tr' that is of IDisposable type 'TextReader', but it is never disposed. Change the Dispose method on 'A' to call Close or Dispose on this field.
@@ -2143,7 +2143,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(9,13): warning CA2213: 'A' contains field 's' that is of IDisposable type 'Stream', but it is never disposed. Change the Dispose method on 'A' to call Close or Dispose on this field.
             GetBasicResultAt(9, 13, "A", "s", "Stream"),
             // Test0.vb(10,13): warning CA2213: 'A' contains field 'tr' that is of IDisposable type 'TextReader', but it is never disposed. Change the Dispose method on 'A' to call Close or Dispose on this field.
@@ -2176,7 +2176,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a?.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2196,7 +2196,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a?.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2222,7 +2222,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         l.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2243,7 +2243,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         l.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2270,7 +2270,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(13,15): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Close or Dispose on this field.
             GetCSharpResultAt(13, 15, "B", "a", "A"));
 
@@ -2293,7 +2293,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Dim l = a
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(13,13): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Close or Dispose on this field.
             GetBasicResultAt(13, 13, "B", "a", "A"));
         }
@@ -2344,7 +2344,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         l.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2380,7 +2380,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         l.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2429,7 +2429,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(13,15): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Close or Dispose on this field.
             GetCSharpResultAt(13, 15, "B", "a", "A"),
             // Test0.cs(14,15): warning CA2213: 'B' contains field 'b' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Close or Dispose on this field.
@@ -2469,7 +2469,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End If
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(13,13): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Close or Dispose on this field.
             GetBasicResultAt(13, 13, "B", "a", "A"),
             // Test0.vb(14,13): warning CA2213: 'B' contains field 'b' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Close or Dispose on this field.
@@ -2504,7 +2504,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a = null;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2529,7 +2529,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a = Nothing
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2569,7 +2569,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2597,7 +2597,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Private Sub ClearMyState()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2643,7 +2643,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2676,7 +2676,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Private Sub ClearMyState()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2707,7 +2707,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2730,7 +2730,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2762,7 +2762,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2789,7 +2789,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2818,7 +2818,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose(true);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2841,7 +2841,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose(True)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2875,7 +2875,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose(disposed);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2902,7 +2902,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose(disposed)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2931,7 +2931,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Close();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2954,7 +2954,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Close()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2999,7 +2999,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a3.Dispose(true);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -3035,7 +3035,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a3.Dispose(True)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3069,7 +3069,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Close();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -3096,7 +3096,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose(disposed)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3117,7 +3117,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -3135,7 +3135,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Sub Dispose() Implements IDisposable.Dispose
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1796, "https://github.com/dotnet/roslyn-analyzers/issues/1796")]
@@ -3161,7 +3161,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.DisposeAsync();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -3188,7 +3188,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.DisposeAsync()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1796, "https://github.com/dotnet/roslyn-analyzers/issues/1796")]
@@ -3224,7 +3224,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return a.DisposeAsync();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -3261,7 +3261,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Return a.DisposeAsync()
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1813, "https://github.com/dotnet/roslyn-analyzers/issues/1813")]
@@ -3291,7 +3291,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -3315,7 +3315,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1813, "https://github.com/dotnet/roslyn-analyzers/issues/1813")]
@@ -3346,7 +3346,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
         // Test0.cs(13,15): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Close or Dispose on this field.
         GetCSharpResultAt(13, 15, "B", "a", "A"));
 
@@ -3372,7 +3372,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Sub DisposeHelper()
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(13,13): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'A', but it is never disposed. Change the Dispose method on 'B' to call Close or Dispose on this field.
             GetBasicResultAt(13, 13, "B", "a", "A"));
         }
@@ -3398,7 +3398,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -3417,7 +3417,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1813, "https://github.com/dotnet/roslyn-analyzers/issues/1813")]
@@ -3442,7 +3442,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(7,24): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'FileStream', but it is never disposed. Change the Dispose method on 'B' to call Close or Dispose on this field.
             GetCSharpResultAt(7, 24, "B", "a", "FileStream"));
 
@@ -3464,7 +3464,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(8,13): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'FileStream', but it is never disposed. Change the Dispose method on 'B' to call Close or Dispose on this field.
             GetBasicResultAt(8, 13, "B", "a", "FileStream"));
         }
@@ -3498,7 +3498,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -3523,7 +3523,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1813, "https://github.com/dotnet/roslyn-analyzers/issues/1813")]
@@ -3556,7 +3556,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(7,24): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'FileStream', but it is never disposed. Change the Dispose method on 'B' to call Close or Dispose on this field.
             GetCSharpResultAt(7, 24, "B", "a", "FileStream"));
 
@@ -3584,7 +3584,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Module
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(8,13): warning CA2213: 'B' contains field 'a' that is of IDisposable type 'FileStream', but it is never disposed. Change the Dispose method on 'B' to call Close or Dispose on this field.
             GetBasicResultAt(8, 13, "B", "a", "FileStream"));
         }
@@ -3622,7 +3622,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         _b = null;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2306, "https://github.com/dotnet/roslyn-analyzers/issues/2306")]
@@ -3652,7 +3652,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -3676,7 +3676,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2182, "https://github.com/dotnet/roslyn-analyzers/issues/2182")]
@@ -3720,7 +3720,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         base.DisposeUnderLock();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3779,7 +3779,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     GetCSharpResultAt(13, 24, "BB", "a", "A"));
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var basicTest = new VerifyVB.Test
             {
@@ -3827,7 +3827,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     GetBasicResultAt(13, 22, "BB", "a", "A"));
             }
 
-            await basicTest.RunAsync(CancellationToken.None);
+            await basicTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3042, "https://github.com/dotnet/roslyn-analyzers/issues/3042")]
@@ -3864,7 +3864,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -3898,7 +3898,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Function
                     End Class
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3987,7 +3987,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4076,7 +4076,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(5099, "https://github.com/dotnet/roslyn-analyzers/issues/5099")]
@@ -4101,7 +4101,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     private readonly FileStream [|disposableField|] = new FileStream("", FileMode.Create);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(5099, "https://github.com/dotnet/roslyn-analyzers/issues/5099")]
@@ -4131,7 +4131,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     private readonly FileStream [|disposableField|] = new FileStream("", FileMode.Create);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(5099, "https://github.com/dotnet/roslyn-analyzers/issues/5099")]
@@ -4162,7 +4162,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         private readonly FileStream [|disposableField|] = new FileStream("", FileMode.Create);
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4183,7 +4183,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6172, "https://github.com/dotnet/roslyn-analyzers/issues/6172")]
@@ -4263,7 +4263,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         _isDisposed = true;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
     }
 }

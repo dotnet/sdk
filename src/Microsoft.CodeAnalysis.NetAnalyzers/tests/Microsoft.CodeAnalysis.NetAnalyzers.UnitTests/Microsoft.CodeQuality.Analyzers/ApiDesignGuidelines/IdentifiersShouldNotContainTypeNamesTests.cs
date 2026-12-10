@@ -14,6 +14,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class IdentifiersShouldNotContainTypeNamesTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharp_CA1720_NoDiagnosticAsync()
         {
@@ -21,7 +23,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 public class IntA
                 {
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -33,7 +35,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                 }
 
-                """,
+                """, TestContext.CancellationToken,
     GetCA1720CSharpResultAt(line: 2, column: 14, identifierName: "Int"));
         }
 
@@ -58,7 +60,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -70,7 +72,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                 }
 
-                """,
+                """, TestContext.CancellationToken,
     GetCA1720CSharpResultAt(line: 2, column: 15, identifierName: "Int32"));
         }
 
@@ -83,7 +85,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                 }
 
-                """,
+                """, TestContext.CancellationToken,
     GetCA1720CSharpResultAt(line: 2, column: 13, identifierName: "Int64"));
         }
 
@@ -99,7 +101,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                    }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
     GetCA1720CSharpResultAt(line: 4, column: 16, identifierName: "Int"));
         }
 
@@ -115,7 +117,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                    }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
     GetCA1720CSharpResultAt(line: 4, column: 31, identifierName: "Int"));
         }
 
@@ -129,7 +131,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                    public int Int;
                 }
 
-                """,
+                """, TestContext.CancellationToken,
     GetCA1720CSharpResultAt(line: 4, column: 15, identifierName: "Int"));
         }
 
@@ -144,7 +146,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         throw new System.NotImplementedException();
                    }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -171,7 +173,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         get { return 0; }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
     GetCA1720CSharpResultAt(line: 6, column: 57, identifierName: "object"),
     GetCA1720CSharpResultAt(line: 7, column: 35, identifierName: "guid"));
         }
@@ -206,7 +208,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         get { return 1; }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
     GetCA1720CSharpResultAt(line: 6, column: 56, identifierName: "object"),
     GetCA1720CSharpResultAt(line: 10, column: 34, identifierName: "guid"));
         }
@@ -233,7 +235,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
     GetCA1720CSharpResultAt(line: 4, column: 56, identifierName: "object"));
         }
 
@@ -255,7 +257,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
     GetCA1720CSharpResultAt(line: 6, column: 44, identifierName: "object"));
         }
 
@@ -277,7 +279,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
     GetCA1720CSharpResultAt(line: 6, column: 44, identifierName: "object"));
         }
 
@@ -299,7 +301,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
     GetCA1720CSharpResultAt(line: 6, column: 37, identifierName: "object"),
     GetCA1720CSharpResultAt(line: 6, column: 49, identifierName: "int"));
         }
@@ -322,7 +324,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
     GetCA1720CSharpResultAt(line: 6, column: 37, identifierName: "object"),
     GetCA1720CSharpResultAt(line: 6, column: 49, identifierName: "int"));
         }
@@ -349,7 +351,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
     GetCA1720CSharpResultAt(line: 6, column: 44, identifierName: "object"));
         }
 
@@ -375,7 +377,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
     GetCA1720CSharpResultAt(line: 6, column: 44, identifierName: "object"));
         }
 
@@ -401,7 +403,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
     GetCA1720CSharpResultAt(line: 6, column: 37, identifierName: "object"),
     GetCA1720CSharpResultAt(line: 6, column: 49, identifierName: "int"));
         }
@@ -428,7 +430,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
     GetCA1720CSharpResultAt(line: 6, column: 37, identifierName: "object"),
     GetCA1720CSharpResultAt(line: 6, column: 49, identifierName: "int"));
         }
@@ -456,7 +458,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -482,7 +484,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1823, "https://github.com/dotnet/roslyn-analyzers/issues/1823")]
@@ -493,7 +495,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public void MyMethod(object obj) {}
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4052, "https://github.com/dotnet/roslyn-analyzers/issues/4052")]
@@ -507,7 +509,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     OutputKind = OutputKind.ConsoleApplication,
                 },
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         #region Helpers

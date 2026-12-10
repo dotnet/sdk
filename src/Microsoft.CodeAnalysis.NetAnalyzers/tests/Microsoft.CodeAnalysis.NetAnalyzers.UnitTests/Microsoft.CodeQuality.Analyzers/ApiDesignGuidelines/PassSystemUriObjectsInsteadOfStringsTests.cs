@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class PassSystemUriObjectsInsteadOfStringsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA2234NoWarningWithUrlAsync()
         {
@@ -33,7 +35,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -53,7 +55,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -73,7 +75,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -94,7 +96,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -114,7 +116,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -134,7 +136,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -154,7 +156,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -177,7 +179,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
 
-                """, GetCA2234CSharpResultAt(8, 13, "A.Method()", "A.Method(Uri)", "A.Method(string)"));
+                """, TestContext.CancellationToken, GetCA2234CSharpResultAt(8, 13, "A.Method()", "A.Method(Uri)", "A.Method(string)"));
         }
 
         [TestMethod]
@@ -200,7 +202,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
 
-                """, GetCA2234CSharpResultAt(8, 13, "A.Method()", "A.Method(Uri)", "A.Method(string)"));
+                """, TestContext.CancellationToken, GetCA2234CSharpResultAt(8, 13, "A.Method()", "A.Method(Uri)", "A.Method(string)"));
         }
 
         [TestMethod]
@@ -223,7 +225,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
 
-                """, GetCA2234CSharpResultAt(8, 13, "A.Method()", "A.Method(Uri)", "A.Method(string)"));
+                """, TestContext.CancellationToken, GetCA2234CSharpResultAt(8, 13, "A.Method()", "A.Method(Uri)", "A.Method(string)"));
         }
 
         [TestMethod]
@@ -246,7 +248,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
 
-                """, GetCA2234CSharpResultAt(8, 13, "A.Method()", "A.Method(Uri)", "A.Method(string)"));
+                """, TestContext.CancellationToken, GetCA2234CSharpResultAt(8, 13, "A.Method()", "A.Method(Uri)", "A.Method(string)"));
         }
 
         [TestMethod]
@@ -267,7 +269,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -290,7 +292,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
 
-                """, GetCA2234CSharpResultAt(8, 13, "A.Method()", "A.Method(string, string, Uri)", "A.Method(string, string, string)"));
+                """, TestContext.CancellationToken, GetCA2234CSharpResultAt(8, 13, "A.Method()", "A.Method(string, string, Uri)", "A.Method(string, string, string)"));
         }
 
         [TestMethod]
@@ -313,7 +315,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
 
-                """, GetCA2234CSharpResultAt(8, 13, "A.Method()", "A.Method(Uri, int, string)", "A.Method(string, int, string)"));
+                """, TestContext.CancellationToken, GetCA2234CSharpResultAt(8, 13, "A.Method()", "A.Method(Uri, int, string)", "A.Method(string, int, string)"));
         }
 
         [TestMethod]
@@ -333,7 +335,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -354,7 +356,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -377,7 +379,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                 }
 
-                """, GetCA2234CSharpResultAt(8, 13, "A.Method()", "A.Method(Uri, Uri)", "A.Method(string, Uri)"));
+                """, TestContext.CancellationToken, GetCA2234CSharpResultAt(8, 13, "A.Method()", "A.Method(Uri, Uri)", "A.Method(string, Uri)"));
         }
 
         [TestMethod]
@@ -402,7 +404,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
 
-                """, GetCA2234CSharpResultAt(8, 13, "A.Method()", "A.Method(Uri, string)", "A.Method(string, string)")
+                """, TestContext.CancellationToken, GetCA2234CSharpResultAt(8, 13, "A.Method()", "A.Method(Uri, string)", "A.Method(string, string)")
  , GetCA2234CSharpResultAt(8, 13, "A.Method()", "A.Method(string, Uri)", "A.Method(string, string)"));
         }
 
@@ -424,7 +426,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -445,7 +447,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -466,7 +468,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -490,7 +492,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         End Sub
                     End Module
 
-                """, GetCA2234BasicResultAt(6, 13, "A.Method()", "A.Method(Uri, Integer, String)", "A.Method(String, Integer, String)"));
+                """, TestContext.CancellationToken, GetCA2234BasicResultAt(6, 13, "A.Method()", "A.Method(Uri, Integer, String)", "A.Method(String, Integer, String)"));
         }
 
         [TestMethod, WorkItem(2688, "https://github.com/dotnet/roslyn-analyzers/issues/2688")]
@@ -506,7 +508,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCA2234CSharpResultAt(int line, int column, params string[] args)

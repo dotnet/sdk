@@ -18,6 +18,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     [TestClass]
     public class AvoidSingleUseOfLocalJsonSerializerOptionsTests
     {
+        public TestContext TestContext { get; set; }
+
         #region Diagnostic Tests
 
         [TestMethod]
@@ -34,7 +36,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         Console.WriteLine(json);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         public Task CS_UseNewLocalOptionsAsArgument()
@@ -53,7 +55,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         Console.WriteLine(json);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         public Task VB_UseNewOptionsAsArgument()
@@ -67,7 +69,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         Console.WriteLine(json)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         public Task VB_UseNewLocalOptionsAsArgument()
@@ -84,7 +86,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         Console.WriteLine(json)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("{|CA1869:new JsonSerializerOptions()|}")]
@@ -104,7 +106,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         return JsonSerializer.Serialize(value, {{expression}});
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("{|CA1869:new JsonSerializerOptions()|}")]
@@ -125,7 +127,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         return JsonSerializer.Serialize(value, options);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         public Task CS_UseNewLocalOptionsAsArgument_Assignment()
@@ -142,7 +144,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         return JsonSerializer.Serialize(value, opt);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         public Task CS_UseNewLocalOptionsAsArgument_SecondLocalReference()
@@ -159,7 +161,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         return JsonSerializer.Serialize(value, opt);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod] // this could be better handled with data flow analysis.
         public Task CS_UseNewLocalOptionsAsArgument_OverwriteLocal()
@@ -178,7 +180,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         return JsonSerializer.Serialize(value, opt);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("opt1")]
@@ -197,7 +199,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         return JsonSerializer.Serialize(value, {{expression}});
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         public Task CS_UseNewLocalOptionsAsArgument_Delegate()
@@ -217,7 +219,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         return lambda;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         public Task CS_UseNewLocalOptionsAsArgument_LocalFunction()
@@ -237,7 +239,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("""
@@ -289,7 +291,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         return concatJson;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("""
@@ -333,7 +335,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         return concatJson
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         #endregion
 
         #region No Diagnostic Tests
@@ -352,7 +354,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     static string MyCustomSerializeMethod<T>(T value, JsonSerializerOptions options)
                         => JsonSerializer.Serialize(value, options);
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         public Task CS_UseNewLocalOptionsAsArgument_NonSerializerMethod_NoWarn()
@@ -370,7 +372,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     static string MyCustomSerializeMethod<T>(T value, JsonSerializerOptions options) 
                         => JsonSerializer.Serialize(value, options);
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         public Task CS_UseNewOptionsAsArgument_InterlockedCompareExchange_NoWarn()
@@ -389,7 +391,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                             s_options);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         public Task CS_UseNewLocalOptionsAsArgument_MethodWithJsonOptionsArgument_NoWarn()
@@ -410,7 +412,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         return options;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         public Task CS_UseNewLocalOptionsAsArgument_MethodWithJsonOptionsArgument_VarDeclaration_ReturnsNonOptions_NoWarn()
@@ -430,7 +432,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         return default;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         public Task CS_UseNewLocalOptionsAsArgument_MethodWithJsonOptionsArgument_ExprStatement_ReturnsNonOptions_NoWarn()
@@ -451,7 +453,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         return default;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         public Task CS_UseNewLocalOptionsAsArgument_EscapeCurrentScope_NonSerializerMethod_NoWarn()
@@ -471,7 +473,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     static string MyCustomSerializeMethod<T>(T value, JsonSerializerOptions options) 
                         => JsonSerializer.Serialize(value, options);
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         [DynamicData(nameof(CS_UseNewLocalOptionsAsArgument_FieldAssignment_NoWarn_TheoryData))]
@@ -496,7 +498,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 }
                 """;
 
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -520,7 +522,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
                 """;
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> CS_UseNewLocalOptionsAsArgument_FieldAssignment_NoWarn_TheoryData()
@@ -599,7 +601,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         return str1 + str2;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("opt1", "opt2")]
@@ -622,7 +624,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         return json1 + json2;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("opt1")]
@@ -646,7 +648,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         return JsonSerializer.Serialize(value, opt1);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("opt1 = opt2 = s_options")]
@@ -668,7 +670,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         return JsonSerializer.Serialize(value, opt1);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("s_options = opt1 = opt2")]
@@ -691,7 +693,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         return JsonSerializer.Serialize(value, opt1);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         public Task CS_UseNewLocalOptionsAsArgument_EscapeCurrentScope_ClosureDelegate_NoWarn()
@@ -711,7 +713,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         return lambda;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         public Task CS_UseNewLocalOptionsAsArgument_EscapeCurrentScope_ClosureLocalFunction_NoWarn()
@@ -731,7 +733,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("""
@@ -780,7 +782,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         return concatJson;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("""
@@ -821,7 +823,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         return concatJson
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
 
         [TestMethod]
         public Task CS_TopLevelStatements_UseNewOptionsAsArgument_NoWarn()
@@ -842,7 +844,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 },
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -870,7 +872,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 },
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -895,7 +897,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 },
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
         #endregion
     }

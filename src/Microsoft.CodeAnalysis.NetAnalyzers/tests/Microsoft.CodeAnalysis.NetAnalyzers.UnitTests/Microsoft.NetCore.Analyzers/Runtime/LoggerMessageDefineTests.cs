@@ -19,6 +19,8 @@ namespace Microsoft.Extensions.Logging.Analyzer
     [TestClass]
     public class LoggerMessageDefineTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         [DynamicData(nameof(GenerateTemplateAndDefineUsages), """"{|CA2253:"{0}"|}"""", "1")]
         [DataRow(""""{|CA1848:logger.LogTrace({|CA2253:"{0}"|}, 1)|};"""")]
@@ -279,7 +281,7 @@ namespace Microsoft.Extensions.Logging.Analyzer
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
                 TestCode = code,
                 ReferenceAssemblies = AdditionalMetadataReferences.DefaultWithMELogging,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotAddSchemaByURLTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestAddWithStringStringParametersDiagnosticAsync()
         {
@@ -31,7 +33,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         xsc.Add("urn: bookstore - schema", "books.xsd");
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 9));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -45,7 +47,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         xsc.Add("urn: bookstore - schema", "books.xsd")
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(8, 9));
         }
 
@@ -65,7 +67,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         xsc.Add(null, "books.xsd");
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 9));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -79,7 +81,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         xsc.Add(Nothing, "books.xsd")
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(8, 9));
         }
 
@@ -98,7 +100,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         xsc.Add(xsc);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -116,7 +118,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         xsc.Add(new XmlSchema());
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -137,7 +139,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         TestClass.Add("urn: bookstore - schema", "books.xsd");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column)

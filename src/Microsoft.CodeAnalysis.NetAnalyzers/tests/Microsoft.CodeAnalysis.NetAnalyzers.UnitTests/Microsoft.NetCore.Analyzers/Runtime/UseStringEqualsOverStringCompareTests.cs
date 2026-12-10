@@ -19,6 +19,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class UseStringEqualsOverStringCompareTests
     {
+        public TestContext TestContext { get; set; }
+
         #region Test Data
         private static DiagnosticDescriptor Rule => UseStringEqualsOverStringCompare.Rule;
 
@@ -132,7 +134,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
                 """;
 
-            return VerifyCS.VerifyCodeFixAsync(testCode, VerifyCS.Diagnostic(Rule).WithLocation(0), fixedCode);
+            return VerifyCS.VerifyCodeFixAsync(testCode, VerifyCS.Diagnostic(Rule).WithLocation(0), fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6609, "https://github.com/dotnet/roslyn-analyzers/issues/6609")]
@@ -163,7 +165,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
                 """;
 
-            return VerifyCS.VerifyCodeFixAsync(testCode, fixedCode);
+            return VerifyCS.VerifyCodeFixAsync(testCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -194,7 +196,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
                 """;
 
-            return VerifyVB.VerifyCodeFixAsync(testCode, VerifyVB.Diagnostic(Rule).WithLocation(0), fixedCode);
+            return VerifyVB.VerifyCodeFixAsync(testCode, VerifyVB.Diagnostic(Rule).WithLocation(0), fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -218,7 +220,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
                 """;
 
-            return VerifyCS.VerifyAnalyzerAsync(code);
+            return VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -240,7 +242,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
                 """;
 
-            return VerifyVB.VerifyAnalyzerAsync(code);
+            return VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -262,7 +264,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
                 """;
 
-            return VerifyCS.VerifyAnalyzerAsync(code);
+            return VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -282,7 +284,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
                 """;
 
-            return VerifyVB.VerifyAnalyzerAsync(code);
+            return VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -304,7 +306,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
                 """;
 
-            return VerifyCS.VerifyAnalyzerAsync(code);
+            return VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -324,7 +326,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
                 """;
 
-            return VerifyVB.VerifyAnalyzerAsync(code);
+            return VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -352,7 +354,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(source, fixedSource);
+            await VerifyCS.VerifyCodeFixAsync(source, fixedSource, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -376,7 +378,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(source, fixedSource);
+            await VerifyVB.VerifyCodeFixAsync(source, fixedSource, TestContext.CancellationToken);
         }
     }
 }
