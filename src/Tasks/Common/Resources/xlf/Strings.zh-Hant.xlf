@@ -677,9 +677,9 @@ The following are names of parameters or literal values and should not be transl
         <note>{StrBegins="NETSDK1233: "}</note>
       </trans-unit>
       <trans-unit id="Net11NotCompatibleWithVS1811">
-        <source>NETSDK1245: Targeting .NET 11.0 or higher in Visual Studio 2026 18.11 or earlier is not supported.</source>
-        <target state="new">NETSDK1245: Targeting .NET 11.0 or higher in Visual Studio 2026 18.11 or earlier is not supported.</target>
-        <note>{StrBegins="NETSDK1245: "}</note>
+        <source>NETSDK1248: Targeting .NET 11.0 or higher in Visual Studio 2026 18.11 or earlier is not supported. Update to Visual Studio 2026 18.12 or later.</source>
+        <target state="new">NETSDK1248: Targeting .NET 11.0 or higher in Visual Studio 2026 18.11 or earlier is not supported. Update to Visual Studio 2026 18.12 or later.</target>
+        <note>{StrBegins="NETSDK1248: "}</note>
       </trans-unit>
       <trans-unit id="NoAppHostAvailable">
         <source>NETSDK1084: There is no application host available for the specified RuntimeIdentifier '{0}'.</source>

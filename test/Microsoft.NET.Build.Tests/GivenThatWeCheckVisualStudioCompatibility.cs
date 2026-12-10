@@ -59,11 +59,11 @@ public class GivenThatWeCheckVisualStudioCompatibility : SdkTest
         var output = result.StdOut;
         Assert.IsNotNull(output);
         output.Contains("NETSDK1233").Should().Be(expectNet10Warning);
-        output.Contains("NETSDK1245").Should().Be(expectNet11Warning);
+        output.Contains("NETSDK1248").Should().Be(expectNet11Warning);
         if (expectNet11Warning)
         {
             output.Should().Contain(
-                "Targeting .NET 11.0 or higher in Visual Studio 2026 18.11 or earlier is not supported.");
+                "Targeting .NET 11.0 or higher in Visual Studio 2026 18.11 or earlier is not supported. Update to Visual Studio 2026 18.12 or later.");
         }
     }
 }

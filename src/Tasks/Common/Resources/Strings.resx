@@ -1055,8 +1055,8 @@ You may need to build the project on another operating system or architecture, o
     <comment>{StrBegins="NETSDK1244: "}{Locked="IncludeAllContentForSelfExtract"}</comment>
   </data>
   <data name="Net11NotCompatibleWithVS1811" xml:space="preserve">
-    <value>NETSDK1245: Targeting .NET 11.0 or higher in Visual Studio 2026 18.11 or earlier is not supported.</value>
-    <comment>{StrBegins="NETSDK1245: "}</comment>
+    <value>NETSDK1248: Targeting .NET 11.0 or higher in Visual Studio 2026 18.11 or earlier is not supported. Update to Visual Studio 2026 18.12 or later.</value>
+    <comment>{StrBegins="NETSDK1248: "}</comment>
   </data>
   <!-- The latest message added is Net11NotCompatibleWithVS1811. Please update this value with each PR to catch parallel PRs both adding a new message -->
 </root>
