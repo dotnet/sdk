@@ -81,6 +81,14 @@ Guidance for changes under `test/`.
   3. **`[DoNotParallelize]`** only when the code under test also shares state a lock cannot
      cover (a process-wide static cache, for example) — it defers the whole class to a
      serial tail. Say in a comment why a lock is insufficient.
+- **Product entry points change the process-wide UI culture.** `UILanguageOverride.Setup`
+  (reached through CLI entry points such as `NativeEntryPoint.ExecuteCore`) assigns
+  `CultureInfo.DefaultThreadCurrentUICulture` when `DOTNET_CLI_UI_LANGUAGE` or `VSLANG` is
+  set ([UILanguageOverride.cs](../src/Cli/Microsoft.DotNet.Cli.Utils/UILanguageOverride.cs)).
+  MSTEST0076 cannot see this indirect write, so in a parallelized project, a test that
+  compares localized output (help text, resource strings) should pin
+  `CultureInfo.CurrentUICulture` around the comparison, as
+  [HelpRenderingTests](dotnet.Tests/CommandTests/Help/HelpRenderingTests.cs) does.
 - **MSTest output is live.** `test/testconfig.json` is copied beside each MSTest
   test executable as `<AssemblyName>.testconfig.json`, so console, trace, and
   `TestContext` output is both captured in the result and shown while the test runs.
