@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class OverrideGetHashCodeOnOverridingEqualsFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CS0659Async()
         {
@@ -58,7 +60,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         return solution.WithProjectCompilationOptions(projectId, compilationOptions);
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -108,7 +110,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         return solution.WithProjectCompilationOptions(projectId, compilationOptions);
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -131,7 +133,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Throw New System.NotImplementedException()
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -158,7 +160,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Throw New NotImplementedException()
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -219,7 +221,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         return solution.WithProjectCompilationOptions(projectId, compilationOptions);
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -258,7 +260,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Throw New System.NotImplementedException()
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
     }
 }

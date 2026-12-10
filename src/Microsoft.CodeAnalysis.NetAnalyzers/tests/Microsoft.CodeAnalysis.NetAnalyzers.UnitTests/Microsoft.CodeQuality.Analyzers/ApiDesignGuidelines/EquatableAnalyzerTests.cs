@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class EquatableAnalyzerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task NoDiagnosticForStructWithNoEqualsOverrideAndNoIEquatableImplementationAsync()
         {
@@ -23,7 +25,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -34,7 +36,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -51,7 +53,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetCSharpResultAt(2, 8, EquatableAnalyzer.ImplementIEquatableDescriptor, "S"));
         }
 
@@ -67,7 +69,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -86,7 +88,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetCSharpResultAt(4, 8, EquatableAnalyzer.OverridesObjectEqualsDescriptor, "S"));
         }
 
@@ -106,7 +108,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetCSharpResultAt(4, 7, EquatableAnalyzer.OverridesObjectEqualsDescriptor, "C"));
         }
 
@@ -124,7 +126,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -141,7 +143,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -158,7 +160,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 {|CS1022:}|}
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -175,7 +177,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -192,7 +194,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -209,7 +211,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -225,7 +227,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetCSharpResultAt(4, 7, EquatableAnalyzer.OverridesObjectEqualsDescriptor, "C"));
         }
 
@@ -243,7 +245,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -260,7 +262,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -279,7 +281,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetCSharpResultAt(4, 7, EquatableAnalyzer.OverridesObjectEqualsDescriptor, "C"));
         }
 
@@ -307,7 +309,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetCSharpResultAt(4, 8, EquatableAnalyzer.ImplementIEquatableDescriptor, "B"),
                 // Test0.cs(12,8): warning CA1066: Implement IEquatable when overriding Object.Equals
                 GetCSharpResultAt(12, 8, EquatableAnalyzer.ImplementIEquatableDescriptor, "C"));
@@ -332,7 +334,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public override int GetHashCode() => value;
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2027, "https://github.com/dotnet/roslyn-analyzers/issues/2027")]
@@ -353,7 +355,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2027, "https://github.com/dotnet/roslyn-analyzers/issues/2027")]
@@ -383,7 +385,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2324, "https://github.com/dotnet/roslyn-analyzers/issues/2324")]
@@ -401,7 +403,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, DiagnosticDescriptor rule, string typeName)

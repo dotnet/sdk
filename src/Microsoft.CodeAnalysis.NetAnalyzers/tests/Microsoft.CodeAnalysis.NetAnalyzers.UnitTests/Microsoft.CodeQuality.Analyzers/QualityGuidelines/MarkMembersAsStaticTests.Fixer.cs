@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
     [TestClass]
     public class MarkMembersAsStaticFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestCSharp_SimpleMembers_NoReferencesAsync()
         {
@@ -101,7 +103,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
 
         public static event System.EventHandler<System.EventArgs> CustomEvent { add {} remove {} }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -186,7 +188,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             End RaiseEvent
         End Event
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -243,7 +245,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 m7 = M1;
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -294,7 +296,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 m7 As Func(Of Integer) = AddressOf M1
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -341,7 +343,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             x = M1() + M1() + M1() + M1() + M1() + M1() + M1() + M1() + M1();
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -378,7 +380,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             x = M1() + M1() + M1() + M1() + M1() + M1() + M1()
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -441,7 +443,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 m5 = C.M1;
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -498,7 +500,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             x = C.M1() + C.M1() + C.M1() + C.M1() + C.M1();
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -614,7 +616,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                             """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -718,7 +720,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                             """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -755,7 +757,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             return M1(M1(localC));
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -788,7 +790,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             Return M1(M1(localC))
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -849,7 +851,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             C.M1(fieldC, this);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -904,7 +906,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             C.M1<int>(fieldC);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -959,7 +961,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             C.M1(fieldC, Me)
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1012,7 +1014,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                             """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1046,7 +1048,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             Return M1(paramC).M1(M1(localC))
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1099,7 +1101,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                             """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1133,7 +1135,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             Return (CType(paramC, C)).M1(localC)
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1247,7 +1249,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                             """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1347,7 +1349,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                             """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1380,7 +1382,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             return fieldC;
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1423,7 +1425,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             Return fieldC
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2888, "https://github.com/dotnet/roslyn-analyzers/issues/2888")]
@@ -1452,7 +1454,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             return 20;
         }
     }
-    """);
+    """, TestContext.CancellationToken);
             await VerifyVB.VerifyCodeFixAsync("""
                 Imports System.Threading.Tasks
 
@@ -1472,7 +1474,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             Return 20
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1509,7 +1511,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
                 TestCode = source,
                 FixedCode = source,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1571,7 +1573,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
                 TestCode = source,
                 FixedCode = fixedSource,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1692,7 +1694,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

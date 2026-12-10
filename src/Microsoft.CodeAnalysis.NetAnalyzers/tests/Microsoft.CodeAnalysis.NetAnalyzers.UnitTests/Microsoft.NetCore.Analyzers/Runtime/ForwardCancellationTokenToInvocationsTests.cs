@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class ForwardCancellationTokenToInvocationsTests
     {
+        public TestContext TestContext { get; set; }
+
         #region No Diagnostic - C#
 
         [TestMethod]
@@ -33,7 +35,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Task MethodAsync() => Task.CompletedTask;
                 }
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -49,7 +51,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     void MyMethod() {}
                 }
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -67,7 +69,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Task MethodAsync(CancellationToken c = default) => Task.CompletedTask;
                 }
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -85,7 +87,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Task MethodAsync() => Task.CompletedTask;
                 }
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -104,7 +106,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Task MethodAsync(int i, CancellationToken ct) => Task.CompletedTask;
                 }
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -123,7 +125,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Task MethodAsync(CancellationToken c) => Task.CompletedTask;
                 }
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -140,7 +142,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     void Method(CancellationToken c = default) {}
                 }
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -160,7 +162,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Task MethodAsync(CancellationToken c) => Task.CompletedTask;
                 }
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -179,7 +181,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Task MethodAsync(CancellationToken c) => Task.CompletedTask;
                 }
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -198,7 +200,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Task MethodAsync(CancellationToken c) => Task.CompletedTask;
                 }
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -217,7 +219,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Task MethodAsync(CancellationToken c) => Task.CompletedTask;
                 }
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -236,7 +238,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Task MethodAsync(int x, CancellationToken ct, string s) => Task.CompletedTask;
                 }
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -255,7 +257,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Task MethodAsync(CancellationToken c1, CancellationToken ct2) => Task.CompletedTask;
                 }
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -274,7 +276,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Task MethodAsync(int x, CancellationToken c1, string s, CancellationToken ct2) => Task.CompletedTask;
                 }
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -292,7 +294,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Task MethodAsync(int x, string s, CancellationToken c) => Task.CompletedTask;
                 }
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -311,7 +313,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Task MethodAsync(int x, string s, CancellationToken c) => Task.CompletedTask;
                 }
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -423,7 +425,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -453,7 +455,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -477,7 +479,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     static int M2(string s, CancellationToken cancellationToken) { throw new NotImplementedException(); }
                 }
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -498,7 +500,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     static int M2(string s, CancellationToken cancellationToken, __arglist) { throw new NotImplementedException(); }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(source, source);
+            await VerifyCS.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -521,7 +523,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     [Obsolete]
                     public void Run(CancellationToken token) {}
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion
@@ -549,7 +551,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(originalCode);
+            await VerifyCS.VerifyAnalyzerAsync(originalCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -671,7 +673,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -703,7 +705,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -735,7 +737,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -767,7 +769,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -799,7 +801,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -831,7 +833,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -869,7 +871,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -911,7 +913,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -950,7 +952,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -991,7 +993,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1023,7 +1025,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1055,7 +1057,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1089,7 +1091,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1123,7 +1125,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1157,7 +1159,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1191,7 +1193,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1229,7 +1231,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1267,7 +1269,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1305,7 +1307,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1343,7 +1345,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1381,7 +1383,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1427,7 +1429,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1473,7 +1475,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1511,7 +1513,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1555,7 +1557,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1599,7 +1601,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1643,7 +1645,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1687,7 +1689,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1721,7 +1723,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1757,7 +1759,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1791,7 +1793,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1827,7 +1829,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1861,7 +1863,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1899,7 +1901,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1931,7 +1933,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1963,7 +1965,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1997,7 +1999,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2031,7 +2033,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2062,7 +2064,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2104,7 +2106,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2221,7 +2223,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2272,7 +2274,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2323,7 +2325,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2573,7 +2575,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     static int M2(string s, CancellationToken cancellationToken) { throw new NotImplementedException(); }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2615,7 +2617,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     static ValueTask<int> M2(string s, CancellationToken cancellationToken) { throw new NotImplementedException(); }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2658,7 +2660,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         #endregion
@@ -2680,7 +2682,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2695,7 +2697,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2713,7 +2715,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2731,7 +2733,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2752,7 +2754,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2773,7 +2775,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2789,7 +2791,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2811,7 +2813,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         // There is no default keyword in VB, must use Nothing instead.
@@ -2834,7 +2836,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2855,7 +2857,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2876,7 +2878,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2897,7 +2899,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2918,7 +2920,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2936,7 +2938,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2957,7 +2959,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3047,7 +3049,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(originalCode);
+            await VerifyVB.VerifyAnalyzerAsync(originalCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3078,7 +3080,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3103,7 +3105,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Throw New NotImplementedException
                     End Function
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion
@@ -3134,7 +3136,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(originalCode);
+            await VerifyVB.VerifyAnalyzerAsync(originalCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3197,7 +3199,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3229,7 +3231,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3261,7 +3263,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3295,7 +3297,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3327,7 +3329,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3359,7 +3361,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3395,7 +3397,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3439,7 +3441,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3475,7 +3477,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3519,7 +3521,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3551,7 +3553,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Structure
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3583,7 +3585,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Structure
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3621,7 +3623,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3659,7 +3661,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3697,7 +3699,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3735,7 +3737,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3785,7 +3787,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3835,7 +3837,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3877,7 +3879,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3919,7 +3921,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3961,7 +3963,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4009,7 +4011,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4057,7 +4059,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4099,7 +4101,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4147,7 +4149,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         // Nested functions not available in VB:
@@ -4193,7 +4195,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4227,7 +4229,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4267,7 +4269,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4301,7 +4303,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4341,7 +4343,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4373,7 +4375,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4405,7 +4407,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4437,7 +4439,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4471,7 +4473,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4505,7 +4507,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4536,7 +4538,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4576,7 +4578,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4711,7 +4713,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4755,7 +4757,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4792,7 +4794,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4825,7 +4827,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4871,7 +4873,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Module
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4917,7 +4919,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Module
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4964,7 +4966,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         #endregion
@@ -4998,7 +5000,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -5034,11 +5036,11 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(originalCode, fixedCode, TestContext.CancellationToken);
         }
         #region Helpers
 
-        private static async Task CS8VerifyCodeFixAsync(string originalCode, string fixedCode)
+        private async Task CS8VerifyCodeFixAsync(string originalCode, string fixedCode)
         {
             var test = new VerifyCS.Test
             {
@@ -5049,10 +5051,10 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             };
 
             test.ExpectedDiagnostics.AddRange(DiagnosticResult.EmptyDiagnosticResults);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task CS8VerifyAnalyzerAsync(string originalCode)
+        private async Task CS8VerifyAnalyzerAsync(string originalCode)
         {
             var test = new VerifyCS.Test
             {
@@ -5062,10 +5064,10 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             };
 
             test.ExpectedDiagnostics.AddRange(DiagnosticResult.EmptyDiagnosticResults);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VB16VerifyCodeFixAsync(string originalCode, string fixedCode)
+        private async Task VB16VerifyCodeFixAsync(string originalCode, string fixedCode)
         {
             var test = new VerifyVB.Test
             {
@@ -5076,10 +5078,10 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             };
 
             test.ExpectedDiagnostics.AddRange(DiagnosticResult.EmptyDiagnosticResults);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VB16VerifyAnalyzerAsync(string originalCode)
+        private async Task VB16VerifyAnalyzerAsync(string originalCode)
         {
             var test = new VerifyVB.Test
             {
@@ -5089,7 +5091,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             };
 
             test.ExpectedDiagnostics.AddRange(DiagnosticResult.EmptyDiagnosticResults);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         #endregion

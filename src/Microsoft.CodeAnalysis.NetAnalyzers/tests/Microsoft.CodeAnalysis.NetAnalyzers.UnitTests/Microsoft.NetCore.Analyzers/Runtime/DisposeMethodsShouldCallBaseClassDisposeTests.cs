@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class DisposeMethodsShouldCallBaseClassDisposeTests
     {
+        public TestContext TestContext { get; set; }
+
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)
 #pragma warning disable RS0030 // Do not use banned APIs
            => VerifyCS.Diagnostic()
@@ -46,7 +48,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -61,7 +63,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Sub Dispose() Implements IDisposable.Dispose
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -83,7 +85,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -100,7 +102,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Overrides Sub Dispose() Implements IDisposable.Dispose
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -123,7 +125,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         base.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -142,7 +144,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         MyBase.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -166,7 +168,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(13,26): warning CA2215: Ensure that method 'void B.Dispose()' calls 'base.Dispose()' in all possible control flow paths.
             GetCSharpResultAt(13, 26, "void B.Dispose()", "base.Dispose()"));
 
@@ -187,7 +189,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Overrides Sub Dispose()
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(14,26): warning CA2215: Ensure that method 'Sub B.Dispose()' calls 'MyBase.Dispose()' in all possible control flow paths.
             GetBasicResultAt(14, 26, "Sub B.Dispose()", "MyBase.Dispose()"));
         }
@@ -212,7 +214,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         myBasE.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -241,7 +243,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         base.Dispose(b);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -265,7 +267,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         MyBase.Dispose(b)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -295,7 +297,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(19,26): warning CA2215: Ensure that method 'void B.Dispose(bool b)' calls 'base.Dispose(bool)' in all possible control flow paths.
             GetCSharpResultAt(19, 26, "void B.Dispose(bool b)", "base.Dispose(bool)"));
 
@@ -321,7 +323,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Overrides Sub Dispose(b As Boolean)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(19,26): warning CA2215: Ensure that method 'Sub B.Dispose(b As Boolean)' calls 'MyBase.Dispose(Boolean)' in all possible control flow paths.
             GetBasicResultAt(19, 26, "Sub B.Dispose(b As Boolean)", "MyBase.Dispose(Boolean)"));
         }
@@ -351,7 +353,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -374,7 +376,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Overrides Sub Close()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1796, "https://github.com/dotnet/roslyn-analyzers/issues/1796")]
@@ -401,7 +403,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return base.DisposeAsync();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -426,7 +428,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Return MyBase.DisposeAsync()
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1796, "https://github.com/dotnet/roslyn-analyzers/issues/1796")]
@@ -455,7 +457,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(17,26): warning CA2215: Ensure that method 'Task B.DisposeAsync()' calls 'base.DisposeAsync()' in all possible control flow paths.
             GetCSharpResultAt(17, 26, "Task B.DisposeAsync()", "base.DisposeAsync()"));
 
@@ -483,7 +485,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Return Task.CompletedTask
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(20,31): warning CA2215: Ensure that method 'Function B.DisposeAsync() As Task' calls 'MyBase.DisposeAsync()' in all possible control flow paths.
             GetBasicResultAt(20, 31, "Function B.DisposeAsync() As Task", "MyBase.DisposeAsync()"));
         }
@@ -519,7 +521,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return base.DisposeCoreAsync(initialized);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -554,7 +556,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Return MyBase.DisposeCoreAsync(initialized)
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1796, "https://github.com/dotnet/roslyn-analyzers/issues/1796")]
@@ -590,7 +592,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(24,29): warning CA2215: Ensure that method 'Task C.DisposeCoreAsync(bool initialized)' calls 'base.DisposeCoreAsync(bool)' in all possible control flow paths.
             GetCSharpResultAt(24, 29, "Task C.DisposeCoreAsync(bool initialized)", "base.DisposeCoreAsync(bool)"));
 
@@ -628,7 +630,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Return Task.CompletedTask
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(30,34): warning CA2215: Ensure that method 'Function C.DisposeCoreAsync(initialized As Boolean) As Task' calls 'MyBase.DisposeCoreAsync(Boolean)' in all possible control flow paths.
             GetBasicResultAt(30, 34, "Function C.DisposeCoreAsync(initialized As Boolean) As Task", "MyBase.DisposeCoreAsync(Boolean)"));
         }
@@ -650,7 +652,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -667,7 +669,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Overrides Sub Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -689,7 +691,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -707,7 +709,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Shadows Sub Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -731,7 +733,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         base.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -751,7 +753,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         MyBase.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -782,7 +784,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -806,7 +808,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End If
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, Ignore("Analyzer isn't yet flow based."), WorkItem(1654, "https://github.com/dotnet/roslyn-analyzers/issues/1654")]
@@ -833,7 +835,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(14,26): warning CA2215: Ensure that method 'void B.Dispose()' calls 'base.Dispose()' in all possible control flow paths.
             GetCSharpResultAt(14, 26, "void B.Dispose()", "base.Dispose()"));
 
@@ -857,7 +859,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End If
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(15,26): warning CA2215: Ensure that method 'Sub B.Dispose()' calls 'MyBase.Dispose()' in all possible control flow paths.
             GetBasicResultAt(15, 26, "Sub B.Dispose()", "MyBase.Dispose()"));
         }
@@ -890,7 +892,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         disposed = true;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -916,7 +918,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         disposed = True
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -945,7 +947,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(17,26): warning CA2215: Ensure that method 'void B.Dispose()' calls 'base.Dispose()' in all possible control flow paths.
             GetCSharpResultAt(17, 26, "void B.Dispose()", "base.Dispose()"));
 
@@ -970,7 +972,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Dispose(0)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(17,26): warning CA2215: Ensure that method 'Sub B.Dispose()' calls 'MyBase.Dispose()' in all possible control flow paths.
             GetBasicResultAt(17, 26, "Sub B.Dispose()", "MyBase.Dispose()"));
         }
@@ -998,7 +1000,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(14,26): warning CA2215: Ensure that method 'void B.Dispose()' calls 'base.Dispose()' in all possible control flow paths.
             GetCSharpResultAt(14, 26, "void B.Dispose()", "base.Dispose()"));
 
@@ -1021,7 +1023,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(15,26): warning CA2215: Ensure that method 'Sub B.Dispose()' calls 'MyBase.Dispose()' in all possible control flow paths.
             GetBasicResultAt(15, 26, "Sub B.Dispose()", "MyBase.Dispose()"));
         }
@@ -1052,7 +1054,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(17,26): warning CA2215: Ensure that method 'void B.Dispose()' calls 'base.Dispose()' in all possible control flow paths.
             GetCSharpResultAt(17, 26, "void B.Dispose()", "base.Dispose()"));
 
@@ -1077,7 +1079,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         A.Dispose(True)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(17,26): warning CA2215: Ensure that method 'Sub B.Dispose()' calls 'MyBase.Dispose()' in all possible control flow paths.
             GetBasicResultAt(17, 26, "Sub B.Dispose()", "MyBase.Dispose()"));
         }
@@ -1104,7 +1106,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(13,26): warning CA2215: Ensure that method 'void B.Dispose()' calls 'base.Dispose()' in all possible control flow paths.
             GetCSharpResultAt(13, 26, "void B.Dispose()", "base.Dispose()"));
 
@@ -1126,7 +1128,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Me.Dispose()
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(14,26): warning CA2215: Ensure that method 'Sub B.Dispose()' calls 'MyBase.Dispose()' in all possible control flow paths.
             GetBasicResultAt(14, 26, "Sub B.Dispose()", "MyBase.Dispose()"));
         }

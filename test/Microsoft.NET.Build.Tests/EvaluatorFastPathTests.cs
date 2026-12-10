@@ -12,12 +12,13 @@ namespace Microsoft.NET.Build.Tests
             var testAsset = TestAssetsManager
                 .CopyTestAsset("MSBuildBareBonesProject")
                 .WithSource();
+            // Temporarily disable MT mode until the fix for https://github.com/dotnet/msbuild/issues/15479 reaches the SDK.
             var command = new MSBuildCommand(testAsset, string.Empty);
             command
                 .WithEnvironmentVariable("MSBuildLogPropertyFunctionsRequiringReflection", "true")
                 .WithWorkingDirectory(testAsset.Path);
             command
-                .ExecuteWithoutRestore()
+                .ExecuteWithoutRestore("-mt:false")
                 .Should()
                 .Pass();
 
@@ -39,10 +40,11 @@ namespace Microsoft.NET.Build.Tests
                 .Should()
                 .Pass();
 
+            // Temporarily disable MT mode until the fix for https://github.com/dotnet/msbuild/issues/15479 reaches the SDK.
             new DotnetBuildCommand(Log)
                 .WithWorkingDirectory(testDir)
                 .WithEnvironmentVariable("MSBuildLogPropertyFunctionsRequiringReflection", "true")
-                .Execute()
+                .Execute("-mt:false")
                 .Should()
                 .Pass();
 

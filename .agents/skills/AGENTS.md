@@ -7,7 +7,7 @@ When creating skills, follow:
 ## Structure
 
 ```
-.github/skills/skill-name/
+.agents/skills/skill-name/
 ├── SKILL.md          # Required: metadata + instructions
 ├── scripts/          # Optional: executable code
 ├── references/       # Optional: documentation
@@ -17,7 +17,8 @@ When creating skills, follow:
 
 ## Quick Checklist
 
-- [ ] Run `dotnet .github/skills/ValidateSkill.cs <skill-dir>` to validate format.
+- [ ] Put repository skills under `.agents/skills`. The [Validate Agent Skill Paths workflow](../../.github/workflows/validate-skill-paths.yml) rejects additions and renames into `.github/skills` and `.claude/skills`.
+- [ ] Run `dotnet .agents/skills/ValidateSkill.cs <skill-dir>` to validate format.
 - [ ] `description` describes what the skill does and when to use it. Skill body does not include "When to use this skill".
 - [ ] Skill does not explain things the agent already knows. Focus on what's specific to the task at hand.
 - [ ] Deterministic processes use scripts (for example, to fetch and format data from an API).

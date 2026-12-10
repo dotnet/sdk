@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
     [TestClass]
     public class PInvokeDiagnosticAnalyzerTests
     {
+        public TestContext TestContext { get; set; }
+
         #region Verifiers
 
         private DiagnosticResult CSharpResult1401(int line, int column, params string[] arguments)
@@ -72,7 +74,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     static extern void Method4(); // implicitly private is OK
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 CSharpResult1401(7, 31, "Method1"),
                 CSharpResult1401(10, 34, "Method2"));
         }
@@ -97,7 +99,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     [DllImport("user32.dll")]
                     static extern void Method4(); // implicitly private is OK
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -125,7 +127,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 BasicResult1401(6, 23, "Method1"),
                 BasicResult1401(10, 26, "Method2"),
                 BasicResult1401(18, 16, "Method4"));
@@ -154,7 +156,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     Shared Sub {|CA1401:Method4|}() ' implicitly public is not OK
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -182,7 +184,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     End Function
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 BasicResult1401(6, 28, "Method1"),
                 BasicResult1401(10, 31, "Method2"),
                 BasicResult1401(18, 21, "Method4"));
@@ -205,7 +207,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     Declare Sub Method4 Lib "user32.dll" Alias "Method4" () ' implicitly public is not OK
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 BasicResult1401(5, 24, "Method1"),
                 BasicResult1401(7, 27, "Method2"),
                 BasicResult1401(11, 17, "Method4"));
@@ -228,7 +230,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     Declare Function Method4 Lib "user32.dll" Alias "Method4" () As Integer ' implicitly public is not OK
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 BasicResult1401(5, 29, "Method1"),
                 BasicResult1401(7, 32, "Method2"),
                 BasicResult1401(11, 22, "Method4"));
@@ -250,7 +252,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                         public static extern IntPtr AddFontMemResourceEx(IntPtr pbFont, uint cbFont, IntPtr pdv, [In] ref uint pcFonts);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [WorkItem(792, "https://github.com/dotnet/roslyn-analyzers/issues/792")]
@@ -263,7 +265,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                         Public Declare Function AddFontMemResourceEx Lib "gdi32.dll" (pbFont As Integer, cbFont As Integer, pdv As Integer) As Integer
                     End Class
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion
@@ -293,7 +295,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     private static extern void Method4(StringBuilder s, StringBuilder t); // two StringBuilder parameters, should be only 1 diagnostic
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 CSharpResult2101(7, 6),
                 CSharpResult2101(10, 6),
                 CSharpResult2101(13, 6),
@@ -321,7 +323,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     [{|CA2101:DllImport("user32.dll")|}]
                     private static extern void Method4(StringBuilder s, StringBuilder t); // two StringBuilder parameters, should be only 1 diagnostic
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -350,7 +352,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 BasicResult2101(6, 6),
                 BasicResult2101(10, 6),
                 BasicResult2101(14, 6),
@@ -381,7 +383,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     Private Shared Sub Method4(s As StringBuilder, t As StringBuilder) ' two StringBuilder parameters, should be only 1 diagnostic
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -401,7 +403,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     Private Declare Function Method4 Lib "user32.dll" (s As StringBuilder, t As StringBuilder) As Integer ' two StringBuilder parameters, should be only 1 diagnostic
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 BasicResult2101(5, 25),
                 BasicResult2101(7, 25),
                 BasicResult2101(9, 30),
@@ -452,7 +454,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     private static extern void Method11([MarshalAs((short)0)] string s);
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 CSharpResult2101(19, 6),
                 CSharpResult2101(22, 6),
                 CSharpResult2101(26, 41),
@@ -518,7 +520,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 BasicResult2101(22, 6),
                 BasicResult2101(26, 6),
                 BasicResult2101(31, 33),
@@ -559,7 +561,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     private static extern void Method6([MarshalAs(UnmanagedType.LPStr)] StringBuilder s);
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 CSharpResult2101(7, 6),
                 CSharpResult2101(10, 6),
                 CSharpResult2101(20, 41),
@@ -600,7 +602,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 BasicResult2101(6, 6),
                 BasicResult2101(10, 6),
                 BasicResult2101(23, 33),
@@ -630,7 +632,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     private static extern StringBuilder Method4();
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 CSharpResult2101(7, 6),
                 CSharpResult2101(10, 6));
         }
@@ -663,7 +665,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     Private Declare Function Method5 Lib "user32.dll" () As String
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 BasicResult2101(6, 6),
                 BasicResult2101(10, 6),
                 BasicResult2101(22, 30));
@@ -703,7 +705,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     [DllImport("user32.dll", CharSet = CharSet.Ansi, BestFitMapping = false)]
                     private static extern StringBuilder Method8();
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion

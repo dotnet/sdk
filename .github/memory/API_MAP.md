@@ -28,7 +28,7 @@ fallback.
 
 Changing command definitions can affect managed CLI behavior, Native AOT behavior,
 `--help`, completions, telemetry, and snapshots. Follow
-[`src/Cli/AGENTS.md`](../../src/Cli/AGENTS.md) and the [`add-cli-command` skill](../skills/add-cli-command/SKILL.md).
+[`src/Cli/AGENTS.md`](../../src/Cli/AGENTS.md) and the [`add-cli-command` skill](../../.agents/skills/add-cli-command/SKILL.md).
 
 ## MSBuild SDK Entry Points
 

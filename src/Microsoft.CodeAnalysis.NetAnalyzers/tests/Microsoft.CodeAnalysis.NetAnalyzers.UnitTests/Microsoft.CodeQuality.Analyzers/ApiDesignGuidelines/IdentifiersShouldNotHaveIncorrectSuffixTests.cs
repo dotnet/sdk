@@ -16,11 +16,13 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class IdentifiersShouldNotHaveIncorrectSuffixTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA1711_CSharp_Diagnostic_TypeDoesNotDeriveFromAttributeAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(
-"public class MyBadAttribute {}",
+"public class MyBadAttribute {}", TestContext.CancellationToken,
                 GetCSharpResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -35,7 +37,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 """
     Public Class MyBadAttribute
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -52,7 +54,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
     public class MyAttribute : Attribute {}
     public class MyOtherAttribute : MyAttribute {}
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -69,14 +71,14 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     Public Class MyOtherAttribute
         Inherits MyAttribute
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
         public async Task CA1711_CSharp_Diagnostic_TypeDoesNotDeriveFromEventArgsAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(
-                "public class MyBadEventArgs {}",
+                "public class MyBadEventArgs {}", TestContext.CancellationToken,
                 GetCSharpResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -91,7 +93,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 """
     Public Class MyBadEventArgs
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -108,7 +110,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
     public class MyEventArgs : EventArgs {}
     public class MyOtherEventArgs : MyEventArgs {}
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -125,7 +127,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     Public Class MyOtherEventArgs
         Inherits MyEventArgs
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         // There's no need for a test case where the type is derived from EventHandler
@@ -134,7 +136,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         public async Task CA1711_CSharp_Diagnostic_TypeNameEndsWithEventHandlerAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(
-"public class MyBadEventHandler {}",
+"public class MyBadEventHandler {}", TestContext.CancellationToken,
                 GetCSharpResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -149,7 +151,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 """
     Public Class MyBadEventHandler
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -161,7 +163,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         public async Task CA1711_CSharp_Diagnostic_TypeDoesNotDeriveFromExceptionAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(
-"public class MyBadException {}",
+"public class MyBadException {}", TestContext.CancellationToken,
                 GetCSharpResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -176,7 +178,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 """
     Public Class MyBadException
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -193,7 +195,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
     public class MyException : Exception {}
     public class MyOtherException : MyException {}
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -210,14 +212,14 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     Public Class MyOtherException
         Inherits MyException
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
         public async Task CA1711_CSharp_Diagnostic_TypeDoesNotDeriveFromIPermissionAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(
-"public class MyBadPermission {}",
+"public class MyBadPermission {}", TestContext.CancellationToken,
                 GetCSharpResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -232,7 +234,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 """
     Public Class MyBadPermission
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -259,7 +261,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     }
 
     public class MyOtherPermission : MyPermission {}
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -302,14 +304,14 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     Public Class MyOtherPermission
         Inherits MyPermission
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
         public async Task CA1711_CSharp_Diagnostic_TypeDoesNotDeriveFromStreamAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(
-"public class MyBadStream {}",
+"public class MyBadStream {}", TestContext.CancellationToken,
                 GetCSharpResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -324,7 +326,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 """
     Public Class MyBadStream
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -370,7 +372,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     }
 
     public class MyOtherStream : MyStream { }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -439,14 +441,14 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     Public Class MyOtherStream
         Inherits MyStream
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
         public async Task CA1711_CSharp_Diagnostic_TypeNameEndsWithDelegateAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(
-"public delegate void MyBadDelegate();",
+"public delegate void MyBadDelegate();", TestContext.CancellationToken,
                 GetCSharpResultAt(
                     1, 22,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -458,7 +460,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         public async Task CA1711_Basic_Diagnostic_TypeNameEndsWithDelegateAsync()
         {
             await VerifyVB.VerifyAnalyzerAsync(
-"Public Delegate Sub MyBadDelegate()",
+"Public Delegate Sub MyBadDelegate()", TestContext.CancellationToken,
                 GetBasicResultAt(
                     1, 21,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -470,7 +472,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         public async Task CA1711_CSharp_Diagnostic_TypeNameEndsWithEnumAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(
-"public enum MyBadEnum { X }",
+"public enum MyBadEnum { X }", TestContext.CancellationToken,
                 GetCSharpResultAt(
                     1, 13,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -486,7 +488,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     Public Enum MyBadEnum
         X
     End Enum
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     1, 13,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -498,7 +500,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         public async Task CA1711_CSharp_Diagnostic_TypeNameEndsWithImplAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(
-"public class MyClassImpl {}",
+"public class MyClassImpl {}", TestContext.CancellationToken,
                 GetCSharpResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.MemberWithAlternateRule,
@@ -514,7 +516,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 """
     Public Class MyClassImpl
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.MemberWithAlternateRule,
@@ -530,14 +532,14 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 """
     Public Class MyClassimpl
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
         public async Task CSharp_No_Diagnostic_MisnamedTypeIsInternalAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(
-"internal class MyClassImpl {}");
+"internal class MyClassImpl {}", TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -547,7 +549,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 """
     Friend Class MyClassImpl
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -559,7 +561,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     {
         public class MyNestedClassImpl {}
     }
-    """,
+    """, TestContext.CancellationToken,
                 GetCSharpResultAt(
                     3, 18,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.MemberWithAlternateRule,
@@ -577,7 +579,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         Public Class MyNestedClassImpl
         End Class
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     2, 18,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.MemberWithAlternateRule,
@@ -595,7 +597,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     {
         protected class MyNestedClassImpl {}
     }
-    """,
+    """, TestContext.CancellationToken,
                 GetCSharpResultAt(
                     3, 21,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.MemberWithAlternateRule,
@@ -613,7 +615,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         Protected Class MyNestedClassImpl
         End Class
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     2, 21,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.MemberWithAlternateRule,
@@ -631,7 +633,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     {
         private class MyNestedClassImpl {}
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -643,14 +645,14 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         Private Class MyNestedClassImpl
         End Class
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
         public async Task CA1711_CSharp_Diagnostic_TypeDoesNotDeriveFromDictionaryAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(
-"public class MyBadDictionary {}",
+"public class MyBadDictionary {}", TestContext.CancellationToken,
                 GetCSharpResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -665,7 +667,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 """
     Public Class MyBadDictionary
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -698,7 +700,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             return false;
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -753,7 +755,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Return Nothing
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -818,7 +820,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             return null;
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -904,7 +906,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Return Nothing
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -953,7 +955,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             return null;
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1045,7 +1047,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Return Nothing
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1065,7 +1067,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         {
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1084,7 +1086,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             MyBase.New(info, context)
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1104,7 +1106,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         {
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1123,7 +1125,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             MyBase.New(info, context)
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1143,7 +1145,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         {
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1162,14 +1164,14 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             MyBase.New(info, context)
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
         public async Task CA1711_CSharp_Diagnostic_TypeDoesNotDeriveFromCollectionAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(
-"public class MyBadCollection {}",
+"public class MyBadCollection {}", TestContext.CancellationToken,
                 GetCSharpResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -1184,7 +1186,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 """
     Public Class MyBadCollection
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -1211,7 +1213,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             return null;
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1249,7 +1251,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Return Nothing
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1266,7 +1268,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             return null;
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1283,7 +1285,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Return Nothing
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1324,7 +1326,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             return null;
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1375,7 +1377,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Return Nothing
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1386,7 +1388,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     using System.Collections;
 
     public class MyNonGenericQueue : Queue { }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1399,7 +1401,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     Public Class MyNonGenericQueue
         Inherits Queue
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1410,7 +1412,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     using System.Collections.Generic;
 
     public class MyGenericQueue<T> : Queue<T> { }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1423,7 +1425,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     Public Class MyGenericQueue(Of T)
         Inherits Queue(Of T)
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1434,7 +1436,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     using System.Collections.Generic;
 
     public class MyIntQueue : Queue<int> { }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1447,14 +1449,14 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     Public Class MyIntQueue
         Inherits Queue(Of Integer)
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
         public async Task CA1711_CSharp_Diagnostic_TypeDoesNotDeriveFromQueueAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(
-"public class MyBadQueue { }",
+"public class MyBadQueue { }", TestContext.CancellationToken,
                 GetCSharpResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -1470,7 +1472,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 """
     Public Class MyBadQueue
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -1487,7 +1489,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     using System.Collections;
 
     public class MyNonGenericStack : Stack { }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1500,7 +1502,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     Public Class MyNonGenericStack
         Inherits Stack
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1511,7 +1513,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     using System.Collections.Generic;
 
     public class MyGenericStack<T> : Stack<T> { }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1524,7 +1526,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     Public Class MyGenericStack(Of T)
         Inherits Stack(Of T)
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1535,7 +1537,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     using System.Collections.Generic;
 
     public class MyIntStack : Stack<int> { }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1548,14 +1550,14 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     Public Class MyIntStack
         Inherits Stack(Of Integer)
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
         public async Task CA1711_CSharp_Diagnostic_TypeDoesNotDeriveFromStackAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(
-"public class MyBadStack { }",
+"public class MyBadStack { }", TestContext.CancellationToken,
                 GetCSharpResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -1571,7 +1573,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 """
     Public Class MyBadStack
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -1592,7 +1594,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
     [Serializable]
     public class MyBadDataSetCollection : DataSet { }
-    """,
+    """, TestContext.CancellationToken,
                 GetCSharpResultAt(
                     5, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -1612,7 +1614,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     Public Class MyBadDataSetCollection
         Inherits DataSet
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     5, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -1630,7 +1632,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
     [Serializable]
     public class MyBadDataTableCollection : DataTable { }
-    """,
+    """, TestContext.CancellationToken,
                 GetCSharpResultAt(
                     5, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -1650,7 +1652,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     Public Class MyBadDataTableCollection
         Inherits DataTable
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     5, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule,
@@ -1662,7 +1664,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         public async Task CA1711_CSharp_Diagnostic_TypeNameEndsWithExAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(
-"public class MyClassEx { }",
+"public class MyClassEx { }", TestContext.CancellationToken,
                 GetCSharpResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNewerVersionRule,
@@ -1677,7 +1679,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 """
     Public Class MyClassEx
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNewerVersionRule,
@@ -1689,7 +1691,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         public async Task CA1711_CSharp_NoDiagnostic_TypeNameNameIsExAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(
-"public class Ex { }");
+"public class Ex { }", TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1699,14 +1701,14 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 """
     Public Class Ex
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
         public async Task CA1711_CSharp_Diagnostic_TypeNameEndsWithNewAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(
-"public class MyClassNew { }",
+"public class MyClassNew { }", TestContext.CancellationToken,
 
                 GetCSharpResultAt(
                     1, 14,
@@ -1722,7 +1724,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 """
     Public Class MyClassNew
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     1, 14,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNewerVersionRule,
@@ -1739,7 +1741,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     {
         public void MyMethodNew() { }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1751,7 +1753,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         Public Sub MyMethodNew()
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1764,7 +1766,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         public void MyMethod() { }
         public void MyMethodNew() { }
     }
-    """,
+    """, TestContext.CancellationToken,
                 GetCSharpResultAt(
                     4, 17,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.MemberNewerVersionRule,
@@ -1784,7 +1786,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         Public Sub MyMethodNew()
         End Sub
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     5, 16,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.MemberNewerVersionRule,
@@ -1810,7 +1812,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     {
         public void MyMethodNew() { }
     }
-    """,
+    """, TestContext.CancellationToken,
                 GetCSharpResultAt(
                     12, 17,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.MemberNewerVersionRule,
@@ -1838,7 +1840,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         Public Sub MyMethodNew()
         End Sub
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     13, 16,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.MemberNewerVersionRule,
@@ -1864,7 +1866,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     {
         public void MyMethodNew() { }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1885,7 +1887,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         Public Sub MyMethodNew() Implements MyBaseInterface.MyMethodNew
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1897,7 +1899,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     {
         public void MyMethodEx() { }
     }
-    """,
+    """, TestContext.CancellationToken,
                 GetCSharpResultAt(
                     3, 17,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.MemberNewerVersionRule,
@@ -1914,7 +1916,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         Public Sub MyMethodEx()
         End Sub
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     2, 16,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.MemberNewerVersionRule,
@@ -1931,7 +1933,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     {
         private void MyMethodEx() { }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1943,7 +1945,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         Private Sub MyMethodEx()
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1960,7 +1962,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     {
         public override void MyMethodEx() { }
     }
-    """,
+    """, TestContext.CancellationToken,
                 // Diagnostic for the base class method, but none for the override.
                 GetCSharpResultAt(
                     3, 25,
@@ -1987,7 +1989,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     {
         public void MyMethodEx() { }
     }
-    """,
+    """, TestContext.CancellationToken,
                 // Diagnostic for the interface method, but none for the implementation.
                 GetCSharpResultAt(
                     3, 10,
@@ -2014,7 +2016,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         Public Sub MyMethodEx() Implements MyBaseInterface.MyMethodEx
         End Sub
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 // Diagnostic for the interface method, but none for the implementation.
                 GetBasicResultAt(
                     2, 9,
@@ -2032,7 +2034,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     {
         public void MyMethodImpl() { }
     }
-    """,
+    """, TestContext.CancellationToken,
                 GetCSharpResultAt(
                     3, 17,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.MemberWithAlternateRule,
@@ -2050,7 +2052,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         Public Sub MyMethodImpl()
         End Sub
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     2, 16,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.MemberWithAlternateRule,
@@ -2075,7 +2077,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         Public Overrides Sub MyMethodEx()
         End Sub
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 // Diagnostic for the base class method, but none for the override.
                 GetBasicResultAt(
                     2, 28,
@@ -2096,7 +2098,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         public delegate void EventCallback(object sender, EventArgs e);
         public event EventCallback MyEventEx;
     }
-    """,
+    """, TestContext.CancellationToken,
                 GetCSharpResultAt(
                     6, 32,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.MemberNewerVersionRule,
@@ -2115,7 +2117,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         Public Delegate Sub EventCallback(sender As Object, e As EventArgs)
         Public Event MyEventEx As EventCallback
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     5, 18,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.MemberNewerVersionRule,
@@ -2132,7 +2134,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     {
         public int MyPropertyEx { get; set; }
     }
-    """,
+    """, TestContext.CancellationToken,
                 GetCSharpResultAt(
                     3, 16,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.MemberNewerVersionRule,
@@ -2154,7 +2156,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             End Set
         End Property
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     2, 21,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.MemberNewerVersionRule,
@@ -2171,7 +2173,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     {
         public int MyFieldEx;
     }
-    """,
+    """, TestContext.CancellationToken,
                 GetCSharpResultAt(
                     3, 16,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.MemberNewerVersionRule,
@@ -2187,7 +2189,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     Public Class [MyClass]
         Public MyFieldEx As Integer
     End Class
-    """,
+    """, TestContext.CancellationToken,
                 GetBasicResultAt(
                     2, 12,
                     IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.MemberNewerVersionRule,
@@ -2204,7 +2206,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     X,
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(2, 13, IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule, "SomeEnumFlag", IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.FlagSuffix));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -2212,7 +2214,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 Public Enum SomeEnumFlag
                     X
                 End Enum
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(2, 13, IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule, "SomeEnumFlag", IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.FlagSuffix));
         }
 
@@ -2225,7 +2227,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     X,
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(2, 13, IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule, "SomeEnumFlags", IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.FlagsSuffix));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -2233,7 +2235,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 Public Enum SomeEnumFlags
                     X
                 End Enum
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(2, 13, IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.TypeNoAlternateRule, "SomeEnumFlags", IdentifiersShouldNotHaveIncorrectSuffixAnalyzer.FlagsSuffix));
         }
 
@@ -2261,7 +2263,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """), },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -2285,7 +2287,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """), },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, DiagnosticDescriptor rule, params string[] arguments)

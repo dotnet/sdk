@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.ImmutableCollections.UnitTests
     [TestClass]
     public class DoNotCallToImmutableCollectionOnAnImmutableCollectionValueFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         public static readonly TheoryData<string> CollectionNames_Arity1 = new()
         {
             nameof(ImmutableArray),
@@ -65,7 +67,7 @@ namespace Microsoft.NetCore.Analyzers.ImmutableCollections.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(initial, expected);
+            await VerifyCS.VerifyCodeFixAsync(initial, expected, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -99,7 +101,7 @@ namespace Microsoft.NetCore.Analyzers.ImmutableCollections.UnitTests
                 	End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(initial, expected);
+            await VerifyVB.VerifyCodeFixAsync(initial, expected, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -137,7 +139,7 @@ namespace Microsoft.NetCore.Analyzers.ImmutableCollections.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(initial, expected);
+            await VerifyCS.VerifyCodeFixAsync(initial, expected, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -171,7 +173,7 @@ namespace Microsoft.NetCore.Analyzers.ImmutableCollections.UnitTests
                 	End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(initial, expected);
+            await VerifyVB.VerifyCodeFixAsync(initial, expected, TestContext.CancellationToken);
         }
     }
 }

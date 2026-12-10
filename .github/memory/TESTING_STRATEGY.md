@@ -14,7 +14,7 @@ are colocated under
 
 | Concern | Canonical source |
 | --- | --- |
-| Local test selection, source-to-project fallback mappings, product-layout freshness, and execution | [`run-tests` skill](../skills/run-tests/SKILL.md) |
+| Local test selection, source-to-project fallback mappings, product-layout freshness, and execution | [`run-tests` skill](../../.agents/skills/run-tests/SKILL.md) |
 | Test authoring, `SdkTest`, `SdkTestContext`, assets, parallelism, snapshots, and Helix-safe paths | [`test/AGENTS.md`](../../test/AGENTS.md) |
 | Shared test harness | [`test/Microsoft.NET.TestFramework.MSTest`](../../test/Microsoft.NET.TestFramework.MSTest) |
 | Configured PR test scopes and trigger paths | [`test/ConditionalTests.props`](../../test/ConditionalTests.props) |

@@ -209,6 +209,13 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.ParameterValidationAnalys
                 => GetEmptyAnalysisDataHelper();
             protected override ParameterValidationAnalysisData GetExitBlockOutputData(ParameterValidationAnalysisResult analysisResult)
                 => GetClonedAnalysisDataHelper(analysisResult.ExitBlockOutput.Data);
+
+#if DEBUG
+            protected override bool IsEquivalentAnalysisResultSpecific(ParameterValidationAnalysisResult memoizedResult, ParameterValidationAnalysisResult newResult)
+                => memoizedResult.HazardousParameterUsages.Count == newResult.HazardousParameterUsages.Count &&
+                    memoizedResult.HazardousParameterUsages.All(entry =>
+                        newResult.HazardousParameterUsages.TryGetValue(entry.Key, out var newUsage) && entry.Value == newUsage);
+#endif
             protected override void ApplyMissingCurrentAnalysisDataForUnhandledExceptionData(ParameterValidationAnalysisData dataAtException, ThrownExceptionInfo throwBranchWithExceptionType)
                 => ApplyMissingCurrentAnalysisDataForUnhandledExceptionData(dataAtException, CurrentAnalysisData);
             protected override bool Equals(ParameterValidationAnalysisData value1, ParameterValidationAnalysisData value2)

@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class ProvideObsoleteAttributeMessageTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharpSimpleCasesAsync()
         {
@@ -42,7 +44,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 [Obsolete]
                 public delegate void del(int x);
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(4, 2, "A"),
             GetCSharpResultAt(7, 6, ".ctor"),
             GetCSharpResultAt(9, 6, "field"),
@@ -81,7 +83,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 <Obsolete>
                 Public Delegate Sub del(x As Integer)
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(4, 2, "A"),
             GetBasicResultAt(6, 6, ".ctor"),
             GetBasicResultAt(9, 6, "field"),
@@ -116,7 +118,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 interface I {}
                 [Obsolete]
                 delegate void del(int x);
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -145,7 +147,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 End Interface
                 <Obsolete>
                 Delegate Sub del(x As Integer)
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -166,7 +168,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     [Obsolete("valid", false)]
                     void Method() {}
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -188,7 +190,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Sub Method()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, string symbolName)

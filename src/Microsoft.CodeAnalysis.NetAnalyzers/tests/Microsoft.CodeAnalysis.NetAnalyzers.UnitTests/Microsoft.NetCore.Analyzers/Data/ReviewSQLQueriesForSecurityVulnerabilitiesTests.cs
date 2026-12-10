@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
     [TestClass]
     public class ReviewSQLQueriesForSecurityVulnerabilitiesTests
     {
+        public TestContext TestContext { get; set; }
+
         private static DiagnosticResult GetCSharpResultAt(int line, int column, string invokedSymbol, string containingMethod)
 #pragma warning disable RS0030 // Do not use banned APIs
             => VerifyCS.Diagnostic()
@@ -254,7 +256,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         var t = new Test(str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -271,7 +273,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c.CommandText = "asdf";
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -282,7 +284,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c.CommandText = "asdf"
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -305,7 +307,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1("asdf");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -322,7 +324,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c as New Command1("asdf")
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
 
         }
 
@@ -346,7 +348,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Adapter a = new Adapter1("asdf");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -363,7 +365,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim a as New Adapter1("asdf")
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -382,7 +384,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c.CommandText = str;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -394,7 +396,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c.CommandText = str
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -419,7 +421,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1(str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -437,7 +439,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c as New Command1(str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -461,7 +463,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Adapter a = new Adapter1(str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -480,7 +482,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim a as New Adapter1(str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -507,7 +509,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1("");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -529,7 +531,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c as New Command1(str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -555,7 +557,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Adapter a = new Adapter1(str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -577,7 +579,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim a as New Adapter1(str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -606,7 +608,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command2("");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -632,7 +634,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c as New Command2(str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -661,7 +663,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Adapter a = new Adapter2(str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -688,7 +690,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim a as New Adapter2(str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -710,7 +712,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c.NotCommandText = str;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -729,7 +731,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c.NotCommandText = str
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -746,7 +748,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         string commandText = c.CommandText;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -757,7 +759,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim str As String = c.CommandText
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -782,7 +784,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         string commandText = c.CommandText;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -802,7 +804,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim commandText As String = c.CommandText
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -826,7 +828,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c.M2(str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -845,7 +847,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c.M2(str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
 
         }
 
@@ -870,7 +872,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         a.M2(str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -889,7 +891,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         a.M2(str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -912,7 +914,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         var a = new Adapter1(str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -931,7 +933,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         a.M2(str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -955,7 +957,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -973,7 +975,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1(str, str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -997,7 +999,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Adapter1 c = new Adapter1(str, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -1015,7 +1017,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Adapter1(str, str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1039,7 +1041,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Command c = new Command1("", str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -1057,7 +1059,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1("", str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1081,7 +1083,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         var a = new Adapter1("", str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 {SetupCodeBasic}
@@ -1099,7 +1101,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim a As New Adapter1("", str)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1118,7 +1120,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c.CommandText = str;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(92, 9, "string Command.CommandText", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($"""
@@ -1132,7 +1134,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c.CommandText = str
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(128, 9, "Property Command.CommandText As String", "M1"));
         }
 
@@ -1153,7 +1155,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c.CommandText = str;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(93, 9, "string Command.CommandText", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($"""
@@ -1168,7 +1170,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c.CommandText = str
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(129, 9, "Property Command.CommandText As String", "M1"));
         }
 
@@ -1195,7 +1197,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(98, 21, "Command1.Command1(string parameter)", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($"""
@@ -1214,7 +1216,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1(str)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(133, 18, "Sub Command1.New(parameter As String)", "M1"));
         }
 
@@ -1242,7 +1244,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(98, 17, "Adapter1.Adapter1(string command)", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($"""
@@ -1261,7 +1263,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim a As New Adapter1(str)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(133, 18, "Sub Adapter1.New(command As String)", "M1"));
 
             // Constructor parameter named cmd
@@ -1285,7 +1287,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(98, 17, "Adapter1.Adapter1(string cmd)", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($"""
@@ -1304,7 +1306,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim a As New Adapter1(str)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(133, 18, "Sub Adapter1.New(cmd As String)", "M1"));
         }
 
@@ -1323,7 +1325,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c.CommandText = str;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(91, 9, "string Command.CommandText", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($"""
@@ -1336,7 +1338,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c.CommandText = str
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(127, 9, "Property Command.CommandText As String", "M1"));
 
         }
@@ -1361,7 +1363,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c.CommandText = str;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(96,9): warning CA2100: Review if the query string passed to 'string Command1.CommandText' in 'M1', accepts any user input.
             GetCSharpResultAt(96, 9, "string Command1.CommandText", "M1"));
 
@@ -1381,7 +1383,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         c.CommandText = str
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(133,9): warning CA2100: Review if the query string passed to 'Property Command1.CommandText As String' in 'M1', accepts any user input.
             GetBasicResultAt(133, 9, "Property Command1.CommandText As String", "M1"));
         }
@@ -1408,7 +1410,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(97, 21, "Command1.Command1(string parameter)", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($"""
@@ -1426,7 +1428,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1(str)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(132, 18, "Sub Command1.New(parameter As String)", "M1"));
         }
 
@@ -1453,7 +1455,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(97, 21, "Adapter1.Adapter1(string command)", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($"""
@@ -1471,7 +1473,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim a As New Adapter1(str)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(132, 18, "Sub Adapter1.New(command As String)", "M1"));
 
             // Constructor parameter named cmd
@@ -1495,7 +1497,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(97, 21, "Adapter1.Adapter1(string cMd)", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($"""
@@ -1513,7 +1515,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim a As New Adapter1(str)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(132, 18, "Sub Adapter1.New(cmD As String)", "M1"));
         }
 
@@ -1540,7 +1542,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(98, 21, "Command1.Command1(string cmd, string parameter2)", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($"""
@@ -1560,7 +1562,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1(str, str)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(134, 18, "Sub Command1.New(cmd As String, parameter2 As String)", "M1"));
         }
 
@@ -1587,7 +1589,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(98, 21, "Adapter1.Adapter1(string cmd, string parameter2)", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($"""
@@ -1607,7 +1609,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Adapter1(str, str)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(134, 18, "Sub Adapter1.New(cmd As String, parameter2 As String)", "M1"));
         }
 
@@ -1634,7 +1636,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(98, 21, "Command1.Command1(string cmd, string command)", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($"""
@@ -1654,7 +1656,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Command1(str, str)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(134, 18, "Sub Command1.New(cmd As String, command As String)", "M1"));
         }
 
@@ -1681,7 +1683,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(98, 21, "Adapter1.Adapter1(string cmd, string command)", "M1"));
 
             await VerifyVB.VerifyAnalyzerAsync($"""
@@ -1701,7 +1703,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         Dim c As New Adapter1(str, str)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(134, 18, "Sub Adapter1.New(cmd As String, command As String)", "M1"));
         }
 
@@ -1710,12 +1712,12 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
         {
             await VerifyCS.VerifyAnalyzerAsync("""
                 class C { }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Class C
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1761,7 +1763,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                         GetCSharpResultAt(102, 21, "string Command.CommandText", "Page_Load")
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1810,7 +1812,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                 );
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var vbTest = new VerifyVB.Test
             {
@@ -1848,7 +1850,7 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
                 );
             }
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3613, "https://github.com/dotnet/roslyn-analyzers/issues/3613")]
@@ -1856,11 +1858,11 @@ namespace Microsoft.NetCore.Analyzers.Data.UnitTests
         {
             await VerifyCS.VerifyAnalyzerAsync("""
                 [assembly: System.Diagnostics.CodeAnalysis.SuppressMessage("Category", "Id")]
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 <assembly: System.Diagnostics.CodeAnalysis.SuppressMessage("Category", "Id")>
-                """);
+                """, TestContext.CancellationToken);
         }
     }
 }

@@ -58,7 +58,7 @@ renamed, or changes purpose. Its loading map must list exactly the files that ex
 Review the affected area for:
 
 - the root and nearest area `AGENTS.md`
-- `.github/skills/*/SKILL.md`, `.claude/skills/*/SKILL.md`, and `.github/agents/*.agent.md`
+- `.agents/skills/*/SKILL.md` and `.github/agents/*.agent.md`
 - contributor and area guidance under `documentation/`
 - command help, usage text, completion and Verify snapshots
 

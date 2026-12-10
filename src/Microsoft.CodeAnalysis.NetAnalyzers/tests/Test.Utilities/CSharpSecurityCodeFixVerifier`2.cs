@@ -24,23 +24,23 @@ namespace Test.Utilities
         public static DiagnosticResult Diagnostic(DiagnosticDescriptor descriptor)
             => CSharpCodeFixVerifier<TAnalyzer, TCodeFix, DefaultVerifier>.Diagnostic(descriptor);
 
-        public static async Task VerifyAnalyzerAsync([StringSyntax("C#-test")] string source, params DiagnosticResult[] expected)
+        public static async Task VerifyAnalyzerAsync([StringSyntax("C#-test")] string source, CancellationToken cancellationToken, params DiagnosticResult[] expected)
         {
             var test = new Test
             {
                 TestCode = source,
             };
 
-            await RunTestAsync(test, expected);
+            await RunTestAsync(test, cancellationToken, expected);
         }
 
-        public static Task VerifyCodeFixAsync([StringSyntax("C#-test")] string source, [StringSyntax("C#-test")] string fixedSource)
-            => VerifyCodeFixAsync(source, DiagnosticResult.EmptyDiagnosticResults, fixedSource);
+        public static Task VerifyCodeFixAsync([StringSyntax("C#-test")] string source, [StringSyntax("C#-test")] string fixedSource, CancellationToken cancellationToken)
+            => VerifyCodeFixAsync(source, DiagnosticResult.EmptyDiagnosticResults, fixedSource, cancellationToken);
 
-        public static Task VerifyCodeFixAsync([StringSyntax("C#-test")] string source, DiagnosticResult expected, [StringSyntax("C#-test")] string fixedSource)
-            => VerifyCodeFixAsync(source, new[] { expected }, fixedSource);
+        public static Task VerifyCodeFixAsync([StringSyntax("C#-test")] string source, DiagnosticResult expected, [StringSyntax("C#-test")] string fixedSource, CancellationToken cancellationToken)
+            => VerifyCodeFixAsync(source, new[] { expected }, fixedSource, cancellationToken);
 
-        public static async Task VerifyCodeFixAsync([StringSyntax("C#-test")] string source, DiagnosticResult[] expected, [StringSyntax("C#-test")] string fixedSource)
+        public static async Task VerifyCodeFixAsync([StringSyntax("C#-test")] string source, DiagnosticResult[] expected, [StringSyntax("C#-test")] string fixedSource, CancellationToken cancellationToken)
         {
             var test = new Test
             {
@@ -48,13 +48,13 @@ namespace Test.Utilities
                 FixedCode = fixedSource,
             };
 
-            await RunTestAsync(test, expected);
+            await RunTestAsync(test, cancellationToken, expected);
         }
 
-        public static async Task RunTestAsync(Test test, params DiagnosticResult[] expected)
+        public static async Task RunTestAsync(Test test, CancellationToken cancellationToken, params DiagnosticResult[] expected)
         {
             test.ExpectedDiagnostics.AddRange(expected);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(cancellationToken);
         }
     }
 }

@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class SslProtocolsAnalyzerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task DocSample1_CSharp_ViolationAsync()
         {
@@ -32,7 +34,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         SslProtocols protocols = SslProtocols.Tls11 | SslProtocols.Tls12;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 34, SslProtocolsAnalyzer.DeprecatedRule, "Tls11"),
             GetCSharpResultAt(10, 55, SslProtocolsAnalyzer.HardcodedRule, "Tls12"));
         }
@@ -52,7 +54,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(8, 44, SslProtocolsAnalyzer.DeprecatedRule, "Tls11"),
             GetBasicResultAt(8, 66, SslProtocolsAnalyzer.HardcodedRule, "Tls12"));
         }
@@ -73,7 +75,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         SslProtocols sslProtocols = (SslProtocols) 768;    // TLS 1.1
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 37, SslProtocolsAnalyzer.DeprecatedRule, "768"));
         }
 
@@ -92,7 +94,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(8, 44, SslProtocolsAnalyzer.DeprecatedRule, "768"));
         }
 
@@ -112,7 +114,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         SslProtocols sslProtocols = SslProtocols.None;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -129,7 +131,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Dim sslProtocols As SslProtocols = SslProtocols.None
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -148,7 +150,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         SslProtocols sslProtocols = SslProtocols.Tls12;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 37, SslProtocolsAnalyzer.HardcodedRule, "Tls12"));
         }
 
@@ -167,7 +169,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     End Function
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(8, 16, SslProtocolsAnalyzer.HardcodedRule, "Tls12"));
         }
 
@@ -187,7 +189,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         return (SslProtocols) 3072;    // TLS 1.2
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 16, SslProtocolsAnalyzer.HardcodedRule, "3072"));
         }
 
@@ -206,7 +208,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     End Function
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(8, 16, SslProtocolsAnalyzer.HardcodedRule, "3072"));
         }
 
@@ -227,7 +229,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         sslStream.AuthenticateAsClient(targetHost, clientCertificates, SslProtocols.Ssl2, false);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 72, SslProtocolsAnalyzer.DeprecatedRule, "Ssl2"));
         }
 
@@ -248,7 +250,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         sslStream.AuthenticateAsClient(targetHost, clientCertificates, SslProtocols.Tls12, false);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 72, SslProtocolsAnalyzer.HardcodedRule, "Tls12"));
         }
 
@@ -268,7 +270,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         sslStream.AuthenticateAsClient(targetHost, clientCertificates, SslProtocols.None, false);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -286,7 +288,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var a = SslProtocols.Ssl3;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 17, SslProtocolsAnalyzer.DeprecatedRule, "Ssl3"));
         }
 
@@ -305,7 +307,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var a = SslProtocols.Tls;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 17, SslProtocolsAnalyzer.DeprecatedRule, "Tls"));
         }
 
@@ -324,7 +326,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         SslProtocols protocols = SslProtocols.Tls11;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 34, SslProtocolsAnalyzer.DeprecatedRule, "Tls11"));
         }
 
@@ -343,7 +345,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var a = SslProtocols.Default;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 17, SslProtocolsAnalyzer.DeprecatedRule, "Default"));
         }
 
@@ -362,7 +364,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         SslProtocols protocols = SslProtocols.Tls12;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 34, SslProtocolsAnalyzer.HardcodedRule, "Tls12"));
         }
 
@@ -395,7 +397,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(9, 34, SslProtocolsAnalyzer.HardcodedRule, "Tls13"),
                     },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -413,7 +415,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         SslProtocols protocols = SslProtocols.Tls12 | SslProtocols.Tls11;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 34, SslProtocolsAnalyzer.HardcodedRule, "Tls12"),
                 GetCSharpResultAt(9, 55, SslProtocolsAnalyzer.DeprecatedRule, "Tls11"));
         }
@@ -435,7 +437,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         this.SslProtocols |= (SslProtocols)192;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(11, 30, SslProtocolsAnalyzer.DeprecatedRule, "192"));
         }
 
@@ -457,7 +459,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         this.SslProtocols = (SslProtocols)384;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(11, 29, SslProtocolsAnalyzer.DeprecatedRule, "384"));
         }
 
@@ -478,7 +480,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         this.SslProtocols = input | (SslProtocols)768;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(11, 37, SslProtocolsAnalyzer.DeprecatedRule, "768"));
         }
 
@@ -499,7 +501,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         this.SslProtocols = input | (SslProtocols)12288;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(11, 37, SslProtocolsAnalyzer.HardcodedRule, "12288"));
         }
 
@@ -520,7 +522,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         this.SslProtocols = SslProtocols.Tls12 | SslProtocols.Tls11 | (SslProtocols)192;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(11, 29, SslProtocolsAnalyzer.HardcodedRule, "Tls12"),
                 GetCSharpResultAt(11, 50, SslProtocolsAnalyzer.DeprecatedRule, "Tls11"));
         }
@@ -540,7 +542,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         SslProtocols protocols = SslProtocols.Tls12 | (SslProtocols)192;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 VerifyCS.Diagnostic(SslProtocolsAnalyzer.HardcodedRule).WithSpan(9, 34, 9, 52).WithArguments("Tls12"),
                 VerifyCS.Diagnostic(SslProtocolsAnalyzer.DeprecatedRule).WithSpan(9, 34, 9, 72).WithArguments("3264"));
         }
@@ -562,7 +564,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         (this.SslProtocols, i) = ((SslProtocols)384, 384);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
             // Ideally we'd handle the IDeconstructionAssignment, but this code pattern seems unlikely.
         }
 
@@ -581,7 +583,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         SslProtocols sslProtocols = (SslProtocols)(24 + 24);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 37, SslProtocolsAnalyzer.DeprecatedRule, "48"));
         }
 
@@ -599,7 +601,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         int i = 384 | 768;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, DiagnosticDescriptor rule, params string[] arguments)

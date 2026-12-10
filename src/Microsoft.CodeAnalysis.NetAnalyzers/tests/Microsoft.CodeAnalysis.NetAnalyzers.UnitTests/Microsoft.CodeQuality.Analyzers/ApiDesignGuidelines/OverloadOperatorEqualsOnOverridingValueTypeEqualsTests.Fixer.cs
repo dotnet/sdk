@@ -50,7 +50,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             return !(left == right);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -81,7 +81,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Return Not left = right
         End Operator
     End Structure
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -144,7 +144,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             return !(left == right);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -195,7 +195,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Return Not left = right
         End Operator
     End Structure
-    """);
+    """, TestContext.CancellationToken);
         }
     }
 }

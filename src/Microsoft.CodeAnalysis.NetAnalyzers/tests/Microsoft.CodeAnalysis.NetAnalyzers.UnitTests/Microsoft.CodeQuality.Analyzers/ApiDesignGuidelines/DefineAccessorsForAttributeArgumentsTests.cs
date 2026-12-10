@@ -14,6 +14,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 {
     public partial class DefineAccessorsForAttributeArgumentsTests
     {
+        public TestContext TestContext { get; set; }
+
         #region No Diagnostic Tests
 
         [TestMethod]
@@ -61,7 +63,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         set { m_firstInitial = value; }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -112,7 +114,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 		End Set
                 	End Property
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -314,7 +316,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         get { return m_name; }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -525,7 +527,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 		End Get
                 	End Property
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -601,7 +603,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         internal set { m_name = value; }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -686,7 +688,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 		End Set
                 	End Property
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -957,7 +959,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         get { return m_firstLetter; }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1237,7 +1239,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 		End Get
                 	End Property
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1327,7 +1329,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1417,7 +1419,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 		End Property
                 	End Class
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1533,7 +1535,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         get { return m_data; }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1651,7 +1653,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 		End Get
                 	End Property
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion
@@ -1717,7 +1719,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1019CSharpDefaultResultAt(9, 43, "name", "NoAccessorTestAttribute"),
             GetCA1019CSharpDefaultResultAt(20, 43, "name", "SetterOnlyTestAttribute"),
             GetCA1019CSharpRemoveSetterResultAt(27, 9, "Name", "name"),
@@ -1783,7 +1785,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1019CSharpDefaultResultAt(9, 43, "name", "NoAccessorTestAttribute"),
             GetCA1019CSharpDefaultResultAt(20, 43, "name", "SetterOnlyTestAttribute"),
             GetCA1019CSharpRemoveSetterResultAt(27, 9, "Name", "name"),
@@ -1853,7 +1855,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 	End Property
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1019BasicDefaultResultAt(9, 17, "name", "NoAccessorTestAttribute"),
             GetCA1019BasicDefaultResultAt(19, 17, "name", "SetterOnlyTestAttribute"),
             GetCA1019BasicRemoveSetterResultAt(24, 3, "Name", "name"),
@@ -1923,7 +1925,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 	End Property
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1019BasicDefaultResultAt(9, 17, "name", "NoAccessorTestAttribute"),
             GetCA1019BasicDefaultResultAt(19, 17, "name", "SetterOnlyTestAttribute"),
             GetCA1019BasicRemoveSetterResultAt(24, 3, "Name", "name"),
@@ -2048,7 +2050,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1019CSharpIncreaseVisibilityResultAt(16, 9, "Name", "name"),
             GetCA1019CSharpIncreaseVisibilityResultAt(32, 9, "Name", "name"),
             GetCA1019CSharpIncreaseVisibilityResultAt(58, 9, "Name", "name"),
@@ -2192,7 +2194,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 	End Property
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1019BasicIncreaseVisibilityResultAt(14, 3, "Name", "name"),
             GetCA1019BasicIncreaseVisibilityResultAt(30, 3, "Name", "name"),
             GetCA1019BasicIncreaseVisibilityResultAt(54, 3, "Name", "name"),
@@ -2301,7 +2303,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1019CSharpIncreaseVisibilityResultAt(18, 13, "Name", "name"),
             GetCA1019CSharpIncreaseVisibilityResultAt(37, 13, "Name", "name"),
             GetCA1019CSharpIncreaseVisibilityResultAt(56, 13, "Name", "name"),
@@ -2411,7 +2413,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 	End Class
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1019BasicIncreaseVisibilityResultAt(15, 4, "Name", "name"),
             GetCA1019BasicIncreaseVisibilityResultAt(33, 4, "Name", "name"),
             GetCA1019BasicIncreaseVisibilityResultAt(51, 4, "Name", "name"),
@@ -2582,7 +2584,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1019CSharpDefaultResultAt(9, 45, "name", "ParentNoAccessorAttribute"),
             GetCA1019CSharpDefaultResultAt(19, 50, "name", "ChildNoParentAccessorAttribute"),
             GetCA1019CSharpIncreaseVisibilityResultAt(40, 9, "Name", "name"),
@@ -2757,7 +2759,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 	End Property
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1019BasicDefaultResultAt(9, 17, "name", "ParentNoAccessorAttribute"),
             GetCA1019BasicDefaultResultAt(18, 17, "name", "ChildNoParentAccessorAttribute"),
             GetCA1019BasicIncreaseVisibilityResultAt(37, 3, "Name", "name"),

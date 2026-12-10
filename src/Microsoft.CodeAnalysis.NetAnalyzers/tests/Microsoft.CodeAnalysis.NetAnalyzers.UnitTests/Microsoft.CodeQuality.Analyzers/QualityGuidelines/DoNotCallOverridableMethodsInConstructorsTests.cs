@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
     [TestClass]
     public class DoNotCallOverridableMethodsInConstructorsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA2214VirtualMethodCSharpAsync()
         {
@@ -31,7 +33,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     protected virtual void SomeMethod() { }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2214CSharpResultAt(6, 9));
         }
 
@@ -48,7 +50,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
 
                     protected virtual void SomeMethod() { }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -64,7 +66,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2214BasicResultAt(4, 9));
         }
 
@@ -79,7 +81,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     Overridable Sub SomeMethod()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -97,7 +99,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     protected abstract void SomeMethod();
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2214CSharpResultAt(6, 9));
         }
 
@@ -113,7 +115,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     MustOverride Sub SomeMethod()
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2214BasicResultAt(4, 9));
         }
 
@@ -134,7 +136,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     protected virtual void SomeOtherMethod() { }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2214CSharpResultAt(6, 9),
             GetCA2214CSharpResultAt(7, 9));
         }
@@ -154,7 +156,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
            GetCA2214BasicResultAt(4, 9),
            GetCA2214BasicResultAt(5, 9));
         }
@@ -182,7 +184,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     protected abstract void SomeMethod();
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2214CSharpResultAt(8, 13),
             GetCA2214CSharpResultAt(13, 13));
         }
@@ -205,7 +207,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     MustOverride Sub SomeMethod()
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2214BasicResultAt(5, 13),
             GetCA2214BasicResultAt(9, 13));
         }
@@ -223,7 +225,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         SomeMethod();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -237,7 +239,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         SomeMethod()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -276,7 +278,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                             """
                     },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -327,7 +329,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                             """
                     },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -373,7 +375,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                             """
                     },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -408,7 +410,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                             """
                     },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -430,7 +432,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -449,7 +451,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         End If
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1652, "https://github.com/dotnet/roslyn-analyzers/issues/1652")]
@@ -468,7 +470,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
 
                     protected abstract int M();
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1652, "https://github.com/dotnet/roslyn-analyzers/issues/1652")]
@@ -486,7 +488,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
 
                     Protected MustOverride Function M() As Integer
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4142, "https://github.com/dotnet/roslyn-analyzers/issues/4142")]
@@ -516,7 +518,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         // Content doesn't matter
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(5286, "https://github.com/dotnet/roslyn-analyzers/issues/5286")]
@@ -531,7 +533,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     }
                     public virtual void SomeMethod() {}
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(5286, "https://github.com/dotnet/roslyn-analyzers/issues/5286")]
@@ -545,7 +547,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     Public Overridable Sub SomeMethod()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCA2214CSharpResultAt(int line, int column)

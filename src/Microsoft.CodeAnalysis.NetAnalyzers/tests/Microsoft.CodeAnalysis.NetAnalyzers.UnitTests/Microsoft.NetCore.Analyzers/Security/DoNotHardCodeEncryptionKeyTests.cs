@@ -15,17 +15,18 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotHardCodeEncryptionKeyTests : TaintedDataAnalyzerTestBase<DoNotHardCodeEncryptionKey, DoNotHardCodeEncryptionKey>
     {
+
         protected override DiagnosticDescriptor Rule => DoNotHardCodeEncryptionKey.Rule;
 
         [TestMethod]
         [DataRow(0)]
         [DataRow(8)]
         public Task IndexedWritesPastLiteralBoundCSharp_NoDiagnosticAsync(int keyIndex)
-            => VerifyCS.VerifyAnalyzerAsync(CreateIndexedSourceCSharp(keyIndex, markDiagnostic: false));
+            => VerifyCS.VerifyAnalyzerAsync(CreateIndexedSourceCSharp(keyIndex, markDiagnostic: false), TestContext.CancellationToken);
 
         [TestMethod]
         public Task LatestIndexedWritePastLiteralBoundCSharp_DiagnosticAsync()
-            => VerifyCS.VerifyAnalyzerAsync(CreateIndexedSourceCSharp(15, markDiagnostic: true),
+            => VerifyCS.VerifyAnalyzerAsync(CreateIndexedSourceCSharp(15, markDiagnostic: true), TestContext.CancellationToken,
                 new DiagnosticResult(Rule).WithLocation(0).WithLocation(1).WithArguments(
                     "byte[] SymmetricAlgorithm.Key", "void TestClass.Method(int index)",
                     "byte[] Convert.FromBase64String(string s)", "void TestClass.Method(int index)"));
@@ -283,7 +284,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(17, 13, 7, 22, "byte[] SymmetricAlgorithm.Key", "void TestClass.SetKey(byte[] key)", "byte[]", "void TestClass.Emit()"));
         }
 
@@ -365,7 +366,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
             // Ideally, we'd treat _key as hardcoded.
         }
 
@@ -386,7 +387,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(key, someOtherBytesForIV);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 9, 9, 22, "ICryptoTransform SymmetricAlgorithm.CreateEncryptor(byte[] rgbKey, byte[] rgbIV)", "void TestClass.TestMethod(byte[] someOtherBytesForIV)", "byte[] Convert.FromBase64String(string s)", "void TestClass.TestMethod(byte[] someOtherBytesForIV)"));
         }
 
@@ -407,7 +408,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(key, someOtherBytesForIV);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 9, 9, 22, "ICryptoTransform SymmetricAlgorithm.CreateEncryptor(byte[] rgbKey, byte[] rgbIV)", "void TestClass.TestMethod(byte[] someOtherBytesForIV)", "byte[] Encoding.GetBytes(string s)", "void TestClass.TestMethod(byte[] someOtherBytesForIV)"));
         }
 
@@ -428,7 +429,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(key, someOtherBytesForIV);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 9, 9, 22, "ICryptoTransform SymmetricAlgorithm.CreateEncryptor(byte[] rgbKey, byte[] rgbIV)", "void TestClass.TestMethod(byte[] someOtherBytesForIV)", "byte[] Encoding.GetBytes(string s)", "void TestClass.TestMethod(byte[] someOtherBytesForIV)"));
         }
 
@@ -449,7 +450,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(key, someOtherBytesForIV);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 9, 9, 38, "ICryptoTransform SymmetricAlgorithm.CreateEncryptor(byte[] rgbKey, byte[] rgbIV)", "void TestClass.TestMethod(byte[] key, byte[] someOtherBytesForIV)", "string chars", "int ASCIIEncoding.GetBytes(string chars, int charIndex, int charCount, byte[] bytes, int byteIndex)"));
         }
 
@@ -471,7 +472,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(key, someOtherBytesForIV);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(12, 9, 10, 22, "ICryptoTransform SymmetricAlgorithm.CreateEncryptor(byte[] rgbKey, byte[] rgbIV)", "void TestClass.TestMethod(byte[] someOtherBytesForIV)", "byte[] Convert.FromBase64String(string s)", "void TestClass.TestMethod(byte[] someOtherBytesForIV)"));
         }
 
@@ -496,7 +497,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(14, 9, 12, 22, "ICryptoTransform SymmetricAlgorithm.CreateEncryptor(byte[] rgbKey, byte[] rgbIV)", "void TestClass.TestMethod(byte[] someOtherBytesForIV)", "byte[] Convert.FromBase64String(string s)", "void TestClass.TestMethod(byte[] someOtherBytesForIV)"));
         }
 
@@ -517,7 +518,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(rgbKey, someOtherBytesForIV);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 9, 9, 25, "ICryptoTransform SymmetricAlgorithm.CreateEncryptor(byte[] rgbKey, byte[] rgbIV)", "void TestClass.TestMethod(byte[] someOtherBytesForIV)", "byte[]", "void TestClass.TestMethod(byte[] someOtherBytesForIV)"));
         }
 
@@ -719,7 +720,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateDecryptor(rgbKey, someOtherBytesForIV);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 9, 9, 25, "ICryptoTransform SymmetricAlgorithm.CreateDecryptor(byte[] rgbKey, byte[] rgbIV)", "void TestClass.TestMethod(byte[] someOtherBytesForIV)", "byte[]", "void TestClass.TestMethod(byte[] someOtherBytesForIV)"));
         }
 
@@ -741,7 +742,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(rgbKey, someOtherBytesForIV);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(12, 9, 10, 25, "ICryptoTransform SymmetricAlgorithm.CreateEncryptor(byte[] rgbKey, byte[] rgbIV)", "void TestClass.TestMethod(byte[] someOtherBytesForIV)", "byte[]", "void TestClass.TestMethod(byte[] someOtherBytesForIV)"));
         }
 
@@ -762,7 +763,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.Key = rgbKey;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 9, 9, 25, "byte[] SymmetricAlgorithm.Key", "void TestClass.TestMethod(byte[] someOtherBytesForIV)", "byte[]", "void TestClass.TestMethod(byte[] someOtherBytesForIV)"));
         }
 
@@ -783,7 +784,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         aes.CreateEncryptor(rgbKey, someOtherBytesForIV);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 9, 9, 25, "ICryptoTransform SymmetricAlgorithm.CreateEncryptor(byte[] rgbKey, byte[] rgbIV)", "void TestClass.TestMethod(byte[] someOtherBytesForIV)", "byte[]", "void TestClass.TestMethod(byte[] someOtherBytesForIV)"));
         }
 
@@ -805,7 +806,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 13, 11, 23, "byte[] SymmetricAlgorithm.Key", "void TestClass.TestMethod()", "byte[]", "void TestClass.TestMethod()"));
         }
 
@@ -833,7 +834,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(rgbKey, someOtherBytesForIV);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(18, 9, 14, 22, "ICryptoTransform SymmetricAlgorithm.CreateEncryptor(byte[] rgbKey, byte[] rgbIV)", "void TestClass.TestMethod(byte[] someOtherBytesForIV)", "byte[]", "void TestClass.TestMethod(byte[] someOtherBytesForIV)"),
             GetCSharpResultAt(18, 9, 9, 25, "ICryptoTransform SymmetricAlgorithm.CreateEncryptor(byte[] rgbKey, byte[] rgbIV)", "void TestClass.TestMethod(byte[] someOtherBytesForIV)", "byte[]", "void TestClass.TestMethod(byte[] someOtherBytesForIV)"));
         }
@@ -854,7 +855,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(new byte[] {1, 2, 3, 4, 5}, someOtherBytesForIV);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 9, 10, 30, "ICryptoTransform SymmetricAlgorithm.CreateEncryptor(byte[] rgbKey, byte[] rgbIV)", "void TestClass.TestMethod(byte[] someOtherBytesForIV)", "byte[]", "void TestClass.TestMethod(byte[] someOtherBytesForIV)"));
         }
 
@@ -881,7 +882,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(rgbKey, someOtherBytesForIV);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(17, 9, 13, 22, "ICryptoTransform SymmetricAlgorithm.CreateEncryptor(byte[] rgbKey, byte[] rgbIV)", "void TestClass.TestMethod(byte[] someOtherBytesForIV, byte[] rgbKey)", "byte[]", "void TestClass.TestMethod(byte[] someOtherBytesForIV, byte[] rgbKey)"));
         }
 
@@ -907,7 +908,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(rgbKey, rgbIV);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(16, 9, 9, 22, "ICryptoTransform SymmetricAlgorithm.CreateEncryptor(byte[] rgbKey, byte[] rgbIV)", "void TestClass.CreateEncryptor(byte[] rgbKey, byte[] rgbIV)", "byte[] Convert.FromBase64String(string s)", "void TestClass.TestMethod(byte[] someOtherBytesForIV)"));
         }
 
@@ -933,7 +934,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.Key = rgbKey;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(16, 9, 9, 22, "byte[] SymmetricAlgorithm.Key", "void TestClass.CreateEncryptor(byte[] rgbKey)", "byte[] Convert.FromBase64String(string s)", "void TestClass.TestMethod()"));
         }
 
@@ -954,7 +955,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(rgbKey.Cast<byte>().ToArray(), someOtherBytesForIV);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
             // This case is a weird way of hardcoding a key.
             ////GetCSharpResultAt(12, 9, 10, 26, "ICryptoTransform SymmetricAlgorithm.CreateEncryptor(byte[] rgbKey, byte[] rgbIV)", "void TestClass.TestMethod(byte[] someOtherBytesForIV)", "byte[,]", "void TestClass.TestMethod(byte[] someOtherBytesForIV)"));
         }
@@ -981,7 +982,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(rgbKey.Cast<byte>().ToArray(), someOtherBytesForIV);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
             // This case is a weird way of hardcoding a key.
             ////GetCSharpResultAt(17, 9, 13, 13, "ICryptoTransform SymmetricAlgorithm.CreateEncryptor(byte[] rgbKey, byte[] rgbIV)", "void TestClass.TestMethod(byte[] someOtherBytesForIV, byte unknownByte)", "byte[]", "void TestClass.TestMethod(byte[] someOtherBytesForIV, byte unknownByte)"),
             ////GetCSharpResultAt(17, 9, 12, 13, "ICryptoTransform SymmetricAlgorithm.CreateEncryptor(byte[] rgbKey, byte[] rgbIV)", "void TestClass.TestMethod(byte[] someOtherBytesForIV, byte unknownByte)", "byte[]", "void TestClass.TestMethod(byte[] someOtherBytesForIV, byte unknownByte)"));
@@ -1009,7 +1010,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         return array;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 9, 9, 25, "ICryptoTransform SymmetricAlgorithm.CreateEncryptor(byte[] rgbKey, byte[] rgbIV)", "void TestClass.TestMethod(byte[] someOtherBytesForIV)", "byte[]", "void TestClass.TestMethod(byte[] someOtherBytesForIV)"));
         }
 
@@ -1034,7 +1035,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         return array;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1053,7 +1054,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(key, someOtherBytesForIV);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1072,7 +1073,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(key, someOtherBytesForIV);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1092,7 +1093,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(key, someOtherBytesForIV);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1112,7 +1113,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         MethodWithArrayParameter(t);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1134,7 +1135,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(rgbKey.Cast<byte>().ToArray(), someOtherBytesForIV);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1152,7 +1153,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(rgbKey, someOtherBytesForIV);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1172,7 +1173,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(rgbKey, someOtherBytesForIV);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1191,7 +1192,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(key, someOtherBytesForIV);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         // For now, it doesn't support checking return tainted source info.
@@ -1216,7 +1217,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.CreateEncryptor(key, someOtherBytesForIV);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2723, "https://github.com/dotnet/roslyn-analyzers/issues/2723")]
@@ -1234,7 +1235,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 class C
                 {
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
     }
 }

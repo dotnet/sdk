@@ -15,4 +15,19 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         object? TaskWrappedValuesMap { get; }
         LambdaAndLocalFunctionAnalysisInfo LambdaAndLocalFunctionAnalysisInfo { get; }
     }
+
+#if DEBUG
+    /// <summary>
+    /// Debug only access to the per-operation results of an <see cref="IDataFlowAnalysisResult{TAbstractAnalysisValue}"/>,
+    /// used to verify that re-using a memoized interprocedural analysis result is indistinguishable from a new analysis.
+    /// </summary>
+    internal interface IDataFlowAnalysisResultVerification<TAbstractAnalysisValue>
+    {
+        /// <summary>
+        /// Determines if <paramref name="other"/> has the same per-operation values and predicate kinds,
+        /// and equivalent nested interprocedural and standalone local function analysis results.
+        /// </summary>
+        bool HasEquivalentOperationResults(IDataFlowAnalysisResult<TAbstractAnalysisValue> other);
+    }
+#endif
 }

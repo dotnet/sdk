@@ -13,6 +13,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     [TestClass]
     public partial class UseAsSpanInsteadOfRangeIndexerTests
     {
+        public TestContext TestContext { get; set; }
+
 #pragma warning disable CA1819
         public static object[][] ArrayElementTypes { get; } =
             new[]
@@ -1073,7 +1075,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     """);
         }
 
-        private static Task TestCSAsync(string source, string corrected, params DiagnosticResult[] expected)
+        private Task TestCSAsync(string source, string corrected, params DiagnosticResult[] expected)
         {
             var test = new VerifyCS.Test
             {
@@ -1084,10 +1086,10 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             };
 
             test.ExpectedDiagnostics.AddRange(expected);
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
-        private static Task TestCSAsync(string source, params DiagnosticResult[] expected)
+        private Task TestCSAsync(string source, params DiagnosticResult[] expected)
         {
             var test = new VerifyCS.Test
             {
@@ -1097,7 +1099,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             };
 
             test.ExpectedDiagnostics.AddRange(expected);
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
     }
 }

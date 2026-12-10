@@ -18,6 +18,8 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
     [TestClass]
     public class UseValueTasksCorrectlyTests
     {
+        public TestContext TestContext { get; set; }
+
         private static string CSBoilerplate(string s) => s +
             """
 
@@ -114,7 +116,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         int i = await Helpers.ReturnsValueTaskOfInt();
                                     }
                                 }
-                """));
+                """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -135,7 +137,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         Dim i As Integer = Await Helpers.ReturnsValueTaskOfInt()
                                     End Function
                                 End Class
-                """));
+                """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -160,7 +162,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
 
                                     }
                                 }
-                """));
+                """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -184,7 +186,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                     private ValueTask ReturnsValueTask() => default;
                                     private ValueTask<T> ReturnsValueTaskOfT<T>() => default;
                                 }
-                """));
+                """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -238,7 +240,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                     }
                 },
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -263,7 +265,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         int i = await Helpers.ReturnsValueTaskOfInt().ConfigureAwait(false);
                                     }
                                 }
-                """));
+                """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -287,7 +289,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         Helpers.AcceptsValueTaskOfInt(Helpers.ReturnsValueTaskOfInt());
                                     }
                                 }
-                """));
+                """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -312,7 +314,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         Helpers.ReturnsValueTaskOfInt().Preserve();
                                     }
                                 }
-                """));
+                """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -337,7 +339,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         Helpers.ReturnsValueTaskOfInt().AsTask();
                                     }
                                 }
-                """));
+                """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -381,7 +383,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                     }
 
                                 }
-                """));
+                """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -420,7 +422,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         return vt;
                                     }
                                 }
-                """));
+                """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -447,7 +449,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         vt = Helpers.ReturnsValueTaskOfInt();
                                     }
                                 }
-                """));
+                """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -473,7 +475,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         await vt;
                                     }
                                 }
-                """));
+                """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -514,7 +516,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                                     T result = vt.Result;
                                                 }
                                             }
-                            """));
+                            """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -561,7 +563,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                                     T result = vt.Result;
                                                 }
                                             }
-                            """));
+                            """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -623,7 +625,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                                     }
                                                 }
                                             }
-                            """));
+                            """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -655,7 +657,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                                     }
                                                 }
                                             }
-                            """));
+                            """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -687,7 +689,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                                     }
                                                 }
                                             }
-                            """));
+                            """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -719,7 +721,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                                         }
                                                     }
                                                 }
-                                """));
+                                """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -751,7 +753,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                             ;
                                                 }
                                             }
-                            """));
+                            """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -777,7 +779,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         }
                                     }
                                 }
-                """));
+                """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -803,7 +805,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         }
                                     }
                                 }
-                """));
+                """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -820,7 +822,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                     public ValueTask<string> PropString => Helpers.ReturnsValueTaskOfT<string>();
                                     public ValueTask<int> PropInt => Helpers.ReturnsValueTaskOfInt();
                                 }
-                """));
+                """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -860,7 +862,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         }
                                     }
                                 }
-                """));
+                """), TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -892,7 +894,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         }
                                     }
                                 }
-                """));
+                """), TestContext.CancellationToken);
         }
 
         #endregion
@@ -920,7 +922,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         Helpers.ReturnsValueTaskOfInt().ConfigureAwait(true);
                                     }
                                 }
-                """),
+                """), TestContext.CancellationToken,
                 GetCSharpResultAt(9, 25, UseValueTasksCorrectlyAnalyzer.UnconsumedRule),
                 GetCSharpResultAt(10, 25, UseValueTasksCorrectlyAnalyzer.UnconsumedRule),
                 GetCSharpResultAt(11, 25, UseValueTasksCorrectlyAnalyzer.UnconsumedRule),
@@ -949,7 +951,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                     End Sub
                                 End Class
 
-                """),
+                """), TestContext.CancellationToken,
                 GetBasicResultAt(7, 25, UseValueTasksCorrectlyAnalyzer.UnconsumedRule),
                 GetBasicResultAt(8, 25, UseValueTasksCorrectlyAnalyzer.UnconsumedRule),
                 GetBasicResultAt(9, 25, UseValueTasksCorrectlyAnalyzer.UnconsumedRule),
@@ -978,7 +980,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         ValueTask<int> vt2 = Helpers.ReturnsValueTaskOfInt();
                                     }
                                 }
-                """)
+                """), TestContext.CancellationToken
             );
         }
 
@@ -1002,7 +1004,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         ValueTask<int> vt2 = Helpers.ReturnsValueTaskOfInt();
                                     }
                                 }
-                """)
+                """), TestContext.CancellationToken
             );
         }
 
@@ -1023,7 +1025,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         Helpers.AcceptsTValue(Helpers.ReturnsValueTaskOfInt());
                                     }
                                 }
-                """),
+                """), TestContext.CancellationToken,
                 GetCSharpResultAt(9, 47, UseValueTasksCorrectlyAnalyzer.GeneralRule),
                 GetCSharpResultAt(10, 47, UseValueTasksCorrectlyAnalyzer.GeneralRule),
                 GetCSharpResultAt(11, 47, UseValueTasksCorrectlyAnalyzer.GeneralRule)
@@ -1050,7 +1052,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         _ = Helpers.ReturnsValueTaskOfInt().Result;
                                     }
                                 }
-                """),
+                """), TestContext.CancellationToken,
                 GetCSharpResultAt(9, 25, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule),
                 GetCSharpResultAt(10, 25, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule),
                 GetCSharpResultAt(11, 25, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule),
@@ -1084,7 +1086,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         _ = vt3.Result;
                                     }
                                 }
-                """),
+                """), TestContext.CancellationToken,
                 GetCSharpResultAt(9, 41, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule),
                 GetCSharpResultAt(12, 49, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule),
                 GetCSharpResultAt(15, 46, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule),
@@ -1117,7 +1119,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         _ = vt3.Result;
                                     }
                                 }
-                """),
+                """), TestContext.CancellationToken,
                 GetCSharpResultAt(9, 31, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule),
                 GetCSharpResultAt(12, 31, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule),
                 GetCSharpResultAt(15, 31, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule),
@@ -1151,7 +1153,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         await vt3;
                                     }
                                 }
-                """),
+                """), TestContext.CancellationToken,
                 GetCSharpResultAt(9, 41, UseValueTasksCorrectlyAnalyzer.DoubleConsumptionRule),
                 GetCSharpResultAt(12, 49, UseValueTasksCorrectlyAnalyzer.DoubleConsumptionRule),
                 GetCSharpResultAt(15, 46, UseValueTasksCorrectlyAnalyzer.DoubleConsumptionRule)
@@ -1179,7 +1181,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         _vtOfInt = Helpers.ReturnsValueTaskOfInt();
                                     }
                                 }
-                """),
+                """), TestContext.CancellationToken,
                 GetCSharpResultAt(13, 31, UseValueTasksCorrectlyAnalyzer.GeneralRule),
                 GetCSharpResultAt(14, 39, UseValueTasksCorrectlyAnalyzer.GeneralRule),
                 GetCSharpResultAt(15, 36, UseValueTasksCorrectlyAnalyzer.GeneralRule)
@@ -1211,7 +1213,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         _ = Helpers.ReturnsValueTaskOfInt().AsTask();
                                     }
                                 }
-                """),
+                """), TestContext.CancellationToken,
                 GetCSharpResultAt(9, 29, UseValueTasksCorrectlyAnalyzer.UnconsumedRule),
                 GetCSharpResultAt(10, 29, UseValueTasksCorrectlyAnalyzer.UnconsumedRule),
                 GetCSharpResultAt(11, 29, UseValueTasksCorrectlyAnalyzer.UnconsumedRule)
@@ -1257,7 +1259,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                             );
                                                 }
                                             }
-                            """),
+                            """), TestContext.CancellationToken,
                 GetCSharpResultAt(10, 40, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule),
                 GetCSharpResultAt(17, 43, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule),
                 GetCSharpResultAt(24, 43, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule)
@@ -1303,7 +1305,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                             );
                                                 }
                                             }
-                            """),
+                            """), TestContext.CancellationToken,
                 GetCSharpResultAt(10, 30, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule),
                 GetCSharpResultAt(17, 30, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule),
                 GetCSharpResultAt(24, 30, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule)
@@ -1370,7 +1372,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                             );
                                                 }
                                             }
-                            """),
+                            """), TestContext.CancellationToken,
                 GetCSharpResultAt(10, 40, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule),
                 GetCSharpResultAt(24, 43, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule),
                 GetCSharpResultAt(38, 43, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule)
@@ -1437,7 +1439,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                             );
                                                 }
                                             }
-                            """),
+                            """), TestContext.CancellationToken,
                 GetCSharpResultAt(10, 30, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule),
                 GetCSharpResultAt(24, 30, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule),
                 GetCSharpResultAt(38, 30, UseValueTasksCorrectlyAnalyzer.AccessingIncompleteResultRule)
@@ -1480,7 +1482,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                                         }
                                     }
                                 }
-                """),
+                """), TestContext.CancellationToken,
                 VerifyCS.Diagnostic(UseValueTasksCorrectlyAnalyzer.DoubleConsumptionRule).WithSpan(10, 41, 10, 67),
                 VerifyCS.Diagnostic(UseValueTasksCorrectlyAnalyzer.DoubleConsumptionRule).WithSpan(12, 44, 12, 76)
             );

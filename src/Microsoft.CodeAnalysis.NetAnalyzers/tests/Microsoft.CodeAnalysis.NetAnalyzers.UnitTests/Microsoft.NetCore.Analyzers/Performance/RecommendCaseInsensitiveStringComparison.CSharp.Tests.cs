@@ -13,6 +13,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     [TestClass]
     public class RecommendCaseInsensitiveStringComparison_CSharp_Tests : RecommendCaseInsensitiveStringComparison_Base_Tests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         [DynamicData(nameof(DiagnosedAndFixedData))]
         [DynamicData(nameof(DiagnosedAndFixedInvertedData))]
@@ -436,7 +438,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 TestCode = code,
                 ReferenceAssemblies = ReferenceAssemblies.NetFramework.Net48.Default,
                 MarkupOptions = MarkupOptions.UseFirstDescriptor
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7053, "https://github.com/dotnet/roslyn-analyzers/issues/7053")]
@@ -473,7 +475,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 FixedCode = fixedCode,
                 ReferenceAssemblies = ReferenceAssemblies.NetFramework.Net48.Default,
                 MarkupOptions = MarkupOptions.UseFirstDescriptor
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -515,7 +517,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     VerifyCS.Diagnostic(RecommendCaseInsensitiveStringComparisonAnalyzer.RecommendCaseInsensitiveStringComparisonRule).WithSpan(9, 22, 9, 84).WithArguments("string.StartsWith(string)"),
                     VerifyCS.Diagnostic(RecommendCaseInsensitiveStringComparisonAnalyzer.RecommendCaseInsensitiveStringComparisonRule).WithSpan(9, 45, 9, 67).WithArguments("string.IndexOf(string)")
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private async Task VerifyNoDiagnosticCSharpAsync(string originalSource)
@@ -526,7 +528,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 FixedCode = originalSource
             };
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         private async Task VerifyFixCSharpAsync(string originalSource, string fixedSource)
@@ -538,7 +540,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 MarkupOptions = MarkupOptions.UseFirstDescriptor
             };
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
     }
 }
