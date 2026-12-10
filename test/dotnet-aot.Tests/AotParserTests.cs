@@ -343,7 +343,7 @@ public partial class AotParserTests
         var result = Parser.Parse(["msbuild", "--help"]);
         var exception = RecordException(() => Parser.Invoke(result));
 
-        Assert.IsFalse(exception is CommandNotAvailableInAotException);
+        Assert.IsNotInstanceOfType<CommandNotAvailableInAotException>(exception);
     }
 
     [TestMethod]

@@ -51,9 +51,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Value
             Assert.ContainsSingle(globalRunConfig.Macros.Where(m => m.VariableName.StartsWith("mySymbol")));
             IMacroConfig mySymbolMacro = globalRunConfig.Macros.Single(m => m.VariableName.StartsWith("mySymbol"));
 
-            Assert.IsTrue(mySymbolMacro is ProcessValueFormMacroConfig);
-            ProcessValueFormMacroConfig? identityFormConfig = mySymbolMacro as ProcessValueFormMacroConfig;
-            Assert.IsNotNull(identityFormConfig);
+            var identityFormConfig = Assert.IsInstanceOfType<ProcessValueFormMacroConfig>(mySymbolMacro);
             Assert.AreEqual("identity", identityFormConfig.Form.Identifier);
 
             Assert.AreEqual("The symbol 'mySymbol': unable to find a form 'fakeName', the further processing of the symbol will be skipped.", loggedMessages.Single(m => m.Level == LogLevel.Warning).Message);
