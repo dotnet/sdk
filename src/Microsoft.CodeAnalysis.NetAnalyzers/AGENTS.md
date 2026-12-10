@@ -4,7 +4,7 @@ Guidance for changes under `src/Microsoft.CodeAnalysis.NetAnalyzers` — the .NE
 analyzers (the `CA####` rules), migrated here from the retired `dotnet/roslyn-analyzers`.
 
 For the end-to-end workflow of adding or porting a rule, use the
-[`add-net-analyzer`](../../.github/skills/add-net-analyzer/SKILL.md) skill.
+[`add-net-analyzer`](../../.agents/skills/add-net-analyzer/SKILL.md) skill.
 
 ## Where things live
 
@@ -39,7 +39,7 @@ the driver already implies them and the combination fails. To regenerate `.xlf` 
   `src/Utilities/Compiler/DiagnosticCategoryAndIdRanges.txt` — take the ID after the
   category's range end and extend the range. That file only reflects *merged* work, so
   concurrent branches routinely collide;
-  `.github/skills/add-net-analyzer/scripts/NextDiagnosticId.cs` checks the working
+  `.agents/skills/add-net-analyzer/scripts/NextDiagnosticId.cs` checks the working
   tree, local branches, and open PR titles and bodies for you.
 - **Release tracking is mandatory (not `PublicAPI.txt`).** Any new, changed, or removed
   diagnostic ID must be recorded in the declaring project's `AnalyzerReleases.Unshipped.md`
