@@ -58,6 +58,8 @@ internal sealed partial class TerminalTestReporter : IDisposable
     /// </summary>
     private readonly bool _showActiveTests;
 
+    private readonly TestProgressTracker? _progressTracker;
+
     private readonly ConcurrentQueue<HandshakeFailureRecord> _handshakeFailures = new();
 
     private readonly uint? _originalConsoleMode;
@@ -149,6 +151,13 @@ internal sealed partial class TerminalTestReporter : IDisposable
                 () => CreateStopwatch(), () => _assemblies.Values, _options.ContextualModuleOutput, _options.ModuleDisplayName);
         _terminalWithProgress = new TestProgressStateAwareTerminal(terminal, showProgress, renderer);
         _showActiveTests = _options.ShowActiveTests && showProgress;
+
+        // Module units are drawn only by the cursor renderer. When nothing else consumes the tracker, a console that
+        // redirects its output or cannot render live ANSI must not make the SDK advertise progress nobody can show.
+        _progressTracker = _options.ProgressTracker is { } progressTracker
+            && (!_options.ProgressTrackerRequiresLiveRenderer || (useCursorRenderer && showProgress))
+                ? progressTracker
+                : null;
     }
 
     public void TestExecutionStarted(DateTimeOffset testStartTime, int workerCount, bool isDiscovery, bool isHelp, bool isRetry)
