@@ -120,8 +120,8 @@
          At usage sites, either we use MicrosoftBuildMinimumVersion, or MicrosoftBuildVersion in source-only modes.
 
          Additionally, set the MinimumVSVersion for the installer UI that's required for targeting NetCurrent -->
-    <MicrosoftBuildMinimumVersion Condition="'$(DotNetBuildSourceOnly)' != 'true'">18.7.1</MicrosoftBuildMinimumVersion>
-    <MinimumVSVersion>18.11</MinimumVSVersion>
+    <MicrosoftBuildMinimumVersion Condition="'$(DotNetBuildSourceOnly)' !=     'true'">18.12.2</MicrosoftBuildMinimumVersion>
+        <MinimumVSVersion>18.12</MinimumVSVersion>
   </PropertyGroup>
 
   <PropertyGroup>
