@@ -51,7 +51,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Value
             Assert.ContainsSingle(globalRunConfig.Macros.Where(m => m.VariableName.StartsWith("mySymbol")));
             IMacroConfig mySymbolMacro = globalRunConfig.Macros.Single(m => m.VariableName.StartsWith("mySymbol"));
 
-            Assert.IsTrue(mySymbolMacro is ProcessValueFormMacroConfig);
+            Assert.IsInstanceOfType<ProcessValueFormMacroConfig>(mySymbolMacro);
             ProcessValueFormMacroConfig? identityFormConfig = mySymbolMacro as ProcessValueFormMacroConfig;
             Assert.IsNotNull(identityFormConfig);
             Assert.AreEqual("identity", identityFormConfig.Form.Identifier);

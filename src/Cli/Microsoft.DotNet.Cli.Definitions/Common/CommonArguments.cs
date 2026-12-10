@@ -16,6 +16,8 @@ namespace Microsoft.DotNet.Cli
         public static Argument<PackageIdentityWithRange?> CreateOptionalPackageIdentityArgument(string examplePackage = "Newtonsoft.Json", string exampleVersion = "13.0.3") =>
             new(PackageIdArgumentName)
             {
+                // An explicit HelpName keeps help from querying completion sources (e.g. NuGet) for the usage label.
+                HelpName = PackageIdArgumentName,
                 Description = string.Format(CommandDefinitionStrings.PackageIdentityArgumentDescription, examplePackage, exampleVersion),
                 CustomParser = argumentResult => ParsePackageIdentityWithVersionSeparator(argumentResult.Tokens[0]?.Value),
                 Arity = ArgumentArity.ZeroOrOne,
@@ -25,6 +27,7 @@ namespace Microsoft.DotNet.Cli
         public static Argument<PackageIdentityWithRange> CreateRequiredPackageIdentityArgument(string examplePackage = "Newtonsoft.Json", string exampleVersion = "13.0.3") =>
             new(PackageIdArgumentName)
             {
+                HelpName = PackageIdArgumentName,
                 Description = string.Format(CommandDefinitionStrings.PackageIdentityArgumentDescription, examplePackage, exampleVersion),
                 CustomParser = argumentResult => ParsePackageIdentityWithVersionSeparator(argumentResult.Tokens[0]?.Value)!.Value,
                 Arity = ArgumentArity.ExactlyOne,
