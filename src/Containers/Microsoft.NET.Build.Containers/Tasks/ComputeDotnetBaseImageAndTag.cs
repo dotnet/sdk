@@ -67,6 +67,13 @@ public sealed class ComputeDotnetBaseImageAndTag : Microsoft.Build.Utilities.Tas
     public string? ContainerFamily { get; set; }
 
     /// <summary>
+    /// If set, the inferred base image will come from the nightly repositories (e.g. mcr.microsoft.com/dotnet/nightly/runtime-deps)
+    /// instead of the stable repositories (e.g. mcr.microsoft.com/dotnet/runtime-deps). The nightly repositories use the same tagging scheme
+    /// as the stable ones, so all other inference decisions remain the same. Has no effect if <see cref="UserBaseImage"/> is set.
+    /// </summary>
+    public bool UseNightlyBaseImages { get; set; }
+
+    /// <summary>
     /// If set, the user has requested a specific base image - in this case we do nothing and echo it out
     /// </summary>
     public string? UserBaseImage { get; set; }
@@ -164,11 +171,12 @@ public sealed class ComputeDotnetBaseImageAndTag : Microsoft.Build.Utilities.Tas
                 return false;
             }
 
+            var repositoryPrefix = UseNightlyBaseImages ? "dotnet/nightly" : "dotnet";
             var detectedRepository = (IsSelfContained, IsAspNetCoreProject) switch
             {
-                (true, _) => "dotnet/runtime-deps",
-                (_, true) => "dotnet/aspnet",
-                (_, false) => "dotnet/runtime"
+                (true, _) => $"{repositoryPrefix}/runtime-deps",
+                (_, true) => $"{repositoryPrefix}/aspnet",
+                (_, false) => $"{repositoryPrefix}/runtime"
             };
             Log.LogMessage("Chose base image repository {0}", detectedRepository);
             repository = detectedRepository;
