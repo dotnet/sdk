@@ -43,7 +43,9 @@ cancellation is requested. While a lifecycle-managed external process is running
 gracefully; a second Ctrl+C or SIGTERM still forces termination. `dotnet run` (managed
 and AOT) launches the target app through `ExecuteSignalOwningChildProcess`: once the app
 exits on its own after a cooperative signal, the deadline is not re-armed, so CLI shutdown
-cannot replace the app's exit code with the signal exit code. System.CommandLine may
+cannot replace the app's exit code with the signal exit code. The AOT action also skips
+its post-launch token check only when the lifecycle reports that the child handled the
+cooperative signal; standalone caller cancellation is still observed. System.CommandLine may
 wrap the lifecycle token before it reaches a command action, so process termination must
 use lifecycle initialization state rather than token identity to distinguish lifecycle
 cancellation from standalone library callers. On Unix, forward SIGTERM to the child

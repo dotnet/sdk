@@ -113,7 +113,7 @@ public class ProcessLifecycleTests : SdkTest
         using Process child = StartChild("signal-owning-child", testDirectory.Path);
         try
         {
-            WaitForMarker(testDirectory.Path, "ready");
+            WaitForMarker(testDirectory.Path, "signal-owning-child-ready");
             SendSignal(child, testDirectory.Path, PosixSignal.SIGINT);
             WaitForMarker(testDirectory.Path, "shutdown-completed");
             child.WaitForExit(s_waitTimeout).Should().BeTrue();

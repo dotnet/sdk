@@ -71,7 +71,10 @@ public static partial class ProcessLifecycleTestApp
             ? ProcessLifecycle.OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan)
             : null;
 
-        WriteMarker(markerPath, "ready");
+        if (childMode != "signal-owning-child")
+        {
+            WriteMarker(markerPath, "ready");
+        }
 
         if (childMode == "repeated")
         {
@@ -105,8 +108,9 @@ public static partial class ProcessLifecycleTestApp
 
         if (childMode == "signal-owning-child")
         {
-            int exitCode = ProcessLifecycle.ExecuteSignalOwningChildProcess(() =>
+            var result = ProcessLifecycle.ExecuteSignalOwningChildProcess(() =>
             {
+                WriteMarker(markerPath, "signal-owning-child-ready");
                 cancellationToken.WaitHandle.WaitOne();
                 WriteMarker(markerPath, "signal-cancelled");
                 return 0;
@@ -114,8 +118,8 @@ public static partial class ProcessLifecycleTestApp
 
             // Simulate CLI shutdown work that outlasts the automatic forceful deadline.
             Thread.Sleep(TimeSpan.FromMilliseconds(1500));
-            WriteMarker(markerPath, "shutdown-completed");
-            return exitCode;
+            WriteMarker(markerPath, result.HandledCooperativeSignal ? "shutdown-completed" : "signal-not-handled");
+            return result.ExitCode;
         }
 
         cancellationToken.WaitHandle.WaitOne();

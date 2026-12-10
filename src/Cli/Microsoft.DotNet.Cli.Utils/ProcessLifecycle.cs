@@ -79,7 +79,8 @@ internal static class ProcessLifecycle
     /// code during shutdown. The cooperative token stays canceled, and a repeated signal still forces
     /// termination.
     /// </summary>
-    internal static int ExecuteSignalOwningChildProcess(Func<int> execute)
+    /// <returns>The child exit code and whether the child completed after a cooperative signal.</returns>
+    internal static (int ExitCode, bool HandledCooperativeSignal) ExecuteSignalOwningChildProcess(Func<int> execute)
     {
         using (OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan))
         {
@@ -90,10 +91,11 @@ internal static class ProcessLifecycle
                 {
                     s_softCancellationHandledByChildProcess = true;
                     CancelForcefulCancellationTimer_NoLock();
+                    return (exitCode, true);
                 }
             }
 
-            return exitCode;
+            return (exitCode, false);
         }
     }
 

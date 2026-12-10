@@ -247,7 +247,7 @@ public class RunCommand
             Console.CancelKeyPress += (sender, e) => { e.Cancel = true; };
 
             return ProcessLifecycle.ExecuteSignalOwningChildProcess(
-                () => targetCommand.Execute(cancellationToken).ExitCode);
+                () => targetCommand.Execute(cancellationToken).ExitCode).ExitCode;
         }
         catch (InvalidProjectFileException e)
         {
