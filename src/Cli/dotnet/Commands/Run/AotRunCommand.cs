@@ -250,8 +250,7 @@ internal static class AotRunCommand
         Console.CancelKeyPress += cancelHandler;
         try
         {
-            return ProcessLifecycle.ExecuteSignalOwningChildProcess(
-                () => command.Execute(cancellationToken).ExitCode);
+            return command.Execute(cancellationToken).ExitCode;
         }
         finally
         {

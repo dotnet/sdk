@@ -24,7 +24,6 @@ internal static class ProcessLifecycle
     private static int s_cancellationRequested;
     private static int s_forcefulCancellationRequested;
     private static int s_signalExitCode;
-    private static bool s_softCancellationHandledByChildProcess;
 
     public static CancellationToken CancellationToken => s_cancellationTokenSource.Token;
 
@@ -68,32 +67,6 @@ internal static class ProcessLifecycle
             s_softCancellationTimeoutOverrides.Add(id, timeout);
             ScheduleForcefulCancellation_NoLock();
             return new SoftCancellationTimeoutOverride(id);
-        }
-    }
-
-    /// <summary>
-    /// Runs a child process that receives console signals directly and owns the outcome, such as the
-    /// application launched by <c>dotnet run</c>. The automatic forceful deadline stays suspended while
-    /// the child runs. If the child exits on its own after a cooperative signal, the deadline is not
-    /// re-armed, so the CLI returns the child's exit code instead of replacing it with the signal exit
-    /// code during shutdown. The cooperative token stays canceled, and a repeated signal still forces
-    /// termination.
-    /// </summary>
-    internal static int ExecuteSignalOwningChildProcess(Func<int> execute)
-    {
-        using (OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan))
-        {
-            int exitCode = execute();
-            lock (s_lock)
-            {
-                if (s_cancellationRequested != 0 && s_forcefulCancellationRequested == 0 && s_signalExitCode != 0)
-                {
-                    s_softCancellationHandledByChildProcess = true;
-                    CancelForcefulCancellationTimer_NoLock();
-                }
-            }
-
-            return exitCode;
         }
     }
 
@@ -212,10 +185,7 @@ internal static class ProcessLifecycle
 
     private static void ScheduleForcefulCancellation_NoLock()
     {
-        if (s_cancellationRequested == 0 ||
-            s_forcefulCancellationRequested != 0 ||
-            s_signalExitCode == 0 ||
-            s_softCancellationHandledByChildProcess)
+        if (s_cancellationRequested == 0 || s_forcefulCancellationRequested != 0 || s_signalExitCode == 0)
         {
             return;
         }
