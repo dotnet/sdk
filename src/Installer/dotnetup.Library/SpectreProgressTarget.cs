@@ -13,7 +13,9 @@ public class SpectreProgressTarget : IProgressTarget
     {
         private readonly TaskCompletionSource _overallTask = new();
         private readonly ProgressContext _progressContext;
-        private readonly List<ShimmerProgressTask> _tasks = [];
+        private readonly List<SpectreProgressTaskAdapter> _tasks = [];
+        private readonly List<ShimmerProgressTask> _shimmerTasks = [];
+        private readonly object _lock = new();
 
         public Reporter()
         {
@@ -29,47 +31,89 @@ public class SpectreProgressTarget : IProgressTarget
                     FinishedStyle = successAltStyle,
                     RemainingStyle = new Style(Color.Grey),
                 },
-                new PercentageColumn
-                {
-                    CompletedStyle = successAltStyle,
-                });
+                new PercentageColumn { CompletedStyle = successAltStyle });
 
-            var progressTask = progress.StartAsync(async ctx =>
+            _ = progress.StartAsync(async ctx =>
             {
                 tcs.SetResult(ctx);
                 await _overallTask.Task.ConfigureAwait(false);
             });
-
             _progressContext = tcs.Task.GetAwaiter().GetResult();
         }
 
         public IProgressTask AddTask(string description, double maxValue)
         {
-            var adapter = new SpectreProgressTaskAdapter(_progressContext.AddTask(description, maxValue: maxValue));
-            var task = new ShimmerProgressTask(adapter);
-            _tasks.Add(task);
-            return task;
+            var progressTask = _progressContext.AddTask(description, maxValue: maxValue);
+            var adapter = new SpectreProgressTaskAdapter(progressTask, this, description);
+            var shimmer = new ShimmerProgressTask(adapter, description);
+            lock (_lock)
+            {
+                _tasks.Add(adapter);
+                _shimmerTasks.Add(shimmer);
+                RenderDescriptions();
+            }
+            return shimmer;
         }
 
         public void Dispose()
         {
-            foreach (var task in _tasks)
+            foreach (var task in _shimmerTasks)
             {
-                task.StopShimmer();
+                task.Dispose();
             }
-
             _overallTask.TrySetResult();
         }
-    }
 
-    /// <summary>
-    /// Adapter that makes <see cref="Spectre.Console.ProgressTask"/> usable as a plain
-    /// <see cref="IProgressTask"/> backing store for <see cref="ShimmerProgressTask"/>.
-    /// </summary>
-    private sealed class SpectreProgressTaskAdapter(Spectre.Console.ProgressTask task) : IProgressTask
-    {
-        public string Description { get => task.Description; set => task.Description = value; }
-        public double Value { get => task.Value; set => task.Value = value; }
-        public double MaxValue { get => task.MaxValue; set => task.MaxValue = value; }
+        private void UpdateTask(Action update)
+        {
+            lock (_lock)
+            {
+                update();
+                RenderDescriptions();
+            }
+        }
+
+        private void RenderDescriptions()
+        {
+            int width = _tasks.Max(task => task.Description.Length);
+            foreach (var task in _tasks)
+            {
+                task.Render(width);
+            }
+        }
+
+        private sealed class SpectreProgressTaskAdapter(
+            Spectre.Console.ProgressTask task,
+            Reporter reporter,
+            string description) : IProgressTask, IProgressTaskDisplay
+        {
+            private readonly SpectreProgressTaskDescription _description = new(description);
+
+            public string Description => _description.Description;
+            public bool WantsIntermediateProgress => true;
+
+            public void Report(double value, double? maxValue = null, string? detail = null)
+            {
+                if (maxValue is double maximum)
+                {
+                    task.MaxValue = maximum;
+                }
+                task.Value = value;
+                reporter.UpdateTask(() => _description.Report(detail));
+            }
+
+            public void Complete(string description, string? detail = null)
+            {
+                task.Value = task.MaxValue;
+                reporter.UpdateTask(() => _description.Complete(description, detail));
+            }
+
+            // This controls the temporary shimmer override. Report only changes detail; Complete changes
+            // the underlying Description, after ShimmerProgressTask clears the override.
+            public void SetDisplayDescription(string? description, string? detail, bool isMarkup) =>
+                reporter.UpdateTask(() => _description.SetDisplayDescription(description, detail, isMarkup));
+
+            public void Render(int width) => task.Description = _description.Render(width);
+        }
     }
 }

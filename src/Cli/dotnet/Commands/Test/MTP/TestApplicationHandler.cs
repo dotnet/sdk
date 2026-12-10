@@ -3,12 +3,15 @@
 
 using Microsoft.DotNet.Cli.Commands.Test.IPC.Models;
 using Microsoft.DotNet.Cli.Commands.Test.Terminal;
+using Microsoft.Testing.Platform.OutputDevice.Terminal;
 
 namespace Microsoft.DotNet.Cli.Commands.Test;
 
 internal sealed class TestApplicationHandler
 {
     private const string RetryOrchestratorFeature = "RetryOrchestrator";
+    private const string RefreshMappingsOrchestratorFeature = "RefreshMappingsOrchestrator";
+    private const string RunAffectedTestsOrchestratorFeature = "RunAffectedTestsOrchestrator";
 
     private readonly TerminalTestReporter _output;
     private readonly TestModule _module;
@@ -16,11 +19,17 @@ internal sealed class TestApplicationHandler
     private readonly ArtifactPostProcessingManager? _artifactPostProcessingManager;
     private readonly ArtifactPostProcessingInvocation? _artifactPostProcessingInvocation;
     private readonly TestRunPolicy? _testRunPolicy;
+    private readonly CancellationTokenSource? _liveOutputCancellation;
+    private readonly CancellationToken _liveOutputToken;
     private readonly Lock _lock = new();
     private readonly Dictionary<string, (int TestSessionStartCount, int TestSessionEndCount)> _testSessionEventCountPerSessionUid = new();
 
     private (string? TargetFramework, string? Architecture, string ExecutionId)? _handshakeInfo;
     private bool _receivedTestHostHandshake;
+    private bool _receivedAffectedTestsOrchestratorHandshake;
+    private bool _receivedIncompleteHandshake;
+    private bool _handshakeRejected;
+    private int _liveOutputClosed;
 
     public TestApplicationHandler(
         TerminalTestReporter output,
@@ -36,6 +45,11 @@ internal sealed class TestApplicationHandler
         _artifactPostProcessingManager = artifactPostProcessingManager;
         _artifactPostProcessingInvocation = artifactPostProcessingInvocation;
         _testRunPolicy = testRunPolicy;
+        if (output.ContextualModuleOutput)
+        {
+            _liveOutputCancellation = new CancellationTokenSource();
+            _liveOutputToken = _liveOutputCancellation.Token;
+        }
     }
 
     /// <summary>
@@ -72,7 +86,9 @@ internal sealed class TestApplicationHandler
         }
 
         var arch = architecture!.ToLowerInvariant();
-        var tfm = TargetFrameworkParser.GetShortTargetFramework(framework);
+        var tfm = _output.ContextualModuleOutput && !string.IsNullOrWhiteSpace(_module.TargetFramework)
+            ? _module.TargetFramework
+            : TargetFrameworkParser.GetShortTargetFramework(framework);
         var currentHandshakeInfo = (tfm, arch, executionId!);
 
         if (_options.IsArtifactPostProcessing
@@ -145,7 +161,7 @@ internal sealed class TestApplicationHandler
             return false;
         }
 
-        // Orchestrators are capability-style participants: recognize the retry orchestrator,
+        // Orchestrators are capability-style participants: recognize known orchestrators,
         // but accept missing or unknown feature values so older and future peers remain compatible.
         // This handshake arrives before the first child TestHost handshake, which lets the reporter
         // render attempt 1 as a retry attempt without relying on command-line inspection.
@@ -154,6 +170,19 @@ internal sealed class TestApplicationHandler
             string.Equals(orchestratorFeature, RetryOrchestratorFeature, StringComparison.Ordinal))
         {
             _output.EnableRetry();
+        }
+
+        if (hostType != HandshakeMessageHostTypes.TestHost)
+        {
+            bool isAffectedTestsOrchestrator = hostType == HandshakeMessageHostTypes.TestHostOrchestrator &&
+                !_options.IsHelp &&
+                !_options.IsDiscovery &&
+                handshakeMessage.Properties.TryGetValue(HandshakeMessagePropertyNames.OrchestratorFeature, out string? feature) &&
+                ((_options.CollectTestMap && feature == RefreshMappingsOrchestratorFeature) ||
+                 (_options.AffectedTests && feature == RunAffectedTestsOrchestratorFeature));
+
+            _receivedAffectedTestsOrchestratorHandshake |= isAffectedTestsOrchestrator;
+            _receivedIncompleteHandshake |= !isAffectedTestsOrchestrator;
         }
 
         if (!_options.IsArtifactPostProcessing)
@@ -195,6 +224,8 @@ internal sealed class TestApplicationHandler
     // mode) are real protocol failures and must still be surfaced even when the SDK is in help mode.
     private void ReportHandshakeFailure(string failureMessage)
     {
+        _handshakeRejected = true;
+
         if (_artifactPostProcessingInvocation is not null)
         {
             _artifactPostProcessingInvocation.RecordFailure(failureMessage);
@@ -549,7 +580,14 @@ internal sealed class TestApplicationHandler
             // WriteMessage appends the payload verbatim without a trailing newline (the process-output streaming
             // path supplies its own newlines). An Azure DevOps logging command must sit on its own line to be
             // recognized, so terminate the line here without otherwise altering the payload.
-            _output.WriteMessage(EnsureTrailingNewLine(azureDevOpsLogMessage.LogText));
+            if (_output.ContextualModuleOutput)
+            {
+                WriteModuleMessage(EnsureTrailingNewLine(azureDevOpsLogMessage.LogText));
+            }
+            else
+            {
+                _output.WriteMessage(EnsureTrailingNewLine(azureDevOpsLogMessage.LogText));
+            }
         }
     }
 
@@ -569,17 +607,38 @@ internal sealed class TestApplicationHandler
         {
             case DisplayMessageLevels.Warning:
                 // WriteWarningMessage/WriteErrorMessage terminate the line themselves (AppendLine).
-                _output.WriteWarningMessage(displayMessage.Text);
+                if (_output.ContextualModuleOutput)
+                {
+                    WriteModuleMessage(EnsureTrailingNewLine(displayMessage.Text), TerminalColor.DarkYellow);
+                }
+                else
+                {
+                    _output.WriteWarningMessage(displayMessage.Text);
+                }
                 break;
 
             case DisplayMessageLevels.Error:
-                _output.WriteErrorMessage(displayMessage.Text);
+                if (_output.ContextualModuleOutput)
+                {
+                    WriteModuleMessage(EnsureTrailingNewLine(displayMessage.Text), TerminalColor.DarkRed);
+                }
+                else
+                {
+                    _output.WriteErrorMessage(displayMessage.Text);
+                }
                 break;
 
             default:
                 // The information path uses the verbatim WriteMessage, which does not append a newline, so
                 // terminate the line here to keep it from running together with subsequent terminal output.
-                _output.WriteMessage(EnsureTrailingNewLine(displayMessage.Text));
+                if (_output.ContextualModuleOutput)
+                {
+                    WriteModuleMessage(EnsureTrailingNewLine(displayMessage.Text));
+                }
+                else
+                {
+                    _output.WriteMessage(EnsureTrailingNewLine(displayMessage.Text));
+                }
                 break;
         }
     }
@@ -623,9 +682,58 @@ internal sealed class TestApplicationHandler
     {
         if (!string.IsNullOrEmpty(text))
         {
-            _output.WriteMessage(text);
+            if (_output.ContextualModuleOutput)
+            {
+                WriteModuleMessage(text);
+            }
+            else
+            {
+                _output.WriteMessage(text);
+            }
         }
     }
+
+    internal void WriteLiveMessage(string text)
+    {
+        if (_output.ContextualModuleOutput)
+        {
+            WriteModuleMessage(text, cancellationToken: _liveOutputToken);
+        }
+        else
+        {
+            WriteMessage(text);
+        }
+    }
+
+    internal void CloseLiveOutput(bool timedOut)
+    {
+        if (_liveOutputCancellation is null || Interlocked.Exchange(ref _liveOutputClosed, 1) != 0)
+        {
+            return;
+        }
+
+        _liveOutputCancellation.Cancel();
+        try
+        {
+            if (timedOut)
+            {
+                WriteModuleMessage(CliCommandStrings.TestApplicationOutputStreamTimeout);
+            }
+        }
+        finally
+        {
+            _liveOutputCancellation.Dispose();
+        }
+    }
+
+    private void WriteModuleMessage(string text, TerminalColor? color = null, CancellationToken cancellationToken = default)
+        => _output.WriteModuleMessage(
+            _module.TargetPath ?? _module.ProjectFullPath ?? string.Empty,
+            _module.TargetFramework ?? _handshakeInfo?.TargetFramework,
+            _handshakeInfo?.Architecture,
+            text,
+            color,
+            cancellationToken);
 
     internal void OnTestProcessExited(int exitCode, string outputData, string errorData)
     {
@@ -639,12 +747,16 @@ internal sealed class TestApplicationHandler
 
         if (_receivedTestHostHandshake && _handshakeInfo.HasValue)
         {
-            // If we received a handshake from TestHostController but not from TestHost,
-            // call HandshakeFailure instead of AssemblyRunCompleted
             _output.AssemblyRunCompleted(_handshakeInfo.Value.ExecutionId, exitCode, outputData, errorData);
         }
-        else
+        else if (exitCode != ExitCode.Success ||
+            _handshakeRejected ||
+            _receivedIncompleteHandshake ||
+            !(_receivedAffectedTestsOrchestratorHandshake || (_options.CollectTestMap && !_handshakeInfo.HasValue)))
         {
+            // Mapping collection and affected runs with no selected tests can finish in their
+            // recognized orchestrator without starting a TestHost. Legacy collection can also
+            // suppress all handshakes. Neither path excuses rejected or partial handshakes.
             _output.HandshakeFailure(_module.TargetPath ?? _module.ProjectFullPath ?? string.Empty, _module.TargetFramework, exitCode, outputData, errorData);
         }
 

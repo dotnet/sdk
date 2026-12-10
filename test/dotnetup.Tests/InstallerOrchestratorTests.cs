@@ -47,7 +47,7 @@ public class InstallerOrchestratorTests
         var validator = new MockInstallationValidator(validateResult: true);
 
         using var reporter = new LazyProgressReporter(new NullProgressTarget());
-        var batchContext = new InstallBatchContext(reporter, resolvedVersion.ToString().Length);
+        var batchContext = new InstallBatchContext(reporter);
 
         var prepared = InstallerOrchestratorSingleton.Instance.PrepareInstall(
             resolvedRequest,
@@ -252,7 +252,7 @@ public class InstallerOrchestratorTests
         using var artifact = InstallerOrchestratorSingleton.CreateInstallArtifact(
             MakeResolvedRequest(testEnv, InstallMechanism.Archive, untracked: false),
             new ReleaseManifest(),
-            new InstallBatchContext(reporter, 8));
+            new InstallBatchContext(reporter));
 
         artifact.Should().BeOfType<DotnetArchiveExtractor>();
     }
@@ -266,7 +266,7 @@ public class InstallerOrchestratorTests
         using var artifact = InstallerOrchestratorSingleton.CreateInstallArtifact(
             MakeResolvedRequest(testEnv, InstallMechanism.WindowsInstallerBundle, untracked: true),
             new ReleaseManifest(),
-            new InstallBatchContext(reporter, 8));
+            new InstallBatchContext(reporter));
 
         artifact.Should().BeOfType<WindowsBundleArtifact>();
     }
@@ -283,7 +283,7 @@ public class InstallerOrchestratorTests
         try
         {
             var request = MakeResolvedRequest(testEnv, mechanism, untracked: true);
-            var batch = new InstallBatchContext(reporter, 8);
+            var batch = new InstallBatchContext(reporter);
             using IInstallArtifact artifact = directBundle
                 ? new WindowsBundleArtifact(request.Request, request.ResolvedVersion, batch)
                 : InstallerOrchestratorSingleton.CreateInstallArtifact(request, new ReleaseManifest(), batch);
@@ -315,7 +315,7 @@ public class InstallerOrchestratorTests
 
         var prepared = InstallerOrchestratorSingleton.Instance.PrepareInstall(
             MakeResolvedRequest(testEnv, InstallMechanism.WindowsInstallerBundle, untracked: true),
-            new InstallBatchContext(reporter, 8),
+            new InstallBatchContext(reporter),
             out var alreadyInstalledResult,
             validator);
 
@@ -345,6 +345,7 @@ public class InstallerOrchestratorTests
 
         result.WasAlreadyInstalled.Should().Be(alreadyInstalled);
         artifact.CommitCalls.Should().Be(alreadyInstalled ? 0 : 1);
+        artifact.ProgressCompleted.Should().Be(!alreadyInstalled);
         validator.Validate(prepared.Install).Should().BeTrue();
         File.Exists(testEnv.ManifestPath).Should().BeFalse();
     }
@@ -361,6 +362,7 @@ public class InstallerOrchestratorTests
         ex.ErrorCode.Should().Be(DotnetInstallErrorCode.InstallerPostInstallVerificationFailed);
         artifact.CommitCalls.Should().Be(1);
         artifact.RepairCalls.Should().Be(1);
+        artifact.ProgressCompleted.Should().BeFalse();
         ex.IsRepairFailed().Should().BeFalse("no repair could be attempted");
         File.Exists(testEnv.ManifestPath).Should().BeFalse();
     }
@@ -403,6 +405,7 @@ public class InstallerOrchestratorTests
         using var prepared = PrepareFakeBundle(testEnv, artifact);
         artifact.OnRepair = () =>
         {
+            artifact.ProgressCompleted.Should().BeFalse();
             WriteSdkLayout(prepared.Install);
             return true;
         };
@@ -413,6 +416,7 @@ public class InstallerOrchestratorTests
         result.Repaired.Should().BeTrue();
         artifact.CommitCalls.Should().Be(1);
         artifact.RepairCalls.Should().Be(1);
+        artifact.ProgressCompleted.Should().BeTrue();
     }
 
     [TestMethod]
@@ -427,6 +431,7 @@ public class InstallerOrchestratorTests
         ex.ErrorCode.Should().Be(DotnetInstallErrorCode.InstallerPostInstallVerificationFailed);
         ex.IsRepairFailed().Should().BeTrue();
         artifact.RepairCalls.Should().Be(1);
+        artifact.ProgressCompleted.Should().BeFalse();
     }
 
     [TestMethod]
@@ -471,6 +476,7 @@ public class InstallerOrchestratorTests
 
         result.WasAlreadyInstalled.Should().BeFalse();
         artifact.CommitCalls.Should().Be(1);
+        artifact.ProgressCompleted.Should().BeTrue();
     }
 
     [TestMethod]
@@ -490,7 +496,7 @@ public class InstallerOrchestratorTests
     {
         using var testEnv = new TestEnvironment();
         using var reporter = new LazyProgressReporter(new NullProgressTarget());
-        var batchContext = new InstallBatchContext(reporter, 8);
+        var batchContext = new InstallBatchContext(reporter);
         var artifacts = new[] { new FakeArtifact(), new FakeArtifact() };
         var (results, failures) = ConsumePrepared(testEnv, batchContext, artifacts);
 
@@ -504,7 +510,7 @@ public class InstallerOrchestratorTests
     {
         using var testEnv = new TestEnvironment();
         using var reporter = new LazyProgressReporter(new NullProgressTarget());
-        var batchContext = new InstallBatchContext(reporter, 8);
+        var batchContext = new InstallBatchContext(reporter);
         var first = new FakeArtifact { OnCommit = batchContext.RequestCancellation };
         var second = new FakeArtifact();
         var (results, failures) = ConsumePrepared(testEnv, batchContext, first, second);
@@ -547,6 +553,7 @@ public class InstallerOrchestratorTests
             new object());
 
         fatalExceptions.Should().BeEmpty();
+        results.Should().OnlyContain(r => r.Request != null);
         return (results, failures);
     }
 
@@ -576,7 +583,7 @@ public class InstallerOrchestratorTests
 
         var prepare = () => InstallerOrchestratorSingleton.Instance.PrepareInstall(
             MakeResolvedRequest(testEnv, InstallMechanism.WindowsInstallerBundle, untracked: true),
-            new InstallBatchContext(reporter, 8),
+            new InstallBatchContext(reporter),
             out _,
             new MockInstallationValidator(validateResult: false));
 
@@ -724,6 +731,8 @@ public class InstallerOrchestratorTests
 
         public int RepairCalls { get; private set; }
 
+        public bool ProgressCompleted { get; private set; }
+
         public bool RequiresPostInstallValidation { get; init; } = true;
 
         public IReadOnlyList<string> ExtractedSubcomponents => [];
@@ -737,6 +746,8 @@ public class InstallerOrchestratorTests
             CommitCalls++;
             OnCommit?.Invoke();
         }
+
+        public void CompleteCommitProgress() => ProgressCompleted = true;
 
         public bool TryRepair()
         {

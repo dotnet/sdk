@@ -31,10 +31,12 @@ internal sealed class AdminModeTestEnvironment : IDisposable
     public DotnetupPolicy Policy { get; }
 
     /// <summary>Creates a non-ANSI console that writes to <paramref name="output"/>.</summary>
+    /// <remarks>Default enrichers are disabled because CI enrichers (such as Azure Pipelines) re-enable ANSI.</remarks>
     public static IAnsiConsole CreateConsole(StringWriter output) => AnsiConsole.Create(new AnsiConsoleSettings
     {
         Out = new AnsiConsoleOutput(output),
         Ansi = AnsiSupport.No,
+        Enrichment = new ProfileEnrichment { UseDefaultEnrichers = false },
     });
 
     public void Dispose()

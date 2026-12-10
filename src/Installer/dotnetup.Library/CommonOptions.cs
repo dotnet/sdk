@@ -6,6 +6,7 @@ using Microsoft.Dotnet.Installation.Internal;
 using Microsoft.DotNet.Tools.Bootstrapper.Commands.Runtime.Install;
 using Microsoft.DotNet.Tools.Bootstrapper.Shell;
 using System.CommandLine.Completions;
+using System.CommandLine.Parsing;
 
 namespace Microsoft.DotNet.Tools.Bootstrapper;
 
@@ -31,8 +32,16 @@ internal class CommonOptions
 
     public static readonly Option<bool> NoProgressOption = new("--no-progress")
     {
-        Description = "Disables progress display for operations",
+        Description = Strings.NoProgressOptionDescription,
         Arity = ArgumentArity.ZeroOrOne
+    };
+
+    public static readonly Option<ProgressMode> ProgressOption = new("--progress")
+    {
+        Description = Strings.ProgressOptionDescription,
+        Arity = ArgumentArity.ExactlyOne,
+        DefaultValueFactory = _ => ProgressMode.Auto,
+        Validators = { ValidateProgressOption }
     };
 
     public static readonly Option<bool> NonInteractiveOption = new("--non-interactive")
@@ -217,6 +226,40 @@ internal class CommonOptions
         => parseResult.GetResult(InteractiveOption) is not null
             ? parseResult.GetValue(InteractiveOption)
             : !IsCIEnvironmentOrRedirected();
+
+    /// <summary>
+    /// Resolves the progress display for the command. An explicit conflict between
+    /// <see cref="NoProgressOption"/> and <see cref="ProgressOption"/> is rejected during parsing,
+    /// and <see cref="ProgressMode.Auto"/> is never returned.
+    /// </summary>
+    internal static ProgressMode ResolveProgressMode(ParseResult parseResult)
+    {
+        if (parseResult.GetResult(NoProgressOption) is { Implicit: false } && parseResult.GetValue(NoProgressOption))
+        {
+            return ProgressMode.None;
+        }
+
+        ProgressMode requested = parseResult.GetResult(ProgressOption) is not null
+            ? parseResult.GetValue(ProgressOption)
+            : ProgressMode.Auto;
+
+        return requested switch
+        {
+            ProgressMode.Auto => IsCIEnvironmentOrRedirected() ? ProgressMode.Lines : ProgressMode.Bars,
+            _ => requested,
+        };
+    }
+
+    private static void ValidateProgressOption(System.CommandLine.Parsing.OptionResult optionResult)
+    {
+        if (optionResult is { Implicit: false }
+            && optionResult.Parent is CommandResult commandResult
+            && commandResult.GetResult(NoProgressOption) is { Implicit: false }
+            && commandResult.GetValue(NoProgressOption))
+        {
+            optionResult.AddError(Strings.ProgressOptionsConflict);
+        }
+    }
 
     private static bool IsCIEnvironmentOrRedirected() =>
         new Cli.Telemetry.CIEnvironmentDetectorForTelemetry().IsCIEnvironment() || Console.IsOutputRedirected;

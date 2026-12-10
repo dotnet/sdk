@@ -382,7 +382,7 @@ public class DotnetArchiveExtractorTests
         using var reporter = new LazyProgressReporter(new NullProgressTarget());
 
         var prepared = InstallerOrchestratorSingleton.Instance.PrepareInstall(
-            new ResolvedInstallRequest(request, new ReleaseVersion("11.0.100-rtm.26552.115")), new InstallBatchContext(reporter, 0), out var result);
+            new ResolvedInstallRequest(request, new ReleaseVersion("11.0.100-rtm.26552.115")), new InstallBatchContext(reporter), out var result);
 
         prepared.Should().BeNull();
         result!.WasAlreadyInstalled.Should().BeTrue();
@@ -412,7 +412,7 @@ public class DotnetArchiveExtractorTests
         using var reporter = new LazyProgressReporter(new NullProgressTarget());
 
         var prepared = InstallerOrchestratorSingleton.Instance.PrepareInstall(
-            new ResolvedInstallRequest(request, new ReleaseVersion("11.0.100")), new InstallBatchContext(reporter, 0), out var result);
+            new ResolvedInstallRequest(request, new ReleaseVersion("11.0.100")), new InstallBatchContext(reporter), out var result);
 
         prepared.Should().BeNull();
         result!.WasAlreadyInstalled.Should().BeTrue();
@@ -802,16 +802,12 @@ public class DotnetArchiveExtractorTests
             ("hello.txt", defaultMode, isDirectory: false),
             ("sub/nested.txt", defaultMode, isDirectory: false));
 
-        var task = new TestProgressTask(requiresKnownMaximum: false)
-        {
-            MaxValue = 17,
-            Value = 3,
-        };
+        var task = new TestProgressTask(wantsIntermediateProgress: false);
 
         DotnetArchiveExtractor.ExtractTarArchive(tarPath, extractDir, task);
 
-        task.MaxValue.Should().Be(17);
-        task.Value.Should().Be(3);
+        task.MaxValue.Should().Be(100);
+        task.Value.Should().Be(0);
         File.Exists(Path.Combine(extractDir, "hello.txt")).Should().BeTrue();
         File.Exists(Path.Combine(extractDir, "sub", "nested.txt")).Should().BeTrue();
     }
@@ -830,7 +826,7 @@ public class DotnetArchiveExtractorTests
             ("hello.txt", defaultMode, isDirectory: false),
             ("sub/nested.txt", defaultMode, isDirectory: false));
 
-        var task = new TestProgressTask(requiresKnownMaximum: true);
+        var task = new TestProgressTask(wantsIntermediateProgress: true);
 
         DotnetArchiveExtractor.ExtractTarArchive(tarPath, extractDir, task);
 
@@ -1147,11 +1143,16 @@ public class DotnetArchiveExtractorTests
         return ms.ToArray();
     }
 
-    private sealed class TestProgressTask(bool requiresKnownMaximum) : IProgressTask
+    private sealed class TestProgressTask(bool wantsIntermediateProgress) : IProgressTask
     {
-        public string Description { get; set; } = string.Empty;
-        public double Value { get; set; }
-        public double MaxValue { get; set; }
-        public bool RequiresKnownMaximum { get; } = requiresKnownMaximum;
+        public bool WantsIntermediateProgress { get; } = wantsIntermediateProgress;
+        public double Value { get; private set; }
+        public double MaxValue { get; private set; } = 100;
+        public void Report(double value, double? maxValue = null, string? detail = null)
+        {
+            Value = value;
+            MaxValue = maxValue ?? MaxValue;
+        }
+        public void Complete(string description, string? detail = null) { }
     }
 }

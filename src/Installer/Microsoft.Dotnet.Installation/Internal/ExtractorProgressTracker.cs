@@ -13,14 +13,12 @@ internal sealed class ExtractorProgressTracker
     private readonly IProgressReporter _reporter;
     private readonly InstallComponent _component;
     private readonly string _version;
-    private readonly int _versionDisplayWidth;
 
-    public ExtractorProgressTracker(IProgressReporter reporter, InstallComponent component, string version, int versionDisplayWidth = 0)
+    public ExtractorProgressTracker(IProgressReporter reporter, InstallComponent component, string version)
     {
         _reporter = reporter;
         _component = component;
         _version = version;
-        _versionDisplayWidth = versionDisplayWidth > 0 ? versionDisplayWidth : version.Length;
     }
 
     /// <summary>
@@ -29,10 +27,10 @@ internal sealed class ExtractorProgressTracker
     /// </summary>
     public (IProgress<DownloadProgress>? Reporter, IProgressTask Task) BeginDownload()
     {
-        string description = ProgressFormatting.FormatProgressDescription(ProgressFormatting.ActionDownloading, _component, _version, _versionDisplayWidth);
+        string description = ProgressFormatting.FormatProgressDescription(ProgressFormatting.ActionDownloading, _component, _version);
         var task = _reporter.AddTask(description, 100);
-        IProgress<DownloadProgress>? reporter = task.RequiresKnownMaximum
-            ? new DownloadProgressReporter(task, description)
+        IProgress<DownloadProgress>? reporter = task.WantsIntermediateProgress
+            ? new DownloadProgressReporter(task)
             : null;
         return (reporter, task);
     }
@@ -42,10 +40,10 @@ internal sealed class ExtractorProgressTracker
     /// </summary>
     public void CompleteDownload(IProgressTask downloadTask, string archivePath)
     {
-        downloadTask.Value = 100;
         long archiveBytes = new FileInfo(archivePath).Length;
-        string downloadedDesc = ProgressFormatting.FormatProgressDescription(ProgressFormatting.ActionDownloaded, _component, _version, _versionDisplayWidth);
-        downloadTask.Description = $"{downloadedDesc} ({ProgressFormatting.FormatMB(archiveBytes)} / {ProgressFormatting.FormatMB(archiveBytes)})";
+        string downloadedDesc = ProgressFormatting.FormatProgressDescription(ProgressFormatting.ActionDownloaded, _component, _version);
+        string detail = $"{ProgressFormatting.FormatMB(archiveBytes)} / {ProgressFormatting.FormatMB(archiveBytes)}";
+        downloadTask.Complete(downloadedDesc, detail);
     }
 
     /// <summary>
@@ -54,11 +52,8 @@ internal sealed class ExtractorProgressTracker
     /// </summary>
     public IProgressTask BeginExtraction()
     {
-        string description = ProgressFormatting.FormatProgressDescription(ProgressFormatting.ActionInstalling, _component, _version, _versionDisplayWidth);
-        // Pad to match the width of "Downloading" rows (which have an MB suffix)
-        // so all progress rows stay aligned within the shared Spectre column.
-        string paddedDescription = description + new string(' ', ProgressFormatting.DownloadSuffixWidth);
-        return _reporter.AddTask(paddedDescription, maxValue: 100);
+        string description = ProgressFormatting.FormatProgressDescription(ProgressFormatting.ActionInstalling, _component, _version);
+        return _reporter.AddTask(description, maxValue: 100);
     }
 
     /// <summary>
@@ -66,6 +61,7 @@ internal sealed class ExtractorProgressTracker
     /// </summary>
     public void CompleteExtraction(IProgressTask extractionTask)
     {
-        extractionTask.Description = ProgressFormatting.FormatProgressDescription(ProgressFormatting.ActionInstalled, _component, _version, _versionDisplayWidth);
+        string description = ProgressFormatting.FormatProgressDescription(ProgressFormatting.ActionInstalled, _component, _version);
+        extractionTask.Complete(description);
     }
 }

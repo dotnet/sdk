@@ -20,6 +20,7 @@ namespace Microsoft.DotNet.Tools.Bootstrapper;
 public abstract class CommandBase
 {
     protected ParseResult ParseResult { get; }
+    protected IProgressTarget ProgressTarget { get; private set; } = new NullProgressTarget();
     private readonly string _commandName;
     private TrackedOperation _operation => field ??= DotnetupTelemetry.Instance.StartTrackedCommand(_commandName);
     private int _exitCode;
@@ -50,9 +51,17 @@ public abstract class CommandBase
     public int Execute()
     {
         _exitCode = 1;
-
+        JsonProgressOutput? jsonProgressOutput = null;
         try
         {
+            ProgressMode progressMode = CommonOptions.ResolveProgressMode(ParseResult);
+            jsonProgressOutput = progressMode == ProgressMode.Json
+                ? JsonProgressOutput.Begin()
+                : null;
+            ProgressTarget = jsonProgressOutput is null
+                ? ProgressTargets.Create(progressMode)
+                : ProgressTargets.Create(progressMode, jsonProgressOutput);
+
             AdminModeGate.Enforce(ParseResult, GetAdminModeSupport(ParseResult.CommandResult.Command), DotnetupConfig.ReadEffectiveAccessMode());
             SelfUpdateInvocation.Current?.EnterCommand(CanRunDuringSelfUpdate);
             RecordOptionUsage();
@@ -93,6 +102,7 @@ public abstract class CommandBase
         }
         finally
         {
+            jsonProgressOutput?.Dispose();
             // _exitCode = 0 on success (set in try), 1 on exception (reset
             // in catch), or whatever ExecuteCore passed to SetExitCode().
             _operation.Tag(TelemetryTagNames.ExitCode, _exitCode);

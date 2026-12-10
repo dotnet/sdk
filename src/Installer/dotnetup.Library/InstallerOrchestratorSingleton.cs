@@ -28,45 +28,12 @@ internal class InstallerOrchestratorSingleton
     internal static void SetSystemInstallsOverride(Func<IEnumerable<DotnetInstall>>? getSystemInstalls) =>
         s_systemInstallsOverride = getSystemInstalls;
 
-    /// <summary>
-    /// Downloads the archive for an already-resolved install request into the download cache
-    /// without installing. This allows a background task to warm the cache while the user
-    /// interacts with init prompts, so the subsequent <see cref="Install"/> call
-    /// finds the archive already cached and skips the download.
-    /// </summary>
-    /// <remarks>
-    /// This method is safe to call concurrently with <see cref="Install"/>. The download
-    /// cache handles deduplication, and no install-state mutex is acquired.
-    /// Exceptions are intentionally swallowed — a failed predownload simply means the
-    /// real install will download normally.
-    /// </remarks>
-    public static async Task PredownloadToCacheAsync(ResolvedInstallRequest resolvedRequest)
-    {
-        try
-        {
-            await Task.Run(() =>
-            {
-                // Reuse PrepareInstall which checks if already installed and populates the download cache.
-                // The PreparedInstall is disposed immediately — only the cache side effect matters.
-                // Use NullProgressTarget to avoid any console output from the background predownload.
-                using var reporter = new LazyProgressReporter(new NullProgressTarget());
-                using var prepared = Instance.PrepareInstall(resolvedRequest, new InstallBatchContext(reporter, resolvedRequest.ResolvedVersion.ToString().Length), out _);
-            }).ConfigureAwait(false);
-        }
-        catch
-        {
-            // Predownload is best-effort — failures are silently ignored.
-            // The real install will download normally.
-        }
-    }
-
     // Throws DotnetInstallException on failure, returns InstallResult on success
 #pragma warning disable CA1822 // Intentionally an instance method on a singleton
-    public InstallResult Install(ResolvedInstallRequest resolvedRequest, bool noProgress = false)
+    public InstallResult Install(ResolvedInstallRequest resolvedRequest, IProgressTarget progressTarget)
     {
-        IProgressTarget progressTarget = noProgress ? new NonUpdatingProgressTarget() : new SpectreProgressTarget();
         using var reporter = new LazyProgressReporter(progressTarget);
-        using var prepared = PrepareInstall(resolvedRequest, new InstallBatchContext(reporter, resolvedRequest.ResolvedVersion.ToString().Length), out var alreadyInstalledResult);
+        using var prepared = PrepareInstall(resolvedRequest, new InstallBatchContext(reporter), out var alreadyInstalledResult);
 
         if (alreadyInstalledResult is not null)
         {
@@ -86,12 +53,7 @@ internal class InstallerOrchestratorSingleton
     /// <returns>A batch result containing both successes and per-request failures.</returns>
     public InstallBatchResult InstallMany(IReadOnlyList<ResolvedInstallRequest> requests, IProgressReporter sharedReporter)
     {
-        // Compute a shared version-display width so all rows in this batch align even
-        // when versions differ in length (e.g. stable "10.0.201" + daily "11.0.100-preview.3.26207.106").
-        int versionDisplayWidth = requests.Count == 0
-            ? 0
-            : requests.Max(r => r.ResolvedVersion.ToString().Length);
-        var batchContext = new InstallBatchContext(sharedReporter, versionDisplayWidth);
+        var batchContext = new InstallBatchContext(sharedReporter);
 
         var results = new List<InstallResult>();
         var failures = new List<InstallFailure>();
@@ -179,7 +141,7 @@ internal class InstallerOrchestratorSingleton
                         }
                         else if (existingResult is not null)
                         {
-                            results.Add(existingResult);
+                            results.Add(existingResult with { Request = request });
                         }
                     }
                 }
@@ -239,7 +201,7 @@ internal class InstallerOrchestratorSingleton
 
                 try
                 {
-                    results.Add(commit(prepared));
+                    results.Add(commit(prepared) with { Request = prepared.ResolvedRequest });
                 }
                 catch (DotnetInstallException ex)
                 {
@@ -577,7 +539,7 @@ internal class InstallerOrchestratorSingleton
                 Installation.FromDotnetInstall(prepared.Install, prepared.Artifact.ExtractedSubcomponents));
         }
 
-        return new InstallResult(prepared.Install, WasAlreadyInstalled: false, Repaired: repaired);
+        return new InstallResult(prepared.Install, WasAlreadyInstalled: false, Repaired: repaired, DownloadedBytes: prepared.Artifact.DownloadedBytes);
     }
 #pragma warning restore CA1822
 

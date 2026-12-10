@@ -210,6 +210,7 @@ namespace Microsoft.NET.TestFramework
 
             environment["GenerateResourceMSBuildArchitecture"] = "CurrentArchitecture";
             environment["GenerateResourceMSBuildRuntime"] = "CurrentRuntime";
+            environment["NuGetAudit"] = "false";
 
             //  Prevent test MSBuild nodes from persisting
             environment["MSBUILDDISABLENODEREUSE"] = "1";
@@ -333,11 +334,6 @@ namespace Microsoft.NET.TestFramework
             Environment.SetEnvironmentVariable(
                 "MSBuildSDKsPath",
                 Path.Combine(testContext.ToolsetUnderTest.SdksPath));
-
-#if NETCOREAPP
-            MSBuildForwardingAppWithoutLogging.MSBuildExtensionsPathTestHook =
-                testContext.ToolsetUnderTest.SdkFolderUnderTest;
-#endif
         }
 
         public static string? GetRepoRoot()
