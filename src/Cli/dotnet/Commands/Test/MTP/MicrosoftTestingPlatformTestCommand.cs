@@ -260,7 +260,8 @@ internal partial class MicrosoftTestingPlatformTestCommand
             buildOptions,
             selectedTestModules,
             testOptions,
-            fallbackTestApplicationSettings);
+            fallbackTestApplicationSettings,
+            programStatus);
         if (testOptions.CollectTestMap)
         {
             output.TestMapCollectionStarted(testModuleCount);
@@ -278,11 +279,16 @@ internal partial class MicrosoftTestingPlatformTestCommand
             testOptions.IsDiscovery || testOptions.IsHelp
                 ? null
                 : parseResult.GetValue(definition.TimeoutOption),
-            onCancellation: _ => output.MarkCancelled());
+            onCancellation: _ =>
+            {
+                output.ProgressTracker?.Freeze();
+                output.MarkCancelled();
+            });
 
         using var ctrlC = new CtrlCCancellationManager(
             () =>
             {
+                output.ProgressTracker?.Freeze();
                 programStatus.MarkUserCancelled();
                 output.StartCancelling();
             },
@@ -1251,7 +1257,8 @@ internal partial class MicrosoftTestingPlatformTestCommand
         BuildOptions buildOptions,
         IEnumerable<TestModule> testModules,
         TestOptions testOptions,
-        TestApplicationSettings fallbackSettings)
+        TestApplicationSettings fallbackSettings,
+        ProgramStatusReporter programStatus)
     {
         var definition = (TestCommandDefinition.MicrosoftTestingPlatform)parseResult.CommandResult.Command;
 
@@ -1291,6 +1298,13 @@ internal partial class MicrosoftTestingPlatformTestCommand
 
         var output = new TerminalTestReporter(console, new TerminalTestReporterOptions()
         {
+            ProgressTracker = CreateProgressTracker(
+                testOptions,
+                testModules.Count(),
+                programStatus,
+                progressEnabled: !noProgress,
+                showModuleProgress: !noProgress && ansiMode == AnsiMode.AnsiIfPossible),
+            ProgressTrackerRequiresLiveRenderer = !(programStatus.IsEnabled && !noProgress),
             ShowTestResults = fallbackSettings.TestResultVisibility,
             ShowProgress = !noProgress,
             ShowActiveTests = !noProgress,
@@ -1322,6 +1336,28 @@ internal partial class MicrosoftTestingPlatformTestCommand
         output.TestExecutionStarted(DateTimeOffset.Now, degreeOfParallelism, testOptions.IsDiscovery, testOptions.IsHelp, isRetry);
         return output;
     }
+
+    /// <summary>
+    /// Creates the tracker that makes the SDK advertise optional test progress, only for a real test run and only when
+    /// the program status or the live terminal would show it, so a run nobody watches pays nothing for it. Progress
+    /// that the user turned off, including by an option forwarded to the test applications, is never reported to the
+    /// program status. <see cref="TerminalTestReporter"/> still drops a tracker that only the live terminal would use
+    /// when the console cannot render it.
+    /// </summary>
+    internal static TestProgressTracker? CreateProgressTracker(
+        TestOptions testOptions,
+        int testModuleCount,
+        ProgramStatusReporter programStatus,
+        bool progressEnabled,
+        bool showModuleProgress)
+        => !testOptions.IsHelp
+            && !testOptions.IsDiscovery
+            && !testOptions.IsAffectedTestsMode
+            && !testOptions.IsArtifactPostProcessing
+            && testModuleCount > 0
+            && ((progressEnabled && programStatus.IsEnabled) || showModuleProgress)
+                ? new TestProgressTracker(testModuleCount, progressEnabled && programStatus.IsEnabled ? programStatus.ReportProgress : null)
+                : null;
 
     internal static bool ShouldUseContextualModuleOutput(string? azurePipelines, int degreeOfParallelism, TestOptions testOptions)
         => bool.TryParse(azurePipelines, out bool enabled) && enabled && degreeOfParallelism > 1 &&

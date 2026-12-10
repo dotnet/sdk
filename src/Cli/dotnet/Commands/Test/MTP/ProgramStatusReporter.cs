@@ -1,6 +1,7 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Globalization;
 using Microsoft.DotNet.Cli.Commands.Test.Terminal;
 using Microsoft.DotNet.Cli.Telemetry;
 
@@ -21,10 +22,14 @@ internal sealed class ProgramStatusReporter
     private const int NotStarted = 0;
     private const int Working = 1;
     private const int Completed = 2;
+    private const int MaxProgress = 99;
 
     private readonly Action<string>? _write;
+    private readonly Lock _writeLock = new();
     private int _state = NotStarted;
     private int _userCancelled;
+    private int? _lastProgress;
+    private bool _progressEnded;
 
     internal ProgramStatusReporter(Action<string>? write) => _write = write;
 
@@ -53,7 +58,7 @@ internal sealed class ProgramStatusReporter
     internal static bool ShouldEnable(bool isHelp, bool noAnsi, bool noProgress, bool isJsonDiscovery, bool isOutputRedirected, bool isCI, bool isLLM)
         => !isHelp && !noAnsi && !noProgress && !isJsonDiscovery && !isOutputRedirected && !isCI && !isLLM;
 
-    internal static string FormatReport(ProgramStatusState state)
+    internal static string FormatReport(ProgramStatusState state, int? progress = null)
     {
         string value = state switch
         {
@@ -64,8 +69,13 @@ internal sealed class ProgramStatusReporter
             _ => throw new ArgumentOutOfRangeException(nameof(state)),
         };
 
-        // OSC 7501 ; state=<state>:app=<app> ST, where ST is ESC \.
-        return $"\u001b]7501;state={value}:app={AppName}\u001b\\";
+        // Only a working status carries progress; it is never 100 because the final state reports completion.
+        string progressField = state == ProgramStatusState.Working && progress is { } percent
+            ? $":progress={Math.Clamp(percent, 0, MaxProgress).ToString(CultureInfo.InvariantCulture)}"
+            : string.Empty;
+
+        // OSC 7501 ; state=<state>[:progress=<0-99>]:app=<app> ST, where ST is ESC \.
+        return $"\u001b]7501;state={value}{progressField}:app={AppName}\u001b\\";
     }
 
     internal static ProgramStatusState GetFinalState(int exitCode, bool userCancelled)
@@ -75,9 +85,63 @@ internal sealed class ProgramStatusReporter
 
     public void ReportWorking()
     {
-        if (Interlocked.CompareExchange(ref _state, Working, NotStarted) == NotStarted)
+        lock (_writeLock)
         {
-            Write(ProgramStatusState.Working);
+            if (Interlocked.CompareExchange(ref _state, Working, NotStarted) == NotStarted)
+            {
+                Write(ProgramStatusState.Working);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Reports the run-wide progress of the command as a percentage while it is working. The percentage never
+    /// decreases or reaches 100, and nothing is reported after the command was cancelled or completed. A
+    /// <see langword="null"/> percentage means the run-wide progress is permanently unknown: it ends progress for the
+    /// rest of the run, and clears a percentage that was already shown, once. The tracker never recovers after
+    /// publishing <see langword="null"/>, but its callbacks are invoked outside its lock and can arrive out of order,
+    /// so a <see langword="null"/> must also win over a numeric value that is delivered after it.
+    /// </summary>
+    public void ReportProgress(int? percent)
+    {
+        if (_write is null)
+        {
+            return;
+        }
+
+        lock (_writeLock)
+        {
+            if (Volatile.Read(ref _state) == Completed || _progressEnded)
+            {
+                return;
+            }
+
+            if (percent is not { } value)
+            {
+                bool hadProgress = _lastProgress is not null;
+                _progressEnded = true;
+                _lastProgress = null;
+                if (hadProgress && Volatile.Read(ref _state) == Working && !IsUserCancelled)
+                {
+                    Write(ProgramStatusState.Working);
+                }
+
+                return;
+            }
+
+            if (Volatile.Read(ref _state) != Working || IsUserCancelled)
+            {
+                return;
+            }
+
+            value = Math.Clamp(value, 0, MaxProgress);
+            if (_lastProgress is { } last && value <= last)
+            {
+                return;
+            }
+
+            _lastProgress = value;
+            Write(ProgramStatusState.Working, value);
         }
     }
 
@@ -93,9 +157,12 @@ internal sealed class ProgramStatusReporter
             MarkUserCancelled();
         }
 
-        if (Interlocked.Exchange(ref _state, Completed) == Working)
+        lock (_writeLock)
         {
-            Write(GetFinalState(exitCode, IsUserCancelled));
+            if (Interlocked.Exchange(ref _state, Completed) == Working)
+            {
+                Write(GetFinalState(exitCode, IsUserCancelled));
+            }
         }
     }
 
@@ -108,7 +175,7 @@ internal sealed class ProgramStatusReporter
         ReportCompleted(ExitCode.TestSessionAborted, userCancelled: true);
     }
 
-    private void Write(ProgramStatusState state)
+    private void Write(ProgramStatusState state, int? progress = null)
     {
         if (_write is null)
         {
@@ -117,7 +184,7 @@ internal sealed class ProgramStatusReporter
 
         try
         {
-            _write(FormatReport(state));
+            _write(FormatReport(state, progress));
         }
         catch (Exception ex)
         {
