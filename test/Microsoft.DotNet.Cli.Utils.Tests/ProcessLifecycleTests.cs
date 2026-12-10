@@ -277,6 +277,30 @@ public class ProcessLifecycleTests : SdkTest
         reaperParent.ExitCode.Should().Be(143);
     }
 
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void LifecycleSigTermIsForwardedToCommandChildBeforeTermination()
+    {
+        var testDirectory = TestAssetsManager.CreateTestDirectory();
+
+        using Process commandParent = StartChild(
+            "lifecycle-command-parent",
+            testDirectory.Path);
+
+        try
+        {
+            WaitForMarker(testDirectory.Path, "reaper-ready");
+            commandParent.SafeHandle.Signal(PosixSignal.SIGTERM).Should().BeTrue();
+            WaitForMarker(testDirectory.Path, "forwarded");
+            commandParent.WaitForExit(s_waitTimeout).Should().BeTrue();
+            commandParent.ExitCode.Should().Be(143);
+        }
+        finally
+        {
+            StopChild(commandParent);
+        }
+    }
+
     private void VerifyCancellationSignal(PosixSignal signal, int expectedForcedExitCode)
     {
         var testDirectory = TestAssetsManager.CreateTestDirectory();

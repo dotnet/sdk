@@ -22,15 +22,22 @@ public static partial class ProcessLifecycleTestApp
             return 0;
         }
 
+        if (childMode == "lifecycle-command-parent")
+        {
+            using IDisposable lifecycle = ProcessLifecycle.Initialize();
+            return RunCommandParent(args, markerPath);
+        }
+
         if (childMode is "reaper-parent" or "uncooperative-reaper-parent")
         {
             RunReaperParent(args, markerPath, childMode);
             return 0;
         }
 
-        if (childMode == "signal-child")
+        if (childMode is "signal-child" or "delayed-signal-child")
         {
-            RunSignalChild(markerPath);
+            // A delay longer than Command's termination polling interval exposes any premature kill.
+            RunSignalChild(markerPath, childMode == "delayed-signal-child" ? TimeSpan.FromMilliseconds(250) : TimeSpan.Zero);
             return 0;
         }
 
@@ -133,6 +140,26 @@ public static partial class ProcessLifecycleTestApp
         Thread.Sleep(Timeout.Infinite);
     }
 
+    private static int RunCommandParent(string[] args, string markerPath)
+    {
+        using Process signalChild = CreateChildProcess(args, "delayed-signal-child");
+        try
+        {
+            return new Command(signalChild).Execute(
+                _ =>
+                {
+                    WaitForMarker(markerPath, "grandchild-ready");
+                    File.WriteAllText(markerPath, "reaper-ready");
+                },
+                ProcessLifecycle.CancellationToken).ExitCode;
+        }
+        catch (OperationCanceledException) when (
+            ProcessLifecycle.TryGetSignalExitCode(ProcessLifecycle.CancellationToken, out int exitCode))
+        {
+            return exitCode;
+        }
+    }
+
     private static Process CreateChildProcess(string[] args, string childMode)
     {
         ProcessStartInfo startInfo = new(args[2])
@@ -167,13 +194,14 @@ public static partial class ProcessLifecycleTestApp
         Thread.Sleep(Timeout.Infinite);
     }
 
-    private static void RunSignalChild(string markerPath)
+    private static void RunSignalChild(string markerPath, TimeSpan handlerDelay)
     {
         using PosixSignalRegistration registration = PosixSignalRegistration.Create(
             PosixSignal.SIGTERM,
             context =>
             {
                 context.Cancel = true;
+                Thread.Sleep(handlerDelay);
                 WriteMarker(markerPath, "forwarded");
                 Environment.Exit(43);
             });
