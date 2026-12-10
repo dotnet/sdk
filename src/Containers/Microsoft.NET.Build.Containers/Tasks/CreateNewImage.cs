@@ -92,11 +92,7 @@ public sealed partial class CreateNewImage : Microsoft.Build.Utilities.Task, ICa
             }
         }
 
-        if (!TryParseSourceDateEpoch(SourceDateEpoch, out DateTime? sourceDateEpoch))
-        {
-            Log.LogErrorWithCodeFromResources(nameof(Strings.InvalidSourceDateEpoch), SourceDateEpoch);
-            return !Log.HasLoggedErrors;
-        }
+        DateTime? sourceDateEpoch = ParseSourceDateEpoch(SourceDateEpoch);
 
         string? archiveIncrementalFingerprint = null;
         if (EnableArchiveIncrementalCache && !string.IsNullOrEmpty(BaseImageDigest))

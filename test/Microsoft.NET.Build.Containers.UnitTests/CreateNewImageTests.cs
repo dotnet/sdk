@@ -320,8 +320,8 @@ public class CreateNewImageTests
             invalidEpoch.SourceDateEpoch = "not-a-timestamp";
             invalidEpoch.BuildEngine = new Mock<IBuildEngine>().Object;
 
-            Assert.IsFalse(await invalidEpoch.ExecuteAsync(CancellationToken.None));
-            Assert.AreEqual("", invalidEpoch.GeneratedContainerManifest);
+            Assert.IsTrue(await invalidEpoch.ExecuteAsync(CancellationToken.None));
+            Assert.AreEqual("manifest", invalidEpoch.GeneratedContainerManifest);
 
             File.WriteAllText(resolvedArchivePath, "different archive");
             Assert.IsFalse(ContainerArchiveCache.TryRestore(cached, fingerprint, TestContext.CancellationToken));
