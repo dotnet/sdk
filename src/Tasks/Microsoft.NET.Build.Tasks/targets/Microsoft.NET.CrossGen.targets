@@ -377,7 +377,9 @@ Copyright (c) .NET Foundation. All rights reserved.
     </ItemGroup>
     <AllowEmptyTelemetry EventName="ReadyToRun" EventData="@(R2RTelemetry)" />
 
-    <NETSdkError Condition="'@(_ReadyToRunCompilationFailures)' != ''" ResourceName="ReadyToRunCompilationFailed" />
+    <NETSdkError Condition="'@(_ReadyToRunCompilationFailures)' != ''"
+                 ResourceName="ReadyToRunCompilationFailed"
+                 FormatArguments="@(_ReadyToRunCompilationFailures->'%(Filename)%(Extension)', ', ')" />
 
     <NETSdkInformation Condition="'$(_ReadyToRunCompilerHasWarnings)' != ''" ResourceName="ReadyToRunCompilationHasWarnings_Info" />
 
@@ -552,9 +554,11 @@ Copyright (c) .NET Foundation. All rights reserved.
       <_ReadyToRunCompilerHasWarnings Condition="'$(_ReadyToRunWarningsDetected)' == 'true'">true</_ReadyToRunCompilerHasWarnings>
     </PropertyGroup>
 
-    <ItemGroup>
-      <_ReadyToRunCompilationFailures Condition="'$(_ReadyToRunCompilerExitCode)' != '' And $(_ReadyToRunCompilerExitCode) != 0"
+    <ItemGroup Condition="'$(_ReadyToRunCompilerExitCode)' != '' And $(_ReadyToRunCompilerExitCode) != 0">
+      <_ReadyToRunCompilationFailures Condition="'%(_ReadyToRunCompileList.CreateCompositeImage)' != 'true'"
                                       Include="@(_ReadyToRunCompileList)" />
+      <_ReadyToRunCompilationFailures Condition="'%(_ReadyToRunCompileList.CreateCompositeImage)' == 'true'"
+                                      Include="@(_ReadyToRunCompileList->'%(OutputR2RImage)')" />
     </ItemGroup>
   </Target>
 

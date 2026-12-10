@@ -731,7 +731,30 @@ public class Program
             new PublishCommand(testProjectInstance)
                 .Execute("-p:PublishReadyToRunCrossgen2ExtraArgs=--Ot", "-p:PublishReadyToRunInstructionSet=not-an-instruction-set")
                 .Should().Fail()
-                .And.HaveStdOutContaining("not-an-instruction-set");
+                .And.HaveStdOutContaining("not-an-instruction-set")
+                .And.HaveStdOutMatching(@"NETSDK1096: [^\r\n]*\bCrossgenInstructionSet\.dll\b")
+                .And.HaveStdOutMatching(@"NETSDK1096: [^\r\n]*\bClassLib\.dll\b");
+        }
+
+        [TestMethod]
+        [RequiresMSBuildVersion("17.0.0.32901")]
+        public void It_names_the_failed_readytorun_composite_image()
+        {
+            var testProject = CreateTestProjectForR2RTesting(
+                ToolsetInfo.CurrentTargetFramework,
+                "CrossgenCompositeFailure",
+                "ClassLib");
+
+            testProject.AdditionalProperties["PublishReadyToRun"] = "True";
+            testProject.AdditionalProperties["PublishReadyToRunComposite"] = "True";
+            testProject.SelfContained = "True";
+
+            var testProjectInstance = TestAssetsManager.CreateTestProject(testProject);
+
+            new PublishCommand(testProjectInstance)
+                .Execute("-p:PublishReadyToRunInstructionSet=not-an-instruction-set")
+                .Should().Fail()
+                .And.HaveStdOutMatching(@"NETSDK1096: [^\r\n]*\bCrossgenCompositeFailure\.r2r\.dll\b");
         }
 
         public static bool DoesImageHaveR2RInfo(string path)
