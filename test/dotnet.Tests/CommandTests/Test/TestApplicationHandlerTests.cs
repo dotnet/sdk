@@ -18,6 +18,8 @@ public class TestApplicationHandlerTests : IDisposable
     // Dispose() releases every reporter built for the current test.
     private readonly List<IDisposable> _disposables = new();
 
+    public TestContext TestContext { get; set; } = null!;
+
     public void Dispose()
     {
         foreach (var disposable in _disposables)
@@ -97,6 +99,81 @@ public class TestApplicationHandlerTests : IDisposable
         rendered.Should().Contain(targetFramework);
         rendered.Should().Contain("stdout-line");
         rendered.Should().Contain("stderr-line");
+    }
+
+    [TestMethod]
+    public async Task CloseLiveOutput_WhenTimedOut_CancelsQueuedWritesAndWritesOneNoticeBeforeSummary()
+    {
+        (TestApplicationHandler handler, TerminalTestReporter reporter, CapturingConsole console) =
+            CreateHandler(isHelp: false, isDiscovery: false, contextualModuleOutput: true);
+        handler.WriteLiveMessage("already-streamed");
+
+        using var queuedWriteStarted = new ManualResetEventSlim();
+        Task queuedWrite;
+        lock (Console.Out)
+        {
+            queuedWrite = Task.Run(() =>
+            {
+                queuedWriteStarted.Set();
+                handler.WriteLiveMessage("queued-live-output");
+            }, TestContext.CancellationToken);
+
+            queuedWriteStarted.Wait(TimeSpan.FromSeconds(30), TestContext.CancellationToken).Should().BeTrue();
+            handler.CloseLiveOutput(timedOut: true);
+            handler.CloseLiveOutput(timedOut: true);
+            handler.WriteLiveMessage("subsequent-live-output");
+            reporter.TestExecutionCompleted(DateTimeOffset.UtcNow, exitCode: 0);
+        }
+
+        await queuedWrite.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+
+        string output = console.GetOutput();
+        output.Should().Contain("already-streamed")
+            .And.NotContain("queued-live-output")
+            .And.NotContain("subsequent-live-output");
+        output.Split("did not close within five seconds", StringSplitOptions.None).Should().HaveCount(2);
+        output.IndexOf("did not close within five seconds", StringComparison.Ordinal)
+            .Should().BeLessThan(output.IndexOf("##[group]Test run summary:", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public async Task WaitForOutputDrainAsync_WhenReadersTimeOut_ClosesLiveOutputBeforeSummary()
+    {
+        (TestApplicationHandler handler, TerminalTestReporter reporter, CapturingConsole console) =
+            CreateHandler(isHelp: false, isDiscovery: false, contextualModuleOutput: true);
+        var standardOutput = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var standardError = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        await TestApplication.WaitForOutputDrainAsync(
+            standardOutput.Task,
+            standardError.Task,
+            handler,
+            TimeSpan.FromMilliseconds(10));
+        reporter.TestExecutionCompleted(DateTimeOffset.UtcNow, exitCode: 0);
+
+        string output = console.GetOutput();
+        output.Split("did not close within five seconds", StringSplitOptions.None).Should().HaveCount(2);
+        output.IndexOf("did not close within five seconds", StringComparison.Ordinal)
+            .Should().BeLessThan(output.IndexOf("##[group]Test run summary:", StringComparison.Ordinal));
+    }
+
+    [TestMethod]
+    public async Task WaitForOutputDrainAsync_WhenNormallyDrained_RetainsOutputWithoutTimeoutNotice()
+    {
+        (TestApplicationHandler handler, TerminalTestReporter reporter, CapturingConsole console) =
+            CreateHandler(isHelp: false, isDiscovery: false, contextualModuleOutput: true);
+
+        handler.WriteLiveMessage("drained-live-output");
+        await TestApplication.WaitForOutputDrainAsync(
+            Task.CompletedTask,
+            Task.CompletedTask,
+            handler,
+            TimeSpan.FromSeconds(1));
+        reporter.TestExecutionCompleted(DateTimeOffset.UtcNow, exitCode: 0);
+
+        string output = console.GetOutput();
+        output.Should().Contain("drained-live-output")
+            .And.NotContain("did not close within five seconds");
     }
 
     /// <summary>
@@ -436,6 +513,264 @@ public class TestApplicationHandlerTests : IDisposable
         reporter.HasHandshakeFailure.Should().BeFalse();
     }
 
+    [TestMethod]
+    public void OnTestProcessExited_WhenSuccessfulTestMapCollectionSuppressesReporting_DoesNotReportFailure()
+    {
+        (TestApplicationHandler handler, TerminalTestReporter reporter, _) = CreateHandler(
+            isHelp: false,
+            isDiscovery: false,
+            collectTestMap: true);
+
+        handler.OnTestProcessExited(exitCode: 0, outputData: string.Empty, errorData: string.Empty);
+
+        reporter.HasHandshakeFailure.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void OnTestProcessExited_WhenTestMapCollectionFailsWithoutHandshake_ReportsFailure()
+    {
+        (TestApplicationHandler handler, TerminalTestReporter reporter, _) = CreateHandler(
+            isHelp: false,
+            isDiscovery: false,
+            collectTestMap: true);
+
+        handler.OnTestProcessExited(exitCode: 1, outputData: string.Empty, errorData: string.Empty);
+
+        reporter.HasHandshakeFailure.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public void OnTestProcessExited_WhenTestMapCollectionReceivesOnlyControllerHandshake_ReportsFailure()
+    {
+        (TestApplicationHandler handler, TerminalTestReporter reporter, _) = CreateHandler(
+            isHelp: false,
+            isDiscovery: false,
+            collectTestMap: true);
+
+        handler.OnHandshakeReceived(
+            BuildHandshake(
+                executionMode: HandshakeMessageExecutionModes.Run,
+                hostType: "TestHostController",
+                includeInstanceId: false),
+            gotSupportedVersion: true).Should().BeTrue();
+
+        handler.OnTestProcessExited(exitCode: 0, outputData: string.Empty, errorData: string.Empty);
+
+        reporter.HasHandshakeFailure.Should().BeTrue();
+    }
+
+    [TestMethod]
+    [DataRow(true, "RefreshMappingsOrchestrator", HandshakeMessageExecutionModes.Run)]
+    [DataRow(false, "RunAffectedTestsOrchestrator", HandshakeMessageExecutionModes.Run)]
+    [DataRow(true, "RefreshMappingsOrchestrator", null)]
+    [DataRow(false, "RunAffectedTestsOrchestrator", null)]
+    public void OnTestProcessExited_WhenMatchingAffectedTestsOrchestratorSucceeds_DoesNotReportFailure(
+        bool collectTestMap, string feature, string? executionMode)
+    {
+        (TestApplicationHandler handler, TerminalTestReporter reporter, _) = CreateHandler(
+            isHelp: false, isDiscovery: false, collectTestMap: collectTestMap, affectedTests: !collectTestMap);
+
+        handler.OnHandshakeReceived(
+            BuildHandshake(executionMode, HandshakeMessageHostTypes.TestHostOrchestrator, orchestratorFeature: feature),
+            gotSupportedVersion: true).Should().BeTrue();
+
+        handler.OnTestProcessExited(exitCode: 0, outputData: string.Empty, errorData: string.Empty);
+
+        reporter.HasHandshakeFailure.Should().BeFalse();
+        reporter.TotalTests.Should().Be(0);
+    }
+
+    [TestMethod]
+    [DataRow(true, false, "RunAffectedTestsOrchestrator")]
+    [DataRow(false, true, "RefreshMappingsOrchestrator")]
+    [DataRow(false, false, "RefreshMappingsOrchestrator")]
+    [DataRow(false, false, "RunAffectedTestsOrchestrator")]
+    [DataRow(true, false, "RetryOrchestrator")]
+    [DataRow(false, true, "FutureOrchestrator")]
+    [DataRow(true, false, null)]
+    [DataRow(false, true, "")]
+    public void OnTestProcessExited_WhenOrchestratorDoesNotMatchAffectedTestsMode_ReportsFailure(
+        bool collectTestMap, bool affectedTests, string? feature)
+    {
+        (TestApplicationHandler handler, TerminalTestReporter reporter, _) = CreateHandler(
+            isHelp: false, isDiscovery: false, collectTestMap: collectTestMap, affectedTests: affectedTests);
+
+        handler.OnHandshakeReceived(
+            BuildHandshake(HandshakeMessageExecutionModes.Run, HandshakeMessageHostTypes.TestHostOrchestrator, orchestratorFeature: feature),
+            gotSupportedVersion: true).Should().BeTrue();
+
+        handler.OnTestProcessExited(exitCode: 0, outputData: string.Empty, errorData: string.Empty);
+
+        reporter.HasHandshakeFailure.Should().BeTrue();
+    }
+
+    [TestMethod]
+    [DataRow(true, 1)]
+    [DataRow(false, 1)]
+    [DataRow(true, 8)]
+    [DataRow(false, 8)]
+    [DataRow(true, 13)]
+    [DataRow(false, 13)]
+    public void OnTestProcessExited_WhenAffectedTestsOrchestratorFails_ReportsFailure(bool collectTestMap, int exitCode)
+    {
+        (TestApplicationHandler handler, TerminalTestReporter reporter, CapturingConsole console) = CreateHandler(
+            isHelp: false, isDiscovery: false, collectTestMap: collectTestMap, affectedTests: !collectTestMap);
+
+        handler.OnHandshakeReceived(
+            BuildHandshake(
+                HandshakeMessageExecutionModes.Run,
+                HandshakeMessageHostTypes.TestHostOrchestrator,
+                orchestratorFeature: collectTestMap ? "RefreshMappingsOrchestrator" : "RunAffectedTestsOrchestrator"),
+            gotSupportedVersion: true).Should().BeTrue();
+
+        handler.OnTestProcessExited(exitCode, outputData: "orchestrator stdout", errorData: "orchestrator stderr");
+
+        reporter.HasHandshakeFailure.Should().BeTrue();
+        console.GetOutput().Should().Contain(TargetPath).And.Contain("orchestrator stdout").And.Contain("orchestrator stderr");
+    }
+
+    [TestMethod]
+    [DataRow(true, true, "TestHostController", "RefreshMappingsOrchestrator")]
+    [DataRow(true, false, "TestHostController", "RefreshMappingsOrchestrator")]
+    [DataRow(false, true, "TestHostController", "RunAffectedTestsOrchestrator")]
+    [DataRow(false, false, "TestHostController", "RunAffectedTestsOrchestrator")]
+    [DataRow(true, true, HandshakeMessageHostTypes.TestHostOrchestrator, "FutureOrchestrator")]
+    [DataRow(true, false, HandshakeMessageHostTypes.TestHostOrchestrator, "FutureOrchestrator")]
+    [DataRow(false, true, HandshakeMessageHostTypes.TestHostOrchestrator, "FutureOrchestrator")]
+    [DataRow(false, false, HandshakeMessageHostTypes.TestHostOrchestrator, "FutureOrchestrator")]
+    public void OnTestProcessExited_WhenAffectedTestsOrchestratorAndPartialHandshake_ReportsFailure(
+        bool collectTestMap, bool partialHandshakeFirst, string hostType, string feature)
+    {
+        (TestApplicationHandler handler, TerminalTestReporter reporter, _) = CreateHandler(
+            isHelp: false, isDiscovery: false, collectTestMap: collectTestMap, affectedTests: !collectTestMap);
+        HandshakeMessage partial = BuildHandshake(HandshakeMessageExecutionModes.Run, hostType, orchestratorFeature: feature);
+        HandshakeMessage orchestrator = BuildHandshake(
+            HandshakeMessageExecutionModes.Run,
+            HandshakeMessageHostTypes.TestHostOrchestrator,
+            orchestratorFeature: collectTestMap ? "RefreshMappingsOrchestrator" : "RunAffectedTestsOrchestrator");
+
+        handler.OnHandshakeReceived(partialHandshakeFirst ? partial : orchestrator, gotSupportedVersion: true).Should().BeTrue();
+        handler.OnHandshakeReceived(partialHandshakeFirst ? orchestrator : partial, gotSupportedVersion: true).Should().BeTrue();
+        handler.OnTestProcessExited(exitCode: 0, outputData: string.Empty, errorData: string.Empty);
+
+        reporter.HasHandshakeFailure.Should().BeTrue();
+    }
+
+    [TestMethod]
+    [DataRow(true, true, "protocol")]
+    [DataRow(true, false, "protocol")]
+    [DataRow(false, true, "protocol")]
+    [DataRow(false, false, "protocol")]
+    [DataRow(true, true, "property")]
+    [DataRow(true, false, "property")]
+    [DataRow(false, true, "property")]
+    [DataRow(false, false, "property")]
+    [DataRow(true, true, "mode")]
+    [DataRow(true, false, "mode")]
+    [DataRow(false, true, "mode")]
+    [DataRow(false, false, "mode")]
+    public void OnTestProcessExited_WhenAffectedTestsOrchestratorAndRejectedHandshake_StillReportsFailure(
+        bool collectTestMap, bool rejectionFirst, string rejection)
+    {
+        (TestApplicationHandler handler, TerminalTestReporter reporter, _) = CreateHandler(
+            isHelp: false, isDiscovery: false, collectTestMap: collectTestMap, affectedTests: !collectTestMap);
+        HandshakeMessage orchestrator = BuildHandshake(
+            HandshakeMessageExecutionModes.Run,
+            HandshakeMessageHostTypes.TestHostOrchestrator,
+            orchestratorFeature: collectTestMap ? "RefreshMappingsOrchestrator" : "RunAffectedTestsOrchestrator");
+        var properties = new Dictionary<byte, string>(orchestrator.Properties);
+        if (rejection == "property")
+        {
+            properties.Remove(HandshakeMessagePropertyNames.Framework);
+        }
+        else if (rejection == "mode")
+        {
+            properties[HandshakeMessagePropertyNames.ExecutionMode] = HandshakeMessageExecutionModes.Discover;
+        }
+
+        var rejected = new HandshakeMessage(properties);
+        if (!rejectionFirst)
+        {
+            handler.OnHandshakeReceived(orchestrator, gotSupportedVersion: true).Should().BeTrue();
+        }
+
+        handler.OnHandshakeReceived(rejected, gotSupportedVersion: rejection != "protocol").Should().BeFalse();
+        if (rejectionFirst)
+        {
+            handler.OnHandshakeReceived(orchestrator, gotSupportedVersion: true).Should().BeTrue();
+        }
+
+        handler.OnTestProcessExited(exitCode: 0, outputData: string.Empty, errorData: string.Empty);
+
+        reporter.HasHandshakeFailure.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public void OnTestProcessExited_WhenAffectedTestsHaveNoHandshake_ReportsFailure()
+    {
+        (TestApplicationHandler handler, TerminalTestReporter reporter, _) = CreateHandler(
+            isHelp: false, isDiscovery: false, affectedTests: true);
+
+        handler.OnTestProcessExited(exitCode: 0, outputData: string.Empty, errorData: string.Empty);
+
+        reporter.HasHandshakeFailure.Should().BeTrue();
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void OnTestProcessExited_WhenAffectedTestsStartTestHost_UsesOrdinaryCompletion(bool collectTestMap)
+    {
+        (TestApplicationHandler handler, TerminalTestReporter reporter, _) = CreateHandler(
+            isHelp: false, isDiscovery: false, collectTestMap: collectTestMap, affectedTests: !collectTestMap);
+        handler.OnHandshakeReceived(
+            BuildHandshake(
+                HandshakeMessageExecutionModes.Run,
+                HandshakeMessageHostTypes.TestHostOrchestrator,
+                orchestratorFeature: collectTestMap ? "RefreshMappingsOrchestrator" : "RunAffectedTestsOrchestrator"),
+            gotSupportedVersion: true).Should().BeTrue();
+        handler.OnHandshakeReceived(BuildHandshake(HandshakeMessageExecutionModes.Run), gotSupportedVersion: true).Should().BeTrue();
+
+        handler.OnTestProcessExited(exitCode: 1, outputData: string.Empty, errorData: string.Empty);
+
+        reporter.HasHandshakeFailure.Should().BeFalse();
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void OnTestProcessExited_WhenSuccessfulAffectedModuleFollowsFailedModule_PreservesAggregateFailure(bool collectTestMap)
+    {
+        (TestApplicationHandler failedHandler, TerminalTestReporter reporter, _) = CreateHandler(
+            isHelp: false, isDiscovery: false, collectTestMap: collectTestMap, affectedTests: !collectTestMap);
+        var successfulModule = new TestModule(
+            RunProperties: new RunProperties("dotnet", "/repo/OtherTest.dll", "/repo"),
+            ProjectFullPath: "/repo/OtherTest.csproj",
+            TargetFramework: TargetFramework,
+            IsTestingPlatformApplication: true,
+            LaunchSettings: null,
+            TargetPath: "/repo/OtherTest.dll",
+            DotnetRootArchVariableName: null,
+            EnvironmentVariables: new Dictionary<string, string>());
+        var successfulHandler = new TestApplicationHandler(
+            reporter,
+            successfulModule,
+            new TestOptions(false, false, TestListFormat.Text) { CollectTestMap = collectTestMap, AffectedTests = !collectTestMap });
+
+        failedHandler.OnHandshakeReceived(
+            BuildHandshake(HandshakeMessageExecutionModes.Run, "TestHostController"), gotSupportedVersion: true).Should().BeTrue();
+        failedHandler.OnTestProcessExited(exitCode: 0, outputData: string.Empty, errorData: string.Empty);
+        successfulHandler.OnHandshakeReceived(
+            BuildHandshake(
+                HandshakeMessageExecutionModes.Run,
+                HandshakeMessageHostTypes.TestHostOrchestrator,
+                orchestratorFeature: collectTestMap ? "RefreshMappingsOrchestrator" : "RunAffectedTestsOrchestrator"),
+            gotSupportedVersion: true).Should().BeTrue();
+        successfulHandler.OnTestProcessExited(exitCode: 0, outputData: string.Empty, errorData: string.Empty);
+
+        reporter.HasHandshakeFailure.Should().BeTrue();
+    }
+
     /// <summary>
     /// Related to https://github.com/dotnet/sdk/issues/55549. Output already streamed to the terminal is
     /// reported as nothing left to show (<c>ProcessOutputCollector.GetOutputToReport</c> returns empty),
@@ -546,7 +881,10 @@ public class TestApplicationHandlerTests : IDisposable
         bool isDiscovery,
         bool showAssembly = false,
         ArtifactPostProcessingManager? artifactPostProcessingManager = null,
-        ArtifactPostProcessingInvocation? artifactPostProcessingInvocation = null)
+        ArtifactPostProcessingInvocation? artifactPostProcessingInvocation = null,
+        bool collectTestMap = false,
+        bool affectedTests = false,
+        bool contextualModuleOutput = false)
     {
         var capturingConsole = new CapturingConsole();
 
@@ -556,6 +894,7 @@ public class TestApplicationHandlerTests : IDisposable
             ShowProgress = false,
             ShowAssembly = showAssembly,
             ShowAssemblyStartAndComplete = showAssembly,
+            ContextualModuleOutput = contextualModuleOutput,
         };
 
         var reporter = new TerminalTestReporter(capturingConsole, reporterOptions);
@@ -580,7 +919,11 @@ public class TestApplicationHandlerTests : IDisposable
             IsHelp: isHelp,
             IsDiscovery: isDiscovery,
             ListTestsFormat: TestListFormat.Text,
-            IsArtifactPostProcessing: artifactPostProcessingInvocation is not null);
+            IsArtifactPostProcessing: artifactPostProcessingInvocation is not null)
+        {
+            CollectTestMap = collectTestMap,
+            AffectedTests = affectedTests,
+        };
 
         return (
             new TestApplicationHandler(

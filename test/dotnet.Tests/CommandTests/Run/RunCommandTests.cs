@@ -3,6 +3,7 @@
 
 using Microsoft.DotNet.Cli.Commands;
 using Microsoft.DotNet.Cli.Commands.Run;
+using Microsoft.DotNet.Cli.MSBuild.Tests;
 using Microsoft.DotNet.Cli.Utils;
 using Microsoft.DotNet.ProjectTools;
 
@@ -11,6 +12,23 @@ namespace Microsoft.DotNet.Cli.Run.Tests;
 [TestClass]
 public sealed class RunCommandTests : SdkTest
 {
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow("explicit-extensions-path")]
+    public void EvaluationPreservesMSBuildExtensionsPathProperty(string? extensionsPath)
+    {
+        var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (extensionsPath is not null)
+        {
+            properties["MSBuildExtensionsPath"] = extensionsPath;
+        }
+
+        var result = CommonRunHelpers.GetGlobalPropertiesFromArgs(MSBuildArgs.FromProperties(new(properties)));
+
+        result.TryGetValue("MSBuildExtensionsPath", out string? actual).Should().Be(extensionsPath is not null);
+        actual.Should().Be(extensionsPath);
+    }
+
     // The same syntax works on Windows and Unix ($VAR does not get expanded Unix).
     private static string EnvironmentVariableReference(string name)
         => $"%{name}%";
@@ -35,6 +53,21 @@ public sealed class RunCommandTests : SdkTest
             applicationArgs: applicationArgs ?? [],
             readCodeFromStdin: false,
             environmentVariables: new Dictionary<string, string>());
+
+    [TestMethod]
+    public void VirtualProjectBuildRejectsCancellationBeforeStarting()
+    {
+        var testDirectory = TestAssetsManager.CreateTestDirectory();
+        var sourceFile = Path.Join(testDirectory.Path, "Program.cs");
+        File.WriteAllText(sourceFile, "Console.WriteLine();");
+        var command = new VirtualProjectBuildingCommand(
+            sourceFile,
+            MSBuildArgs.FromOtherArgs([]));
+        using var cancellationSource = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+        cancellationSource.Cancel();
+
+        Assert.ThrowsExactly<OperationCanceledException>(() => command.Execute(cancellationSource.Token));
+    }
 
     [TestMethod]
     public void EnvironmentVariableExpansion_Project()
@@ -98,6 +131,9 @@ public sealed class RunCommandTests : SdkTest
             """);
 
         new DotnetCommand(Log, "run")
+        {
+            EnvironmentToRemove = { "MSBUILD_EXE_PATH", "MSBuildSDKsPath", "MSBuildExtensionsPath" }
+        }
             .WithWorkingDirectory(testProjectDirectory)
             .Execute()
             .Should().Pass()
