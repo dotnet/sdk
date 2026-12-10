@@ -29,7 +29,7 @@ internal partial class MicrosoftTestingPlatformTestCommand
     private const string ZeroTestsPolicyOptionName = "--zero-tests-policy";
     private const string ZeroTestsPolicyStrictArgument = "strict";
 
-    public int Run(ParseResult parseResult, bool isHelp)
+    public int Run(ParseResult parseResult, bool isHelp, CancellationToken cancellationToken)
     {
         var definition = (TestCommandDefinition.MicrosoftTestingPlatform)parseResult.CommandResult.Command;
         string invocationWorkingDirectory = Directory.GetCurrentDirectory();
@@ -74,6 +74,9 @@ internal partial class MicrosoftTestingPlatformTestCommand
             throw new GracefulException(CliCommandStrings.CmdDeviceOptionsRequireProject);
         }
 
+        // Resolve trace paths before a strict MT build session takes ownership of the process directory.
+        _ = Logger.TraceEnabled;
+
         FacadeLogger? logger = LoggerUtility.DetermineBinlogger([.. buildOptions.MSBuildArgs], "dotnet-test");
         ITestHandler testHandler;
         MSBuildSession? buildSession = null;
@@ -110,7 +113,7 @@ internal partial class MicrosoftTestingPlatformTestCommand
                 : RuntimeFeature.IsDynamicCodeSupported ? new MSBuildHandler(buildOptions, buildSession)
                     : throw new PlatformNotSupportedException("Dynamic code is not supported on this platform.");
 
-            if (!testHandler.Initialize())
+            if (!testHandler.Initialize(cancellationToken))
             {
                 return ExitCode.GenericFailure;
             }
@@ -158,10 +161,11 @@ internal partial class MicrosoftTestingPlatformTestCommand
             AffectedTestsForwarded = forwardedAffectedTests,
         };
 
-        var output = InitializeOutput(degreeOfParallelism, parseResult, testOptions);
+        TestModule[] evaluatedModules = [.. testHandler.EnumerateTestModules()];
+        var output = InitializeOutput(degreeOfParallelism, parseResult, testOptions, evaluatedModules);
         var resultsDirectoryResolver = TestResultsDirectoryResolver.Create(
             buildOptions.PathOptions,
-            testHandler.EnumerateTestModules(),
+            evaluatedModules,
             Directory.GetCurrentDirectory());
 
         using var testRunPolicy = new TestRunPolicy(
@@ -173,7 +177,16 @@ internal partial class MicrosoftTestingPlatformTestCommand
                 : parseResult.GetValue(definition.TimeoutOption),
             onCancellation: _ => output.MarkCancelled());
 
-        using var ctrlC = new CtrlCCancellationManager(output.StartCancelling);
+        using IDisposable? lifecycleCancellationTimeout = ProcessLifecycle.IsInitialized
+            ? ProcessLifecycle.OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan)
+            : null;
+        using var ctrlC = new CtrlCCancellationManager(
+            output.StartCancelling,
+            subscribeToConsole: !ProcessLifecycle.IsInitialized,
+            cooperativeCancellationToken: cancellationToken,
+            forcefulCancellationToken: ProcessLifecycle.IsInitialized
+                ? ProcessLifecycle.ForcefulCancellationToken
+                : default);
         using var queueCancellation = CancellationTokenSource.CreateLinkedTokenSource(ctrlC.Token, testRunPolicy.Token);
         var artifactPostProcessingManager = new ArtifactPostProcessingManager();
         int? exitCode = null;
@@ -244,13 +257,21 @@ internal partial class MicrosoftTestingPlatformTestCommand
             }
 
             exitCode = actionQueue.ApplyExitCodeIgnorePolicy(exitCode.Value);
+            cancellationToken.ThrowIfCancellationRequested();
             return exitCode.Value;
         }
         finally
         {
-            output.TestExecutionCompleted(DateTimeOffset.Now, exitCode);
+            output.TestExecutionCompleted(
+                DateTimeOffset.Now,
+                GetExitCodeForReporting(exitCode, cancellationToken.IsCancellationRequested));
         }
     }
+
+    internal static int? GetExitCodeForReporting(int? exitCode, bool cancellationRequested)
+        => cancellationRequested && exitCode == ExitCode.Success
+            ? ExitCode.TestSessionAborted
+            : exitCode;
 
     /// <summary>
     /// Decides whether the artifacts of a finished run should be consolidated.
@@ -973,7 +994,7 @@ internal partial class MicrosoftTestingPlatformTestCommand
             : TestListFormat.Text;
     }
 
-    private static TerminalTestReporter InitializeOutput(int degreeOfParallelism, ParseResult parseResult, TestOptions testOptions)
+    private static TerminalTestReporter InitializeOutput(int degreeOfParallelism, ParseResult parseResult, TestOptions testOptions, IReadOnlyList<TestModule> testModules)
     {
         var definition = (TestCommandDefinition.MicrosoftTestingPlatform)parseResult.CommandResult.Command;
 
@@ -994,6 +1015,10 @@ internal partial class MicrosoftTestingPlatformTestCommand
 
         // TODO: Replace this with proper CI detection that we already have in telemetry. https://github.com/microsoft/testfx/issues/5533#issuecomment-2838893327
         bool inCI = string.Equals(Environment.GetEnvironmentVariable("TF_BUILD"), "true", StringComparison.OrdinalIgnoreCase) || string.Equals(Environment.GetEnvironmentVariable("GITHUB_ACTIONS"), "true", StringComparison.OrdinalIgnoreCase);
+        bool contextualModuleOutput = ShouldUseContextualModuleOutput(
+            Environment.GetEnvironmentVariable("TF_BUILD"),
+            degreeOfParallelism,
+            testOptions);
 
         AnsiMode ansiMode = AnsiMode.AnsiIfPossible;
         // In LLM environments, prefer simple text output so that LLM can parse it easily.
@@ -1017,6 +1042,8 @@ internal partial class MicrosoftTestingPlatformTestCommand
             AnsiMode = ansiMode,
             ShowAssembly = !isJsonDiscovery,
             ShowAssemblyStartAndComplete = !isJsonDiscovery,
+            ContextualModuleOutput = contextualModuleOutput,
+            ModuleDisplayName = contextualModuleOutput ? TerminalTestReporter.CreateModuleDisplayNameSelector(testModules) : null,
             MinimumExpectedTests = parseResult.GetValue(definition.MinimumExpectedTestsOption),
             AllowZeroTests = testOptions.IsAffectedTestsMode,
             ListTestsFormat = testOptions.ListTestsFormat,
@@ -1024,9 +1051,9 @@ internal partial class MicrosoftTestingPlatformTestCommand
             ShowFlakyTests = GetShowFlakyTests(parseResult.GetArguments()),
         });
 
-        // Ctrl+C handling is wired in Run() through CtrlCCancellationManager so that
-        // a second press can force-kill running test app child processes and exit with
-        // ExitCode.TestSessionAborted (see issue https://github.com/dotnet/sdk/issues/50732).
+        // Cancellation is wired in Run() through CtrlCCancellationManager so the first Ctrl+C
+        // stops scheduling without interrupting test reporting, while shared lifecycle forceful
+        // cancellation kills running test app child processes.
 
         // Retry-specific rendering is enabled authoritatively by the retry orchestrator handshake.
         // Keep the raw option check only for older platform versions that support retries but do not
@@ -1035,6 +1062,10 @@ internal partial class MicrosoftTestingPlatformTestCommand
         output.TestExecutionStarted(DateTimeOffset.Now, degreeOfParallelism, testOptions.IsDiscovery, testOptions.IsHelp, isRetry);
         return output;
     }
+
+    internal static bool ShouldUseContextualModuleOutput(string? azurePipelines, int degreeOfParallelism, TestOptions testOptions)
+        => bool.TryParse(azurePipelines, out bool enabled) && enabled && degreeOfParallelism > 1 &&
+            !testOptions.IsHelp && !testOptions.IsDiscovery && !testOptions.CollectTestMap;
 
     internal static bool IsLegacyRetryOptionEnabled(IReadOnlyList<string> arguments)
         => arguments.Contains("--retry-failed-tests");
