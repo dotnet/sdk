@@ -166,7 +166,7 @@ namespace Microsoft.NET.Build.Tasks
             //      linux-musl-x64 -> linux-musl-x64
             string targetOS = null;
             isSupportedTarget = isSupportedTarget &&
-                GetCrossgen2TargetOS(out targetOS) &&
+                GetCrossgen2TargetOS(crossgen2PackVersion, out targetOS) &&
                 (!version5 || _targetRuntimeIdentifier == _hostRuntimeIdentifier) &&
                 GetCrossgen2ComponentsPaths(version5);
 
@@ -197,7 +197,7 @@ namespace Microsoft.NET.Build.Tasks
             return true;
         }
 
-        private bool GetCrossgen2TargetOS(out string targetOS)
+        private bool GetCrossgen2TargetOS(NuGetVersion crossgen2PackVersion, out string targetOS)
         {
             targetOS = null;
 
@@ -216,7 +216,8 @@ namespace Microsoft.NET.Build.Tasks
             targetOS = portablePlatform switch
             {
                 "linux" => "linux",
-                "android" => "android",
+                // The android alias for Linux was added in crossgen2 11.
+                "android" => crossgen2PackVersion.Major < 11 ? "linux" : "android",
                 "osx" => "osx",
                 "win" => "windows",
                 "ios" => "ios",
