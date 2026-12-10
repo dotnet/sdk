@@ -175,11 +175,19 @@ public class GivenDotnetWorkloadRestore : SdkTest
             .WithWorkingDirectory(projectDirectory);
         command.EnvironmentToRemove.Add("DOTNET_HOST_PATH");
 
-        string expectedHostPath = SdkTestContext.Current.ToolsetUnderTest.DotNetHostPath;
-        command.Execute()
-            .Should().Pass()
-            .And.HaveStdOutContaining($"EvaluationDotnetHostPath={expectedHostPath}")
-            .And.HaveStdOutContaining($"TargetDotnetHostPath={expectedHostPath}");
+        // The SDK reports its host path with symlinks resolved (for example /tmp -> /private/tmp on macOS).
+        string expectedHostPath = TestPathUtility.ResolveTempPrefixLink(SdkTestContext.Current.ToolsetUnderTest.DotNetHostPath);
+        var result = command.Execute();
+        result.Should().Pass();
+        GetReportedPath(result.StdOut, "EvaluationDotnetHostPath=").Should().Be(expectedHostPath);
+        GetReportedPath(result.StdOut, "TargetDotnetHostPath=").Should().Be(expectedHostPath);
+
+        static string GetReportedPath(string? output, string prefix)
+        {
+            string? line = output?.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith(prefix, StringComparison.Ordinal));
+            line.Should().NotBeNull($"the output should contain '{prefix}'");
+            return TestPathUtility.ResolveTempPrefixLink(line![prefix.Length..]);
+        }
     }
 
     private bool IsRunningInContainer()
