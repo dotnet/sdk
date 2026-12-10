@@ -100,6 +100,106 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
                 .Which.GetMetadata(MetadataKeys.RelativePath).Should().Be("sub/Component.dll");
         }
 
+        [TestMethod]
+        [DataRow(true, true, true)]
+        [DataRow(true, true, false)]
+        [DataRow(true, false, true)]
+        [DataRow(false, true, true)]
+        public void It_tracks_auxiliary_outputs_only_for_enabled_composite_compilations(bool composite, bool auxiliaryModules, bool emitSymbols)
+        {
+            string outputPath = Path.Combine("obj", "r2r");
+            TaskItem component = CreateAssemblyItem("Component.dll");
+            PrepareForReadyToRunCompilation task = CreateTask(outputPath, "wasm", composite, component);
+            task.AuxiliaryModules = auxiliaryModules;
+            task.EmitSymbols = emitSymbols;
+            task.Crossgen2Tool.SetMetadata(MetadataKeys.PerfmapFormatVersion, "1");
+            string ownerBaseName = Path.GetFileNameWithoutExtension(task.MainAssembly.ItemSpec) + ".r2r";
+
+            task.Execute().Should().BeTrue();
+
+            ITaskItem compilation = task.ReadyToRunCompileList.Should().ContainSingle().Which;
+            compilation.GetMetadata(MetadataKeys.AuxiliaryModulesEnabled).Should().Be(composite && auxiliaryModules ? "true" : "");
+            compilation.GetMetadata(MetadataKeys.OutputAuxiliaryR2RImage).Should().Be(composite && auxiliaryModules
+                ? Path.Combine(outputPath, ownerBaseName + ".1.wasm") : "");
+            compilation.GetMetadata(MetadataKeys.OutputAuxiliaryPerfMap).Should().Be(composite && auxiliaryModules && emitSymbols
+                ? Path.Combine(outputPath, ownerBaseName + ".1.ni.r2rmap") : "");
+            if (composite)
+            {
+                compilation.GetMetadata(MetadataKeys.AdditionalOutputs).Should().Be(Path.Combine(outputPath, "Component.wasm"));
+            }
+        }
+
+        [TestMethod]
+        [DataRow(1, false)]
+        [DataRow(1, true)]
+        [DataRow(2, false)]
+        public void It_uses_the_compilers_legacy_composite_perfmap_names(int componentCount, bool unrooted)
+        {
+            string outputPath = Path.Combine("obj", "r2r");
+            TaskItem[] components = Enumerable.Range(0, componentCount)
+                .Select(index => CreateAssemblyItem($"Component{index}.dll")).ToArray();
+            PrepareForReadyToRunCompilation task = CreateTask(outputPath, "wasm", composite: true, components);
+            task.AuxiliaryModules = true;
+            task.EmitSymbols = true;
+            if (unrooted)
+            {
+                task.PublishReadyToRunCompositeRoots = ["NotAnInput.dll"];
+            }
+            string ownerBaseName = Path.GetFileNameWithoutExtension(task.MainAssembly.ItemSpec) + ".r2r";
+            string perfmapSuffix = componentCount == 1
+                ? ".ni.{" + typeof(GivenAPrepareForReadyToRunCompilation).Module.ModuleVersionId + "}.map"
+                : ".ni.{composite}.map";
+
+            task.Execute().Should().BeTrue();
+
+            ITaskItem compilation = task.ReadyToRunCompileList.Should().ContainSingle().Which;
+            compilation.GetMetadata(MetadataKeys.OutputPDBImage).Should().Be(Path.Combine(outputPath, ownerBaseName + perfmapSuffix));
+            compilation.GetMetadata(MetadataKeys.OutputAuxiliaryPerfMap).Should().Be(Path.Combine(outputPath, ownerBaseName + ".1" + perfmapSuffix));
+            if (unrooted)
+            {
+                task.ReadyToRunCompositeBuildInput.Should().BeEmpty();
+                task.ReadyToRunCompositeUnrootedBuildInput.Should().ContainSingle();
+            }
+        }
+
+        [TestMethod]
+        [DataRow(true, true)]
+        [DataRow(true, false)]
+        [DataRow(false, true)]
+        public void It_passes_the_auxiliary_switch_only_for_enabled_composite_compilations(bool composite, bool auxiliaryModules)
+        {
+            TaskItem assembly = CreateAssemblyItem("Component.dll");
+            PrepareForReadyToRunCompilation prepare = CreateTask(Path.Combine("obj", "r2r"), "wasm", composite, assembly);
+            prepare.AuxiliaryModules = auxiliaryModules;
+            prepare.Execute().Should().BeTrue();
+            TaskItem crossgen2Tool = new(assembly.ItemSpec);
+            crossgen2Tool.SetMetadata(MetadataKeys.TargetOS, "browser");
+            crossgen2Tool.SetMetadata(MetadataKeys.TargetArch, "wasm");
+            TestRunReadyToRunCompiler compiler = new()
+            {
+                BuildEngine = new MockBuildEngine(),
+                CompilationEntry = prepare.ReadyToRunCompileList.Single(),
+                Crossgen2Tool = crossgen2Tool,
+                UseCrossgen2 = true,
+                Crossgen2ContainerFormat = "wasm",
+                ImplementationAssemblyReferences = [],
+                ReadyToRunCompositeBuildInput = prepare.ReadyToRunCompositeBuildInput,
+                ReadyToRunCompositeUnrootedBuildInput = prepare.ReadyToRunCompositeUnrootedBuildInput,
+            };
+
+            compiler.Validate().Should().BeTrue();
+            string[] arguments = compiler.ResponseFile().Split([Environment.NewLine], StringSplitOptions.RemoveEmptyEntries);
+
+            arguments.Contains("--composite").Should().Be(composite);
+            arguments.Contains("--auxiliary-modules").Should().Be(composite && auxiliaryModules);
+        }
+
+        private sealed class TestRunReadyToRunCompiler : RunReadyToRunCompiler
+        {
+            public bool Validate() => ValidateParameters();
+            public string ResponseFile() => GenerateResponseFileCommands();
+        }
+
         private static PrepareForReadyToRunCompilation CreateTask(string outputPath, string containerFormat, bool composite, params ITaskItem[] assemblies)
         {
             TaskItem crossgen2Tool = new("crossgen2");
