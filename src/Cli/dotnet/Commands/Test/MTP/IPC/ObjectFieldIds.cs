@@ -205,3 +205,17 @@ internal static class ServerControlMessageFieldsId
 
     public const ushort Kind = 1;
 }
+
+// Serializer id 19 is TestHostControllerProgressRequestSerializer in testfx. It is only used on the private
+// test host controller pipe and is intentionally not registered here, so this message uses 20.
+internal static class TestProgressSnapshotFieldsId
+{
+    public const int MessagesSerializerId = 20;
+
+    public const ushort ExecutionId = 1;
+    public const ushort InstanceId = 2;
+    public const ushort SessionUid = 3;
+    public const ushort CompletedUnits = 4;
+    public const ushort TotalUnits = 5;
+    public const ushort IsPlanSealed = 6;
+}

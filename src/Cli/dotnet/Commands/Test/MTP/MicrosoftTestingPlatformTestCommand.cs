@@ -205,7 +205,7 @@ internal partial class MicrosoftTestingPlatformTestCommand
         };
 
         TestModule[] evaluatedModules = [.. testHandler.EnumerateTestModules()];
-        var output = InitializeOutput(degreeOfParallelism, parseResult, testOptions, evaluatedModules);
+        var output = InitializeOutput(degreeOfParallelism, parseResult, testOptions, evaluatedModules, programStatus, buildOptions);
         var resultsDirectoryResolver = TestResultsDirectoryResolver.Create(
             buildOptions.PathOptions,
             evaluatedModules,
@@ -218,7 +218,11 @@ internal partial class MicrosoftTestingPlatformTestCommand
             testOptions.IsDiscovery || testOptions.IsHelp
                 ? null
                 : parseResult.GetValue(definition.TimeoutOption),
-            onCancellation: _ => output.MarkCancelled());
+            onCancellation: _ =>
+            {
+                output.ProgressTracker?.Freeze();
+                output.MarkCancelled();
+            });
 
         using IDisposable? lifecycleCancellationTimeout = ProcessLifecycle.IsInitialized
             ? ProcessLifecycle.OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan)
@@ -226,6 +230,7 @@ internal partial class MicrosoftTestingPlatformTestCommand
         using var ctrlC = new CtrlCCancellationManager(
             () =>
             {
+                output.ProgressTracker?.Freeze();
                 programStatus.MarkUserCancelled();
                 output.StartCancelling();
             },
@@ -542,7 +547,7 @@ internal partial class MicrosoftTestingPlatformTestCommand
         }
     }
 
-    private static bool HasForwardedOption(ImmutableArray<string> arguments, string canonicalOption)
+    private static bool HasForwardedOption(IReadOnlyList<string> arguments, string canonicalOption)
         => arguments.Any(argument => IsOption(argument, canonicalOption, allowValue: true));
 
     private static bool IsAffectedTestsOption(string argument, string canonicalOption)
@@ -698,9 +703,7 @@ internal partial class MicrosoftTestingPlatformTestCommand
         return exitCode;
     }
 
-    internal static TestApplicationPolicy GetEffectiveTestApplicationPolicy(
-        TestModule? module,
-        BuildOptions buildOptions)
+    private static IReadOnlyList<string> GetEffectiveTestApplicationArguments(TestModule? module, BuildOptions buildOptions, out string workingDirectory)
     {
         var parsedArguments = new List<string>();
         if (module is not null)
@@ -715,18 +718,23 @@ internal partial class MicrosoftTestingPlatformTestCommand
             AddParsedArguments(launchProfile.CommandLineArgs, parsedArguments);
         }
 
-        string workingDirectory = string.IsNullOrEmpty(module?.RunProperties.WorkingDirectory)
+        workingDirectory = string.IsNullOrEmpty(module?.RunProperties.WorkingDirectory)
             ? Directory.GetCurrentDirectory()
             : module.RunProperties.WorkingDirectory;
         var expandedArguments = new List<string>();
-        IReadOnlyList<string> effectiveArguments = TryExpandResponseFileArguments(
+        return TryExpandResponseFileArguments(
             parsedArguments,
             workingDirectory,
             new HashSet<string>(FileUtilities.PathComparer),
             expandedArguments)
                 ? expandedArguments
                 : parsedArguments;
+    }
 
+    internal static TestApplicationPolicy GetEffectiveTestApplicationPolicy(TestModule? module, BuildOptions buildOptions)
+    {
+        var effectiveArguments = GetEffectiveTestApplicationArguments(module, buildOptions, out string workingDirectory);
+        ProjectLaunchProfile? launchProfile = module?.LaunchSettings as ProjectLaunchProfile;
         string? environmentValue = Environment.GetEnvironmentVariable(TestingPlatformExitCodeIgnoreEnvironmentVariable);
         if (launchProfile is not null)
         {
@@ -1046,13 +1054,21 @@ internal partial class MicrosoftTestingPlatformTestCommand
             : TestListFormat.Text;
     }
 
-    private static TerminalTestReporter InitializeOutput(int degreeOfParallelism, ParseResult parseResult, TestOptions testOptions, IReadOnlyList<TestModule> testModules)
+    private static TerminalTestReporter InitializeOutput(int degreeOfParallelism, ParseResult parseResult, TestOptions testOptions, IReadOnlyList<TestModule> testModules, ProgramStatusReporter programStatus, BuildOptions buildOptions)
     {
         var definition = (TestCommandDefinition.MicrosoftTestingPlatform)parseResult.CommandResult.Command;
 
         var console = new SystemConsole();
         OutputOptions outputOption = parseResult.GetValue(definition.OutputOption);
         var noProgress = parseResult.HasOption(definition.NoProgressOption);
+        bool retryMayRun = IsLegacyRetryOptionEnabled(parseResult.GetArguments());
+        foreach (var module in testModules)
+        {
+            var arguments = GetEffectiveTestApplicationArguments(module, buildOptions, out _);
+            noProgress |= HasForwardedOption(arguments, "--no-progress")
+                || GetForwardedOptionValue(arguments, "--progress")?.ToLowerInvariant() is "off" or "false" or "disable" or "0";
+            retryMayRun |= IsLegacyRetryOptionEnabled(arguments);
+        }
         var noAnsi = parseResult.HasOption(definition.NoAnsiOption);
 
         // When emitting machine-readable JSON discovery output, stdout must contain only the JSON
@@ -1088,6 +1104,8 @@ internal partial class MicrosoftTestingPlatformTestCommand
 
         var output = new TerminalTestReporter(console, new TerminalTestReporterOptions()
         {
+            ProgressTracker = CreateProgressTracker(testOptions, testModules.Count, programStatus, !noProgress, !noProgress && ansiMode == AnsiMode.AnsiIfPossible),
+            ProgressTrackerRequiresLiveRenderer = !(programStatus.IsEnabled && !noProgress),
             ShowTestResults = GetTestResultVisibility(outputOption, parseResult.GetArguments()),
             ShowProgress = !noProgress,
             ShowActiveTests = !noProgress && ansiMode == AnsiMode.AnsiIfPossible,
@@ -1110,10 +1128,31 @@ internal partial class MicrosoftTestingPlatformTestCommand
         // Retry-specific rendering is enabled authoritatively by the retry orchestrator handshake.
         // Keep the raw option check only for older platform versions that support retries but do not
         // send that handshake, so they can still label attempt 1.
-        bool isRetry = IsLegacyRetryOptionEnabled(parseResult.GetArguments());
-        output.TestExecutionStarted(DateTimeOffset.Now, degreeOfParallelism, testOptions.IsDiscovery, testOptions.IsHelp, isRetry);
+        output.TestExecutionStarted(DateTimeOffset.Now, degreeOfParallelism, testOptions.IsDiscovery, testOptions.IsHelp, retryMayRun);
         return output;
     }
+
+    /// <summary>
+    /// Creates the tracker that makes the SDK advertise optional test progress, only for a real test run and only when
+    /// the program status or the live terminal would show it, so a run nobody watches pays nothing for it. Progress
+    /// that the user turned off, including by an option forwarded to the test applications, is never reported to the
+    /// program status. <see cref="TerminalTestReporter"/> still drops a tracker that only the live terminal would use
+    /// when the console cannot render it.
+    /// </summary>
+    internal static TestProgressTracker? CreateProgressTracker(
+        TestOptions testOptions,
+        int testModuleCount,
+        ProgramStatusReporter programStatus,
+        bool progressEnabled,
+        bool showModuleProgress)
+        => !testOptions.IsHelp
+            && !testOptions.IsDiscovery
+            && !testOptions.IsAffectedTestsMode
+            && !testOptions.IsArtifactPostProcessing
+            && testModuleCount > 0
+            && ((progressEnabled && programStatus.IsEnabled) || showModuleProgress)
+                ? new TestProgressTracker(testModuleCount, progressEnabled && programStatus.IsEnabled ? programStatus.ReportProgress : null)
+                : null;
 
     internal static bool ShouldUseContextualModuleOutput(string? azurePipelines, int degreeOfParallelism, TestOptions testOptions)
         => bool.TryParse(azurePipelines, out bool enabled) && enabled && degreeOfParallelism > 1 &&

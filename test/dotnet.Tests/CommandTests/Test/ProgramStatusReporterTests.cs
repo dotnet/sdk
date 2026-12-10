@@ -167,4 +167,98 @@ public class ProgramStatusReporterTests
         result.Should().Be(ExitCode.Success);
         ProgramStatusReporter.Disabled.IsEnabled.Should().BeFalse();
     }
+
+    [TestMethod]
+    public void FormatReport_WorkingCarriesProgressBeforeAppAndNoOtherStateDoes()
+    {
+        ProgramStatusReporter.FormatReport(ProgramStatusState.Working, progress: 42)
+            .Should().Be("\u001b]7501;state=working:progress=42:app=dotnet-test\u001b\\");
+        ProgramStatusReporter.FormatReport(ProgramStatusState.Working, progress: 250)
+            .Should().Be("\u001b]7501;state=working:progress=99:app=dotnet-test\u001b\\");
+        ProgramStatusReporter.FormatReport(ProgramStatusState.Done, progress: 42).Should().Be(Done);
+    }
+
+    [TestMethod]
+    public void ReportProgress_WritesOnlyIncreasingIntegersAndNeverHundred()
+    {
+        var reports = new List<string>();
+        var reporter = new ProgramStatusReporter(reports.Add);
+        reporter.ReportWorking();
+
+        reporter.ReportProgress(0);
+        reporter.ReportProgress(0);
+        reporter.ReportProgress(40);
+        reporter.ReportProgress(25);
+        reporter.ReportProgress(100);
+
+        reports.Should().Equal(
+            Working,
+            Progress(0),
+            Progress(40),
+            Progress(99));
+    }
+
+    [TestMethod]
+    public void ReportProgress_ClearsOnceWhenProgressBecomesUnknownAndNeverResumes()
+    {
+        var reports = new List<string>();
+        var reporter = new ProgramStatusReporter(reports.Add);
+        reporter.ReportWorking();
+        reporter.ReportProgress(10);
+
+        reporter.ReportProgress(null);
+        reporter.ReportProgress(null);
+        reporter.ReportProgress(60);
+
+        reports.Should().Equal(Working, Progress(10), Working);
+    }
+
+    [TestMethod]
+    public void ReportProgress_UnknownBeforeAnyValueWasWrittenStillEndsProgressWithoutWritingAClear()
+    {
+        // The tracker publishes its callbacks outside its lock, so a delayed numeric value can reach the
+        // reporter after the permanent loss of the run-wide percentage was already reported.
+        var reports = new List<string>();
+        var reporter = new ProgramStatusReporter(reports.Add);
+        reporter.ReportWorking();
+
+        reporter.ReportProgress(null);
+        reporter.ReportProgress(0);
+        reporter.ReportProgress(40);
+        reporter.ReportCompleted(ExitCode.Success, userCancelled: false);
+
+        reports.Should().Equal(Working, Done);
+    }
+
+    [TestMethod]
+    public void ReportProgress_IsIgnoredBeforeWorkingAfterCancellationAndAfterTheFinalState()
+    {
+        var reports = new List<string>();
+        var reporter = new ProgramStatusReporter(reports.Add);
+        reporter.ReportProgress(5);
+        reporter.ReportWorking();
+        reporter.ReportProgress(10);
+        reporter.MarkUserCancelled();
+        reporter.ReportProgress(50);
+        reporter.ReportCompleted(ExitCode.TestSessionAborted, userCancelled: true);
+        reporter.ReportProgress(90);
+
+        reports.Should().Equal(Working, Progress(10), Idle);
+    }
+
+    [TestMethod]
+    public void FinalState_ReplacesProgressAndComesFromTheEffectiveExitCode()
+    {
+        var reports = new List<string>();
+        var reporter = new ProgramStatusReporter(reports.Add);
+        reporter.ReportWorking();
+        reporter.ReportProgress(99);
+
+        reporter.ReportCompleted(ExitCode.AtLeastOneTestFailed, userCancelled: false);
+
+        reports.Should().Equal(Working, Progress(99), Error);
+    }
+
+    private static string Progress(int percent)
+        => $"\u001b]7501;state=working:progress={percent}:app=dotnet-test\u001b\\";
 }

@@ -66,6 +66,8 @@ internal static class DisplayMessageLevels
 
 internal static class HandshakeMessagePropertyNames
 {
+    // Reply-only: the SDK consumes TestProgressSnapshot messages (serializer 20).
+    internal const byte TestProgressSupported = 25;
     internal const byte PID = 0;
     internal const byte Architecture = 1;
     internal const byte Framework = 2;
