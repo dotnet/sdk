@@ -204,6 +204,22 @@ through the real factory; see
 Test the detector's environment-variable mapping separately with an `IEnvironmentProvider`.
 For subprocess tests, set environment variables on the child process instead.
 
+## Help rendering
+
+Help must not mutate shared command, option, argument, or completion metadata. Keep presentation
+with the definition: when a logical option or argument needs different help on different
+commands, give each command its own instance from a parameterized `Create*` factory in
+Definitions (for example
+[`CommonOptions.CreateFrameworkOption`](Microsoft.DotNet.Cli.Definitions/Common/CommonOptions.cs) or
+[`ListCommandDefinition.CreateSlnOrProjectArgument`](Microsoft.DotNet.Cli.Definitions/Commands/Hidden/List/ListCommandDefinition.cs)).
+Set `HelpName` on symbols with dynamic completion sources; usage labels prefer `HelpName`
+over completions ([`HelpBuilder.Default`](Microsoft.DotNet.Cli.Definitions/Help/HelpBuilder.Default.cs)),
+so help does not query them. Do not add command-specific help registrations in `Parser.cs`.
+Template help combines choices on render-local options, not the options retained by a parsed
+template command. Keep repeated and mixed-order help, parsing, and completion behavior covered
+in the [shared managed/AOT tests](../../test/dotnet.Tests/CommandTests/Help/HelpRenderingTests.cs)
+and [template help tests](../../test/Microsoft.TemplateEngine.Cli.UnitTests/ParserTests/HelpTests.cs).
+
 ## Verify (approval) snapshot tests
 
 Many CLI tests use Verify (`[UsesVerify]` / VerifyMSTest):

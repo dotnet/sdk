@@ -537,14 +537,19 @@ public class WorkloadMetadataLayoutTests : SdkTest
             string assembly = typeof(GetDnxShimLayout).Assembly.Location;
             string builtIn = Path.Combine(Path.GetDirectoryName(typeof(Project).Assembly.Location)!, "Microsoft.Build.Tasks.Core.dll");
             string usingTasks = string.Join(Environment.NewLine,
-                new[] { "GetWorkloadUserLocalLayout", "GetDnxShimLayout", "PruneEmptyLayoutDirectories", "CompleteIncrementalLayout", "CopyPreservingRelativeSymlinks", "ExtractArchiveToDirectory" }
+                new[] { "GetWorkloadUserLocalLayout", "GetDnxShimLayout", "PruneEmptyLayoutDirectories", "CompleteIncrementalLayout",
+                        "CopyPreservingRelativeSymlinks", "ExtractArchiveToDirectory", "GetArchiveLayout", "FindIncrementalLayoutOutputChanges", "PrepareIncrementalLayout" }
                     .Select(name => $"<UsingTask TaskName=\"{name}\" AssemblyFile=\"{Escape(assembly)}\" />")
-                    .Concat(new[] { "Copy", "Delete", "WriteLinesToFile", "ReadLinesFromFile", "Error", "Exec", "RemoveDir", "MakeDir" }
+                    .Concat(new[] { "Copy", "Delete", "WriteLinesToFile", "ReadLinesFromFile", "Error", "Exec", "RemoveDir", "MakeDir", "CallTarget", "Touch" }
                         .Select(name => $"<UsingTask TaskName=\"Microsoft.Build.Tasks.{name}\" AssemblyFile=\"{Escape(builtIn)}\" />")));
             string aggregateSetup = aggregate ? $$"""
+                <PropertyGroup>
+                  <DownloadsFolder>{{Escape(root + Path.DirectorySeparatorChar)}}</DownloadsFolder>
+                </PropertyGroup>
                 <ItemGroup>
                   <BundledLayoutComponent Include="runtime">
-                    <DownloadDestination>{{Escape(Path.Combine(root, "runtime.zip"))}}</DownloadDestination>
+                    <DownloadFileName>runtime.zip</DownloadFileName>
+                    <RelativeLayoutPath></RelativeLayoutPath>
                   </BundledLayoutComponent>
                 </ItemGroup>
                 <Target Name="GenerateSdkLayout" />

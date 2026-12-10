@@ -11,7 +11,21 @@ internal class FilePermissionSetter : IFilePermissionSetter
 {
     public void SetUserExecutionPermission(string path, CancellationToken cancellationToken)
     {
-        RunCommand(path, "u+x", cancellationToken);
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        try
+        {
+            File.SetUnixFileMode(path, File.GetUnixFileMode(path) | UnixFileMode.UserExecute);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new FilePermissionSettingException(ex.Message, ex);
+        }
     }
 
     /// <summary>
