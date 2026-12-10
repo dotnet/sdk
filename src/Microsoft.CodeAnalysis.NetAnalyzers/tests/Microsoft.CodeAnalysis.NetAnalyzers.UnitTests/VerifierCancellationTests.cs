@@ -32,11 +32,7 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests
             await AdditionalMetadataReferences.Default.ResolveAsync(LanguageNames.VisualBasic, TestContext.CancellationToken);
         }
 
-        [TestMethod]
-        [DataRow(false, false)]
-        [DataRow(false, true)]
-        [DataRow(true, false)]
-        [DataRow(true, true)]
+        [TestMethod, CombinatorialData]
         public async Task CSharpVerifiersHonorCancellation(bool security, bool codeFix)
         {
             using var cancellationSource = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
@@ -55,11 +51,7 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests
             await Assert.ThrowsAsync<OperationCanceledException>(verify);
         }
 
-        [TestMethod]
-        [DataRow(false, false)]
-        [DataRow(false, true)]
-        [DataRow(true, false)]
-        [DataRow(true, true)]
+        [TestMethod, CombinatorialData]
         public async Task VisualBasicVerifiersHonorCancellation(bool security, bool codeFix)
         {
             using var cancellationSource = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
