@@ -49,7 +49,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
         public string Name { get; }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -96,7 +96,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         public string Name { get; }
         public int Order { get; }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -167,7 +167,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     },
                 },
                 NumberOfFixAllIterations = 2,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -215,7 +215,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             internal set { m_name = value; }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -263,7 +263,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             internal set { m_name = value; }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -309,7 +309,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             get { return m_name; }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -357,7 +357,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             internal set { m_name = value; }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -396,7 +396,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             End Get
         End Property
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -448,7 +448,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             End Get
         End Property
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -517,7 +517,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 },
                 NumberOfIncrementalIterations = 2,
                 NumberOfFixAllIterations = 2,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -589,7 +589,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     },
                 },
                 NumberOfFixAllIterations = 2,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -641,7 +641,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             End Set
         End Property
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -687,7 +687,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             End Get
         End Property
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -739,7 +739,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             End Set
         End Property
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
     }
 }

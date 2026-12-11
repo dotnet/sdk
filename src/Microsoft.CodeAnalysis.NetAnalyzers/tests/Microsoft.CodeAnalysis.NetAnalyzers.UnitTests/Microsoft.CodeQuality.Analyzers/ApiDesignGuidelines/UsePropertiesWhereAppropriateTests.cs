@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class UsePropertiesWhereAppropriateTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharp_CA1024NoDiagnosticCasesAsync()
         {
@@ -158,7 +160,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         return ref fileName;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -196,7 +198,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1024CSharpResultAt(6, 19, "GetFileName"),
             GetCA1024CSharpResultAt(11, 19, "Get_FileName2"),
             GetCA1024CSharpResultAt(16, 19, "Get123"),
@@ -232,7 +234,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -334,7 +336,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 Public Class GenericType(Of T)
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -351,7 +353,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         return 0;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -366,7 +368,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return 0
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -394,7 +396,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Function
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1024BasicResultAt(5, 21, "GetFileName"),
             GetCA1024BasicResultAt(9, 21, "Get_FileName2"),
             GetCA1024BasicResultAt(13, 21, "Get123"),
@@ -424,7 +426,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         End Function
                     End Class
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1551, "https://github.com/dotnet/roslyn-analyzers/issues/1551")]
@@ -443,7 +445,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         return null;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1551, "https://github.com/dotnet/roslyn-analyzers/issues/1551")]
@@ -462,7 +464,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         return null;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3877, "https://github.com/dotnet/roslyn-analyzers/issues/3877")]
@@ -479,7 +481,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public ValueTask GetValueTask() => default(ValueTask);
                     public ValueTask<int> GetGenericValueTask() => default(ValueTask<int>);
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.Threading.Tasks
@@ -501,7 +503,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return Nothing
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4623, "https://github.com/dotnet/roslyn-analyzers/issues/4623")]
@@ -519,7 +521,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                     public void OnCompleted(Action continuation) => throw null;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4623, "https://github.com/dotnet/roslyn-analyzers/issues/4623")]
@@ -538,7 +540,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public void OnCompleted(Action continuation) => throw null;
                     public void UnsafeOnCompleted(Action continuation) => throw null;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4623, "https://github.com/dotnet/roslyn-analyzers/issues/4623")]
@@ -563,7 +565,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                     public void OnCompleted(Action continuation) => throw null;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6031, "https://github.com/dotnet/roslyn-analyzers/issues/6031")]
@@ -578,7 +580,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         [DllImport("kernel32.dll")]
                         public static extern IntPtr GetConsoleWindow();
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCA1024CSharpResultAt(int line, int column, string methodName)

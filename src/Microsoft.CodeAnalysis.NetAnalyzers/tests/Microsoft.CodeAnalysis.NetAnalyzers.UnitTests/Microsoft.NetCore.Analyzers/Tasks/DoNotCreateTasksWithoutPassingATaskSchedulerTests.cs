@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
     [TestClass]
     public class DoNotCreateTasksWithoutPassingATaskSchedulerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task NoDiagnosticCasesAsync()
         {
@@ -56,7 +58,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -89,7 +91,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                 	Public Sub M6(obj As Object)
                 	End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -141,7 +143,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
     // Test0.cs(10,9): warning RS0018: Do not create tasks without passing a TaskScheduler
     GetCSharpResultAt(10, 9),
     // Test0.cs(11,9): warning RS0018: Do not create tasks without passing a TaskScheduler
@@ -206,7 +208,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                 	End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
     // Test0.vb(8,3): warning RS0018: Do not create tasks without passing a TaskScheduler
     GetBasicResultAt(8, 3),
     // Test0.vb(9,3): warning RS0018: Do not create tasks without passing a TaskScheduler

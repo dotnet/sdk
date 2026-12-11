@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class EnumWithFlagsAttributeTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharp_EnumWithFlagsAttributes_SimpleCaseAsync()
         {
@@ -45,13 +47,13 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
             // Verify CA1027: Mark enums with FlagsAttribute
             string codeWithoutFlags = CreateCode(hasFlags: false);
-            await VerifyCS.VerifyAnalyzerAsync(codeWithoutFlags,
+            await VerifyCS.VerifyAnalyzerAsync(codeWithoutFlags, TestContext.CancellationToken,
                 GetCA1027CSharpResultAt(2, 13, "SimpleFlagsEnumClass"),
                 GetCA1027CSharpResultAt(11, 13, "HexFlagsEnumClass"));
 
             // Verify no CA2217: Do not mark enums with FlagsAttribute
             string codeWithFlags = CreateCode(hasFlags: true);
-            await VerifyCS.VerifyAnalyzerAsync(codeWithFlags);
+            await VerifyCS.VerifyAnalyzerAsync(codeWithFlags, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -86,11 +88,11 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
             // Verify no CA1027: Mark enums with FlagsAttribute
             string codeWithoutFlags = CreateCode(hasFlags: false);
-            await VerifyCS.VerifyAnalyzerAsync(codeWithoutFlags);
+            await VerifyCS.VerifyAnalyzerAsync(codeWithoutFlags, TestContext.CancellationToken);
 
             // Verify no CA2217: Do not mark enums with FlagsAttribute
             string codeWithFlags = CreateCode(hasFlags: true);
-            await VerifyCS.VerifyAnalyzerAsync(codeWithFlags);
+            await VerifyCS.VerifyAnalyzerAsync(codeWithFlags, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -122,7 +124,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
             // Verify CA1027: Mark enums with FlagsAttribute
             string codeWithoutFlags = CreateCode(hasFlags: false);
-            await VerifyCS.VerifyAnalyzerAsync(codeWithoutFlags,
+            await VerifyCS.VerifyAnalyzerAsync(codeWithoutFlags, TestContext.CancellationToken,
                 GetCA1027CSharpResultAt(11, 13, "HexFlagsEnumClass"));
         }
 
@@ -153,13 +155,13 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
             // Verify CA1027: Mark enums with FlagsAttribute
             string codeWithoutFlags = CreateCode(hasFlags: false);
-            await VerifyVB.VerifyAnalyzerAsync(codeWithoutFlags,
+            await VerifyVB.VerifyAnalyzerAsync(codeWithoutFlags, TestContext.CancellationToken,
                 GetCA1027BasicResultAt(2, 13, "SimpleFlagsEnumClass"),
                 GetCA1027BasicResultAt(10, 13, "HexFlagsEnumClass"));
 
             // Verify no CA2217: Do not mark enums with FlagsAttribute
             string codeWithFlags = CreateCode(hasFlags: true);
-            await VerifyVB.VerifyAnalyzerAsync(codeWithFlags);
+            await VerifyVB.VerifyAnalyzerAsync(codeWithFlags, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -191,11 +193,11 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
             // Verify no CA1027: Mark enums with FlagsAttribute
             string codeWithoutFlags = CreateCode(hasFlags: false);
-            await VerifyVB.VerifyAnalyzerAsync(codeWithoutFlags);
+            await VerifyVB.VerifyAnalyzerAsync(codeWithoutFlags, TestContext.CancellationToken);
 
             // Verify no CA2217: Do not mark enums with FlagsAttribute
             string codeWithFlags = CreateCode(hasFlags: true);
-            await VerifyVB.VerifyAnalyzerAsync(codeWithFlags);
+            await VerifyVB.VerifyAnalyzerAsync(codeWithFlags, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -225,7 +227,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
             // Verify CA1027: Mark enums with FlagsAttribute
             string codeWithoutFlags = CreateCode(hasFlags: false);
-            await VerifyVB.VerifyAnalyzerAsync(codeWithoutFlags,
+            await VerifyVB.VerifyAnalyzerAsync(codeWithoutFlags, TestContext.CancellationToken,
                 GetCA1027BasicResultAt(10, 13, "HexFlagsEnumClass"));
         }
 
@@ -251,12 +253,12 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
             // Verify CA1027: Mark enums with FlagsAttribute
             string codeWithoutFlags = CreateCode(hasFlags: false);
-            await VerifyCS.VerifyAnalyzerAsync(codeWithoutFlags,
+            await VerifyCS.VerifyAnalyzerAsync(codeWithoutFlags, TestContext.CancellationToken,
                 GetCA1027CSharpResultAt(2, 13, "DuplicateValuesEnumClass"));
 
             // Verify no CA2217: Do not mark enums with FlagsAttribute
             string codeWithFlags = CreateCode(hasFlags: true);
-            await VerifyCS.VerifyAnalyzerAsync(codeWithFlags);
+            await VerifyCS.VerifyAnalyzerAsync(codeWithFlags, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -280,12 +282,12 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
             // Verify CA1027: Mark enums with FlagsAttribute
             string codeWithoutFlags = CreateCode(hasFlags: false);
-            await VerifyVB.VerifyAnalyzerAsync(codeWithoutFlags,
+            await VerifyVB.VerifyAnalyzerAsync(codeWithoutFlags, TestContext.CancellationToken,
                 GetCA1027BasicResultAt(2, 13, "DuplicateValuesEnumClass"));
 
             // Verify no CA2217: Do not mark enums with FlagsAttribute
             string codeWithFlags = CreateCode(hasFlags: true);
-            await VerifyVB.VerifyAnalyzerAsync(codeWithFlags);
+            await VerifyVB.VerifyAnalyzerAsync(codeWithFlags, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -320,13 +322,13 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
             // Verify CA1027: Mark enums with FlagsAttribute
             string codeWithoutFlags = CreateCode(hasFlags: false);
-            await VerifyCS.VerifyAnalyzerAsync(codeWithoutFlags,
+            await VerifyCS.VerifyAnalyzerAsync(codeWithoutFlags, TestContext.CancellationToken,
                 GetCA1027CSharpResultAt(3, 13, "MissingPowerOfTwoEnumClass"),
                 GetCA1027CSharpResultAt(13, 13, "MultipleMissingPowerOfTwoEnumClass"));
 
             // Verify no CA2217: Do not mark enums with FlagsAttribute
             string codeWithFlags = CreateCode(hasFlags: true);
-            await VerifyCS.VerifyAnalyzerAsync(codeWithFlags);
+            await VerifyCS.VerifyAnalyzerAsync(codeWithFlags, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -350,11 +352,11 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
             // Verify no CA1027: Mark enums with FlagsAttribute
             string codeWithoutFlags = CreateCode(hasFlags: false);
-            await VerifyCS.VerifyAnalyzerAsync(codeWithoutFlags);
+            await VerifyCS.VerifyAnalyzerAsync(codeWithoutFlags, TestContext.CancellationToken);
 
             // Verify CA2217: Do not mark enums with FlagsAttribute
             string codeWithFlags = CreateCode(hasFlags: true);
-            await VerifyCS.VerifyAnalyzerAsync(codeWithFlags,
+            await VerifyCS.VerifyAnalyzerAsync(codeWithFlags, TestContext.CancellationToken,
                 GetCA2217CSharpResultAt(3, 13, "AnotherTestValue", "2"));
         }
 
@@ -389,13 +391,13 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
             // Verify CA1027: Mark enums with FlagsAttribute
             string codeWithoutFlags = CreateCode(hasFlags: false);
-            await VerifyVB.VerifyAnalyzerAsync(codeWithoutFlags,
+            await VerifyVB.VerifyAnalyzerAsync(codeWithoutFlags, TestContext.CancellationToken,
                 GetCA1027BasicResultAt(3, 13, "MissingPowerOfTwoEnumClass"),
                 GetCA1027BasicResultAt(12, 13, "MultipleMissingPowerOfTwoEnumClass"));
 
             // Verify no CA2217: Do not mark enums with FlagsAttribute
             string codeWithFlags = CreateCode(hasFlags: true);
-            await VerifyVB.VerifyAnalyzerAsync(codeWithFlags);
+            await VerifyVB.VerifyAnalyzerAsync(codeWithFlags, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -419,11 +421,11 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
             // Verify no CA1027: Mark enums with FlagsAttribute
             string codeWithoutFlags = CreateCode(hasFlags: false);
-            await VerifyVB.VerifyAnalyzerAsync(codeWithoutFlags);
+            await VerifyVB.VerifyAnalyzerAsync(codeWithoutFlags, TestContext.CancellationToken);
 
             // Verify CA2217: Do not mark enums with FlagsAttribute
             string codeWithFlags = CreateCode(hasFlags: true);
-            await VerifyVB.VerifyAnalyzerAsync(codeWithFlags,
+            await VerifyVB.VerifyAnalyzerAsync(codeWithFlags, TestContext.CancellationToken,
                 GetCA2217BasicResultAt(3, 13, "AnotherTestValue", "2"));
         }
 
@@ -479,11 +481,11 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
             // Verify no CA1027: Mark enums with FlagsAttribute
             string codeWithoutFlags = CreateCode(hasFlags: false);
-            await VerifyCS.VerifyAnalyzerAsync(codeWithoutFlags);
+            await VerifyCS.VerifyAnalyzerAsync(codeWithoutFlags, TestContext.CancellationToken);
 
             // Verify no CA2217: Do not mark enums with FlagsAttribute
             string codeWithFlags = CreateCode(hasFlags: true);
-            await VerifyCS.VerifyAnalyzerAsync(codeWithFlags);
+            await VerifyCS.VerifyAnalyzerAsync(codeWithFlags, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -534,11 +536,11 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
             // Verify no CA1027: Mark enums with FlagsAttribute
             string codeWithoutFlags = CreateCode(hasFlags: false);
-            await VerifyVB.VerifyAnalyzerAsync(codeWithoutFlags);
+            await VerifyVB.VerifyAnalyzerAsync(codeWithoutFlags, TestContext.CancellationToken);
 
             // Verify no CA2217: Do not mark enums with FlagsAttribute
             string codeWithFlags = CreateCode(hasFlags: true);
-            await VerifyVB.VerifyAnalyzerAsync(codeWithFlags);
+            await VerifyVB.VerifyAnalyzerAsync(codeWithFlags, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -584,11 +586,11 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
             // Verify no CA1027: Mark enums with FlagsAttribute
             string codeWithoutFlags = CreateCode(hasFlags: false);
-            await VerifyCS.VerifyAnalyzerAsync(codeWithoutFlags);
+            await VerifyCS.VerifyAnalyzerAsync(codeWithoutFlags, TestContext.CancellationToken);
 
             // Verify CA2217: Do not mark enums with FlagsAttribute
             string codeWithFlags = CreateCode(hasFlags: true);
-            await VerifyCS.VerifyAnalyzerAsync(codeWithFlags,
+            await VerifyCS.VerifyAnalyzerAsync(codeWithFlags, TestContext.CancellationToken,
                 GetCA2217CSharpResultAt(3, 13, "NonSimpleFlagEnumClass", "4, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576, 2097152, 4194304, 8388608, 16777216, 33554432, 67108864, 134217728, 268435456, 536870912, 1073741824, 2147483648, 4294967296, 8589934592, 17179869184, 34359738368, 68719476736, 137438953472, 274877906944, 549755813888, 1099511627776, 2199023255552, 4398046511104, 8796093022208, 17592186044416, 35184372088832, 70368744177664, 140737488355328, 281474976710656, 562949953421312, 1125899906842624, 2251799813685248, 4503599627370496, 9007199254740992, 18014398509481984, 36028797018963968, 72057594037927936, 144115188075855872, 288230376151711744, 576460752303423488, 1152921504606846976, 2305843009213693952, 4611686018427387904, 9223372036854775808"),
                 GetCA2217CSharpResultAt(14, 13, "BitValuesClass", "4"),
                 GetCA2217CSharpResultAt(24, 13, "LabelsClass", "2"));
@@ -635,11 +637,11 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
             // Verify no CA1027: Mark enums with FlagsAttribute
             string codeWithoutFlags = CreateCode(hasFlags: false);
-            await VerifyVB.VerifyAnalyzerAsync(codeWithoutFlags);
+            await VerifyVB.VerifyAnalyzerAsync(codeWithoutFlags, TestContext.CancellationToken);
 
             // Verify CA2217: Do not mark enums with FlagsAttribute
             string codeWithFlags = CreateCode(hasFlags: true);
-            await VerifyVB.VerifyAnalyzerAsync(codeWithFlags,
+            await VerifyVB.VerifyAnalyzerAsync(codeWithFlags, TestContext.CancellationToken,
                 GetCA2217BasicResultAt(3, 13, "NonSimpleFlagEnumClass", "4, 16, 32, 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576, 2097152, 4194304, 8388608, 16777216, 33554432, 67108864, 134217728, 268435456, 536870912, 1073741824, 2147483648, 4294967296, 8589934592, 17179869184, 34359738368, 68719476736, 137438953472, 274877906944, 549755813888, 1099511627776, 2199023255552, 4398046511104, 8796093022208, 17592186044416, 35184372088832, 70368744177664, 140737488355328, 281474976710656, 562949953421312, 1125899906842624, 2251799813685248, 4503599627370496, 9007199254740992, 18014398509481984, 36028797018963968, 72057594037927936, 144115188075855872, 288230376151711744, 576460752303423488, 1152921504606846976, 2305843009213693952, 4611686018427387904, 9223372036854775808"),
                 GetCA2217BasicResultAt(13, 13, "BitValuesClass", "4"),
                 GetCA2217BasicResultAt(22, 13, "LabelsClass", "2"));
@@ -664,11 +666,11 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             }
             // Verify no CA1027: Mark enums with FlagsAttribute
             string codeWithoutFlags = CreateCode(hasFlags: false);
-            await VerifyCS.VerifyAnalyzerAsync(codeWithoutFlags);
+            await VerifyCS.VerifyAnalyzerAsync(codeWithoutFlags, TestContext.CancellationToken);
 
             // Verify no CA2217: Do not mark enums with FlagsAttribute
             string codeWithFlags = CreateCode(hasFlags: true);
-            await VerifyCS.VerifyAnalyzerAsync(codeWithFlags);
+            await VerifyCS.VerifyAnalyzerAsync(codeWithFlags, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6982, "https://github.com/dotnet/roslyn-analyzers/issues/6982")]
@@ -689,11 +691,11 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             }
             // Verify no CA1027: Mark enums with FlagsAttribute
             string codeWithoutFlags = CreateCode(hasFlags: false);
-            await VerifyVB.VerifyAnalyzerAsync(codeWithoutFlags);
+            await VerifyVB.VerifyAnalyzerAsync(codeWithoutFlags, TestContext.CancellationToken);
 
             // Verify no CA2217: Do not mark enums with FlagsAttribute
             string codeWithFlags = CreateCode(hasFlags: true);
-            await VerifyVB.VerifyAnalyzerAsync(codeWithFlags);
+            await VerifyVB.VerifyAnalyzerAsync(codeWithFlags, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCA1027CSharpResultAt(int line, int column, string enumTypeName)

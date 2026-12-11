@@ -22,6 +22,11 @@ namespace Microsoft.DotNet.Build.Tasks
         public string SourceArchive { get; set; }
 
         /// <summary>
+        /// An optional uncompressed TAR prepared while inventorying <see cref="SourceArchive"/>.
+        /// </summary>
+        public string UncompressedTarFile { get; set; }
+
+        /// <summary>
         /// The path of the directory to which the archive should be extracted.
         /// </summary>
         [Required]
@@ -88,7 +93,7 @@ namespace Microsoft.DotNet.Build.Tasks
 
                             foreach (var entry in zip.Entries)
                             {
-                                if (ShouldExtractItem(entry.FullName))
+                                if (entry.Name.Length > 0 && ShouldExtractItem(entry.FullName))
                                 {
                                     string destinationPath = Path.GetFullPath(Path.Combine(DestinationDirectory, entry.FullName));
 
@@ -107,33 +112,19 @@ namespace Microsoft.DotNet.Build.Tasks
                             // Run the base tool, which uses external 'tar' command
                             retVal = base.Execute();
 #else
-                            // Decompress GZip content
-                            using FileStream compressedFileStream = File.OpenRead(SourceArchive);
-                            using var decompressor = new GZipStream(compressedFileStream, CompressionMode.Decompress);
-                            using var decompressedStream = new MemoryStream();
-                            decompressor.CopyTo(decompressedStream);
-                            decompressedStream.Seek(0, SeekOrigin.Begin);
-                            string fullDestDirPath = GetFullDirectoryPathWithSeperator(DestinationDirectory);
-
-                            // Extract Tar content
-                            using TarReader tr = new TarReader(decompressedStream);
-                            while (tr.GetNextEntry() is TarEntry tarEntry)
+                            if (!string.IsNullOrEmpty(UncompressedTarFile))
                             {
-                                if (tarEntry.EntryType != TarEntryType.Directory)
-                                {
-                                    string entryName = tarEntry.Name;
-                                    entryName = entryName.StartsWith("./") ? entryName[2..] : entryName;
-                                    if (ShouldExtractItem(entryName))
-                                    {
-                                        string destinationPath = Path.GetFullPath(Path.Combine(DestinationDirectory, entryName));
-
-                                        CheckDestinationPath(destinationPath, fullDestDirPath);
-                                        Directory.CreateDirectory(Path.GetDirectoryName(destinationPath));
-
-                                        Log.LogMessage(entryName);
-                                        tarEntry.ExtractToFile(destinationPath, overwrite: true);
-                                    }
-                                }
+                                using FileStream tar = File.OpenRead(UncompressedTarFile);
+                                ExtractTarEntries(tar);
+                            }
+                            else
+                            {
+                                using FileStream compressedFileStream = File.OpenRead(SourceArchive);
+                                using var decompressor = new GZipStream(compressedFileStream, CompressionMode.Decompress);
+                                using var decompressedStream = new MemoryStream();
+                                decompressor.CopyTo(decompressedStream);
+                                decompressedStream.Position = 0;
+                                ExtractTarEntries(decompressedStream);
                             }
 #endif
                         }
@@ -177,6 +168,29 @@ namespace Microsoft.DotNet.Build.Tasks
             return retVal;
         }
 
+#if !NETFRAMEWORK
+        private void ExtractTarEntries(Stream tar)
+        {
+            string fullDestDirPath = GetFullDirectoryPathWithSeperator(DestinationDirectory);
+            using var reader = new TarReader(tar, leaveOpen: true);
+            while (reader.GetNextEntry() is TarEntry entry)
+            {
+                if (entry.EntryType != TarEntryType.Directory)
+                {
+                    string entryName = entry.Name.StartsWith("./", StringComparison.Ordinal) ? entry.Name[2..] : entry.Name;
+                    if (ShouldExtractItem(entryName))
+                    {
+                        string destinationPath = Path.GetFullPath(Path.Combine(DestinationDirectory, entryName));
+                        CheckDestinationPath(destinationPath, fullDestDirPath);
+                        Directory.CreateDirectory(Path.GetDirectoryName(destinationPath));
+                        Log.LogMessage(entryName);
+                        entry.ExtractToFile(destinationPath, overwrite: true);
+                    }
+                }
+            }
+        }
+#endif
+
         private string GetFullDirectoryPathWithSeperator(string directory)
         {
             string fullDirectoryPath = Path.GetFullPath(directory);
@@ -197,7 +211,10 @@ namespace Microsoft.DotNet.Build.Tasks
             }
         }
 
-        private bool ShouldExtractItem(string path) => DirectoriesToCopy?.Any(p => path.StartsWith(p.ItemSpec)) ?? false;
+        // Keep this boundary rule aligned with GetArchiveLayout so inventory and extraction select the same entries.
+        private bool ShouldExtractItem(string path) => DirectoriesToCopy?.Any(p =>
+            path.StartsWith(p.ItemSpec, StringComparison.Ordinal)
+            && (path.Length == p.ItemSpec.Length || path[p.ItemSpec.Length] == '/')) ?? false;
 
         protected override string ToolName => "tar";
 
@@ -205,6 +222,14 @@ namespace Microsoft.DotNet.Build.Tasks
 
         protected override string GenerateFullPathToTool() => "tar";
 
-        protected override string GenerateCommandLineCommands() => $"xf {SourceArchive} -C {DestinationDirectory}";
+        protected override string GenerateCommandLineCommands()
+        {
+            var commandLine = new CommandLineBuilder();
+            commandLine.AppendSwitch("xf");
+            commandLine.AppendFileNameIfNotNull(string.IsNullOrEmpty(UncompressedTarFile) ? SourceArchive : UncompressedTarFile);
+            commandLine.AppendSwitch("-C");
+            commandLine.AppendFileNameIfNotNull(DestinationDirectory);
+            return commandLine.ToString();
+        }
     }
 }

@@ -14,6 +14,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class BufferBlockCopyLengthTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         [DataRow("src")]
         [DataRow("dst")]
@@ -34,7 +36,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             .Length);
                 }
             }
-            """);
+            """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -49,7 +51,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             .Length)
                 End Sub
             End Module
-            """);
+            """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -72,7 +74,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             .Length);
                 }
             }
-            """);
+            """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -87,7 +89,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             .Length)
                 End Sub
             End Module
-            """);
+            """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -110,7 +112,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             .Length);
                 }
             }
-            """);
+            """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -125,7 +127,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             .Length)
                 End Sub
             End Module
-            """);
+            """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -148,7 +150,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             .Length|]);
                 }
             }
-            """);
+            """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -163,7 +165,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             .Length|])
                 End Sub
             End Module
-            """);
+            """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -183,7 +185,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(src, 0, dst, 0, test.Length);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -197,7 +199,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(src, 0, dst, 0, test.Length)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -221,7 +223,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Buffer.BlockCopy(src, 0, dst, 0, [|numOfBytes|]);
                 }
             }
-            """);
+            """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -237,7 +239,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Buffer.BlockCopy(src, 0, dst, 0, [|numOfBytes|])
                 End Sub
             End Module
-            """);
+            """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -256,7 +258,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(src, 0, dst, 0, 8);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -269,7 +271,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(src, 0, dst, 0, 8)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -289,7 +291,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(src, 0, dst, 0, [|numOfBytes|]);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -303,7 +305,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(src, 0, dst, 0, [|numOfBytes|])
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -323,7 +325,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(src, 0, dst, 0, numOfBytes);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
 
@@ -336,7 +338,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(src, 0, dst, 0, numOfBytes)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -356,7 +358,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(src, 0, dst, 0, Program.field);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -370,7 +372,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(src, 0, dst, 0, Program.field)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -392,7 +394,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(src, 0, dst, 0, p.Field);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -407,7 +409,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(src, 0, dst, 0, p.Field)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -431,7 +433,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return 8;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -448,7 +450,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Return 8
                     End Function
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -464,7 +466,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(new int[] {1, 2, 3, 4}, 0, new int[] {0, 0, 0, 0}, 0, 8);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -474,7 +476,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.Blockcopy(new Integer() {1, 2, 3, 4}, 0, new Integer() {0, 0, 0, 0}, 0, 8)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -493,7 +495,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(srcOffset: 0, src: src, count: [|src.Length|], dstOffset: 0, dst: dst);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -506,7 +508,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(srcOffset:=0, src:=src, count:=[|src.Length|], dstOffset:=0, dst:=dst)
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -530,7 +532,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(src, 0, dst, 0, [|src.Length|]);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
 
@@ -546,7 +548,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(src, 0, dst, 0, [|src.Length|])
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -569,7 +571,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return new int[] { 1, 2, 3, 4 };
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
 
@@ -584,7 +586,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Return New Integer() {1, 2, 3, 4}
                     End Function
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -604,7 +606,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(program.src, 0, program.dst, 0, [|program.src.Length|]);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
 
@@ -616,7 +618,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(program.src, 0, program.dst, 0, [|program.src.Length|])
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, Ignore("https://github.com/dotnet/roslyn-analyzers/issues/5371")]
@@ -635,7 +637,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(src, 0, dst, 0, [|src.Length|]);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
 
@@ -647,7 +649,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Buffer.BlockCopy(src, 0, dst, 0, [|src.Length|])
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
     }
 }

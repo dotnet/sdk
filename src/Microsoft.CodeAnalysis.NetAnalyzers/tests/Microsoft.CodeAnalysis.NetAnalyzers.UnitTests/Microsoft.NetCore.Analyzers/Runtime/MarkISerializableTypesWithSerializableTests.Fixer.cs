@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public partial class MarkISerializableTypesWithSerializableFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA2237SerializableMissingAttrFixAsync()
         {
@@ -62,7 +64,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             """,
                     },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -114,7 +116,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             """
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -182,7 +184,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             """,
                     },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -262,7 +264,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             """
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCA2237CSharpResultAt(int line, int column, string objectName) =>

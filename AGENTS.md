@@ -69,8 +69,8 @@ with source discovery. Use a bounded remote lookup only when permitted.
 - Build the redist SDK with `build.cmd` on Windows or `./build.sh` on Linux/macOS.
 - Add `-test` / `--test` for the full suite and `-pack` / `--pack` for packages/installers;
   avoid these large operations in the routine inner loop.
-- Use [`run-tests` skill](.github/skills/run-tests/SKILL.md) for focused validation and
-  [`incremental-test` skill](.github/skills/incremental-test/SKILL.md) for supported
+- Use [`run-tests` skill](.agents/skills/run-tests/SKILL.md) for focused validation and
+  [`incremental-test` skill](.agents/skills/incremental-test/SKILL.md) for supported
   `dotnet.Tests` changes.
 - Product tests exercise `artifacts/bin/redist/<configuration>/dotnet`; ensure it contains
   the production change before trusting results.
@@ -178,6 +178,10 @@ Never hardcode the current TFM in a project. See
   registering them as a scope in [`test/ConditionalTests.props`](test/ConditionalTests.props).
   See [`documentation/project-docs/pr-test-filtering.md`](documentation/project-docs/pr-test-filtering.md) for details.
 
+## Reviewing code
+
+To review a pull request or local changes, use the [`code-review` skill](.agents/skills/code-review/SKILL.md).
+
 ## Investigating PR validation failures
 
 1. Read the PR and its comments/reviews. Check for references to other PRs or issues where the problem might have already been solved.
@@ -187,12 +191,16 @@ Never hardcode the current TFM in a project. See
 
 Missing test or diagnostic support that blocks verification or failure investigation is
 an AI-enablement gap. When you encounter one, use the
-[`report-ai-enablement-gap` skill](.github/skills/report-ai-enablement-gap/SKILL.md).
+[`report-ai-enablement-gap` skill](.agents/skills/report-ai-enablement-gap/SKILL.md).
 
 ## Keeping AI context and docs in sync
 
-Before completion, run the [`update-docs` skill](.github/skills/update-docs/SKILL.md). It owns the
+Before completion, run the [`update-docs` skill](.agents/skills/update-docs/SKILL.md). It owns the
 required checklist for memory, instructions, `AGENTS.md`, skills, agents, contributor
 documentation, help, snapshots, and localized resources.
 
 If the change is genuinely internal and unobservable to users, contributors, or agents, no artifact update is needed — but make that a deliberate call, not an oversight.
+
+Correct once: when a task fixes a recurring agent failure, also fix its cause in the harness
+(the owning `AGENTS.md`, skill, memory file, test, or analyzer) so the same correction is not
+needed again; `update-docs` lists where each kind of fix belongs.

@@ -1521,7 +1521,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
         }
 

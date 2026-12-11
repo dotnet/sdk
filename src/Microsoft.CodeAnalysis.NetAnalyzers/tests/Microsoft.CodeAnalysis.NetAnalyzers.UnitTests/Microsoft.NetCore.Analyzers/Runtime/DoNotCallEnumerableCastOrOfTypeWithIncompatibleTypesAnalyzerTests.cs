@@ -22,6 +22,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class DoNotCallEnumerableCastOrOfTypeWithIncompatibleTypesAnalyzerTests
     {
+        public TestContext TestContext { get; set; }
+
         private readonly DiagnosticDescriptor castRule = DoNotCallEnumerableCastOrOfTypeWithIncompatibleTypesAnalyzer.CastRule;
         private readonly DiagnosticDescriptor ofTypeRule = DoNotCallEnumerableCastOrOfTypeWithIncompatibleTypesAnalyzer.OfTypeRule;
 
@@ -46,7 +48,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         _ = to.Cast<Implementation>();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -73,7 +75,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -109,7 +111,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -129,7 +131,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         _ = v.ToArray();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -149,7 +151,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         _= x.ToArray();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -175,7 +177,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                        .Select(g => (start: g.Index, end: g.Index + g.Length)));
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -200,7 +202,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         _ = new MultiContainer().OfType<string>();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -300,7 +302,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         _ = (new Shoe[0]).Cast<IGrass>();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
 
 VerifyCS.Diagnostic(ofTypeRule).WithLocation(10).WithArguments("int", "string"),
 VerifyCS.Diagnostic(castRule).WithLocation(11).WithArguments("string", "int"),
@@ -406,7 +408,7 @@ VerifyCS.Diagnostic(castRule).WithLocation(53).WithArguments("Grass", "ITree")
                         Enumerable.OfType<ValueType[]>(Enumerable.Empty<int[]>());
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
     //   VerifyCS.Diagnostic(ofTypeRule).WithLocation(10).WithArguments("int[]", "object[]"),
     //   VerifyCS.Diagnostic(ofTypeRule).WithLocation(11).WithArguments("string[]", "object[]"),
     VerifyCS.Diagnostic(ofTypeRule).WithLocation(12).WithArguments("int[]", "string[]"),
@@ -512,7 +514,7 @@ VerifyCS.Diagnostic(castRule).WithLocation(53).WithArguments("Grass", "ITree")
                         _ = {|#31:(new LongEnum[0]).Cast<int>()|};
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
     VerifyCS.Diagnostic(castRule).WithLocation(10).WithArguments("int", "System.Enum"),
     VerifyCS.Diagnostic(castRule).WithLocation(20).WithArguments("IntEnum", "ByteEnum"),
     VerifyCS.Diagnostic(castRule).WithLocation(21).WithArguments("IntEnum", "UIntEnum"),
@@ -644,7 +646,7 @@ VerifyCS.Diagnostic(castRule).WithLocation(53).WithArguments("Grass", "ITree")
                         _ = {|#31:(new LongEnum?[0]).Cast<int?>()|};
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
     VerifyCS.Diagnostic(castRule).WithLocation(10).WithArguments("int?", "System.Enum"),
     VerifyCS.Diagnostic(castRule).WithLocation(11).WithArguments("System.Enum", "int?"),
 
@@ -835,7 +837,7 @@ VerifyCS.Diagnostic(castRule).WithLocation(53).WithArguments("Grass", "ITree")
     VerifyCS.Diagnostic(castRule).WithLocation(55).WithArguments("TStruct?", "string?"),
     VerifyCS.Diagnostic(castRule).WithLocation(56).WithArguments("string", "TStruct?"),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7153, "https://github.com/dotnet/roslyn-analyzers/issues/7153")]
@@ -875,7 +877,7 @@ VerifyCS.Diagnostic(castRule).WithLocation(53).WithArguments("Grass", "ITree")
                     public sealed record class DataNodeUpdate(DataNode Updated) : NodeUpdate<DataNode>(Updated);
                     """
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7357, "https://github.com/dotnet/roslyn-analyzers/issues/7357")]
@@ -920,7 +922,7 @@ VerifyCS.Diagnostic(castRule).WithLocation(53).WithArguments("Grass", "ITree")
                     }
                     """
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7031, "https://github.com/dotnet/roslyn-analyzers/issues/7031")]
@@ -997,7 +999,7 @@ VerifyCS.Diagnostic(castRule).WithLocation(53).WithArguments("Grass", "ITree")
                     VerifyCS.Diagnostic(castRule).WithLocation(3).WithArguments("TIn", "TOut"),
                 }
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1065,7 +1067,7 @@ VerifyCS.Diagnostic(castRule).WithLocation(53).WithArguments("Grass", "ITree")
                         Dim f5 = {|#41:(New Apple(){}).Cast(Of Salad)|}
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
     VerifyVB.Diagnostic(castRule).WithLocation(11).WithArguments("Integer", "String"),
     VerifyVB.Diagnostic(castRule).WithLocation(12).WithArguments("String", "Integer"),
 

@@ -14,6 +14,8 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
     [TestClass]
     public class DoNotCreateTaskCompletionSourceWithWrongArgumentsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task NoDiagnostics_CSharpAsync()
         {
@@ -61,7 +63,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                 {
                     public Derived() : base(TaskCreationOptions.RunContinuationsAsynchronously) { }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -103,7 +105,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                         MyBase.New(TaskCreationOptions.RunContinuationsAsynchronously)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -147,7 +149,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
     {
         public Derived() : base(TaskCreationOptions.RunContinuationsAsynchronously) { }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -209,7 +211,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
     {
         public Derived() : base(TaskCreationOptions.RunContinuationsAsynchronously) { }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -257,7 +259,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
             MyBase.New(TaskCreationOptions.RunContinuationsAsynchronously)
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -285,7 +287,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                     TaskContinuationOptions MyProperty { get; set; }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(Input, Input);
+            await VerifyCS.VerifyCodeFixAsync(Input, Input, TestContext.CancellationToken);
         }
     }
 }

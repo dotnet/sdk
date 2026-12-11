@@ -17,6 +17,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class EnumsShouldHaveZeroValueTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharp_EnumsShouldZeroValueFlagsRenameAsync()
         {
@@ -60,7 +62,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     B5 = 2
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetCSharpRenameResultAt(7, 9, "E", "A"),
                 GetCSharpRenameResultAt(15, 5, "E2", "A2"),
                 GetCSharpRenameResultAt(22, 5, "E3", "A3"),
@@ -109,7 +111,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     B5 = 2
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -135,7 +137,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     A = None
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetCSharpMultipleZeroResultAt(5, 17, "E"),
                 GetCSharpMultipleZeroResultAt(14, 13, "E2"));
         }
@@ -163,7 +165,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     A = None
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -198,7 +200,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetCSharpNoZeroResultAt(4, 17, "E"),
                 GetCSharpNoZeroResultAt(9, 17, "E2"));
         }
@@ -233,7 +235,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     A = 0
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -268,7 +270,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 End Enum
 
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetBasicRenameResultAt(5, 9, "E", "A"),
                 GetBasicRenameResultAt(12, 5, "E2", "A2"),
                 GetBasicRenameResultAt(18, 5, "E3", "A3"));
@@ -304,7 +306,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     B5 = 2
                 End Enum
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [WorkItem(836193, "DevDiv")]
@@ -340,7 +342,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 End Enum
 
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetBasicRenameResultAt(5, 6, "E", "A"),
                 GetBasicRenameResultAt(12, 2, "E2", "A2"),
                 GetBasicRenameResultAt(18, 2, "E3", "A3"));
@@ -372,7 +374,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 End Enum
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetBasicMultipleZeroResultAt(4, 17, "E"),
                 GetBasicMultipleZeroResultAt(11, 13, "E2"),
                 GetBasicMultipleZeroResultAt(17, 13, "E3"));
@@ -403,7 +405,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 End Enum
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -434,7 +436,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetBasicNoZeroResultAt(3, 17, "E"),
                 GetBasicNoZeroResultAt(7, 17, "E2"));
         }
@@ -465,7 +467,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 End Enum
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(5777, "https://github.com/dotnet/roslyn-analyzers/issues/5777")]
@@ -527,7 +529,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 csTest.ExpectedDiagnostics.Add(GetCSharpRenameResultAt(21, 5, "E3", "Zero"));
             }
 
-            await csTest.RunAsync(CancellationToken.None);
+            await csTest.RunAsync(TestContext.CancellationToken);
 
             var vbTest = new VerifyVB.Test
             {
@@ -577,7 +579,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 vbTest.ExpectedDiagnostics.Add(GetCSharpRenameResultAt(18, 5, "E3", "Zero"));
             }
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpMultipleZeroResultAt(int line, int column, string typeName)

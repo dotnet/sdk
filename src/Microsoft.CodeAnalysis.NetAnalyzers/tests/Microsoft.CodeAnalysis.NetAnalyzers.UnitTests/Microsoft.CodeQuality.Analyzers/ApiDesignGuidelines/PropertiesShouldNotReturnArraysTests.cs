@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class PropertiesShouldNotReturnArraysTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestCSharpPropertiesShouldNotReturnArraysWarning1Async()
         {
@@ -30,7 +32,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         }
                     }
 
-                """, CreateCSharpResult(5, 25));
+                """, TestContext.CancellationToken, CreateCSharpResult(5, 25));
         }
 
         [TestMethod]
@@ -52,7 +54,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         }
                     }
 
-                """, CreateCSharpResult(4, 33));
+                """, TestContext.CancellationToken, CreateCSharpResult(4, 33));
         }
 
         [TestMethod]
@@ -70,7 +72,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -85,7 +87,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             get { return null; }
                         }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -102,7 +104,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             End Get
                         End Property
                     End Class
-                """, CreateBasicResult(4, 34));
+                """, TestContext.CancellationToken, CreateBasicResult(4, 34));
         }
 
         [TestMethod]
@@ -126,7 +128,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             End Get
                         End Property
                     End Class
-                """
+                """, TestContext.CancellationToken
 , CreateBasicResult(3, 46));
         }
 
@@ -145,7 +147,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         End Property
                     End Class
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult CreateCSharpResult(int line, int col)

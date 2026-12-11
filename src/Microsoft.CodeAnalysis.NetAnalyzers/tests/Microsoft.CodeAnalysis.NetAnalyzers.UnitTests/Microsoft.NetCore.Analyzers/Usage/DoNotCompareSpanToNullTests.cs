@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
     [TestClass]
     public sealed class DoNotCompareSpanToNullTests
     {
+        public TestContext TestContext { get; set; }
+
         private static string CreateCSharpClass(string spanType, string code) => $$"""
             using System;
             using System.Diagnostics;
@@ -156,7 +158,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
             {
                 TestCode = code,
                 LanguageVersion = LanguageVersion.CSharp9
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -175,19 +177,19 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                        End Class
                        """;
 
-            return VerifyVB.VerifyAnalyzerAsync(code);
+            return VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
-        private static async Task VerifyNoDiagnosticCsharpAsync(string code)
+        private async Task VerifyNoDiagnosticCsharpAsync(string code)
         {
             var spanCode = CreateCSharpClass("Span<int>", code);
             var rosCode = CreateCSharpClass("ReadOnlySpan<int>", code);
 
-            await VerifyCS.VerifyAnalyzerAsync(spanCode);
-            await VerifyCS.VerifyAnalyzerAsync(rosCode);
+            await VerifyCS.VerifyAnalyzerAsync(spanCode, TestContext.CancellationToken);
+            await VerifyCS.VerifyAnalyzerAsync(rosCode, TestContext.CancellationToken);
         }
 
-        private static async Task VerifyCsharpCompareToNullAsync(string code, string fixedCode)
+        private async Task VerifyCsharpCompareToNullAsync(string code, string fixedCode)
         {
             var spanCode = CreateCSharpClass("Span<int>", code);
             var fixedSpanCode = CreateCSharpClass("Span<int>", fixedCode);
@@ -200,17 +202,17 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 TestCode = spanCode,
                 FixedCode = fixedSpanCode,
                 ExpectedDiagnostics = { DoNotCompareToNullResult }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyCS.Test
             {
                 TestCode = rosCode,
                 FixedCode = fixedRosCode,
                 ExpectedDiagnostics = { DoNotCompareToNullResult }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyCsharpCompareToDefaultAsync(string code, string fixedCode)
+        private async Task VerifyCsharpCompareToDefaultAsync(string code, string fixedCode)
         {
             var spanCode = CreateCSharpClass("Span<int>", code);
             var fixedSpanCode = CreateCSharpClass("Span<int>", fixedCode);
@@ -223,14 +225,14 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 TestCode = spanCode,
                 FixedCode = fixedSpanCode,
                 ExpectedDiagnostics = { DoNotCompareToDefaultResult }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyCS.Test
             {
                 TestCode = rosCode,
                 FixedCode = fixedRosCode,
                 ExpectedDiagnostics = { DoNotCompareToDefaultResult }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -269,7 +271,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     new DiagnosticResult(DoNotCompareSpanToNullAnalyzer.DoNotCompareSpanToNullRule).WithLocation(0),
                     new DiagnosticResult(DoNotCompareSpanToNullAnalyzer.DoNotCompareSpanToNullRule).WithLocation(1),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -308,19 +310,19 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     new DiagnosticResult(DoNotCompareSpanToNullAnalyzer.DoNotCompareSpanToNullRule).WithLocation(0),
                     new DiagnosticResult(DoNotCompareSpanToNullAnalyzer.DoNotCompareSpanToNullRule).WithLocation(1),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyNoDiagnosticVisualBasicAsync(string code)
+        private async Task VerifyNoDiagnosticVisualBasicAsync(string code)
         {
             var spanCode = CreateVbClass("Span(Of Int32)", code);
             var rosCode = CreateVbClass("ReadOnlySpan(Of Int32)", code);
 
-            await VerifyVB.VerifyAnalyzerAsync(spanCode);
-            await VerifyVB.VerifyAnalyzerAsync(rosCode);
+            await VerifyVB.VerifyAnalyzerAsync(spanCode, TestContext.CancellationToken);
+            await VerifyVB.VerifyAnalyzerAsync(rosCode, TestContext.CancellationToken);
         }
 
-        private static async Task VerifyVisualBasicAsync(string code, string fixedCode)
+        private async Task VerifyVisualBasicAsync(string code, string fixedCode)
         {
             var spanCode = CreateVbClass("Span(Of Int32)", code);
             var fixedSpanCode = CreateVbClass("Span(Of Int32)", fixedCode);
@@ -333,14 +335,14 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 TestCode = spanCode,
                 FixedCode = fixedSpanCode,
                 ExpectedDiagnostics = { DoNotCompareToNullResult }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
                 TestCode = rosCode,
                 FixedCode = fixedRosCode,
                 ExpectedDiagnostics = { DoNotCompareToNullResult }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

@@ -70,7 +70,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         local.ToString()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -224,7 +224,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         Return value
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 VerifyVB.Diagnostic(UseConcreteTypeAnalyzer.UseConcreteTypeForLocal)
                     .WithLocation(0).WithArguments("local", "Object", "C"));
         }
@@ -362,7 +362,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         Return New ConcreteType()
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -379,7 +379,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         Return outputData
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -392,7 +392,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         Return {New With {.Name = "Alex"}}
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]

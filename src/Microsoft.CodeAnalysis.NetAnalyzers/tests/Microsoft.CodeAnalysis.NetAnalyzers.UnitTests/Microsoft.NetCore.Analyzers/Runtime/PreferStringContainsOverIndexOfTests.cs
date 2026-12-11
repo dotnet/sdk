@@ -18,6 +18,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class PreferStringContainsOverIndexOfTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         [DataRow("This", false, " == ", " -1")]
         [DataRow("a", true, " == ", " -1")]
@@ -55,7 +57,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { csInput } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal.RunAsync(CancellationToken.None);
+            await testOrdinal.RunAsync(TestContext.CancellationToken);
 
             startQuote = "\"";
             string vbCharLiteral = isCharTest ? "c" : "";
@@ -85,7 +87,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { vbInput } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal_vb.RunAsync(CancellationToken.None);
+            await testOrdinal_vb.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -118,7 +120,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { csInput } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal.RunAsync(CancellationToken.None);
+            await testOrdinal.RunAsync(TestContext.CancellationToken);
 
             operatorKind = ToBasicOperator(operatorKind);
             string vbInput = """
@@ -142,7 +144,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { vbInput } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal_vb.RunAsync(CancellationToken.None);
+            await testOrdinal_vb.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -175,7 +177,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { csInput } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal.RunAsync(CancellationToken.None);
+            await testOrdinal.RunAsync(TestContext.CancellationToken);
 
             operatorKind = ToBasicOperator(operatorKind);
             string vbInput = """
@@ -199,7 +201,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { vbInput } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal_vb.RunAsync(CancellationToken.None);
+            await testOrdinal_vb.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -243,7 +245,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { csInput } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal.RunAsync(CancellationToken.None);
+            await testOrdinal.RunAsync(TestContext.CancellationToken);
 
             startQuote = "\"";
             string vbCharLiteral = isCharTest ? "c" : "";
@@ -277,7 +279,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { vbInput } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal_vb.RunAsync(CancellationToken.None);
+            await testOrdinal_vb.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -312,7 +314,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = csInput,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
 
             quotes = "\"";
             string vbCharLiteral = isCharTest ? "c" : "";
@@ -337,7 +339,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { vbInput } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal_vb.RunAsync(CancellationToken.None);
+            await testOrdinal_vb.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -401,7 +403,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { csFix } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal.RunAsync(CancellationToken.None);
+            await testOrdinal.RunAsync(TestContext.CancellationToken);
 
             startQuote = "\"";
             string vbCharLiteral = isCharTest ? "c" : "";
@@ -450,7 +452,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { vbFix } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal_vb.RunAsync(CancellationToken.None);
+            await testOrdinal_vb.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -494,7 +496,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { vbFix } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal_vb.RunAsync(CancellationToken.None);
+            await testOrdinal_vb.RunAsync(TestContext.CancellationToken);
 
             vbInput = """
                 Public Class StringOf
@@ -530,7 +532,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { vbFix } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal_vb.RunAsync(CancellationToken.None);
+            await testOrdinal_vb.RunAsync(TestContext.CancellationToken);
 
             vbInput = """
                 Public Class StringOf
@@ -566,7 +568,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { vbFix } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal_vb.RunAsync(CancellationToken.None);
+            await testOrdinal_vb.RunAsync(TestContext.CancellationToken);
 
             vbInput = """
                 Public Class StringOf
@@ -602,7 +604,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { vbFix } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal_vb.RunAsync(CancellationToken.None);
+            await testOrdinal_vb.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -653,7 +655,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { csFix } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal.RunAsync(CancellationToken.None);
+            await testOrdinal.RunAsync(TestContext.CancellationToken);
 
             csInput = """
                 namespace TestNamespace 
@@ -697,7 +699,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { csFix } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal.RunAsync(CancellationToken.None);
+            await testOrdinal.RunAsync(TestContext.CancellationToken);
 
             csInput = """
                 namespace TestNamespace 
@@ -741,7 +743,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { csFix } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal.RunAsync(CancellationToken.None);
+            await testOrdinal.RunAsync(TestContext.CancellationToken);
 
             csInput = """
                 namespace TestNamespace 
@@ -785,7 +787,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { csFix } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal.RunAsync(CancellationToken.None);
+            await testOrdinal.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -828,7 +830,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { csInput } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal.RunAsync(CancellationToken.None);
+            await testOrdinal.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -862,7 +864,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { csInput } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal.RunAsync(CancellationToken.None);
+            await testOrdinal.RunAsync(TestContext.CancellationToken);
 
             quotes = "\"";
             string vbCharLiteral = isCharTest ? "c" : "";
@@ -887,7 +889,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { vbInput } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal_vb.RunAsync(CancellationToken.None);
+            await testOrdinal_vb.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -921,7 +923,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { csInput } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal.RunAsync(CancellationToken.None);
+            await testOrdinal.RunAsync(TestContext.CancellationToken);
 
             quotes = "\"";
             string vbCharLiteral = isCharTest ? "c" : "";
@@ -946,7 +948,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { vbInput } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal_vb.RunAsync(CancellationToken.None);
+            await testOrdinal_vb.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -970,7 +972,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = csInput,
                 ReferenceAssemblies = ReferenceAssemblies.NetStandard.NetStandard20
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
 
             string csInputStringAndArgument = """
                 namespace TestNamespace
@@ -990,7 +992,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = csInputStringAndArgument,
                 ReferenceAssemblies = ReferenceAssemblies.NetStandard.NetStandard20
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
 
             string csCharInput = """
                 namespace TestNamespace
@@ -1010,7 +1012,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = csCharInput,
                 ReferenceAssemblies = ReferenceAssemblies.NetStandard.NetStandard20
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1042,7 +1044,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { csInput } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal.RunAsync(CancellationToken.None);
+            await testOrdinal.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1070,7 +1072,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { csInput } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal.RunAsync(CancellationToken.None);
+            await testOrdinal.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1098,7 +1100,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = csInput,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1145,7 +1147,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { csFix } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testCulture.RunAsync(CancellationToken.None);
+            await testCulture.RunAsync(TestContext.CancellationToken);
 
             operatorKind = ToBasicOperator(operatorKind);
             notString = notString == "!" ? " Not" : notString;
@@ -1181,7 +1183,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { vbFix } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal_vb.RunAsync(CancellationToken.None);
+            await testOrdinal_vb.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1228,7 +1230,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { csFix } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testCulture.RunAsync(CancellationToken.None);
+            await testCulture.RunAsync(TestContext.CancellationToken);
 
             operatorKind = ToBasicOperator(operatorKind);
             notString = notString == "!" ? " Not" : notString;
@@ -1264,7 +1266,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { vbFix } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal_vb.RunAsync(CancellationToken.None);
+            await testOrdinal_vb.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1297,7 +1299,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { csInput } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal.RunAsync(CancellationToken.None);
+            await testOrdinal.RunAsync(TestContext.CancellationToken);
 
             operatorKind = ToBasicOperator(operatorKind);
             string vbInput = """
@@ -1321,7 +1323,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { vbInput } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal_vb.RunAsync(CancellationToken.None);
+            await testOrdinal_vb.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1354,7 +1356,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { csInput } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal.RunAsync(CancellationToken.None);
+            await testOrdinal.RunAsync(TestContext.CancellationToken);
 
             operatorKind = ToBasicOperator(operatorKind);
             string vbInput = """
@@ -1378,7 +1380,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { vbInput } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
-            await testOrdinal_vb.RunAsync(CancellationToken.None);
+            await testOrdinal_vb.RunAsync(TestContext.CancellationToken);
         }
 
         #region Helpers
@@ -1426,7 +1428,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(source, fixedSource);
+            await VerifyCS.VerifyCodeFixAsync(source, fixedSource, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1452,7 +1454,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Class
                 End Namespace
                 """;
-            await VerifyVB.VerifyCodeFixAsync(source, fixedSource);
+            await VerifyVB.VerifyCodeFixAsync(source, fixedSource, TestContext.CancellationToken);
         }
     }
 }

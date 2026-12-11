@@ -33,11 +33,18 @@ public class ProcessLifecycleTests : SdkTest
         var testDirectory = TestAssetsManager.CreateTestDirectory();
         using Process child = StartChild("cooperative", testDirectory.Path);
 
-        WaitForMarker(testDirectory.Path, "ready");
-        child.SafeHandle.Signal(PosixSignal.SIGINT).Should().BeTrue();
-        WaitForMarker(testDirectory.Path, "signal-cancelled");
-        child.WaitForExit(s_waitTimeout).Should().BeTrue();
-        child.ExitCode.Should().Be(130);
+        try
+        {
+            WaitForMarker(testDirectory.Path, "ready");
+            child.SafeHandle.Signal(PosixSignal.SIGINT).Should().BeTrue();
+            WaitForMarker(testDirectory.Path, "signal-cancelled");
+            child.WaitForExit(s_waitTimeout).Should().BeTrue();
+            child.ExitCode.Should().Be(130);
+        }
+        finally
+        {
+            StopChild(child);
+        }
     }
 
     [TestMethod]

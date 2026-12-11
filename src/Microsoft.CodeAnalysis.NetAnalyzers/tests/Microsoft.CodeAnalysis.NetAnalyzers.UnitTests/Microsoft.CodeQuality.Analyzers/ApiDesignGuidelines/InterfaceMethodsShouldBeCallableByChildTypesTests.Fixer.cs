@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class InterfaceMethodsShouldBeCallableByChildTypesFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         #region CSharp
 
         [TestMethod]
@@ -111,7 +113,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(code, expectedFixedCode);
+            await VerifyCS.VerifyCodeFixAsync(code, expectedFixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2616, "https://github.com/dotnet/roslyn/issues/2616")]
@@ -178,7 +180,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(code, expectedFixedCode);
+            await VerifyCS.VerifyCodeFixAsync(code, expectedFixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2616, "https://github.com/dotnet/roslyn/issues/2616")]
@@ -276,7 +278,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 TestState = { Sources = { code } },
                 FixedState = { Sources = { expectedFixedCode } },
                 NumberOfFixAllIterations = 2,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -372,7 +374,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 FixedState = { Sources = { expectedFixedCode } },
                 CodeActionIndex = 1,
                 CodeActionEquivalenceKey = MicrosoftCodeQualityAnalyzersResources.InterfaceMethodsShouldBeCallableByChildTypesFix3,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -522,7 +524,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 FixedState = { Sources = { expectedFixedCode } },
                 CodeActionIndex = 1,
                 CodeActionEquivalenceKey = MicrosoftCodeQualityAnalyzersResources.InterfaceMethodsShouldBeCallableByChildTypesFix3,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -588,7 +590,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(code, expectedFixedCode);
+            await VerifyCS.VerifyCodeFixAsync(code, expectedFixedCode, TestContext.CancellationToken);
         }
 
         [WorkItem(2654, "https://github.com/dotnet/roslyn/issues/2654")]
@@ -661,7 +663,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(code, expectedFixedCode);
+            await VerifyCS.VerifyCodeFixAsync(code, expectedFixedCode, TestContext.CancellationToken);
         }
 
         #endregion
@@ -746,7 +748,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 End Class
                 """;
 
-            await VerifyVB.VerifyCodeFixAsync(code, expectedFixedCode);
+            await VerifyVB.VerifyCodeFixAsync(code, expectedFixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2616, "https://github.com/dotnet/roslyn/issues/2616")]
@@ -799,7 +801,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 End Class
                 """;
 
-            await VerifyVB.VerifyCodeFixAsync(code, expectedFixedCode);
+            await VerifyVB.VerifyCodeFixAsync(code, expectedFixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2650, "https://github.com/dotnet/roslyn/issues/2650")]
@@ -882,7 +884,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 TestState = { Sources = { code } },
                 FixedState = { Sources = { expectedFixedCode } },
                 NumberOfFixAllIterations = 2,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -954,7 +956,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 FixedState = { Sources = { expectedFixedCode } },
                 CodeActionIndex = 1,
                 CodeActionEquivalenceKey = MicrosoftCodeQualityAnalyzersResources.InterfaceMethodsShouldBeCallableByChildTypesFix3,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1070,7 +1072,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 FixedState = { Sources = { expectedFixedCode } },
                 CodeActionIndex = 1,
                 CodeActionEquivalenceKey = MicrosoftCodeQualityAnalyzersResources.InterfaceMethodsShouldBeCallableByChildTypesFix3,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1148,7 +1150,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Class
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(code, expectedFixedCode);
+            await VerifyVB.VerifyCodeFixAsync(code, expectedFixedCode, TestContext.CancellationToken);
         }
 
         [WorkItem(2654, "https://github.com/dotnet/roslyn/issues/2654")]
@@ -1213,7 +1215,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Class
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(code, expectedFixedCode);
+            await VerifyVB.VerifyCodeFixAsync(code, expectedFixedCode, TestContext.CancellationToken);
         }
 
         #endregion

@@ -1,0 +1,35 @@
+<!--
+***********************************************************************************************
+Microsoft.NET.Sdk.BlazorWebAssembly.BeforeCommon.targets
+
+WARNING:  DO NOT MODIFY this file unless you are knowledgeable about MSBuild and have
+          created a backup copy.  Incorrect changes to this file will make it
+          impossible to load or build your projects from the command-line or the IDE.
+
+Copyright (c) .NET Foundation. All rights reserved.
+***********************************************************************************************
+-->
+<Project ToolsVersion="14.0">
+  <!--
+    Enable diagnostics infrastructure (metrics, event sources, and HTTP activity propagation) by default for Blazor
+    WebAssembly apps. The low-level WASM runtime defaults these to 'false' to reduce download size via aggressive
+    trimming, but Blazor apps commonly use HttpClient with distributed tracing, structured logging, and metrics
+    (especially with .NET Aspire). Developers who want smaller binaries can opt out by setting
+    BlazorWebAssemblyDiagnosticsEnabled to 'false' or by setting the individual properties explicitly.
+
+    Microsoft.NET.Sdk.BeforeCommon.targets imports this file after the project body and the publish profile, so values
+    from either are respected, and before the WebAssembly workload sets the feature switches to 'false'.
+
+    The _*IsDefault markers let .NET 12+ browser publish replace these defaults without overriding explicit values.
+  -->
+  <PropertyGroup>
+    <_BlazorWebAssemblyDiagnosticsEnabledIsDefault Condition="'$(BlazorWebAssemblyDiagnosticsEnabled)' == ''">true</_BlazorWebAssemblyDiagnosticsEnabledIsDefault>
+    <_WasmMetricsSupportIsDefault Condition="'$(MetricsSupport)' == ''">true</_WasmMetricsSupportIsDefault>
+    <_WasmEventSourceSupportIsDefault Condition="'$(EventSourceSupport)' == ''">true</_WasmEventSourceSupportIsDefault>
+    <_WasmHttpActivityPropagationSupportIsDefault Condition="'$(HttpActivityPropagationSupport)' == ''">true</_WasmHttpActivityPropagationSupportIsDefault>
+    <BlazorWebAssemblyDiagnosticsEnabled Condition="'$(BlazorWebAssemblyDiagnosticsEnabled)' == ''">true</BlazorWebAssemblyDiagnosticsEnabled>
+    <MetricsSupport Condition="'$(MetricsSupport)' == '' and '$(BlazorWebAssemblyDiagnosticsEnabled)' == 'true'">true</MetricsSupport>
+    <EventSourceSupport Condition="'$(EventSourceSupport)' == '' and '$(BlazorWebAssemblyDiagnosticsEnabled)' == 'true'">true</EventSourceSupport>
+    <HttpActivityPropagationSupport Condition="'$(HttpActivityPropagationSupport)' == '' and '$(BlazorWebAssemblyDiagnosticsEnabled)' == 'true'">true</HttpActivityPropagationSupport>
+  </PropertyGroup>
+</Project>

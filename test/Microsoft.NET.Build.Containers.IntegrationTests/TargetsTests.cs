@@ -2,7 +2,10 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using Microsoft.Build.Execution;
+using Microsoft.Build.Framework;
+using Microsoft.Build.Utilities;
 using Microsoft.NET.Build.Containers.IntegrationTests;
+using Microsoft.NET.Build.Containers.Tasks;
 using static Microsoft.NET.Build.Containers.KnownStrings.Properties;
 
 namespace Microsoft.NET.Build.Containers.Targets.IntegrationTests;
@@ -148,12 +151,20 @@ public class TargetsTests
         {
             ["org.opencontainers.image.source"] = "https://github.com/dotnet/sdk",
             ["org.opencontainers.image.created"] = "2026-07-22T12:34:56.7890000Z",
+            ["example.description"] = "Schedules jobs; runs them: 100%3B, it's ready",
+            ["example.empty"] = "",
         };
-        var serializedLabels = string.Join(';', expectedLabels.Select(label => $"{label.Key}:{label.Value}"));
+        var expectedEnvironment = new Dictionary<string, string>
+        {
+            ["EXAMPLE"] = "a;b:c=it's 100%3B",
+            ["EMPTY"] = "",
+        };
 
         var (project, logger, d) = ProjectInitializer.InitProject(new()
         {
-            ["_ContainerLabel"] = serializedLabels,
+            ["_ContainerLabel"] = Serialize(expectedLabels),
+            ["_ContainerEnvironmentVariables"] = Serialize(expectedEnvironment),
+            ["_ContainerPort"] = "8080:tcp;8081:udp",
         }, projectName: nameof(MultiArchContainerLabelsPreserveColonsInValues));
         using var _ = d;
         var instance = project.CreateProjectInstance(ProjectInstanceSettings.None);
@@ -166,6 +177,31 @@ public class TargetsTests
         foreach (var expectedLabel in expectedLabels)
         {
             labels.Should().ContainSingle(label => LabelMatch(expectedLabel.Key, expectedLabel.Value, label));
+        }
+
+        var environment = instance.GetItems("ContainerEnvironmentVariables");
+        environment.Should().HaveCount(expectedEnvironment.Count);
+        foreach (var expectedVariable in expectedEnvironment)
+        {
+            environment.Should().ContainSingle(item => LabelMatch(expectedVariable.Key, expectedVariable.Value, item));
+        }
+
+        var ports = instance.GetItems("ContainerPort");
+        ports.Should().HaveCount(2);
+        ports.Should().ContainSingle(item => item.EvaluatedInclude == "8080" && item.GetMetadataValue("Type") == "tcp");
+        ports.Should().ContainSingle(item => item.EvaluatedInclude == "8081" && item.GetMetadataValue("Type") == "udp");
+
+        static string Serialize(Dictionary<string, string> values)
+        {
+            var items = values.Select(pair =>
+            {
+                var item = new TaskItem(pair.Key);
+                ((ITaskItem2)item).SetMetadataValueLiteral("Value", pair.Value);
+                return (ITaskItem)item;
+            }).ToArray();
+            var serializer = new SerializeContainerItems { Items = items };
+            serializer.Execute().Should().BeTrue();
+            return serializer.SerializedItems;
         }
     }
 

@@ -20,6 +20,9 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
     ///  (3) Merged analysis state for all the unhandled throw operations in the graph.
     /// </summary>
     public class DataFlowAnalysisResult<TBlockAnalysisResult, TAbstractAnalysisValue> : IDataFlowAnalysisResult<TAbstractAnalysisValue>
+#if DEBUG
+        , IDataFlowAnalysisResultVerification<TAbstractAnalysisValue>
+#endif
         where TBlockAnalysisResult : AbstractBlockAnalysisResult
     {
         private readonly ImmutableDictionary<BasicBlock, TBlockAnalysisResult> _basicBlockStateMap;
@@ -280,5 +283,43 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         public TBlockAnalysisResult? MergedStateForUnhandledThrowOperations { get; }
         public PredicateValueKind GetPredicateKind(IOperation operation) => _predicateValueKindMap.TryGetValue(operation, out var valueKind) ? valueKind : PredicateValueKind.Unknown;
         internal Dictionary<PointsToAbstractValue, TAbstractAnalysisValue>? TaskWrappedValuesMap { get; }
+
+#if DEBUG
+        bool IDataFlowAnalysisResultVerification<TAbstractAnalysisValue>.HasEquivalentOperationResults(IDataFlowAnalysisResult<TAbstractAnalysisValue> other)
+            => other is DataFlowAnalysisResult<TBlockAnalysisResult, TAbstractAnalysisValue> otherResult && HasEquivalentOperationResults(otherResult);
+
+        private bool HasEquivalentOperationResults(DataFlowAnalysisResult<TBlockAnalysisResult, TAbstractAnalysisValue> other)
+            => ReferenceEquals(ControlFlowGraph, other.ControlFlowGraph)
+                && DictionaryEquals(_operationStateMap, other._operationStateMap, static (value, otherValue) => EqualityComparer<TAbstractAnalysisValue>.Default.Equals(value, otherValue))
+                && DictionaryEquals(_predicateValueKindMap, other._predicateValueKindMap, static (value, otherValue) => value == otherValue)
+                && DictionaryEquals(_interproceduralResultsMap, other._interproceduralResultsMap, HaveEquivalentNestedOperationResults)
+                && DictionaryEquals(_standaloneLocalFunctionAnalysisResultsMap, other._standaloneLocalFunctionAnalysisResultsMap, HaveEquivalentNestedOperationResults);
+
+        private static bool HaveEquivalentNestedOperationResults(IDataFlowAnalysisResult<TAbstractAnalysisValue> result, IDataFlowAnalysisResult<TAbstractAnalysisValue> otherResult)
+            => ((DataFlowAnalysisResult<TBlockAnalysisResult, TAbstractAnalysisValue>)result).HasEquivalentOperationResults(
+                (DataFlowAnalysisResult<TBlockAnalysisResult, TAbstractAnalysisValue>)otherResult);
+
+        private static bool DictionaryEquals<TKey, TValue>(
+            ImmutableDictionary<TKey, TValue> dictionary,
+            ImmutableDictionary<TKey, TValue> otherDictionary,
+            System.Func<TValue, TValue, bool> valueEquals)
+            where TKey : notnull
+        {
+            if (dictionary.Count != otherDictionary.Count)
+            {
+                return false;
+            }
+
+            foreach (var entry in dictionary)
+            {
+                if (!otherDictionary.TryGetValue(entry.Key, out var otherValue) || !valueEquals(entry.Value, otherValue))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+#endif
     }
 }

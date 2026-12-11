@@ -45,7 +45,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadInsecureConstructedCSharpResultAt(13, 13, "TestMethod")
             );
 
@@ -63,7 +63,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadInsecureConstructedBasicResultAt(10, 13, "TestMethod")
             );
         }
@@ -93,7 +93,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadInsecureConstructedCSharpResultAt(15, 17, "TestMethod")
             );
 
@@ -116,7 +116,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadInsecureConstructedBasicResultAt(11, 17, "TestMethod")
             );
         }
@@ -145,7 +145,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadInsecureConstructedCSharpResultAt(15, 17, "TestMethod")
             );
 
@@ -167,7 +167,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadInsecureConstructedBasicResultAt(12, 17, "TestMethod")
             );
         }
@@ -196,7 +196,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadInsecureConstructedCSharpResultAt(16, 17, "TestMethod")
             );
 
@@ -219,7 +219,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadInsecureConstructedBasicResultAt(14, 17, "TestMethod")
             );
         }
@@ -241,7 +241,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -256,7 +256,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -278,7 +278,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -294,7 +294,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -317,7 +317,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadCSharpResultAt(13, 13, "TestMethod")
             );
 
@@ -335,7 +335,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadBasicResultAt(10, 13, "TestMethod")
             );
         }
@@ -365,7 +365,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadCSharpResultAt(15, 17, "TestMethod")
             );
 
@@ -388,7 +388,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadBasicResultAt(11, 17, "TestMethod")
             );
         }
@@ -417,7 +417,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadCSharpResultAt(15, 17, "TestMethod")
             );
 
@@ -439,7 +439,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadBasicResultAt(12, 17, "TestMethod")
             );
         }
@@ -468,7 +468,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadCSharpResultAt(16, 17, "TestMethod")
             );
 
@@ -491,7 +491,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadBasicResultAt(14, 17, "TestMethod")
             );
         }
@@ -516,7 +516,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadCSharpResultAt(13, 13, "TestMethod")
             );
 
@@ -534,7 +534,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadBasicResultAt(10, 13, "TestMethod")
             );
         }
@@ -564,7 +564,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadCSharpResultAt(15, 17, "TestMethod")
             );
 
@@ -587,7 +587,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadBasicResultAt(11, 17, "TestMethod")
             );
         }
@@ -616,7 +616,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadCSharpResultAt(15, 17, "TestMethod")
             );
 
@@ -638,7 +638,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadBasicResultAt(12, 17, "TestMethod")
             );
         }
@@ -667,7 +667,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadCSharpResultAt(16, 17, "TestMethod")
             );
 
@@ -690,7 +690,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadBasicResultAt(14, 17, "TestMethod")
             );
         }
@@ -714,7 +714,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -730,7 +730,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -757,7 +757,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -778,7 +778,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -804,7 +804,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -824,7 +824,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -850,7 +850,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -871,7 +871,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -897,7 +897,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -918,7 +918,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -941,7 +941,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadCSharpResultAt(13, 13, "TestMethod")
             );
 
@@ -959,7 +959,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadBasicResultAt(10, 13, "TestMethod")
             );
         }
@@ -989,7 +989,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadCSharpResultAt(15, 17, "TestMethod")
             );
 
@@ -1012,7 +1012,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadBasicResultAt(11, 17, "TestMethod")
             );
         }
@@ -1041,7 +1041,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadCSharpResultAt(15, 17, "TestMethod")
             );
 
@@ -1063,7 +1063,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadBasicResultAt(12, 17, "TestMethod")
             );
         }
@@ -1092,7 +1092,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadCSharpResultAt(16, 17, "TestMethod")
             );
 
@@ -1115,7 +1115,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadBasicResultAt(14, 17, "TestMethod")
             );
         }
@@ -1148,7 +1148,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadCSharpResultAt(16, 17, "TestMethod")
             );
 
@@ -1173,7 +1173,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3076LoadBasicResultAt(12, 13, "TestMethod")
             );
         }
@@ -1198,7 +1198,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1215,7 +1215,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1243,7 +1243,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1265,7 +1265,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1293,7 +1293,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1314,7 +1314,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1342,7 +1342,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1364,7 +1364,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1395,7 +1395,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1418,7 +1418,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
     }
 }

@@ -1,13 +1,20 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+extern alias NetAnalyzers;
+using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using Analyzer.Utilities.FlowAnalysis.Analysis.TaintedDataAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.FlowAnalysis.DataFlow;
+using Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.CopyAnalysis;
+using Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.DisposeAnalysis;
+using Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.GlobalFlowStateAnalysis;
 using Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.PointsToAnalysis;
+using Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.ValueContentAnalysis;
 using Microsoft.CodeAnalysis.Operations;
 
 namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests
@@ -184,6 +191,31 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests
             Assert.AreEqual(2, merged[second]);
         }
 
+        [TestMethod]
+        public void ArgumentsAndAbstractValuesDoNotUseHashes()
+        {
+            var (compilation, first, second, location) = CreateCollidingFields();
+            var (firstOperation, secondOperation) = CreateCollidingOperations();
+
+            var firstArgument = new ArgumentInfo<int>(firstOperation, first, location, 0);
+            VerifyDistinct(firstArgument, new ArgumentInfo<int>(firstOperation, second, location, 0));
+            VerifyDistinct(firstArgument, new ArgumentInfo<int>(secondOperation, first, location, 0));
+            Assert.IsTrue(firstArgument.Equals(new ArgumentInfo<int>(firstOperation, first, location, 0)));
+
+            var firstCopy = new CopyAbstractValue(first);
+            VerifyDistinct(firstCopy, new CopyAbstractValue(second));
+            Assert.IsTrue(firstCopy.Equals(new CopyAbstractValue(first)));
+
+            var firstDispose = new DisposeAbstractValue(ImmutableHashSet.Create(firstOperation), DisposeAbstractValueKind.Disposed);
+            VerifyDistinct(firstDispose, new DisposeAbstractValue(ImmutableHashSet.Create(secondOperation), DisposeAbstractValueKind.Disposed));
+            Assert.IsTrue(firstDispose.Equals(new DisposeAbstractValue(ImmutableHashSet.Create(firstOperation), DisposeAbstractValueKind.Disposed)));
+
+            var accessingMethod = compilation.GetTypeByMetadataName("C");
+            var firstAccess = new SymbolAccess(first.Symbol, Location.None, accessingMethod);
+            VerifyDistinct(firstAccess, new SymbolAccess(second.Symbol, Location.None, accessingMethod));
+            Assert.IsTrue(firstAccess.Equals(new SymbolAccess(first.Symbol, Location.None, accessingMethod)));
+        }
+
         private (Compilation Compilation, AnalysisEntity First, AnalysisEntity Second, PointsToAbstractValue Location) CreateCollidingFields()
         {
             var tree = CSharpSyntaxTree.ParseText("""
@@ -201,6 +233,118 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests
             }
 
             return (compilation, Create("First"), Create("Second"), location);
+        }
+
+        [TestMethod]
+        public void AbstractValueSetsDoNotUseHashes()
+        {
+            var (compilation, first, second, _) = CreateCollidingFields();
+            var (firstOperation, secondOperation) = CreateCollidingOperations();
+
+            // Boxed literals of different types can have the same hash code.
+            var int32 = compilation.GetSpecialType(SpecialType.System_Int32);
+            var int64 = compilation.GetSpecialType(SpecialType.System_Int64);
+            Assert.AreEqual(1.GetHashCode(), 1L.GetHashCode());
+            var firstLiteral = ValueContentAbstractValue.Create(1, int32);
+            VerifyDistinct(firstLiteral, ValueContentAbstractValue.Create(1L, int64));
+            Assert.IsTrue(firstLiteral.Equals(ValueContentAbstractValue.Create(1, int32)));
+
+            var syntax = compilation.SyntaxTrees.Single().GetRoot(TestContext.CancellationToken);
+            var accessingMethod = compilation.GetTypeByMetadataName("C");
+            var firstTainted = TaintedDataAbstractValue.CreateTainted(first.Symbol, syntax, accessingMethod);
+            VerifyDistinct(firstTainted, TaintedDataAbstractValue.CreateTainted(second.Symbol, syntax, accessingMethod));
+            Assert.IsTrue(firstTainted.Equals(TaintedDataAbstractValue.CreateTainted(first.Symbol, syntax, accessingMethod)));
+
+            var firstCapture = PointsToAbstractValue.Create(firstOperation);
+            VerifyDistinct(firstCapture, PointsToAbstractValue.Create(secondOperation));
+            Assert.IsTrue(firstCapture.Equals(PointsToAbstractValue.Create(firstOperation)));
+
+            var firstValue = new CollidingAnalysisValue("first");
+            var secondValue = new CollidingAnalysisValue("second");
+            var firstValueSet = GlobalFlowStateAnalysisValueSet.Create(firstValue);
+            VerifyDistinct(firstValueSet, GlobalFlowStateAnalysisValueSet.Create(secondValue));
+            Assert.IsTrue(firstValueSet.Equals(GlobalFlowStateAnalysisValueSet.Create(firstValue)));
+
+            // Value sets that only differ by colliding parents.
+            var sharedValues = ImmutableHashSet.Create<IAbstractAnalysisValue>(new CollidingAnalysisValue("shared"));
+            GlobalFlowStateAnalysisValueSet CreateWithParent(IAbstractAnalysisValue parentValue)
+                => GlobalFlowStateAnalysisValueSet.Create(sharedValues, ImmutableHashSet.Create(GlobalFlowStateAnalysisValueSet.Create(parentValue)), height: 1);
+
+            var firstChild = CreateWithParent(firstValue);
+            VerifyDistinct(firstChild, CreateWithParent(secondValue));
+            Assert.IsTrue(firstChild.Equals(CreateWithParent(firstValue)));
+        }
+
+        [TestMethod]
+        public void SetEqualsSetMatchesSetEqualsForDifferentComparers()
+        {
+            var ignoreCase = ImmutableHashSet.Create(StringComparer.OrdinalIgnoreCase, "a");
+            var ordinal = ImmutableHashSet.Create("A");
+
+            Assert.IsTrue(SetEqualsSet(ignoreCase, ordinal));
+            Assert.IsFalse(SetEqualsSet(ordinal, ignoreCase));
+            Assert.IsTrue(SetEqualsSet(ordinal, ImmutableHashSet.Create("A")));
+            Assert.IsFalse(SetEqualsSet(ordinal, ImmutableHashSet.Create("a")));
+
+            static bool SetEqualsSet(ImmutableHashSet<string> set1, ImmutableHashSet<string> set2)
+            {
+                var result = NetAnalyzers::System.Collections.Immutable.ImmutableHashSetExtensions.SetEqualsSet(set1, set2);
+                Assert.AreEqual(set1.SetEquals(set2), result);
+                return result;
+            }
+        }
+
+        private (IOperation First, IOperation Second) CreateCollidingOperations()
+        {
+            var tree = CSharpSyntaxTree.ParseText("""
+                class D
+                {
+                    static object Make() => new object();
+                    static void M()
+                    {
+                        Make();
+                        Make();
+                    }
+                }
+                """, cancellationToken: TestContext.CancellationToken);
+            var compilation = CSharpCompilation.Create("OperationIdentity", new[] { tree }, References,
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            var model = compilation.GetSemanticModel(tree);
+            var method = tree.GetRoot(TestContext.CancellationToken).DescendantNodes()
+                .OfType<MethodDeclarationSyntax>().Single(method => method.Identifier.ValueText == "M");
+            var invocations = model.GetOperation(method, TestContext.CancellationToken)
+                .DescendantsAndSelf().OfType<IInvocationOperation>().ToArray();
+            return (HashCollisionProxy.Create<IOperation>(invocations[0]), HashCollisionProxy.Create<IOperation>(invocations[1]));
+        }
+
+        /// <summary>
+        /// Analysis value with a constant hash code and reference equality.
+        /// </summary>
+        private sealed class CollidingAnalysisValue : IAbstractAnalysisValue
+        {
+            private readonly string _name;
+
+            public CollidingAnalysisValue(string name)
+            {
+                _name = name;
+            }
+
+            public IAbstractAnalysisValue GetNegatedValue() => this;
+
+            public bool Equals(IAbstractAnalysisValue other) => ReferenceEquals(this, other);
+
+            public override bool Equals(object obj) => ReferenceEquals(this, obj);
+
+            public override int GetHashCode() => 0;
+
+            public override string ToString() => _name;
+        }
+
+        private static void VerifyDistinct<T>(T first, T second)
+            where T : CacheBasedEquatable<T>
+        {
+            Assert.AreEqual(first.GetHashCode(), second.GetHashCode());
+            Assert.IsFalse(first.Equals(second));
         }
 
         private static void VerifyDistinct(AnalysisEntity first, AnalysisEntity second)

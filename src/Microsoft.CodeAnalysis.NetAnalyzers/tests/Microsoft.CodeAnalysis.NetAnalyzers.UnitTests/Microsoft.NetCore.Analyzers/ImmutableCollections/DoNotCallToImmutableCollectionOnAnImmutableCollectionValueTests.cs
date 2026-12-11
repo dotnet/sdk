@@ -17,6 +17,8 @@ namespace Microsoft.NetCore.Analyzers.ImmutableCollections.UnitTests
     [TestClass]
     public class DoNotCallToImmutableCollectionOnAnImmutableCollectionValueTests
     {
+        public TestContext TestContext { get; set; }
+
         public static readonly TheoryData<string> CollectionNames_Arity1 = new()
         {
             nameof(ImmutableArray),
@@ -75,7 +77,7 @@ namespace Microsoft.NetCore.Analyzers.ImmutableCollections.UnitTests
                         Extensions.To{{collectionName}}(l1);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 Imports System.Collections.Generic
@@ -111,7 +113,7 @@ namespace Microsoft.NetCore.Analyzers.ImmutableCollections.UnitTests
                         Extensions.To{collectionName}(l1)
                 	End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -156,7 +158,7 @@ namespace Microsoft.NetCore.Analyzers.ImmutableCollections.UnitTests
                         Extensions.To{{collectionName}}(l1);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync($"""
                 Imports System.Collections.Generic
@@ -192,7 +194,7 @@ namespace Microsoft.NetCore.Analyzers.ImmutableCollections.UnitTests
                         Extensions.To{collectionName}(l1)
                 	End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -207,7 +209,7 @@ namespace Microsoft.NetCore.Analyzers.ImmutableCollections.UnitTests
                 {
                     public ImmutableArray<Type> Types = new[] { typeof(int) }.ToImmutableArray();
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion
@@ -243,7 +245,7 @@ namespace Microsoft.NetCore.Analyzers.ImmutableCollections.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.cs(18,9): warning CA2009: Do not call ToImmutableCollection on an ImmutableCollection value
                 GetCSharpResultAt(17, 9, collectionName),
                 // Test0.cs(19,9): warning CA2009: Do not call ToImmutableCollection on an ImmutableCollection value
@@ -275,7 +277,7 @@ namespace Microsoft.NetCore.Analyzers.ImmutableCollections.UnitTests
                 	End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.vb(14,3): warning CA2009: Do not call ToImmutableCollection on an ImmutableCollection value
                 GetBasicResultAt(14, 3, collectionName),
                 // Test0.vb(15,3): warning CA2009: Do not call ToImmutableCollection on an ImmutableCollection value
@@ -315,7 +317,7 @@ namespace Microsoft.NetCore.Analyzers.ImmutableCollections.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.cs(18,9): warning CA2009: Do not call ToImmutableCollection on an ImmutableCollection value
                 GetCSharpResultAt(17, 9, collectionName),
                 // Test0.cs(19,9): warning CA2009: Do not call ToImmutableCollection on an ImmutableCollection value
@@ -347,7 +349,7 @@ namespace Microsoft.NetCore.Analyzers.ImmutableCollections.UnitTests
                 	End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.vb(14, 3): warning CA2009: Do not call ToImmutableCollection on an ImmutableCollection value
                 GetBasicResultAt(14, 3, collectionName),
                 // Test0.vb(15,3): warning CA2009: Do not call ToImmutableCollection on an ImmutableCollection value

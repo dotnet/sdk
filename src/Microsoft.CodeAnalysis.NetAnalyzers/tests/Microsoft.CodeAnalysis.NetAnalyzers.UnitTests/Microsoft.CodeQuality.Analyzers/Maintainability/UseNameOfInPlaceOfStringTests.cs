@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     [TestClass]
     public class UseNameofInPlaceOfStringTests
     {
+        public TestContext TestContext { get; set; }
+
         #region Unit tests for no analyzer diagnostic
 
         [TestMethod]
@@ -29,7 +31,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         M(__arglist());
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -44,7 +46,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         throw new ArgumentNullException();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -59,7 +61,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         throw new ArgumentNullException(null);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -74,7 +76,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         throw new ArgumentNullException("static");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -89,7 +91,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         throw new ArgumentNullException("x");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -104,7 +106,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         Console.WriteLine(format:"x");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -120,7 +122,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         throw new ArgumentNullException(param);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -135,7 +137,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         throw new ArgumentNullException("9x");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -150,7 +152,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         throw new ArgumentNullException({|CS1002:|}{|CS1026:|}
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -165,7 +167,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         throw new {|CS1729:ArgumentNullException|}("test", "test2", "test3");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -180,7 +182,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         Console.WriteLine("x");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -213,7 +215,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -228,7 +230,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         Console.WriteLine("x");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [WorkItem(1426, "https://github.com/dotnet/roslyn-analyzers/issues/1426")]
@@ -253,7 +255,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [WorkItem(1524, "https://github.com/dotnet/roslyn-analyzers/issues/1524")]
@@ -273,7 +275,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp5
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [WorkItem(1524, "https://github.com/dotnet/roslyn-analyzers/issues/1524")]
@@ -292,7 +294,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     End Module
                     """,
                 LanguageVersion = CodeAnalysis.VisualBasic.LanguageVersion.VisualBasic12
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         #endregion
@@ -325,7 +327,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp6,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [WorkItem(1524, "https://github.com/dotnet/roslyn-analyzers/issues/1524")]
@@ -353,7 +355,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     End Module
                     """,
                 LanguageVersion = CodeAnalysis.VisualBasic.LanguageVersion.VisualBasic14,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -378,7 +380,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             throw new ArgumentNullException(nameof(x));
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -401,7 +403,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             Throw New ArgumentNullException(NameOf(s))
         End Sub
     End Module
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -459,7 +461,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -539,7 +541,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -563,7 +565,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             throw new ArgumentNullException(paramName:nameof(x));
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -621,7 +623,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -653,7 +655,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             };
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -685,7 +687,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             };
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -711,7 +713,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             Action<int> a = (int y) => throw new ArgumentException("somemessage", nameof(y));
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -737,7 +739,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             Action<int> a = (int y) => throw new ArgumentException("somemessage", nameof(x));
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -763,7 +765,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             Action<int, int> a = (j, k) => throw new ArgumentException("somemessage", nameof(x));
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -795,7 +797,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -827,7 +829,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -865,7 +867,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -890,7 +892,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             throw new ArgumentNullException(/*Leading*/nameof(x)/*Trailing*/);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -915,7 +917,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             throw new ArgumentException("Somemessage", /*Leading*/nameof(x)/*Trailing*/);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -942,7 +944,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             if (y < 0) throw new ArgumentNullException(nameof(y));
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -971,7 +973,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             Throw New ArgumentNullException(NameOf(y))
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         #endregion

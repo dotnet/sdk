@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
     [TestClass]
     public class EnumShouldNotHaveDuplicatedValuesTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task EnumNoDuplication_NoDiagnosticAsync()
         {
@@ -25,14 +27,14 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value1 = 1,
                     Value2 = 2,
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Enum MyEnum
                     Value1 = 1
                     Value2 = 2
                 End Enum
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -45,7 +47,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value1 = 1,
                     Value2 = 1,
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(5, 5, "Value2", "1", "Value1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -54,7 +56,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value1 = 1
                     Value2 = 1
                 End Enum
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(4, 5, "Value2", "1", "Value1"));
         }
 
@@ -110,7 +112,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value1 = 1,
                     Value2 = 1,
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(5, 5, "Value2", "1", "Value1"),
                 GetCSharpResultAt(11, 5, "Value2", "1", "Value1"),
                 GetCSharpResultAt(17, 5, "Value2", "1", "Value1"),
@@ -162,7 +164,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 1
                 End Enum
 
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(4, 5, "Value2", "1", "Value1"),
                 GetBasicResultAt(9, 5, "Value2", "1", "Value1"),
                 GetBasicResultAt(14, 5, "Value2", "1", "Value1"),
@@ -185,7 +187,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 0x1,
                     Value3 = 0x4,
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(6, 5, "Value2", "1", "Value1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -196,7 +198,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = &H1
                     Value3 = &H4
                 End Enum
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(5, 5, "Value2", "1", "Value1"));
         }
 
@@ -211,7 +213,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 2,
                     Value3 = 1,
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(6, 5, "Value3", "1", "Value1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -221,7 +223,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 2
                     Value3 = 1
                 End Enum
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(5, 5, "Value3", "1", "Value1"));
         }
 
@@ -236,7 +238,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 1,
                     Value3 = 1,
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(5, 5, "Value2", "1", "Value1"),
                 GetCSharpResultAt(6, 5, "Value3", "1", "Value1"));
 
@@ -247,7 +249,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 1
                     Value3 = 1
                 End Enum
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(4, 5, "Value2", "1", "Value1"),
                 GetBasicResultAt(5, 5, "Value3", "1", "Value1"));
         }
@@ -263,7 +265,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2,
                     Value3 = 2,
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(6, 5, "Value3", "2", "Value2"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -273,7 +275,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2
                     Value3 = 2
                 End Enum
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(5, 5, "Value3", "2", "Value2"));
         }
 
@@ -288,7 +290,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 1,
                     Value3,
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(6, 5, "Value3", "2", "Value1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -298,7 +300,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 1
                     Value3
                 End Enum
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(5, 5, "Value3", "2", "Value1"));
         }
 
@@ -312,7 +314,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value1 = 1,
                     Value2 = ~~Value1,
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(5, 5, "Value2", "1", "Value1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -321,7 +323,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value1 = 1
                     Value2 = Not Not Value1
                 End Enum
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(4, 5, "Value2", "1", "Value1"));
         }
 
@@ -335,7 +337,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 2,
                     Value3 = Value1,
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Enum MyEnum
@@ -343,7 +345,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 2
                     Value3 = Value1
                 End Enum
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -357,7 +359,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = Value1,
                     Value3 = Value2,
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(6, 5, "Value3", "1", "Value1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -367,7 +369,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = Value1
                     Value3 = Value2
                 End Enum
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(5, 5, "Value3", "1", "Value1"));
         }
 
@@ -382,7 +384,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 2,
                     Value3 = Value1 | Value1,
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(6, 5, "Value3", "1", "Value1"),
                 GetCSharpBitwiseResultAt(6, 23, "Value1"));
 
@@ -393,7 +395,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 2
                     Value3 = Value1 Or Value1
                 End Enum
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(5, 5, "Value3", "1", "Value1"),
                 GetBasicBitwiseResultAt(5, 24, "Value1"));
         }
@@ -410,7 +412,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value3 = 3,
                     Value4 = Value1 | Value2 | Value1,
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(7, 5, "Value4", "3", "Value3"),
                 GetCSharpBitwiseResultAt(7, 32, "Value1"));
 
@@ -422,7 +424,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value3 = 3
                     Value4 = Value1 Or Value2 Or Value1
                 End Enum
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 5, "Value4", "3", "Value3"),
                 GetBasicBitwiseResultAt(6, 34, "Value1"));
         }
@@ -441,7 +443,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Flag1AndNone = Flag1 | None,
                     Flag1AndAlsoNone = Flag1 | AlsoNone
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 5, "Flag1AndNone", "1", "Flag1"),
             GetCSharpResultAt(9, 5, "Flag1AndAlsoNone", "1", "Flag1"));
 
@@ -455,7 +457,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Flag1AndNone = Flag1 Or None
                     Flag1AndAlsoNone = Flag1 Or AlsoNone
                 End Enum
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(7, 5, "Flag1AndNone", "1", "Flag1"),
             GetBasicResultAt(8, 5, "Flag1AndAlsoNone", "1", "Flag1"));
         }
@@ -471,7 +473,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 2,
                     Value3 = Value1 | 1,
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(6, 5, "Value3", "1", "Value1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -481,7 +483,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 2
                     Value3 = Value1 Or 1
                 End Enum
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(5, 5, "Value3", "1", "Value1"));
         }
 
@@ -496,7 +498,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 2 - 1,
                     Value3 = Value1 * Value2,
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(5, 5, "Value2", "1", "Value1"),
                 GetCSharpResultAt(6, 5, "Value3", "1", "Value1"));
 
@@ -507,7 +509,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 2 - 1
                     Value3 = Value1 * Value2
                 End Enum
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(4, 5, "Value2", "1", "Value1"),
                 GetBasicResultAt(5, 5, "Value3", "1", "Value1"));
         }
@@ -522,7 +524,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 1 + 1,
                     Value3 = (Value1 + 1) * Value2,
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Enum MyEnum
@@ -530,7 +532,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 1 + 1
                     Value3 = (Value1 + 1) * Value2
                 End Enum
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -543,7 +545,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 2,
                     Value3 = (Value1 + Value2) | (Value1 + Value2),
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Enum MyEnum
@@ -551,7 +553,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 2
                     Value3 = (Value1 + Value2) Or (Value1 + Value2)
                 End Enum
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -564,7 +566,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 2,
                     Value3 = (Value1 | Value2) + (Value1 | Value2),
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Enum MyEnum
@@ -572,7 +574,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value2 = 2
                     Value3 = (Value1 Or Value2) + (Value1 Or Value2)
                 End Enum
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -591,7 +593,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value1 = 1,
                     Value2 = MyEnum1.Value1
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(11, 5, "Value2", "1", "Value1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -605,7 +607,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     Value1 = 1
                     Value2 = MyEnum1.Value1
                 End Enum
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(9, 5, "Value2", "1", "Value1"));
         }
 
@@ -622,7 +624,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                 {
                     Value1 = {|CS0133:C.I|}
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Module M
@@ -632,7 +634,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                 Public Enum MyEnum
                     Value1 = {|BC30059:M.I|}
                 End Enum
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -643,13 +645,13 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                 {
                     Value1 = {|CS0037:null|}
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Enum MyEnum
                     Value1 = Nothing
                 End Enum
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, string fieldName, string constantValue, string duplicatedFieldName) =>
