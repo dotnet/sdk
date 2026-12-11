@@ -394,6 +394,15 @@ namespace Microsoft.NET.Build.Containers.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to CONTAINER2037: Index-scoped container annotations cannot be written to Docker manifest lists. Use the OCI image format or remove the applicable annotations.
+        /// </summary>
+        internal static string IndexAnnotationsRequireOci {
+            get {
+                return ResourceManager.GetString("IndexAnnotationsRequireOci", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to CONTAINER2033: The {0} environment variable contains &apos;{1}&apos;, which is not a valid IP address or CIDR range. Separate entries with semicolons..
         /// </summary>
         internal static string InvalidAuthRealmAllowedAddress {
@@ -453,6 +462,15 @@ namespace Microsoft.NET.Build.Containers.Resources {
         internal static string InvalidRegistryAuthResponse {
             get {
                 return ResourceManager.GetString("InvalidRegistryAuthResponse", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to CONTAINER2035: Container annotation '{0}' has invalid Scope '{1}'. Valid values are Manifest, Index, or Manifest,Index.
+        /// </summary>
+        internal static string InvalidContainerAnnotationScope {
+            get {
+                return ResourceManager.GetString("InvalidContainerAnnotationScope", resourceCulture);
             }
         }
 
@@ -678,6 +696,24 @@ namespace Microsoft.NET.Build.Containers.Resources {
         internal static string LocalRegistryNotAvailable {
             get {
                 return ResourceManager.GetString("LocalRegistryNotAvailable", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to CONTAINER2036: Manifest-scoped container annotations cannot be written to Docker image manifests. Use the OCI image format or remove the applicable annotations.
+        /// </summary>
+        internal static string ManifestAnnotationsRequireOci {
+            get {
+                return ResourceManager.GetString("ManifestAnnotationsRequireOci", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to CONTAINER2038: The selected local container runtime drops OCI annotations when loading this image. Publish to a registry or an OCI archive to preserve them.
+        /// </summary>
+        internal static string LocalRuntimeDropsAnnotations {
+            get {
+                return ResourceManager.GetString("LocalRuntimeDropsAnnotations", resourceCulture);
             }
         }
 

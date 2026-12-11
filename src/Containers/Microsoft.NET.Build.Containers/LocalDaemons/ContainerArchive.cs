@@ -224,7 +224,7 @@ internal static class ContainerArchive
         string indexJson = ImageIndexGenerator.GenerateImageIndexWithAnnotations(
             image.ManifestMediaType,
             image.ManifestDigest,
-            image.Manifest.Length,
+            Encoding.UTF8.GetByteCount(image.Manifest),
             destinationReference.Repository,
             destinationReference.Tags,
             new PlatformInformation
@@ -286,7 +286,7 @@ internal static class ContainerArchive
         string indexJson = ImageIndexGenerator.GenerateImageIndexWithAnnotations(
             multiArchImage.ImageIndexMediaType,
             manifestListDigest,
-            multiArchImage.ImageIndex.Length,
+            Encoding.UTF8.GetByteCount(multiArchImage.ImageIndex),
             destinationReference.Repository,
             destinationReference.Tags,
             // OCI defines this descriptor as a referrer to the multi-platform index, so it has no single platform.
