@@ -15,7 +15,7 @@
 . ftr VB CB
 . ftr VBI CBI
 .\}
-.TH "dotnet" "1" "2026-08-28" "" ".NET Documentation"
+.TH "dotnet" "1" "2026-12-08" "" ".NET Documentation"
 .hy
 .SH dotnet command
 .PP
@@ -152,6 +152,7 @@ Sets the verbosity level of the command.
 Allowed values are \f[V]q[uiet]\f[R], \f[V]m[inimal]\f[R], \f[V]n[ormal]\f[R], \f[V]d[etailed]\f[R], and \f[V]diag[nostic]\f[R].
 Not supported in every command.
 See specific command page to determine if this option is available.
+For example, \f[V]dotnet build -v q\f[R] is equivalent to \f[V]dotnet build --verbosity quiet\f[R].
 .RE
 .IP \[bu] 2
 \f[B]\f[VB]-?|-h|--help\f[B]\f[R]
@@ -410,24 +411,19 @@ Function
 T}
 _
 T{
-dotnet nuget delete
+dotnet nuget add client-cert
 T}@T{
-Deletes or unlists a package from the server.
-T}
-T{
-dotnet nuget push
-T}@T{
-Pushes a package to the server and publishes it.
-T}
-T{
-dotnet nuget locals
-T}@T{
-Clears or lists local NuGet resources such as http-request cache, temporary cache, or machine-wide global packages folder.
+Adds a client certificate configuration for a NuGet source.
 T}
 T{
 dotnet nuget add source
 T}@T{
 Adds a NuGet source.
+T}
+T{
+dotnet nuget delete
+T}@T{
+Deletes or unlists a package from the server.
 T}
 T{
 dotnet nuget disable source
@@ -440,14 +436,39 @@ T}@T{
 Enables a NuGet source.
 T}
 T{
+dotnet nuget list client-cert
+T}@T{
+Lists configured NuGet client certificates.
+T}
+T{
 dotnet nuget list source
 T}@T{
 Lists all configured NuGet sources.
 T}
 T{
+dotnet nuget locals
+T}@T{
+Clears or lists local NuGet resources such as http-request cache, temporary cache, or machine-wide global packages folder.
+T}
+T{
+dotnet nuget push
+T}@T{
+Pushes a package to the server and publishes it.
+T}
+T{
+dotnet nuget remove client-cert
+T}@T{
+Removes a client certificate configuration for a NuGet source.
+T}
+T{
 dotnet nuget remove source
 T}@T{
 Removes a NuGet source.
+T}
+T{
+dotnet nuget update client-cert
+T}@T{
+Updates a client certificate configuration for a NuGet source.
 T}
 T{
 dotnet nuget update source
@@ -610,6 +631,22 @@ Build a project and its dependencies in a given directory:
 .nf
 \f[C]
 dotnet build
+\f[R]
+.fi
+.PP
+Build a project with detailed output, using the short form of the \f[V]--verbosity\f[R] option:
+.IP
+.nf
+\f[C]
+dotnet build -v d
+\f[R]
+.fi
+.PP
+Publish an application with minimal output:
+.IP
+.nf
+\f[C]
+dotnet publish -v m
 \f[R]
 .fi
 .PP
