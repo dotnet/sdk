@@ -445,6 +445,7 @@ namespace Analyzer.Utilities
         public const string SystemString = "System.String";
         public const string SystemStringComparer = "System.StringComparer";
         public const string SystemStringComparison = "System.StringComparison";
+        public const string SystemStringSplitOptions = "System.StringSplitOptions";
         public const string SystemSystemException = "System.SystemException";
         public const string SystemTextCompositeFormat = "System.Text.CompositeFormat";
         public const string SystemTextEncoding = "System.Text.Encoding";

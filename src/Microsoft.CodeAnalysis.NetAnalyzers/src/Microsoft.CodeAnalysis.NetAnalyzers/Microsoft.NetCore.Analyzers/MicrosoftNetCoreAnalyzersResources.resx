@@ -2358,4 +2358,16 @@ Widening and user defined conversions are not supported with generic types.</val
     <value>Use ReadOnlySpan&lt;T&gt; property</value>
     <comment>{Locked="ReadOnlySpan&lt;T&gt;"}</comment>
   </data>
+  <data name="UseSpanBasedStringSplitTitle" xml:space="preserve">
+    <value>Use span-based 'Split' instead of 'string.Split' when a count is specified</value>
+    <comment>{Locked="Split"}{Locked="string.Split"}</comment>
+  </data>
+  <data name="UseSpanBasedStringSplitMessage" xml:space="preserve">
+    <value>'string.Split' with a count can be replaced by 'MemoryExtensions.{0}' to avoid allocating an array and substrings</value>
+    <comment>{Locked="string.Split"}{Locked="MemoryExtensions"}</comment>
+  </data>
+  <data name="UseSpanBasedStringSplitDescription" xml:space="preserve">
+    <value>When a maximum number of substrings is passed to 'string.Split', the span-based 'MemoryExtensions.Split' and 'MemoryExtensions.SplitAny' methods can write the ranges of the substrings into a caller-provided 'Span&lt;Range&gt;', such as one created with 'stackalloc', which avoids allocating the result array and every substring.</value>
+    <comment>{Locked="string.Split"}{Locked="MemoryExtensions.Split"}{Locked="MemoryExtensions.SplitAny"}{Locked="Span&lt;Range&gt;"}{Locked="stackalloc"}</comment>
+  </data>
 </root>

@@ -3493,6 +3493,21 @@ L'ampliamento e le conversioni definite dall'utente non sono supportate con tipi
         <target state="translated">Usare 'string.Concat' basato su span</target>
         <note />
       </trans-unit>
+      <trans-unit id="UseSpanBasedStringSplitDescription">
+        <source>When a maximum number of substrings is passed to 'string.Split', the span-based 'MemoryExtensions.Split' and 'MemoryExtensions.SplitAny' methods can write the ranges of the substrings into a caller-provided 'Span&lt;Range&gt;', such as one created with 'stackalloc', which avoids allocating the result array and every substring.</source>
+        <target state="new">When a maximum number of substrings is passed to 'string.Split', the span-based 'MemoryExtensions.Split' and 'MemoryExtensions.SplitAny' methods can write the ranges of the substrings into a caller-provided 'Span&lt;Range&gt;', such as one created with 'stackalloc', which avoids allocating the result array and every substring.</target>
+        <note>{Locked="string.Split"}{Locked="MemoryExtensions.Split"}{Locked="MemoryExtensions.SplitAny"}{Locked="Span&lt;Range&gt;"}{Locked="stackalloc"}</note>
+      </trans-unit>
+      <trans-unit id="UseSpanBasedStringSplitMessage">
+        <source>'string.Split' with a count can be replaced by 'MemoryExtensions.{0}' to avoid allocating an array and substrings</source>
+        <target state="new">'string.Split' with a count can be replaced by 'MemoryExtensions.{0}' to avoid allocating an array and substrings</target>
+        <note>{Locked="string.Split"}{Locked="MemoryExtensions"}</note>
+      </trans-unit>
+      <trans-unit id="UseSpanBasedStringSplitTitle">
+        <source>Use span-based 'Split' instead of 'string.Split' when a count is specified</source>
+        <target state="new">Use span-based 'Split' instead of 'string.Split' when a count is specified</target>
+        <note>{Locked="Split"}{Locked="string.Split"}</note>
+      </trans-unit>
       <trans-unit id="UseSpanClearInsteadOfFillCodeFixTitle">
         <source>Use 'Clear()'</source>
         <target state="translated">Usare 'Clear()'</target>
