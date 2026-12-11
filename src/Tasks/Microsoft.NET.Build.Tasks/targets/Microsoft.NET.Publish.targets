@@ -1234,6 +1234,8 @@ Copyright (c) .NET Foundation. All rights reserved.
     (except those marked ExcludeFromSingleFile)
     ============================================================
     -->
+  <UsingTask TaskName="GenerateBundle" AssemblyFile="$(MicrosoftNETBuildTasksAssembly)" />
+
   <Target Name="_ComputeFilesToBundle"
         DependsOnTargets="_HandleFileConflictsForPublish"
         Condition="'$(PublishSingleFile)' == 'true'">
@@ -1244,77 +1246,94 @@ Copyright (c) .NET Foundation. All rights reserved.
       <IncludeSymbolsInSingleFile Condition="'$(IncludeSymbolsInSingleFile)' == ''">false</IncludeSymbolsInSingleFile>
       <IncludeAllContentForSelfExtract Condition="'$(IncludeAllContentForSelfExtract)' == ''">false</IncludeAllContentForSelfExtract>
       <IncludeNativeLibrariesForSelfExtract Condition="'$(IncludeNativeLibrariesForSelfExtract)' == ''">$(IncludeAllContentForSelfExtract)</IncludeNativeLibrariesForSelfExtract>
+      <TraceSingleFileBundler Condition="'$(TraceSingleFileBundler)' == ''">false</TraceSingleFileBundler>
+      <EnableCompressionInSingleFile Condition="'$(EnableCompressionInSingleFile)' == ''">false</EnableCompressionInSingleFile>
     </PropertyGroup>
-
-    <ItemGroup>
-      <_FilesToBundle Include="@(ResolvedFileToPublish)"
-                      Condition="'%(ResolvedFileToPublish.ExcludeFromSingleFile)' != 'true'"/>
-
-      <ResolvedFileToPublish Remove="@(_FilesToBundle)"/>
-    </ItemGroup>
-
-    <!-- Compute which files from _FilesToBundle will be excluded from the bundle.
-         This logic mirrors what the Bundler does in Microsoft.NET.HostModel:
-         - Always exclude .runtimeconfig.dev.json
-         - For .NET 5+: exclude hostfxr and hostpolicy (statically linked into apphost)
-         - Conditionally exclude based on options:
-           * Native binaries (AssetType=native): only if IncludeNativeLibrariesForSelfExtract=true
-           * Symbols (.pdb): only if IncludeSymbolsInSingleFile=true
-           * Unknown files: only if IncludeAllContentForSelfExtract=true -->
-    <ItemGroup>
-      <!-- Always exclude .runtimeconfig.dev.json -->
-      <_BundleExcludedFiles Include="@(_FilesToBundle)"
-                            Condition="$([MSBuild]::ValueOrDefault('%(_FilesToBundle.RelativePath)', '').EndsWith('.runtimeconfig.dev.json'))" />
-
-      <!-- Exclude hostfxr and hostpolicy for .NET 5+ (they are statically linked into the apphost)
-           In .NET Core 3.x, bundle processing happens in the AppHost, so these can be bundled.
-           In .NET 5+, bundle processing happens in HostFxr and HostPolicy, so they cannot be bundled.
-           See https://github.com/dotnet/runtime/issues/32823 -->
-      <_BundleExcludedFiles Include="@(_FilesToBundle)"
-                            Condition=" $([MSBuild]::VersionGreaterThan($(_TargetFrameworkVersionWithoutV), '3.1' )) and
-                                       (('%(_FilesToBundle.FileName)' == 'hostfxr' or '%(_FilesToBundle.FileName)' == 'libhostfxr' or '%(_FilesToBundle.FileName)' == 'hostpolicy' or '%(_FilesToBundle.FileName)' == 'libhostpolicy') and
-                                        ('%(_FilesToBundle.Extension)' == '.dll' or '%(_FilesToBundle.Extension)' == '.so' or '%(_FilesToBundle.Extension)' == '.dylib'))" />
-
-      <!-- Exclude native binaries unless IncludeNativeLibrariesForSelfExtract=true -->
-      <_BundleExcludedFiles Include="@(_FilesToBundle)"
-                            Condition="'%(_FilesToBundle.AssetType)' == 'native' and '$(IncludeNativeLibrariesForSelfExtract)' != 'true'" />
-
-      <!-- Exclude symbols (.pdb) unless IncludeSymbolsInSingleFile=true -->
-      <_BundleExcludedFiles Include="@(_FilesToBundle)"
-                            Condition="'%(_FilesToBundle.Extension)' == '.pdb' and '$(IncludeSymbolsInSingleFile)' != 'true'" />
-
-      <!-- Exclude unknown file types (not assemblies, not deps.json, not runtimeconfig.json, not native, not symbols)
-           unless IncludeAllContentForSelfExtract=true.
-           We also ensure that we always keep the 'key output' files (the main assembly and its primary dependencies), even if they have an unknown extension, because excluding them would break the app.
-           We identify "unknown" files as those that don't match the known patterns. -->
-      <_BundleExcludedFiles Include="@(_FilesToBundle)"
-                            Condition="'$(IncludeAllContentForSelfExtract)' != 'true' and
-                                       '%(_FilesToBundle.Extension)' != '.dll' and
-                                       '%(_FilesToBundle.Extension)' != '.exe' and
-                                       '%(_FilesToBundle.Extension)' != '.pdb' and
-                                       '%(_FilesToBundle.AssetType)' != 'native' and
-                                       '%(_FilesToBundle.AssetType)' != 'runtime' and
-                                       '%(_FilesToBundle.IsKeyOutput)' != 'true' and
-                                       !$([MSBuild]::ValueOrDefault('%(_FilesToBundle.RelativePath)', '').EndsWith('.deps.json')) and
-                                       !$([MSBuild]::ValueOrDefault('%(_FilesToBundle.RelativePath)', '').EndsWith('.runtimeconfig.json'))" />
-
-                                       <!-- Add excluded files back to ResolvedFileToPublish so they get copied to the publish directory -->
-      <ResolvedFileToPublish Include="@(_BundleExcludedFiles)"/>
-    </ItemGroup>
   </Target>
 
+  <!-- Classify bundle inputs as late as possible so that targets that run earlier in publish can
+       freely add, change, or remove ResolvedFileToPublish items. The bundler decides which files stay
+       outside the bundle by reading their contents; those files are published next to the bundle. -->
   <Target Name="PrepareForBundle"
       DependsOnTargets="_ComputeFilesToBundle"
       Condition="'$(PublishSingleFile)' == 'true'">
 
     <ItemGroup>
+      <_FilesToBundle Include="@(ResolvedFileToPublish)"
+                      Condition="'%(ResolvedFileToPublish.ExcludeFromSingleFile)' != 'true'" />
+      <ResolvedFileToPublish Remove="@(_FilesToBundle)" />
+    </ItemGroup>
+
+    <NETSdkError Condition="'$(NoBuild)' == 'true' and !Exists('%(_FilesToBundle.Identity)')"
+                 ResourceName="PublishInputFileNotFound"
+                 FormatArguments="$([MSBuild]::Escape('%(_FilesToBundle.FullPath)'))" />
+
+    <GenerateBundle FilesToBundle="@(_FilesToBundle)"
+                    AppHostName="$(PublishedSingleFileName)"
+                    IncludeSymbols="$(IncludeSymbolsInSingleFile)"
+                    EnableCompressionInSingleFile="$(EnableCompressionInSingleFile)"
+                    IncludeNativeLibraries="$(IncludeNativeLibrariesForSelfExtract)"
+                    IncludeAllContent="$(IncludeAllContentForSelfExtract)"
+                    TargetFrameworkVersion="$(_TargetFrameworkVersionWithoutV)"
+                    RuntimeIdentifier="$(RuntimeIdentifier)"
+                    OutputDir="$(PublishDir)"
+                    ShowDiagnosticOutput="$(TraceSingleFileBundler)"
+                    ComputeBundleContentsOnly="true">
+      <Output TaskParameter="ExcludedFiles" ItemName="_BundleExcludedFiles" />
+    </GenerateBundle>
+
+    <ItemGroup>
+      <ResolvedFileToPublish Include="@(_BundleExcludedFiles)" />
+
       <!-- FilesToBundle contains only files that will actually be bundled (excluded files removed) -->
       <FilesToBundle Include="@(_FilesToBundle)" Exclude="@(_BundleExcludedFiles)" />
+
+      <!-- Discovery may have assumed that files which did not exist yet would be bundled. -->
+      <_SingleFileDiscoveryBundledFile Remove="@(_SingleFileDiscoveryBundledFile)" />
     </ItemGroup>
 
     <PropertyGroup>
       <AppHostFile>$(PublishedSingleFileName)</AppHostFile>
+      <_SingleFileBundleInputsClassified>true</_SingleFileBundleInputsClassified>
     </PropertyGroup>
+  </Target>
+
+  <!-- Output discovery (ComputeFilesCopiedToPublishDir, PublishItemsOutputGroup) can run before or without
+       PrepareForBundle. Ask the bundler to classify a private copy of the bundle candidates so that discovery
+       reports the bundle and the files published next to it, without changing ResolvedFileToPublish.
+       The bundler reads file contents, so candidates that do not exist yet (for example, outputs of a build
+       that has not run) cannot be classified; they are assumed to be bundled. -->
+  <Target Name="_ComputeSingleFileBundleDiscoveryItems"
+          DependsOnTargets="_ComputeFilesToBundle"
+          Condition="'$(PublishSingleFile)' == 'true' and '$(PublishAot)' != 'true' and '$(RuntimeIdentifier)' != '' and '$(_SingleFileBundleInputsClassified)' != 'true'">
+
+    <ItemGroup>
+      <_SingleFileDiscoveryCandidate Include="@(ResolvedFileToPublish)"
+                                     Condition="'%(ResolvedFileToPublish.ExcludeFromSingleFile)' != 'true'" />
+      <_SingleFileDiscoveryClassifiable Include="@(_SingleFileDiscoveryCandidate)"
+                                        Condition="'%(_SingleFileDiscoveryCandidate.RelativePath)' == '$(PublishedSingleFileName)' or Exists('%(_SingleFileDiscoveryCandidate.Identity)')" />
+      <_SingleFileDiscoveryHost Include="@(_SingleFileDiscoveryClassifiable)"
+                                Condition="'%(_SingleFileDiscoveryClassifiable.RelativePath)' == '$(PublishedSingleFileName)'" />
+    </ItemGroup>
+
+    <GenerateBundle Condition="'@(_SingleFileDiscoveryHost)' != ''"
+                    FilesToBundle="@(_SingleFileDiscoveryClassifiable)"
+                    AppHostName="$(PublishedSingleFileName)"
+                    IncludeSymbols="$(IncludeSymbolsInSingleFile)"
+                    EnableCompressionInSingleFile="$(EnableCompressionInSingleFile)"
+                    IncludeNativeLibraries="$(IncludeNativeLibrariesForSelfExtract)"
+                    IncludeAllContent="$(IncludeAllContentForSelfExtract)"
+                    TargetFrameworkVersion="$(_TargetFrameworkVersionWithoutV)"
+                    RuntimeIdentifier="$(RuntimeIdentifier)"
+                    OutputDir="$(PublishDir)"
+                    ShowDiagnosticOutput="$(TraceSingleFileBundler)"
+                    ComputeBundleContentsOnly="true">
+      <Output TaskParameter="ExcludedFiles" ItemName="_SingleFileDiscoveryExcludedFile" />
+    </GenerateBundle>
+
+    <ItemGroup>
+      <_SingleFileDiscoveryBundledFile Include="@(_SingleFileDiscoveryCandidate)" Exclude="@(_SingleFileDiscoveryExcludedFile)" />
+    </ItemGroup>
   </Target>
 
   <Target Name="_GenerateSingleFileBundleInputCache">
@@ -1343,18 +1362,11 @@ Copyright (c) .NET Foundation. All rights reserved.
       WriteOnlyWhenDifferent="true" />
   </Target>
 
-  <UsingTask TaskName="GenerateBundle" AssemblyFile="$(MicrosoftNETBuildTasksAssembly)" />
-
   <Target Name="GenerateSingleFileBundle"
           Condition="'$(PublishSingleFile)' == 'true' and '$(PublishAot)' != 'true'"
           DependsOnTargets="PrepareForBundle;_GenerateSingleFileBundleInputCache"
           Inputs="@(FilesToBundle);$(_GenerateSingleFileBundlePropertyInputsCache)"
           Outputs="$(PublishedSingleFilePath)">
-
-    <PropertyGroup>
-      <TraceSingleFileBundler Condition="'$(TraceSingleFileBundler)' == ''">false</TraceSingleFileBundler>
-      <EnableCompressionInSingleFile Condition="'$(EnableCompressionInSingleFile)' == ''">false</EnableCompressionInSingleFile>
-    </PropertyGroup>
 
     <NETSdkError Condition="'$(IncludeAllContentForSelfExtract)' == 'true' And '$(IncludeNativeLibrariesForSelfExtract)' != 'true'"
                  ResourceName="CannotIncludeAllContentButNotNativeLibrariesInSingleFile" />
@@ -1382,7 +1394,7 @@ Copyright (c) .NET Foundation. All rights reserved.
     </GenerateBundle>
 
     <!-- Note: We don't add _FilesExcludedFromBundleByTask to ResolvedFileToPublish here because
-         those files should have already been added by _ComputeFilesToBundle.
+         those files should have already been added by PrepareForBundle.
          This is a safety check to ensure the task's exclusion matches our pre-computation. -->
     <NETSdkWarning Condition="'@(_FilesExcludedFromBundleByTask)' != ''"
                    ResourceName="SingleFileBundleUnexpectedExclusion"
@@ -1548,9 +1560,12 @@ Copyright (c) .NET Foundation. All rights reserved.
     -->
   <Target Name="ComputeFilesCopiedToPublishDir"
           DependsOnTargets="ComputeResolvedFilesToPublishList;
-                            _ComputeFilesToBundle">
+                            _ComputeFilesToBundle;
+                            _ComputeSingleFileBundleDiscoveryItems">
     <ItemGroup>
-      <FilesCopiedToPublishDir Include="@(ResolvedFileToPublish)"/>
+      <FilesCopiedToPublishDir Include="@(ResolvedFileToPublish)"
+                               Condition="'$(PublishSingleFile)' != 'true' or '%(ResolvedFileToPublish.RelativePath)' != '$(PublishedSingleFileName)'"/>
+      <FilesCopiedToPublishDir Remove="@(_SingleFileDiscoveryBundledFile)" />
       <FilesCopiedToPublishDir Include="$(PublishedSingleFilePath)" RelativePath="$(PublishedSingleFileName)" IsKeyOutput="true" Condition="'$(PublishSingleFile)' == 'true'"/>
 
       <!-- Wapproj handles adding the correct deps.json file, so remove it here to avoid duplicates. -->
@@ -1571,6 +1586,7 @@ Copyright (c) .NET Foundation. All rights reserved.
       ResolveReferences;
       ComputeResolvedFilesToPublishList;
       _ComputeFilesToBundle;
+      _ComputeSingleFileBundleDiscoveryItems;
     </PublishItemsOutputGroupDependsOn>
   </PropertyGroup>
 
@@ -1578,8 +1594,14 @@ Copyright (c) .NET Foundation. All rights reserved.
           AssemblyFile="$(MicrosoftNETBuildTasksAssembly)" />
 
   <Target Name="PublishItemsOutputGroup" DependsOnTargets="$(PublishItemsOutputGroupDependsOn)" Returns="@(PublishItemsOutputGroupOutputs)">
+    <ItemGroup>
+      <_ResolvedFileToPublishForPublishItemsOutputGroup Include="@(ResolvedFileToPublish)"
+                                                        Condition="'$(PublishSingleFile)' != 'true' or '%(ResolvedFileToPublish.RelativePath)' != '$(PublishedSingleFileName)'"/>
+      <_ResolvedFileToPublishForPublishItemsOutputGroup Remove="@(_SingleFileDiscoveryBundledFile)" />
+    </ItemGroup>
+
     <GetPublishItemsOutputGroupOutputs
-      ResolvedFileToPublish="@(ResolvedFileToPublish)"
+      ResolvedFileToPublish="@(_ResolvedFileToPublishForPublishItemsOutputGroup)"
       PublishDir="$(PublishDir)"
         >
 
