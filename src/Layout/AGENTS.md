@@ -50,8 +50,9 @@ not in `BundledLayoutPackage`. Keep their versions aligned with
 Windows GUI tests also need the matching Windows Desktop shared runtime.
 Workload devserver runtimes follow
 [`VersionFeature110ForWorkloads`](../../eng/Versions.props), which can be newer
-than the test targeting packs pinned by
-[`Net110PackageVersion`](../../eng/ManualVersions.props).
+or older than the test targeting packs and runtimes selected by
+[`VersionFeature110`](../../eng/Versions.props). Keep workload pins separate until
+all required workload packs are published at the servicing version.
 
 ### macOS tool signing
 

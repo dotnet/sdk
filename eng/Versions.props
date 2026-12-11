@@ -37,6 +37,7 @@
     <VersionFeature80>34</VersionFeature80>
     <VersionFeature90>23</VersionFeature90>
     <VersionFeature100>16</VersionFeature100>
+    <VersionFeature110>1</VersionFeature110>
     <!-- Should be kept in sync with VersionFeature70. It should match the version of Microsoft.NET.ILLink.Tasks
          referenced by the same 7.0 SDK that references the 7.0.VersionFeature70 runtime pack. -->
     <_NET70ILLinkPackVersion>7.0.100-1.23211.1</_NET70ILLinkPackVersion>
@@ -44,7 +45,8 @@
     <VersionFeature80ForWorkloads>$(VersionFeature80)</VersionFeature80ForWorkloads>
     <VersionFeature90ForWorkloads>$(VersionFeature90)</VersionFeature90ForWorkloads>
     <VersionFeature100ForWorkloads>$(VersionFeature100)</VersionFeature100ForWorkloads>
-    <!-- NetTFMUpdate: After .NET 11 GA, use $(VersionFeature110). See https://github.com/dotnet/sdk/issues/55851. -->
+    <!-- NetTFMUpdate: Use $(VersionFeature110) once stable .NET 11 workload packs are available,
+         including Microsoft.NETCore.App.Runtime.Mono.osx-arm64 and osx-x64. See https://github.com/dotnet/sdk/issues/55851. -->
     <VersionFeature110ForWorkloads>0-rc.1.26453.118</VersionFeature110ForWorkloads>
   </PropertyGroup>
   <PropertyGroup Label="Production dependencies">

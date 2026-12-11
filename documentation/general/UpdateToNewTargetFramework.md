@@ -50,6 +50,16 @@ Define version-specific properties for those values. While `N-1` is prerelease, 
 exact available package versions. After `N-1` releases, replace temporary pins with
 `(N-1).0.$(VersionFeature...)` and remove the temporary follow-up comment.
 
+If the corresponding `VersionFeature...` property does not exist in
+[`eng/Versions.props`](../../eng/Versions.props), add it as part of this post-release
+cutover, not at branch creation. Set it to the latest published runtime patch number
+(`0` at GA, or the released servicing patch if the cutover happens later). Monthly
+release-day updates maintain this property afterward. Confirm the exact pack versions
+are available on the configured feeds, and update downlevel test targeting packs and
+restore-toolset runtime versions together so offline tests use the advertised versions.
+Keep source-build overrides until the matching stable targeting packs are available
+in source-build reference packages (SBRP).
+
 While `N-1` is still the current TFM, keep its generated metadata aligned with the live
 packs bundled in the SDK. Activate the frozen values only after the netN targeting packs
 become current; otherwise the SDK advertises pack versions that are not installed and
@@ -204,8 +214,10 @@ dependency-flow process so versions, manifests, and feeds remain consistent.
     previous-TFM runtime version entry. If net(N-1) is still prerelease, temporarily pin
     the property to the suffix of the exact flowed version (for example,
     `0-rc.1.26453.118` for `11.0.0-rc.1.26453.118`). After GA, reference the corresponding
-    `VersionFeature...` servicing property instead. Keep the previous TFM independent of
-    live netN dependency versions.
+    `VersionFeature...` servicing property instead once all required Mono and Emscripten
+    packs are published at that version. Runtime GA alone does not establish workload
+    pack availability; retain the separate workload pin if required packs are missing.
+    Keep the previous TFM independent of live netN dependency versions.
 
 Use `PreviousTargetFramework` for tests that must temporarily remain on `N-1`. Mark
 temporary transition changes with `NetTFMUpdate` so they can be found and removed later.
