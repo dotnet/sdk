@@ -1,10 +1,13 @@
 # This yml is used by these pipelines:
 # - dotnet-sdk-official-ci
-#   https://dev.azure.com/dnceng/internal/_build?definitionId=286
-#   Triggers: CI batch
+#   https://dev.azure.com/dnceng/internal/_build?definitionId=140
+#   Triggers: CI batch, manual
 # - dotnet-sdk-unofficial-ci
 #   https://dev.azure.com/dnceng/internal/_build?definitionId=1472
-#   Triggers: PR
+#   Triggers: PR, manual
+# Only dotnet-sdk-official-ci runs as an official build (see isOfficialPipeline below). Every other
+# pipeline that uses this yml always uses the 1ES unofficial template and never publishes, runs
+# OneLocBuild, or uses the ESRP signing service connection, regardless of the build reason.
 
 trigger:
   batch: true
@@ -27,7 +30,7 @@ parameters:
   displayName: Force test build
   type: boolean
   default: false
-# When true, forces publish-stage routing on non-check-in runs.
+# When true, forces publish-stage routing on non-check-in runs. Only applies to dotnet-sdk-official-ci.
 - name: forcePublish
   displayName: Force publish stage
   type: boolean
@@ -42,6 +45,10 @@ variables:
 # Variables used: HelixApiAccessToken
 - group: DotNet-HelixApi-Access
 - group: AzureDevOps-Artifact-Feeds-Pats
+# Gates the official template and official-only behavior (publishing, OneLocBuild, ESRP) to non-PR runs of the official pipeline.
+- ${{ if and(eq(variables['Build.DefinitionName'], 'dotnet-sdk-official-ci'), ne(variables['Build.Reason'], 'PullRequest')) }}:
+  - name: isOfficialPipeline
+    value: true
 - ${{ if or(eq(parameters.forceTestBuild, true), eq(variables['Build.Reason'], 'PullRequest')) }}:
   - name: runInTestMode
     value: true
@@ -57,7 +64,7 @@ resources:
     ref: refs/tags/release
 
 extends:
-  ${{ if ne(variables['Build.Reason'], 'PullRequest') }}:
+  ${{ if eq(variables['isOfficialPipeline'], 'true') }}:
     template: v1/1ES.Official.PipelineTemplate.yml@1esPipelines
   ${{ else }}:
     template: v1/1ES.Unofficial.PipelineTemplate.yml@1esPipelines
@@ -82,7 +89,7 @@ extends:
 
     stages:
     ############### ONELOCBUILD STAGE ###############
-    - ${{ if and(or(eq(variables['Build.Reason'], 'IndividualCI'), eq(variables['Build.Reason'], 'BatchedCI')), eq(variables['Build.SourceBranch'], 'refs/heads/release/11.0.2xx')) }}:
+    - ${{ if and(eq(variables['isOfficialPipeline'], 'true'), or(eq(variables['Build.Reason'], 'IndividualCI'), eq(variables['Build.Reason'], 'BatchedCI')), eq(variables['Build.SourceBranch'], 'refs/heads/release/11.0.2xx')) }}:
       - stage: onelocbuild
         displayName: OneLocBuild
         dependsOn: []
@@ -122,7 +129,9 @@ extends:
             runTests: ${{ eq(variables['runInTestMode'], 'true') }}
             populateInternalRuntimeVariables: true
             runtimeSourceProperties: /p:DotNetRuntimeSourceFeed=https://ci.dot.net/internal /p:DotNetRuntimeSourceFeedKey=$(dotnetbuilds-internal-container-read-token-base64)
-            locBranch: release/10.0.3xx
+            ${{ if eq(variables['isOfficialPipeline'], 'true') }}:
+              locBranch: release/10.0.3xx
+              microbuildUseESRP: true
 
         ############### LINUX ###############
         - template: /eng/pipelines/templates/jobs/sdk-job-matrix.yml@self
@@ -138,6 +147,8 @@ extends:
             runTests: ${{ eq(variables['runInTestMode'], 'true') }}
             populateInternalRuntimeVariables: true
             runtimeSourceProperties: /p:DotNetRuntimeSourceFeed=https://ci.dot.net/internal /p:DotNetRuntimeSourceFeedKey=$(dotnetbuilds-internal-container-read-token-base64)
+            ${{ if eq(variables['isOfficialPipeline'], 'true') }}:
+              microbuildUseESRP: true
 
         ############### MACOS ###############
         - template: /eng/pipelines/templates/jobs/sdk-job-matrix.yml@self
@@ -153,9 +164,11 @@ extends:
             runTests: ${{ eq(variables['runInTestMode'], 'true') }}
             populateInternalRuntimeVariables: true
             runtimeSourceProperties: /p:DotNetRuntimeSourceFeed=https://ci.dot.net/internal /p:DotNetRuntimeSourceFeedKey=$(dotnetbuilds-internal-container-read-token-base64)
+            ${{ if eq(variables['isOfficialPipeline'], 'true') }}:
+              microbuildUseESRP: true
 
     ############### PUBLISH STAGE ###############
-    - ${{ if or(eq(variables['Build.Reason'], 'IndividualCI'), eq(variables['Build.Reason'], 'BatchedCI'), eq(parameters.forcePublish, true)) }}:
+    - ${{ if and(eq(variables['isOfficialPipeline'], 'true'), or(eq(variables['Build.Reason'], 'IndividualCI'), eq(variables['Build.Reason'], 'BatchedCI'), eq(parameters.forcePublish, true))) }}:
       - stage: publish
         displayName: Publish
         dependsOn: []
