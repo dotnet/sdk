@@ -52,7 +52,8 @@ public sealed class GivenMSBuildSdkDiscovery : SdkTest
             command.WithEnvironmentVariable("MSBUILDUSESERVER", useServer ? "1" : "0");
             command.WithEnvironmentVariable("MSBUILDNOINPROCNODE", "1");
             // MT mode is incompatible with MSBUILDNOINPROCNODE=1.
-            var result = command.Execute("Probe.proj", "-t:Probe", "-mt:false", $"-nr:{nodeReuse}",
+            command.WithEnvironmentVariable("MSBUILDENABLEMULTITHREADED", "0");
+            var result = command.Execute("Probe.proj", "-t:Probe", $"-nr:{nodeReuse}",
                 $"-p:DiscoveryUseServer={useServer}", $"-p:DiscoveryNodeReuse={nodeReuse}", $"-bl:{binlog}");
             if (File.Exists(binlog))
             {
