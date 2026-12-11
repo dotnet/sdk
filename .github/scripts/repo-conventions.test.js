@@ -113,6 +113,17 @@ const rules = [
         samples: {bad: [["a.cs", "var d = new DiagnosticDescriptor(\"CA1\", t);"]], good: [["a.cs", "var d = DiagnosticDescriptorHelper.Create(\"CA1\");\n// new DiagnosticDescriptor(\n"]]},
     },
     {
+        name: "AnalyzerReleases rows link the documentation page for their own rule ID",
+        files: ["src/Microsoft.CodeAnalysis.NetAnalyzers/src/**/AnalyzerReleases.*.md"],
+        check: (text) => [...matches(text, /^(CA\d{4})\s*\|.*quality-rules\/(ca\d{4})\b/m)]
+            .filter(({match: [, id, doc]}) => id.toLowerCase() !== doc)
+            .map(({match: [, id, doc], line}) => ({line, message: `${id} links to quality-rules/${doc}; use quality-rules/${id.toLowerCase()}`})),
+        samples: {
+            bad: [["AnalyzerReleases.Unshipped.md", "CA2000 | Usage | Warning | X, [Documentation](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2001)"]],
+            good: [["AnalyzerReleases.Unshipped.md", "CA2000 | Usage | Warning | X, [Documentation](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2000)"]],
+        },
+    },
+    {
         name: "Repository skills follow the agentskills.io format",
         files: [".agents/skills/**"],
         check: checkSkillFile,
