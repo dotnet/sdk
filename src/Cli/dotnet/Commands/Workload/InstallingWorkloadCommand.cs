@@ -243,7 +243,8 @@ internal abstract class InstallingWorkloadCommand : WorkloadCommandBase<Installi
                     numberOfWorkloadSetsToTake: 1,
                     cancellationToken,
                     _packageSourceLocation,
-                    RestoreActionConfiguration);
+                    RestoreActionConfiguration,
+                    TempDirectoryPath);
 
                 if (versions is null)
                 {

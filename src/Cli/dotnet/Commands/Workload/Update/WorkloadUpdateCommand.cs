@@ -76,7 +76,7 @@ internal sealed class WorkloadUpdateCommand : InstallingWorkloadCommand
         _isRestoring = isRestoring;
     }
 
-    public override int Execute(CancellationToken cancellationToken)
+    protected override int ExecuteCore(CancellationToken cancellationToken)
     {
         if (!string.IsNullOrWhiteSpace(_downloadToCacheOption))
         {
