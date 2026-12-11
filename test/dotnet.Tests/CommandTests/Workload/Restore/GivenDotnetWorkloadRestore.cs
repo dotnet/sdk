@@ -107,6 +107,89 @@ public class GivenDotnetWorkloadRestore : SdkTest
             .Pass();
     }
 
+    [TestMethod]
+    public void ProjectEvaluationFailureReportsSdkResolverErrors()
+    {
+        if (IsRunningInContainer())
+        {
+            // Skipping test in a Helix container environment due to read-only DOTNET_ROOT, which causes workload restore to fail when writing workload metadata.
+            return;
+        }
+
+        var projectDirectory = TestAssetsManager.CreateTestDirectory().Path;
+        var emptySource = Path.Combine(projectDirectory, "emptySource");
+        Directory.CreateDirectory(emptySource);
+        File.WriteAllText(Path.Combine(projectDirectory, "NuGet.config"), $"""
+            <?xml version="1.0" encoding="utf-8"?>
+            <configuration>
+              <packageSources>
+                <clear />
+                <add key="empty" value="{emptySource}" />
+              </packageSources>
+            </configuration>
+            """);
+        File.WriteAllText(Path.Combine(projectDirectory, "dirs.proj"), """
+            <Project Sdk="Does.Not.Exist.Sdk/1.0.0">
+            </Project>
+            """);
+
+        var result = new DotnetWorkloadCommand(Log, "restore", "dirs.proj", "--skip-manifest-update")
+            .WithWorkingDirectory(projectDirectory)
+            .Execute();
+
+        result.Should().Fail()
+            .And.HaveStdErrContaining(Path.Combine(projectDirectory, "dirs.proj"))
+            .And.HaveStdErrContaining("Could not resolve SDK \"Does.Not.Exist.Sdk\"")
+            .And.NotHaveStdErrContaining("Unhandled exception");
+    }
+
+    [TestMethod]
+    public void ItSetsDotnetHostPathForProjectEvaluationAndWorkloadDiscovery()
+    {
+        if (IsRunningInContainer())
+        {
+            // Skipping test in a Helix container environment due to read-only DOTNET_ROOT, which causes workload restore to fail when writing workload metadata.
+            return;
+        }
+
+        var projectDirectory = TestAssetsManager.CreateTestDirectory().Path;
+        File.WriteAllText(Path.Combine(projectDirectory, "dirs.proj"), """
+            <Project>
+              <PropertyGroup>
+                <EvaluationDotnetHostPath>$(DOTNET_HOST_PATH)</EvaluationDotnetHostPath>
+              </PropertyGroup>
+
+              <Target Name="_GetRequiredWorkloads">
+                <PropertyGroup>
+                  <TargetDotnetHostPath>$([System.Environment]::GetEnvironmentVariable('DOTNET_HOST_PATH'))</TargetDotnetHostPath>
+                </PropertyGroup>
+                <Error Condition="'$(EvaluationDotnetHostPath)' == ''" Text="DOTNET_HOST_PATH was not set during project evaluation." />
+                <Error Condition="'$(TargetDotnetHostPath)' == ''" Text="DOTNET_HOST_PATH was not set during _GetRequiredWorkloads." />
+                <Message Importance="High" Text="EvaluationDotnetHostPath=$(EvaluationDotnetHostPath)" />
+                <Message Importance="High" Text="TargetDotnetHostPath=$(TargetDotnetHostPath)" />
+              </Target>
+            </Project>
+            """);
+
+        var command = new DotnetWorkloadCommand(Log, "restore", "dirs.proj", "--skip-manifest-update")
+            .WithWorkingDirectory(projectDirectory);
+        command.EnvironmentToRemove.Add("DOTNET_HOST_PATH");
+
+        // The SDK reports its host path with symlinks resolved (for example /tmp -> /private/tmp on macOS).
+        string expectedHostPath = TestPathUtility.ResolveTempPrefixLink(SdkTestContext.Current.ToolsetUnderTest.DotNetHostPath);
+        var result = command.Execute();
+        result.Should().Pass();
+        GetReportedPath(result.StdOut, "EvaluationDotnetHostPath=").Should().Be(expectedHostPath);
+        GetReportedPath(result.StdOut, "TargetDotnetHostPath=").Should().Be(expectedHostPath);
+
+        static string GetReportedPath(string? output, string prefix)
+        {
+            string? line = output?.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith(prefix, StringComparison.Ordinal));
+            line.Should().NotBeNull($"the output should contain '{prefix}'");
+            return TestPathUtility.ResolveTempPrefixLink(line![prefix.Length..]);
+        }
+    }
+
     private bool IsRunningInContainer()
     {
         if (!File.Exists("/.dockerenv"))
