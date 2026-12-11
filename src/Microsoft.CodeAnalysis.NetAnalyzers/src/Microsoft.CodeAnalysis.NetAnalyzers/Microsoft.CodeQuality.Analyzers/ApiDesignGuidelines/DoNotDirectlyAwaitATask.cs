@@ -19,6 +19,10 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
     public sealed class DoNotDirectlyAwaitATaskAnalyzer : DiagnosticAnalyzer
     {
         internal const string RuleId = "CA2007";
+        internal const string UsingExpressionProperty = nameof(UsingExpressionProperty);
+
+        private static readonly ImmutableDictionary<string, string?> s_usingExpressionProperties =
+            ImmutableDictionary<string, string?>.Empty.Add(UsingExpressionProperty, null);
 
         public static readonly DiagnosticDescriptor Rule = DiagnosticDescriptorHelper.Create(
             RuleId,
@@ -132,22 +136,12 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
 
             if (usingExpression.Resources is IVariableDeclarationGroupOperation variableDeclarationGroup)
             {
-                var compilation = context.Compilation;
-
-                foreach (var declaration in variableDeclarationGroup.Declarations)
-                {
-                    foreach (var declarator in declaration.Declarators)
-                    {
-                        var declaratorSymbolType = declarator.Symbol.Type;
-
-                        if (!declaratorSymbolType.Equals(configuredAsyncDisposable, SymbolEqualityComparer.Default) &&
-                            compilation.ClassifyCommonConversion(declaratorSymbolType, iAsyncDisposable) is { Exists: true, IsImplicit: true })
-                        {
-                            var reportingOperation = declarator.Initializer?.Value ?? declarator;
-                            context.ReportDiagnostic(reportingOperation.CreateDiagnostic(Rule));
-                        }
-                    }
-                }
+                AnalyzeUsingDeclarations(context, variableDeclarationGroup, iAsyncDisposable, configuredAsyncDisposable);
+            }
+            else if (usingExpression.Resources is { Type: { } resourceType, ConstantValue: not { HasValue: true, Value: null } } &&
+                NeedsConfigureAwait(resourceType, iAsyncDisposable, configuredAsyncDisposable, context.Compilation))
+            {
+                context.ReportDiagnostic(usingExpression.Resources.CreateDiagnostic(Rule, s_usingExpressionProperties));
             }
         }
 
@@ -159,16 +153,16 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
                 return;
             }
 
-            var compilation = context.Compilation;
+            AnalyzeUsingDeclarations(context, usingExpression.DeclarationGroup, iAsyncDisposable, configuredAsyncDisposable);
+        }
 
-            foreach (var declaration in usingExpression.DeclarationGroup.Declarations)
+        private static void AnalyzeUsingDeclarations(OperationAnalysisContext context, IVariableDeclarationGroupOperation declarationGroup, INamedTypeSymbol iAsyncDisposable, INamedTypeSymbol configuredAsyncDisposable)
+        {
+            foreach (var declaration in declarationGroup.Declarations)
             {
                 foreach (var declarator in declaration.Declarators)
                 {
-                    var declaratorSymbolType = declarator.Symbol.Type;
-
-                    if (!declaratorSymbolType.Equals(configuredAsyncDisposable, SymbolEqualityComparer.Default) &&
-                        compilation.ClassifyCommonConversion(declaratorSymbolType, iAsyncDisposable) is { Exists: true, IsImplicit: true })
+                    if (NeedsConfigureAwait(declarator.Symbol.Type, iAsyncDisposable, configuredAsyncDisposable, context.Compilation))
                     {
                         var reportingOperation = declarator.Initializer?.Value ?? declarator;
                         context.ReportDiagnostic(reportingOperation.CreateDiagnostic(Rule));
@@ -176,6 +170,10 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
                 }
             }
         }
+
+        private static bool NeedsConfigureAwait(ITypeSymbol resourceType, INamedTypeSymbol iAsyncDisposable, INamedTypeSymbol configuredAsyncDisposable, Compilation compilation)
+            => !resourceType.Equals(configuredAsyncDisposable, SymbolEqualityComparer.Default) &&
+                resourceType.IsAssignableTo(iAsyncDisposable, compilation);
 
         private static bool TryGetTaskTypes(WellKnownTypeProvider typeProvider, out ImmutableArray<INamedTypeSymbol> taskTypes)
         {

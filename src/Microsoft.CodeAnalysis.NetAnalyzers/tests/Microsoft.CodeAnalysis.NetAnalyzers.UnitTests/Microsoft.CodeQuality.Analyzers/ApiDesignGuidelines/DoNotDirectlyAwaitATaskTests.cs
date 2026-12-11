@@ -98,6 +98,105 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             await VerifyCS.VerifyCodeFixAsync(code, fixedCode, TestContext.CancellationToken);
         }
 
+        [TestMethod, WorkItem(57450, "https://github.com/dotnet/sdk/issues/57450")]
+        public Task CSharpAsyncDisposable_UsingExpressionAsync()
+        {
+            return new VerifyCS.Test
+            {
+                TestCode = """
+                    using System;
+                    using System.Threading.Tasks;
+
+                    public class C
+                    {
+                        public async Task M<T>(IAsyncDisposable resource, Task<T> pending, T synchronous)
+                            where T : IAsyncDisposable, IDisposable
+                        {
+                            await using ([|resource|] /* keep */) { }
+                            await using ([|await [|pending|]|]) { }
+                            await using (resource.ConfigureAwait(false)) { }
+                            await using ((IAsyncDisposable)null) { }
+                            using (synchronous) { }
+                        }
+                    }
+                    """,
+                FixedCode = """
+                    using System;
+                    using System.Threading.Tasks;
+
+                    public class C
+                    {
+                        public async Task M<T>(IAsyncDisposable resource, Task<T> pending, T synchronous)
+                            where T : IAsyncDisposable, IDisposable
+                        {
+                            await using (resource.ConfigureAwait(false) /* keep */) { }
+                            await using ((await pending.ConfigureAwait(false)).ConfigureAwait(false)) { }
+                            await using (resource.ConfigureAwait(false)) { }
+                            await using ((IAsyncDisposable)null) { }
+                            using (synchronous) { }
+                        }
+                    }
+                    """,
+                LanguageVersion = LanguageVersion.CSharp8,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(57450, "https://github.com/dotnet/sdk/issues/57450")]
+        [DataRow("")]
+        [DataRow("using System.Threading.Tasks;")]
+        public Task CSharpAsyncDisposable_UsingExpressionWithUnavailableOrShadowedExtensionAsync(string tasksImport)
+        {
+            string extensionClass = tasksImport.Length == 0 ? "System.Threading.Tasks.TaskAsyncEnumerableExtensions" : "TaskAsyncEnumerableExtensions";
+            string fixedConditional = tasksImport.Length == 0
+                ? "System.Threading.Tasks.TaskAsyncEnumerableExtensions.ConfigureAwait(choice ? resource : other, false)"
+                : "(choice ? resource : other).ConfigureAwait(false)";
+
+            return new VerifyCS.Test
+            {
+                TestCode = $$"""
+                    using System;
+                    {{tasksImport}}
+
+                    public class Resource : IAsyncDisposable
+                    {
+                        public System.Threading.Tasks.ValueTask DisposeAsync() => default;
+                        public int ConfigureAwait(bool _) => 0;
+                    }
+
+                    public class C
+                    {
+                        public async System.Threading.Tasks.Task M(Resource resource, IAsyncDisposable other, bool choice)
+                        {
+                            await using ([|resource|]) { }
+                            await using ([|choice ? resource : other|]) { }
+                        }
+                    }
+                    """,
+                FixedCode = $$"""
+                    using System;
+                    {{tasksImport}}
+
+                    public class Resource : IAsyncDisposable
+                    {
+                        public System.Threading.Tasks.ValueTask DisposeAsync() => default;
+                        public int ConfigureAwait(bool _) => 0;
+                    }
+
+                    public class C
+                    {
+                        public async System.Threading.Tasks.Task M(Resource resource, IAsyncDisposable other, bool choice)
+                        {
+                            await using ({{extensionClass}}.ConfigureAwait(resource, false)) { }
+                            await using ({{fixedConditional}}) { }
+                        }
+                    }
+                    """,
+                LanguageVersion = LanguageVersion.CSharp8,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            }.RunAsync(CancellationToken.None);
+        }
+
         [TestMethod, WorkItem(4888, "https://github.com/dotnet/roslyn-analyzers/issues/4888")]
         public Task CSharpAsyncDisposable_DiagnosticAsync()
         {
@@ -520,6 +619,10 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public async Task M()
                         {
                             await using (var cad = new CustomAsyncDisposable())
+                            {
+                            }
+
+                            await using (new CustomAsyncDisposable())
                             {
                             }
                         }
