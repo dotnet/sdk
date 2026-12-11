@@ -5,6 +5,7 @@ using System.Net;
 #if NETFRAMEWORK
 using System.Net.Http;
 #endif
+using System.Net.Http.Headers;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.TemplateEngine;
@@ -19,17 +20,16 @@ namespace Microsoft.TemplateSearch.Common.Providers
         private const int CachedFileValidityInHours = 1;
         private const string ETagFileSuffix = ".etag";
         private const string ETagHeaderName = "ETag";
-        private const string IfNoneMatchHeaderName = "If-None-Match";
         private const string LocalSourceSearchFileOverrideEnvVar = "DOTNET_NEW_SEARCH_FILE_OVERRIDE";
         private const string UseLocalSearchFileIfPresentEnvVar = "DOTNET_NEW_LOCAL_SEARCH_FILE_ONLY";
 
         private readonly IReadOnlyDictionary<string, Func<object, object>> _additionalDataReaders = new Dictionary<string, Func<object, object>>();
         private readonly ILogger _logger;
         private readonly IEngineEnvironmentSettings _environmentSettings;
+        // Maintained by eng/pipelines/search-cache-pipeline.yml; redirects to the latest published NuGetTemplateSearchInfoVer2.json.
         private readonly Uri[] _searchMetadataUris =
         {
-            new Uri("https://go.microsoft.com/fwlink/?linkid=2168770&clcid=0x409"), //v2 search cache
-            new Uri("https://go.microsoft.com/fwlink/?linkid=2087906&clcid=0x409") //v1 search cache
+            new Uri("https://aka.ms/dotnet/templating/searchcacheurl")
         };
 
         private TemplateSearchCache? _searchCache;
@@ -179,9 +179,15 @@ namespace Microsoft.TemplateSearch.Common.Providers
                     if (_environmentSettings.Host.FileSystem.FileExists(etagFileLocation))
                     {
                         string etagValue = _environmentSettings.Host.FileSystem.ReadAllText(etagFileLocation);
-                        client.DefaultRequestHeaders.Add(IfNoneMatchHeaderName, $"\"{etagValue}\"");
+                        if (TryCreateEntityTag(etagValue, out EntityTagHeaderValue? entityTag))
+                        {
+                            client.DefaultRequestHeaders.IfNoneMatch.Add(entityTag!);
+                        }
+                        else
+                        {
+                            _logger.LogDebug("Ignoring invalid ETag {0} stored in {1}.", etagValue, etagFileLocation);
+                        }
                     }
-                    client.DefaultRequestHeaders.Add(IfNoneMatchHeaderName, string.Empty);
                     using HttpResponseMessage response = await client.GetAsync(searchMetadataUri, cancellationToken).ConfigureAwait(false);
                     _logger.LogDebug(GetResponseDetails(response));
                     if (response.IsSuccessStatusCode)
@@ -231,6 +237,20 @@ namespace Microsoft.TemplateSearch.Common.Providers
                 _logger.LogDebug("Failed to update search cache from all known locations.");
                 throw new AggregateException(LocalizableStrings.BlobStoreSourceFileProvider_Exception_FailedToUpdateCache, exceptionsOccurred);
             }
+        }
+
+        /// <summary>
+        /// Converts a stored ETag into an entity tag for an If-None-Match request header.
+        /// The stored value may be quoted (as returned by the server) or unquoted (as saved from the legacy CDN).
+        /// </summary>
+        internal static bool TryCreateEntityTag(string storedETag, out EntityTagHeaderValue? entityTag)
+        {
+            string value = storedETag.Trim();
+            if (!value.StartsWith("\"", StringComparison.Ordinal) && !value.StartsWith("W/", StringComparison.Ordinal))
+            {
+                value = $"\"{value}\"";
+            }
+            return EntityTagHeaderValue.TryParse(value, out entityTag);
         }
 
         private string GetResponseDetails(HttpResponseMessage response)

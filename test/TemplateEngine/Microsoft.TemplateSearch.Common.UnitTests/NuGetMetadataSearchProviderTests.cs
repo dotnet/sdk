@@ -1,6 +1,10 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.TemplateEngine.Abstractions;
@@ -319,6 +323,55 @@ namespace Microsoft.TemplateSearch.Common.UnitTests
             Assert.IsFalse(engineEnvironmentSettings.Host.FileSystem.FileExists(Path.Combine(engineEnvironmentSettings.Paths.HostVersionSettingsDir, "nugetTemplateSearchInfo.json")));
         }
 
+        [TestMethod]
+        [DataRow("\"0x7575\"", "\"0x7575\"")]
+        [DataRow("0x8DEAA040ADDFFA3", "\"0x8DEAA040ADDFFA3\"")]
+        [DataRow(" \"abc\"\n", "\"abc\"")]
+        [DataRow("W/\"abc\"", "W/\"abc\"")]
+        public void TryCreateEntityTag_AcceptsQuotedAndLegacyUnquotedValues(string storedETag, string expected)
+        {
+            Assert.IsTrue(NuGetMetadataSearchProvider.TryCreateEntityTag(storedETag, out var entityTag));
+            Assert.AreEqual(expected, entityTag!.ToString());
+        }
+
+        [TestMethod]
+        [DataRow("\"unterminated")]
+        [DataRow("\"\"abc\"\"")]
+        public void TryCreateEntityTag_RejectsInvalidValues(string storedETag)
+        {
+            Assert.IsFalse(NuGetMetadataSearchProvider.TryCreateEntityTag(storedETag, out _));
+        }
+
+        [TestMethod]
+        public async Task GetSearchFile_FollowsRedirectsAndRevalidatesWithQuotedETag()
+        {
+            string cacheContent = File.ReadAllText(GenerateLocalCache());
+            await using var server = new TestSearchCacheServer(cacheContent, etag: "\"0x7575\"");
+
+            IEngineEnvironmentSettings engineEnvironmentSettings = _environmentSettingsHelper.CreateEnvironment(hostIdentifier: GetType().Name, virtualize: true);
+            var provider = new NuGetMetadataSearchProvider(
+                new NuGetMetadataSearchProviderFactory(),
+                engineEnvironmentSettings,
+                new Dictionary<string, Func<object, object>>(),
+                new[] { server.RedirectUri.AbsoluteUri });
+
+            string cacheLocation = await provider.GetSearchFileAsync(TestContext.CancellationToken);
+            Assert.AreEqual(cacheContent, engineEnvironmentSettings.Host.FileSystem.ReadAllText(cacheLocation));
+            Assert.AreEqual("\"0x7575\"", engineEnvironmentSettings.Host.FileSystem.ReadAllText(cacheLocation + ".etag"));
+
+            // Expire the local cache so the next call revalidates it with the stored ETag.
+            DateTime expiredTime = DateTime.UtcNow.AddHours(-2);
+            engineEnvironmentSettings.Host.FileSystem.SetLastWriteTimeUtc(cacheLocation, expiredTime);
+
+            await provider.GetSearchFileAsync(TestContext.CancellationToken);
+
+            string?[] received = server.ReceivedIfNoneMatch.ToArray();
+            Assert.HasCount(2, received);
+            Assert.IsNull(received[0]);
+            Assert.AreEqual("\"0x7575\"", received[1]);
+            Assert.IsGreaterThan(expiredTime, engineEnvironmentSettings.Host.FileSystem.GetLastWriteTimeUtc(cacheLocation));
+        }
+
         private string GenerateLocalCache()
         {
             ITemplatePackageInfo packOneInfo = new MockTemplatePackageInfo("PackOne", "1.0.0");
@@ -366,6 +419,83 @@ namespace Microsoft.TemplateSearch.Common.UnitTests
             string targetPath = Path.Combine(TestUtils.CreateTemporaryFolder(), "searchCacheV2.json");
             File.WriteAllText(targetPath, cache.ToJObject().ToString());
             return targetPath;
+        }
+
+        private sealed class TestSearchCacheServer : IAsyncDisposable
+        {
+            private readonly HttpListener _listener = new();
+            private readonly Task _serverTask;
+            private readonly string _content;
+            private readonly string _etag;
+
+            public TestSearchCacheServer(string content, string etag)
+            {
+                _content = content;
+                _etag = etag;
+
+                int port;
+                using (var portReservation = new TcpListener(IPAddress.Loopback, 0))
+                {
+                    portReservation.Start();
+                    port = ((IPEndPoint)portReservation.LocalEndpoint).Port;
+                }
+
+                BaseUri = new Uri($"http://127.0.0.1:{port}/");
+                RedirectUri = new Uri(BaseUri, "redirect");
+                _listener.Prefixes.Add(BaseUri.AbsoluteUri);
+                _listener.Start();
+                _serverTask = ServeAsync();
+            }
+
+            public Uri BaseUri { get; }
+
+            public Uri RedirectUri { get; }
+
+            public ConcurrentQueue<string?> ReceivedIfNoneMatch { get; } = new();
+
+            public async ValueTask DisposeAsync()
+            {
+                _listener.Close();
+                await _serverTask.ConfigureAwait(false);
+            }
+
+            private async Task ServeAsync()
+            {
+                try
+                {
+                    while (_listener.IsListening)
+                    {
+                        HttpListenerContext context = await _listener.GetContextAsync().ConfigureAwait(false);
+                        HttpListenerResponse response = context.Response;
+                        if (context.Request.Url!.AbsolutePath == RedirectUri.AbsolutePath)
+                        {
+                            response.StatusCode = (int)HttpStatusCode.MovedPermanently;
+                            response.RedirectLocation = new Uri(BaseUri, "searchcache.json").AbsoluteUri;
+                        }
+                        else
+                        {
+                            string? ifNoneMatch = context.Request.Headers["If-None-Match"];
+                            ReceivedIfNoneMatch.Enqueue(ifNoneMatch);
+                            response.Headers["ETag"] = _etag;
+                            if (ifNoneMatch == _etag)
+                            {
+                                response.StatusCode = (int)HttpStatusCode.NotModified;
+                            }
+                            else
+                            {
+                                byte[] body = Encoding.UTF8.GetBytes(_content);
+                                response.ContentLength64 = body.Length;
+                                await response.OutputStream.WriteAsync(body).ConfigureAwait(false);
+                            }
+                        }
+                        response.Close();
+                    }
+                }
+                catch (Exception e) when (e is HttpListenerException or ObjectDisposedException)
+                {
+                    // Listener was closed.
+                }
+            }
         }
 
         private class MockEnvironment : IEnvironment
