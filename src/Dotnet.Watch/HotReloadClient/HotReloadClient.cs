@@ -92,7 +92,7 @@ internal abstract class HotReloadClient(ILogger logger, ILogger agentLogger) : I
     /// <summary>
     /// Queues a notification that invokes <c>ReportDiagnostics</c> metadata update handlers in the target process.
     /// </summary>
-    public virtual Task ReportDiagnosticsAsync(ImmutableArray<(string message, int kind)> diagnostics, CancellationToken applyOperationCancellationToken)
+    public virtual Task ReportDiagnosticsAsync(ImmutableArray<(string message, HotReloadDiagnosticKind kind)> diagnostics, CancellationToken applyOperationCancellationToken)
         => Task.CompletedTask;
 
     /// <summary>

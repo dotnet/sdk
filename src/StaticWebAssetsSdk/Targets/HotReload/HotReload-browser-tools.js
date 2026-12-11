@@ -447,13 +447,12 @@ export async function startBrowserTools(config) {
 
     const { host: el, root } = createBrowserToolsHost('dotnet-compile-error');
     document.body.appendChild(el);
-    diagnostics.forEach(error => {
+    diagnostics.forEach(diagnostic => {
       const item = root.appendChild(document.createElement('div'));
       item.className = 'dotnet-compile-error-item';
       const message = item.appendChild(document.createElement('div'));
       message.className = 'dotnet-compile-error-message';
-      message.textContent = error.Message;
-      item.appendChild(document.createElement('div')).textContent = error;
+      message.textContent = diagnostic.message;
     });
   }
 

@@ -175,7 +175,7 @@ namespace Microsoft.DotNet.HotReload.UnitTests
             Assert.IsEmpty(reporter.GetAndClearLogEntries(ResponseLoggingLevel.Verbose));
 
             HandlerWithReportDiagnostics.Log.Clear();
-            actions.ReportDiagnostics(reporter, [("error CS0001", 1), ("error ENC0002", 2)]);
+            actions.ReportDiagnostics(reporter, [("error CS0001", HotReloadDiagnosticKind.CompilationError), ("error ENC0002", HotReloadDiagnosticKind.RudeEditError)]);
 
             Assert.AreSequenceEqual(["error CS0001:1|error ENC0002:2"], HandlerWithReportDiagnostics.Log);
 

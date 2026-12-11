@@ -209,9 +209,9 @@ After each batch of file changes, `dotnet watch` calls `ReportDiagnostics` with 
 | 2 | Rude edit error. The change can't be applied until the app restarts. |
 | 3 | Warning. The change is applied, but it can have no effect until the app restarts. |
 
-The method is called on a background thread. It is not called for runtime rude edits (`HotReloadException`). When the app restarts automatically after a rude edit, delivery is best effort: the process can stop before the method runs. Older agents log a warning for a handler type that has only this method, so add it to a type that also has `ClearCache` or `UpdateApplication`.
+The method is called on a background thread. When the app restarts after a rude edit, including a runtime rude edit (`HotReloadException`), delivery is best effort: the process can stop before the method runs. Older agents log a warning for a handler type that has only this method, so add it to a type that also has `ClearCache` or `UpdateApplication`.
 
-The diagnostics are sent in a `ReportDiagnostics` request of the binary protocol, so the named pipe and WebSocket transports support it. Blazor WebAssembly does not. The agent and the client must have the same version, because an older agent closes the connection on an unknown request.
+The diagnostics are sent in a `ReportDiagnostics` request of the binary protocol, so the named pipe and WebSocket transports support it. The browser receives the same pairs in a `ReportDiagnostics` JSON message, but Blazor WebAssembly apps do not call the handler. The agent and the client must have the same version, because an older agent closes the connection on an unknown request.
 
 **Planned:** an optional `static void ReportUpdateStarted()` method, so that a UI framework can show that Hot Reload is in progress. `dotnet watch` will call it for each batch of file changes, before it compiles them. It needs a new request type.
 

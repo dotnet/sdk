@@ -307,7 +307,7 @@ internal sealed class DefaultHotReloadClient(
         }
     }
 
-    public override async Task ReportDiagnosticsAsync(ImmutableArray<(string message, int kind)> diagnostics, CancellationToken applyOperationCancellationToken)
+    public override async Task ReportDiagnosticsAsync(ImmutableArray<(string message, HotReloadDiagnosticKind kind)> diagnostics, CancellationToken applyOperationCancellationToken)
     {
         var agentInfo = await GetAgentConnectedTask();
 

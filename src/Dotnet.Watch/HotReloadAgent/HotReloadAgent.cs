@@ -291,7 +291,7 @@ internal sealed class HotReloadAgent : IDisposable, IHotReloadAgent
         _metadataUpdateHandlerInvoker.ContentUpdated(update);
     }
 
-    public void ReportDiagnostics(IReadOnlyList<(string message, int kind)> diagnostics)
+    public void ReportDiagnostics(IReadOnlyList<(string message, HotReloadDiagnosticKind kind)> diagnostics)
         => _metadataUpdateHandlerInvoker.ReportDiagnostics(diagnostics);
 
     /// <summary>

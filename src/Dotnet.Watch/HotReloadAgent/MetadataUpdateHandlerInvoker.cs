@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Reflection;
 using System.Threading;
 
@@ -37,7 +38,7 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
     internal sealed class RegisteredActions(
         IReadOnlyList<UpdateHandler<MetadataUpdateAction>> clearCacheHandlers,
         IReadOnlyList<UpdateHandler<MetadataUpdateAction>> updateApplicationHandlers,
-        List<UpdateHandler<ContentUpdateAction>> updateContentHandlers,
+        IReadOnlyList<UpdateHandler<ContentUpdateAction>> updateContentHandlers,
         IReadOnlyList<UpdateHandler<DiagnosticsAction>> reportDiagnosticsHandlers)
     {
         public void MetadataUpdated(AgentReporter reporter, Type[] updatedTypes)
@@ -64,12 +65,14 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
             }
         }
 
-        public void ReportDiagnostics(AgentReporter reporter, IReadOnlyList<(string message, int kind)> diagnostics)
+        public void ReportDiagnostics(AgentReporter reporter, IReadOnlyList<(string message, HotReloadDiagnosticKind kind)> diagnostics)
         {
+            (string message, int kind)[] handlerDiagnostics = [.. diagnostics.Select(static d => (d.message, (int)d.kind))];
+
             foreach (var handler in reportDiagnosticsHandlers)
             {
                 handler.ReportInvocation(reporter);
-                handler.Action(diagnostics);
+                handler.Action(handlerDiagnostics);
             }
         }
 
@@ -163,7 +166,7 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
     /// <summary>
     /// Invokes all registered diagnostics handlers.
     /// </summary>
-    internal void ReportDiagnostics(IReadOnlyList<(string message, int kind)> diagnostics)
+    internal void ReportDiagnostics(IReadOnlyList<(string message, HotReloadDiagnosticKind kind)> diagnostics)
     {
         try
         {

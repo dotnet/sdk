@@ -66,23 +66,16 @@ internal sealed partial class ProjectUpdatesBuilder
             Logger.Log(MessageDescriptor.RestartNeededToApplyChanges);
         }
 
-        // Same diagnostics as displayed in the browser, with a kind for metadata update handlers:
-        // 1 = compilation error, 2 = rude edit error, 3 = warning.
-        var diagnosticsToDisplayInApp = new List<(string message, int kind)>();
+        var diagnosticsToDisplayInApp = new List<(string message, HotReloadDiagnosticKind kind)>();
 
         // Display errors first, then warnings:
         ReportCompilationDiagnostics(DiagnosticSeverity.Error);
         ReportCompilationDiagnostics(DiagnosticSeverity.Warning);
         ReportRudeEdits();
 
-        // report or clear diagnostics in the browser UI
+        // report or clear diagnostics in the app
         await RunningProjects.ForEachValueAsync(
-            (project, cancellationToken) => project.Clients.ReportCompilationErrorsInApplicationAsync([.. diagnosticsToDisplayInApp.Select(d => d.message)], cancellationToken).AsTask() ?? Task.CompletedTask,
-            cancellationToken);
-
-        // report or clear diagnostics in other apps
-        await RunningProjects.ForEachValueAsync(
-            (project, _) => project.Clients.ReportDiagnosticsAsync([.. diagnosticsToDisplayInApp], project.Process.ExitedCancellationToken),
+            (project, cancellationToken) => project.Clients.ReportDiagnosticsAsync([.. diagnosticsToDisplayInApp], project.Process.ExitedCancellationToken, cancellationToken),
             cancellationToken);
 
         void ReportCompilationDiagnostics(DiagnosticSeverity severity)
@@ -157,7 +150,7 @@ internal sealed partial class ProjectUpdatesBuilder
             if (autoPrefix != "")
             {
                 Logger.Log(MessageDescriptor.ApplyUpdate_AutoVerbose, message);
-                diagnosticsToDisplayInApp.Add((MessageDescriptor.RestartingApplicationToApplyChanges.GetMessage(), 2));
+                diagnosticsToDisplayInApp.Add((MessageDescriptor.RestartingApplicationToApplyChanges.GetMessage(), HotReloadDiagnosticKind.RudeEditError));
             }
             else
             {
@@ -166,7 +159,11 @@ internal sealed partial class ProjectUpdatesBuilder
 
                 if (descriptor.Level != LogLevel.None)
                 {
-                    var kind = diagnostic.DefaultSeverity != DiagnosticSeverity.Error ? 3 : isRudeEdit ? 2 : 1;
+                    var kind =
+                        diagnostic.DefaultSeverity != DiagnosticSeverity.Error ? HotReloadDiagnosticKind.Warning :
+                        isRudeEdit ? HotReloadDiagnosticKind.RudeEditError :
+                        HotReloadDiagnosticKind.CompilationError;
+
                     diagnosticsToDisplayInApp.Add((descriptor.GetMessage(message), kind));
                 }
             }

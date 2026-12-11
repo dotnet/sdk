@@ -119,7 +119,7 @@ public class HotReloadClientTests
     [TestMethod]
     public async Task ReportDiagnostics()
     {
-        (string message, int kind)[]? received = null;
+        (string message, HotReloadDiagnosticKind kind)[]? received = null;
 
         var agent = new TestHotReloadAgent()
         {
@@ -133,10 +133,10 @@ public class HotReloadClientTests
         await using var test = new Test(TestContext, agent, hasRemoteAgent: false);
         await test.Client.GetConnectedAgentInfoAsync(CancellationToken.None);
 
-        await test.Client.ReportDiagnosticsAsync([("error CS0001: a", 1), ("error ENC0002: b", 2)], CancellationToken.None);
+        await test.Client.ReportDiagnosticsAsync([("error CS0001: a", HotReloadDiagnosticKind.CompilationError), ("error ENC0002: b", HotReloadDiagnosticKind.RudeEditError)], CancellationToken.None);
         await test.Client.PendingUpdates;
 
-        Assert.AreSequenceEqual([("error CS0001: a", 1), ("error ENC0002: b", 2)], received);
+        Assert.AreSequenceEqual([("error CS0001: a", HotReloadDiagnosticKind.CompilationError), ("error ENC0002: b", HotReloadDiagnosticKind.RudeEditError)], received);
 
         // A handler failure is logged and does not fail the request:
         Assert.Contains("[Error] Failed to report diagnostics: Bug!", test.AgentLogger.GetAndClearMessages());
