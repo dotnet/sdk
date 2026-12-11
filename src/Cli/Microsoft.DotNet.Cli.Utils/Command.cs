@@ -66,8 +66,9 @@ public class Command(Process? process, bool trimTrailingNewlines = false, IDicti
             Reporter.Verbose.WriteLine($"> {Command.FormatProcessInfo(_process.StartInfo)}".White());
         }
 
+        bool usesProcessLifecycle = ProcessLifecycle.IsInitialized;
         using (var reaper = ProcessReaper.Create(_process))
-        using (ProcessLifecycle.IsInitialized
+        using (usesProcessLifecycle
             ? ProcessLifecycle.OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan)
             : null)
         {
@@ -97,20 +98,27 @@ public class Command(Process? process, bool trimTrailingNewlines = false, IDicti
             }
             else
             {
-                bool cancellationWon = false;
-                while (!_process.WaitForExit(milliseconds: 100))
+                while (true)
                 {
-                    if (processTerminationToken.IsCancellationRequested)
+                    bool processExited = _process.WaitForExit(milliseconds: 100);
+                    // The exit handler may have killed the child during WaitForExit.
+                    // A successful wait does not mean the child finished on its own.
+                    if (usesProcessLifecycle && ProcessLifecycle.IsForcefulCancellationRequested)
                     {
-                        cancellationWon = true;
-                        TerminateProcess(reaper, _process);
+                        reaper.TerminateForLifecycleCancellation();
+                        throw new OperationCanceledException(processTerminationToken);
+                    }
+
+                    if (processExited)
+                    {
                         break;
                     }
-                }
 
-                if (cancellationWon)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!usesProcessLifecycle && processTerminationToken.IsCancellationRequested)
+                    {
+                        reaper.TerminateProcessAndWait();
+                        processTerminationToken.ThrowIfCancellationRequested();
+                    }
                 }
             }
 
@@ -143,24 +151,6 @@ public class Command(Process? process, bool trimTrailingNewlines = false, IDicti
             exitCode,
             _stdOut?.CapturedOutput,
             _stdErr?.CapturedOutput);
-    }
-
-    private static void TerminateProcess(ProcessReaper reaper, Process process)
-    {
-        try
-        {
-            reaper.TerminateProcess();
-        }
-        catch (InvalidOperationException) when (process.HasExited)
-        {
-            // The process exited before termination reached it.
-        }
-        catch (System.ComponentModel.Win32Exception) when (process.HasExited)
-        {
-            // The process exited while its process tree was being enumerated.
-        }
-
-        process.WaitForExit();
     }
 
     public ICommand WorkingDirectory(string? projectDirectory)

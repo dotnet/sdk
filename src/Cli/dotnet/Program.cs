@@ -91,6 +91,10 @@ public class Program
         try
         {
             exitCode = ProcessArgsAndExecute(args);
+            // Stop automatic first-Ctrl+C escalation before telemetry flush so a completed command
+            // keeps its exit code, while keeping processLifecycle active so a second signal during
+            // cleanup still exits immediately.
+            ProcessLifecycle.CommandCompleted();
             s_mainActivity?.AddTag("process.exit.code", exitCode)?.SetStatus(ActivityStatusCode.Ok);
             return exitCode;
         }

@@ -208,6 +208,7 @@ static unsafe partial class NativeEntryPoint
         // terminal telemetry emission below: the managed fallback child writes its own disk log, so
         // we must only write ours when we did not fall back.
         bool aotHandledInProcess = false;
+        IDisposable? processLifecycle = null;
 
         try
         {
@@ -223,8 +224,7 @@ static unsafe partial class NativeEntryPoint
 
             if (ShouldAttemptAotExecution(args))
             {
-                using IDisposable? processLifecycle =
-                    cancellationToken == default ? ProcessLifecycle.Initialize() : null;
+                processLifecycle = cancellationToken == default ? ProcessLifecycle.Initialize() : null;
                 CancellationToken aotCancellationToken =
                     processLifecycle is null ? cancellationToken : ProcessLifecycle.CancellationToken;
                 ParseResult? parseResult = null;
@@ -273,6 +273,12 @@ static unsafe partial class NativeEntryPoint
                             try
                             {
                                 exitCode = CommandInvocation.ExecuteInternalCommand(parseResult, aotCancellationToken);
+                                if (processLifecycle is not null)
+                                {
+                                    // Stop automatic first-Ctrl+C escalation before telemetry flush;
+                                    // processLifecycle stays active through finally so a second signal still exits immediately.
+                                    ProcessLifecycle.CommandCompleted();
+                                }
                                 success = true;
                                 aotHandledInProcess = true;
                                 SendAotParserTelemetry(parseResult, globalJsonState);
@@ -298,13 +304,20 @@ static unsafe partial class NativeEntryPoint
                         out exitCode,
                         out success))
                     {
+                        if (processLifecycle is not null)
+                        {
+                            ProcessLifecycle.CommandCompleted();
+                        }
                         aotHandledInProcess = true;
                         return exitCode;
                     }
                 }
             }
 
-            // Fall back to the fully managed dotnet CLI by hosting .NET.
+            // Fall back to the fully managed dotnet CLI by hosting .NET. Unregister AOT signal
+            // handlers first so the managed entry point can install its own ProcessLifecycle scope.
+            processLifecycle?.Dispose();
+            processLifecycle = null;
             // Set a best-effort display name from args when we have not done a full parse
             // (i.e. DOTNET_CLI_ENABLEAOT was explicitly disabled or the command fell through without calling SetDisplayName).
             if (mainActivity is not null && mainActivity.DisplayName == "main")
@@ -319,6 +332,9 @@ static unsafe partial class NativeEntryPoint
         }
         finally
         {
+            // Dispose after telemetry flush so signals during cleanup remain handled (and block
+            // returning to the native host if a forceful signal already owns process exit).
+            using IDisposable? lifecycle = processLifecycle;
             if (aotHandledInProcess && TelemetryClient is Telemetry.TelemetryClient telemetryClient)
             {
                 // Mirror the managed CLI behavior for compat (Program.cs finally)

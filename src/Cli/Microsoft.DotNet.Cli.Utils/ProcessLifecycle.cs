@@ -3,6 +3,15 @@
 
 namespace Microsoft.DotNet.Cli.Utils;
 
+/// <summary>
+///  Coordinates Ctrl+C, SIGTERM, and process-exit cancellation across the managed and Native AOT CLI entry points.
+/// </summary>
+/// <remarks>
+///  The first Ctrl+C cancels <see cref="CancellationToken"/> cooperatively and starts an automatic escalation
+///  timer (which callers can extend or suspend via <see cref="OverrideSoftCancellationTimeout"/>). A second
+///  Ctrl+C, SIGTERM, or timer expiration cancels <see cref="ForcefulCancellationToken"/> and terminates the
+///  process with the signal-derived exit code.
+/// </remarks>
 internal static class ProcessLifecycle
 {
     private const int SigIntExitCode = 130;
@@ -24,6 +33,8 @@ internal static class ProcessLifecycle
     private static int s_cancellationRequested;
     private static int s_forcefulCancellationRequested;
     private static int s_signalExitCode;
+    private static bool s_commandCompleted;
+    private static bool s_signalOwnsProcessExit;
 
     public static CancellationToken CancellationToken => s_cancellationTokenSource.Token;
 
@@ -43,6 +54,7 @@ internal static class ProcessLifecycle
         {
             if (s_initializationCount++ == 0)
             {
+                s_commandCompleted = false;
                 Console.CancelKeyPress += HandleCancelKeyPress;
                 AppDomain.CurrentDomain.ProcessExit += HandleProcessExit;
 #if NET
@@ -83,13 +95,26 @@ internal static class ProcessLifecycle
         return cancellationToken == s_cancellationTokenSource.Token && exitCode != 0;
     }
 
+    // Called once the top-level command finishes so a completed result is preserved after a
+    // first Ctrl+C rather than overwritten by automatic escalation during cleanup. Handlers
+    // stay registered until Initialization.Dispose so an explicit second Ctrl+C or SIGTERM
+    // during cleanup still forces immediate shutdown.
+    internal static void CommandCompleted()
+    {
+        lock (s_lock)
+        {
+            s_commandCompleted = true;
+            CancelForcefulCancellationTimer_NoLock();
+        }
+    }
+
     private static void HandleCancelKeyPress(object? sender, ConsoleCancelEventArgs eventArgs)
     {
         eventArgs.Cancel = true;
 
         if (!RequestSoftCancellation(SigIntExitCode))
         {
-            RequestForcefulCancellation(SigIntExitCode, terminateProcess: true);
+            ExitForSignal(SigIntExitCode);
         }
     }
 
@@ -97,7 +122,7 @@ internal static class ProcessLifecycle
     private static void HandleSigTerm(PosixSignalContext context)
     {
         context.Cancel = true;
-        RequestForcefulCancellation(SigTermExitCode, terminateProcess: true);
+        ExitForSignal(SigTermExitCode);
     }
 #endif
 
@@ -120,7 +145,7 @@ internal static class ProcessLifecycle
     {
         lock (s_lock)
         {
-            if (s_cancellationRequested != 0)
+            if (s_cancellationRequested != 0 || s_initializationCount == 0)
             {
                 return false;
             }
@@ -134,58 +159,39 @@ internal static class ProcessLifecycle
         return true;
     }
 
-    private static void RequestForcefulCancellation(int exitCode, bool terminateProcess)
+    // Claims process-exit ownership for the first forceful signal or timeout escalation.
+    // Once set, Initialization.Dispose blocks the main thread so the CLI cannot return a
+    // competing exit code to its host while Environment.Exit runs ProcessExit handlers.
+    private static void ExitForSignal(int exitCode)
     {
-        bool cancel = false;
-        bool exitImmediately = false;
         lock (s_lock)
         {
-            if (s_forcefulCancellationRequested != 0)
+            if (s_signalOwnsProcessExit || s_initializationCount == 0)
             {
-                if (terminateProcess)
-                {
-                    s_signalExitCode = exitCode;
-                    exitImmediately = true;
-                }
+                return;
             }
-            else
-            {
-                s_cancellationRequested = 1;
-                s_forcefulCancellationRequested = 1;
-                s_signalExitCode = exitCode;
-                CancelForcefulCancellationTimer_NoLock();
-                cancel = true;
-            }
+
+            s_signalOwnsProcessExit = true;
+            s_cancellationRequested = 1;
+            Volatile.Write(ref s_signalExitCode, exitCode);
+            Volatile.Write(ref s_forcefulCancellationRequested, 1);
+            CancelForcefulCancellationTimer_NoLock();
         }
 
-        if (exitImmediately)
+        try
+        {
+            s_forcefulCancellationTokenSource.Cancel();
+        }
+        finally
         {
             Environment.Exit(exitCode);
-        }
-
-        if (cancel)
-        {
-            try
-            {
-                s_forcefulCancellationTokenSource.Cancel();
-                if (!terminateProcess)
-                {
-                    s_cancellationTokenSource.Cancel();
-                }
-            }
-            finally
-            {
-                if (terminateProcess)
-                {
-                    Environment.Exit(exitCode);
-                }
-            }
         }
     }
 
     private static void ScheduleForcefulCancellation_NoLock()
     {
-        if (s_cancellationRequested == 0 || s_forcefulCancellationRequested != 0 || s_signalExitCode == 0)
+        if (s_commandCompleted || s_initializationCount == 0 ||
+            s_cancellationRequested == 0 || s_forcefulCancellationRequested != 0 || s_signalExitCode == 0)
         {
             return;
         }
@@ -219,23 +225,22 @@ internal static class ProcessLifecycle
 
     private static void ForceAfterSoftCancellationTimeout(int version)
     {
-        int exitCode;
         lock (s_lock)
         {
             if (version != s_forcefulCancellationTimerVersion ||
+                s_initializationCount == 0 ||
                 s_forcefulCancellationRequested != 0 ||
                 s_signalExitCode == 0)
             {
                 return;
             }
 
-            s_forcefulCancellationRequested = 1;
-            exitCode = s_signalExitCode;
+            Volatile.Write(ref s_forcefulCancellationRequested, 1);
             CancelForcefulCancellationTimer_NoLock();
             // Give forceful-token observers a bounded chance to terminate and reap child processes.
             s_forcefulExitTimer = new Timer(
-                static state => Environment.Exit((int)state!),
-                exitCode,
+                static _ => ExitForSignal(SigIntExitCode),
+                null,
                 s_forcefulExitFallbackTimeout,
                 Timeout.InfiniteTimeSpan);
         }
@@ -246,7 +251,7 @@ internal static class ProcessLifecycle
         }
         catch (AggregateException)
         {
-            Environment.Exit(exitCode);
+            ExitForSignal(SigIntExitCode);
         }
     }
 
@@ -270,16 +275,31 @@ internal static class ProcessLifecycle
 
             lock (s_lock)
             {
-                if (--s_initializationCount == 0)
+                if (s_initializationCount > 1)
                 {
+                    s_initializationCount--;
+                    return;
+                }
+
+                if (!s_signalOwnsProcessExit)
+                {
+                    s_initializationCount = 0;
+                    CancelForcefulCancellationTimer_NoLock();
+                    s_forcefulExitTimer?.Dispose();
+                    s_forcefulExitTimer = null;
                     Console.CancelKeyPress -= HandleCancelKeyPress;
                     AppDomain.CurrentDomain.ProcessExit -= HandleProcessExit;
 #if NET
                     s_sigTermRegistration?.Dispose();
                     s_sigTermRegistration = null;
 #endif
+                    return;
                 }
             }
+
+            // The signal handler already owns process exit and is running exit
+            // handlers. Do not return to the host and start a competing exit.
+            Thread.Sleep(Timeout.Infinite);
         }
     }
 

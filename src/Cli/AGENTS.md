@@ -23,8 +23,8 @@ context for each persistent-server request.
 Managed and Native AOT command execution use
 `Microsoft.DotNet.Cli.Utils/ProcessLifecycle.cs` as the shared owner of Ctrl+C,
 SIGTERM, and process-exit cancellation. The managed entry point initializes it for the
-process lifetime; the Native AOT entry point initializes it only while handling a command
-in-process and unregisters it before managed fallback. Merely launching a child through
+process lifetime; the Native AOT entry point keeps it active through in-process command
+cleanup and unregisters it before managed fallback. Merely launching a child through
 `ProcessReaper.cs` must not initialize CLI lifecycle handling in library hosts.
 
 Pass the lifecycle token through System.CommandLine invocation and command operations.

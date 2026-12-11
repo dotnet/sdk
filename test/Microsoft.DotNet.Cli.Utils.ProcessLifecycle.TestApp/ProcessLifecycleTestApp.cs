@@ -15,6 +15,18 @@ public static partial class ProcessLifecycleTestApp
         string childMode = args[0];
         string markerPath = args[1];
 
+        if (childMode is "command-sigint-parent" or "command-sigterm-parent" or "command-completion-parent")
+        {
+            return RunCommandParent(args, markerPath, childMode);
+        }
+
+        if (childMode == "command-completion-child")
+        {
+            WriteMarker(markerPath, "grandchild-ready");
+            WaitForFile(markerPath + ".finish-child");
+            return int.Parse(File.ReadAllText(markerPath + ".finish-child"), System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         if (childMode == "lifecycle-reaper-parent")
         {
             using IDisposable lifecycle = ProcessLifecycle.Initialize();
@@ -131,6 +143,65 @@ public static partial class ProcessLifecycleTestApp
         WaitForMarker(markerPath, "grandchild-ready");
         File.WriteAllText(markerPath, "reaper-ready");
         Thread.Sleep(Timeout.Infinite);
+    }
+
+    private static int RunCommandParent(string[] args, string markerPath, string mode)
+    {
+        using IDisposable lifecycle = ProcessLifecycle.Initialize();
+        CancellationToken token = ProcessLifecycle.CancellationToken;
+        using CancellationTokenRegistration registration = token.Register(() => WriteMarker(markerPath + ".soft", "acknowledged"));
+        using Process child = CreateChildProcess(args, mode switch
+        {
+            "command-sigint-parent" => "ignoring-signal-child",
+            "command-sigterm-parent" => "signal-child",
+            _ => "command-completion-child",
+        });
+
+        void HoldProcessExit(object? sender, EventArgs e)
+        {
+            WriteMarker(markerPath + ".exit-handler", "running");
+            WaitForFile(markerPath + ".release");
+        }
+
+        if (mode == "command-sigterm-parent")
+        {
+            // Hold ProcessExit before the reaper so Command has to forward SIGTERM itself.
+            AppDomain.CurrentDomain.ProcessExit += HoldProcessExit;
+        }
+
+        try
+        {
+            int exitCode = new Command(child).Execute(processStarted: process =>
+            {
+                WaitForMarker(markerPath, "grandchild-ready");
+                if (mode == "command-sigint-parent")
+                {
+                    AppDomain.CurrentDomain.ProcessExit += HoldProcessExit;
+                }
+
+                WriteMarker(markerPath, "command-ready");
+                if (mode == "command-sigint-parent")
+                {
+                    // Let the reaper kill the child before Command checks the wait result.
+                    process.WaitForExit();
+                    WaitForFile(markerPath + ".exit-handler");
+                }
+            }, token).ExitCode;
+
+            ProcessLifecycle.CommandCompleted();
+            WriteMarker(markerPath + ".result", $"returned {exitCode}");
+            if (mode == "command-completion-parent")
+            {
+                WaitForFile(markerPath + ".release");
+            }
+
+            return exitCode;
+        }
+        catch (OperationCanceledException) when (ProcessLifecycle.TryGetSignalExitCode(token, out int exitCode))
+        {
+            WriteMarker(markerPath + ".result", "cancelled");
+            return exitCode;
+        }
     }
 
     private static Process CreateChildProcess(string[] args, string childMode)

@@ -277,6 +277,88 @@ public class ProcessLifecycleTests : SdkTest
         reaperParent.ExitCode.Should().Be(143);
     }
 
+    [TestMethod]
+    [DataRow(PosixSignal.SIGINT, "command-sigint-parent", 130)]
+    [DataRow(PosixSignal.SIGTERM, "command-sigterm-parent", 143)]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void ForcedCommandCancellationDoesNotReturnTheReapedChildStatus(
+        PosixSignal signal, string mode, int expectedExitCode)
+    {
+        var testDirectory = TestAssetsManager.CreateTestDirectory(identifier: mode);
+        string markerPath = GetMarkerPath(testDirectory.Path);
+        using Process parent = StartChild(mode, testDirectory.Path);
+        try
+        {
+            WaitForMarker(testDirectory.Path, "command-ready");
+            if (signal == PosixSignal.SIGINT)
+            {
+                SendSignal(parent, testDirectory.Path, signal);
+                WaitForMarkerValue(markerPath + ".soft", "acknowledged");
+            }
+
+            SendSignal(parent, testDirectory.Path, signal);
+            WaitForMarkerValue(markerPath + ".exit-handler", "running");
+            WaitForMarkerValue(markerPath + ".result", "cancelled");
+            if (signal == PosixSignal.SIGTERM)
+            {
+                WaitForMarker(testDirectory.Path, "forwarded");
+                File.Exists(markerPath + ".soft").Should().BeFalse("SIGTERM does not request cooperative cancellation");
+            }
+
+            parent.HasExited.Should().BeFalse("the signal exit handler has not finished");
+            File.WriteAllText(markerPath + ".release", "");
+            parent.WaitForExit(s_waitTimeout).Should().BeTrue();
+            ProcessExitStatus status = parent.WaitForExitStatus();
+            status.Signal.Should().BeNull();
+            status.ExitCode.Should().Be(expectedExitCode);
+        }
+        finally
+        {
+            StopChild(parent);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(130, false)]
+    [DataRow(137, false)]
+    [DataRow(137, true)]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void SoftCancellationPreservesNaturalChildResultUnlessInterruptedAgain(int childExitCode, bool interruptShutdown)
+    {
+        var testDirectory = TestAssetsManager.CreateTestDirectory(identifier: $"{childExitCode}-{interruptShutdown}");
+        string markerPath = GetMarkerPath(testDirectory.Path);
+        using Process parent = StartChild("command-completion-parent", testDirectory.Path);
+        try
+        {
+            WaitForMarker(testDirectory.Path, "command-ready");
+            SendSignal(parent, testDirectory.Path, PosixSignal.SIGINT);
+            WaitForMarkerValue(markerPath + ".soft", "acknowledged");
+
+            string exitCodePath = markerPath + ".finish-child";
+            File.WriteAllText(exitCodePath + ".tmp", childExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            File.Move(exitCodePath + ".tmp", exitCodePath);
+            WaitForMarkerValue(markerPath + ".result", $"returned {childExitCode}");
+            parent.WaitForExit(TimeSpan.FromSeconds(1)).Should().BeFalse(
+                "the first Ctrl+C should not start a new shutdown timer after the command completes");
+
+            if (interruptShutdown)
+            {
+                SendSignal(parent, testDirectory.Path, PosixSignal.SIGINT);
+            }
+            else
+            {
+                File.WriteAllText(markerPath + ".release", "");
+            }
+
+            parent.WaitForExit(s_waitTimeout).Should().BeTrue();
+            parent.ExitCode.Should().Be(interruptShutdown ? 130 : childExitCode);
+        }
+        finally
+        {
+            StopChild(parent);
+        }
+    }
+
     private void VerifyCancellationSignal(PosixSignal signal, int expectedForcedExitCode)
     {
         var testDirectory = TestAssetsManager.CreateTestDirectory();
@@ -394,10 +476,11 @@ public class ProcessLifecycleTests : SdkTest
     }
 
     private static void WaitForMarker(string testDirectory, string expectedValue)
-    {
-        TryWaitForMarker(testDirectory, expectedValue)
-            .Should().BeTrue($"the child process should write '{expectedValue}' to the signal marker");
-    }
+        => WaitForMarkerValue(GetMarkerPath(testDirectory), expectedValue);
+
+    private static void WaitForMarkerValue(string markerPath, string expectedValue)
+        => SpinWait.SpinUntil(() => MarkerHasValue(markerPath, expectedValue), s_waitTimeout)
+            .Should().BeTrue($"the child process should write '{expectedValue}' to '{markerPath}'");
 
     private static bool TryWaitForMarker(string testDirectory, string expectedValue)
     {

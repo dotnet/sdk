@@ -429,13 +429,13 @@ The two projects have **different entry-point shapes and do not share a
   *this* `Program.Main` from the managed `dotnet.dll` at runtime — not from the
   AOT binary.)
 - **`Microsoft.DotNet.Cli.Utils.ProcessLifecycle`** — the shared managed/AOT
-  owner for Ctrl+C, SIGTERM, and process-exit cancellation. The first signal
-  cancels the token passed through command invocation and starts a two-second
-  forced-termination fallback; a repeated signal retains the operating system's
-  immediate termination behavior. While a launched child owns signal handling,
-  `ProcessReaper` suppresses lifecycle cancellation so Ctrl+C remains with the
-  child and SIGTERM is forwarded during process exit; an unresponsive child is
-  terminated after the same two-second timeout.
+  owner for Ctrl+C, SIGTERM, and process-exit cancellation; see
+  [`ProcessLifecycle.cs`](../Microsoft.DotNet.Cli.Utils/ProcessLifecycle.cs) and
+  [`ProcessReaper.cs`](../Microsoft.DotNet.Cli.Utils/ProcessReaper.cs) for
+  signal-handling and timeout details. The AOT scope covers in-process command
+  execution and cleanup, and ends before managed fallback, which installs its
+  own lifecycle handlers. If shutdown has already started, the entry point lets
+  it finish instead of also returning an exit code to the native host.
 
 Code that genuinely needs to be identical between the two entry points lives in
 `src/Cli/dotnet/CommandInvocation.cs` (`ExecuteInternalCommand`), which both
