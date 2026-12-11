@@ -316,6 +316,37 @@ namespace Microsoft.DotNet.ShellShim.Tests
         }
 
         [TestMethod]
+        [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+        public void GivenAnInstalledSymbolicLinkShimRemoveRollsbackToTheSameSymbolicLinkIfTransactionIsAborted()
+        {
+            var shellCommandName = nameof(ShellShimRepositoryTests) + Path.GetRandomFileName();
+            var pathToShim = GetNewCleanFolderUnderTempRoot();
+            var executableDirectory = Path.Combine(pathToShim, ".store", "tool");
+            Directory.CreateDirectory(executableDirectory);
+            var executablePath = Path.Combine(executableDirectory, shellCommandName);
+            File.WriteAllText(executablePath, "#!/bin/sh\necho Hello World\n");
+
+            var shellShimRepository = GetShellShimRepositoryWithMockMaker(pathToShim);
+            var command = new ToolCommand(new ToolCommandName(shellCommandName), "executable", new FilePath(executablePath));
+            shellShimRepository.CreateShim(command, TestContext.CancellationToken);
+
+            var shimPath = Path.Combine(pathToShim, shellCommandName);
+            var originalLinkTarget = new FileInfo(shimPath).LinkTarget;
+            originalLinkTarget.Should().NotBeNull();
+
+            using (var scope = new TransactionScope(
+                TransactionScopeOption.Required,
+                TimeSpan.Zero))
+            {
+                shellShimRepository.RemoveShim(command);
+
+                File.Exists(shimPath).Should().BeFalse();
+            }
+
+            new FileInfo(shimPath).LinkTarget.Should().Be(originalLinkTarget);
+        }
+
+        [TestMethod]
         [DataRow(false)]
         [DataRow(true)]
         public void GivenAnInstalledShimRemoveCommitsIfTransactionIsCompleted(bool testMockBehaviorIsInSync)
