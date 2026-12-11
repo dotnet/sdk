@@ -10,10 +10,11 @@ namespace Microsoft.NET.Publish.Tests
     {
         [TestMethod]
         [OSCondition(OperatingSystems.Windows), RequiresMSBuildVersion("17.0.0.32901")]
-        [Ignore("https://github.com/dotnet/wpf/issues/11651")]
-        public void It_publishes_and_runs_self_contained_wpf_app()
+        [DataRow(false)]
+        [DataRow(true)]
+        public void It_publishes_and_runs_self_contained_wpf_app(bool singleFile)
         {
-            var testDir = TestAssetsManager.CreateTestDirectory();
+            var testDir = TestAssetsManager.CreateTestDirectory(identifier: singleFile.ToString());
 
             new DotnetNewCommand(Log)
                 .WithVirtualHive()
@@ -45,7 +46,7 @@ namespace Microsoft.NET.Publish.Tests
 
             var publishCommand = new PublishCommand(Log, testDir.Path);
 
-            publishCommand.Execute($"/p:RuntimeIdentifier={rid}", "/p:SelfContained=true")
+            publishCommand.Execute($"/p:RuntimeIdentifier={rid}", "/p:SelfContained=true", $"/p:PublishSingleFile={singleFile}")
                 .Should()
                 .Pass();
 
