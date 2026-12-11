@@ -19,6 +19,11 @@ internal sealed class ProgramStatusReporter
 {
     internal const string AppName = "dotnet-test";
 
+    /// <summary>
+    /// The longest a final report can delay a process that is about to exit.
+    /// </summary>
+    internal static readonly TimeSpan ShutdownReportTimeout = TimeSpan.FromMilliseconds(250);
+
     private const int NotStarted = 0;
     private const int Working = 1;
     private const int Completed = 2;
@@ -28,6 +33,7 @@ internal sealed class ProgramStatusReporter
     private readonly Lock _writeLock = new();
     private int _state = NotStarted;
     private int _userCancelled;
+    private int _shutdownReportStarted;
     private int? _lastProgress;
     private bool _progressEnded;
 
@@ -167,13 +173,49 @@ internal sealed class ProgramStatusReporter
     }
 
     /// <summary>
+    /// Reports the final state on a path that terminates the process: a forced exit or a process-exit handler.
+    /// The report is best effort and bounded: it runs on a background thread that is abandoned after
+    /// <see cref="ShutdownReportTimeout"/>, so a console lock held by another writer or a blocked terminal write cannot
+    /// keep the process alive. Only the first such report waits.
+    /// </summary>
+    public void ReportCompletedBeforeExit(int exitCode, bool userCancelled)
+    {
+        if (userCancelled)
+        {
+            MarkUserCancelled();
+        }
+
+        if (_write is null
+            || Volatile.Read(ref _state) != Working
+            || Interlocked.Exchange(ref _shutdownReportStarted, 1) != 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var reporter = new Thread(() => ReportCompleted(exitCode, userCancelled))
+            {
+                IsBackground = true,
+                Name = "dotnet test program status",
+            };
+            reporter.Start();
+            if (!reporter.Join(ShutdownReportTimeout))
+            {
+                Logger.LogTrace($"Abandoned the final program status: the terminal did not accept it within {ShutdownReportTimeout.TotalMilliseconds} ms.");
+            }
+        }
+        catch (Exception ex)
+        {
+            // Status reporting is advisory and must never delay or change the process exit.
+            Logger.LogTrace($"Failed to report the final program status before exit:\n{ex}");
+        }
+    }
+
+    /// <summary>
     /// Reports that the user interrupted the command immediately before a forced process exit.
     /// </summary>
-    public void ReportForcedExit()
-    {
-        MarkUserCancelled();
-        ReportCompleted(ExitCode.TestSessionAborted, userCancelled: true);
-    }
+    public void ReportForcedExit() => ReportCompletedBeforeExit(ExitCode.TestSessionAborted, userCancelled: true);
 
     private void Write(ProgramStatusState state, int? progress = null)
     {

@@ -60,16 +60,22 @@ internal partial class MicrosoftTestingPlatformTestCommand
     /// The final state is written only after the command, its cleanup, and post-processing have produced
     /// the authoritative exit code.
     /// </summary>
-    internal static int RunWithProgramStatus(ProgramStatusReporter programStatus, Func<int> run, CancellationToken cancellationToken)
+    internal static int RunWithProgramStatus(
+        ProgramStatusReporter programStatus,
+        Func<int> run,
+        CancellationToken cancellationToken,
+        Func<bool>? isSignalTerminationRequested = null)
     {
+        isSignalTerminationRequested ??= static () => ProcessLifecycle.IsSignalTerminationRequested;
         programStatus.ReportWorking();
         int exitCode = ExitCode.GenericFailure;
 
         // Forced exits (second Ctrl+C, the soft-cancellation timeout, SIGTERM) call Environment.Exit and skip
-        // the finally block below; process-exit handlers still run, so report the final state from there.
-        EventHandler onProcessExit = (_, _) => programStatus.ReportCompleted(
+        // the finally block below; process-exit handlers still run, so report the final state from there,
+        // bounded so that an unavailable terminal cannot keep the process alive.
+        EventHandler onProcessExit = (_, _) => programStatus.ReportCompletedBeforeExit(
             Environment.ExitCode,
-            userCancelled: ProcessLifecycle.IsSignalTerminationRequested);
+            userCancelled: isSignalTerminationRequested());
         AppDomain.CurrentDomain.ProcessExit += onProcessExit;
         try
         {
@@ -81,8 +87,11 @@ internal partial class MicrosoftTestingPlatformTestCommand
             AppDomain.CurrentDomain.ProcessExit -= onProcessExit;
 
             // Policy cancellations (timeout, maximum failed tests) keep their exit code and report error;
-            // only an interruption by the user reports idle.
-            programStatus.ReportCompleted(exitCode, userCancelled: cancellationToken.IsCancellationRequested);
+            // only an interruption by the user or a termination signal reports idle. SIGTERM cancels only
+            // the forceful token, so the run can return with this token uncancelled before the process exits.
+            programStatus.ReportCompleted(
+                exitCode,
+                userCancelled: cancellationToken.IsCancellationRequested || isSignalTerminationRequested());
         }
     }
 
