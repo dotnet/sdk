@@ -44,4 +44,20 @@ public class PowershellProviderTests : VerifyMSTest.VerifyBase
             }
         }, TestContext);
     }
+
+    [TestMethod]
+    public async Task DynamicCompletionsGeneration()
+    {
+        var argument = new Argument<string>("target") { IsDynamic = true };
+        await provider.Verify(new("mycommand") { argument }, TestContext);
+    }
+
+    [TestMethod]
+    public void EscapesWordToCompleteBeforeWildcardMatching()
+    {
+        var script = provider.GenerateCompletions(new("mycommand"));
+
+        script.Should().Contain("$escapedWordToComplete = [WildcardPattern]::Escape($wordToComplete)");
+        script.Should().Contain("$_.CompletionText -like \"$escapedWordToComplete*\"");
+    }
 }
