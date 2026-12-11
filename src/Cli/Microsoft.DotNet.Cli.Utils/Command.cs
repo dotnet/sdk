@@ -103,8 +103,16 @@ public class Command(Process? process, bool trimTrailingNewlines = false, IDicti
                     if (processTerminationToken.IsCancellationRequested)
                     {
                         cancellationWon = true;
-                        TerminateProcess(reaper, _process);
-                        break;
+
+                        // SIGTERM exits this process, and the reaper's exit handler forwards SIGTERM
+                        // to the child before escalating. Killing the child here would race that
+                        // handler and deny the child its graceful shutdown, so keep waiting (and keep
+                        // the reaper undisposed) until the child exits.
+                        if (!(ProcessLifecycle.IsSigTermRequested && reaper.ForwardsSigTermOnProcessExit))
+                        {
+                            TerminateProcess(reaper, _process);
+                            break;
+                        }
                     }
                 }
 
