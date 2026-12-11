@@ -1,5 +1,11 @@
 # Self-update verification
 
+Self-update first requests the checksum at the resolved binary URL with `.sha512` appended.
+Only HTTP 404 falls back to the version- and RID-specific checksum under
+`https://ci.dot.net/public-checksums/dotnetup/`. Checksum contents are accepted only from
+the pinned HTTPS checksum URL. Other HTTP failures, malformed checksums, and binary hash
+mismatches fail the update rather than trying another checksum source.
+
 Self-update checks the published SHA-512 hash and the executable's `--version` output. The
 channel feed is not a signed manifest, so self-update emits an unsigned-source warning and respects
 the unsigned-download policy. On Windows, when the installed dotnetup is Authenticode-signed, the
