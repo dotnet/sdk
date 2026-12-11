@@ -42,7 +42,8 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
             1213,
             1214,
             1219,
-            1223
+            1223,
+            1233
         };
 
         //ILLink lives in other repos and violated the _info requirement for no error code

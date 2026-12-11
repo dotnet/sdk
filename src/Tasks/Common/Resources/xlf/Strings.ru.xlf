@@ -671,11 +671,6 @@ The following are names of parameters or literal values and should not be transl
         <target state="translated">NETSDK1225: компиляция собственного кода не поддерживается при прямом вызове целевого объекта публикации. Попробуйте запустить dotnet publish.</target>
         <note>{StrBegins="NETSDK1225: "}</note>
       </trans-unit>
-      <trans-unit id="Net10NotCompatibleWithVS17">
-        <source>NETSDK1233: Targeting .NET 10.0 or higher in Visual Studio 2022 17.14 is not supported.</source>
-        <target state="translated">NETSDK1233: использование .NET 10.0 или более поздней версии в Visual Studio 2022 17.14 в качестве целевой платформу не поддерживается.</target>
-        <note>{StrBegins="NETSDK1233: "}</note>
-      </trans-unit>
       <trans-unit id="Net11NotCompatibleWithVS1811">
         <source>NETSDK1248: Targeting .NET 11.0 or higher in Visual Studio 2026 18.11 or earlier is not supported. Update to Visual Studio 2026 18.12 or later.</source>
         <target state="new">NETSDK1248: Targeting .NET 11.0 or higher in Visual Studio 2026 18.11 or earlier is not supported. Update to Visual Studio 2026 18.12 or later.</target>
