@@ -1002,10 +1002,6 @@ You may need to build the project on another operating system or architecture, o
     <value>NETSDK1232: Unable to find a matching RID for '{0}' from among [{1}] in graph '{2}'.</value>
     <comment>{StrBegins="NETSDK1232: "}{Locked="{0}"}{Locked="{1}"}{Locked="{2}"}</comment>
   </data>
-  <data name="Net10NotCompatibleWithVS17" xml:space="preserve">
-    <value>NETSDK1233: Targeting .NET 10.0 or higher in Visual Studio 2022 17.14 is not supported.</value>
-    <comment>{StrBegins="NETSDK1233: "}</comment>
-  </data>
   <data name="RoslynCompilerTypeFrameworkIsDeprecated" xml:space="preserve">
     <value>NETSDK1234: RoslynCompilerType 'Framework' is deprecated and will be removed in a future version. Please refer to {0} for more information.</value>
     <comment>{StrBegins="NETSDK1234: "}{Locked="RoslynCompilerType"}{Locked="Framework"}{Locked="{0}"}</comment>
@@ -1054,5 +1050,9 @@ You may need to build the project on another operating system or architecture, o
     <value>NETSDK1244: 'IncludeAllContentForSelfExtract' enables a legacy compatibility mode that extracts all managed assemblies to disk at startup. Prefer the default in-memory single-file behavior by removing the 'IncludeAllContentForSelfExtract' property from your project.</value>
     <comment>{StrBegins="NETSDK1244: "}{Locked="IncludeAllContentForSelfExtract"}</comment>
   </data>
-  <!-- The latest message added is IncludeAllContentForSelfExtractIsLegacy. Please update this value with each PR to catch parallel PRs both adding a new message -->
+  <data name="Net11NotCompatibleWithVS1811" xml:space="preserve">
+    <value>NETSDK1248: Targeting .NET 11.0 or higher in Visual Studio 2026 18.11 or earlier is not supported. Update to Visual Studio 2026 18.12 or later.</value>
+    <comment>{StrBegins="NETSDK1248: "}</comment>
+  </data>
+  <!-- The latest message added is Net11NotCompatibleWithVS1811. Please update this value with each PR to catch parallel PRs both adding a new message -->
 </root>
