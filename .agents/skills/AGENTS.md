@@ -1,18 +1,17 @@
 # Agent Skills
 
-Skills live in `.agents/skills/<name>/SKILL.md` and follow the
-[agentskills.io specification](https://agentskills.io/specification.md). `node --test
-.github/scripts/repo-conventions.test.js` checks the format (name, description, length,
-no "When to use" heading, no bash or Python scripts), and the
-[Validate Agent Skill Paths workflow](../../.github/workflows/validate-skill-paths.yml)
-rejects new files in the legacy .github/skills and .claude/skills roots.
+Skills live in `.agents/skills/<name>/SKILL.md` and follow the [agentskills.io specification](https://agentskills.io/specification.md).
+`scripts/CheckRepoConventions.cs` checks the format: the name, the description, the length, no "When to use" heading, and no bash or Python scripts.
+The [Validate Agent Skill Paths workflow](../../.github/workflows/validate-skill-paths.yml) rejects new files in the legacy .github/skills and .claude/skills folders.
 
-Judgment the checks cannot make:
+Use your judgment for the things that the checks cannot find:
 
-- A skill earns its place only if it changes what an agent does. Before adding or keeping
-  one, compare a representative task with and without it; if the agent succeeds without
-  it, delete it. Do not duplicate skills from the dotnet/skills marketplace.
-- Write only what is specific to this repository. Do not explain what the agent already
-  knows.
-- Put deterministic steps in a script (PowerShell or a .NET file-based app) instead of
-  prose, and put rules that can be checked into a test.
+- A skill is useful only if it changes what an agent does.
+  Before you add or keep a skill, try a representative task with the skill and without it.
+  If the agent does the task equally well without the skill, delete the skill.
+- Do not copy skills that the dotnet/skills marketplace already publishes.
+- Write only what is specific to this repository.
+  Do not explain what the agent already knows.
+- Put deterministic steps in a script (PowerShell or a .NET file-based app), not in prose.
+  Put rules that a check can find into a test.
+- Write one sentence per line.

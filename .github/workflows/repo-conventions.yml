@@ -20,11 +20,7 @@ jobs:
           filter: blob:none
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '24'
-
       - name: Check repository conventions
         env:
-          REPO_CONVENTIONS_BASE: ${{ github.event.pull_request.base.sha }}
-        run: node --test .github/scripts/repo-conventions.test.js
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: ./eng/common/dotnet.sh scripts/CheckRepoConventions.cs -- --base "$PR_BASE_SHA"
