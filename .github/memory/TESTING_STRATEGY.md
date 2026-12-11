@@ -17,6 +17,7 @@ are colocated under
 | Local test selection, source-to-project fallback mappings, product-layout freshness, and execution | [`run-tests` skill](../../.agents/skills/run-tests/SKILL.md) |
 | Test authoring, `SdkTest`, `SdkTestContext`, assets, parallelism, snapshots, and Helix-safe paths | [`test/AGENTS.md`](../../test/AGENTS.md) |
 | Shared test harness | [`test/Microsoft.NET.TestFramework.MSTest`](../../test/Microsoft.NET.TestFramework.MSTest) |
+| Shared-state and deadline diagnostics (report-only), and SDK-versus-TestFX ownership | [`test-state-diagnostics.md`](../../documentation/project-docs/test-state-diagnostics.md) |
 | Configured PR test scopes and trigger paths | [`test/ConditionalTests.props`](../../test/ConditionalTests.props) |
 | Conditional-filtering design and maintenance | [`pr-test-filtering.md`](../../documentation/project-docs/pr-test-filtering.md) |
 | Full repository build and suite | [Root instructions](../../AGENTS.md#build-and-test) and [Developer Guide](../../documentation/project-docs/developer-guide.md#running-tests) |

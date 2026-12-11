@@ -3,6 +3,7 @@
 
 using System.Diagnostics;
 using Microsoft.DotNet.Cli.Utils;
+using Microsoft.NET.TestFramework.Diagnostics;
 using Microsoft.NET.TestFramework.Utilities;
 using static Microsoft.DotNet.Cli.Utils.ExponentialRetry;
 
@@ -246,7 +247,13 @@ namespace Microsoft.NET.TestFramework.Commands
             var display = $"{fileToShow} {string.Join(" ", spec.Arguments)}";
 
             Log.WriteLine($"Executing '{display}':");
-            var result = command.Execute(ProcessStartedHandler, ProcessLifecycle.CancellationToken);
+            // With test-state diagnostics enabled, a cancelled test (for example one that hit its MSTest timeout)
+            // terminates its child process instead of leaving it running past the test.
+            CancellationToken testCancellationToken = TestStateDiagnostics.CurrentTestCancellationToken;
+            using var linkedCancellation = testCancellationToken.CanBeCanceled
+                ? CancellationTokenSource.CreateLinkedTokenSource(ProcessLifecycle.CancellationToken, testCancellationToken)
+                : null;
+            var result = command.Execute(ProcessStartedHandler, linkedCancellation?.Token ?? ProcessLifecycle.CancellationToken);
             Log.WriteLine($"Command '{display}' exited with exit code {result.ExitCode}.");
 
             // On failure, dump the already-captured output so the cause is visible in test logs.

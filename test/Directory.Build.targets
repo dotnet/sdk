@@ -26,6 +26,14 @@
     <PackageReference Include="AwesomeAssertions" />
   </ItemGroup>
 
+  <!-- Test-state diagnostics hooks ([GlobalTestInitialize]/[GlobalTestCleanup]) must be compiled into the test
+       assembly itself, because MSTest only discovers global fixtures there. They do nothing unless
+       DOTNET_SDK_TEST_STATE_DIAGNOSTICS=1. Native AOT test apps are skipped, and a project can opt out with
+       <SdkTestStateDiagnosticsHooks>false</SdkTestStateDiagnosticsHooks>. See test/AGENTS.md. -->
+  <ItemGroup Condition="'$(UsingMSTestSdk)' == 'true' and '$(IsTestApplication)' == 'true' and '$(PublishAot)' != 'true' and '$(SdkTestStateDiagnosticsHooks)' != 'false' and '@(ProjectReference->WithMetadataValue('Filename', 'Microsoft.NET.TestFramework.MSTest'))' != ''">
+    <Compile Include="$(MSBuildThisFileDirectory)Microsoft.NET.TestFramework.MSTest\Diagnostics\TestStateDiagnosticsHooks.cs" LinkBase="Shared" />
+  </ItemGroup>
+
   <!-- Temporary workaround for https://github.com/microsoft/vstest/pull/15794:
        Microsoft.CodeCoverage overwrites project-selected publish assets, so restore them afterward. -->
   <Target Name="RestoreResolvedFilesAfterCodeCoverageCopy"
