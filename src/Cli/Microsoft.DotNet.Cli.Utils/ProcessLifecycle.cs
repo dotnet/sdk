@@ -72,30 +72,21 @@ internal static class ProcessLifecycle
     }
 
     /// <summary>
-    /// Runs a child process that receives console signals directly and owns the outcome, such as the
-    /// application launched by <c>dotnet run</c>. The automatic forceful deadline stays suspended while
-    /// the child runs. If the child exits on its own after a cooperative signal, the deadline is not
-    /// re-armed, so the CLI returns the child's exit code instead of replacing it with the signal exit
-    /// code during shutdown. The cooperative token stays canceled, and a repeated signal still forces
-    /// termination.
+    /// Keeps the automatic deadline from being re-armed after a signal-owning child exits.
+    /// The cooperative token stays canceled, and a repeated signal still forces termination.
     /// </summary>
-    /// <returns>The child exit code and whether the child completed after a cooperative signal.</returns>
-    internal static (int ExitCode, bool HandledCooperativeSignal) ExecuteSignalOwningChildProcess(Func<int> execute)
+    internal static bool TryMarkSoftCancellationHandledByChildProcess()
     {
-        using (OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan))
+        lock (s_lock)
         {
-            int exitCode = execute();
-            lock (s_lock)
+            if (s_cancellationRequested == 0 || s_forcefulCancellationRequested != 0 || s_signalExitCode == 0)
             {
-                if (s_cancellationRequested != 0 && s_forcefulCancellationRequested == 0 && s_signalExitCode != 0)
-                {
-                    s_softCancellationHandledByChildProcess = true;
-                    CancelForcefulCancellationTimer_NoLock();
-                    return (exitCode, true);
-                }
+                return false;
             }
 
-            return (exitCode, false);
+            s_softCancellationHandledByChildProcess = true;
+            CancelForcefulCancellationTimer_NoLock();
+            return true;
         }
     }
 

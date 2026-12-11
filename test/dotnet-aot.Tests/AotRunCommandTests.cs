@@ -9,6 +9,7 @@ using Microsoft.DotNet.Cli.Commands.Run;
 using Microsoft.DotNet.Cli.Utils;
 using Microsoft.DotNet.FileBasedPrograms;
 using Microsoft.DotNet.ProjectTools;
+using Microsoft.VisualStudio.TestTools.UnitTesting.Combinatorial;
 
 namespace Microsoft.DotNet.Cli.Tests;
 
@@ -59,8 +60,7 @@ public class AotRunCommandTests
     }
 
     [TestMethod]
-    [DataRow(true)]
-    [DataRow(false)]
+    [CombinatorialData]
     public void PostLaunchCancellationPreservesOnlySignalOwningChildExitCode(bool handledCooperativeSignal)
     {
         var fixture = CreateFixture();

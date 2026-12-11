@@ -117,7 +117,25 @@ public class ProcessLifecycleTests : SdkTest
             SendSignal(child, testDirectory.Path, PosixSignal.SIGINT);
             WaitForMarker(testDirectory.Path, "shutdown-completed");
             child.WaitForExit(s_waitTimeout).Should().BeTrue();
-            child.ExitCode.Should().Be(0);
+            child.ExitCode.Should().Be(3);
+        }
+        finally
+        {
+            StopChild(child);
+        }
+    }
+
+    [TestMethod]
+    public void SignalOwningCommandStillCancelsWhenLoggingBeforeAppStart()
+    {
+        var testDirectory = TestAssetsManager.CreateTestDirectory();
+        using Process child = StartChild("blocked-before-app-start", testDirectory.Path);
+        try
+        {
+            WaitForMarker(testDirectory.Path, "blocked-before-app-start");
+            SendSignal(child, testDirectory.Path, PosixSignal.SIGINT);
+            child.WaitForExit(s_waitTimeout).Should().BeTrue();
+            child.ExitCode.Should().Be(130);
         }
         finally
         {
