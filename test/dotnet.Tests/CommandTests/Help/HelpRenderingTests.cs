@@ -3,6 +3,7 @@
 
 using System.CommandLine;
 using System.CommandLine.Completions;
+using System.Globalization;
 using Microsoft.DotNet.Cli;
 using Microsoft.DotNet.Cli.Commands;
 using Microsoft.DotNet.Cli.Commands.Hidden.List;
@@ -171,9 +172,20 @@ public class HelpRenderingTests
 
     private static string Render(HelpBuilder builder, Command command)
     {
-        using StringWriter output = new();
-        builder.Write(new HelpContext(builder, command, output));
-        return output.ToString();
+        // Help resources are resolved from CurrentUICulture while rendering. Pin it so tests that change
+        // the process-wide CultureInfo.DefaultThreadCurrentUICulture in parallel can't produce mixed-language output.
+        CultureInfo originalUICulture = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.InvariantCulture;
+        try
+        {
+            using StringWriter output = new();
+            builder.Write(new HelpContext(builder, command, output));
+            return output.ToString();
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = originalUICulture;
+        }
     }
 
     private static Action CaptureState(Command root)
