@@ -1305,7 +1305,7 @@ Copyright (c) .NET Foundation. All rights reserved.
        that has not run) cannot be classified; they are assumed to be bundled. -->
   <Target Name="_ComputeSingleFileBundleDiscoveryItems"
           DependsOnTargets="_ComputeFilesToBundle"
-          Condition="'$(PublishSingleFile)' == 'true' and '$(PublishAot)' != 'true' and '$(_SingleFileBundleInputsClassified)' != 'true'">
+          Condition="'$(PublishSingleFile)' == 'true' and '$(PublishAot)' != 'true' and '$(RuntimeIdentifier)' != '' and '$(_SingleFileBundleInputsClassified)' != 'true'">
 
     <ItemGroup>
       <_SingleFileDiscoveryCandidate Include="@(ResolvedFileToPublish)"

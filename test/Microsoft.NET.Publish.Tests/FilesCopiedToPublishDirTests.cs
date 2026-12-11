@@ -19,6 +19,7 @@ namespace Microsoft.NET.Publish.Tests
         [DataRow(true, false)]
         [DataRow(true, true)]
         [DataRow(false, false)]
+        [DataRow(false, true)]
         public void RunFilesCopiedToPublishDirTest(bool specifyRid, bool singleFile)
         {
             var testProject = new TestProject()
