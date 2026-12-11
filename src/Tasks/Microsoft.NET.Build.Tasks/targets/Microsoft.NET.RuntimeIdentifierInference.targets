@@ -85,6 +85,12 @@ Copyright (c) .NET Foundation. All rights reserved.
   <!-- Edit SelfContained to match the value of PublishSelfContained if we are publishing.
        This Won't affect t:/Publish (because of _IsPublishing), and also won't override a global SelfContained property.-->
   <PropertyGroup Condition="'$(_IsPublishing)' == 'true' and ('$(PublishSelfContained)' == 'true' or '$(PublishSelfContained)' == 'false')">
+    <_SelfContainedForBuild>$(SelfContained)</_SelfContainedForBuild>
+    <_SelfContainedForBuild Condition="'$(_SelfContainedForBuild)' == '' and
+                                       ('$(RuntimeIdentifier)' != '' or '$(UseCurrentRuntimeIdentifier)' == 'true') and
+                                       '$(_TargetFrameworkVersionWithoutV)' != '' and
+                                       $([MSBuild]::VersionLessThan($(_TargetFrameworkVersionWithoutV), '8.0'))">true</_SelfContainedForBuild>
+    <_SelfContainedForBuild Condition="'$(_SelfContainedForBuild)' == ''">false</_SelfContainedForBuild>
     <SelfContained>$(PublishSelfContained)</SelfContained>
   </PropertyGroup>
 

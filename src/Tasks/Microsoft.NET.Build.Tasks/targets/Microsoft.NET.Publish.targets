@@ -608,8 +608,15 @@ Copyright (c) .NET Foundation. All rights reserved.
     -->
   <Target Name="ComputeResolvedFilesToPublishList"
           DependsOnTargets="_ComputeResolvedCopyLocalPublishAssets;
+                            _GenerateRuntimeConfigurationFilesForNoBuildPublish;
                             _ComputeCopyToPublishDirectoryItems;
                             ComputeRefAssembliesToPublish">
+    <PropertyGroup>
+      <!-- With NoBuild, these files can come from the build or from publish, depending on the publish's SelfContained value.
+           A newer copy in the publish directory may be from an earlier publish with a different value, so copy them whenever they differ. -->
+      <_RuntimeFilesCopyToPublishDirectory>PreserveNewest</_RuntimeFilesCopyToPublishDirectory>
+      <_RuntimeFilesCopyToPublishDirectory Condition="'$(NoBuild)' == 'true'">IfDifferent</_RuntimeFilesCopyToPublishDirectory>
+    </PropertyGroup>
     <ItemGroup>
       <!-- Copy the build product (.dll or .exe). -->
       <ResolvedFileToPublish Include="@(IntermediateAssembly)"
@@ -622,14 +629,14 @@ Copyright (c) .NET Foundation. All rights reserved.
       <ResolvedFileToPublish Include="$(ProjectDepsFilePath)"
                              Condition="'$(GenerateDependencyFile)' == 'true' and '$(_UseBuildDependencyFile)' == 'true'">
         <RelativePath>$(ProjectDepsFileName)</RelativePath>
-        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        <CopyToPublishDirectory>$(_RuntimeFilesCopyToPublishDirectory)</CopyToPublishDirectory>
       </ResolvedFileToPublish>
 
       <!-- Copy the runtime config file. -->
       <ResolvedFileToPublish Include="$(ProjectRuntimeConfigFilePath)"
                              Condition="'$(GenerateRuntimeConfigurationFiles)' == 'true'  and '$(PublishAot)' != 'true'">
         <RelativePath>$(ProjectRuntimeConfigFileName)</RelativePath>
-        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        <CopyToPublishDirectory>$(_RuntimeFilesCopyToPublishDirectory)</CopyToPublishDirectory>
       </ResolvedFileToPublish>
 
       <!-- Copy the app.config (if any) -->
@@ -721,6 +728,7 @@ Copyright (c) .NET Foundation. All rights reserved.
   <Target Name="_ResolveCopyLocalAssetsForPublish"
           DependsOnTargets="ResolveLockFileCopyLocalFiles;
                             _ComputeUseBuildDependencyFile;
+                            _ComputeNoBuildPublishSelfContainedMismatch;
                             _DefaultMicrosoftNETPlatformLibrary;
                             ResolveRuntimePackAssets;
                             _ComputePackageReferencePublish">
@@ -1228,6 +1236,43 @@ Copyright (c) .NET Foundation. All rights reserved.
 
   <!--
     ============================================================
+    _ComputeNoBuildPublishSelfContainedMismatch
+
+    A regular build doesn't apply PublishSelfContained, so when publishing with NoBuild, the runtimeconfig.json and
+    deps.json files from the build can describe a different deployment model than the publish (for example,
+    framework-dependent build outputs for a self-contained publish). In that case, generate publish-specific
+    versions of these files instead of reusing the build's. See https://github.com/dotnet/sdk/issues/57491.
+    ============================================================
+    -->
+  <Target Name="_ComputeNoBuildPublishSelfContainedMismatch"
+          DependsOnTargets="_ComputeUseBuildDependencyFile">
+    <PropertyGroup Condition="'$(NoBuild)' == 'true' and '$(_SelfContainedForBuild)' != '' and '$(_SelfContainedForBuild)' != '$(SelfContained)'">
+      <_NoBuildPublishSelfContainedDiffersFromBuild>true</_NoBuildPublishSelfContainedDiffersFromBuild>
+      <_UseBuildDependencyFile>false</_UseBuildDependencyFile>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="_GenerateRuntimeConfigurationFilesForNoBuildPublish"
+          DependsOnTargets="_PrepareRuntimeConfigurationFilesForNoBuildPublish;
+                            _GenerateRuntimeConfigurationFilesForNoBuildPublishCore" />
+
+  <!-- Redirect the runtimeconfig.json file and its input cache to the intermediate directory so that the build outputs aren't modified. -->
+  <Target Name="_PrepareRuntimeConfigurationFilesForNoBuildPublish"
+          DependsOnTargets="_ComputeNoBuildPublishSelfContainedMismatch">
+    <PropertyGroup Condition="'$(_NoBuildPublishSelfContainedDiffersFromBuild)' == 'true'">
+      <_NoBuildPublishRuntimeConfigDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'publish'))</_NoBuildPublishRuntimeConfigDirectory>
+      <ProjectRuntimeConfigFilePath>$(_NoBuildPublishRuntimeConfigDirectory)$(ProjectRuntimeConfigFileName)</ProjectRuntimeConfigFilePath>
+      <ProjectRuntimeConfigDevFilePath Condition="'$(ProjectRuntimeConfigDevFilePath)' != ''">$(_NoBuildPublishRuntimeConfigDirectory)$([System.IO.Path]::GetFileName('$(ProjectRuntimeConfigDevFilePath)'))</ProjectRuntimeConfigDevFilePath>
+      <_GenerateRuntimeConfigurationPropertyInputsCache>$(_NoBuildPublishRuntimeConfigDirectory)$(MSBuildProjectName).genruntimeconfig.cache</_GenerateRuntimeConfigurationPropertyInputsCache>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="_GenerateRuntimeConfigurationFilesForNoBuildPublishCore"
+          Condition="'$(_NoBuildPublishSelfContainedDiffersFromBuild)' == 'true'"
+          DependsOnTargets="GenerateBuildRuntimeConfigurationFiles" />
+
+  <!--
+    ============================================================
                                         GenerateSingleFileBundle
 
     Bundle the ResolvedFileToPublish items into one file in PublishDir
@@ -1442,6 +1487,7 @@ Copyright (c) .NET Foundation. All rights reserved.
     -->
   <Target Name="GeneratePublishDependencyFile"
           DependsOnTargets="_ComputeUseBuildDependencyFile;
+                            _ComputeNoBuildPublishSelfContainedMismatch;
                             _ComputeIntermediateDepsFilePath;
                             _DefaultMicrosoftNETPlatformLibrary;
                             _HandlePackageFileConflicts;
