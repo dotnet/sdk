@@ -86,6 +86,17 @@ breaks localization or silently collides with another PR.
 
 Diagnostics are covered by tests under `test/Microsoft.NET.Build.Tests/`.
 
+## Target incrementality and conditions
+
+- File-producing targets should declare accurate `Inputs` and `Outputs` for
+  [incremental builds](https://learn.microsoft.com/visualstudio/msbuild/incremental-builds).
+  MSBuild can skip a target when every declared output is newer than every declared
+  input. If `Outputs` is omitted, MSBuild has no outputs with which to determine
+  up-to-date state and runs the target again instead.
+- If an outer target delegates its work to conditionally enabled inner targets, give
+  the outer target an equivalent aggregate `Condition` (or otherwise avoid scheduling
+  it). Otherwise, the outer target can run even when every inner target is skipped.
+
 ## Versions and properties in targets
 
 - Do not hard-code the current .NET version or TFM in shipping targets. Use
