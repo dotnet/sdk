@@ -2216,6 +2216,51 @@ End Class
             }.RunAsync(CancellationToken.None);
         }
 
+        [TestMethod]
+        public async Task CA1305_MethodOverloadHasIFormatProviderAsFirstAndLastArgument_CSharpAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+
+                public class IFormatProviderOverloads
+                {
+                    public static void Method(IFormatProvider provider)
+                    {
+                        M(provider, "aaa");
+                    }
+
+                    public static void M(IFormatProvider provider, string format) { }
+                    public static void M(IFormatProvider provider, string format, IFormatProvider provider2) { }
+                }
+                """,
+            GetIFormatProviderAlternateRuleCSharpResultAt(7, 9, "IFormatProviderOverloads.M(IFormatProvider, string)",
+                                                          "IFormatProviderOverloads.Method(IFormatProvider)",
+                                                          "IFormatProviderOverloads.M(IFormatProvider, string, IFormatProvider)"));
+        }
+
+        [TestMethod]
+        public async Task CA1305_MethodOverloadHasIFormatProviderAsFirstAndLastArgument_VisualBasicAsync()
+        {
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Imports System
+
+                Public Class IFormatProviderOverloads
+                    Public Shared Sub Method(provider As IFormatProvider)
+                        M(provider, "aaa")
+                    End Sub
+
+                    Public Shared Sub M(provider As IFormatProvider, format As String)
+                    End Sub
+
+                    Public Shared Sub M(provider As IFormatProvider, format As String, provider2 As IFormatProvider)
+                    End Sub
+                End Class
+                """,
+            GetIFormatProviderAlternateRuleBasicResultAt(5, 9, "IFormatProviderOverloads.M(IFormatProvider, String)",
+                                                         "IFormatProviderOverloads.Method(IFormatProvider)",
+                                                         "IFormatProviderOverloads.M(IFormatProvider, String, IFormatProvider)"));
+        }
+
         private DiagnosticResult GetIFormatProviderAlternateStringRuleCSharpResultAt(int line, int column, string arg1, string arg2, string arg3) =>
 #pragma warning disable RS0030 // Do not use banned APIs
             VerifyCS.Diagnostic(SpecifyIFormatProviderAnalyzer.IFormatProviderAlternateStringRule)
