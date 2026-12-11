@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
     <StrongNameKeyId>MicrosoftAspNetCore</StrongNameKeyId>
     <AllowUnsafeBlocks Condition="'$(TargetFramework)' == '$(SdkTargetFramework)'">true</AllowUnsafeBlocks>
+    <IsPackable>true</IsPackable>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' != '$(SdkTargetFramework)'">

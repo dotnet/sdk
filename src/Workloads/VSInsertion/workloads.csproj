@@ -59,7 +59,6 @@
   <Import Sdk="Microsoft.NET.Sdk" Project="Sdk.targets" />
 
   <ItemGroup>
-    <RuntimeWorkloadPacksToDownload Include="Microsoft.NET.Runtime.MonoTargets.Sdk" />
     <RuntimeWorkloadPacksToDownload Include="Microsoft.NET.Runtime.WebAssembly.Sdk" />
     <RuntimeWorkloadPacksToDownload Include="Microsoft.NET.Runtime.WebAssembly.Templates.net12" />
     <RuntimeWorkloadPacksToDownload Include="Microsoft.NET.Runtime.WebAssembly.Wasi.Sdk" />
@@ -80,14 +79,17 @@
     <RuntimeWorkloadPacksToDownload Include="Microsoft.NETCore.App.Runtime.win-x64" ExcludeAsMsi="true" />
     <RuntimeWorkloadPacksToDownload Include="Microsoft.NETCore.App.Runtime.win-x86" ExcludeAsMsi="true" />
 
-    <EmsdkWorkloadPacksToDownload Include="Microsoft.NET.Runtime.Emscripten.$(EmscriptenVersionCurrent).Cache.win-x64" />
-    <EmsdkWorkloadPacksToDownload Include="Microsoft.NET.Runtime.Emscripten.$(EmscriptenVersionCurrent).Cache.win-arm64" />
-    <EmsdkWorkloadPacksToDownload Include="Microsoft.NET.Runtime.Emscripten.$(EmscriptenVersionCurrent).Node.win-x64" />
-    <EmsdkWorkloadPacksToDownload Include="Microsoft.NET.Runtime.Emscripten.$(EmscriptenVersionCurrent).Node.win-arm64" />
-    <EmsdkWorkloadPacksToDownload Include="Microsoft.NET.Runtime.Emscripten.$(EmscriptenVersionCurrent).Python.win-x64" />
-    <EmsdkWorkloadPacksToDownload Include="Microsoft.NET.Runtime.Emscripten.$(EmscriptenVersionCurrent).Python.win-arm64" />
-    <EmsdkWorkloadPacksToDownload Include="Microsoft.NET.Runtime.Emscripten.$(EmscriptenVersionCurrent).Sdk.win-x64" />
-    <EmsdkWorkloadPacksToDownload Include="Microsoft.NET.Runtime.Emscripten.$(EmscriptenVersionCurrent).Sdk.win-arm64" />
+    <EmsdkWorkloadPacksToDownload Include="Microsoft.NET.Runtime.Emscripten.$(EmscriptenVersionCurrent).Cache.win-x64" MsiPlatform="x64" />
+    <EmsdkWorkloadPacksToDownload Include="Microsoft.NET.Runtime.Emscripten.$(EmscriptenVersionCurrent).Cache.win-arm64" MsiPlatform="arm64" />
+    <EmsdkWorkloadPacksToDownload Include="Microsoft.NET.Runtime.Emscripten.$(EmscriptenVersionCurrent).Node.win-x64" MsiPlatform="x64" />
+    <EmsdkWorkloadPacksToDownload Include="Microsoft.NET.Runtime.Emscripten.$(EmscriptenVersionCurrent).Node.win-arm64" MsiPlatform="arm64" />
+    <EmsdkWorkloadPacksToDownload Include="Microsoft.NET.Runtime.Emscripten.$(EmscriptenVersionCurrent).Python.win-x64" MsiPlatform="x64" />
+    <EmsdkWorkloadPacksToDownload Include="Microsoft.NET.Runtime.Emscripten.$(EmscriptenVersionCurrent).Python.win-arm64" MsiPlatform="arm64" />
+    <EmsdkWorkloadPacksToDownload Include="Microsoft.NET.Runtime.Emscripten.$(EmscriptenVersionCurrent).Sdk.win-x64" MsiPlatform="x64" />
+    <EmsdkWorkloadPacksToDownload Include="Microsoft.NET.Runtime.Emscripten.$(EmscriptenVersionCurrent).Sdk.win-arm64" MsiPlatform="arm64" />
+
+    <!-- The emsdk repo builds, signs and publishes the MSI packages for its packs at the same version as the packs. -->
+    <EmsdkWorkloadMsiPackages Include="@(EmsdkWorkloadPacksToDownload->'%(Identity).Msi.%(MsiPlatform)')" />
   </ItemGroup>
 
   <ItemGroup>
@@ -102,6 +104,7 @@
          version for the emsdk packages, whose own IDs contain the Emscripten version and the RID -->
     <PackageDownload Include="@(RuntimeWorkloadPacksToDownload)" Version="[$(MicrosoftNETCoreAppRuntimePackageVersion)]" />
     <PackageDownload Include="@(EmsdkWorkloadPacksToDownload)" Version="[$(MicrosoftNETRuntimeEmscriptenInternalPackageVersion)]" />
+    <PackageDownload Include="@(EmsdkWorkloadMsiPackages)" Version="[$(MicrosoftNETRuntimeEmscriptenInternalPackageVersion)]" />
   </ItemGroup>
 
   <Target Name="_AddMsiPackageDownloads"
@@ -132,27 +135,8 @@
                        Condition="!$([System.String]::Copy('%(RuntimeWorkloadPacksToDownload.Identity)').Contains('.win-')) and '%(RuntimeWorkloadPacksToDownload.ExcludeAsMsi)' != 'true'" />
 
       <!-- MSI packages for EmsdkWorkloadPacksToDownload -->
-      <!-- For RID-specific packages, add single MSI with matching architecture -->
-      <PackageDownload Include="%(EmsdkWorkloadPacksToDownload.Identity).Msi.x64" 
-                       Version="[$(DotNet1xxRuntimeVersion)]"
-                       Condition="$([System.String]::Copy('%(EmsdkWorkloadPacksToDownload.Identity)').Contains('.win-x64'))" />
-      <PackageDownload Include="%(EmsdkWorkloadPacksToDownload.Identity).Msi.x86" 
-                       Version="[$(DotNet1xxRuntimeVersion)]"
-                       Condition="$([System.String]::Copy('%(EmsdkWorkloadPacksToDownload.Identity)').Contains('.win-x86'))" />
-      <PackageDownload Include="%(EmsdkWorkloadPacksToDownload.Identity).Msi.arm64" 
-                       Version="[$(DotNet1xxRuntimeVersion)]"
-                       Condition="$([System.String]::Copy('%(EmsdkWorkloadPacksToDownload.Identity)').Contains('.win-arm64'))" />
-      
-      <!-- For non-RID-specific packages, add MSI packages for all three architectures -->
-      <PackageDownload Include="%(EmsdkWorkloadPacksToDownload.Identity).Msi.x86" 
-                       Version="[$(DotNet1xxRuntimeVersion)]"
-                       Condition="!$([System.String]::Copy('%(EmsdkWorkloadPacksToDownload.Identity)').Contains('.win-'))" />
-      <PackageDownload Include="%(EmsdkWorkloadPacksToDownload.Identity).Msi.x64" 
-                       Version="[$(DotNet1xxRuntimeVersion)]"
-                       Condition="!$([System.String]::Copy('%(EmsdkWorkloadPacksToDownload.Identity)').Contains('.win-'))" />
-      <PackageDownload Include="%(EmsdkWorkloadPacksToDownload.Identity).Msi.arm64" 
-                       Version="[$(DotNet1xxRuntimeVersion)]"
-                       Condition="!$([System.String]::Copy('%(EmsdkWorkloadPacksToDownload.Identity)').Contains('.win-'))" />
+      <PackageDownload Include="@(EmsdkWorkloadMsiPackages)"
+                       Version="[$(MicrosoftNETRuntimeEmscriptenInternalPackageVersion)]" />
 
       <!-- MSI packages for ManifestPackagesToDownload -->
       <!-- Manifest packages are not RID-specific, add MSI packages for all three architectures -->
@@ -169,7 +153,7 @@
           Condition="'$(BuildWorkloads)' == 'true' and '$(DownloadWorkloadMsis)' != 'true'">
     <ItemGroup>
       <DownloadedWorkloadPacks Include="$(NuGetPackageRoot)\%(RuntimeWorkloadPacksToDownload.Identity)\$(MicrosoftNETCoreAppRuntimePackageVersion)\*.nupkg" />
-      <DownloadedWorkloadPacks Include="$(NuGetPackageRoot)\%(EmsdkWorkloadPacksToDownload.Identity)\$(MicrosoftNETCoreAppRuntimePackageVersion)\*.nupkg" />
+      <DownloadedWorkloadPacks Include="$(NuGetPackageRoot)\%(EmsdkWorkloadPacksToDownload.Identity)\$(MicrosoftNETRuntimeEmscriptenInternalPackageVersion)\*.nupkg" />
     </ItemGroup>
 
     <Copy SourceFiles="@(DownloadedWorkloadPacks)"
@@ -186,6 +170,7 @@
             _CollectDownloadedWorkloadPacks;
             _CollectDownloadedWorkloadMsis;
             _FindMSBuild;
+            _CollectEmsdkWorkloadMsis;
             BuildWorkloadMsis"
           Condition="'$(BuildWorkloads)' == 'true'">
   </Target>
@@ -195,7 +180,7 @@
     <ItemGroup>
       <DownloadedWorkloadMsis Include="$(NuGetPackageRoot)\%(RuntimeWorkloadPacksToDownload.Identity).Msi.*\$(DotNet1xxRuntimeVersion)\*.nupkg" 
                               Condition="'%(RuntimeWorkloadPacksToDownload.ExcludeAsMsi)' != 'true'" />
-      <DownloadedWorkloadMsis Include="$(NuGetPackageRoot)\%(EmsdkWorkloadPacksToDownload.Identity).Msi.*\$(DotNet1xxRuntimeVersion)\*.nupkg" />
+      <DownloadedWorkloadMsis Include="$(NuGetPackageRoot)\%(EmsdkWorkloadPacksToDownload.Identity).Msi.*\$(MicrosoftNETRuntimeEmscriptenInternalPackageVersion)\*.nupkg" />
       <DownloadedWorkloadMsis Include="$(NuGetPackageRoot)\%(ManifestPackagesToDownload.Identity)-$(BuiltInWorkloadFeatureBand).Msi.*\$(DotNet1xxWorkloadManifestVersion)\*.nupkg" />
     </ItemGroup>
 
@@ -203,6 +188,18 @@
     <Copy SourceFiles="@(DownloadedWorkloadMsis)"
           DestinationFolder="$(ArtifactsShippingPackagesDir)"
           UseHardlinksIfPossible="true" />
+  </Target>
+
+  <!--
+    The emsdk packs have a fixed version that only changes when emsdk is updated, unlike the runtime packs which get a new
+    version in every build. The emsdk repo builds, signs and publishes the MSI packages for its packs, so we only use the
+    MSIs from those packages for the VS drop instead of building and publishing them here.
+  -->
+  <Target Name="_CollectEmsdkWorkloadMsis"
+          Condition="'$(BuildWorkloads)' == 'true' and '$(DownloadWorkloadMsis)' != 'true'">
+    <ItemGroup>
+      <EmsdkWorkloadMsiPackageFiles Include="$(NuGetPackageRoot)\%(EmsdkWorkloadMsiPackages.Identity)\$(MicrosoftNETRuntimeEmscriptenInternalPackageVersion)\*.nupkg" />
+    </ItemGroup>
   </Target>
 
   <Target Name="_FindMSBuild">
@@ -573,12 +570,14 @@
           HeatExe="$(HeatExe)"
           ManifestMsiVersion="$(MsiVersion)"
           PackageSource="$(WorkloadPacksSource)"
+          PrebuiltPackMsiPackages="@(EmsdkWorkloadMsiPackageFiles)"
           ShortNames="@(ShortNames)"
           WixExe="$(WixExe)"
           WixExtensions="@(WixExtensions)"
           WorkloadManifestPackageFiles="@(EmsdkManifestPackages)">
       <Output TaskParameter="SwixProjects" ItemName="EmsdkSwixProjects" />
-      <Output TaskParameter="Msis" ItemName="EmsdkMsis" />
+      <!-- The pack MSIs are prebuilt by emsdk, so only the manifest MSIs are built here. -->
+      <Output TaskParameter="Msis" ItemName="EmsdkManifestMsis" />
     </CreateVisualStudioWorkload>
 
     <!-- Split SWIX projects for packs and components/manifests and build them into separate folders. This allows us to consume pack-only drops
@@ -635,12 +634,12 @@
 
     <ItemGroup>
       <Msis Include="@(RuntimeMsis)" />
-      <Msis Include="@(EmsdkMsis)" />
+      <Msis Include="@(EmsdkManifestMsis)" />
     </ItemGroup>
 
     <!-- Copy the generated wixpacks to the expected folder -->
     <Copy SourceFiles="%(RuntimeMsis.WixPack)" DestinationFolder="$(ArtifactsNonShippingPackagesDir)" />
-    <Copy SourceFiles="%(EmsdkMsis.WixPack)" DestinationFolder="$(ArtifactsNonShippingPackagesDir)" />
+    <Copy SourceFiles="%(EmsdkManifestMsis.WixPack)" DestinationFolder="$(ArtifactsNonShippingPackagesDir)" />
 
     <!-- Build all the MSI payload packages for NuGet. -->
     <ItemGroup>
