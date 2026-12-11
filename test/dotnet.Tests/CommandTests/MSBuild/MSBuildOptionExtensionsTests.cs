@@ -27,6 +27,33 @@ public class MSBuildOptionExtensionsTests : SdkTest
     public void OutputPathEscapesUnixLiteralValue(string directoryName, string escapedDirectoryName)
         => VerifyOutputPathEscaping(directoryName, escapedDirectoryName);
 
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [DataRow("out\"")]
+    [DataRow("out\"\"")]
+    public void OutputPathTrimsTrailingQuoteOnWindows(string directoryName)
+        // Windows argument parsing turns `-o "out\"` into `out"`; the quote is not part of the intended path.
+        => VerifyOutputPathEscaping(directoryName, "out");
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void OutputPathKeepsTrailingQuoteOnUnix()
+        => VerifyOutputPathEscaping("out\"", "out%22");
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void PathPropertyTrimsTrailingQuoteOnWindows()
+    {
+        string basePath = TestPathUtilities.FormatAbsolutePath("base");
+        CommandDirectoryContext.PerformActionWithBasePath(basePath, () =>
+        {
+            var pathOption = new Option<string>("--artifacts-path").ForwardAsLiteralPathProperty("ArtifactsPath");
+            var command = new Command("build") { pathOption };
+            command.Parse(["--artifacts-path", "artifacts\""]).OptionValuesToBeForwarded()
+                .Should().BeEquivalentTo([$"--property:ArtifactsPath={Path.Combine(basePath, "artifacts")}"]);
+        });
+    }
+
     private static void VerifyOutputPathEscaping(string directoryName, string escapedDirectoryName)
     {
         string basePath = TestPathUtilities.FormatAbsolutePath("base");

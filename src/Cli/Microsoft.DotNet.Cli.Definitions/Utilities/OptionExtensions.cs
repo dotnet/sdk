@@ -46,7 +46,7 @@ public static class OptionExtensions
             {
                 return [];
             }
-            string argVal = CommandDirectoryContext.GetFullPath(o);
+            string argVal = GetFullPathFromArgument(o);
             if (!Path.EndsInDirectorySeparator(argVal))
             {
                 argVal += Path.DirectorySeparatorChar;
@@ -74,7 +74,26 @@ public static class OptionExtensions
         return option.SetForwardingFunction((string? o) =>
             o is null
                 ? []
-                : [$"--property:{propertyName}={FormatPathPropertyValue(CommandDirectoryContext.GetFullPath(o), surroundWithDoubleQuotes, escapePropertyValue)}"]);
+                : [$"--property:{propertyName}={FormatPathPropertyValue(GetFullPathFromArgument(o), surroundWithDoubleQuotes, escapePropertyValue)}"]);
+    }
+
+    private static string GetFullPathFromArgument(string path)
+        => CommandDirectoryContext.GetFullPath(TrimTrailingQuoteOnWindows(path));
+
+    /// <summary>
+    /// On Windows, a quoted path with a trailing separator such as <c>-o "C:\dir\"</c> is parsed with the trailing
+    /// <c>\"</c> as an escaped literal quote, so the CLI receives <c>C:\dir"</c>. A double quote is not valid in a
+    /// Windows path, so trailing quotes are removed to forward the intended directory instead of an escaped quote.
+    /// </summary>
+    internal static string TrimTrailingQuoteOnWindows(string path)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return path;
+        }
+
+        string trimmed = path.TrimEnd('"');
+        return trimmed.Length > 0 ? trimmed : path;
     }
 
     private static string FormatPathPropertyValue(string fullPath, bool surroundWithDoubleQuotes, Func<string, string>? escapePropertyValue)
