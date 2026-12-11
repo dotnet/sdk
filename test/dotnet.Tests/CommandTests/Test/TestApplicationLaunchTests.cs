@@ -305,6 +305,24 @@ public sealed class TestApplicationLaunchTests
     }
 
     [TestMethod]
+    [DataRow("1.0.0", true, true)]
+    [DataRow("1.3.0", true, true)]
+    [DataRow("1.3.0", false, false)]
+    [DataRow("", true, false)]
+    public void CreateHandshakeMessage_AdvertisesTestProgressOnlyWhenRequestedForAnAcceptedVersion(string version, bool includeTestProgress, bool expected)
+    {
+        using TestApplication application = CreateApplication(new TestOptions(false, false, TestListFormat.Text));
+
+        Dictionary<byte, string> properties = application.CreateHandshakeMessage(version, includeTestProgress: includeTestProgress).Properties;
+
+        properties.ContainsKey(HandshakeMessagePropertyNames.TestProgressSupported).Should().Be(expected);
+        if (expected)
+        {
+            properties[HandshakeMessagePropertyNames.TestProgressSupported].Should().Be(bool.TrueString);
+        }
+    }
+
+    [TestMethod]
     [DataRow("help")]
     [DataRow("discovery")]
     [DataRow("collection")]

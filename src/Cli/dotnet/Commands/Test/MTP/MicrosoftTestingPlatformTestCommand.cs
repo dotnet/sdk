@@ -46,6 +46,58 @@ internal partial class MicrosoftTestingPlatformTestCommand
     public int Run(ParseResult parseResult, bool isHelp, CancellationToken cancellationToken)
     {
         var definition = (TestCommandDefinition.MicrosoftTestingPlatform)parseResult.CommandResult.Command;
+        ProgramStatusReporter programStatus = ProgramStatusReporter.Create(
+            isHelp,
+            noAnsi: parseResult.HasOption(definition.NoAnsiOption),
+            noProgress: parseResult.HasOption(definition.NoProgressOption),
+            isJsonDiscovery: parseResult.HasOption(definition.ListTestsOption)
+                && GetListTestsFormat(parseResult, definition) == TestListFormat.Json);
+        return RunWithProgramStatus(programStatus, () => RunCore(parseResult, isHelp, programStatus, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>
+    /// Reports the command-level program status around the whole invocation, including build and setup.
+    /// The final state is written only after the command, its cleanup, and post-processing have produced
+    /// the authoritative exit code.
+    /// </summary>
+    internal static int RunWithProgramStatus(
+        ProgramStatusReporter programStatus,
+        Func<int> run,
+        CancellationToken cancellationToken,
+        Func<bool>? isSignalTerminationRequested = null)
+    {
+        isSignalTerminationRequested ??= static () => ProcessLifecycle.IsSignalTerminationRequested;
+        programStatus.ReportWorking();
+        int exitCode = ExitCode.GenericFailure;
+
+        // Forced exits (second Ctrl+C, the soft-cancellation timeout, SIGTERM) call Environment.Exit and skip
+        // the finally block below; process-exit handlers still run, so report the final state from there,
+        // bounded so that an unavailable terminal cannot keep the process alive.
+        EventHandler onProcessExit = (_, _) => programStatus.ReportCompletedBeforeExit(
+            Environment.ExitCode,
+            userCancelled: isSignalTerminationRequested());
+        AppDomain.CurrentDomain.ProcessExit += onProcessExit;
+        try
+        {
+            exitCode = run();
+            return exitCode;
+        }
+        finally
+        {
+            AppDomain.CurrentDomain.ProcessExit -= onProcessExit;
+
+            // Policy cancellations (timeout, maximum failed tests) keep their exit code and report error;
+            // only an interruption by the user or a termination signal reports idle. SIGTERM cancels only
+            // the forceful token, so the run can return with this token uncancelled before the process exits.
+            programStatus.ReportCompleted(
+                exitCode,
+                userCancelled: cancellationToken.IsCancellationRequested || isSignalTerminationRequested());
+        }
+    }
+
+    private int RunCore(ParseResult parseResult, bool isHelp, ProgramStatusReporter programStatus, CancellationToken cancellationToken)
+    {
+        var definition = (TestCommandDefinition.MicrosoftTestingPlatform)parseResult.CommandResult.Command;
         string invocationWorkingDirectory = Directory.GetCurrentDirectory();
 
         BuildOptions buildOptions = TestCommandOptions.GetBuildOptions(parseResult);
@@ -217,7 +269,8 @@ internal partial class MicrosoftTestingPlatformTestCommand
             buildOptions,
             selectedTestModules,
             testOptions,
-            fallbackTestApplicationSettings);
+            fallbackTestApplicationSettings,
+            programStatus);
         if (testOptions.CollectTestMap)
         {
             output.TestMapCollectionStarted(testModuleCount);
@@ -235,9 +288,24 @@ internal partial class MicrosoftTestingPlatformTestCommand
             testOptions.IsDiscovery || testOptions.IsHelp
                 ? null
                 : parseResult.GetValue(definition.TimeoutOption),
-            onCancellation: _ => output.MarkCancelled());
+            onCancellation: _ =>
+            {
+                output.ProgressTracker?.Freeze();
+                output.MarkCancelled();
+            });
 
-        using var ctrlC = new CtrlCCancellationManager(output.StartCancelling);
+        using var ctrlC = new CtrlCCancellationManager(
+            () =>
+            {
+                output.ProgressTracker?.Freeze();
+                programStatus.MarkUserCancelled();
+                output.StartCancelling();
+            },
+            exitCode =>
+            {
+                programStatus.ReportForcedExit();
+                Environment.Exit(exitCode);
+            });
         using var queueCancellation = CancellationTokenSource.CreateLinkedTokenSource(ctrlC.Token, testRunPolicy.Token);
         var artifactPostProcessingManager = new ArtifactPostProcessingManager(
             enabled: ShouldPostProcessArtifacts(
@@ -1198,7 +1266,8 @@ internal partial class MicrosoftTestingPlatformTestCommand
         BuildOptions buildOptions,
         IEnumerable<TestModule> testModules,
         TestOptions testOptions,
-        TestApplicationSettings fallbackSettings)
+        TestApplicationSettings fallbackSettings,
+        ProgramStatusReporter programStatus)
     {
         var definition = (TestCommandDefinition.MicrosoftTestingPlatform)parseResult.CommandResult.Command;
 
@@ -1238,6 +1307,13 @@ internal partial class MicrosoftTestingPlatformTestCommand
 
         var output = new TerminalTestReporter(console, new TerminalTestReporterOptions()
         {
+            ProgressTracker = CreateProgressTracker(
+                testOptions,
+                testModules.Count(),
+                programStatus,
+                progressEnabled: !noProgress,
+                showModuleProgress: !noProgress && ansiMode == AnsiMode.AnsiIfPossible),
+            ProgressTrackerRequiresLiveRenderer = !(programStatus.IsEnabled && !noProgress),
             ShowTestResults = fallbackSettings.TestResultVisibility,
             ShowProgress = !noProgress,
             ShowActiveTests = !noProgress,
@@ -1269,6 +1345,28 @@ internal partial class MicrosoftTestingPlatformTestCommand
         output.TestExecutionStarted(DateTimeOffset.Now, degreeOfParallelism, testOptions.IsDiscovery, testOptions.IsHelp, isRetry);
         return output;
     }
+
+    /// <summary>
+    /// Creates the tracker that makes the SDK advertise optional test progress, only for a real test run and only when
+    /// the program status or the live terminal would show it, so a run nobody watches pays nothing for it. Progress
+    /// that the user turned off, including by an option forwarded to the test applications, is never reported to the
+    /// program status. <see cref="TerminalTestReporter"/> still drops a tracker that only the live terminal would use
+    /// when the console cannot render it.
+    /// </summary>
+    internal static TestProgressTracker? CreateProgressTracker(
+        TestOptions testOptions,
+        int testModuleCount,
+        ProgramStatusReporter programStatus,
+        bool progressEnabled,
+        bool showModuleProgress)
+        => !testOptions.IsHelp
+            && !testOptions.IsDiscovery
+            && !testOptions.IsAffectedTestsMode
+            && !testOptions.IsArtifactPostProcessing
+            && testModuleCount > 0
+            && ((progressEnabled && programStatus.IsEnabled) || showModuleProgress)
+                ? new TestProgressTracker(testModuleCount, progressEnabled && programStatus.IsEnabled ? programStatus.ReportProgress : null)
+                : null;
 
     internal static bool ShouldUseContextualModuleOutput(string? azurePipelines, int degreeOfParallelism, TestOptions testOptions)
         => bool.TryParse(azurePipelines, out bool enabled) && enabled && degreeOfParallelism > 1 &&

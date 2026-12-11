@@ -27,6 +27,8 @@ namespace Microsoft.DotNet.Cli.Commands.Test.IPC.Serializers;
  * InvocationSetupCompletedSerializer: 16
  * ModuleTestsCompletedSerializer: 17
  * InvocationCleanupCompletedSerializer: 18
+ * Reserved: 19 (TestHostControllerProgressRequestSerializer in testfx, private controller pipe only - not registered on the SDK side)
+ * TestProgressSnapshotSerializer: 20
  */
 
 internal static class RegisterSerializers
@@ -49,5 +51,6 @@ internal static class RegisterSerializers
         namedPipeBase.RegisterSerializer(new InvocationSetupCompletedSerializer(), typeof(InvocationSetupCompleted));
         namedPipeBase.RegisterSerializer(new ModuleTestsCompletedSerializer(), typeof(ModuleTestsCompleted));
         namedPipeBase.RegisterSerializer(new InvocationCleanupCompletedSerializer(), typeof(InvocationCleanupCompleted));
+        namedPipeBase.RegisterSerializer(new TestProgressSnapshotSerializer(), typeof(TestProgressSnapshot));
     }
 }

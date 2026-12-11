@@ -1032,7 +1032,8 @@ internal sealed class TestApplication(
                             handshakeAccepted ? negotiatedVersion : string.Empty,
                             includeControlPipe: _httpGateway is null,
                             includeCoverageSummary: handshakeAccepted && SupportsCoverageSummary(handshakeMessage),
-                            invocationLifetimeAccepted: invocationLifetimeAccepted));
+                            invocationLifetimeAccepted: invocationLifetimeAccepted,
+                            includeTestProgress: handshakeAccepted && _handler.ShouldAdvertiseTestProgress(handshakeMessage)));
 
                     case InvocationSetupCompleted setupCompleted:
                         if (IsInvocationLifetimeConnection(server, setupCompleted))
@@ -1085,6 +1086,10 @@ internal sealed class TestApplication(
 
                     case TestInProgressMessages testInProgressMessages:
                         OnTestInProgressMessages(testInProgressMessages);
+                        break;
+
+                    case TestProgressSnapshot testProgressSnapshot:
+                        _handler.OnTestProgressReceived(testProgressSnapshot);
                         break;
 
                     case TestSessionEvent sessionEvent:
@@ -1194,7 +1199,7 @@ internal sealed class TestApplication(
         => handshakeMessage.Properties.TryGetValue(HandshakeMessagePropertyNames.CoverageSummaryVersion, out string? version)
             && version == ProtocolConstants.CoverageSummaryVersion;
 
-    internal HandshakeMessage CreateHandshakeMessage(string version, bool includeControlPipe = true, bool includeCoverageSummary = false, bool invocationLifetimeAccepted = false)
+    internal HandshakeMessage CreateHandshakeMessage(string version, bool includeControlPipe = true, bool includeCoverageSummary = false, bool invocationLifetimeAccepted = false, bool includeTestProgress = false)
     {
         var properties = new Dictionary<byte, string>(capacity: 8)
         {
@@ -1220,6 +1225,10 @@ internal sealed class TestApplication(
             properties.Add(HandshakeMessagePropertyNames.CoverageSummaryVersion, ProtocolConstants.CoverageSummaryVersion);
         }
 
+        if (includeTestProgress && version.Length > 0)
+        {
+            properties.Add(HandshakeMessagePropertyNames.TestProgressSupported, bool.TrueString);
+        }
         if (invocationLifetimeAccepted && version.Length > 0)
         {
             properties.Add(HandshakeMessagePropertyNames.InvocationLifetimeCoordinationAccepted, bool.TrueString.ToLowerInvariant());

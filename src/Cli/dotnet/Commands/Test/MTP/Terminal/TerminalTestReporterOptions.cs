@@ -84,6 +84,20 @@ internal sealed class TerminalTestReporterOptions
     public bool ShowFlakyTests { get; init; } = true;
 
     /// <summary>
+    /// Gets the tracker that receives the optional logical progress snapshots of the test hosts. It is created only for
+    /// a real test run when the terminal or the program status shows progress, and is what makes the SDK advertise
+    /// the capability to test hosts.
+    /// </summary>
+    internal TestProgressTracker? ProgressTracker { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="ProgressTracker"/> is consumed only by the live cursor renderer. The
+    /// reporter then drops the tracker unless it actually renders live ANSI progress; otherwise it also feeds the
+    /// program status and is kept.
+    /// </summary>
+    internal bool ProgressTrackerRequiresLiveRenderer { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether the run-summary verdict and its counts are rendered. Upstream
     /// (Microsoft.Testing.Platform) turns this off for the second and later attempts of its in-process
     /// <c>--retry-failed-tests</c> orchestrator, whose summary would otherwise report the filtered subset that
