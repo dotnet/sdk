@@ -3,11 +3,9 @@
 
 #nullable disable warnings
 
-using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using Analyzer.Utilities.Lightup;
 using Microsoft.CodeAnalysis;
 
@@ -15,7 +13,6 @@ namespace Analyzer.Utilities.Extensions
 {
     internal static class INamedTypeSymbolExtensions
     {
-
         private static readonly Func<INamedTypeSymbol, bool> s_isExtension = LightupHelpers.CreateSymbolPropertyAccessor<INamedTypeSymbol, bool>(typeof(INamedTypeSymbol), nameof(IsExtension), fallbackResult: false);
         private static readonly Func<INamedTypeSymbol, IParameterSymbol?> s_extensionParameter = LightupHelpers.CreateSymbolPropertyAccessor<INamedTypeSymbol, IParameterSymbol?>(typeof(INamedTypeSymbol), nameof(ExtensionParameter), fallbackResult: null);
 
@@ -292,5 +289,33 @@ namespace Analyzer.Utilities.Extensions
         public static bool IsTopLevelStatementsEntryPointType([NotNullWhen(true)] this INamedTypeSymbol? typeSymbol)
             => typeSymbol is not null &&
                typeSymbol.GetMembers().OfType<IMethodSymbol>().Any(m => m.IsTopLevelStatementsEntryPointMethod());
+
+        /// <summary>
+        /// Checks whether <paramref name="type"/> can override <paramref name="baseSymbol"/>.
+        /// </summary>
+        public static bool CanOverride(this INamedTypeSymbol type, ISymbol baseSymbol)
+        {
+            Debug.Assert(type.TypeKind is TypeKind.Class or TypeKind.Struct);
+            Debug.Assert(baseSymbol.Kind is SymbolKind.Method or SymbolKind.Property or SymbolKind.Event);
+
+            var currentType = type.BaseType;
+            while (currentType is not null)
+            {
+                var overridenSymbol = currentType.GetMembers(baseSymbol.Name).FirstOrDefault(m => m.IsOverride && SymbolEqualityComparer.Default.Equals(m.GetOverriddenMember(), baseSymbol));
+                if (overridenSymbol is not null)
+                {
+                    return !overridenSymbol.IsSealed;
+                }
+
+                if (SymbolEqualityComparer.Default.Equals(currentType, baseSymbol.ContainingType))
+                {
+                    return true;
+                }
+
+                currentType = currentType.BaseType;
+            }
+
+            return false;
+        }
     }
 }
