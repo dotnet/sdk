@@ -112,6 +112,11 @@
         <target state="translated">NETSDK1063: Le chemin du fichier de composants du projet n'a pas été défini. Exécutez une restauration de package NuGet pour générer ce fichier.</target>
         <note>{StrBegins="NETSDK1063: "}</note>
       </trans-unit>
+      <trans-unit id="AssetsFilePackageFolderNotFound">
+        <source>NETSDK1248: The package folder '{0}' listed in the project assets file does not exist. The assets file might have been created by a restore on a different operating system or machine, for example when Windows and WSL build the same project folder. Restore the project on this machine, or use a separate intermediate output (obj) or artifacts path for each operating system.</source>
+        <target state="new">NETSDK1248: The package folder '{0}' listed in the project assets file does not exist. The assets file might have been created by a restore on a different operating system or machine, for example when Windows and WSL build the same project folder. Restore the project on this machine, or use a separate intermediate output (obj) or artifacts path for each operating system.</target>
+        <note>{StrBegins="NETSDK1248: "}{Locked="{0}"}{Locked="obj"}{Locked="WSL"}</note>
+      </trans-unit>
       <trans-unit id="AssetsFilePathNotRooted">
         <source>NETSDK1006: Assets file path '{0}' is not rooted. Only full paths are supported.</source>
         <target state="translated">NETSDK1006: Le chemin du fichier de composants '{0}' n'est pas associé à une racine. Seuls les chemins complets sont pris en charge.</target>
