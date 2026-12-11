@@ -200,6 +200,36 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
         }
 
         [TestMethod]
+        [ResourceLock(WellKnownResources.EnvironmentVariables)]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void ItOverridesDefaultEnvironmentVariables(bool forceOutOfProc)
+        {
+            var testAsset = TestAssetsManager.CreateTestAsset(
+                nameof(ItOverridesDefaultEnvironmentVariables),
+                identifier: forceOutOfProc.ToString());
+            string projectPath = Path.Combine(testAsset.Path, "CheckEnvironment.proj");
+            File.WriteAllText(projectPath, """
+                <Project>
+                  <Target Name="CheckEnvironment">
+                    <Error Condition="'$(DOTNET_HOST_PATH)' != 'custom-host-path'" Text="The environment override was not applied." />
+                  </Target>
+                </Project>
+                """);
+
+            var forwardingApp = new MSBuildForwardingAppWithoutLogging(
+                MSBuildArgs.FromOtherArgs(projectPath, "-target:CheckEnvironment", "-maxcpucount:1", "-nodeReuse:false"),
+                msbuildPath: forceOutOfProc ? Path.Combine(SdkTestContext.Current.ToolsetUnderTest.SdkFolderUnderTest, "MSBuild.dll") : null,
+                forceOutOfProc: forceOutOfProc);
+
+            forwardingApp.ExecuteMSBuildOutOfProc.Should().Be(forceOutOfProc);
+            // DOTNET_HOST_PATH is seeded by the constructor.
+            forwardingApp.EnvironmentVariable("DOTNET_HOST_PATH", "custom-host-path");
+
+            forwardingApp.Execute(CancellationToken.None).Should().Be(0);
+        }
+
+        [TestMethod]
         public void ItDoesNotStartOutOfProcessMSBuildAfterCancellation()
         {
             using var cancellationTokenSource = new CancellationTokenSource();
