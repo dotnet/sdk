@@ -396,6 +396,32 @@ namespace Microsoft.DotNet.Pack.Tests
         }
 
         [TestMethod]
+        [DataRow("lowercase", "-p:configuration=Debug", false, "Release", "Debug")]
+        [DataRow("alias", "/property:CONFIGURATION=Debug", false, "Release", "Debug")]
+        [DataRow("grouped", "-p:Other=Value;Configuration=Debug", false, "Release", "Debug")]
+        [DataRow("explicit", "-p:Configuration=Debug", true, "Release", "Explicit")]
+        [DataRow("environment", "-p:Other=Value", false, "Release", "Release")]
+        [DataRow("fallback", "-p:Other=Value", false, "", "Debug")]
+        public void DotnetPack_NuspecConfigurationPrecedence(string identifier, string property, bool explicitConfiguration, string environmentConfiguration, string expectedConfiguration)
+        {
+            var testInstance = TestAssetsManager.CopyTestAsset("TestNuspecWithConfigFiles",
+                identifier: identifier).WithSource();
+            var configDir = Path.Combine(testInstance.Path, "bin", expectedConfiguration);
+            Directory.CreateDirectory(configDir);
+            File.WriteAllText(Path.Combine(configDir, "libraryclass.cs"), "// dummy source file for test");
+            string[] arguments = explicitConfiguration ? [property, "-c", expectedConfiguration] : [property];
+
+            new DotnetPackCommand(Log)
+                .WithWorkingDirectory(testInstance.Path)
+                .WithEnvironmentVariable("Configuration", environmentConfiguration)
+                .Execute(["TestingPackWithConfig.nuspec", .. arguments])
+                .Should().Pass();
+
+            using var archive = ZipFile.OpenRead(Path.Combine(testInstance.Path, "TestPackWithConfig.1.0.0.nupkg"));
+            archive.Entries.Should().Contain(e => e.FullName == "lib/net40/libraryclass.cs");
+        }
+
+        [TestMethod]
         public void DotnetPack_AcceptsOutputOption()
         {
             var testInstance = TestAssetsManager.CopyTestAsset("TestNuspecProject")
