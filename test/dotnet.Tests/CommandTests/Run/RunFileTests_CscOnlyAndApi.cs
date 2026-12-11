@@ -1895,7 +1895,7 @@ public sealed class RunFileTests_CscOnlyAndApi : RunFileTestBase
                       <PropertyGroup>
                         <TargetFramework>net5.0</TargetFramework>
                         <LangVersion>preview</LangVersion>
-                        <PublishAot Condition="'$(PublishAot)' == '' and $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net7.0'))">true</PublishAot>
+                        <PublishAot Condition="'$(PublishAot)' == '' and (('$(TargetFramework)' == '' and '$(TargetFrameworks)' != '') or $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net7.0')))">true</PublishAot>
                         <RestoreUseStaticGraphEvaluation>false</RestoreUseStaticGraphEvaluation>
                         <Features>$(Features);FileBasedProgram</Features>
                       </PropertyGroup>
@@ -1977,7 +1977,7 @@ public sealed class RunFileTests_CscOnlyAndApi : RunFileTestBase
 
                       <PropertyGroup>
                         <P1>cs</P1>
-                        <PublishAot Condition="'$(PublishAot)' == '' and $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net7.0'))">true</PublishAot>
+                        <PublishAot Condition="'$(PublishAot)' == '' and (('$(TargetFramework)' == '' and '$(TargetFrameworks)' != '') or $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net7.0')))">true</PublishAot>
                         <RestoreUseStaticGraphEvaluation>false</RestoreUseStaticGraphEvaluation>
                         <Features>$(Features);FileBasedProgram</Features>
                       </PropertyGroup>
@@ -2049,7 +2049,7 @@ public sealed class RunFileTests_CscOnlyAndApi : RunFileTestBase
                       <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
 
                       <PropertyGroup>
-                        <PublishAot Condition="'$(PublishAot)' == '' and $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net7.0'))">true</PublishAot>
+                        <PublishAot Condition="'$(PublishAot)' == '' and (('$(TargetFramework)' == '' and '$(TargetFrameworks)' != '') or $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net7.0')))">true</PublishAot>
                         <RestoreUseStaticGraphEvaluation>false</RestoreUseStaticGraphEvaluation>
                         <Features>$(Features);FileBasedProgram</Features>
                       </PropertyGroup>
@@ -2121,7 +2121,7 @@ public sealed class RunFileTests_CscOnlyAndApi : RunFileTestBase
                       <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
 
                       <PropertyGroup>
-                        <PublishAot Condition="'$(PublishAot)' == '' and $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net7.0'))">true</PublishAot>
+                        <PublishAot Condition="'$(PublishAot)' == '' and (('$(TargetFramework)' == '' and '$(TargetFrameworks)' != '') or $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net7.0')))">true</PublishAot>
                         <RestoreUseStaticGraphEvaluation>false</RestoreUseStaticGraphEvaluation>
                         <Features>$(Features);FileBasedProgram</Features>
                       </PropertyGroup>
