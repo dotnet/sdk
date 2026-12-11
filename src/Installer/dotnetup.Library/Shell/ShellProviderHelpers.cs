@@ -72,7 +72,7 @@ internal static class ShellProviderHelpers
     internal static string BuildPosixProfileEntry(string dotnetupPath, string shellName, string flags)
     {
         var escapedPath = EscapePosixPath(dotnetupPath);
-        var command = BuildPosixPrintEnvCommand(dotnetupPath, shellName, flags);
+        var command = $"{BuildPosixPrintEnvCommand(dotnetupPath, shellName, flags)} </dev/null";
 
         return $$"""
             if [ -x '{{escapedPath}}' ]; then
