@@ -2,6 +2,8 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Net;
+using System.Net.Sockets;
 using Microsoft.DotNet.Cli.Commands.Tool.Execute;
 using Microsoft.DotNet.Cli.NuGetPackageDownloader;
 using Microsoft.DotNet.Cli.ToolPackage;
@@ -133,6 +135,74 @@ namespace Microsoft.DotNet.Tests.Commands.Tool
 
             Func<Task> probe = () => FeedConnectivityProbe.WaitForAnyConnectionAsync(
                 [new PackageSource(missingSource)],
+                cancellationTokenSource.Token);
+
+            await probe.Should().ThrowAsync<OperationCanceledException>();
+        }
+
+        [TestMethod]
+        public async Task ConnectivityProbeCompletesWhenHttpServerWithholdsResponseHeaders()
+        {
+            using var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+
+            var accepted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var releaseServer = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var serverCancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+            Task serverTask = Task.Run(async () =>
+            {
+                using TcpClient client = await listener.AcceptTcpClientAsync(serverCancellationTokenSource.Token);
+                accepted.TrySetResult();
+                await releaseServer.Task.WaitAsync(serverCancellationTokenSource.Token);
+            }, TestContext.CancellationToken);
+
+            var endpoint = (IPEndPoint)listener.LocalEndpoint;
+            using var cancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+            Task probe = FeedConnectivityProbe.WaitForAnyConnectionAsync(
+                [new PackageSource($"http://127.0.0.1:{endpoint.Port}/v3/index.json")],
+                cancellationTokenSource.Token);
+
+            try
+            {
+                await accepted.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+                await probe.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+
+                probe.IsCompletedSuccessfully.Should().BeTrue();
+                releaseServer.Task.IsCompleted.Should().BeFalse();
+            }
+            finally
+            {
+                releaseServer.TrySetResult();
+                cancellationTokenSource.Cancel();
+                try
+                {
+                    await probe;
+                }
+                catch (OperationCanceledException) when (cancellationTokenSource.IsCancellationRequested)
+                {
+                }
+                serverCancellationTokenSource.Cancel();
+                try
+                {
+                    await serverTask;
+                }
+                catch (OperationCanceledException) when (serverCancellationTokenSource.IsCancellationRequested)
+                {
+                }
+            }
+        }
+
+        [TestMethod]
+        public async Task ConnectivityProbeCanBeCanceledWhenHttpConnectionFails()
+        {
+            using var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            var endpoint = (IPEndPoint)listener.LocalEndpoint;
+            listener.Stop();
+
+            using var cancellationTokenSource = new CancellationTokenSource(TimeSpan.FromMilliseconds(100));
+            Func<Task> probe = () => FeedConnectivityProbe.WaitForAnyConnectionAsync(
+                [new PackageSource($"http://127.0.0.1:{endpoint.Port}/v3/index.json")],
                 cancellationTokenSource.Token);
 
             await probe.Should().ThrowAsync<OperationCanceledException>();

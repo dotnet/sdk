@@ -2,6 +2,8 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.IO.Compression;
+using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Text.Json;
 using System.Xml.Linq;
@@ -10,6 +12,7 @@ using Microsoft.DotNet.Cli.Utils;
 using Microsoft.Extensions.EnvironmentAbstractions;
 using Microsoft.NET.Sdk.WorkloadManifestReader;
 using NuGet.Configuration;
+using NuGet.Versioning;
 
 namespace Microsoft.DotNet.Cli.NuGetPackageDownloader.Tests
 {
@@ -107,6 +110,55 @@ namespace Microsoft.DotNet.Cli.NuGetPackageDownloader.Tests
                     numberOfResults: 1,
                     cancellationSource.Token,
                     sourceLocation));
+        }
+
+        [TestMethod]
+        [DataRow("matching")]
+        [DataRow("latest")]
+        [DataRow("exact")]
+        public async Task SequentialVersionLookupReturnsBeforeTheFeedResponds(string lookup)
+        {
+            using var listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            var endpoint = (IPEndPoint)listener.LocalEndpoint;
+            using var cancellationSource = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+            // Bound the old synchronous wait so that a regression fails rather than hanging the test.
+            cancellationSource.CancelAfter(TimeSpan.FromSeconds(30));
+
+            var source = new PackageSource($"http://127.0.0.1:{endpoint.Port}/v3/index.json")
+            {
+                AllowInsecureConnections = true
+            };
+            NuGetPackageDownloader downloader = new(
+                new DirectoryPath(),
+                restoreActionConfig: new RestoreActionConfig(DisableParallel: true));
+            PackageSourceLocation sourceLocation = new(packageSourceOverrides: [source]);
+            Task<TcpClient> acceptTask = listener.AcceptTcpClientAsync(cancellationSource.Token).AsTask();
+
+            var packageId = new ToolPackage.PackageId("Test.Package");
+            Task query = lookup switch
+            {
+                "matching" => downloader.GetBestPackageVersionAndSourceAsync(
+                    packageId, VersionRange.Parse("*"), cancellationSource.Token, sourceLocation),
+                "latest" => downloader.GetLatestPackageVersions(
+                    packageId, 1, cancellationSource.Token, sourceLocation),
+                "exact" => downloader.GetPackageUrl(
+                    packageId, cancellationSource.Token, NuGetVersion.Parse("1.0.0"), sourceLocation),
+                _ => throw new ArgumentOutOfRangeException(nameof(lookup))
+            };
+
+            try
+            {
+                using TcpClient client = await acceptTask;
+                cancellationSource.IsCancellationRequested.Should().BeFalse();
+                query.IsCompleted.Should().BeFalse();
+            }
+            finally
+            {
+                await cancellationSource.CancelAsync();
+                Func<Task> completeQuery = () => query;
+                await completeQuery.Should().ThrowAsync<OperationCanceledException>();
+            }
         }
 
         private static void CreatePackage(string feedDirectory, string packageId, string version)
