@@ -244,6 +244,7 @@ public class SdkMetadataTests : SdkTest
                     <MicrosoftNETCorePlatformsPackageVersion>1.0.0</MicrosoftNETCorePlatformsPackageVersion>
                     <MicrosoftNETCoreAppRefPackageVersion>11.0.0</MicrosoftNETCoreAppRefPackageVersion>
                     <MicrosoftNETCoreAppRuntimePackageVersion>11.0.0</MicrosoftNETCoreAppRuntimePackageVersion>
+                    <Net110PackageVersion>11.0.0</Net110PackageVersion>
                     <MicrosoftAspNetCoreAppRefPackageVersion>11.0.0</MicrosoftAspNetCoreAppRefPackageVersion>
                     <MicrosoftAspNetCoreAppRuntimePackageVersion>11.0.0</MicrosoftAspNetCoreAppRuntimePackageVersion>
                     <MicrosoftWindowsDesktopAppRefPackageVersion>11.0.0</MicrosoftWindowsDesktopAppRefPackageVersion>
