@@ -1,25 +1,18 @@
 # Agent Skills
 
-When creating skills, follow:
-- Agent skills specification: https://agentskills.io/specification.md
-- Best practices: https://agentskills.io/skill-creation/best-practices.md
+Skills live in `.agents/skills/<name>/SKILL.md` and follow the
+[agentskills.io specification](https://agentskills.io/specification.md). `node --test
+.github/scripts/repo-conventions.test.js` checks the format (name, description, length,
+no "When to use" heading, no bash or Python scripts), and the
+[Validate Agent Skill Paths workflow](../../.github/workflows/validate-skill-paths.yml)
+rejects new files in the legacy .github/skills and .claude/skills roots.
 
-## Structure
+Judgment the checks cannot make:
 
-```
-.agents/skills/skill-name/
-├── SKILL.md          # Required: metadata + instructions
-├── scripts/          # Optional: executable code
-├── references/       # Optional: documentation
-├── assets/           # Optional: templates, resources
-└── ...               # Any additional files or directories
-```
-
-## Quick Checklist
-
-- [ ] Put repository skills under `.agents/skills`. The [Validate Agent Skill Paths workflow](../../.github/workflows/validate-skill-paths.yml) rejects additions and renames into `.github/skills` and `.claude/skills`.
-- [ ] Run `dotnet .agents/skills/ValidateSkill.cs <skill-dir>` to validate format.
-- [ ] `description` describes what the skill does and when to use it. Skill body does not include "When to use this skill".
-- [ ] Skill does not explain things the agent already knows. Focus on what's specific to the task at hand.
-- [ ] Deterministic processes use scripts (for example, to fetch and format data from an API).
-- [ ] Scripts use PowerShell or .NET file-based apps, not bash.
+- A skill earns its place only if it changes what an agent does. Before adding or keeping
+  one, compare a representative task with and without it; if the agent succeeds without
+  it, delete it. Do not duplicate skills from the dotnet/skills marketplace.
+- Write only what is specific to this repository. Do not explain what the agent already
+  knows.
+- Put deterministic steps in a script (PowerShell or a .NET file-based app) instead of
+  prose, and put rules that can be checked into a test.

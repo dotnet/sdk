@@ -97,7 +97,7 @@ The first five areas have the largest effect on users. Examine them most careful
 
 Read the diff and the code around each change. If the branch is checked out, or in local review mode, read files from the workspace. If you use the GitHub diff only, get files from the PR branch with `mcp_github_get_file_contents`.
 
-Before you review, read the convention files that apply to the changed paths: the nearest area `AGENTS.md` of each changed directory, `.github/memory/CONVENTIONS.md`, and the files in the [maintainer checklist](#maintainer-checklist) table. Check the change against their rules.
+Before you review, read the convention files that apply to the changed paths: the root and nearest area `AGENTS.md` of each changed directory, and the files in the [maintainer checklist](#maintainer-checklist) table. Check the change against their rules.
 
 ### Make your own assessment first
 
@@ -160,8 +160,8 @@ Flag only real problems. Each finding must identify a concrete issue. Approximat
 12. **Missing validation at boundaries**: external input that is not validated, or missing null checks at public or internal entry points. Do not flag null checks for parameters that the type system makes non-null.
 13. **Resource leaks**: an `IDisposable` (for example `CancellationTokenSource`, `SemaphoreSlim`, or a process handle) that is not disposed, also when the code was moved from a different location.
 14. **Missing or incorrect comments**: a target or property decision, runtime mapping, or cross-repo boundary that a maintainer cannot understand from the code and that has no comment; a comment that the code no longer agrees with; a workaround with no issue link.
-15. **Repository conventions**: Read the [repository guardrails](../../../AGENTS.md#guardrails), [`.github/memory/CONVENTIONS.md`](../../../.github/memory/CONVENTIONS.md), and the nearest area `AGENTS.md` of each changed directory. Flag violations that the build does not find. Examples: a hand-edited generated file, or a fix in this repo for behavior that a different repo owns.
-16. **Incorrect AI or contributor docs**: the change makes a statement in an AI-facing or contributor-facing file incorrect (a command, file path, guardrail, workflow, convention, or architecture description), and the PR does not update that file. Examples are the root or area `AGENTS.md`, `.github/memory/*.md`, `.agents/skills/*/SKILL.md`, `.github/agents/*.agent.md`, and files in `documentation/`. Also flag new statements about architecture, product behavior, or ownership that have no link to a primary source (code, project file, ADR, design document, issue, or PR), links that do not support the statement, and guesses written as facts. Do not flag internal changes that no file describes. Do not ask for sources for routine instructions or facts that are clear from the code.
+15. **Repository conventions**: Read the [repository guardrails](../../../AGENTS.md#guardrails) and the nearest area `AGENTS.md` of each changed directory. Flag violations that the build does not find. Examples: a hand-edited generated file, or a fix in this repo for behavior that a different repo owns.
+16. **Incorrect AI or contributor docs**: the change makes a statement in an AI-facing or contributor-facing file incorrect (a command, file path, guardrail, workflow, convention, or architecture description), and the PR does not update that file. Examples are the root or area `AGENTS.md`, `.agents/skills/*/SKILL.md`, `.github/agents/*.agent.md`, and files in `documentation/`. Also flag new statements about architecture, product behavior, or ownership that have no link to a primary source (code, project file, ADR, design document, issue, or PR), links that do not support the statement, and guesses written as facts. Do not flag internal changes that no file describes. Do not ask for sources for routine instructions or facts that are clear from the code.
 
 ### Maintainer checklist
 
@@ -173,7 +173,7 @@ Long-time human reviewers of this repo often found these problems. The full rule
 - **CLI messages and telemetry** ([`src/Cli/AGENTS.md`](../../../src/Cli/AGENTS.md#command-line-conventions)): a message says why and includes the related value; it refers to Visual Studio only when Visual Studio owns the state; telemetry hashes user-defined values, such as target names and TFMs; existing telemetry properties keep their names.
 - **MSBuild targets** ([`src/Tasks/AGENTS.md`](../../../src/Tasks/AGENTS.md#versions-and-properties-in-targets)): no hard-coded current .NET version; TFMs are compared with the MSBuild version functions, not parsed; no private properties when a supported one exists.
 - **`dotnet watch`** ([`src/Dotnet.Watch/AGENTS.md`](../../../src/Dotnet.Watch/AGENTS.md)): no console UI dependencies in the headless `Watch` library.
-- **All code** ([`.github/memory/CONVENTIONS.md`](../../../.github/memory/CONVENTIONS.md)): the TFM property fits the context; the SDK's runtime and the app's TFM are not confused; catches are narrow; ignored failures keep details in verbose output; no busy-waits, blocking on async code, or repeated expensive work; composition instead of inheriting a collection type.
+- **All code**: the TFM property fits the context; the SDK's runtime and the app's TFM are not confused; catches are narrow; ignored failures keep details in verbose output; no busy-waits, blocking on async code, or repeated expensive work; composition instead of inheriting a collection type.
 
 These checks are specific to reviews:
 

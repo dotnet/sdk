@@ -7,8 +7,8 @@ description: >
   managed fallback, changing AotSourceFiles.props or AotDependencies.props, validating
   AOT/managed parity, NativeAOT-publishing tests, checking binary-size impact, or using
   the dn harness and separated SDK layout. DO NOT USE FOR: resolving IL trim/AOT
-  analyzer warnings alone (use dotnet-aot-compat), running dotnet.Tests incrementally
-  (use incremental-test), or pure managed CLI work.
+  analyzer warnings alone (use the dotnet-aot-compat marketplace skill), or pure managed
+  CLI work.
 license: MIT
 ---
 
@@ -197,8 +197,8 @@ and binary-size delta.
 - **`DotnetCsproj` is defined for dotnet-aot.** A newly linked file can expose extra conditional code.
   Inspect that closure and narrow the owning conditional; do not copy a helper merely to avoid tracing it.
 - **Do not pass `-noRestore` with `-getItem`.** The response file already appends it (`MSB1001`).
-- **`dotnet-aot.Tests` uses Microsoft.Testing.Platform.** Invoke the
-  [`run-tests`](../run-tests/SKILL.md) skill for a
+- **`dotnet-aot.Tests` uses Microsoft.Testing.Platform.** Run it with
+  `scripts/RunTests.cs` for a
   focused managed iteration and use `run-aot-tests.ps1` for native execution.
 - **Existing tests may assert exclusions.** Search before enabling a command; an intentional
   `DoesNotContain` can need a carefully justified inversion.
@@ -206,7 +206,7 @@ and binary-size delta.
   shared definitions. Once the input selects a command, fall back before producing output so managed
   parser configuration owns template, project, package, and other command-specific providers.
 - **A Roslyn pragma is not native-publish evidence.** ILC can report the same trim/AOT warning during
-  publish. Use **dotnet-aot-compat**, keep suppression scope narrow, and reference an existing tracking
+  publish. Use the **dotnet-aot-compat** marketplace skill, keep suppression scope narrow, and reference an existing tracking
   issue for temporary dependency warnings. Ask the user before creating a new issue.
 - **A shared Native AOT library is not a standalone AOT app.** On each affected OS, check interaction
   with native libraries and process-global state already loaded by the host.
@@ -278,13 +278,11 @@ Common blockers:
 
 ## Validation ladder
 
-Run the cheapest discriminating check after each edit, then broaden. Invoke the
-[`run-tests`](../run-tests/SKILL.md) skill when
-the request explicitly asks to select or run SDK tests.
+Run the cheapest discriminating check after each edit, then broaden. Run SDK tests with `scripts/RunTests.cs`.
 
 ### 1. Focused parser/entry-point test
 
-Invoke the [`run-tests`](../run-tests/SKILL.md) skill for
+Run `scripts/RunTests.cs` for
 `test/dotnet-aot.Tests/dotnet-aot.Tests.csproj` with a
 filter for the affected test. It builds the project, resolves the evaluated `TargetPath`,
 and invokes the Microsoft.Testing.Platform application without assuming its generated
@@ -386,6 +384,4 @@ Report:
 ## Related skills
 
 - **code-review** - findings-first review presentation for PR or local changes.
-- **dotnet-aot-compat** - resolve IL trim/AOT warnings surfaced by native publish.
-- **incremental-test** - run managed `dotnet.Tests` against the redist SDK layout.
-- [**run-tests**](../run-tests/SKILL.md) - select and run SDK tests through the diagnostic-preserving local entry point.
+- **dotnet-aot-compat** (dotnet/skills marketplace) - resolve IL trim/AOT warnings surfaced by native publish.

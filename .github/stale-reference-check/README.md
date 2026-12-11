@@ -158,8 +158,7 @@ safe output such as `create-issue`, the compiler's internal `safe_outputs` and
 read-only scope. It does not grant the agent GitHub tools or repository writes.
 
 Run `gh aw compile` for this workflow on Linux or macOS (for example, WSL);
-compiling on Windows fails because of a compiler path-separator bug. See
-[KNOWN_ISSUES](../memory/KNOWN_ISSUES.md#gh-aw-compile-must-run-on-linux-or-macos-never-windows).
+compiling on Windows fails because of a compiler path-separator bug.
 
 The gh-aw v1.2.2 compiler defaults to MCP gateway v0.5.6, which the protocol
 smoke test validates for native clients' stateful fallback initialization. Strict
@@ -323,7 +322,7 @@ assignment, so creation does not depend on an issue event from `GITHUB_TOKEN`
 triggering another workflow.
 
 For ignored tests, the task starts by removing the relevant Ignore and following
-the [`run-tests` skill](../../.agents/skills/run-tests/SKILL.md) for the smallest appropriate
+the repository [test runner](../../scripts/RunTests.cs) for the smallest appropriate
 selection on the required platform. The test must actually execute. A passing
 test can be re-enabled; a newly exposed failure belongs in the tracking task.
 

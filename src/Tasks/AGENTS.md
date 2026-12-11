@@ -73,16 +73,10 @@ breaks localization or silently collides with another PR.
                FormatArguments="$([MSBuild]::Escape('$(SomeValue)'))" />
   ```
 
-- **The NETSDK code lives in the value, not in metadata.** In `Strings.resx` the
-  `<value>` begins with the code (`NETSDK1238: The property '{0}' ...`), and the
-  `<comment>` carries the localization directives — `{StrBegins="NETSDK1238: "}` plus
+- `test/Microsoft.NET.Build.Tasks.Tests/GivenThatWeHaveErrorCodes.cs` enforces the
+  `Strings.resx` format: the `NETSDK####: ` value prefix, the `{StrBegins=...}` comment,
+  gap-free numbering, and appending with the trailing guard comment updated. Also add
   `{Locked="{0}"}` per placeholder (or `{Locked="--option"}` for literal flags).
-- **Message entries are append-only.** Add new strings at the **end** of the resx with
-  the **next available** NETSDK number, and update the trailing
-  `<!-- The latest message added is <Name>. -->` guard comment — it exists so two PRs
-  adding a message conflict in git instead of silently reusing a code. (The root
-  instructions carry the one-line version of this rule.)
-- **`.xlf` files are generated**, never hand-edited — regenerate via `/t:UpdateXlf`.
 
 Diagnostics are covered by tests under `test/Microsoft.NET.Build.Tests/`.
 
