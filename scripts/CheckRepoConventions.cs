@@ -9,6 +9,8 @@
 // Usage: dotnet scripts/CheckRepoConventions.cs [-- --base <commit>]
 // --base also checks that files changed since <commit> keep an existing UTF-8 byte order mark.
 
+// CI installs only the repo's pinned SDK, so run on the newer runtime that it ships.
+#:property RollForward=Major
 #:property PublishAot=false
 
 using System.Diagnostics;
