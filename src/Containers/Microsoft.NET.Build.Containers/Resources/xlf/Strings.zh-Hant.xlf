@@ -186,7 +186,7 @@
       </trans-unit>
       <trans-unit id="ImageLoadFailed_ContainerdStoreDisabled">
         <source>CONTAINER1020: Failed to load image because containerd image store is not enabled for Docker. Tip: You can enable it by checking 'Use containerd for pulling and storing images' in Docker Desktop settings.</source>
-        <target state="translated">CONTAINER1020: 因為 Docker 未啟用容器映像存放區，所以無法載入映像。提示: 您可以在 [Docker 桌面] 設定中勾選 [使用容器化來提取和儲存映像] 來啟用此功能。</target>
+        <target state="translated">CONTAINER1020: 因為 Docker 未啟用容器映像存放區，所以無法載入映像。提示: 您可以在 [Docker Desktop] 設定中勾選 [使用容器化來提取和儲存映像] 來啟用此功能。</target>
         <note>{StrBegin="CONTAINER1020: "}</note>
       </trans-unit>
       <trans-unit id="ImageLoadFailed_WslcMultiArchUnsupported">
