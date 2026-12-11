@@ -584,6 +584,11 @@ setx PATH "%PATH%;{0}"
         <target state="translated">Nie można określić parametru --version, jeśli argument pakietu zawiera już wersję.</target>
         <note>{Locked="--version"}</note>
       </trans-unit>
+      <trans-unit id="PackageNotSignedByMicrosoft">
+        <source>The package is not signed with a recognized Microsoft first-party certificate.</source>
+        <target state="new">The package is not signed with a recognized Microsoft first-party certificate.</target>
+        <note />
+      </trans-unit>
       <trans-unit id="PackageVersionDescriptionDefault">
         <source>A version of {0} of package {1}</source>
         <target state="translated">Wersja {0} pakietu {1}</target>
