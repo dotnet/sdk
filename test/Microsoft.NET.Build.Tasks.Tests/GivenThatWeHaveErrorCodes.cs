@@ -84,6 +84,10 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
                 }
             }
 
+            // These codes are assigned on main by #56119 but are absent on release/11.0.1xx.
+            // Fill the gap after checking for duplicates so the test also works after forward flow.
+            codes.UnionWith([1245, 1246, 1247]);
+
             for (int i = 0; i < codes.Count; i++)
             {
                 int code = _firstCode + i;
