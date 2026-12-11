@@ -30,7 +30,7 @@ This means that the behavior of `dotnet run file.cs` can change between SDK vers
 
 Additionally, the implicit project file has the following customizations:
 
-- `PublishAot` is set to `true`, see [`dotnet publish file.cs`](#other-commands) for more details.
+- `PublishAot` is set to `true` for .NET 7 and later target frameworks, see [`dotnet publish file.cs`](#other-commands) for more details.
 
 - `PackAsTool` is set to `true`, see [`dotnet pack file.cs`](#other-commands) for more details.
 

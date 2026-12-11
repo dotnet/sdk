@@ -671,6 +671,8 @@ sealed class VirtualProjectBuilder
             // (and implicit build files which are imported by the default .NET SDK).
             foreach (var (name, value) in defaultProperties)
             {
+                if (name == "PublishAot") continue;
+
                 writer.WriteLine($"""
                         <{name}>{EscapeValue(value)}</{name}>
                     """);
@@ -788,6 +790,18 @@ sealed class VirtualProjectBuilder
             // Write virtual-only properties which cannot be overridden.
             if (isVirtualProject)
             {
+                // Defer this default until TargetFramework directives have been applied.
+                // (Converted projects get the plain default only if it evaluated to the same value in the file-based program.)
+                foreach (var (name, value) in defaultProperties)
+                {
+                    if (name == "PublishAot" && !propertyDirectives.Any(static p => p.Name.Equals("PublishAot", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        writer.WriteLine($"""
+                                <PublishAot Condition="'$(PublishAot)' == '' and (('$(TargetFramework)' == '' and '$(TargetFrameworks)' != '') or $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net7.0')))">{EscapeValue(value)}</PublishAot>
+                            """);
+                    }
+                }
+
                 writer.WriteLine("""
                         <RestoreUseStaticGraphEvaluation>false</RestoreUseStaticGraphEvaluation>
                         <Features>$(Features);FileBasedProgram</Features>

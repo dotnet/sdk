@@ -144,6 +144,93 @@ public sealed class RunFileTests_Directives : RunFileTestBase
         diagnostics.Should().ContainSingle().Which.Message.Should().Be(FileBasedProgramsResources.UnterminatedQuoteInDirective);
     }
 
+    /// <summary>
+    /// <see href="https://github.com/dotnet/sdk/issues/57419"/>
+    /// </summary>
+    [TestMethod]
+    public void PublishAot_Default_SupportedTargetFramework()
+    {
+        var testInstance = TestAssetsManager.CreateTestDirectory();
+        File.WriteAllText(Path.Join(testInstance.Path, "Program.cs"), """
+            Console.WriteLine();
+            """);
+
+        new DotnetCommand(Log, "build", "-getProperty:PublishAot", "Program.cs")
+            .WithWorkingDirectory(testInstance.Path)
+            .Execute()
+            .Should().Pass()
+            .And.HaveStdOut("true");
+
+        new DotnetCommand(Log, "project", "convert", "Program.cs")
+            .WithWorkingDirectory(testInstance.Path)
+            .Execute()
+            .Should().Pass();
+
+        File.ReadAllText(Path.Join(testInstance.Path, "Program", "Program.csproj"))
+            .Should().Contain("<PublishAot>true</PublishAot>");
+    }
+
+    /// <summary>
+    /// <see href="https://github.com/dotnet/sdk/issues/57419"/>
+    /// </summary>
+    [TestMethod]
+    public void PublishAot_Default_UnsupportedTargetFramework()
+    {
+        var testInstance = TestAssetsManager.CreateTestDirectory();
+        File.WriteAllText(Path.Join(testInstance.Path, "Program.cs"), """
+            #:property TargetFramework=uap
+            Console.WriteLine();
+            """);
+
+        new DotnetCommand(Log, "build", "-getProperty:PublishAot", "Program.cs")
+            .WithWorkingDirectory(testInstance.Path)
+            .Execute()
+            .Should().Pass()
+            .And.HaveStdOut("");
+
+        new DotnetCommand(Log, "project", "convert", "Program.cs")
+            .WithWorkingDirectory(testInstance.Path)
+            .Execute()
+            .Should().Pass();
+
+        File.ReadAllText(Path.Join(testInstance.Path, "Program", "Program.csproj"))
+            .Should().NotContain("PublishAot");
+    }
+
+    /// <summary>
+    /// <see href="https://github.com/dotnet/sdk/issues/57419"/>
+    /// </summary>
+    [TestMethod]
+    public void PublishAot_Default_MultiTargeting()
+    {
+        var testInstance = TestAssetsManager.CreateTestDirectory();
+        File.WriteAllText(Path.Join(testInstance.Path, "Program.cs"), """
+            #:property TargetFramework=
+            #:property TargetFrameworks=net12.0;net11.0
+            Console.WriteLine();
+            """);
+
+        new DotnetCommand(Log, "build", "-getProperty:PublishAot", "Program.cs")
+            .WithWorkingDirectory(testInstance.Path)
+            .Execute()
+            .Should().Pass()
+            .And.HaveStdOut("true");
+
+        new DotnetCommand(Log, "build", "-getProperty:PublishAot", "-f", "net12.0", "Program.cs")
+            .WithWorkingDirectory(testInstance.Path)
+            .Execute()
+            .Should().Pass()
+            .And.HaveStdOut("true");
+
+        new DotnetCommand(Log, "project", "convert", "Program.cs")
+            .WithWorkingDirectory(testInstance.Path)
+            .Execute()
+            .Should().Pass();
+
+        File.ReadAllText(Path.Join(testInstance.Path, "Program", "Program.csproj"))
+            .Should().Contain("<PublishAot>true</PublishAot>");
+    }
+
     [TestMethod]
     public void Define_01()
     {

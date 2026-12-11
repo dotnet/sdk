@@ -1882,7 +1882,6 @@ public sealed class RunFileTests_CscOnlyAndApi : RunFileTestBase
                         <TargetFramework>{ToolsetInfo.CurrentTargetFramework}</TargetFramework>
                         <ImplicitUsings>enable</ImplicitUsings>
                         <Nullable>enable</Nullable>
-                        <PublishAot>true</PublishAot>
                         <PackAsTool>true</PackAsTool>
                       </PropertyGroup>
 
@@ -1896,6 +1895,7 @@ public sealed class RunFileTests_CscOnlyAndApi : RunFileTestBase
                       <PropertyGroup>
                         <TargetFramework>net5.0</TargetFramework>
                         <LangVersion>preview</LangVersion>
+                        <PublishAot Condition="'$(PublishAot)' == '' and (('$(TargetFramework)' == '' and '$(TargetFrameworks)' != '') or $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net7.0')))">true</PublishAot>
                         <RestoreUseStaticGraphEvaluation>false</RestoreUseStaticGraphEvaluation>
                         <Features>$(Features);FileBasedProgram</Features>
                       </PropertyGroup>
@@ -1966,7 +1966,6 @@ public sealed class RunFileTests_CscOnlyAndApi : RunFileTestBase
                         <TargetFramework>{ToolsetInfo.CurrentTargetFramework}</TargetFramework>
                         <ImplicitUsings>enable</ImplicitUsings>
                         <Nullable>enable</Nullable>
-                        <PublishAot>true</PublishAot>
                         <PackAsTool>true</PackAsTool>
                       </PropertyGroup>
 
@@ -1978,6 +1977,7 @@ public sealed class RunFileTests_CscOnlyAndApi : RunFileTestBase
 
                       <PropertyGroup>
                         <P1>cs</P1>
+                        <PublishAot Condition="'$(PublishAot)' == '' and (('$(TargetFramework)' == '' and '$(TargetFrameworks)' != '') or $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net7.0')))">true</PublishAot>
                         <RestoreUseStaticGraphEvaluation>false</RestoreUseStaticGraphEvaluation>
                         <Features>$(Features);FileBasedProgram</Features>
                       </PropertyGroup>
@@ -2039,7 +2039,6 @@ public sealed class RunFileTests_CscOnlyAndApi : RunFileTestBase
                         <TargetFramework>{ToolsetInfo.CurrentTargetFramework}</TargetFramework>
                         <ImplicitUsings>enable</ImplicitUsings>
                         <Nullable>enable</Nullable>
-                        <PublishAot>true</PublishAot>
                         <PackAsTool>true</PackAsTool>
                       </PropertyGroup>
 
@@ -2050,6 +2049,7 @@ public sealed class RunFileTests_CscOnlyAndApi : RunFileTestBase
                       <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
 
                       <PropertyGroup>
+                        <PublishAot Condition="'$(PublishAot)' == '' and (('$(TargetFramework)' == '' and '$(TargetFrameworks)' != '') or $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net7.0')))">true</PublishAot>
                         <RestoreUseStaticGraphEvaluation>false</RestoreUseStaticGraphEvaluation>
                         <Features>$(Features);FileBasedProgram</Features>
                       </PropertyGroup>
@@ -2111,7 +2111,6 @@ public sealed class RunFileTests_CscOnlyAndApi : RunFileTestBase
                         <TargetFramework>{ToolsetInfo.CurrentTargetFramework}</TargetFramework>
                         <ImplicitUsings>enable</ImplicitUsings>
                         <Nullable>enable</Nullable>
-                        <PublishAot>true</PublishAot>
                         <PackAsTool>true</PackAsTool>
                       </PropertyGroup>
 
@@ -2122,6 +2121,7 @@ public sealed class RunFileTests_CscOnlyAndApi : RunFileTestBase
                       <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
 
                       <PropertyGroup>
+                        <PublishAot Condition="'$(PublishAot)' == '' and (('$(TargetFramework)' == '' and '$(TargetFrameworks)' != '') or $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net7.0')))">true</PublishAot>
                         <RestoreUseStaticGraphEvaluation>false</RestoreUseStaticGraphEvaluation>
                         <Features>$(Features);FileBasedProgram</Features>
                       </PropertyGroup>
@@ -2338,6 +2338,7 @@ public sealed class RunFileTests_CscOnlyAndApi : RunFileTestBase
 
         // TargetFramework can be evaluated.
         (await result.Project.GetPropertyValueAsync("TargetFramework")).Should().Be(ToolsetInfo.SdkTargetFramework);
+        (await result.Project.GetPropertyValueAsync("PublishAot")).Should().Be("true");
     }
 
     [TestMethod, CombinatorialData]
