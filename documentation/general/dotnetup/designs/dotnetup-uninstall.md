@@ -32,7 +32,8 @@ to the same installation.
 
 `dotnetup sdk uninstall` behaves as follows:
 
-- If the argument matches a command-line or migrated install spec, remove it
+- Unless `--keep-install-specs` is specified, if the argument matches a
+  command-line or migrated install spec, remove it
   without prompting and collect only installations newly unreferenced by that
   removal. If its resolved SDK remains installed, explain why and show the
   other specs resolving to it.
@@ -47,8 +48,9 @@ to the same installation.
 - If neither matches, report an error.
 
 The `--remove-install-specs` and `--keep-install-specs` options select the
-corresponding action without prompting. They preserve spec-first matching rather
-than forcing the argument to name a physical installation; see
+corresponding action without prompting. `--keep-install-specs` requires an exact
+installed version and removes only that installation, even if a spec matches.
+Otherwise, spec-first matching applies; see
 [Scripts and cancellation](#scripts-and-cancellation).
 
 Garbage collection has two levels: collecting installation records no remaining
@@ -62,8 +64,8 @@ operation:
 - When removing specs, collect an installation only if a spec selected it in
   that baseline and no remaining spec selects it after the removal.
 - An explicitly targeted installed version can be removed even if it was
-  already unreferenced. Spec-first matching still applies: an argument matching
-  a standalone spec removes that spec, not an independently chosen installation.
+  already unreferenced. Unless `--keep-install-specs` is specified, an argument
+  matching a standalone spec removes that spec, not an independently chosen installation.
 
 Component collection remains unchanged: delete directories no surviving
 installation references, including directories already orphaned before
@@ -294,8 +296,9 @@ SDK-only removal can expose an older installed SDK, but is not a persistent
 rollback policy. It neither downloads an older replacement nor prevents later
 operations from restoring the removed SDK.
 
-If `10.0.105` also had its own saved spec, spec-first matching would apply, as in scenario 5:
+If `10.0.105` also had its own saved spec, spec-first matching would apply by default, as in scenario 5:
 remove that spec, then explain that the channel still keeps the newer SDK.
+With `--keep-install-specs`, remove SDK `10.0.105` and retain all specs instead.
 
 ### 5. The argument matches a spec, but other specs keep the SDK
 
@@ -484,59 +487,47 @@ not assumed by the examples above.
 
 ## Scripts and cancellation
 
-Add two mutually exclusive options to SDK and runtime uninstall:
+When uninstalling an installed version that specs resolve to, the interactive
+prompt asks whether to remove those specs, keep them, or cancel. Two mutually
+exclusive options make that choice up front, so scripts never need the prompt:
 
-| Proposed option | When no standalone spec matches and the argument names an installed version |
+| Option | Action |
 | --- | --- |
-| `--remove-install-specs` | Remove the specs currently resolving to the named installation, then collect only newly unreferenced installations and run normal component collection. This is the first action in the interactive prompt. |
-| `--keep-install-specs` | Remove only the named installation record, leave all specs and other installation records unchanged, then run normal component collection. This is the "without modifying install specs" action. Later install or update commands may reinstall the version. |
-
-These are action choices, not a general `--yes` or `--force`. Either option skips
-the action-selection prompt in interactive and noninteractive use. Other errors
-and removal failures still return failure.
-
-For scenario 2, scripts can select either action explicitly:
+| `--remove-install-specs` | Remove the specs resolving to the named installation, then collect newly unreferenced installations. |
+| `--keep-install-specs` | Require an exact installed version; remove only that installation, even if a spec matches. Leave all specs unchanged. A later install or update may reinstall it. |
 
 ```console
 dotnetup sdk uninstall 10.0.103 --remove-install-specs
 dotnetup sdk uninstall 10.0.103 --keep-install-specs
 ```
 
-These are alternatives, not a sequence to run. The same choices apply when the
-affected specs include repository registrations, as in scenarios 3 and 4.
+Both actions then run normal component collection. The options choose an
+action; they are not a general `--yes` or `--force`, so other errors and
+removal failures still fail.
 
-Spec-first removal behaves the same with or without an interactive terminal:
-remove the matching spec, then report any retained SDK and the specs selecting
-it. Do not expand to other specs. The options do not override that behavior:
+How each case behaves:
 
-- `--remove-install-specs` is redundant when a standalone spec matches. Remove
-  only the matching standalone specs, collect only newly unreferenced
-  installations, and run normal component collection. Leave other specs
-  selecting the same installation unchanged.
-- `--keep-install-specs` is incompatible with a matching standalone spec, because
-  spec-first removal would delete that spec. Report the conflict and fail without
-  mutation. Do not silently ignore the option or switch to physical removal.
-- Passing both options is invalid and fails before mutation, regardless of the
-  target.
+| Argument | No option | `--remove-install-specs` | `--keep-install-specs` |
+| --- | --- | --- | --- |
+| Matches a standalone channel spec | Remove that spec only | Same (option is redundant) | Error: requires an exact version |
+| Matches a standalone exact-version spec | Remove that spec only | Same (option is redundant) | Remove only the installation; error if not installed |
+| Names an installed version that specs resolve to | Prompt, Cancel by default; error if not interactive | Remove those specs | Remove only the installation |
+| Names an installed version no spec resolves to | Remove the installation | Same | Same |
+| Matches nothing | Error (scenarios 6 and 8) | Error | Error |
 
-Without either option, an interactive physical-version uninstall with affected
-specs shows the action-selection prompt, with Cancel selected by default. Without
-an interactive terminal, it instead fails without mutation, reports those specs,
-and explains how to select `--remove-install-specs` or `--keep-install-specs`.
-Do not silently choose an action. If no specs resolve to the physical version,
-removing it requires no such choice.
+Passing both options or using `--keep-install-specs` with a channel
+is an error. Argument errors and cancellation leave the installation unchanged;
+removal failures can leave a partially removed installation.
+The noninteractive error lists the affected specs and names both
+options. Spec-first removal never expands to other specs selecting the same
+installation. Instead, it reports any retained SDK and the specs that still
+select it.
 
-Neither option turns an unregistered channel into a physical-version target or
-makes a missing target succeed. The not-found rules in scenarios 6 and 8 still
-apply.
-
-In an interactive plan, Cancel changes nothing. File changes while the prompt
-is open require revalidation before applying it. Automatic reconciliation of
-an edited/deleted `global.json` needs no approval, but must not cause an already
-approved plan to remove a different SDK, switch between keeping and removing
-specs, or forget an additional live repository. Revalidate the baseline as well
-as the proposed removals; do not combine a pre-prompt baseline with newly read
-repository requirements.
+If files change while the prompt is open, revalidate before applying the
+choice. Repository changes are reconciled automatically, but must not make an
+approved choice remove a different SDK, switch between keeping and removing
+specs, or drop a repository spec that is still live. Recompute the baseline
+from the same fresh read as the removals.
 
 ## Make the relationships visible in dotnetup list
 

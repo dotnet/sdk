@@ -27,7 +27,8 @@ component selects the core .NET runtime. Matching command-line and migration
 specifications are removed together. A runtime remains installed if another
 requirement or an installed SDK still needs it.
 
-Uninstall accepts one argument and matches standalone specs first. Otherwise, a
+Uninstall accepts one argument and matches standalone specs first unless
+`--keep-install-specs` is specified. Otherwise, a
 full installed version targets that installation. Use `runtime@11.0` or `11.0`
 for the core runtime, not `11.0@core`. Channels without a matching standalone spec
 are errors and are not resolved over the network.
@@ -39,7 +40,7 @@ are errors and are not resolved over the network.
 | `--manifest-path <MANIFEST_PATH>` | Use a custom manifest file. |
 | `--install-path <INSTALL_PATH>` | Select the installation root. |
 | `--remove-install-specs` | For a physical-version target, remove affected specs and run normal garbage collection. With a matching standalone spec, remove only matching standalone specs. |
-| `--keep-install-specs` | Remove only the named installation record and collect unused components without changing specs or other installation records. Invalid when a standalone spec matches. |
+| `--keep-install-specs` | Require an exact installed version. Remove only that installation record, even if a standalone spec matches, and collect unused components without changing specs or other installation records. |
 | `--interactive [true\|false]` | Enable the physical-version action prompt. Defaults to enabled outside CI when output is not redirected. |
 | `--non-interactive` | Disable prompts. Physical removal with affected specs requires an explicit action option. |
 | `-?`, `-h`, `--help` | Show command help. |
@@ -53,7 +54,8 @@ with their remaining requirements, using the `dotnetup list` columns and source 
 For a physical version with affected specs, select removal of those specs,
 removal without changing specs, or Cancel (the default). The two action options
 are mutually exclusive and bypass that prompt, not other errors. Without affected
-specs, only the named installation is removed. Keeping specs protects components
+specs, only the named installation is removed. `--keep-install-specs` requires a
+full version, not a channel. Keeping specs protects components
 referenced by every surviving installation record; a runtime's files can remain
 when another SDK still uses them. Later install or update commands may restore
 versions required by retained specs.

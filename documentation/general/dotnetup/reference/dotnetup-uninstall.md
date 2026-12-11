@@ -37,14 +37,15 @@ can be removed through that choice without modifying their `global.json` files.
 | `--manifest-path <MANIFEST_PATH>` | Use a custom manifest file. |
 | `--install-path <INSTALL_PATH>` | Select the installation root. Without this option, use the current managed root or the default installation root. |
 | `--remove-install-specs` | Remove affected specs for a physical-version target. A matching standalone spec is removed first, without expanding to other specs. |
-| `--keep-install-specs` | Remove only the named installation record, then collect unused components. Invalid when a standalone spec matches. |
+| `--keep-install-specs` | Require an exact installed version. Remove only that installation record, even if a standalone spec matches, preserve all specs, then collect unused components. |
 | `--interactive [true\|false]` | Enable the physical-version action prompt, with Cancel as the default. Defaults to enabled outside CI when output is not redirected. |
 | `--non-interactive` | Disable prompts. Physical removal with affected specs requires an action option. |
 | `-?`, `-h`, `--help` | Show command help. |
 
 ## Examples
 
-Remove a command-line or migration feature-band requirement:
+Remove a command-line or migration feature-band spec, or remove an exact
+installed version while keeping all specs:
 
 ```dotnetcli
 dotnetup uninstall 10.0.1xx

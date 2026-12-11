@@ -39,15 +39,16 @@ but `uninstall 11.0.100` can target that installed version.
 | `--manifest-path <MANIFEST_PATH>` | Use a custom manifest file. |
 | `--install-path <INSTALL_PATH>` | Select the installation root. |
 | `--remove-install-specs` | For a physical-version target, remove its affected specs and run normal garbage collection. When a standalone spec matches, remove only that matching spec. |
-| `--keep-install-specs` | Remove only the named installation record, preserve all specs and other installation records, then collect unused components. Invalid if a standalone spec matches. |
+| `--keep-install-specs` | Require an exact installed version. Remove only that installation record, even if a standalone spec matches; preserve all specs and other installation records, then collect unused components. |
 | `--interactive [true\|false]` | Enable the physical-version action prompt. Defaults to enabled outside CI when output is not redirected. |
 | `--non-interactive` | Disable prompts, even if `--interactive` is enabled. Physical removal with affected specs requires an action option. |
 | `-?`, `-h`, `--help` | Show command help. |
 
 ## Behavior
 
-Matching a standalone spec always takes precedence, whether it names a channel
-or an exact version. Remove matching command and migration specs without prompting,
+Unless `--keep-install-specs` is specified, matching a standalone spec takes
+precedence, whether it names a channel or an exact version.
+Remove matching command and migration specs without prompting,
 then run installation and component garbage collection across the root. Other
 unreferenced installations can be removed too. If the selected SDK stays installed,
 show the remaining specs in the same four-column table as `dotnetup list`.
@@ -59,8 +60,9 @@ explicit interactive mode, enter 1 or 2 for an action, or 3, Enter, Escape, or E
 to cancel. Without interactive mode, specify one of the mutually exclusive action
 options. An installed version with no affected specs is removed directly.
 
-Keeping specs removes only the named installation, then collects component
-directories unreferenced by any other installation record. Shared runtimes, hosts,
+`--keep-install-specs` requires an exact installed version, not a channel, even
+when a standalone spec matches. Keeping specs removes only the named installation,
+then collects component directories unreferenced by any other installation record. Shared runtimes, hosts,
 and packs remain protected, including those belonging to installations not selected
 by any spec. List can then show an older eligible SDK or `Not installed`. Later
 install or update commands may reinstall the removed version; keeping specs is

@@ -878,14 +878,14 @@ Or open a new terminal.</value>
     <value>Removes a runtime install spec or an installed runtime version and cleans up unused components.</value>
   </data>
   <data name="UninstallKeepSpecsOption" xml:space="preserve">
-    <value>Uninstall only the version without modifying install specs. Not valid when a standalone spec matches.</value>
+    <value>Uninstall only the exact version without modifying install specs, even if a standalone spec matches. Requires a full version, not a channel.</value>
   </data>
   <data name="UninstallConflictingOptions" xml:space="preserve">
     <value>--remove-install-specs and --keep-install-specs cannot be used together.</value>
     <comment>{Locked="--remove-install-specs"}{Locked="--keep-install-specs"}</comment>
   </data>
-  <data name="UninstallKeepMatchingSpec" xml:space="preserve">
-    <value>The argument matches a standalone install spec. --keep-install-specs cannot be used because uninstall removes that spec first. Run dotnetup list to see install specs.</value>
+  <data name="UninstallKeepRequiresVersion" xml:space="preserve">
+    <value>--keep-install-specs requires a full version, not a channel. Run dotnetup list to see installed versions.</value>
     <comment>{Locked="--keep-install-specs"}{Locked="dotnetup list"}</comment>
   </data>
   <data name="UninstallTargetNotFound" xml:space="preserve">

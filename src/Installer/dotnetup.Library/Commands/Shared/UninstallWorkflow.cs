@@ -28,6 +28,12 @@ internal static class UninstallWorkflow
         UninstallAction action = UninstallAction.Unspecified,
         Func<UninstallAction>? chooseAction = null)
     {
+        if (action == UninstallAction.KeepSpecs && !ReleaseVersion.TryParse(versionOrChannel, out _))
+        {
+            throw new DotnetInstallException(DotnetInstallErrorCode.InvalidArguments,
+                Strings.UninstallKeepRequiresVersion);
+        }
+
         using var mutex = new ScopedMutex(Constants.MutexNames.ModifyInstallationStates);
         var manifest = new DotnetupSharedManifest(manifestPath);
         var path = ResolveInstallPath(installPath, new DotnetEnvironmentManager());
@@ -44,15 +50,7 @@ internal static class UninstallWorkflow
             .Select(pair => pair.Resolution.Installation).OfType<Installation>().Distinct().ToList();
         var keepSpecs = false;
 
-        if (matchingSpecs.Count > 0)
-        {
-            if (action == UninstallAction.KeepSpecs)
-            {
-                throw new DotnetInstallException(DotnetInstallErrorCode.InvalidArguments,
-                    Strings.UninstallKeepMatchingSpec);
-            }
-        }
-        else
+        if (matchingSpecs.Count == 0 || action == UninstallAction.KeepSpecs)
         {
             var target = ReleaseVersion.TryParse(versionOrChannel, out _)
                 ? snapshot.Available.FirstOrDefault(i =>

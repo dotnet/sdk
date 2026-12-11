@@ -232,6 +232,18 @@ public sealed class PhysicalUninstallTests : IDisposable
     }
 
     [TestMethod]
+    public void KeepSpecs_MissingVersionWithMatchingSpec_DoesNotRemoveSpec()
+    {
+        _fixture.AddSpecs(InstallComponent.SDK, "8.0.100");
+        var before = File.ReadAllText(_fixture.Environment.ManifestPath);
+
+        Action uninstall = () => Execute("8.0.100", InstallComponent.SDK, UninstallAction.KeepSpecs);
+
+        uninstall.Should().Throw<DotnetInstallException>().Which.ErrorCode.Should().Be(DotnetInstallErrorCode.UninstallTargetNotFound);
+        File.ReadAllText(_fixture.Environment.ManifestPath).Should().Be(before);
+    }
+
+    [TestMethod]
     public void MissingRoot_StillAllowsSpecOnlyRemovalAndKeepsOtherUnsatisfiedSpecs()
     {
         _fixture.AddSpecs(InstallComponent.SDK, "8.0.100", "9.0.100");
@@ -246,21 +258,23 @@ public sealed class PhysicalUninstallTests : IDisposable
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public void MatchingSpec_KeepsSpecFirstBehavior(bool keep)
+    public void MatchingExactSpec_KeepTargetsInstallationOtherwiseRemovesSpec(bool keep)
     {
         _fixture.AddInstallation(InstallComponent.SDK, "8.0.100");
         _fixture.AddSpecs(InstallComponent.SDK, "8.0.100", "8");
-        var before = File.ReadAllText(_fixture.Environment.ManifestPath);
-        Action uninstall = () => Execute("8.0.100", InstallComponent.SDK,
+        var before = _fixture.ReadRoot();
+
+        Execute("8.0.100", InstallComponent.SDK,
             keep ? UninstallAction.KeepSpecs : UninstallAction.RemoveSpecs);
+
         if (keep)
         {
-            uninstall.Should().Throw<DotnetInstallException>().WithMessage("*matches a standalone install spec*");
-            File.ReadAllText(_fixture.Environment.ManifestPath).Should().Be(before);
+            _fixture.ReadRoot().InstallSpecs.Should().BeEquivalentTo(before.InstallSpecs);
+            _fixture.ReadRoot().Installations.Should().BeEmpty();
+            Directory.Exists(Path.Combine(Root.Path, "sdk", "8.0.100")).Should().BeFalse();
         }
         else
         {
-            uninstall();
             _fixture.ReadRoot().InstallSpecs.Should().ContainSingle().Which.VersionOrChannel.Should().Be("8");
             _fixture.ReadRoot().Installations.Should().ContainSingle();
         }

@@ -230,16 +230,54 @@ public class UninstallEndToEndTests : IDisposable
     }
 
     [TestMethod]
-    public void KeepWithMatchingSpec_IsRejectedBeforeMutation()
+    [DataRow("sdk", "11.0.100", InstallComponent.SDK, false)]
+    [DataRow("alias", "11.0.100", InstallComponent.SDK, true)]
+    [DataRow("runtime", "11.0.0", InstallComponent.Runtime, false)]
+    [DataRow("runtime", "runtime@11.0.0", InstallComponent.Runtime, true)]
+    [DataRow("runtime", "aspnetcore@11.0.0", InstallComponent.ASPNETCore, false)]
+    [DataRow("runtime", "windowsdesktop@11.0.0", InstallComponent.WindowsDesktop, true)]
+    public void KeepWithMatchingExactSpec_RemovesVersionAndPreservesSpecs(
+        string noun, string argument, InstallComponent component, bool migrated)
     {
-        _fixture.AddInstallation(InstallComponent.SDK, "11.0.100");
-        _fixture.AddSpecs(InstallComponent.SDK, "11.0.100", "11.0");
+        var version = component == InstallComponent.SDK ? "11.0.100" : "11.0.0";
+        _fixture.AddInstallation(component, version);
+        _fixture.AddSpecs(component, version, "11.0");
+        _fixture.AlterManifest(root => root.InstallSpecs.ForEach(spec =>
+            spec.InstallSource = migrated ? InstallSource.Migration : InstallSource.Explicit));
+        var before = _fixture.ReadRoot();
+
+        var output = Run(Command(noun, argument), out var exitCode, "", "--non-interactive", "--keep-install-specs");
+
+        exitCode.Should().Be(0, output);
+        output.Should().NotContain("Choose an action:");
+        _fixture.ReadRoot().InstallSpecs.Should().BeEquivalentTo(before.InstallSpecs);
+        _fixture.ReadRoot().Installations.Should().BeEmpty();
+        AssertFilesRemoved(component, version);
+    }
+
+    [TestMethod]
+    [DataRow("sdk", "", "11.0", InstallComponent.SDK, true)]
+    [DataRow("sdk", "", "11.0", InstallComponent.SDK, false)]
+    [DataRow("sdk", "", "11.0.1xx", InstallComponent.SDK, true)]
+    [DataRow("sdk", "", "latest", InstallComponent.SDK, true)]
+    [DataRow("alias", "", "11.0", InstallComponent.SDK, true)]
+    [DataRow("runtime", "", "11.0", InstallComponent.Runtime, true)]
+    [DataRow("runtime", "aspnetcore@", "11.0", InstallComponent.ASPNETCore, true)]
+    [DataRow("runtime", "windowsdesktop@", "11.0", InstallComponent.WindowsDesktop, true)]
+    public void KeepWithChannel_IsRejectedBeforeMutation(
+        string noun, string prefix, string channel, InstallComponent component, bool matchingSpec)
+    {
+        _fixture.AddInstallation(component, component == InstallComponent.SDK ? "11.0.100" : "11.0.0");
+        if (matchingSpec)
+        {
+            _fixture.AddSpecs(component, channel);
+        }
         var before = File.ReadAllText(_fixture.Environment.ManifestPath);
 
-        var output = Run(["sdk", "uninstall", "11.0.100"], out var exitCode, "", "--keep-install-specs");
+        var output = Run(Command(noun, prefix + channel), out var exitCode, "", "--keep-install-specs");
 
         exitCode.Should().Be(1, output);
-        Compact(output).Should().Contain("matches a standalone install spec");
+        Compact(output).Should().Contain("--keep-install-specs requires a full version, not a channel");
         File.ReadAllText(_fixture.Environment.ManifestPath).Should().Be(before);
     }
 

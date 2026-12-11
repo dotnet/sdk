@@ -1006,14 +1006,14 @@ Or open a new terminal.</target>
         <target state="new">Uninstall {0} {1} without modifying install specs</target>
         <note>{0} is the component name; {1} is its version.</note>
       </trans-unit>
-      <trans-unit id="UninstallKeepMatchingSpec">
-        <source>The argument matches a standalone install spec. --keep-install-specs cannot be used because uninstall removes that spec first. Run dotnetup list to see install specs.</source>
-        <target state="new">The argument matches a standalone install spec. --keep-install-specs cannot be used because uninstall removes that spec first. Run dotnetup list to see install specs.</target>
+      <trans-unit id="UninstallKeepRequiresVersion">
+        <source>--keep-install-specs requires a full version, not a channel. Run dotnetup list to see installed versions.</source>
+        <target state="new">--keep-install-specs requires a full version, not a channel. Run dotnetup list to see installed versions.</target>
         <note>{Locked="--keep-install-specs"}{Locked="dotnetup list"}</note>
       </trans-unit>
       <trans-unit id="UninstallKeepSpecsOption">
-        <source>Uninstall only the version without modifying install specs. Not valid when a standalone spec matches.</source>
-        <target state="new">Uninstall only the version without modifying install specs. Not valid when a standalone spec matches.</target>
+        <source>Uninstall only the exact version without modifying install specs, even if a standalone spec matches. Requires a full version, not a channel.</source>
+        <target state="new">Uninstall only the exact version without modifying install specs, even if a standalone spec matches. Requires a full version, not a channel.</target>
         <note />
       </trans-unit>
       <trans-unit id="UninstallKeptSpecs">
