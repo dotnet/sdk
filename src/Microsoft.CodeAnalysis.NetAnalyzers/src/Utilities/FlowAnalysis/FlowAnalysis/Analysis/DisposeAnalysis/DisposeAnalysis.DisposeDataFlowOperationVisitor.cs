@@ -203,7 +203,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.DisposeAnalysis
             protected override void UpdateValuesForAnalysisData(DisposeAnalysisData targetAnalysisData)
                 => UpdateValuesForAnalysisData(targetAnalysisData, CurrentAnalysisData);
             protected override DisposeAnalysisData GetClonedAnalysisData(DisposeAnalysisData analysisData)
-                => GetClonedAnalysisDataHelper(CurrentAnalysisData);
+                => GetClonedAnalysisDataHelper(analysisData);
             public override DisposeAnalysisData GetEmptyAnalysisData()
                 => GetEmptyAnalysisDataHelper();
             protected override DisposeAnalysisData GetExitBlockOutputData(DisposeAnalysisResult analysisResult)
