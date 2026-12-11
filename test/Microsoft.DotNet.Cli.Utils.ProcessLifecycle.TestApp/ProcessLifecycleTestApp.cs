@@ -12,36 +12,38 @@ public static partial class ProcessLifecycleTestApp
 {
     public static int Main(string[] args)
     {
-        string childMode = args[0];
+        ProcessLifecycleTestMode childMode = Enum.Parse<ProcessLifecycleTestMode>(args[0]);
         string markerPath = args[1];
 
-        if (childMode == "lifecycle-reaper-parent")
+        if (childMode == ProcessLifecycleTestMode.LifecycleReaperParent)
         {
             using IDisposable lifecycle = ProcessLifecycle.Initialize();
             RunReaperParent(args, markerPath, childMode);
             return 0;
         }
 
-        if (childMode == "lifecycle-command-parent")
+        if (childMode == ProcessLifecycleTestMode.LifecycleCommandParent)
         {
             using IDisposable lifecycle = ProcessLifecycle.Initialize();
             return RunCommandParent(args, markerPath);
         }
 
-        if (childMode is "reaper-parent" or "uncooperative-reaper-parent")
+        if (childMode is ProcessLifecycleTestMode.ReaperParent or ProcessLifecycleTestMode.UncooperativeReaperParent)
         {
             RunReaperParent(args, markerPath, childMode);
             return 0;
         }
 
-        if (childMode is "signal-child" or "delayed-signal-child")
+        if (childMode is ProcessLifecycleTestMode.SignalChild or ProcessLifecycleTestMode.DelayedSignalChild)
         {
             // A delay longer than Command's termination polling interval exposes any premature kill.
-            RunSignalChild(markerPath, childMode == "delayed-signal-child" ? TimeSpan.FromMilliseconds(250) : TimeSpan.Zero);
+            RunSignalChild(
+                markerPath,
+                childMode == ProcessLifecycleTestMode.DelayedSignalChild ? TimeSpan.FromMilliseconds(250) : TimeSpan.Zero);
             return 0;
         }
 
-        if (childMode == "ignoring-signal-child")
+        if (childMode == ProcessLifecycleTestMode.IgnoringSignalChild)
         {
             RunIgnoringSignalChild(markerPath);
             return 0;
@@ -70,36 +72,37 @@ public static partial class ProcessLifecycleTestApp
 
         using IDisposable processLifecycle = ProcessLifecycle.Initialize();
         CancellationToken cancellationToken = ProcessLifecycle.CancellationToken;
-        using CancellationTokenRegistration registration = childMode is "uncooperative" or "repeated"
-            ? cancellationToken.Register(() => WriteMarker(markerPath, "signal-cancelled"))
-            : default;
+        using CancellationTokenRegistration registration =
+            childMode is ProcessLifecycleTestMode.Uncooperative or ProcessLifecycleTestMode.Repeated
+                ? cancellationToken.Register(() => WriteMarker(markerPath, "signal-cancelled"))
+                : default;
         // Cooperative cancellation tests must not race the automatic shutdown deadline on busy workers.
-        using IDisposable? cooperativeTimeout = childMode == "cooperative"
+        using IDisposable? cooperativeTimeout = childMode == ProcessLifecycleTestMode.Cooperative
             ? ProcessLifecycle.OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan)
             : null;
 
         WriteMarker(markerPath, "ready");
 
-        if (childMode == "repeated")
+        if (childMode == ProcessLifecycleTestMode.Repeated)
         {
             using IDisposable softCancellationTimeout =
                 ProcessLifecycle.OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan);
             Thread.Sleep(Timeout.Infinite);
         }
 
-        if (childMode == "uncooperative")
+        if (childMode == ProcessLifecycleTestMode.Uncooperative)
         {
             Thread.Sleep(Timeout.Infinite);
         }
 
-        if (childMode == "forceful-cooperative")
+        if (childMode == ProcessLifecycleTestMode.ForcefulCooperative)
         {
             ProcessLifecycle.ForcefulCancellationToken.WaitHandle.WaitOne();
             WriteMarker(markerPath, "forceful-cancelled");
             return GetSignalExitCode(cancellationToken);
         }
 
-        if (childMode == "extended-grace")
+        if (childMode == ProcessLifecycleTestMode.ExtendedGrace)
         {
             cancellationToken.WaitHandle.WaitOne();
             using IDisposable softCancellationTimeout =
@@ -124,13 +127,13 @@ public static partial class ProcessLifecycleTestApp
         writer.Write(value);
     }
 
-    private static void RunReaperParent(string[] args, string markerPath, string childMode)
+    private static void RunReaperParent(string[] args, string markerPath, ProcessLifecycleTestMode childMode)
     {
         using Process signalChild = CreateChildProcess(
             args,
-            childMode is "reaper-parent" or "lifecycle-reaper-parent"
-                ? "signal-child"
-                : "ignoring-signal-child");
+            childMode is ProcessLifecycleTestMode.ReaperParent or ProcessLifecycleTestMode.LifecycleReaperParent
+                ? ProcessLifecycleTestMode.SignalChild
+                : ProcessLifecycleTestMode.IgnoringSignalChild);
         using ProcessReaper reaper = ProcessReaper.Create(signalChild);
 
         signalChild.Start();
@@ -142,7 +145,7 @@ public static partial class ProcessLifecycleTestApp
 
     private static int RunCommandParent(string[] args, string markerPath)
     {
-        using Process signalChild = CreateChildProcess(args, "delayed-signal-child");
+        using Process signalChild = CreateChildProcess(args, ProcessLifecycleTestMode.DelayedSignalChild);
         try
         {
             return new Command(signalChild).Execute(
@@ -160,7 +163,7 @@ public static partial class ProcessLifecycleTestApp
         }
     }
 
-    private static Process CreateChildProcess(string[] args, string childMode)
+    private static Process CreateChildProcess(string[] args, ProcessLifecycleTestMode childMode)
     {
         ProcessStartInfo startInfo = new(args[2])
         {
@@ -174,7 +177,7 @@ public static partial class ProcessLifecycleTestApp
         startInfo.ArgumentList.Add("--depsfile");
         startInfo.ArgumentList.Add(args[5]);
         startInfo.ArgumentList.Add(args[3]);
-        startInfo.ArgumentList.Add(childMode);
+        startInfo.ArgumentList.Add(childMode.ToString());
         startInfo.ArgumentList.Add(args[1]);
         startInfo.ArgumentList.Add(args[2]);
         startInfo.ArgumentList.Add(args[3]);
