@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Threading.Tasks;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.PointsToAnalysis;
 using Microsoft.CodeAnalysis.Testing;
 using Test.Utilities;
@@ -21,6 +22,155 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     public class DisposableFieldsShouldBeDisposedTests
     {
         public TestContext TestContext { get; set; }
+
+        [TestMethod]
+        [DataRow("object", "_worker.Dispose();", false)]
+        [DataRow("System.Threading.Lock", "_worker.Dispose();", false)]
+        // Touch records the worker's NotDisposed state in the caller before entering the helper.
+        [DataRow("object", "_worker.Touch();", true)]
+        [DataRow("System.Threading.Lock", "_worker.Touch();", true)]
+        [DataRow("object", "", true)]
+        [DataRow("System.Threading.Lock", "", true)]
+        [WorkItem(57136, "https://github.com/dotnet/sdk/issues/57136")]
+        public async Task DisposableFieldTrackingAcrossHelperWithLockAsync(string gateType, string firstWorkerCall, bool expectDiagnostic)
+        {
+            var test = new VerifyCS.Test
+            {
+                TestCode = $$"""
+                    #nullable enable
+                    using System;
+                    using System.IO;
+                    using System.Threading;
+
+                    internal sealed class WorkerHost : IDisposable
+                    {
+                        private readonly PeriodicWorker {|#0:_worker|} = new();
+                        private readonly MemoryStream _buffer = new();
+
+                        public void Dispose()
+                        {
+                            {{firstWorkerCall}}
+                            try
+                            {
+                                StopWorker();
+                            }
+                            finally
+                            {
+                                _buffer.Dispose();
+                            }
+                        }
+
+                        private void StopWorker() => _worker.Stop();
+                    }
+
+                    internal sealed class PeriodicWorker : IDisposable
+                    {
+                        private readonly {{gateType}} _gate = new();
+                        private readonly Timer _timer = new(_ => { });
+
+                        public void Dispose() => Stop();
+
+                        public void Touch() { }
+
+                        public void Stop()
+                        {
+                            lock (_gate)
+                            {
+                                _timer.Dispose();
+                            }
+                        }
+                    }
+                    """,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                LanguageVersion = LanguageVersion.CSharp13,
+            };
+
+            if (expectDiagnostic)
+            {
+                test.ExpectedDiagnostics.Add(VerifyCS.Diagnostic()
+                    .WithLocation(0)
+                    .WithArguments("WorkerHost", "_worker", "PeriodicWorker"));
+            }
+
+            await test.RunAsync(TestContext.CancellationToken);
+        }
+
+        [TestMethod, WorkItem(57136, "https://github.com/dotnet/sdk/issues/57136")]
+        public async Task DisposableFieldTrackingAcrossHelperAfterAsyncDisposal_NoDiagnosticAsync()
+        {
+            await new VerifyCS.Test
+            {
+                TestCode = """
+                    #nullable enable
+                    using System;
+                    using System.IO;
+                    using System.Threading.Tasks;
+
+                    sealed class WorkerHost : IAsyncDisposable
+                    {
+                        private readonly Worker _worker = new Worker();
+
+                        public async ValueTask DisposeAsync()
+                        {
+                            await _worker.DisposeAsync();
+                            using (var buffer = new MemoryStream())
+                            {
+                                StopWorker();
+                            }
+                        }
+
+                        private void StopWorker() => _worker.Stop();
+                    }
+
+                    sealed class Worker : IAsyncDisposable
+                    {
+                        public ValueTask DisposeAsync() => default;
+                        public void Stop() { }
+                    }
+                    """,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                LanguageVersion = LanguageVersion.CSharp8,
+            }.RunAsync(TestContext.CancellationToken);
+        }
+
+        [TestMethod, WorkItem(57136, "https://github.com/dotnet/sdk/issues/57136")]
+        public async Task DisposableFieldTrackingAcrossHelperInUsing_VisualBasic_NoDiagnosticAsync()
+        {
+            await new VerifyVB.Test
+            {
+                TestCode = """
+                    Imports System
+                    Imports System.IO
+
+                    NotInheritable Class WorkerHost
+                        Implements IDisposable
+
+                        Private ReadOnly _worker As New Worker()
+
+                        Public Sub Dispose() Implements IDisposable.Dispose
+                            _worker.Dispose()
+                            Using buffer As New MemoryStream()
+                                StopWorker()
+                            End Using
+                        End Sub
+
+                        Private Sub StopWorker()
+                            _worker.Stop()
+                        End Sub
+                    End Class
+
+                    NotInheritable Class Worker
+                        Implements IDisposable
+
+                        Public Sub Dispose() Implements IDisposable.Dispose
+                        End Sub
+
+                        Public Sub [Stop]()
+                        End Sub
+                    End Class
+                    """,
+            }.RunAsync(TestContext.CancellationToken);
+        }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)
 #pragma warning disable RS0030 // Do not use banned APIs
