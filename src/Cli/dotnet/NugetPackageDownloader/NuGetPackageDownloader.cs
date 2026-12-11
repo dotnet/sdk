@@ -669,9 +669,7 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
 
         if (_restoreActionConfig.DisableParallel)
         {
-            foundPackagesBySource = [.. packageSources.Select(source => GetPackageMetadataAsync(source,
-                packageIdentifier,
-                true, false, cancellationToken).ConfigureAwait(false).GetAwaiter().GetResult())];
+            foundPackagesBySource = await GetPackageMetadataSequentiallyAsync(packageSources, packageIdentifier, cancellationToken).ConfigureAwait(false);
         }
         else
         {
@@ -755,9 +753,7 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
 
         if (_restoreActionConfig.DisableParallel)
         {
-            foundPackagesBySource = [.. packageSources.Select(source => GetPackageMetadataAsync(source,
-                packageIdentifier,
-                true, false, cancellationToken).ConfigureAwait(false).GetAwaiter().GetResult())];
+            foundPackagesBySource = await GetPackageMetadataSequentiallyAsync(packageSources, packageIdentifier, cancellationToken).ConfigureAwait(false);
         }
         else
         {
@@ -886,7 +882,7 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
         {
             foreach (Task<(PackageSource source, IEnumerable<IPackageSearchMetadata> foundPackages)> task in tasks)
             {
-                var result = task.ConfigureAwait(false).GetAwaiter().GetResult();
+                var result = await task.ConfigureAwait(false);
                 if (TryGetPackageMetadata(result, out (PackageSource, IPackageSearchMetadata) packageMetadataAsync))
                 {
                     return packageMetadataAsync;
@@ -918,6 +914,18 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
         throw new NuGetPackageNotFoundException(string.Format(CliStrings.IsNotFoundInNuGetFeeds,
                                     GenerateVersionRangeErrorDescription(packageIdentifier, new VersionRange(minVersion: packageVersion, maxVersion: packageVersion, includeMaxVersion: true)),
                                     string.Join(";", sources.Select(s => s.Source))));
+    }
+
+    private async Task<(PackageSource source, IEnumerable<IPackageSearchMetadata> foundPackages)[]>
+        GetPackageMetadataSequentiallyAsync(IEnumerable<PackageSource> packageSources, string packageIdentifier, CancellationToken cancellationToken)
+    {
+        var results = new List<(PackageSource source, IEnumerable<IPackageSearchMetadata> foundPackages)>();
+        foreach (PackageSource source in packageSources)
+        {
+            results.Add(await GetPackageMetadataAsync(source, packageIdentifier, true, false, cancellationToken).ConfigureAwait(false));
+        }
+
+        return [.. results];
     }
 
     private async Task<(PackageSource source, IEnumerable<IPackageSearchMetadata> foundPackages)>
