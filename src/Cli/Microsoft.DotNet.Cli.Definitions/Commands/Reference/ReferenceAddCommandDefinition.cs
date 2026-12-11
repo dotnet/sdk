@@ -3,6 +3,7 @@
 
 using System.CommandLine;
 using System.CommandLine.StaticCompletions;
+using Microsoft.DotNet.Cli.CommandLine;
 
 namespace Microsoft.DotNet.Cli.Commands.Reference.Add;
 
@@ -43,6 +44,7 @@ internal abstract class ReferenceAddCommandDefinitionBase : Command
 
     public readonly Option<string> FrameworkOption = new("--framework", "-f")
     {
+        TelemetryPolicy = CommonOptions.FrameworkTelemetryPolicy,
         Description = CommandDefinitionStrings.ReferenceAddCmdFrameworkDescription,
         HelpName = CommandDefinitionStrings.CommonCmdFramework,
         IsDynamic = true,

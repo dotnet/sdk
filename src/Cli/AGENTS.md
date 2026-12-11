@@ -161,7 +161,8 @@ Maintainers often found these problems in CLI reviews:
 - **Options.** Option names are lowercase ([#24446](https://github.com/dotnet/sdk/pull/24446)).
   Do not use a short alias that already has a different meaning in the CLI, such as
   `-f` ([#18502](https://github.com/dotnet/sdk/pull/18502)). An option with a fixed set
-  of values restricts them in the parser, with an enum or `AcceptOnlyFromAmong`
+  of values restricts them in the parser, with an enum or `AcceptOnlyFromAmongWithTracking`
+  (which also registers the values as the telemetry allowlist)
   ([#29017](https://github.com/dotnet/sdk/pull/29017)).
 - **Boolean flags.** `Option<bool>` accepts an optional value by default (arity
   `ZeroOrOne`), so `--flag false` parses. A flag that does not take an explicit `true`
@@ -188,6 +189,13 @@ Maintainers often found these problems in CLI reviews:
   ([#26427](https://github.com/dotnet/sdk/pull/26427), [#27042](https://github.com/dotnet/sdk/pull/27042)).
   Do not rename existing telemetry properties
   ([#29131](https://github.com/dotnet/sdk/pull/29131)).
+  Commands report their symbol `Name`; set `HashTelemetryName` when a command name
+  comes from user or machine state. Set `TelemetryPolicy` on an option, argument, or
+  shared factory only after reviewing its privacy requirements. Unannotated `bool` and
+  enum values are collected by default; other unannotated values are omitted. Do not
+  collect paths, credentials, source URLs, or arbitrary passthrough values, even as
+  hashes. See the [`command/complete` telemetry rules](../../documentation/project-docs/telemetry.md#commandcomplete)
+  and [`CommandInvocationTelemetry`](dotnet/Telemetry/CommandInvocationTelemetry.cs).
 
 ## Per-command services
 

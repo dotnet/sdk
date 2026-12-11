@@ -105,7 +105,7 @@ internal sealed class ExporterSettingsScope : IDisposable
 
 internal sealed class AzureExporterTestScope : IDisposable
 {
-    internal const string CliEventName = "dotnet/cli/toplevelparser/command";
+    internal const string CliEventName = "dotnet/cli/command/complete";
     internal string InstrumentationKey { get; } = Guid.NewGuid().ToString();
     internal string StorageDirectory { get; } = Path.Combine(Path.GetTempPath(), "SdkAzureExporterTests", Guid.NewGuid().ToString("N"));
     internal ActivitySource Source { get; } = new("SdkAzureExporterTests." + Guid.NewGuid().ToString("N"));
@@ -145,7 +145,9 @@ internal sealed class AzureExporterTestScope : IDisposable
             activity.AddEvent(new ActivityEvent(CliEventName, tags: new ActivityTagsCollection
             {
                 ["SessionId"] = sessionId,
-                ["verb"] = "build",
+                ["command"] = "dotnet build",
+                ["exitCode"] = "0",
+                ["durationMs"] = "1",
                 ["event id"] = Guid.NewGuid().ToString(),
             }));
         }

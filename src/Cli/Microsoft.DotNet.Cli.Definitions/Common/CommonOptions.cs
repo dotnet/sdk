@@ -5,8 +5,10 @@ using System.Collections.ObjectModel;
 using System.CommandLine;
 using System.CommandLine.Parsing;
 using System.CommandLine.StaticCompletions;
+using System.Reflection;
 using Microsoft.DotNet.Cli.CommandLine;
 using Microsoft.DotNet.Cli.Utils;
+using NuGet.Frameworks;
 
 namespace Microsoft.DotNet.Cli;
 
@@ -17,7 +19,7 @@ internal static class CommonOptions
         Description = CommandDefinitionStrings.YesOptionDescription,
         Arity = ArgumentArity.Zero,
         IsDynamic = true,
-        Hidden = hidden
+        Hidden = hidden,
     };
 
     public static Option<ReadOnlyDictionary<string, string>?> CreatePropertyOption() =>
@@ -74,7 +76,8 @@ internal static class CommonOptions
             DefaultValueFactory = _ => defaultTargetName is not null ? [defaultTargetName] : null,
             CustomParser = r => SplitMSBuildValues(defaultTargetName, r),
             Hidden = true,
-            Arity = ArgumentArity.ZeroOrMore
+            Arity = ArgumentArity.ZeroOrMore,
+            TelemetryPolicy = TelemetryValuePolicy.Hash
         }
         .ForwardAsMany(targets => ForwardTargetsAndAdditionalProperties(targets, additionalProperties))
         .AllowSingleArgPerToken();
@@ -87,7 +90,8 @@ internal static class CommonOptions
             DefaultValueFactory = _ => [defaultTargetName],
             CustomParser = r => SplitMSBuildValues(defaultTargetName, r),
             Hidden = true,
-            Arity = ArgumentArity.ZeroOrMore
+            Arity = ArgumentArity.ZeroOrMore,
+            TelemetryPolicy = TelemetryValuePolicy.Hash
         }
         // we know there will be at least one target, so we return an enumerable with at least one item
         .ForwardAsMany(targets => ForwardTargetsAndAdditionalProperties(targets, additionalProperties))
@@ -144,7 +148,7 @@ internal static class CommonOptions
         {
             Description = CommandDefinitionStrings.VerbosityOptionDescription,
             HelpName = CommandDefinitionStrings.LevelArgumentName,
-            DefaultValueFactory = _ => defaultVerbosity
+            DefaultValueFactory = _ => defaultVerbosity,
         }
         .ForwardAsSingle(o => $"--verbosity:{o}")
         .AggregateRepeatedTokens();
@@ -153,7 +157,7 @@ internal static class CommonOptions
         new Option<VerbosityOptions?>("--verbosity", "-v", "--v", "-verbosity", "/v", "/verbosity")
         {
             Description = CommandDefinitionStrings.VerbosityOptionDescription,
-            HelpName = CommandDefinitionStrings.LevelArgumentName
+            HelpName = CommandDefinitionStrings.LevelArgumentName,
         }
         .ForwardAsSingle(o => $"--verbosity:{o}")
         .AggregateRepeatedTokens();
@@ -163,19 +167,34 @@ internal static class CommonOptions
         {
             Description = CommandDefinitionStrings.VerbosityOptionDescription,
             HelpName = CommandDefinitionStrings.LevelArgumentName,
-            Hidden = true
+            Hidden = true,
         }
         .ForwardAsSingle(o => $"--verbosity:{o}")
         .AggregateRepeatedTokens();
 
     public const string FrameworkOptionName = "--framework";
 
+    /// <summary>
+    /// Reports the framework short names that NuGet defines in <see cref="FrameworkConstants.CommonFrameworks"/>
+    /// in plain text. Aliases, platform-specific frameworks, and other values are hashed.
+    /// </summary>
+    public static TelemetryValuePolicy FrameworkTelemetryPolicy { get; } =
+        TelemetryValuePolicy.AllowListOrHash(GetCommonFrameworkShortNames);
+
+    private static IEnumerable<string> GetCommonFrameworkShortNames() =>
+        typeof(FrameworkConstants.CommonFrameworks).GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Select(field => field.GetValue(null))
+            .OfType<NuGetFramework>()
+            .Select(framework => framework.GetShortFolderName())
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+
     public static Option<string> CreateFrameworkOption(string description) =>
         new Option<string>(FrameworkOptionName, "-f")
         {
             Description = description,
             HelpName = CommandDefinitionStrings.FrameworkArgumentName,
-            IsDynamic = true
+            IsDynamic = true,
+            TelemetryPolicy = FrameworkTelemetryPolicy
         }
         .ForwardAsSingle(o => $"--property:TargetFramework={o}");
 
@@ -192,10 +211,14 @@ internal static class CommonOptions
         new Option<bool>("--use-current-runtime", "--ucr")
         {
             Description = description,
-            Arity = ArgumentArity.Zero
+            Arity = ArgumentArity.Zero,
         }.ForwardAs("--property:UseCurrentRuntimeIdentifier=True");
 
     public const string ConfigurationOptionName = "--configuration";
+
+    /// <summary>Reports the configurations that SDK projects define by default in plain text and hashes custom ones.</summary>
+    public static TelemetryValuePolicy ConfigurationTelemetryPolicy { get; } =
+        TelemetryValuePolicy.AllowListOrHash("Debug", "Release");
 
     public static Option<string?> CreateConfigurationOption(string description) =>
         new Option<string?>(ConfigurationOptionName, "-c")
@@ -203,6 +226,7 @@ internal static class CommonOptions
             Description = description,
             HelpName = CommandDefinitionStrings.ConfigurationArgumentName,
             IsDynamic = true,
+            TelemetryPolicy = ConfigurationTelemetryPolicy,
             DefaultValueFactory = _ =>
             {
                 string? configuration = Environment.GetEnvironmentVariable("Configuration");
@@ -230,14 +254,14 @@ internal static class CommonOptions
     public static Option<bool> CreateNoRestoreOption() => new Option<bool>("--no-restore")
     {
         Description = CommandDefinitionStrings.NoRestoreDescription,
-        Arity = ArgumentArity.Zero
+        Arity = ArgumentArity.Zero,
     }.ForwardAs("-restore:false");
 
     public static Option<bool> RestoreOption = new Option<bool>("--restore", "-restore")
     {
         Description = "Restore the project before building it. This is the default behavior.",
         Arity = ArgumentArity.Zero,
-        Hidden = true
+        Hidden = true,
     }.ForwardAs("-restore");
 
     private static bool IsCIEnvironmentOrRedirected() =>
@@ -278,7 +302,7 @@ internal static class CommonOptions
         new Option<bool>("--disable-build-servers")
         {
             Description = CommandDefinitionStrings.DisableBuildServersOptionDescription,
-            Arity = ArgumentArity.Zero
+            Arity = ArgumentArity.Zero,
         }
         .ForwardIfEnabled(["--property:UseRazorBuildServer=false", "--property:UseSharedCompilation=false", "/nodeReuse:false"]);
 
@@ -291,7 +315,7 @@ internal static class CommonOptions
         new Option<bool>("--self-contained", "--sc")
         {
             Description = CommandDefinitionStrings.SelfContainedOptionDescription,
-            Arity = ArgumentArity.ZeroOrOne
+            Arity = ArgumentArity.ZeroOrOne,
         }
         .ForwardAsMany(o => [$"--property:SelfContained={(o ? "true" : "false")}", "--property:_CommandLineDefinedSelfContained=true"])
         .IfExplicitlyProvided();
@@ -300,7 +324,7 @@ internal static class CommonOptions
         new Option<bool>("--no-self-contained")
         {
             Description = CommandDefinitionStrings.FrameworkDependentOptionDescription,
-            Arity = ArgumentArity.Zero
+            Arity = ArgumentArity.Zero,
         }
         .ForwardIfEnabled([$"--property:SelfContained=false", "--property:_CommandLineDefinedSelfContained=true"]);
 
@@ -368,7 +392,7 @@ internal static class CommonOptions
             Description = description ?? CommandDefinitionStrings.NoLogoOptionDescription,
             DefaultValueFactory = (ar) => EnvironmentVariableParser.ParseBool(Environment.GetEnvironmentVariable("DOTNET_NOLOGO"), defaultValue),
             CustomParser = (ar) => true,
-            Arity = ArgumentArity.Zero
+            Arity = ArgumentArity.Zero,
         };
 
         return forwardAs is null ? option : option.ForwardIfEnabled(forwardAs);
@@ -389,6 +413,6 @@ internal static class CommonOptions
     {
         Description = CommandDefinitionStrings.SDKDiagnosticsCommandDefinition,
         Recursive = recursive,
-        Arity = ArgumentArity.Zero
+        Arity = ArgumentArity.Zero,
     };
 }

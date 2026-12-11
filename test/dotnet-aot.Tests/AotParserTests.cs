@@ -491,16 +491,23 @@ public partial class AotParserTests
     }
 
     [TestMethod]
-    public void ParseNuGetWhyHelp_ResolvesToNuGetTreeForForwarding()
+    public void ParseNuGetWhyHelp_ResolvesToWhyStubForForwarding()
     {
-        // `nuget why` is contributed only by the managed CLI, but help for anything in the `nuget` tree
-        // is forwarded to the NuGet CLI (which knows `why`) in both modes, so AOT must not need the
-        // subcommand statically. Verify the parse lands in the `nuget` tree with the tokens preserved.
+        // The static `why` stub gives AOT the same command identity as the managed CLI. Help for anything
+        // in the `nuget` tree is still forwarded to the NuGet CLI, so the stub only has to preserve tokens.
         var result = Parser.Parse(["nuget", "why", "--help"]);
 
         Assert.IsEmpty(result.Errors);
-        Assert.AreSame(Parser.RootCommand.NuGetCommand, result.CommandResult.Command);
+        Assert.AreSame(Parser.RootCommand.NuGetCommand.WhyCommand, result.CommandResult.Command);
         Assert.AreSequenceEqual(new[] { "why", "--help" }, result.GetArguments());
+    }
+
+    [TestMethod]
+    public void InvokeNuGetWhy_FallsBackToManaged()
+    {
+        var result = Parser.Parse(["nuget", "why", "Newtonsoft.Json"]);
+        Assert.IsEmpty(result.Errors);
+        Assert.ThrowsExactly<CommandNotAvailableInAotException>(() => Parser.Invoke(result));
     }
 
     [TestMethod]

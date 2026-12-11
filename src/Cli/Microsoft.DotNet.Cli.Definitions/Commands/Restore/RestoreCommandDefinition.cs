@@ -114,6 +114,7 @@ internal sealed class RestoreCommandDefinition : Command
 
     private static Option<IEnumerable<string>> CreateRuntimeOption() => new Option<IEnumerable<string>>("--runtime", "-r")
     {
+        TelemetryPolicy = TelemetryValuePolicy.Hash,
         Description = CommandDefinitionStrings.CmdRuntimeOptionDescription,
         HelpName = CommandDefinitionStrings.CmdRuntimeOption,
         IsDynamic = true

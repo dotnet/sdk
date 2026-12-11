@@ -158,8 +158,7 @@ public class TelemetryHostMatrixTests : SdkTest
         IReadOnlyList<CollectedEvent> events = await collector.WaitForEventsAsync(
             currentEvents =>
                 currentEvents.Count(e => e.Name == "dotnet/cli/msbuild/build") >= expectedBuildEventCount
-                && currentEvents.Any(e => e.Name == "dotnet/cli/toplevelparser/command")
-                && currentEvents.Any(e => e.Name == "dotnet/cli/command/finish"),
+                && currentEvents.Any(e => e.Name == "dotnet/cli/command/complete"),
             cancellationToken: TestContext.CancellationToken);
 
         CollectedEvent[] buildEvents = events

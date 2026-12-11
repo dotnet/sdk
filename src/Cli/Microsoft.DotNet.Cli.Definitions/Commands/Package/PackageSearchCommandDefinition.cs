@@ -58,12 +58,14 @@ internal sealed class PackageSearchCommandDefinition : Command
 
     public readonly Option<string> Format = new Option<string>("--format")
     {
+        TelemetryPolicy = TelemetryValuePolicy.AllowList("table", "json"),
         Description = CommandDefinitionStrings.FormatDescription,
         HelpName = CommandDefinitionStrings.FormatArgumentName
     }.ForwardAsSingle(o => $"--format:{o}");
 
     public readonly Option<string> Verbosity = new Option<string>("--verbosity")
     {
+        TelemetryPolicy = TelemetryValuePolicy.AllowList("normal", "minimal", "detailed"),
         Description = CommandDefinitionStrings.VerbosityDescription,
         HelpName = CommandDefinitionStrings.VerbosityArgumentName
     }.ForwardAsSingle(o => $"--verbosity:{o}");

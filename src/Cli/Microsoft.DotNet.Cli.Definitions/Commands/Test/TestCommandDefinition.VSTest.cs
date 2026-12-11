@@ -40,6 +40,7 @@ internal abstract partial class TestCommandDefinition
 
         public readonly Option<IEnumerable<string>> LoggerOption = new Option<IEnumerable<string>>("--logger", "-l")
         {
+            TelemetryPolicy = TelemetryValuePolicy.Hash,
             Description = CommandDefinitionStrings.CmdLoggerDescription,
             HelpName = CommandDefinitionStrings.CmdLoggerOption
         }.ForwardAsSingle(o =>
@@ -85,6 +86,7 @@ internal abstract partial class TestCommandDefinition
 
         public readonly Option<IEnumerable<string>> CollectOption = new Option<IEnumerable<string>>("--collect")
         {
+            TelemetryPolicy = TelemetryValuePolicy.AllowList("Code Coverage", "XPlat Code Coverage"),
             Description = CommandDefinitionStrings.cmdCollectDescription,
             HelpName = CommandDefinitionStrings.cmdCollectFriendlyName
         }.ForwardAsSingle(o => $"-property:VSTestCollect=\"{string.Join(";", GetSemiColonEscapedArgs(o!))}\"")
@@ -144,7 +146,7 @@ internal abstract partial class TestCommandDefinition
                 HelpName = CommandDefinitionStrings.CrashDumpTypeArgumentName,
             }
             .ForwardAsMany(o => ["-property:VSTestBlameCrash=true", $"-property:VSTestBlameCrashDumpType={o}"]);
-            result.AcceptOnlyFromAmong(["full", "mini"]);
+            result.AcceptOnlyFromAmongWithTracking(["full", "mini"]);
             return result;
         }
 
@@ -156,7 +158,7 @@ internal abstract partial class TestCommandDefinition
                 HelpName = CommandDefinitionStrings.HangDumpTypeArgumentName
             }
             .ForwardAsMany(o => ["-property:VSTestBlameHang=true", $"-property:VSTestBlameHangDumpType={o}"]);
-            result.AcceptOnlyFromAmong(["full", "mini", "none"]);
+            result.AcceptOnlyFromAmongWithTracking(["full", "mini", "none"]);
             return result;
         }
 

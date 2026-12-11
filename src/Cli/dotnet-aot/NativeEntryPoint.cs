@@ -12,7 +12,6 @@ using Microsoft.DotNet.Cli.Telemetry;
 using System.CommandLine;
 using System.Diagnostics;
 using Microsoft.DotNet.NativeWrapper;
-using Microsoft.DotNet.Utilities;
 using NuGet.Frameworks;
 
 namespace Microsoft.DotNet.Cli;
@@ -117,6 +116,8 @@ static unsafe partial class NativeEntryPoint
         string hostfxrPath, string[] args,
         CancellationToken cancellationToken)
     {
+        long invocationStarted = Stopwatch.GetTimestamp();
+        CommandInvocationTelemetry? invocation = null;
         ArgumentException.ThrowIfNullOrEmpty(sdkDir);
 
         // Match the managed entry point before any localized resources are read. The AOT host does
@@ -162,17 +163,12 @@ static unsafe partial class NativeEntryPoint
             // the TelemetryClient property so AOT command actions (e.g. --cli-schema) can reuse it.
             TelemetryClient = new Telemetry.TelemetryClient(sessionId: null);
 
-            // Route the "classic" hashed telemetry events (toplevelparser/command,
-            // commandresolution/commandresolved, ...) into the AOT telemetry client, mirroring the
-            // managed Program.cs setup. Without a subscriber these events - including the one
-            // CompositeCommandResolver already raises during external command resolution - are
-            // silently dropped on the AOT path. Subscribe at most once per process; the handler
-            // routes to whichever TelemetryClient is current.
+            // Route shared events such as command resolution to the current AOT telemetry client.
+            // Subscribe once per process to avoid duplicate events.
             if (!s_telemetryEventsSubscribed)
             {
                 s_telemetryEventsSubscribed = true;
                 TelemetryEventEntry.Subscribe((eventName, properties) => TelemetryClient?.TrackEvent(eventName, properties));
-                TelemetryEventEntry.TelemetryFilter = new TelemetryFilter(Sha256Hasher.HashWithNormalizedCasing);
             }
 
             DateTime postTelemetry = DateTime.UtcNow;
@@ -267,19 +263,21 @@ static unsafe partial class NativeEntryPoint
                     if (genericCommandHelp || parseResult.CanBeInvoked())
                     {
                         // Parse errors here usually mean the command is contributed dynamically by the managed
-                        // CLI (e.g. NuGet's `package update`/`why`) and absent from the static AOT tree, so defer.
+                        // CLI (e.g. NuGet's `package update`) and absent from the static AOT tree, so defer.
                         if (parseResult.Errors.Count == 0)
                         {
                             try
                             {
+                                invocation = TelemetryClient?.Enabled == true ? CommandInvocationTelemetry.Capture(parseResult, globalJsonState) : null;
+                                aotHandledInProcess = true;
                                 exitCode = CommandInvocation.ExecuteInternalCommand(parseResult, aotCancellationToken);
                                 success = true;
-                                aotHandledInProcess = true;
-                                SendAotParserTelemetry(parseResult, globalJsonState);
                                 return exitCode;
                             }
                             catch (CommandNotAvailableInAotException)
                             {
+                                invocation = null;
+                                aotHandledInProcess = false;
                                 // The parsed command requires the managed CLI — fall through to the managed fallback below.
                             }
                         }
@@ -295,6 +293,8 @@ static unsafe partial class NativeEntryPoint
                         mainActivity,
                         globalJsonState,
                         aotCancellationToken,
+                        ref invocation,
+                        ref aotHandledInProcess,
                         out exitCode,
                         out success))
                     {
@@ -317,12 +317,22 @@ static unsafe partial class NativeEntryPoint
             exitCode = RunManagedFallback(hostPath, dotnetRoot, sdkDir, hostfxrPath, args, out success);
             return exitCode;
         }
+        catch (OperationCanceledException) when (
+            ProcessLifecycle.TryGetSignalExitCode(ProcessLifecycle.CancellationToken, out int signalExitCode))
+        {
+            exitCode = signalExitCode;
+            return exitCode;
+        }
         finally
         {
             if (aotHandledInProcess && TelemetryClient is Telemetry.TelemetryClient telemetryClient)
             {
-                // Mirror the managed CLI behavior for compat (Program.cs finally)
-                telemetryClient.ThreadBlockingTrackEvent("command/finish", new Dictionary<string, string?> { { "exitCode", exitCode.ToString() } });
+                if (telemetryClient.Enabled)
+                {
+                    (invocation ?? new CommandInvocationTelemetry(null, globalJsonState))
+                        .Complete(telemetryClient, exitCode, Stopwatch.GetElapsedTime(invocationStarted));
+                }
+                telemetryClient.WaitForPendingEvents();
             }
 
             mainActivity?.AddTag("process.exit.code", exitCode);
@@ -386,6 +396,8 @@ static unsafe partial class NativeEntryPoint
         Activity? mainActivity,
         string? globalJsonState,
         CancellationToken cancellationToken,
+        ref CommandInvocationTelemetry? invocation,
+        ref bool aotHandledInProcess,
         out int exitCode,
         out bool success)
     {
@@ -428,14 +440,17 @@ static unsafe partial class NativeEntryPoint
             {
                 try
                 {
+                    invocation = TelemetryClient?.Enabled == true ? CommandInvocationTelemetry.Capture(parseResult, globalJsonState) : null;
+                    aotHandledInProcess = true;
                     exitCode = AotRunCommand.Execute(fileBasedRunParseResult, cancellationToken);
                     success = true;
                     mainActivity?.SetDisplayName(fileBasedRunParseResult);
-                    SendAotParserTelemetry(fileBasedRunParseResult, globalJsonState);
                     return true;
                 }
                 catch (CommandNotAvailableInAotException)
                 {
+                    invocation = null;
+                    aotHandledInProcess = false;
                     return false;
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
@@ -462,12 +477,9 @@ static unsafe partial class NativeEntryPoint
             mainActivity.SetTag("command.name", externalDisplayName);
         }
 
-        // Resolution succeeded, so this command will be invoked in-process and will not fall back to
-        // the managed CLI. Emit the top-level parser telemetry now - before launching the (often
-        // long-running) external process - so the async telemetry uploader has the child's entire
-        // lifetime to flush, rather than racing process exit. The commandresolution/commandresolved
-        // event was already raised during the resolution above.
-        SendAotParserTelemetry(parseResult, globalJsonState);
+        // Resolution has committed to execution: managed fallback must not replay this invocation.
+        invocation = TelemetryClient?.Enabled == true ? CommandInvocationTelemetry.Capture(parseResult, globalJsonState) : null;
+        aotHandledInProcess = true;
 
         using (var invoke = Activities.Source.StartActivity("execute-extensible-command"))
         {
@@ -491,23 +503,4 @@ static unsafe partial class NativeEntryPoint
         }
     }
 
-    /// <summary>
-    ///  Emits the "classic" filtered parser telemetry (e.g. <c>toplevelparser/command</c>) for a command
-    ///  the AOT bridge handled in-process, mirroring the managed CLI's
-    ///  <c>TelemetryEventEntry.SendFiltered(...)</c> call in <c>Program.ProcessArgsAndExecute</c>. Only call
-    ///  this once the AOT path has committed to running the command itself: when the bridge instead falls
-    ///  back to the managed CLI, that process emits these events, so emitting them here would double-count.
-    /// </summary>
-    private static void SendAotParserTelemetry(ParseResult parseResult, string? globalJsonState)
-    {
-        try
-        {
-            TelemetryEventEntry.SendFiltered(new ParseResultWithGlobalJsonState(parseResult, globalJsonState));
-        }
-        catch (Exception ex)
-        {
-            // Telemetry is best-effort and must never affect command execution or the exit code.
-            Debug.WriteLine($"Failed to emit AOT parser telemetry: {ex}");
-        }
-    }
 }
