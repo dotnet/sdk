@@ -1,9 +1,10 @@
 ---
 name: update-docs
 description: >-
-  Keep dotnet/sdk contributor guidance and agent memory synchronized after code changes.
-  Run at the end of tasks that modify code, move files, change public contracts, alter
-  tests or workflows, establish conventions, or reveal durable repository gotchas.
+  Keep dotnet/sdk contributor guidance and agent memory synchronized after code changes,
+  and identify needed user-facing dotnet/docs updates. Run at the end of tasks that modify
+  code, move files, change public contracts or user-visible behavior, alter tests or
+  workflows, establish conventions, or reveal durable repository gotchas.
 license: MIT
 ---
 
@@ -61,6 +62,32 @@ Review the affected area for:
 - `.agents/skills/*/SKILL.md` and `.github/agents/*.agent.md`
 - contributor and area guidance under `documentation/`
 - command help, usage text, completion and Verify snapshots
+
+## Check user-facing documentation (dotnet/docs)
+
+User-facing SDK documentation lives in [dotnet/docs](https://github.com/dotnet/docs).
+Check whether dotnet/docs needs an update when a change adds, removes, or alters a
+command, option, MSBuild property, item, target, diagnostic, telemetry data point,
+template, analyzer, or default behavior. Route the update by category:
+
+- **Breaking change:** recommend the `breaking-change` label on the issue and PR and follow
+  the [required breaking-change process](../../../documentation/project-docs/breaking-change-guidelines.md#required-process-for-all-net-sdk-breaking-changes).
+  The label triggers a policy reply asking the author to file a dotnet/docs
+  breaking-change issue.
+- **New `NETSDK` diagnostic:** regenerate `.xlf` files so the
+  [diagnostic detection workflow](../../../.github/workflows/detect-netsdk-diagnostics.yml) detects the
+  code and applies `sdk-diagnostic-docs-needed`, and note that dotnet/docs needs a page
+  under `docs/core/tools/sdk-errors/`.
+- **Telemetry change:** update [telemetry.md](../../../documentation/project-docs/telemetry.md)
+  and recommend the `Area-Telemetry` label, whose policy reply asks for a matching
+  dotnet/docs issue.
+- **New CA rule:** follow the [add-net-analyzer documentation step](../add-net-analyzer/SKILL.md#9-documentation).
+- **Any other new or changed user-visible behavior:** recommend filing a dotnet/docs issue
+  that describes the change, linked from the PR. Recommend the `Document for new feature`
+  label for new features.
+
+Recommend labels and dotnet/docs issues in the handoff; do not apply labels or file issues
+unless asked.
 
 ## Create a memory file only when warranted
 
