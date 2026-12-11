@@ -731,7 +731,81 @@ public class Program
             new PublishCommand(testProjectInstance)
                 .Execute("-p:PublishReadyToRunCrossgen2ExtraArgs=--Ot", "-p:PublishReadyToRunInstructionSet=not-an-instruction-set")
                 .Should().Fail()
-                .And.HaveStdOutContaining("not-an-instruction-set");
+                .And.HaveStdOutContaining("not-an-instruction-set")
+                .And.HaveStdOutMatching(@"NETSDK1096: [^\r\n]*\bCrossgenInstructionSet\.dll\b")
+                .And.HaveStdOutMatching(@"NETSDK1096: [^\r\n]*\bClassLib\.dll\b");
+        }
+
+        [TestMethod]
+        [RequiresMSBuildVersion("17.0.0.32901")]
+        [DataRow(ToolsetInfo.CurrentTargetFramework)]
+        public void It_names_only_the_readytorun_assembly_that_failed_compilation(string targetFramework)
+        {
+            var projectName = "CrossgenSpecificFailure";
+            var testProject = CreateTestProjectForR2RTesting(targetFramework, projectName, "ClassLib");
+            testProject.AdditionalProperties["PublishReadyToRun"] = "True";
+            testProject.SelfContained = "False";
+
+            var testProjectInstance = TestAssetsManager.CreateTestProject(testProject, identifier: targetFramework)
+                .WithProjectChanges(project =>
+                {
+                    var ns = project.Root.Name.Namespace;
+                    project.Root.Add(new XElement(ns + "Target",
+                        new XAttribute("Name", "BlockClassLibReadyToRunOutput"),
+                        new XAttribute("BeforeTargets", "_CreateR2RImages"),
+                        new XAttribute("Condition", "'$(BlockReadyToRunOutput)' == 'true'"),
+                        new XElement(ns + "PropertyGroup",
+                            new XElement(ns + "_BlockedReadyToRunOutput", "$(IntermediateOutputPath)R2R/ClassLib.dll")),
+                        new XElement(ns + "MakeDir",
+                            new XAttribute("Directories", "$(_BlockedReadyToRunOutput)")),
+                        new XElement(ns + "ItemGroup",
+                            new XElement(ns + "_ReadyToRunCompileList",
+                                new XAttribute("Update", "@(_ReadyToRunCompileList)"),
+                                new XAttribute("Condition", "'%(Filename)' == 'ClassLib'"),
+                                new XElement(ns + "OutputR2RImage", "$(_BlockedReadyToRunOutput)")))));
+                });
+
+            var publishCommand = new PublishCommand(testProjectInstance);
+            publishCommand.Execute("-p:BlockReadyToRunOutput=true")
+                .Should().Fail()
+                .And.HaveStdOutMatching(@"NETSDK1096: [^\r\n]*\bClassLib\.dll\b")
+                .And.NotHaveStdOutMatching(@"NETSDK1096: [^\r\n]*\bCrossgenSpecificFailure\.dll\b");
+
+            string r2rOutputDirectory = Path.Combine(
+                publishCommand.GetIntermediateDirectory(targetFramework, "Debug", testProject.RuntimeIdentifier).FullName,
+                "R2R");
+            DoesImageHaveR2RInfo(Path.Combine(r2rOutputDirectory, $"{projectName}.dll")).Should().BeTrue();
+            string blockedOutput = Path.Combine(r2rOutputDirectory, "ClassLib.dll");
+            Directory.Exists(blockedOutput).Should().BeTrue();
+            Directory.Delete(blockedOutput);
+
+            new PublishCommand(testProjectInstance)
+                .Execute("-p:BlockReadyToRunOutput=false")
+                .Should().Pass();
+
+            DoesImageHaveR2RInfo(Path.Combine(r2rOutputDirectory, $"{projectName}.dll")).Should().BeTrue();
+            DoesImageHaveR2RInfo(Path.Combine(r2rOutputDirectory, "ClassLib.dll")).Should().BeTrue();
+        }
+
+        [TestMethod]
+        [RequiresMSBuildVersion("17.0.0.32901")]
+        public void It_names_the_failed_readytorun_composite_image()
+        {
+            var testProject = CreateTestProjectForR2RTesting(
+                ToolsetInfo.CurrentTargetFramework,
+                "CrossgenCompositeFailure",
+                "ClassLib");
+
+            testProject.AdditionalProperties["PublishReadyToRun"] = "True";
+            testProject.AdditionalProperties["PublishReadyToRunComposite"] = "True";
+            testProject.SelfContained = "True";
+
+            var testProjectInstance = TestAssetsManager.CreateTestProject(testProject);
+
+            new PublishCommand(testProjectInstance)
+                .Execute("-p:PublishReadyToRunInstructionSet=not-an-instruction-set")
+                .Should().Fail()
+                .And.HaveStdOutMatching(@"NETSDK1096: [^\r\n]*\bCrossgenCompositeFailure\.r2r\.dll\b");
         }
 
         public static bool DoesImageHaveR2RInfo(string path)
