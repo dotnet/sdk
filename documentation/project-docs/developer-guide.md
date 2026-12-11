@@ -312,6 +312,28 @@ Developers are generally encouraged to avoid adding commands to `dotnet.dll` or 
 
 Create an issue and engage the repository maintainers if you feel there is a missing core command that you would like to add.
 
+#### Injectable environment reads
+
+New CLI command construction should read environment variables through an injected
+[`IEnvironmentProvider`](../../src/Cli/Microsoft.DotNet.Cli.Utils/IEnvironmentProvider.cs),
+so in-process tests can supply environment values without mutating shared process
+state. The repository-only `SDKCLI0001` warning checks command resolution, recognized
+command constructors/initializers, and factories returning command types. It does not
+follow arbitrary helper calls or ban ordinary execution/startup reads.
+
+Existing in-scope reads are baselined using narrow, justified pragma pairs. Do not add
+calls inside those regions or suppress whole files; remove a pair when its legacy
+read is migrated. The IDE fix is available only when an existing non-null provider can
+be selected safely; otherwise thread a provider through the existing construction
+path manually. See [CLI contributor guidance](../../src/Cli/AGENTS.md#injectable-environment-reads)
+for scope and exception policy.
+
+The analyzer and isolated code-fix projects are nonshipping build tools. Their
+[focused tests](../../test/Microsoft.DotNet.Cli.Analyzers.Tests) use compiler/workspace
+fixtures, not the redist SDK, and run through the
+[`run-tests` workflow](../../.github/skills/run-tests/SKILL.md) with
+`--skip-redist-check`.
+
 ### .NET Core Global Tools
 
 A [.NET Core Global Tool](https://docs.microsoft.com/en-us/dotnet/core/tools/global-tools) can be used to install a `dotnet-` prefixed tool to the `PATH`.

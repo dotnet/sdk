@@ -733,7 +733,9 @@ public class RunCommand
                 runtimeIdentifier,
                 defaultAppHostRuntimeIdentifier,
                 targetFrameworkVersion);
+#pragma warning disable SDKCLI0001 // Baseline: apphost command construction checks the inherited runtime root.
             if (rootVariableName != null && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(rootVariableName)))
+#pragma warning restore SDKCLI0001
             {
                 command.EnvironmentVariable(rootVariableName, Path.GetDirectoryName(new Muxer().MuxerPath));
             }

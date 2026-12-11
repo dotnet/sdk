@@ -191,6 +191,22 @@ Maintainers often found these problems in CLI reviews:
 
 ## Per-command services
 
+### Injectable environment reads
+
+The repo-only `SDKCLI0001` analyzer warns on direct
+`System.Environment.GetEnvironmentVariable` calls in command construction.
+Use an injected [`IEnvironmentProvider`](Microsoft.DotNet.Cli.Utils/IEnvironmentProvider.cs);
+do not replace injection with `Env`, a new provider, or another ambient singleton.
+
+The analyzer does not follow helper calls; no warning does not guarantee test
+isolation. See the [analyzer source](Microsoft.DotNet.Cli.Analyzers/UseEnvironmentProviderAnalyzer.cs)
+for the exact scope.
+
+Keep `SDKCLI0001` suppressions call-local with a justification comment, and remove
+`Baseline:` pragma pairs when migrating legacy reads.
+
+### Command services
+
 [`CommandServices`](dotnet/CommandServices.cs) holds immutable service dependencies.
 [`CommandBase`](dotnet/CommandBase.cs) retains them per instance. Build-family factories
 require callers to provide services explicitly; pass the same instance to subordinate commands, as

@@ -32,10 +32,14 @@ internal abstract partial class TestCommandDefinition : Command
     }
 
     public static TestCommandDefinition Create()
+#pragma warning disable SDKCLI0001 // Baseline: runner selection reads the process environment during parser construction.
         => Create(Environment.CurrentDirectory, Environment.GetEnvironmentVariable(TestRunnerEnvironmentVariableName));
+#pragma warning restore SDKCLI0001
 
     internal static TestCommandDefinition Create(string startDirectory)
+#pragma warning disable SDKCLI0001 // Baseline: runner selection reads the process environment during parser construction.
         => Create(startDirectory, Environment.GetEnvironmentVariable(TestRunnerEnvironmentVariableName));
+#pragma warning restore SDKCLI0001
 
     internal static TestCommandDefinition Create(string startDirectory, string? testRunnerEnvironmentValue)
     {
