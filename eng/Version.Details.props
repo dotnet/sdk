@@ -29,42 +29,42 @@ This file should be imported by eng/Versions.props
     <MicrosoftAspNetCoreDeveloperCertificatesXPlatPackageVersion>11.0.0-rtm.26529.118</MicrosoftAspNetCoreDeveloperCertificatesXPlatPackageVersion>
     <MicrosoftAspNetCoreMetadataPackageVersion>11.0.0</MicrosoftAspNetCoreMetadataPackageVersion>
     <MicrosoftAspNetCoreMvcAnalyzersPackageVersion>11.0.0-rtm.26529.118</MicrosoftAspNetCoreMvcAnalyzersPackageVersion>
-    <MicrosoftAspNetCoreMvcRazorExtensionsToolingInternalPackageVersion>11.2.0-preview.26574.106</MicrosoftAspNetCoreMvcRazorExtensionsToolingInternalPackageVersion>
+    <MicrosoftAspNetCoreMvcRazorExtensionsToolingInternalPackageVersion>11.2.0-preview.26610.126</MicrosoftAspNetCoreMvcRazorExtensionsToolingInternalPackageVersion>
     <MicrosoftAspNetCoreTestHostPackageVersion>11.0.0</MicrosoftAspNetCoreTestHostPackageVersion>
     <MicrosoftBclAsyncInterfacesPackageVersion>11.0.0</MicrosoftBclAsyncInterfacesPackageVersion>
-    <MicrosoftBuildPackageVersion>18.14.0-1.26574.106</MicrosoftBuildPackageVersion>
-    <MicrosoftBuildLocalizationPackageVersion>18.14.0-1.26574.106</MicrosoftBuildLocalizationPackageVersion>
-    <MicrosoftBuildNuGetSdkResolverPackageVersion>8.2.0-rc.7506</MicrosoftBuildNuGetSdkResolverPackageVersion>
-    <MicrosoftBuildTaskAuthoringAnalyzerPackageVersion>18.14.0-1.26574.106</MicrosoftBuildTaskAuthoringAnalyzerPackageVersion>
-    <MicrosoftBuildTasksGitPackageVersion>11.0.200-preview.26574.106</MicrosoftBuildTasksGitPackageVersion>
-    <MicrosoftCodeAnalysisPackageVersion>5.15.0-1.26574.106</MicrosoftCodeAnalysisPackageVersion>
-    <MicrosoftCodeAnalysisAnalyzersPackageVersion>5.15.0-1.26574.106</MicrosoftCodeAnalysisAnalyzersPackageVersion>
-    <MicrosoftCodeAnalysisBuildClientPackageVersion>5.15.0-1.26574.106</MicrosoftCodeAnalysisBuildClientPackageVersion>
-    <MicrosoftCodeAnalysisCSharpPackageVersion>5.15.0-1.26574.106</MicrosoftCodeAnalysisCSharpPackageVersion>
-    <MicrosoftCodeAnalysisCSharpCodeStylePackageVersion>5.15.0-1.26574.106</MicrosoftCodeAnalysisCSharpCodeStylePackageVersion>
-    <MicrosoftCodeAnalysisCSharpFeaturesPackageVersion>5.15.0-1.26574.106</MicrosoftCodeAnalysisCSharpFeaturesPackageVersion>
-    <MicrosoftCodeAnalysisCSharpWorkspacesPackageVersion>5.15.0-1.26574.106</MicrosoftCodeAnalysisCSharpWorkspacesPackageVersion>
-    <MicrosoftCodeAnalysisExternalAccessHotReloadPackageVersion>5.15.0-1.26574.106</MicrosoftCodeAnalysisExternalAccessHotReloadPackageVersion>
-    <MicrosoftCodeAnalysisPublicApiAnalyzersPackageVersion>5.15.0-1.26574.106</MicrosoftCodeAnalysisPublicApiAnalyzersPackageVersion>
-    <MicrosoftCodeAnalysisRazorDotNetFormatPackageVersion>11.2.0-preview.26574.106</MicrosoftCodeAnalysisRazorDotNetFormatPackageVersion>
-    <MicrosoftCodeAnalysisRazorToolingInternalPackageVersion>11.2.0-preview.26574.106</MicrosoftCodeAnalysisRazorToolingInternalPackageVersion>
-    <MicrosoftCodeAnalysisWorkspacesCommonPackageVersion>5.15.0-1.26574.106</MicrosoftCodeAnalysisWorkspacesCommonPackageVersion>
-    <MicrosoftCodeAnalysisWorkspacesMSBuildPackageVersion>5.15.0-1.26574.106</MicrosoftCodeAnalysisWorkspacesMSBuildPackageVersion>
+    <MicrosoftBuildPackageVersion>18.15.0-1.26610.126</MicrosoftBuildPackageVersion>
+    <MicrosoftBuildLocalizationPackageVersion>18.15.0-1.26610.126</MicrosoftBuildLocalizationPackageVersion>
+    <MicrosoftBuildNuGetSdkResolverPackageVersion>8.3.0-rc.11126</MicrosoftBuildNuGetSdkResolverPackageVersion>
+    <MicrosoftBuildTaskAuthoringAnalyzerPackageVersion>18.15.0-1.26610.126</MicrosoftBuildTaskAuthoringAnalyzerPackageVersion>
+    <MicrosoftBuildTasksGitPackageVersion>11.0.200-preview.26610.126</MicrosoftBuildTasksGitPackageVersion>
+    <MicrosoftCodeAnalysisPackageVersion>5.15.0-1.26610.126</MicrosoftCodeAnalysisPackageVersion>
+    <MicrosoftCodeAnalysisAnalyzersPackageVersion>5.15.0-1.26610.126</MicrosoftCodeAnalysisAnalyzersPackageVersion>
+    <MicrosoftCodeAnalysisBuildClientPackageVersion>5.15.0-1.26610.126</MicrosoftCodeAnalysisBuildClientPackageVersion>
+    <MicrosoftCodeAnalysisCSharpPackageVersion>5.15.0-1.26610.126</MicrosoftCodeAnalysisCSharpPackageVersion>
+    <MicrosoftCodeAnalysisCSharpCodeStylePackageVersion>5.15.0-1.26610.126</MicrosoftCodeAnalysisCSharpCodeStylePackageVersion>
+    <MicrosoftCodeAnalysisCSharpFeaturesPackageVersion>5.15.0-1.26610.126</MicrosoftCodeAnalysisCSharpFeaturesPackageVersion>
+    <MicrosoftCodeAnalysisCSharpWorkspacesPackageVersion>5.15.0-1.26610.126</MicrosoftCodeAnalysisCSharpWorkspacesPackageVersion>
+    <MicrosoftCodeAnalysisExternalAccessHotReloadPackageVersion>5.15.0-1.26610.126</MicrosoftCodeAnalysisExternalAccessHotReloadPackageVersion>
+    <MicrosoftCodeAnalysisPublicApiAnalyzersPackageVersion>5.15.0-1.26610.126</MicrosoftCodeAnalysisPublicApiAnalyzersPackageVersion>
+    <MicrosoftCodeAnalysisRazorDotNetFormatPackageVersion>11.2.0-preview.26610.126</MicrosoftCodeAnalysisRazorDotNetFormatPackageVersion>
+    <MicrosoftCodeAnalysisRazorToolingInternalPackageVersion>11.2.0-preview.26610.126</MicrosoftCodeAnalysisRazorToolingInternalPackageVersion>
+    <MicrosoftCodeAnalysisWorkspacesCommonPackageVersion>5.15.0-1.26610.126</MicrosoftCodeAnalysisWorkspacesCommonPackageVersion>
+    <MicrosoftCodeAnalysisWorkspacesMSBuildPackageVersion>5.15.0-1.26610.126</MicrosoftCodeAnalysisWorkspacesMSBuildPackageVersion>
     <MicrosoftDeploymentDotNetReleasesPackageVersion>2.0.0-preview.1.26529.118</MicrosoftDeploymentDotNetReleasesPackageVersion>
     <MicrosoftDiaSymReaderPackageVersion>3.0.0</MicrosoftDiaSymReaderPackageVersion>
-    <MicrosoftDotNetArcadeSdkPackageVersion>11.0.0-beta.26574.106</MicrosoftDotNetArcadeSdkPackageVersion>
-    <MicrosoftDotNetBuildTasksInstallersPackageVersion>11.0.0-beta.26574.106</MicrosoftDotNetBuildTasksInstallersPackageVersion>
-    <MicrosoftDotNetBuildTasksTemplatingPackageVersion>11.0.0-beta.26574.106</MicrosoftDotNetBuildTasksTemplatingPackageVersion>
-    <MicrosoftDotNetBuildTasksWorkloadsPackageVersion>11.0.0-beta.26574.106</MicrosoftDotNetBuildTasksWorkloadsPackageVersion>
-    <MicrosoftDotNetHelixJobMonitorPackageVersion>11.0.0-beta.26574.106</MicrosoftDotNetHelixJobMonitorPackageVersion>
-    <MicrosoftDotNetHelixSdkPackageVersion>11.0.0-beta.26574.106</MicrosoftDotNetHelixSdkPackageVersion>
-    <MicrosoftDotNetSignToolPackageVersion>11.0.0-beta.26574.106</MicrosoftDotNetSignToolPackageVersion>
+    <MicrosoftDotNetArcadeSdkPackageVersion>11.0.0-beta.26610.126</MicrosoftDotNetArcadeSdkPackageVersion>
+    <MicrosoftDotNetBuildTasksInstallersPackageVersion>11.0.0-beta.26610.126</MicrosoftDotNetBuildTasksInstallersPackageVersion>
+    <MicrosoftDotNetBuildTasksTemplatingPackageVersion>11.0.0-beta.26610.126</MicrosoftDotNetBuildTasksTemplatingPackageVersion>
+    <MicrosoftDotNetBuildTasksWorkloadsPackageVersion>11.0.0-beta.26610.126</MicrosoftDotNetBuildTasksWorkloadsPackageVersion>
+    <MicrosoftDotNetHelixJobMonitorPackageVersion>11.0.0-beta.26610.126</MicrosoftDotNetHelixJobMonitorPackageVersion>
+    <MicrosoftDotNetHelixSdkPackageVersion>11.0.0-beta.26610.126</MicrosoftDotNetHelixSdkPackageVersion>
+    <MicrosoftDotNetSignToolPackageVersion>11.0.0-beta.26610.126</MicrosoftDotNetSignToolPackageVersion>
     <MicrosoftDotNetWebItemTemplates110PackageVersion>11.0.0</MicrosoftDotNetWebItemTemplates110PackageVersion>
     <MicrosoftDotNetWebProjectTemplates110PackageVersion>11.0.0</MicrosoftDotNetWebProjectTemplates110PackageVersion>
     <MicrosoftDotnetWinFormsProjectTemplatesPackageVersion>11.0.0-rtm.26529.118</MicrosoftDotnetWinFormsProjectTemplatesPackageVersion>
     <MicrosoftDotNetWpfProjectTemplatesPackageVersion>11.0.0-rtm.26529.118</MicrosoftDotNetWpfProjectTemplatesPackageVersion>
-    <MicrosoftDotNetXliffTasksPackageVersion>11.0.0-beta.26574.106</MicrosoftDotNetXliffTasksPackageVersion>
-    <MicrosoftDotNetXUnitV3ExtensionsPackageVersion>11.0.0-beta.26574.106</MicrosoftDotNetXUnitV3ExtensionsPackageVersion>
+    <MicrosoftDotNetXliffTasksPackageVersion>11.0.0-beta.26610.126</MicrosoftDotNetXliffTasksPackageVersion>
+    <MicrosoftDotNetXUnitV3ExtensionsPackageVersion>11.0.0-beta.26610.126</MicrosoftDotNetXUnitV3ExtensionsPackageVersion>
     <MicrosoftExtensionsConfigurationEnvironmentVariablesPackageVersion>11.0.0-rc.2.26508.107</MicrosoftExtensionsConfigurationEnvironmentVariablesPackageVersion>
     <MicrosoftExtensionsConfigurationIniPackageVersion>11.0.0</MicrosoftExtensionsConfigurationIniPackageVersion>
     <MicrosoftExtensionsDependencyInjectionAbstractionsPackageVersion>11.0.0</MicrosoftExtensionsDependencyInjectionAbstractionsPackageVersion>
@@ -76,47 +76,47 @@ This file should be imported by eng/Versions.props
     <MicrosoftExtensionsLoggingAbstractionsPackageVersion>11.0.0</MicrosoftExtensionsLoggingAbstractionsPackageVersion>
     <MicrosoftExtensionsLoggingConsolePackageVersion>11.0.0</MicrosoftExtensionsLoggingConsolePackageVersion>
     <MicrosoftExtensionsObjectPoolPackageVersion>11.0.0</MicrosoftExtensionsObjectPoolPackageVersion>
-    <MicrosoftFSharpCompilerPackageVersion>15.2.200-rc2.26574.106</MicrosoftFSharpCompilerPackageVersion>
+    <MicrosoftFSharpCompilerPackageVersion>15.2.200-rc2.26610.126</MicrosoftFSharpCompilerPackageVersion>
     <MicrosoftJSInteropPackageVersion>11.0.0</MicrosoftJSInteropPackageVersion>
     <MicrosoftMcpServerProjectTemplates110PackageVersion>11.0.0</MicrosoftMcpServerProjectTemplates110PackageVersion>
-    <MicrosoftNetCompilersToolsetPackageVersion>5.15.0-1.26574.106</MicrosoftNetCompilersToolsetPackageVersion>
-    <MicrosoftNetCompilersToolsetFrameworkPackageVersion>5.15.0-1.26574.106</MicrosoftNetCompilersToolsetFrameworkPackageVersion>
+    <MicrosoftNetCompilersToolsetPackageVersion>5.15.0-1.26610.126</MicrosoftNetCompilersToolsetPackageVersion>
+    <MicrosoftNetCompilersToolsetFrameworkPackageVersion>5.15.0-1.26610.126</MicrosoftNetCompilersToolsetFrameworkPackageVersion>
     <MicrosoftNETHostModelPackageVersion>11.0.0-rtm.26529.118</MicrosoftNETHostModelPackageVersion>
     <MicrosoftNETILLinkTasksPackageVersion>11.0.0</MicrosoftNETILLinkTasksPackageVersion>
-    <MicrosoftNETProjectDataTasksPackageVersion>5.15.0-1.26574.106</MicrosoftNETProjectDataTasksPackageVersion>
+    <MicrosoftNETProjectDataTasksPackageVersion>5.15.0-1.26610.126</MicrosoftNETProjectDataTasksPackageVersion>
     <MicrosoftNETRuntimeEmscriptenInternalPackageVersion>11.0.0</MicrosoftNETRuntimeEmscriptenInternalPackageVersion>
-    <MicrosoftNETSdkRazorSourceGeneratorsTransportPackageVersion>11.2.0-preview.26574.106</MicrosoftNETSdkRazorSourceGeneratorsTransportPackageVersion>
+    <MicrosoftNETSdkRazorSourceGeneratorsTransportPackageVersion>11.2.0-preview.26610.126</MicrosoftNETSdkRazorSourceGeneratorsTransportPackageVersion>
     <MicrosoftNETSdkWindowsDesktopPackageVersion>11.0.0-rtm.26529.118</MicrosoftNETSdkWindowsDesktopPackageVersion>
-    <MicrosoftNETTestSdkPackageVersion>18.14.0-preview-26574-106</MicrosoftNETTestSdkPackageVersion>
+    <MicrosoftNETTestSdkPackageVersion>18.14.0-release-26610-126</MicrosoftNETTestSdkPackageVersion>
     <MicrosoftNETCoreAppRefPackageVersion>11.0.0</MicrosoftNETCoreAppRefPackageVersion>
     <MicrosoftNETCorePlatformsPackageVersion>11.0.0-rtm.26529.118</MicrosoftNETCorePlatformsPackageVersion>
-    <MicrosoftSourceLinkAzureReposGitPackageVersion>11.0.200-preview.26574.106</MicrosoftSourceLinkAzureReposGitPackageVersion>
-    <MicrosoftSourceLinkBitbucketGitPackageVersion>11.0.200-preview.26574.106</MicrosoftSourceLinkBitbucketGitPackageVersion>
-    <MicrosoftSourceLinkCommonPackageVersion>11.0.200-preview.26574.106</MicrosoftSourceLinkCommonPackageVersion>
-    <MicrosoftSourceLinkGitHubPackageVersion>11.0.200-preview.26574.106</MicrosoftSourceLinkGitHubPackageVersion>
-    <MicrosoftSourceLinkGitLabPackageVersion>11.0.200-preview.26574.106</MicrosoftSourceLinkGitLabPackageVersion>
-    <MicrosoftTestPlatformBuildPackageVersion>18.14.0-preview-26574-106</MicrosoftTestPlatformBuildPackageVersion>
-    <MicrosoftTestPlatformCLIPackageVersion>18.14.0-preview-26574-106</MicrosoftTestPlatformCLIPackageVersion>
+    <MicrosoftSourceLinkAzureReposGitPackageVersion>11.0.200-preview.26610.126</MicrosoftSourceLinkAzureReposGitPackageVersion>
+    <MicrosoftSourceLinkBitbucketGitPackageVersion>11.0.200-preview.26610.126</MicrosoftSourceLinkBitbucketGitPackageVersion>
+    <MicrosoftSourceLinkCommonPackageVersion>11.0.200-preview.26610.126</MicrosoftSourceLinkCommonPackageVersion>
+    <MicrosoftSourceLinkGitHubPackageVersion>11.0.200-preview.26610.126</MicrosoftSourceLinkGitHubPackageVersion>
+    <MicrosoftSourceLinkGitLabPackageVersion>11.0.200-preview.26610.126</MicrosoftSourceLinkGitLabPackageVersion>
+    <MicrosoftTestPlatformBuildPackageVersion>18.14.0-release-26610-126</MicrosoftTestPlatformBuildPackageVersion>
+    <MicrosoftTestPlatformCLIPackageVersion>18.14.0-release-26610-126</MicrosoftTestPlatformCLIPackageVersion>
     <MicrosoftWebXdtPackageVersion>3.3.0</MicrosoftWebXdtPackageVersion>
     <MicrosoftWin32SystemEventsPackageVersion>11.0.0</MicrosoftWin32SystemEventsPackageVersion>
     <MicrosoftWindowsDesktopAppInternalPackageVersion>11.0.0-rtm.26529.118</MicrosoftWindowsDesktopAppInternalPackageVersion>
     <MicrosoftWindowsDesktopAppRefPackageVersion>11.0.0</MicrosoftWindowsDesktopAppRefPackageVersion>
-    <NuGetBuildTasksPackageVersion>8.2.0-rc.7506</NuGetBuildTasksPackageVersion>
-    <NuGetBuildTasksConsolePackageVersion>8.2.0-rc.7506</NuGetBuildTasksConsolePackageVersion>
-    <NuGetBuildTasksPackPackageVersion>8.2.0-rc.7506</NuGetBuildTasksPackPackageVersion>
-    <NuGetCommandLineXPlatPackageVersion>8.2.0-rc.7506</NuGetCommandLineXPlatPackageVersion>
-    <NuGetCommandsPackageVersion>8.2.0-rc.7506</NuGetCommandsPackageVersion>
-    <NuGetCommonPackageVersion>8.2.0-rc.7506</NuGetCommonPackageVersion>
-    <NuGetConfigurationPackageVersion>8.2.0-rc.7506</NuGetConfigurationPackageVersion>
-    <NuGetCredentialsPackageVersion>8.2.0-rc.7506</NuGetCredentialsPackageVersion>
-    <NuGetDependencyResolverCorePackageVersion>8.2.0-rc.7506</NuGetDependencyResolverCorePackageVersion>
-    <NuGetFrameworksPackageVersion>8.2.0-rc.7506</NuGetFrameworksPackageVersion>
-    <NuGetLibraryModelPackageVersion>8.2.0-rc.7506</NuGetLibraryModelPackageVersion>
-    <NuGetLocalizationPackageVersion>8.2.0-rc.7506</NuGetLocalizationPackageVersion>
-    <NuGetPackagingPackageVersion>8.2.0-rc.7506</NuGetPackagingPackageVersion>
-    <NuGetProjectModelPackageVersion>8.2.0-rc.7506</NuGetProjectModelPackageVersion>
-    <NuGetProtocolPackageVersion>8.2.0-rc.7506</NuGetProtocolPackageVersion>
-    <NuGetVersioningPackageVersion>8.2.0-rc.7506</NuGetVersioningPackageVersion>
+    <NuGetBuildTasksPackageVersion>8.3.0-rc.11126</NuGetBuildTasksPackageVersion>
+    <NuGetBuildTasksConsolePackageVersion>8.3.0-rc.11126</NuGetBuildTasksConsolePackageVersion>
+    <NuGetBuildTasksPackPackageVersion>8.3.0-rc.11126</NuGetBuildTasksPackPackageVersion>
+    <NuGetCommandLineXPlatPackageVersion>8.3.0-rc.11126</NuGetCommandLineXPlatPackageVersion>
+    <NuGetCommandsPackageVersion>8.3.0-rc.11126</NuGetCommandsPackageVersion>
+    <NuGetCommonPackageVersion>8.3.0-rc.11126</NuGetCommonPackageVersion>
+    <NuGetConfigurationPackageVersion>8.3.0-rc.11126</NuGetConfigurationPackageVersion>
+    <NuGetCredentialsPackageVersion>8.3.0-rc.11126</NuGetCredentialsPackageVersion>
+    <NuGetDependencyResolverCorePackageVersion>8.3.0-rc.11126</NuGetDependencyResolverCorePackageVersion>
+    <NuGetFrameworksPackageVersion>8.3.0-rc.11126</NuGetFrameworksPackageVersion>
+    <NuGetLibraryModelPackageVersion>8.3.0-rc.11126</NuGetLibraryModelPackageVersion>
+    <NuGetLocalizationPackageVersion>8.3.0-rc.11126</NuGetLocalizationPackageVersion>
+    <NuGetPackagingPackageVersion>8.3.0-rc.11126</NuGetPackagingPackageVersion>
+    <NuGetProjectModelPackageVersion>8.3.0-rc.11126</NuGetProjectModelPackageVersion>
+    <NuGetProtocolPackageVersion>8.3.0-rc.11126</NuGetProtocolPackageVersion>
+    <NuGetVersioningPackageVersion>8.3.0-rc.11126</NuGetVersioningPackageVersion>
     <SystemCodeDomPackageVersion>11.0.0</SystemCodeDomPackageVersion>
     <SystemCommandLinePackageVersion>3.0.0</SystemCommandLinePackageVersion>
     <SystemComponentModelCompositionPackageVersion>11.0.0</SystemComponentModelCompositionPackageVersion>
