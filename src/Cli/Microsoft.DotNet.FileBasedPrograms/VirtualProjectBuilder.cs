@@ -797,7 +797,7 @@ sealed class VirtualProjectBuilder
                     if (name == "PublishAot" && !propertyDirectives.Any(static p => p.Name.Equals("PublishAot", StringComparison.OrdinalIgnoreCase)))
                     {
                         writer.WriteLine($"""
-                                <PublishAot Condition="'$(PublishAot)' == '' and $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net7.0'))">{EscapeValue(value)}</PublishAot>
+                                <PublishAot Condition="'$(PublishAot)' == '' and (('$(TargetFramework)' == '' and '$(TargetFrameworks)' != '') or $([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net7.0')))">{EscapeValue(value)}</PublishAot>
                             """);
                     }
                 }
