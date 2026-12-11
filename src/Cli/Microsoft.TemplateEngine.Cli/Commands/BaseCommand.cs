@@ -115,7 +115,8 @@ namespace Microsoft.TemplateEngine.Cli.Commands
         protected internal static async Task CheckTemplatesWithSubCommandName(
             TArgs args,
             TemplatePackageManager templatePackageManager,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            IReporter? reporter = null)
         {
             IReadOnlyList<ITemplateInfo> availableTemplates = await templatePackageManager.GetTemplatesAsync(cancellationToken).ConfigureAwait(false);
             string usedCommandAlias = args.ParseResult.CommandResult.IdentifierToken.Value;
@@ -124,32 +125,35 @@ namespace Microsoft.TemplateEngine.Cli.Commands
                 return;
             }
 
-            Reporter.Output.WriteLine(LocalizableStrings.Commands_TemplateShortNameCommandConflict_Info, usedCommandAlias);
+            reporter ??= Reporter.Output;
+            reporter.WriteLine(LocalizableStrings.Commands_TemplateShortNameCommandConflict_Info, usedCommandAlias);
 
             var example = Example.For<InstantiateCommand>(args.ParseResult).WithArguments(usedCommandAlias);
 
-            Reporter.Output.WriteCommand(example);
-            Reporter.Output.WriteLine();
+            reporter.WriteCommand(example);
+            reporter.WriteLine();
         }
 
-        protected static void PrintDeprecationMessage<TDeprecatedCommand, TNewCommand>(ParseResult parseResult, Func<TNewCommand, Option>? additionalNewOptionSelector = null)
+        protected static void PrintDeprecationMessage<TDeprecatedCommand, TNewCommand>(ParseResult parseResult, Func<TNewCommand, Option>? additionalNewOptionSelector = null, IReporter? reporter = null)
             where TDeprecatedCommand : Command
             where TNewCommand : Command
         {
+            reporter ??= Reporter.Output;
+
             var newCommandExample = Example.For<TNewCommand>(parseResult);
             if (additionalNewOptionSelector != null)
             {
                 newCommandExample = newCommandExample.WithOption(additionalNewOptionSelector);
             }
 
-            Reporter.Output.WriteLine(string.Format(
+            reporter.WriteLine(string.Format(
              LocalizableStrings.Commands_Warning_DeprecatedCommand,
              Example.For<TDeprecatedCommand>(parseResult),
              newCommandExample).Yellow());
 
-            Reporter.Output.WriteLine(LocalizableStrings.Commands_Warning_DeprecatedCommand_Info.Yellow());
-            Reporter.Output.WriteCommand(Example.For<TNewCommand>(parseResult).WithHelpOption().ToString().Yellow());
-            Reporter.Output.WriteLine();
+            reporter.WriteLine(LocalizableStrings.Commands_Warning_DeprecatedCommand_Info.Yellow());
+            reporter.WriteCommand(Example.For<TNewCommand>(parseResult).WithHelpOption().ToString().Yellow());
+            reporter.WriteLine();
         }
 
         protected abstract Task<NewCommandStatus> ExecuteAsync(TArgs args, IEngineEnvironmentSettings environmentSettings, TemplatePackageManager templatePackageManager, ParseResult parseResult, CancellationToken cancellationToken);

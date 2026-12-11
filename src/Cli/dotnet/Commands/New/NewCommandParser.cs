@@ -29,6 +29,13 @@ internal static class NewCommandParser
 
     public static Command ConfigureCommand(NewCommandDefinition definition)
     {
+        definition.ListCommand.FormatOption.Action = new RouteVerboseToStdErrAction<NewListOutputFormat>(
+            definition.ListCommand.FormatOption,
+            NewListOutputFormat.json);
+        definition.LegacyListCommand.FormatOption.Action = new RouteVerboseToStdErrAction<NewListOutputFormat>(
+            definition.LegacyListCommand.FormatOption,
+            NewListOutputFormat.json);
+
         return NewCommandFactory.Create(GetEngineHost, definition);
 
         CliTemplateEngineHost GetEngineHost(ParseResult parseResult)
@@ -80,10 +87,21 @@ internal static class NewCommandParser
                 }
                 verbosity = userSetVerbosity;
             }
+            bool isJsonOutput = IsJsonFormatOption(parseResult, definition.ListCommand.FormatOption)
+                || IsJsonFormatOption(parseResult, definition.LegacyListCommand.FormatOption);
+            if (isJsonOutput)
+            {
+                CommandLoggingContext.SetVerboseToStdErr(true);
+            }
+
             Reporter.Reset();
-            return CreateHost(disableSdkTemplates, disableProjectContext, projectPath, outputPath, isInteractive, verbosity.ToLogLevel());
+            return CreateHost(disableSdkTemplates, disableProjectContext, projectPath, outputPath, isInteractive, verbosity.ToLogLevel(), isJsonOutput);
         }
     }
+
+    private static bool IsJsonFormatOption(ParseResult parseResult, Option<NewListOutputFormat> formatOption) =>
+        parseResult.HasOption(formatOption)
+        && parseResult.SafelyGetValueForOption(formatOption) == NewListOutputFormat.json;
 
     private static CliTemplateEngineHost CreateHost(
         bool disableSdkTemplates,
@@ -91,7 +109,8 @@ internal static class NewCommandParser
         FileInfo? projectPath,
         FileInfo? outputPath,
         bool isInteractive,
-        LogLevel logLevel)
+        LogLevel logLevel,
+        bool logToStdErr = false)
     {
         var builtIns = new List<(Type InterfaceType, IIdentifiedComponent Instance)>();
         builtIns.AddRange(TemplateEngine.Orchestrator.RunnableProjects.Components.AllComponents);
@@ -139,6 +158,7 @@ internal static class NewCommandParser
             preferences,
             builtIns,
             outputPath: outputPath?.FullName,
-            logLevel: logLevel);
+            logLevel: logLevel,
+            logToStdErr: logToStdErr);
     }
 }
