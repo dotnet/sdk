@@ -140,8 +140,9 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
                 return match.Success ? int.Parse(match.Groups[1].Value) : 0;
             }
 
-            Code(last).Should().Be(messages.Max(Code),
-                because: "new messages are appended at the end of Strings.resx with the next unused NETSDK code");
+            var numbered = messages.Where(m => Code(m) != 0).ToList();
+            Code(numbered.Last()).Should().Be(numbered.Max(Code),
+                because: "new diagnostics are appended at the end of Strings.resx with the next unused NETSDK code (_Info messages have no code)");
         }
 
         private static IEnumerable<(string key, string message)> GetMessages()
