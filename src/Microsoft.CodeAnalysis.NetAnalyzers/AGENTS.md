@@ -48,11 +48,8 @@ the driver already implies them and the combination fails. To regenerate `.xlf` 
   `<Name>.Fixer.cs` sit together under `<Group>/<Category>/`, with a test at the mirrored
   path under `tests/…`. A fixer that needs language-specific syntax APIs instead goes to
   the same relative path inside `…CSharp.NetAnalyzers/` or `…VisualBasic.NetAnalyzers/`.
-- **Descriptors come from `DiagnosticDescriptorHelper.Create`**, never
-  `new DiagnosticDescriptor(...)` — the helper derives the `learn.microsoft.com` help
-  link from the ID and applies the telemetry/FxCop-compat tags. `RuleLevel`
-  (`src/Utilities/Compiler/RuleLevel.cs`) is the severity knob; its XML doc is the
-  rubric reviewers apply.
+- **`RuleLevel`** (`src/Utilities/Compiler/RuleLevel.cs`) is the severity knob for
+  `DiagnosticDescriptorHelper.Create`; its XML doc is the rubric reviewers apply.
 - **Building rewrites committed files.** `GenerateAnalyzerConfigAndDocumentationFiles` in
   the Package project regenerates `src/Microsoft.CodeAnalysis.NetAnalyzers.md` and
   `src/Microsoft.CodeAnalysis.NetAnalyzers.sarif.template`. CI runs the same generator in

@@ -31,11 +31,10 @@ Guidance for changes under `test/`.
   installed one.
 - **Test build binlogs.** `MSBuildCommand` and `DotnetBuildCommand` can capture
   binlogs when `DOTNET_SDK_TEST_BINLOG_DIRECTORY` is set to an absolute path.
-  The `run-tests` skill's `--test-binlogs` option creates a separate directory per
+  `scripts/RunTests.cs --test-binlogs` creates a separate directory per
   test-run iteration. Keep capture opt-in; a command that must not participate can set
   `DisableTestBinlogCapture = true`. Explicit logger destinations remain in place,
-  with changed logs archived for retention. See the [run-tests skill](../.agents/skills/run-tests/SKILL.md)
-  for local retention and response-file behavior.
+  with changed logs archived for retention.
 - **Test asset placement.** Put test inputs (projects, packages, workloads, etc.) in
   `test/TestAssets/`. They are automatically deployed to Helix via `test/UnitTests.proj`.
 - **Prefer `TestProject` and the existing helpers and assets.** Change project XML
@@ -84,21 +83,15 @@ Guidance for changes under `test/`.
 - **MSTest output is live.** `test/testconfig.json` is copied beside each MSTest
   test executable as `<AssemblyName>.testconfig.json`, so console, trace, and
   `TestContext` output is both captured in the result and shown while the test runs.
-- **Use MSTest's built-in combinatorial data support.** Import
-  `Microsoft.VisualStudio.TestTools.UnitTesting.Combinatorial` for
-  `[CombinatorialData]`, `[CombinatorialValues]`, and `[CombinatorialRange]`; do not add
-  the third-party `Combinatorial.MSTest` package.
-- **Run all local tests through `run-tests`.** It selects and executes the appropriate
-  test platform while preserving actionable output and diagnostics.
+- **Run local tests with `scripts/RunTests.cs`** (see `--help`). It keeps the TRX and
+  binlog; a hand-written `dotnet test` can silently run nothing.
 - **Map new substantive test areas for targeted testing.** Prefer adding a
-  `ConditionalTestScope` when reliable trigger paths can be defined. When the area is too
-  broad for practical conditional filtering, add its primary project to the fallback
-  table in the `run-tests` skill.
+  `ConditionalTestScope` in `test/ConditionalTests.props` when reliable trigger paths
+  can be defined.
 - **Skips must point to a tracking issue URL** — `[Ignore("https://github.com/dotnet/sdk/issues/N")]`.
 - **Verify (approval) snapshots**: `*.verified.*` is checked in; the runner writes a
   `*.received.*` on mismatch — promote received → verified when you change output
-  intentionally, and never commit `*.received.*` (only some snapshot dirs git-ignore
-  them). (See `src/Cli/AGENTS.md` for the CLI-specific detail.)
+  intentionally. (See `src/Cli/AGENTS.md` for the CLI-specific detail.)
 - Helix work-item partitioning is driven by `test/UnitTests.proj` (per-project method
   limits/multipliers) — relevant if a project's tests are unusually slow or numerous.
 

@@ -70,7 +70,7 @@ Some tests verify names of intermediate outputs (files generated during the buil
 | What | Where |
 |------|-------|
 | Pack targets | `src/StaticWebAssetsSdk/Targets/Microsoft.NET.Sdk.StaticWebAssets.Pack.targets` |
-| Pack tests | `test/Microsoft.NET.Sdk.StaticWebAssets.Tests/Pack/StaticWebAssetsPackIntegrationTest.cs` |
+| Pack tests | `test/Microsoft.NET.Sdk.StaticWebAssets.Tests/StaticWebAssetsPackIntegrationTest.cs` |
 | Test helpers | `NuPkgContainsPatterns`, `NuPkgContain` in the test utilities |
 
 ## General Principle

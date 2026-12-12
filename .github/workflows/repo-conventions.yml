@@ -1,0 +1,26 @@
+name: Repository conventions
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_SESSIONID: gha-${{ github.repository_id }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+jobs:
+  repo-conventions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # Diff-based checks compare against the PR base.
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Check repository conventions
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: ./eng/common/dotnet.sh scripts/CheckRepoConventions.cs -- --base "$PR_BASE_SHA"

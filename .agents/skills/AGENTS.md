@@ -1,25 +1,17 @@
 # Agent Skills
 
-When creating skills, follow:
-- Agent skills specification: https://agentskills.io/specification.md
-- Best practices: https://agentskills.io/skill-creation/best-practices.md
+Skills live in `.agents/skills/<name>/SKILL.md` and follow the [agentskills.io specification](https://agentskills.io/specification.md).
+`scripts/CheckRepoConventions.cs` checks the format: the name, the description, the length, no "When to use" heading, and no bash or Python scripts.
+The [Validate Agent Skill Paths workflow](../../.github/workflows/validate-skill-paths.yml) rejects new files in the legacy .github/skills and .claude/skills folders.
 
-## Structure
+Use your judgment for the things that the checks cannot find:
 
-```
-.agents/skills/skill-name/
-├── SKILL.md          # Required: metadata + instructions
-├── scripts/          # Optional: executable code
-├── references/       # Optional: documentation
-├── assets/           # Optional: templates, resources
-└── ...               # Any additional files or directories
-```
-
-## Quick Checklist
-
-- [ ] Put repository skills under `.agents/skills`. The [Validate Agent Skill Paths workflow](../../.github/workflows/validate-skill-paths.yml) rejects additions and renames into `.github/skills` and `.claude/skills`.
-- [ ] Run `dotnet .agents/skills/ValidateSkill.cs <skill-dir>` to validate format.
-- [ ] `description` describes what the skill does and when to use it. Skill body does not include "When to use this skill".
-- [ ] Skill does not explain things the agent already knows. Focus on what's specific to the task at hand.
-- [ ] Deterministic processes use scripts (for example, to fetch and format data from an API).
-- [ ] Scripts use PowerShell or .NET file-based apps, not bash.
+- A skill is useful only if it changes what an agent does.
+  Before you add or keep a skill, try a representative task with the skill and without it.
+  If the agent does the task equally well without the skill, delete the skill.
+- Do not copy skills that the dotnet/skills marketplace already publishes.
+- Write only what is specific to this repository.
+  Do not explain what the agent already knows.
+- Put deterministic steps in a script (PowerShell or a .NET file-based app), not in prose.
+  Put rules that a check can find into a test.
+- Write one sentence per line.

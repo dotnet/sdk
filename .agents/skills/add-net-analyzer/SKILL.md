@@ -143,7 +143,7 @@ mirroring the analyzer's folder. Full conventions are in
 ./build.cmd -projects src/Microsoft.CodeAnalysis.NetAnalyzers/Microsoft.CodeAnalysis.NetAnalyzers.slnx -c Debug
 ```
 
-Then invoke the [`run-tests`](../run-tests/SKILL.md) skill for
+Then run `scripts/RunTests.cs -- --skip-redist-check --project`
 `src/Microsoft.CodeAnalysis.NetAnalyzers/tests/Microsoft.CodeAnalysis.NetAnalyzers.UnitTests/Microsoft.CodeAnalysis.NetAnalyzers.UnitTests.csproj`
 with a filter for `<Name>Tests`. This project does not consume the assembled SDK, so the
 runner may skip its redist check.
