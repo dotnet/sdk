@@ -451,5 +451,21 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     """
             }.RunAsync(TestContext.CancellationToken);
         }
+
+        [TestMethod, WorkItem(57543, "https://github.com/dotnet/sdk/issues/57543")]
+        public async Task Diagnostics_ImplicitStackalloc()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                                using System;
+                                unsafe class TestClass {
+                                    private static void ForLoop() {
+                                        for (int i = 0; i < 10; i++)
+                                        {
+                                            Span<byte> ptr = {|CA2014:stackalloc []{(byte)0}|};
+                                        }
+                                    }
+                                }
+                """, TestContext.CancellationToken);
+        }
     }
 }
