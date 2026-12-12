@@ -1,8 +1,8 @@
 # Workflow to report NativeAOT binary size impact on pull requests.
 #
 # This workflow:
-# 1. Downloads the _AotSizeAnalysis artifact for each OS/arch from the PR's AzDO build
-# 2. Downloads the same artifact from the most recent build on the PR's base branch
+# 1. Downloads the latest AOT size-analysis attempt per platform from the PR's AzDO build
+# 2. Downloads the latest attempt per platform from the most recent build on the PR's base branch
 # 3. Runs sizoscope-cli to diff the .mstat files and produce a size impact report
 # 4. Posts or updates a PR comment summarizing the size impact per platform
 #
@@ -11,7 +11,7 @@
 # - issue_comment: `/aot-size` slash command on a PR
 #
 # Prerequisites:
-# - The PR pipeline must publish _AotSizeAnalysis artifacts (dotnet-aot.mstat, dotnet-aot.scan.dgml)
+# - The PR pipeline must publish _AotSizeAnalysis[_AttemptN] artifacts (dotnet-aot.mstat, dotnet-aot.scan.dgml)
 # - The sizoscope-cli dotnet tool must be available on the feeds configured by the nuget.config in this repo
 #
 name: NativeAOT Size Analysis

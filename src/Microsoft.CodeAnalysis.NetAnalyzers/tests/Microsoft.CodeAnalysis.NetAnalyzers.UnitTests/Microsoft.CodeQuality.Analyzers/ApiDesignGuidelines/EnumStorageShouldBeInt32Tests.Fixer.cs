@@ -14,6 +14,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class EnumStorageShouldBeInt32FixerTests
     {
+        public TestContext TestContext { get; set; }
+
         #region CSharpUnitTests
         [TestMethod]
         public async Task CSharp_CA1028_TestFixForEnumTypeIsLongWithNoTriviaAsync()
@@ -40,7 +42,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(code, fix);
+            await VerifyCS.VerifyCodeFixAsync(code, fix, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -68,7 +70,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(code, fix);
+            await VerifyCS.VerifyCodeFixAsync(code, fix, TestContext.CancellationToken);
         }
         #endregion
 
@@ -95,7 +97,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Enum
                 End Module
                 """;
-            await VerifyVB.VerifyCodeFixAsync(code, fix);
+            await VerifyVB.VerifyCodeFixAsync(code, fix, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -119,7 +121,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Enum
                 End Module
                 """;
-            await VerifyVB.VerifyCodeFixAsync(code, fix);
+            await VerifyVB.VerifyCodeFixAsync(code, fix, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -161,7 +163,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(code, fix);
+            await VerifyCS.VerifyCodeFixAsync(code, fix, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -195,7 +197,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Enum
                 End Namespace
                 """;
-            await VerifyVB.VerifyCodeFixAsync(code, fix);
+            await VerifyVB.VerifyCodeFixAsync(code, fix, TestContext.CancellationToken);
         }
 
         #endregion

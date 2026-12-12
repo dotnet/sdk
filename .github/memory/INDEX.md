@@ -33,4 +33,4 @@ then load only the files relevant to the task.
 - Keep memory files focused and use a descriptive name for new subjects.
 - Give every memory file a `coverage:` frontmatter field.
 - Update this index when a memory file is added, removed, renamed, or changes purpose.
-- Run the [`update-docs`](../skills/update-docs/SKILL.md) skill after code-changing tasks.
+- Run the [`update-docs`](../../.agents/skills/update-docs/SKILL.md) skill after code-changing tasks.

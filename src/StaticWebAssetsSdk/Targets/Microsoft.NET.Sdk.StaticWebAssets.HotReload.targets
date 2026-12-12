@@ -53,6 +53,9 @@ Copyright (c) .NET Foundation. All rights reserved.
   -->
   <Target Name="_DefineHotReloadBrowserToolsAssets"
           BeforeTargets="ResolveProjectStaticWebAssets"
+          Condition="'$(DesignTimeBuild)' != 'true' and
+                     '$(HotReloadBrowserToolsEnabled)' == 'true' and
+                     '$(TargetFrameworkIdentifier)' == '.NETCoreApp'"
           DependsOnTargets="ResolveWebAssemblyProjectReferences;_DefineHotReloadBrowserToolsAssetsCore" />
 
   <Target Name="_DefineHotReloadBrowserToolsAssetsCore"

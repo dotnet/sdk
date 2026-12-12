@@ -119,39 +119,47 @@ curl --fail --silent --show-error --location --retry 3 --max-time 60 \
   "${azdo_api}/build/builds/${base_build_id}/artifacts?api-version=7.1" \
   --output "$base_artifacts_file"
 
-# List artifacts from PR build that match _AotSizeAnalysis
-mapfile -t artifact_names < <(
-  jq -r '.value[] | select(.name | endswith("_AotSizeAnalysis")) | .name' "$pr_artifacts_file"
+# Select each build's latest attempt independently. Legacy names are attempt 1.
+artifact_filter='
+  [.value[]
+   | select(.name | test("_AotSizeAnalysis(_Attempt[0-9]+)?$"))
+   | . + (.name | capture("^(?<platform>.+)_AotSizeAnalysis(?:_Attempt(?<attempt>[0-9]+))?$"))
+   | .attempt = ((.attempt // "1") | tonumber)]
+  | group_by(.platform)
+  | map(max_by(.attempt))'
+pr_artifacts=$(jq "$artifact_filter" "$pr_artifacts_file")
+base_artifacts=$(jq "$artifact_filter" "$base_artifacts_file")
+mapfile -t artifact_platforms < <(
+  jq -r '.[].platform' <<< "$pr_artifacts"
 )
 
-if [ "${#artifact_names[@]}" -eq 0 ]; then
+if [ "${#artifact_platforms[@]}" -eq 0 ]; then
   emit_warning "No _AotSizeAnalysis artifacts found in PR build ${pr_build_id}."
   emit_output_value "has_artifacts" "false"
   exit 0
 fi
 
-echo "Found artifacts: ${artifact_names[*]}"
+echo "Found platforms: ${artifact_platforms[*]}"
 platforms=""
 zip_dir=$(mktemp -d "${temp_dir}/aot-size-zips.XXXXXX")
 trap 'rm -rf "$zip_dir"' EXIT
 declare -a pair_platforms=() pr_archives=() base_archives=() curl_args=()
 
 # Build one curl invocation containing every complete PR/baseline artifact pair.
-for artifact_name in "${artifact_names[@]}"; do
-  platform="${artifact_name%_AotSizeAnalysis}"
-  pr_download_url=$(jq -r --arg name "$artifact_name" \
-    '[.value[] | select(.name == $name) | .resource.downloadUrl][0] // empty' \
-    "$pr_artifacts_file")
-  base_download_url=$(jq -r --arg name "$artifact_name" \
-    '[.value[] | select(.name == $name) | .resource.downloadUrl][0] // empty' \
-    "$base_artifacts_file")
+for platform in "${artifact_platforms[@]}"; do
+  pr_download_url=$(jq -r --arg platform "$platform" \
+    '.[] | select(.platform == $platform) | .resource.downloadUrl // empty' \
+    <<< "$pr_artifacts")
+  base_download_url=$(jq -r --arg platform "$platform" \
+    '.[] | select(.platform == $platform) | .resource.downloadUrl // empty' \
+    <<< "$base_artifacts")
 
   if [ -z "$pr_download_url" ]; then
-    emit_warning "PR build does not have a download URL for ${artifact_name}, skipping."
+    emit_warning "PR build does not have a download URL for ${platform}, skipping."
     continue
   fi
   if [ -z "$base_download_url" ]; then
-    emit_warning "Baseline build does not have artifact ${artifact_name}, skipping."
+    emit_warning "Baseline build does not have an artifact for ${platform}, skipping."
     continue
   fi
 

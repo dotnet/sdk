@@ -11,6 +11,8 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
     [TestClass]
     public class DoNotDeclareEventFieldsAsVirtualTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task EventFieldVirtual_DiagnosticAsync()
         {
@@ -21,7 +23,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                 {
                     public virtual event EventHandler ThresholdReached;
                 }
-                """,
+                """, TestContext.CancellationToken,
 #pragma warning disable RS0030 // Do not use banned APIs
                 VerifyCS.Diagnostic().WithLocation(5, 39).WithArguments("ThresholdReached"));
 #pragma warning restore RS0030 // Do not use banned APIs
@@ -44,7 +46,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -96,7 +98,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         {editorConfigText}
                         """), },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

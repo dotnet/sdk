@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class ImplementIDisposableCorrectlyTests
     {
+        public TestContext TestContext { get; set; }
+
         #region CSharp Unit Tests
 
         [TestMethod]
@@ -41,7 +43,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1435, "https://github.com/dotnet/roslyn-analyzers/issues/1435")]
@@ -75,7 +77,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -101,7 +103,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion
@@ -140,7 +142,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.cs(4,14): warning CA1063: Provide an overridable implementation of Dispose(bool) on 'B' or mark the type as sealed. A call to Dispose(false) should only clean up native resources. A call to Dispose(true) should clean up both managed and native resources.
                 GetCA1063CSharpProvideDisposeBoolResultAt(4, 14, "B"),
                 // Test0.cs(6,25): warning CA1063: Ensure that 'B.Dispose' is declared as public and sealed.
@@ -183,7 +185,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -222,7 +224,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.cs(4,14): warning CA1063: Provide an overridable implementation of Dispose(bool) on 'A' or mark the type as sealed. A call to Dispose(false) should only clean up native resources. A call to Dispose(true) should clean up both managed and native resources.
                 GetCA1063CSharpProvideDisposeBoolResultAt(4, 14, "A"),
                 // Test0.cs(6,25): warning CA1063: Ensure that 'A.Dispose' is declared as public and sealed.
@@ -274,7 +276,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.cs(9,14): warning CA1063: Provide an overridable implementation of Dispose(bool) on 'B' or mark the type as sealed. A call to Dispose(false) should only clean up native resources. A call to Dispose(true) should clean up both managed and native resources.
                 GetCA1063CSharpProvideDisposeBoolResultAt(9, 14, "B"),
                 // Test0.cs(11,17): warning CA1063: Modify 'B.Dispose' so that it calls Dispose(true), then calls GC.SuppressFinalize on the current object instance ('this' or 'Me' in Visual Basic), and then returns.
@@ -305,7 +307,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public int Test { get; set; }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.cs(9,14): warning CA1063: Provide an overridable implementation of Dispose(bool) on 'B' or mark the type as sealed. A call to Dispose(false) should only clean up native resources. A call to Dispose(true) should clean up both managed and native resources.
                 GetCA1063CSharpProvideDisposeBoolResultAt(9, 14, "B"),
                 // Test0.cs(11,17): warning CA1063: Modify 'B.Dispose' so that it calls Dispose(true), then calls GC.SuppressFinalize on the current object instance ('this' or 'Me' in Visual Basic), and then returns.
@@ -338,7 +340,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public int Test { get; set; }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.cs(9,14): warning CA1063: Provide an overridable implementation of Dispose(bool) on 'B' or mark the type as sealed. A call to Dispose(false) should only clean up native resources. A call to Dispose(true) should clean up both managed and native resources.
                 GetCA1063CSharpProvideDisposeBoolResultAt(9, 14, "B"),
                 // Test0.cs(11,17): warning CA1063: Modify 'B.Dispose' so that it calls Dispose(true), then calls GC.SuppressFinalize on the current object instance ('this' or 'Me' in Visual Basic), and then returns.
@@ -374,7 +376,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063CSharpDisposeSignatureResultAt(6, 22, "C", "System.IDisposable.Dispose"),
             GetCA1063CSharpRenameDisposeResultAt(6, 22, "C", "System.IDisposable.Dispose"));
         }
@@ -404,7 +406,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063CSharpDisposeSignatureResultAt(6, 25, "C", "Dispose"));
         }
 
@@ -440,7 +442,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063CSharpDisposeSignatureResultAt(13, 26, "C", "Dispose"));
         }
 
@@ -474,7 +476,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion
@@ -513,7 +515,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.cs(6,25): warning CA1063: Ensure that 'B.Dispose' is declared as public and sealed.
                 GetCA1063CSharpDisposeSignatureResultAt(6, 25, "B", "Dispose"),
                 // Test0.cs(24,26): warning CA1063: Remove 'C.Dispose', override Dispose(bool disposing), and put the dispose logic in the code path where 'disposing' is true.
@@ -560,7 +562,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.cs(6,25): warning CA1063: Ensure that 'A.Dispose' is declared as public and sealed.
                 GetCA1063CSharpDisposeSignatureResultAt(6, 25, "A", "Dispose"),
                 // Test0.cs(24,26): warning CA1063: Remove 'B.Dispose', override Dispose(bool disposing), and put the dispose logic in the code path where 'disposing' is true.
@@ -605,7 +607,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063CSharpFinalizeImplementationResultAt(24, 6, "C", "Finalize"));
         }
 
@@ -641,7 +643,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(22,14): warning CA1063: Remove the finalizer from type 'C', override Dispose(bool disposing), and put the finalization logic in the code path where 'disposing' is false. Otherwise, it might lead to duplicate Dispose invocations as the Base type 'B' also provides a finalizer.
             GetCA1063CSharpFinalizeOverrideResultAt(22, 14, "C", "B"));
         }
@@ -685,7 +687,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.cs(22,14): warning CA1063: Remove the finalizer from type 'B', override Dispose(bool disposing), and put the finalization logic in the code path where 'disposing' is false. Otherwise, it might lead to duplicate Dispose invocations as the Base type 'A' also provides a finalizer.
                 GetCA1063CSharpFinalizeOverrideResultAt(22, 14, "B", "A"),
                 // Test0.cs(29,14): warning CA1063: Remove the finalizer from type 'C', override Dispose(bool disposing), and put the finalization logic in the code path where 'disposing' is false. Otherwise, it might lead to duplicate Dispose invocations as the Base type 'B' also provides a finalizer.
@@ -723,7 +725,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Dispose(false);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1950, "https://github.com/dotnet/roslyn-analyzers/issues/1950")]
@@ -764,7 +766,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(22,14): warning CA1063: Remove the finalizer from type 'C', override Dispose(bool disposing), and put the finalization logic in the code path where 'disposing' is false. Otherwise, it might lead to duplicate Dispose invocations as the Base type 'B' also provides a finalizer.
             GetCA1063CSharpFinalizeOverrideResultAt(22, 14, "C", "B"));
         }
@@ -820,7 +822,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.cs(22,14): warning CA1063: Remove the finalizer from type 'B', override Dispose(bool disposing), and put the finalization logic in the code path where 'disposing' is false. Otherwise, it might lead to duplicate Dispose invocations as the Base type 'A' also provides a finalizer.
                 GetCA1063CSharpFinalizeOverrideResultAt(22, 14, "B", "A"),
                 // Test0.cs(35,14): warning CA1063: Remove the finalizer from type 'C', override Dispose(bool disposing), and put the finalization logic in the code path where 'disposing' is false. Otherwise, it might lead to duplicate Dispose invocations as the Base type 'B' also provides a finalizer.
@@ -848,7 +850,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.cs(4,14): warning CA1063: Provide an overridable implementation of Dispose(bool) on 'B' or mark the type as sealed. A call to Dispose(false) should only clean up native resources. A call to Dispose(true) should clean up both managed and native resources.
                 GetCA1063CSharpProvideDisposeBoolResultAt(4, 14, "B"),
                 // Test0.cs(6,17): warning CA1063: Modify 'B.Dispose' so that it calls Dispose(true), then calls GC.SuppressFinalize on the current object instance ('this' or 'Me' in Visual Basic), and then returns.
@@ -886,7 +888,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         base.Dispose(disposing);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
         #endregion
 
@@ -910,7 +912,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063CSharpProvideDisposeBoolResultAt(4, 14, "C"),
             GetCA1063CSharpDisposeImplementationResultAt(6, 17, "C", "Dispose"),
             GetCA1063CSharpFinalizeImplementationResultAt(10, 6, "C", "Finalize"));
@@ -932,7 +934,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion
@@ -964,7 +966,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063CSharpDisposeBoolSignatureResultAt(17, 25, "C", "Dispose"));
         }
 
@@ -993,7 +995,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063CSharpDisposeBoolSignatureResultAt(17, 37, "C", "Dispose"));
         }
 
@@ -1022,7 +1024,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063CSharpDisposeBoolSignatureResultAt(17, 20, "C", "Dispose"));
         }
 
@@ -1056,7 +1058,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063CSharpDisposeBoolSignatureResultAt(22, 36, "C", "Dispose"));
         }
 
@@ -1088,7 +1090,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1112,7 +1114,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                     protected abstract void Dispose(bool disposing);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1138,7 +1140,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1164,7 +1166,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1815, "https://github.com/dotnet/roslyn-analyzers/issues/1815")]
@@ -1187,7 +1189,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(11,27): warning CA1063: Ensure that 'Class1.Dispose' is declared as protected, virtual, and unsealed.
             GetCA1063CSharpDisposeBoolSignatureResultAt(11, 27, "Class1", "Dispose"));
         }
@@ -1220,7 +1222,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063CSharpDisposeImplementationResultAt(6, 17, "C", "Dispose"));
         }
 
@@ -1248,7 +1250,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063CSharpDisposeImplementationResultAt(6, 17, "C", "Dispose"));
         }
 
@@ -1269,7 +1271,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1295,7 +1297,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063CSharpDisposeImplementationResultAt(6, 17, "C", "Dispose"));
         }
 
@@ -1324,7 +1326,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063CSharpDisposeImplementationResultAt(6, 17, "C", "Dispose"));
         }
 
@@ -1358,7 +1360,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063CSharpDisposeImplementationResultAt(8, 17, "C", "Dispose"));
         }
 
@@ -1390,7 +1392,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1419,7 +1421,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063CSharpDisposeImplementationResultAt(6, 17, "C", "Dispose"));
         }
 
@@ -1439,7 +1441,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion
@@ -1473,7 +1475,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                     ~SomeTestClass() => this.Dispose(false);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1500,7 +1502,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063CSharpFinalizeImplementationResultAt(12, 6, "C", "Finalize"));
         }
 
@@ -1529,7 +1531,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063CSharpFinalizeImplementationResultAt(12, 6, "C", "Finalize"));
         }
 
@@ -1563,7 +1565,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063CSharpFinalizeImplementationResultAt(14, 6, "C", "Finalize"));
         }
 
@@ -1593,7 +1595,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063CSharpFinalizeImplementationResultAt(12, 6, "C", "Finalize"));
         }
 
@@ -1624,7 +1626,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
 
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1649,7 +1651,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
 
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion
@@ -1689,7 +1691,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.vb(4,14): warning CA1063: Provide an overridable implementation of Dispose(bool) on 'B' or mark the type as sealed. A call to Dispose(false) should only clean up native resources. A call to Dispose(true) should clean up both managed and native resources.
                 GetCA1063BasicProvideDisposeBoolResultAt(4, 14, "B"),
                 // Test0.vb(7,28): warning CA1063: Ensure that 'B.Dispose' is declared as public and sealed.
@@ -1733,7 +1735,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
 
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1773,7 +1775,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.vb(4,14): warning CA1063: Provide an overridable implementation of Dispose(bool) on 'A' or mark the type as sealed. A call to Dispose(false) should only clean up native resources. A call to Dispose(true) should clean up both managed and native resources.
                 GetCA1063BasicProvideDisposeBoolResultAt(4, 14, "A"),
                 // Test0.vb(7,28): warning CA1063: Ensure that 'A.Dispose' is declared as public and sealed.
@@ -1827,7 +1829,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.vb(10,14): warning CA1063: Provide an overridable implementation of Dispose(bool) on 'B' or mark the type as sealed. A call to Dispose(false) should only clean up native resources. A call to Dispose(true) should clean up both managed and native resources.
                 GetCA1063BasicProvideDisposeBoolResultAt(10, 14, "B"),
                 // Test0.vb(13,16): warning CA1063: Modify 'B.Dispose' so that it calls Dispose(true), then calls GC.SuppressFinalize on the current object instance ('this' or 'Me' in Visual Basic), and then returns.
@@ -1863,7 +1865,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.vb(10,14): warning CA1063: Provide an overridable implementation of Dispose(bool) on 'B' or mark the type as sealed. A call to Dispose(false) should only clean up native resources. A call to Dispose(true) should clean up both managed and native resources.
                 GetCA1063BasicProvideDisposeBoolResultAt(10, 14, "B"),
                 // Test0.vb(13,16): warning CA1063: Modify 'B.Dispose' so that it calls Dispose(true), then calls GC.SuppressFinalize on the current object instance ('this' or 'Me' in Visual Basic), and then returns.
@@ -1900,7 +1902,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.vb(10,14): warning CA1063: Provide an overridable implementation of Dispose(bool) on 'B' or mark the type as sealed. A call to Dispose(false) should only clean up native resources. A call to Dispose(true) should clean up both managed and native resources.
                 GetCA1063BasicProvideDisposeBoolResultAt(10, 14, "B"),
                 // Test0.vb(13,16): warning CA1063: Modify 'B.Dispose' so that it calls Dispose(true), then calls GC.SuppressFinalize on the current object instance ('this' or 'Me' in Visual Basic), and then returns.
@@ -1936,7 +1938,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063BasicDisposeSignatureResultAt(7, 19, "C", "Dispose"));
         }
 
@@ -1965,7 +1967,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063BasicDisposeSignatureResultAt(7, 17, "C", "Dispose"));
         }
 
@@ -1994,7 +1996,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063BasicDisposeSignatureResultAt(7, 28, "C", "Dispose"));
         }
 
@@ -2029,7 +2031,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063BasicDisposeSignatureResultAt(13, 26, "C", "Dispose"));
         }
 
@@ -2062,7 +2064,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
 
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion
@@ -2094,7 +2096,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063BasicRenameDisposeResultAt(7, 16, "C", "D"));
         }
 
@@ -2134,7 +2136,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.vb(7,28): warning CA1063: Ensure that 'B.Dispose' is declared as public and sealed.
                 GetCA1063BasicDisposeSignatureResultAt(7, 28, "B", "Dispose"),
                 // Test0.vb(25,26): warning CA1063: Remove 'C.Dispose', override Dispose(bool disposing), and put the dispose logic in the code path where 'disposing' is true.
@@ -2181,7 +2183,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.vb(7,28): warning CA1063: Ensure that 'A.Dispose' is declared as public and sealed.
                 GetCA1063BasicDisposeSignatureResultAt(7, 28, "A", "Dispose"),
                 // Test0.vb(25,26): warning CA1063: Remove 'B.Dispose', override Dispose(bool disposing), and put the dispose logic in the code path where 'disposing' is true.
@@ -2235,7 +2237,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(7,28): warning CA1063: Ensure that 'A.Dispose' is declared as public and sealed.
             GetCA1063BasicDisposeSignatureResultAt(7, 28, "A", "Dispose"),
             // Test0.vb(22,14): warning CA1063: Remove IDisposable from the list of interfaces implemented by 'B' as it is already implemented by base type 'A'.
@@ -2287,7 +2289,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.vb(12,29): warning CA1063: Modify 'B.Finalize' so that it calls Dispose(false) and then returns.
                 GetCA1063BasicFinalizeImplementationResultAt(12, 29, "B", "Finalize"),
                 // Test0.vb(20,14): warning CA1063: Remove the finalizer from type 'C', override Dispose(bool disposing), and put the finalization logic in the code path where 'disposing' is false. Otherwise, it might lead to duplicate Dispose invocations as the Base type 'B' also provides a finalizer.
@@ -2334,7 +2336,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.vb(12,29): warning CA1063: Modify 'A.Finalize' so that it calls Dispose(false) and then returns.
                 GetCA1063BasicFinalizeImplementationResultAt(12, 29, "A", "Finalize"),
                 // Test0.vb(20,14): warning CA1063: Remove the finalizer from type 'B', override Dispose(bool disposing), and put the finalization logic in the code path where 'disposing' is false. Otherwise, it might lead to duplicate Dispose invocations as the Base type 'A' also provides a finalizer.
@@ -2370,7 +2372,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         MyBase.Finalize()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1950, "https://github.com/dotnet/roslyn-analyzers/issues/1950")]
@@ -2407,7 +2409,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(22,14): warning CA1063: Remove the finalizer from type 'C', override Dispose(bool disposing), and put the finalization logic in the code path where 'disposing' is false. Otherwise, it might lead to duplicate Dispose invocations as the Base type 'B' also provides a finalizer.
             GetCA1063BasicFinalizeOverrideResultAt(22, 14, "C", "B"));
         }
@@ -2454,7 +2456,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.vb(22,14): warning CA1063: Remove the finalizer from type 'B', override Dispose(bool disposing), and put the finalization logic in the code path where 'disposing' is false. Otherwise, it might lead to duplicate Dispose invocations as the Base type 'A' also provides a finalizer.
                 GetCA1063BasicFinalizeOverrideResultAt(22, 14, "B", "A"),
                 // Test0.vb(30,14): warning CA1063: Remove the finalizer from type 'C', override Dispose(bool disposing), and put the finalization logic in the code path where 'disposing' is false. Otherwise, it might lead to duplicate Dispose invocations as the Base type 'B' also provides a finalizer.
@@ -2483,7 +2485,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.vb(4,14): warning CA1063: Provide an overridable implementation of Dispose(bool) on 'B' or mark the type as sealed. A call to Dispose(false) should only clean up native resources. A call to Dispose(true) should clean up both managed and native resources.
                 GetCA1063BasicProvideDisposeBoolResultAt(4, 14, "B"),
                 // Test0.vb(7,16): warning CA1063: Modify 'B.Dispose' so that it calls Dispose(true), then calls GC.SuppressFinalize on the current object instance ('this' or 'Me' in Visual Basic), and then returns.
@@ -2511,7 +2513,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063BasicProvideDisposeBoolResultAt(4, 14, "C"),
             GetCA1063BasicDisposeImplementationResultAt(7, 16, "C", "Dispose"),
             GetCA1063BasicFinalizeImplementationResultAt(10, 29, "C", "Finalize"));
@@ -2532,7 +2534,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Protected Overrides Sub Finalize()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion
@@ -2564,7 +2566,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063BasicDisposeBoolSignatureResultAt(17, 28, "C", "Dispose"));
         }
 
@@ -2593,7 +2595,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063BasicDisposeBoolSignatureResultAt(17, 38, "C", "Dispose"));
         }
 
@@ -2622,7 +2624,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063BasicDisposeBoolSignatureResultAt(17, 19, "C", "Dispose"));
         }
 
@@ -2656,7 +2658,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063BasicDisposeBoolSignatureResultAt(22, 44, "C", "Dispose"));
         }
 
@@ -2688,7 +2690,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
 
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2713,7 +2715,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Protected MustOverride Sub Dispose(disposing As Boolean)
 
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2739,7 +2741,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
 
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2765,7 +2767,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
 
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion
@@ -2796,7 +2798,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063BasicDisposeImplementationResultAt(7, 16, "C", "Dispose"));
         }
 
@@ -2824,7 +2826,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063BasicDisposeImplementationResultAt(7, 16, "C", "Dispose"));
         }
 
@@ -2845,7 +2847,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
 
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2871,7 +2873,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063BasicDisposeImplementationResultAt(7, 16, "C", "Dispose"));
         }
 
@@ -2900,7 +2902,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063BasicDisposeImplementationResultAt(7, 16, "C", "Dispose"));
         }
 
@@ -2933,7 +2935,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063BasicDisposeImplementationResultAt(9, 16, "C", "Dispose"));
         }
 
@@ -2964,7 +2966,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
 
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2993,7 +2995,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063BasicDisposeImplementationResultAt(7, 16, "C", "Dispose"));
         }
 
@@ -3014,7 +3016,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
 
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion
@@ -3044,7 +3046,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063BasicFinalizeImplementationResultAt(12, 29, "C", "Finalize"));
         }
 
@@ -3073,7 +3075,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063BasicFinalizeImplementationResultAt(12, 29, "C", "Finalize"));
         }
 
@@ -3106,7 +3108,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063BasicFinalizeImplementationResultAt(14, 29, "C", "Finalize"));
         }
 
@@ -3136,7 +3138,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1063BasicFinalizeImplementationResultAt(12, 29, "C", "Finalize"));
         }
 

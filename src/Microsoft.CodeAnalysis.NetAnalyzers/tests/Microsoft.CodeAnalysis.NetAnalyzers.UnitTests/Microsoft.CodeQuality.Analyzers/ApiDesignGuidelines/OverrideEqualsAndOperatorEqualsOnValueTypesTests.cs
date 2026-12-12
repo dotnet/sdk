@@ -17,6 +17,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class OverrideEqualsAndOperatorEqualsOnValueTypesTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharpDiagnosticForBothEqualsAndOperatorEqualsOnStructAsync()
         {
@@ -26,7 +28,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public int X;
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpOverrideEqualsDiagnostic(2, 15, "A"),
                 GetCSharpOperatorEqualsDiagnostic(2, 15, "A"));
         }
@@ -48,7 +50,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public int X;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [WorkItem(899, "https://github.com/dotnet/roslyn-analyzers/issues/899")]
@@ -60,7 +62,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     F = 0
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [WorkItem(899, "https://github.com/dotnet/roslyn-analyzers/issues/899")]
@@ -71,7 +73,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 public struct EmptyStruct
                 {
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -91,7 +93,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public union A(int, string);
                     """,
                 LanguageVersion = LanguageVersion.Preview
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -120,7 +122,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.Preview
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [WorkItem(899, "https://github.com/dotnet/roslyn-analyzers/issues/899")]
@@ -185,7 +187,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -196,7 +198,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public int X;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -220,7 +222,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         return true;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -245,7 +247,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         return true;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpOverrideEqualsDiagnostic(2, 15, "A"));
         }
 
@@ -271,7 +273,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         return true;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpOverrideEqualsDiagnostic(2, 15, "A"));
         }
 
@@ -284,7 +286,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Public X As Integer
                 End Structure
 
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicOverrideEqualsDiagnostic(2, 18, "A"),
                 GetBasicOperatorEqualsDiagnostic(2, 18, "A"));
         }
@@ -303,7 +305,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Public X As Integer
                     End Structure
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [WorkItem(899, "https://github.com/dotnet/roslyn-analyzers/issues/899")]
@@ -314,7 +316,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 Public Enum E
                     F = 0
                 End Enum
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [WorkItem(899, "https://github.com/dotnet/roslyn-analyzers/issues/899")]
@@ -324,7 +326,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Structure EmptyStruct
                 End Structure
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [WorkItem(899, "https://github.com/dotnet/roslyn-analyzers/issues/899")]
@@ -379,7 +381,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 		Throw New NotImplementedException()
                 	End Sub
                 End Structure
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -388,7 +390,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class A
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -408,7 +410,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return False
                     End Operator
                 End Structure
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -430,7 +432,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Operator
                 End Structure
 
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicOverrideEqualsDiagnostic(2, 18, "A"));
         }
 
@@ -453,7 +455,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Operator
                 End Structure
 
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicOverrideEqualsDiagnostic(2, 18, "A"));
         }
 
@@ -469,7 +471,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpOverrideEqualsDiagnostic(int line, int column, string typeName) =>

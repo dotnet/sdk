@@ -14,6 +14,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class TestForNaNCorrectlyFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA2242_FixFloatForEqualityWithFloatNaNAsync()
         {
@@ -33,7 +35,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return float.IsNaN(f);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
                 Public Class A
@@ -47,7 +49,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return Single.IsNaN(s)
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -69,7 +71,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return !float.IsNaN(f);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
                 Public Class A
@@ -83,7 +85,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return Not Single.IsNaN(s)
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -105,7 +107,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return double.IsNaN(d);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
                 Public Class A
@@ -119,7 +121,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return Double.IsNaN(d)
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -141,7 +143,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return !double.IsNaN(d);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
                 Public Class A
@@ -155,7 +157,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return Not Double.IsNaN(d)
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -177,7 +179,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return double.IsNaN(d);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
                 Public Class A
@@ -192,7 +194,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     )
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -214,7 +216,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return float.IsNaN(float.NaN);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
                 Public Class A
@@ -229,7 +231,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     )
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -259,7 +261,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
         public void G(bool comparison) {}
     }
-    """);
+    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
                 Public Class A
@@ -283,7 +285,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         Public Sub G(comparison As Boolean)
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -309,7 +311,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return float.IsNaN(_n) ? 1 : 0;
         }
     }
-    """);
+    """, TestContext.CancellationToken);
 
             // VB doesn't have the ternary operator, but we add this test for symmetry.
             await VerifyVB.VerifyCodeFixAsync("""
@@ -328,7 +330,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return If(Single.IsNaN(_n), 1, 0)
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -354,7 +356,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             throw !float.IsNaN(_n) ? new System.Exception() : new System.ArgumentException();
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -384,7 +386,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             catch (Exception ex) when (!float.IsNaN(_n)) { }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -414,7 +416,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             yield return !float.IsNaN(_n);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -448,7 +450,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -480,7 +482,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -510,7 +512,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -542,7 +544,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             while (!float.IsNaN(_n));
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -564,7 +566,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return float.IsNaN((float.IsNaN(f) ? f : g));
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -582,7 +584,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return Single.IsNaN(If(Single.IsNaN(s), s, t))
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
     }
 }

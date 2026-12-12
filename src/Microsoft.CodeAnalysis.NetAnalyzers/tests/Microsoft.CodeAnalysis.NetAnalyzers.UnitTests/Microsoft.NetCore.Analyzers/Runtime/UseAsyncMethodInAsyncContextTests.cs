@@ -17,6 +17,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class UseAsyncMethodInAsyncContextTests
     {
+        public TestContext TestContext { get; set; }
+
         private static readonly ImmutableArray<PackageIdentity> EntityFrameworkPackages = ImmutableArray.Create(new PackageIdentity("Microsoft.EntityFrameworkCore", "7.0.8"));
 
         [TestMethod]
@@ -142,7 +144,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
                 TestCode = testCS,
             };
-            await csTestVerify.RunAsync(CancellationToken.None);
+            await csTestVerify.RunAsync(TestContext.CancellationToken);
 
             var testVB = """
                 Imports System
@@ -168,7 +170,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 LanguageVersion = CodeAnalysis.VisualBasic.LanguageVersion.VisualBasic16_9,
                 TestCode = testVB,
             };
-            await vbTestVerify.RunAsync(CancellationToken.None);
+            await vbTestVerify.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1264,7 +1266,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                     """,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net70.WithPackages(EntityFrameworkPackages)
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1284,7 +1286,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                     """,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net70.WithPackages(EntityFrameworkPackages)
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1303,7 +1305,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                     """,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net70.WithPackages(EntityFrameworkPackages)
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1324,7 +1326,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                     """,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net70.WithPackages(EntityFrameworkPackages)
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1345,7 +1347,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                            }
                        }
                        """;
-            return VerifyCS.VerifyAnalyzerAsync(code);
+            return VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7271, "https://github.com/dotnet/roslyn-analyzers/issues/7271")]
@@ -1366,7 +1368,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                 }
                                 """;
 
-            return VerifyCS.VerifyAnalyzerAsync(code);
+            return VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7271, "https://github.com/dotnet/roslyn-analyzers/issues/7271")]
@@ -1387,7 +1389,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                 }
                                 """;
 
-            return VerifyCS.VerifyAnalyzerAsync(code);
+            return VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7271, "https://github.com/dotnet/roslyn-analyzers/issues/7271")]
@@ -1408,7 +1410,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                 }
                                 """;
 
-            return VerifyCS.VerifyAnalyzerAsync(code);
+            return VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7271, "https://github.com/dotnet/roslyn-analyzers/issues/7271")]
@@ -1429,7 +1431,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                 }
                                 """;
 
-            return VerifyCS.VerifyAnalyzerAsync(code);
+            return VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7271, "https://github.com/dotnet/roslyn-analyzers/issues/7271")]
@@ -1455,7 +1457,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 .WithLocation(0)
                 .WithArguments("SemaphoreSlim.Wait(int)", "SemaphoreSlim.WaitAsync()");
 
-            return VerifyCS.VerifyAnalyzerAsync(code, result);
+            return VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken, result);
         }
 
         [TestMethod, WorkItem(7271, "https://github.com/dotnet/roslyn-analyzers/issues/7271")]
@@ -1481,7 +1483,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 .WithLocation(0)
                 .WithArguments("SemaphoreSlim.Wait(int, CancellationToken)", "SemaphoreSlim.WaitAsync()");
 
-            return VerifyCS.VerifyAnalyzerAsync(code, result);
+            return VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken, result);
         }
 
         [TestMethod, WorkItem(7271, "https://github.com/dotnet/roslyn-analyzers/issues/7271")]
@@ -1507,7 +1509,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 .WithLocation(0)
                 .WithArguments("SemaphoreSlim.Wait(TimeSpan)", "SemaphoreSlim.WaitAsync()");
 
-            return VerifyCS.VerifyAnalyzerAsync(code, result);
+            return VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken, result);
         }
 
         [TestMethod, WorkItem(7271, "https://github.com/dotnet/roslyn-analyzers/issues/7271")]
@@ -1533,7 +1535,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 .WithLocation(0)
                 .WithArguments("SemaphoreSlim.Wait(TimeSpan, CancellationToken)", "SemaphoreSlim.WaitAsync()");
 
-            return VerifyCS.VerifyAnalyzerAsync(code, result);
+            return VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken, result);
         }
 
         [TestMethod, WorkItem(7271, "https://github.com/dotnet/roslyn-analyzers/issues/7271")]
@@ -1557,20 +1559,20 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 .WithLocation(0)
                 .WithArguments("SemaphoreSlim.Wait(CancellationToken)", "SemaphoreSlim.WaitAsync()");
 
-            return VerifyCS.VerifyAnalyzerAsync(code, result);
+            return VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken, result);
         }
 
-        private static async Task CreateCSTestAndRunAsync(string testCS)
+        private async Task CreateCSTestAndRunAsync(string testCS)
         {
             var csTestVerify = new VerifyCS.Test
             {
                 TestCode = testCS,
             };
 
-            await csTestVerify.RunAsync(CancellationToken.None);
+            await csTestVerify.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task CreateCSTestAndRunAsync(string testCS, params DiagnosticResult[] expectedDiagnostics)
+        private async Task CreateCSTestAndRunAsync(string testCS, params DiagnosticResult[] expectedDiagnostics)
         {
             var csTestVerify = new VerifyCS.Test
             {
@@ -1578,20 +1580,20 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             };
 
             csTestVerify.ExpectedDiagnostics.AddRange(expectedDiagnostics);
-            await csTestVerify.RunAsync(CancellationToken.None);
+            await csTestVerify.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task CreateVBTestAndRunAsync(string testCS)
+        private async Task CreateVBTestAndRunAsync(string testCS)
         {
             var csTestVerify = new VerifyVB.Test
             {
                 TestCode = testCS,
             };
 
-            await csTestVerify.RunAsync(CancellationToken.None);
+            await csTestVerify.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task CreateVBTestAndRunAsync(string testCS, params DiagnosticResult[] expectedDiagnostics)
+        private async Task CreateVBTestAndRunAsync(string testCS, params DiagnosticResult[] expectedDiagnostics)
         {
             var csTestVerify = new VerifyVB.Test
             {
@@ -1599,7 +1601,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             };
 
             csTestVerify.ExpectedDiagnostics.AddRange(expectedDiagnostics);
-            await csTestVerify.RunAsync(CancellationToken.None);
+            await csTestVerify.RunAsync(TestContext.CancellationToken);
         }
     }
 }

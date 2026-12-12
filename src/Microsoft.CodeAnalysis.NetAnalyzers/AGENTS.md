@@ -4,7 +4,7 @@ Guidance for changes under `src/Microsoft.CodeAnalysis.NetAnalyzers` — the .NE
 analyzers (the `CA####` rules), migrated here from the retired `dotnet/roslyn-analyzers`.
 
 For the end-to-end workflow of adding or porting a rule, use the
-[`add-net-analyzer`](../../.github/skills/add-net-analyzer/SKILL.md) skill.
+[`add-net-analyzer`](../../.agents/skills/add-net-analyzer/SKILL.md) skill.
 
 ## Where things live
 
@@ -39,10 +39,10 @@ the driver already implies them and the combination fails. To regenerate `.xlf` 
   `src/Utilities/Compiler/DiagnosticCategoryAndIdRanges.txt` — take the ID after the
   category's range end and extend the range. That file only reflects *merged* work, so
   concurrent branches routinely collide;
-  `.github/skills/add-net-analyzer/scripts/NextDiagnosticId.cs` checks the working
+  `.agents/skills/add-net-analyzer/scripts/NextDiagnosticId.cs` checks the working
   tree, local branches, and open PR titles and bodies for you. Run it before using the ID
   in any file, because a working-tree hit stops the script before it checks local branches
-  or open PRs. See [step 2 of `add-net-analyzer`](../../.github/skills/add-net-analyzer/SKILL.md#2-allocate-the-diagnostic-id)
+  or open PRs. See [step 2 of `add-net-analyzer`](../../.agents/skills/add-net-analyzer/SKILL.md#2-allocate-the-diagnostic-id)
   if you need to verify a skipped ID after introducing it.
 - **Release tracking is mandatory (not `PublicAPI.txt`).** Any new, changed, or removed
   diagnostic ID must be recorded in the declaring project's `AnalyzerReleases.Unshipped.md`
@@ -79,6 +79,8 @@ the driver already implies them and the combination fails. To regenerate `.xlf` 
 - `Microsoft.CodeAnalysis.NetAnalyzers.UnitTests` sets
   `MSTestParallelizeScope=MethodLevel`. Keep new fixtures, data sources, process-global
   state, and filesystem paths safe for concurrent test methods.
+- Pass `TestContext.CancellationToken` to verifier runs and verification helpers so
+  runner cancellation reaches Roslyn.
 - Embedded C# test sources default to `LanguageVersion.CSharp7_3`; set `LanguageVersion`
   explicitly when the source uses newer syntax.
 - `test/ConditionalTests.props` registers a `NetAnalyzers` scope, so PR validation can skip

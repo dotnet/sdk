@@ -18,6 +18,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotInstallRootCertTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task StoreParameterWithoutConstructor_CSharp_NoDiagnosticAsync()
         {
@@ -31,7 +33,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         store.Add(new X509Certificate2());
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -46,7 +48,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         store.Add(New X509Certificate2())
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 9, DoNotInstallRootCert.DefinitelyInstallRootCertRule));
         }
 
@@ -66,7 +68,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         x509Store.Add(new X509Certificate2());
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 9, DoNotInstallRootCert.DefinitelyInstallRootCertRule));
         }
 
@@ -94,7 +96,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         x509Store.Add(new X509Certificate2());
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(18, 9, DoNotInstallRootCert.MaybeInstallRootCertRule));
         }
 
@@ -121,7 +123,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         x509Store.Add(new X509Certificate2());
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(17, 9, DoNotInstallRootCert.MaybeInstallRootCertRule));
         }
 
@@ -141,7 +143,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         x509Store.Add(new X509Certificate2());
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 9, DoNotInstallRootCert.DefinitelyInstallRootCertRule));
         }
 
@@ -161,7 +163,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         x509Store.Add(new X509Certificate2());
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 9, DoNotInstallRootCert.DefinitelyInstallRootCertRule));
         }
 
@@ -181,7 +183,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         x509Store.Add(new X509Certificate2());
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 9, DoNotInstallRootCert.DefinitelyInstallRootCertRule));
         }
 
@@ -201,7 +203,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         x509Store.Add(new X509Certificate2());
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 9, DoNotInstallRootCert.DefinitelyInstallRootCertRule));
         }
 
@@ -219,7 +221,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Store(StoreName.Root).Add(new X509Certificate2());
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 9, DoNotInstallRootCert.DefinitelyInstallRootCertRule));
         }
 
@@ -237,7 +239,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Store("Root").Add(new X509Certificate2());
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 9, DoNotInstallRootCert.DefinitelyInstallRootCertRule));
         }
 
@@ -262,7 +264,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         x509Store.Add(new X509Certificate2());
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(15, 9, DoNotInstallRootCert.DefinitelyInstallRootCertRule));
         }
 
@@ -282,7 +284,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         X509Store GetX509Store() => new X509Store(StoreName.Root);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 9, DoNotInstallRootCert.DefinitelyInstallRootCertRule));
         }
 
@@ -305,7 +307,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         return new X509Store(StoreName.Root);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 9, DoNotInstallRootCert.DefinitelyInstallRootCertRule));
         }
 
@@ -322,7 +324,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var x509Store = new X509Store("Root");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -339,7 +341,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         x509Store.Add(new X509Certificate2());
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -356,7 +358,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         x509Store.Add(new X509Certificate2());
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -373,7 +375,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         x509Store.Add(new X509Certificate2());
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -390,7 +392,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         x509Store.Add(new X509Certificate2());
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -415,7 +417,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         x509Store.Add(new X509Certificate2());
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -438,7 +440,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         x509Store.Add(new X509Certificate2());
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -456,7 +458,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         X509Store GetX509Store() => new X509Store(StoreName.My);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -477,7 +479,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         return new X509Store(StoreName.My);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -530,7 +532,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 csharpTest.ExpectedDiagnostics.Add(GetCSharpResultAt(10, 9, DoNotInstallRootCert.DefinitelyInstallRootCertRule));
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, DiagnosticDescriptor rule)

@@ -20,6 +20,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class UseCancellationTokenThrowIfCancellationRequestedTests
     {
+        public TestContext TestContext { get; set; }
+
         private static IEnumerable<string> LanguageVersionsToTest_CS
         {
             get
@@ -84,7 +86,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 LanguageVersion = parsedVersion,
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -116,7 +118,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 //  has to discard one and pick it up on a second pass.
                 NumberOfFixAllIterations = 2,
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -148,7 +150,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 //  has to discard one and pick it up on a second pass.
                 NumberOfFixAllIterations = 2,
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_SimpleAffirmativeCheck_ReportedAndFixed_VB
@@ -189,7 +191,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ExpectedDiagnostics = { VB.DiagnosticAt(0) },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_NegatedCheckWithElse_ReportedAndFixed_CS
@@ -293,7 +295,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ExpectedDiagnostics = { CS.DiagnosticAt(0) },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -339,7 +341,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ExpectedDiagnostics = { VB.DiagnosticAt(0) },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -383,7 +385,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ExpectedDiagnostics = { CS.DiagnosticAt(0) },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -418,7 +420,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 LanguageVersion = parsedVersion,
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_NegatedCheckWithElse_ReportedAndFixed_VB
@@ -471,7 +473,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ExpectedDiagnostics = { VB.DiagnosticAt(0) },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -509,7 +511,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ExpectedDiagnostics = { CS.DiagnosticAt(0) },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -546,7 +548,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ExpectedDiagnostics = { VB.DiagnosticAt(0) },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
         #endregion
 
@@ -568,7 +570,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = CS.CreateBlock(testStatements, members),
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -591,7 +593,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = VB.CreateBlock(testStatements, members),
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -614,7 +616,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = CS.CreateBlock(testStatements, members),
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -639,7 +641,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = VB.CreateBlock(testStatements, members),
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_OperationCanceledExceptionCtorArguments
@@ -672,7 +674,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = CS.CreateBlock(testStatements, members),
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -699,7 +701,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = VB.CreateBlock(testStatements, members),
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -724,7 +726,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = CS.CreateBlock(testStatements, members),
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -755,7 +757,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = VB.CreateBlock(testStatements, members),
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
         #endregion
 

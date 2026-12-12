@@ -317,12 +317,28 @@ public sealed class PruneEmptyLayoutDirectories : Task
     /// </summary>
     public ITaskItem[] Directories { get; set; } = [];
 
+    /// <summary>
+    /// Gets or sets deleted layout files whose empty parent directories can be pruned.
+    /// </summary>
+    public ITaskItem[] RemovedFiles { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the root that contains <see cref="RemovedFiles"/>. The root and its
+    /// immediate child directories are preserved.
+    /// </summary>
+    public string LayoutRoot { get; set; } = string.Empty;
+
     public override bool Execute()
     {
         try
         {
-            IEnumerable<string> deepestFirst = Directories
-                .Select(directory => directory.GetMetadata("FullPath"))
+            IEnumerable<string> paths = Directories.Select(directory => directory.GetMetadata("FullPath"));
+            if (RemovedFiles.Length > 0)
+            {
+                paths = paths.Concat(GetRemovedFileDirectories());
+            }
+
+            IEnumerable<string> deepestFirst = paths
                 .OrderByDescending(path => path.Length);
 
             foreach (string path in deepestFirst)
@@ -343,4 +359,50 @@ public sealed class PruneEmptyLayoutDirectories : Task
             return false;
         }
     }
+
+    private IEnumerable<string> GetRemovedFileDirectories()
+    {
+        var root = new DirectoryInfo(LayoutRoot);
+        var candidates = new HashSet<string>(IncrementalLayoutState.PathComparer);
+        if (!IsRealDirectory(root))
+        {
+            return candidates;
+        }
+
+        var safeDirectories = new HashSet<string>(IncrementalLayoutState.PathComparer);
+        foreach (ITaskItem file in RemovedFiles)
+        {
+            string relativePath = Path.GetRelativePath(root.FullName, file.GetMetadata("FullPath"));
+            string[] parts = relativePath.Split(Path.DirectorySeparatorChar);
+            if (parts.Length < 3 || parts[0] == ".." || Path.IsPathRooted(relativePath))
+            {
+                continue;
+            }
+
+            string directory = root.FullName;
+            for (int i = 0; i < parts.Length - 1; i++)
+            {
+                directory = Path.Combine(directory, parts[i]);
+                if (!safeDirectories.Contains(directory))
+                {
+                    if (!IsRealDirectory(new DirectoryInfo(directory)))
+                    {
+                        break;
+                    }
+
+                    safeDirectories.Add(directory);
+                }
+
+                if (i > 0)
+                {
+                    candidates.Add(directory);
+                }
+            }
+        }
+
+        return candidates;
+    }
+
+    private static bool IsRealDirectory(DirectoryInfo directory) =>
+        directory.Exists && (directory.Attributes & FileAttributes.ReparsePoint) == 0;
 }

@@ -11,6 +11,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotHardCodeCertificateTests : TaintedDataAnalyzerTestBase<DoNotHardCodeCertificate, DoNotHardCodeCertificate>
     {
+
         protected override DiagnosticDescriptor Rule => DoNotHardCodeCertificate.Rule;
 
         [TestMethod]
@@ -32,7 +33,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new Certificate(bytes);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(5, 38, 12, 24, "X509Certificate2.X509Certificate2(byte[] rawData)", "Certificate.Certificate(byte[] bytes)", "byte[]", "void TestClass.Method()"));
         }
 
@@ -79,7 +80,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Certificate(path);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 9, 9, 24, "X509Certificate.X509Certificate(string fileName)", "void TestClass.TestMethod(string path)", "byte[]", "void TestClass.TestMethod(string path)"));
         }
 
@@ -101,7 +102,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Certificate(path);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(12, 9, 10, 24, "X509Certificate.X509Certificate(string fileName)", "void TestClass.TestMethod(string path)", "byte[] Convert.FromBase64String(string s)", "void TestClass.TestMethod(string path)"));
         }
 
@@ -123,7 +124,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Certificate(path);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(12, 9, 10, 24, "X509Certificate.X509Certificate(string fileName)", "void TestClass.TestMethod(string path)", "byte[] Encoding.GetBytes(string s)", "void TestClass.TestMethod(string path)"));
         }
 
@@ -145,7 +146,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Certificate(path);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(12, 9, 10, 24, "X509Certificate.X509Certificate(string fileName)", "void TestClass.TestMethod(string path)", "byte[] Encoding.GetBytes(string s)", "void TestClass.TestMethod(string path)"));
         }
 
@@ -167,7 +168,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Certificate(path);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(12, 9, 10, 38, "X509Certificate.X509Certificate(string fileName)", "void TestClass.TestMethod(byte[] bytes, string path)", "string chars", "int ASCIIEncoding.GetBytes(string chars, int charIndex, int charCount, byte[] bytes, int byteIndex)"));
         }
 
@@ -189,7 +190,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Certificate(path, password, keyStorageFlags);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(12, 9, 10, 24, "X509Certificate.X509Certificate(string fileName, SecureString password, X509KeyStorageFlags keyStorageFlags)", "void TestClass.TestMethod(string path, SecureString password, X509KeyStorageFlags keyStorageFlags)", "byte[]", "void TestClass.TestMethod(string path, SecureString password, X509KeyStorageFlags keyStorageFlags)"));
         }
 
@@ -210,7 +211,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Certificate(bytes, password, keyStorageFlags);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 9, 9, 24, "X509Certificate.X509Certificate(byte[] rawData, string password, X509KeyStorageFlags keyStorageFlags)", "void TestClass.TestMethod(string path, string password, X509KeyStorageFlags keyStorageFlags)", "byte[]", "void TestClass.TestMethod(string path, string password, X509KeyStorageFlags keyStorageFlags)"));
         }
 
@@ -231,7 +232,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Certificate(bytes, password);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 9, 9, 24, "X509Certificate.X509Certificate(byte[] rawData, string password)", "void TestClass.TestMethod(string path, string password)", "byte[]", "void TestClass.TestMethod(string path, string password)"));
         }
 
@@ -253,7 +254,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Certificate(bytes, password);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(12, 9, 10, 24, "X509Certificate.X509Certificate(byte[] rawData, SecureString password)", "void TestClass.TestMethod(string path, SecureString password)", "byte[]", "void TestClass.TestMethod(string path, SecureString password)"));
         }
 
@@ -274,7 +275,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Certificate(bytes, password, keyStorageFlags);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 9, 9, 24, "X509Certificate.X509Certificate(byte[] rawData, string password, X509KeyStorageFlags keyStorageFlags)", "void TestClass.TestMethod(string path, string password, X509KeyStorageFlags keyStorageFlags)", "byte[]", "void TestClass.TestMethod(string path, string password, X509KeyStorageFlags keyStorageFlags)"));
         }
 
@@ -296,7 +297,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Certificate(bytes, password);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(12, 9, 10, 24, "X509Certificate.X509Certificate(byte[] rawData, SecureString password)", "void TestClass.TestMethod(string path, SecureString password)", "byte[]", "void TestClass.TestMethod(string path, SecureString password)"));
         }
 
@@ -317,7 +318,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Certificate(bytes);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 9, 9, 24, "X509Certificate.X509Certificate(byte[] data)", "void TestClass.TestMethod(string path, string password)", "byte[]", "void TestClass.TestMethod(string path, string password)"));
         }
 
@@ -338,7 +339,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Certificate(bytes, password);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 9, 9, 24, "X509Certificate.X509Certificate(byte[] rawData, string password)", "void TestClass.TestMethod(string path, string password)", "byte[]", "void TestClass.TestMethod(string path, string password)"));
         }
 
@@ -359,7 +360,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Certificate2(path);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(11, 9, 9, 24, "X509Certificate2.X509Certificate2(string fileName)", "void TestClass.TestMethod(string path)", "byte[]", "void TestClass.TestMethod(string path)"));
         }
 
@@ -380,7 +381,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Certificate(info, context);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -398,7 +399,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Certificate(path);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -418,7 +419,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Certificate(path);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -436,7 +437,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Certificate2(path);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -458,7 +459,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new X509Certificate(path);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         // Didn't find out what causes NRE.
@@ -509,7 +510,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -524,7 +525,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
                     public static readonly byte[] ByteArray = Convert.FromBase64String("Some strings.");
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
     }
 }

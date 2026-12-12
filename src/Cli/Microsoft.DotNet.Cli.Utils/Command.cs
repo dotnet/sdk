@@ -89,7 +89,11 @@ public class Command(Process? process, bool trimTrailingNewlines = false, IDicti
                 ProcessLifecycle.GetProcessTerminationToken(cancellationToken);
             if (!processTerminationToken.CanBeCanceled)
             {
+#if NET
+                _process.WaitForExitStatus();
+#else
                 _process.WaitForExit();
+#endif
             }
             else
             {

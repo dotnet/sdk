@@ -17,6 +17,8 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.UnitTests
     [TestClass]
     public class CodeMetricsAnalyzerTests
     {
+        public TestContext TestContext { get; set; }
+
         #region CA1501: Avoid excessive inheritance
 
         [TestMethod]
@@ -40,7 +42,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.UnitTests
                 """.ReplaceLineEndings(lineEndings);
             DiagnosticResult[] expected = new[] {
                  GetCSharpCA1501ExpectedDiagnostic(10, 7, "SixthDerivedClass", 6, 6, "FifthDerivedClass, FourthDerivedClass, ThirdDerivedClass, SecondDerivedClass, FirstDerivedClass, BaseClass")};
-            await VerifyCS.VerifyAnalyzerAsync(source, expected);
+            await VerifyCS.VerifyAnalyzerAsync(source, TestContext.CancellationToken, expected);
         }
 
         [TestMethod]
@@ -78,7 +80,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.UnitTests
                 """;
             DiagnosticResult[] expected = new[] {
                  GetBasicCA1501ExpectedDiagnostic(25, 7, "SixthDerivedClass", 6, 6, "FifthDerivedClass, FourthDerivedClass, ThirdDerivedClass, SecondDerivedClass, FirstDerivedClass, BaseClass")};
-            await VerifyVB.VerifyAnalyzerAsync(source, expected);
+            await VerifyVB.VerifyAnalyzerAsync(source, TestContext.CancellationToken, expected);
         }
 
         [TestMethod]
@@ -151,7 +153,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.UnitTests
                         """) },
                 },
                 ReferenceAssemblies = AdditionalMetadataReferences.DefaultWithWinForms,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -173,7 +175,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.UnitTests
                         """) },
                 },
                 ReferenceAssemblies = AdditionalMetadataReferences.DefaultWithWinForms,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -190,7 +192,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.UnitTests
                         DiagnosticResult.CompilerError("CS0234").WithLocation(0).WithArguments("NonExistentType", "System"),
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -210,7 +212,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.UnitTests
                         DiagnosticResult.CompilerError("BC30002").WithLocation(0).WithArguments("System.NonExistentType"),
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1839, "https://github.com/dotnet/roslyn-analyzers/issues/1839")]
@@ -289,7 +291,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.UnitTests
                 });
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var vbnetTest = new VerifyVB.Test
             {
@@ -374,7 +376,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.UnitTests
                 });
             }
 
-            await vbnetTest.RunAsync(CancellationToken.None);
+            await vbnetTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1839, "https://github.com/dotnet/roslyn-analyzers/issues/1839")]
@@ -447,7 +449,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.UnitTests
                 csharpTest.ExpectedDiagnostics.Add(GetCSharpCA1501ExpectedDiagnostic(11, 18, "C1", 1, 1, "SomeClass"));
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var vbnetTest = new VerifyVB.Test
             {
@@ -510,7 +512,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.UnitTests
                 vbnetTest.ExpectedDiagnostics.Add(GetBasicCA1501ExpectedDiagnostic(15, 18, "C1", 1, 1, "SomeClass"));
             }
 
-            await vbnetTest.RunAsync(CancellationToken.None);
+            await vbnetTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1839, "https://github.com/dotnet/roslyn-analyzers/issues/1839")]
@@ -572,7 +574,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.UnitTests
                             """),
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -632,7 +634,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.UnitTests
                             """),
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         #endregion
@@ -660,7 +662,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.UnitTests
             DiagnosticResult[] expected = new[] {
                 // Test0.cs(4,10): warning CA1502: 'M' has a cyclomatic complexity of '28'. Rewrite or refactor the code to decrease its complexity below '26'.
                 GetCSharpCA1502ExpectedDiagnostic(4, 10, "M", 28, 26)};
-            await VerifyCS.VerifyAnalyzerAsync(source, expected);
+            await VerifyCS.VerifyAnalyzerAsync(source, TestContext.CancellationToken, expected);
         }
 
         [TestMethod]
@@ -702,7 +704,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.UnitTests
                 // Test0.cs(17,9): warning CA1502: 'set_M' has a cyclomatic complexity of '28'. Rewrite or refactor the code to decrease its complexity below '26'.
                 GetCSharpCA1502ExpectedDiagnostic(17, 9, "set_M", 28, 26),
             };
-            await VerifyCS.VerifyAnalyzerAsync(source, expected);
+            await VerifyCS.VerifyAnalyzerAsync(source, TestContext.CancellationToken, expected);
         }
 
         [TestMethod]
@@ -743,7 +745,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.UnitTests
                 // Test0.cs(16,9): warning CA1502: 'remove_M' has a cyclomatic complexity of '28'. Rewrite or refactor the code to decrease its complexity below '26'.
                 GetCSharpCA1502ExpectedDiagnostic(16, 9, "remove_M", 28, 26),
             };
-            await VerifyCS.VerifyAnalyzerAsync(source, expected);
+            await VerifyCS.VerifyAnalyzerAsync(source, TestContext.CancellationToken, expected);
         }
 
         [TestMethod]
@@ -764,7 +766,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.UnitTests
             DiagnosticResult[] expected = new[] {
                 // Test0.vb(3,17): warning CA1502: 'M' has a cyclomatic complexity of '28'. Rewrite or refactor the code to decrease its complexity below '26'.
                 GetBasicCA1502ExpectedDiagnostic(3, 17, "M", 28, 26)};
-            await VerifyVB.VerifyAnalyzerAsync(source, expected);
+            await VerifyVB.VerifyAnalyzerAsync(source, TestContext.CancellationToken, expected);
         }
 
         [TestMethod]
@@ -1305,7 +1307,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.UnitTests
                                select p;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2133, "https://github.com/dotnet/roslyn-analyzers/issues/2133")]
@@ -1565,7 +1567,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.UnitTests
 
             csharpTest.ExpectedDiagnostics.AddRange(expected);
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
         private async Task VerifyBasicAsync(string source, string codeMetricsConfigSource, params DiagnosticResult[] expected)
@@ -1581,7 +1583,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.CodeMetrics.UnitTests
 
             vbTest.ExpectedDiagnostics.AddRange(expected);
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         #endregion

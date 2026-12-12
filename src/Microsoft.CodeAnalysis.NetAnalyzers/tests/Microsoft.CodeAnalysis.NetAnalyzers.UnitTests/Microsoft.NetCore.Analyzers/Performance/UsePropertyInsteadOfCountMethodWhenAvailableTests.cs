@@ -22,6 +22,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     [TestClass]
     public partial class UsePropertyInsteadOfCountMethodWhenAvailableTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharp_AsMethodArgument_TestsAsync()
             => await new VerifyCS.Test
@@ -66,7 +68,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     """ ,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
         [TestMethod]
         public async Task Basic_AsMethodArgument_TestsAsync()
@@ -112,7 +114,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     """ ,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
         [TestMethod]
         public async Task CSharp_ImmutableArray_TestsAsync()
@@ -150,7 +152,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     """ ,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
         [TestMethod]
         public async Task Basic_ImmutableArray_TestsAsync()
@@ -198,7 +200,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     """ ,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("string[]", nameof(Array.Length))]
@@ -230,7 +232,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         public static {{type}} GetData() => default;
                         public static int M() => GetData().{{propertyName}};
                     }
-                    """);
+                    """, TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("string[]", nameof(Array.Length))]
@@ -262,7 +264,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         public static {{type}} GetData() => default;
                         public static int? M() => GetData()?.{{propertyName}};
                     }
-                    """);
+                    """, TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("string()", nameof(Array.Length))]
@@ -297,7 +299,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                             Return GetData().{propertyName}
                         End Function
                     End Module
-                    """);
+                    """, TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("string()", nameof(Array.Length))]
@@ -332,7 +334,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                             Return GetData()?.{propertyName}
                         End Function
                     End Module
-                    """);
+                    """, TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("System.Collections.Generic.IEnumerable<int>")]
@@ -346,7 +348,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         public static {{type}} GetData() => default;
                         public static int M() => GetData().Count();
                     }
-                    """);
+                    """, TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("System.Collections.Generic.IEnumerable(Of Integer)")]
@@ -363,7 +365,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                             Return GetData().Count()
                         End Function
                     End Module
-                    """);
+                    """, TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("System.Collections.Generic.List(Of Integer)")]
@@ -382,7 +384,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                             Return GetData().Count()
                         End Function
                     End Module
-                    """);
+                    """, TestContext.CancellationToken);
 
         [TestMethod]
         public async Task CSharp_ICollectionOfTImplementerWithImplicitCount_FixedAsync()
@@ -433,7 +435,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         public static T GetData() => default;
                         public static int M() => GetData().Count;
                     }
-                    """);
+                    """, TestContext.CancellationToken);
 
         [TestMethod]
         public async Task CSharp_ICollectionImplementerWithImplicitCount_FixedAsync()
@@ -482,7 +484,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         public static T GetData() => default;
                         public static int M() => GetData().Count;
                     }
-                    """);
+                    """, TestContext.CancellationToken);
 
         [TestMethod]
         public async Task CSharp_ICollectionOfTImplementerWithExplicitCount_NoDiagnosticAsync()
@@ -507,7 +509,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         public static T GetData() => default;
                         public static int M() => GetData().Count();
                     }
-                    """);
+                    """, TestContext.CancellationToken);
 
         [TestMethod]
         public async Task CSharp_InterfaceShadowingICollectionOfT_FixedAsync()
@@ -542,7 +544,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
         public static I GetData() => default;
         public static int M() => GetData().Count;
     }
-    """);
+    """, TestContext.CancellationToken);
 
         [TestMethod]
         public async Task CSharp_InterfaceShadowingICollection_FixedAsync()
@@ -581,7 +583,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
         public static I GetData() => default;
         public static int M() => GetData().Count;
     }
-    """);
+    """, TestContext.CancellationToken);
 
         [TestMethod]
         public async Task CSharp_ClassShadowingICollectionOfT_FixedAsync()
@@ -634,7 +636,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         public static T GetData() => default;
                         public static int M() => GetData().Count;
                     }
-                    """);
+                    """, TestContext.CancellationToken);
 
         [TestMethod]
         public async Task CSharp_ClassShadowingICollection_FixedAsync()
@@ -685,7 +687,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         public static T GetData() => default;
                         public static int M() => GetData().Count;
                     }
-                    """);
+                    """, TestContext.CancellationToken);
 
         [TestMethod, WorkItem(2974, "https://github.com/dotnet/roslyn-analyzers/issues/2974")]
         public async Task CA1829_IReadOnlyCollectionAsync()
@@ -700,7 +702,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     public IReadOnlyCollection<int> GetData() => null;
                     public int M() => GetData().Count();
                 }
-                """,
+                """, TestContext.CancellationToken,
 #pragma warning disable RS0030 // Do not use banned APIs
                 VerifyCS.Diagnostic(UseCountProperlyAnalyzer.CA1829)
                     .WithLocation(8, 23)
@@ -743,7 +745,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         public static bool IsDirectorySeparator(char c) => false;
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -775,7 +777,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         End Function
                     End Class
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -806,7 +808,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
         [TestMethod]
         public async Task VB_NestedCount_FixAllRewritesBothAsync()
@@ -832,7 +834,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         End Function
                     End Class
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
         [TestMethod]
         public async Task CA1827_CA1829_ExpressionTree_NoDiagnosticAsync()
@@ -847,7 +849,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         var result = strings.Where(s => s.Count() > 0);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -864,7 +866,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         var result = strings.Select(s => queue.Count == 0 ? "empty" : "not empty");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
     }
 

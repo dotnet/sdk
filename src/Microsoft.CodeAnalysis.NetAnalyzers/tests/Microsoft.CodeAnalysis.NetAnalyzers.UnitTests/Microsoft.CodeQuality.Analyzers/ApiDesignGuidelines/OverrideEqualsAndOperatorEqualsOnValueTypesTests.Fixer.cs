@@ -14,6 +14,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class OverrideEqualsAndOperatorEqualsOnValueTypesFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharpCodeFixNoEqualsOverrideOrEqualityOperatorsAsync()
         {
@@ -57,7 +59,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         }
     }
 
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -105,7 +107,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         }
     }
 
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -158,7 +160,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         }
     }
 
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -211,7 +213,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         }
     }
 
-    """);
+    """, TestContext.CancellationToken);
         }
         [TestMethod]
         public async Task BasicCodeFixNoEqualsOverrideOrEqualityOperatorsAsync()
@@ -250,7 +252,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         End Operator
     End Structure
 
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -290,7 +292,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         End Function
     End Structure
 
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -334,7 +336,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         End Operator
     End Structure
 
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -378,7 +380,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         End Operator
     End Structure
 
-    """);
+    """, TestContext.CancellationToken);
         }
     }
 }

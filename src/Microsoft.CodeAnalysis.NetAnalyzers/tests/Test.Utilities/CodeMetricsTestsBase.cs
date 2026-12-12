@@ -15,6 +15,8 @@ namespace Test.Utilities.CodeMetrics
 {
     public abstract class CodeMetricsTestBase
     {
+        public TestContext TestContext { get; set; } = null!;
+
         private static readonly CompilationOptions s_CSharpDefaultOptions = BuildDefaultCSharpOptions();
         private static readonly CompilationOptions s_visualBasicDefaultOptions = new Microsoft.CodeAnalysis.VisualBasic.VisualBasicCompilationOptions(OutputKind.DynamicallyLinkedLibrary);
 
@@ -36,7 +38,7 @@ namespace Test.Utilities.CodeMetrics
             var projectId = ProjectId.CreateNewId(debugName: TestProjectName);
 
             var defaultReferences = ReferenceAssemblies.NetFramework.Net48.Default;
-            var references = Task.Run(() => defaultReferences.ResolveAsync(language, CancellationToken.None)).GetAwaiter().GetResult();
+            var references = Task.Run(() => defaultReferences.ResolveAsync(language, TestContext.CancellationToken)).GetAwaiter().GetResult();
 
 #pragma warning disable CA2000 // Dispose objects before losing scope - Current solution/project takes the dispose ownership of the created AdhocWorkspace
             var solution = new AdhocWorkspace()
@@ -70,7 +72,7 @@ namespace Test.Utilities.CodeMetrics
         private void Verify(string[] sources, string expectedMetricsText, bool expectDiagnostics, string language)
         {
             var project = CreateProject(sources, language);
-            var compilation = project.GetCompilationAsync(CancellationToken.None).Result!;
+            var compilation = project.GetCompilationAsync(TestContext.CancellationToken).Result!;
             var diagnostics = compilation.GetDiagnostics().Where(d => d.Severity is DiagnosticSeverity.Warning or DiagnosticSeverity.Error);
             if (expectDiagnostics)
             {

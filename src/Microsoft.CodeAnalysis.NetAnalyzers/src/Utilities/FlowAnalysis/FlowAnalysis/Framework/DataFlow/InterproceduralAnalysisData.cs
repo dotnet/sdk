@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using Analyzer.Utilities;
 using Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.CopyAnalysis;
@@ -89,6 +90,102 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 && HashUtilities.Combine(AddressSharedEntities) == HashUtilities.Combine(other.AddressSharedEntities)
                 && HashUtilities.Combine(CallStack) == HashUtilities.Combine(other.CallStack)
                 && HashUtilities.Combine(MethodsBeingAnalyzed) == HashUtilities.Combine(other.MethodsBeingAnalyzed);
+        }
+
+        /// <summary>
+        /// Determines if <paramref name="other"/> describes the same callee inputs, ignoring <see cref="InitialAnalysisData"/>.
+        /// Unlike <see cref="CacheBasedEquatable{T}.Equals(T)"/>, the components and collection contents are compared element by element
+        /// instead of through combined hash codes, so this can be used to decide whether a prior callee analysis result can be re-used.
+        /// Elements are compared with their semantic equality: entities, locations, argument infos and abstract values only use
+        /// hash codes as a filter before comparing their actual components.
+        /// Analysis data does not implement value based equality, so callers need to compare it with the analysis specific equality.
+        /// </summary>
+        internal bool EqualsIgnoringInitialAnalysisData(InterproceduralAnalysisData<TAnalysisData, TAnalysisContext, TAbstractAnalysisValue> other)
+            => InstanceEquals(InvocationInstance, other.InvocationInstance)
+                && InstanceEquals(ThisOrMeInstanceForCaller, other.ThisOrMeInstanceForCaller)
+                && DictionaryEquals(ArgumentValuesMap, other.ArgumentValuesMap)
+                && DictionaryEquals(CapturedVariablesMap, other.CapturedVariablesMap)
+                && DictionaryEquals(AddressSharedEntities, other.AddressSharedEntities)
+                && CallStackEquals(CallStack, other.CallStack)
+                && ContextSetEquals(MethodsBeingAnalyzed, other.MethodsBeingAnalyzed);
+
+        private static bool InstanceEquals(
+            (AnalysisEntity? Instance, PointsToAbstractValue PointsToValue)? left,
+            (AnalysisEntity? Instance, PointsToAbstractValue PointsToValue)? right)
+        {
+            if (left is null)
+                return right is null;
+            else if (right is null)
+                return false;
+
+            return Equals(left.Value.Instance, right.Value.Instance)
+                && left.Value.PointsToValue.Equals(right.Value.PointsToValue);
+        }
+
+        private static bool DictionaryEquals<TKey, TValue>(ImmutableDictionary<TKey, TValue> left, ImmutableDictionary<TKey, TValue> right)
+            where TKey : notnull
+        {
+            if (ReferenceEquals(left, right))
+                return true;
+
+            if (left.Count != right.Count)
+                return false;
+
+            foreach (var entry in left)
+            {
+                if (!right.TryGetValue(entry.Key, out var otherValue) ||
+                    !EqualityComparer<TValue>.Default.Equals(entry.Value, otherValue))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Analysis contexts compare their components through hash codes, so compare them by reference instead.
+        /// A caller passes the same context instances to every callee it analyzes.
+        /// </summary>
+        private static bool ContextSetEquals(ImmutableHashSet<TAnalysisContext> left, ImmutableHashSet<TAnalysisContext> right)
+        {
+            if (ReferenceEquals(left, right))
+                return true;
+
+            if (left.Count != right.Count)
+                return false;
+
+            foreach (var context in left)
+            {
+                if (!ContainsReference(right, context))
+                    return false;
+            }
+
+            return true;
+
+            static bool ContainsReference(ImmutableHashSet<TAnalysisContext> set, TAnalysisContext context)
+            {
+                foreach (var item in set)
+                {
+                    if (ReferenceEquals(item, context))
+                        return true;
+                }
+
+                return false;
+            }
+        }
+
+        private static bool CallStackEquals(ImmutableStack<IOperation> left, ImmutableStack<IOperation> right)
+        {
+            while (!left.IsEmpty && !right.IsEmpty)
+            {
+                left = left.Pop(out var leftOperation);
+                right = right.Pop(out var rightOperation);
+                if (!ReferenceEquals(leftOperation, rightOperation))
+                    return false;
+            }
+
+            return left.IsEmpty && right.IsEmpty;
         }
 
         private static void AddHashCodeParts(

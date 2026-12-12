@@ -20,6 +20,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     [TestClass]
     public class UseStringMethodCharOverloadWithSingleCharactersTests
     {
+        public TestContext TestContext { get; set; }
+
         public static IEnumerable<object[]> Methods
         {
             get
@@ -610,7 +612,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await VerifyVBAsync(testCode, ReferenceAssemblies.NetStandard.NetStandard21, fixedCode);
         }
 
-        private static async Task VerifyCSAsync(
+        private async Task VerifyCSAsync(
             string source,
             ReferenceAssemblies referenceAssemblies,
             string fixedSource = null,
@@ -622,10 +624,10 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 ReferenceAssemblies = referenceAssemblies,
                 FixedCode = fixedSource,
                 DiagnosticVerifier = diagnosticVerifier,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyVBAsync(
+        private async Task VerifyVBAsync(
             string source,
             ReferenceAssemblies referenceAssemblies,
             string fixedSource = null,
@@ -637,7 +639,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 ReferenceAssemblies = referenceAssemblies,
                 FixedCode = fixedSource,
                 DiagnosticVerifier = diagnosticVerifier,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

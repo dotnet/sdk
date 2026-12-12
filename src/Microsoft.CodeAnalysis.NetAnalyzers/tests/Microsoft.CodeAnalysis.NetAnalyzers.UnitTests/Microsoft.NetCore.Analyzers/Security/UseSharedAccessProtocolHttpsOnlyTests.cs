@@ -18,6 +18,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class UseSharedAccessProtocolHttpsOnlyTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         [DataRow("HttpsOrHttp", true)]
         [DataRow("HttpsOnly", false)]
@@ -49,7 +51,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 test.ExpectedDiagnostics.Add(GetBasicResultAt(6, 9));
             }
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         protected async Task VerifyCSharpWithDependenciesAsync(string source, params DiagnosticResult[] expected)
@@ -65,10 +67,10 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
             csharpTest.ExpectedDiagnostics.AddRange(expected);
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task<int> GetCSharpValueContentCountAsync(string source, params DiagnosticResult[] expected)
+        private async Task<int> GetCSharpValueContentCountAsync(string source, params DiagnosticResult[] expected)
         {
             int count = 0;
             var test = new CountingCSharpSecurityAnalyzerTest<UseSharedAccessProtocolHttpsOnly>(() =>
@@ -78,7 +80,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 TestCode = source,
             };
             test.ExpectedDiagnostics.AddRange(expected);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
             return Volatile.Read(ref count);
         }
 
@@ -102,7 +104,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
             csharpTest.ExpectedDiagnostics.AddRange(expected);
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -284,7 +286,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -308,7 +310,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var a = new A();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]

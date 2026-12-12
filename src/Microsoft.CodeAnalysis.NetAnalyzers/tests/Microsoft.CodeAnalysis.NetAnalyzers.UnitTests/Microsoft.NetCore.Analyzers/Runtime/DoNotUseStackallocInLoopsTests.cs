@@ -13,6 +13,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class DoNotUseStackallocInLoopsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task NoDiagnostics_StackallocNotInLoopAsync()
         {
@@ -28,7 +30,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         goto Label1; // false negative, but too difficult to track well with few false positives
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -45,7 +47,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         }
                                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -82,7 +84,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         while (true);
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -107,7 +109,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -130,7 +132,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -149,7 +151,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -173,7 +175,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -204,7 +206,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         while (true);
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -235,7 +237,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         while (true);
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -255,7 +257,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         }
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -277,7 +279,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         }
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -297,7 +299,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         }
                                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -319,7 +321,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         }
                                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6723, "https://github.com/dotnet/roslyn-analyzers/issues/6723")]
@@ -334,7 +336,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         for (Span<int> sp1 = stackalloc int[2]; false;) { }
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6723, "https://github.com/dotnet/roslyn-analyzers/issues/6723")]
@@ -351,7 +353,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
                                     public static Span<int> GetSpan() => throw null;
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6723, "https://github.com/dotnet/roslyn-analyzers/issues/6723")]
@@ -372,7 +374,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         public static Span<int> Helper(Span<int> span) => throw null;
                                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6723, "https://github.com/dotnet/roslyn-analyzers/issues/6723")]
@@ -389,7 +391,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         }
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6723, "https://github.com/dotnet/roslyn-analyzers/issues/6723")]
@@ -408,7 +410,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
                                     public static Span<int> GetSpan() => throw null;
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6723, "https://github.com/dotnet/roslyn-analyzers/issues/6723")]
@@ -427,7 +429,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         }
                                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6723, "https://github.com/dotnet/roslyn-analyzers/issues/6723")]
@@ -447,7 +449,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         }
                                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

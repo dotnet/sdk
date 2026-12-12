@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
     [TestClass]
     public class DoNotPrefixEnumValuesWithTypeNameTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharp_NoDiagnostic_NoPrefixAsync()
         {
@@ -29,7 +31,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                                         Unknown = 2
                                     };
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -43,7 +45,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                                         Unknown = 2
                                     End Enum
                                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -60,7 +62,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                                         StateUnknown = 2
                                     };
                                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(6, 25, "State"),
                 GetCSharpResultAt(7, 25, "State"),
                 GetCSharpResultAt(8, 25, "State"));
@@ -79,7 +81,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                                     End Enum
                                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(4, 25, "State"),
                 GetBasicResultAt(5, 25, "State"),
                 GetBasicResultAt(6, 25, "State"));
@@ -99,7 +101,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                                         Invalid = 3
                                     };
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -117,7 +119,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                                         Invalid = 3
                                     };
                                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(6, 25, "State"),
                 GetCSharpResultAt(7, 25, "State"),
                 GetCSharpResultAt(8, 25, "State"));
@@ -135,7 +137,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                                         stateOk = 0
                                     };
                                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(6, 25, "State"));
         }
 
@@ -149,7 +151,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                                     {
                                     };
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -199,7 +201,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                         GetCSharpResultAt(9, 25, "State"),
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -234,7 +236,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                         GetBasicResultAt(7, 25, "State"),
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -283,7 +285,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                 csharpTest.ExpectedDiagnostics.Add(GetCSharpResultAt(6, 25, "State"));
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var vbTest = new VerifyVB.Test
             {
@@ -318,7 +320,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                 vbTest.ExpectedDiagnostics.Add(GetBasicResultAt(4, 25, "State"));
             }
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -373,7 +375,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     });
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var vbTest = new VerifyVB.Test
             {
@@ -414,7 +416,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.ApiDesignGuidelines
                     });
             }
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)

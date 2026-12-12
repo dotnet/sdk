@@ -104,7 +104,6 @@ public static class CommandFactoryUsingResolver
         {
             FileName = commandSpec.Path,
             Arguments = commandSpec.Args,
-            UseShellExecute = false
         };
 
         foreach (var environmentVariable in commandSpec.EnvironmentVariables)
