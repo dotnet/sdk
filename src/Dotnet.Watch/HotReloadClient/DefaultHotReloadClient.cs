@@ -307,6 +307,20 @@ internal sealed class DefaultHotReloadClient(
         }
     }
 
+    public override async Task ReportDiagnosticsAsync(ImmutableArray<(string message, HotReloadDiagnosticKind kind)> diagnostics, CancellationToken applyOperationCancellationToken)
+    {
+        var agentInfo = await GetAgentConnectedTask();
+
+        // Agents without capabilities don't read requests.
+        if (agentInfo.ManagedCodeUpdateCapabilities.IsEmpty || _managedCodeUpdateFailedOrCancelled)
+        {
+            return;
+        }
+
+        // Queued to keep the order with updates.
+        _ = QueueUpdateBatchRequestAsync(new ReportDiagnosticsRequest(diagnostics, ResponseLoggingLevel), applyOperationCancellationToken);
+    }
+
     private Task<bool> QueueUpdateBatchRequestAsync<TRequest>(TRequest request, CancellationToken applyOperationCancellationToken)
         where TRequest : IUpdateRequest
     {

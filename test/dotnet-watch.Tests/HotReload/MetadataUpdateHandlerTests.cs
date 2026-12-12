@@ -37,7 +37,7 @@ public class MetadataUpdateHandlerTests : DotNetWatchTestBase
         await App.WaitUntilOutputContains("<Updated>");
 
         await App.WaitUntilOutputContains(
-            $"dotnet watch ⚠ [WatchHotReloadApp ({ToolsetInfo.CurrentTargetFramework})] Expected to find a static method 'ClearCache', 'UpdateApplication' or 'UpdateContent' on type 'AppUpdateHandler, WatchHotReloadApp, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null' but neither exists.");
+            $"dotnet watch ⚠ [WatchHotReloadApp ({ToolsetInfo.CurrentTargetFramework})] Expected to find a static method 'ClearCache', 'UpdateApplication', 'UpdateContent' or 'ReportDiagnostics' on type 'AppUpdateHandler, WatchHotReloadApp, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null' but none exists.");
     }
 
     [TestMethod]

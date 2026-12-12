@@ -195,6 +195,26 @@ static void UpdateApplication(Type[]?);
 ```
 `ClearCache` allows runtime and library code to clear any reflection-based caches. This allows applications to "renew" their state based on new information produced by the delta. This includes caches such as System.Text.Json's caches about types being serialized, Blazor's caches about what properties are parameters, MVC's caches about controllers, actions and models, etc. `UpdateApplication` allows any state (primarily UI) to be updated. For e.g. in a Blazor or WinForms app, this causes the UI to re-rendered.
 
+A handler type can also declare this optional method:
+
+```C#
+static void ReportDiagnostics(IReadOnlyList<(string message, int kind)> diagnostics);
+```
+
+After each batch of file changes, `dotnet watch` calls `ReportDiagnostics` with the same messages that it shows in the browser. A UI framework can show them in the app. An empty list means that the app must remove the earlier messages. `kind` is an `int`, not an enum, so a handler does not need a reference to a new type:
+
+| `kind` | Meaning |
+|--------|---------|
+| 1 | Compilation error. The change is not applied, and a restart does not fix it. |
+| 2 | Rude edit error. The change can't be applied until the app restarts. |
+| 3 | Warning. The change is applied, but it can have no effect until the app restarts. |
+
+The method is called on a background thread. When the app restarts after a rude edit, including a runtime rude edit (`HotReloadException`), delivery is best effort: the process can stop before the method runs. Older agents log a warning for a handler type that has only this method, so add it to a type that also has `ClearCache` or `UpdateApplication`.
+
+The diagnostics are sent in a `ReportDiagnostics` request of the binary protocol, so the named pipe and WebSocket transports support it. The browser receives the same pairs in a `ReportDiagnostics` JSON message, but Blazor WebAssembly apps do not call the handler. The agent and the client must have the same version, because an older agent closes the connection on an unknown request.
+
+**Planned:** an optional `static void ReportUpdateStarted()` method, so that a UI framework can show that Hot Reload is in progress. `dotnet watch` will call it for each batch of file changes, before it compiles them. It needs a new request type.
+
 ## Contribution
 
 Follow the contribution steps for the dotnet SDK: /documentation/project-docs/developer-guide.md. If developing from Visual Studio, open the dotnet-watch.slnf.

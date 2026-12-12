@@ -111,7 +111,7 @@ public class BrowserTests : DotNetWatchTestBase
         await App.WaitUntilOutputContains("Do you want to restart your app?");
 
         await App.WaitUntilOutputContains($$"""
-            🧪 Received: {"type":"ReportDiagnostics","diagnostics":[{{jsonErrorMessage}}]}
+            🧪 Received: {"type":"ReportDiagnostics","diagnostics":[{"message":{{jsonErrorMessage}},"kind":2}]}
             """);
 
         // auto restart next time:

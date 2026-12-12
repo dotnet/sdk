@@ -1,4 +1,4 @@
-﻿// Licensed to the .NET Foundation under one or more agreements.
+// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using Microsoft.DotNet.Test.MSTest.Utilities;
@@ -114,5 +114,32 @@ public class HotReloadClientTests
         var agentMessages = test.AgentLogger.GetAndClearMessages();
         Assert.Contains("[Error] The runtime failed to applying the change: Bug!", agentMessages);
         Assert.Contains("[Warning] Further changes won't be applied to this process.", agentMessages);
+    }
+
+    [TestMethod]
+    public async Task ReportDiagnostics()
+    {
+        (string message, HotReloadDiagnosticKind kind)[]? received = null;
+
+        var agent = new TestHotReloadAgent()
+        {
+            ReportDiagnosticsImpl = diagnostics =>
+            {
+                received = [.. diagnostics];
+                throw new Exception("Bug!");
+            }
+        };
+
+        await using var test = new Test(TestContext, agent, hasRemoteAgent: false);
+        await test.Client.GetConnectedAgentInfoAsync(CancellationToken.None);
+
+        await test.Client.ReportDiagnosticsAsync([("error CS0001: a", HotReloadDiagnosticKind.CompilationError), ("error ENC0002: b", HotReloadDiagnosticKind.RudeEditError)], CancellationToken.None);
+        await test.Client.PendingUpdates;
+
+        Assert.AreSequenceEqual([("error CS0001: a", HotReloadDiagnosticKind.CompilationError), ("error ENC0002: b", HotReloadDiagnosticKind.RudeEditError)], received);
+
+        // A handler failure is logged and does not fail the request:
+        Assert.Contains("[Error] Failed to report diagnostics: Bug!", test.AgentLogger.GetAndClearMessages());
+        Assert.Contains("[Debug] " + string.Format(LogEvents.UpdateBatchCompleted.Message, 0), test.Logger.GetAndClearMessages());
     }
 }

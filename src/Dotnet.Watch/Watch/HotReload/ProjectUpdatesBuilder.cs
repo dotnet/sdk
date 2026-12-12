@@ -66,16 +66,16 @@ internal sealed partial class ProjectUpdatesBuilder
             Logger.Log(MessageDescriptor.RestartNeededToApplyChanges);
         }
 
-        var errorsToDisplayInApp = new List<string>();
+        var diagnosticsToDisplayInApp = new List<(string message, HotReloadDiagnosticKind kind)>();
 
         // Display errors first, then warnings:
         ReportCompilationDiagnostics(DiagnosticSeverity.Error);
         ReportCompilationDiagnostics(DiagnosticSeverity.Warning);
         ReportRudeEdits();
 
-        // report or clear diagnostics in the browser UI
+        // report or clear diagnostics in the app
         await RunningProjects.ForEachValueAsync(
-            (project, cancellationToken) => project.Clients.ReportCompilationErrorsInApplicationAsync([.. errorsToDisplayInApp], cancellationToken).AsTask() ?? Task.CompletedTask,
+            (project, cancellationToken) => project.Clients.ReportDiagnosticsAsync([.. diagnosticsToDisplayInApp], project.Process.ExitedCancellationToken, cancellationToken),
             cancellationToken);
 
         void ReportCompilationDiagnostics(DiagnosticSeverity severity)
@@ -103,7 +103,7 @@ internal sealed partial class ProjectUpdatesBuilder
                 }
 
                 // TODO: we don't currently have a project associated with the diagnostic
-                ReportDiagnostic(diagnostic, projectDisplayPrefix: "", autoPrefix: "");
+                ReportDiagnostic(diagnostic, projectDisplayPrefix: "", autoPrefix: "", isRudeEdit: false);
             }
         }
 
@@ -135,7 +135,7 @@ internal sealed partial class ProjectUpdatesBuilder
                         projectsRebuiltDueToRudeEdits.Contains(projectId) ? "[auto-rebuild] " :
                         "";
 
-                    ReportDiagnostic(diagnostic, projectDisplay, prefix);
+                    ReportDiagnostic(diagnostic, projectDisplay, prefix, isRudeEdit: true);
                 }
             }
         }
@@ -143,14 +143,14 @@ internal sealed partial class ProjectUpdatesBuilder
         bool IsAutoRestartEnabled(ProjectId id)
             => runningProjectInfos.TryGetValue(id, out var info) && info.RestartWhenChangesHaveNoEffect;
 
-        void ReportDiagnostic(Diagnostic diagnostic, string projectDisplayPrefix, string autoPrefix)
+        void ReportDiagnostic(Diagnostic diagnostic, string projectDisplayPrefix, string autoPrefix, bool isRudeEdit)
         {
             var message = projectDisplayPrefix + autoPrefix + CSharpDiagnosticFormatter.Instance.Format(diagnostic);
 
             if (autoPrefix != "")
             {
                 Logger.Log(MessageDescriptor.ApplyUpdate_AutoVerbose, message);
-                errorsToDisplayInApp.Add(MessageDescriptor.RestartingApplicationToApplyChanges.GetMessage());
+                diagnosticsToDisplayInApp.Add((MessageDescriptor.RestartingApplicationToApplyChanges.GetMessage(), HotReloadDiagnosticKind.RudeEditError));
             }
             else
             {
@@ -159,7 +159,12 @@ internal sealed partial class ProjectUpdatesBuilder
 
                 if (descriptor.Level != LogLevel.None)
                 {
-                    errorsToDisplayInApp.Add(descriptor.GetMessage(message));
+                    var kind =
+                        diagnostic.DefaultSeverity != DiagnosticSeverity.Error ? HotReloadDiagnosticKind.Warning :
+                        isRudeEdit ? HotReloadDiagnosticKind.RudeEditError :
+                        HotReloadDiagnosticKind.CompilationError;
+
+                    diagnosticsToDisplayInApp.Add((descriptor.GetMessage(message), kind));
                 }
             }
         }
