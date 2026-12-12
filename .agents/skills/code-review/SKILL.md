@@ -147,7 +147,7 @@ A new snapshot, approval file, manifest, or baseline only proves that the output
 Flag only real problems. Each finding must identify a concrete issue. Approximate priority:
 
 1. **Missing regression tests**: see "Examine test coverage". Give the code path, the risk, and the necessary test. A skipped or partial test does not prove that a scenario works.
-2. **MSBuild semantics and incrementality**: lost or changed item metadata, unclear absolute, relative, or package-folder paths, changes to target order or side effects that you did not trace through build, pack, publish, restore, and test; incomplete or missing target `Inputs`/`Outputs`; outer target conditions that do not account for the conditions of their inner targets.
+2. **MSBuild semantics and incrementality**: lost or changed item metadata, unclear absolute, relative, or package-folder paths, changes to target order or side effects that you did not trace through build, pack, publish, restore, and test.
 3. **CLI and localization contracts**: help text with the wrong arity or behavior, errors that do not tell the user what to do, text that does not agree with CLI conventions, user-visible strings that are not in `.resx`.
 4. **Template output**: option combinations that produce different package references or project files, lost parity between parallel templates, SDK workarounds for behavior that the `dotnet/templating` engine owns (report those upstream).
 5. **Versions and servicing**: string or file order used instead of semantic version order; dependency-flow changes that ignore source-build, servicing, backflow, bootstrap, or downstream repos; central package changes with unwanted TFM or RID effects.

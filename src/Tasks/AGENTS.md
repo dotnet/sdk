@@ -88,14 +88,13 @@ Diagnostics are covered by tests under `test/Microsoft.NET.Build.Tests/`.
 
 ## Target incrementality and conditions
 
-- File-producing targets should declare accurate `Inputs` and `Outputs` for
+- Declare accurate `Inputs` and `Outputs` on file-producing targets for
   [incremental builds](https://learn.microsoft.com/visualstudio/msbuild/incremental-builds).
-  MSBuild can skip a target when every declared output is newer than every declared
-  input. If `Outputs` is omitted, MSBuild has no outputs with which to determine
-  up-to-date state and runs the target again instead.
-- If an outer target delegates its work to conditionally enabled inner targets, give
-  the outer target an equivalent aggregate `Condition` (or otherwise avoid scheduling
-  it). Otherwise, the outer target can run even when every inner target is skipped.
+- When an outer target delegates to conditionally enabled inner targets, put
+  pre-dependency `Condition` gates on the outer target (or avoid scheduling it) so
+  `DependsOnTargets` do not run when the feature is disabled. Keep conditions that
+  inspect outputs of `DependsOnTargets` on the inner targets
+  ([#57422](https://github.com/dotnet/sdk/pull/57422)).
 
 ## Versions and properties in targets
 
