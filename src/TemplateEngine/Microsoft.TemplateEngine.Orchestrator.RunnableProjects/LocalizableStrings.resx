@@ -170,6 +170,10 @@ Do not localize: actionId</comment>
   <data name="Authoring_NonBoolDataTypeForRegexMatch" xml:space="preserve">
     <value>A non-bool DataType was specified for a regexMatch type symbol</value>
   </data>
+  <data name="Authoring_ParameterNameContainsSlash" xml:space="preserve">
+    <value>Parameter name '{0}' contains '/'. Avoid '/' in parameter names because it is used as a separator in localization keys.</value>
+    <comment>{0} is the parameter name containing a forward slash. {Locked="/"}</comment>
+  </data>
   <data name="Authoring_SourceDoesNotExist" xml:space="preserve">
     <value>Source '{0}' in template does not exist.</value>
   </data>
@@ -178,10 +182,6 @@ Do not localize: actionId</comment>
   </data>
   <data name="Authoring_SourceMustBeDirectory" xml:space="preserve">
     <value>Source must be a directory, but '{0}' is a file.</value>
-  </data>
-  <data name="Authoring_SymbolNameContainsSlash" xml:space="preserve">
-    <value>Symbol '{0}' contains '/'. Avoid '/' in symbol names because it is used as a separator in localization keys.</value>
-    <comment>{0} is the symbol name containing a forward slash. {Locked="/"}</comment>
   </data>
   <data name="Authoring_TemplateMissingCommonInformation" xml:space="preserve">
     <value>The template configuration {0} is missing common information:</value>

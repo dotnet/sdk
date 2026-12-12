@@ -19,7 +19,7 @@ The structure of the localization JSON files consist of key-value pairs, where:
 - The key is the reference to an element of `template.json` to be localized. If the element is a child, the full path using `/` delimiter should be given. Example: `symbols/Framework/choices/netstandard2.1/description`.
 - The value is the localization of the element given by the key. 
 
-Avoid `/` in symbol names and choice values in `template.json`, because it is used as the separator in localization keys. Template validation reports a warning for these names; use a different character, such as `-`, instead.
+Avoid `/` in parameter names and choice values in `template.json`. Template validation warns about these names because `/` separates parts of a localization key. For example, use `First-Choice` instead of `First/Choice`.
 
 Examples of localization files can be found [here](https://github.com/dotnet/sdk/tree/main/template_feed/Microsoft.DotNet.Common.ItemTemplates/content/EditorConfig/.template.config/localize).
 

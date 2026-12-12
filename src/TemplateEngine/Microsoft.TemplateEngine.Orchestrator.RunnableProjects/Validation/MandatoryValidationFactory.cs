@@ -98,11 +98,12 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.Validation
 
                 new TemplateSourcesCheck("MV012", IValidationEntry.SeverityLevel.Error),
 
-                new MultiValidationCheck<BaseSymbol>(
+                new MultiValidationCheck<ParameterSymbol>(
                     "MV013",
                     IValidationEntry.SeverityLevel.Warning,
-                    (vi, symbol) => string.Format(LocalizableStrings.Authoring_SymbolNameContainsSlash, symbol.Name),
-                    vi => vi.ConfigModel.Symbols.Where(symbol => !symbol.IsImplicit && symbol.Name.IndexOf('/') >= 0)),
+                    (vi, parameter) => string.Format(LocalizableStrings.Authoring_ParameterNameContainsSlash, parameter.Name),
+                    vi => vi.ConfigModel.Symbols.OfType<ParameterSymbol>()
+                        .Where(parameter => !parameter.IsImplicit && parameter.Name.IndexOf('/') >= 0)),
 
                 new MultiValidationCheck<ParameterSymbol>(
                     "MV014",

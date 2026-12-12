@@ -182,7 +182,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests
         [DataRow("ParamA", "First/Choice", "MV014", false)]
         [DataRow("ParamA", "/", "MV014", false)]
         [DataRow("ComputedA", null, null, false)]
-        [DataRow("Computed/A", null, "MV013", false)]
+        [DataRow("Computed/A", null, null, false)]
+        [DataRow("Computed/A", null, null, true)]
         [DataRow("Param/A", "FirstChoice", "MV013", true)]
         [DataRow("ParamA", "First/Choice", "MV014", true)]
         public async Task PerformTemplateValidation_ForwardSlashes(string symbolName, string? choiceName, string? expectedCode, bool isScanning)

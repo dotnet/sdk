@@ -76,6 +76,11 @@ Do not localize: actionId</note>
         <target state="translated">Se especificó un tipo de datos no booleano para un símbolo de tipo regexMatch</target>
         <note />
       </trans-unit>
+      <trans-unit id="Authoring_ParameterNameContainsSlash">
+        <source>Parameter name '{0}' contains '/'. Avoid '/' in parameter names because it is used as a separator in localization keys.</source>
+        <target state="new">Parameter name '{0}' contains '/'. Avoid '/' in parameter names because it is used as a separator in localization keys.</target>
+        <note>{0} is the parameter name containing a forward slash. {Locked="/"}</note>
+      </trans-unit>
       <trans-unit id="Authoring_SourceDoesNotExist">
         <source>Source '{0}' in template does not exist.</source>
         <target state="translated">El origen \"{0}\" de la plantilla no existe.</target>
@@ -90,11 +95,6 @@ Do not localize: actionId</note>
         <source>Source must be a directory, but '{0}' is a file.</source>
         <target state="translated">El origen debe ser un directorio, pero \"{0}\" es un archivo.</target>
         <note />
-      </trans-unit>
-      <trans-unit id="Authoring_SymbolNameContainsSlash">
-        <source>Symbol '{0}' contains '/'. Avoid '/' in symbol names because it is used as a separator in localization keys.</source>
-        <target state="new">Symbol '{0}' contains '/'. Avoid '/' in symbol names because it is used as a separator in localization keys.</target>
-        <note>{0} is the symbol name containing a forward slash. {Locked="/"}</note>
       </trans-unit>
       <trans-unit id="Authoring_TemplateMissingCommonInformation">
         <source>The template configuration {0} is missing common information:</source>
