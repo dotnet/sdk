@@ -57,7 +57,7 @@ public class EndToEndTests : SdkTest, IDisposable
 
         // Build the image
 
-        Registry registry = new(DockerRegistryManager.LocalRegistry, logger, RegistryMode.Push);
+        Registry registry = new(DockerRegistryManager.LocalRegistry, logger, RegistryMode.Push, TestContext.CancellationToken);
 
         ImageBuilder imageBuilder = await registry.GetImageManifestAsync(
             DockerRegistryManager.RuntimeBaseImage,
@@ -105,7 +105,7 @@ public class EndToEndTests : SdkTest, IDisposable
 
         // Build the image
 
-        Registry registry = new(DockerRegistryManager.LocalRegistry, logger, RegistryMode.Push);
+        Registry registry = new(DockerRegistryManager.LocalRegistry, logger, RegistryMode.Push, TestContext.CancellationToken);
 
         ImageBuilder imageBuilder = await registry.GetImageManifestAsync(
             DockerRegistryManager.RuntimeBaseImage,
@@ -214,7 +214,7 @@ public class EndToEndTests : SdkTest, IDisposable
 
         // Build the image
 
-        Registry registry = new(DockerRegistryManager.LocalRegistry, logger, RegistryMode.Push);
+        Registry registry = new(DockerRegistryManager.LocalRegistry, logger, RegistryMode.Push, TestContext.CancellationToken);
 
         ImageBuilder imageBuilder = await registry.GetImageManifestAsync(
             DockerRegistryManager.RuntimeBaseImage,
@@ -286,7 +286,7 @@ public class EndToEndTests : SdkTest, IDisposable
     private async Task<(BuiltImage image, SourceImageReference sourceReference, DestinationImageReference destinationReference)> BuildDockerImageWithArciveDestinationAsync(string archiveFile, string[] tags, string testName)
     {
         ILogger logger = LoggerFactory.CreateLogger(testName);
-        Registry registry = new(DockerRegistryManager.LocalRegistry, logger, RegistryMode.Push);
+        Registry registry = new(DockerRegistryManager.LocalRegistry, logger, RegistryMode.Push, TestContext.CancellationToken);
 
         ImageBuilder imageBuilder = await registry.GetImageManifestAsync(
             DockerRegistryManager.RuntimeBaseImage,
@@ -1160,6 +1160,79 @@ public class EndToEndTests : SdkTest, IDisposable
         newProjectDir.Delete(true);
     }
 
+    [TestMethod]
+    public void ArchivePublishingUsesIncrementalCacheWhenEligible()
+    {
+        DirectoryInfo newProjectDir = CreateNewProject("console");
+        ChangeTargetFrameworkAfterAppCreation(newProjectDir.FullName);
+        string archivePath = Path.Combine(TestSettings.TestArtifactsDirectory, $"{nameof(ArchivePublishingUsesIncrementalCacheWhenEligible)}.tar.gz");
+        string imageName = NewImageName();
+        string cacheDirectory = Path.Combine(newProjectDir.FullName, "obj", "Debug", _oldFramework);
+        string linuxX64CachePath = Path.Combine(cacheDirectory, "linux-x64", "container", "publish.cache.json");
+        string linuxArm64CachePath = Path.Combine(cacheDirectory, "linux-arm64", "container", "publish.cache.json");
+        DateTime sentinelTime = DateTime.UnixEpoch;
+        int binlogNumber = 0;
+
+        CommandResult Publish(bool multiRid = false, bool disableIncrementalCache = false)
+        {
+            List<string> arguments =
+            [
+                "publish",
+                "/t:PublishContainer",
+                "-f", _oldFramework,
+                "-c", "Debug",
+                $"/p:ContainerBaseImage={DockerRegistryManager.FullyQualifiedBaseImageDefault}",
+                $"/p:ContainerRepository={imageName}",
+                "/p:ContainerImageTag=latest",
+                $"/p:ContainerArchiveOutputPath={archivePath}",
+                "/p:EnableSdkContainerSupport=true",
+                $"/bl:archive-publish-{++binlogNumber}.binlog"
+            ];
+
+            if (multiRid)
+            {
+                arguments.Add("/p:RuntimeIdentifiers=\"linux-x64;linux-arm64\"");
+            }
+            else
+            {
+                arguments.AddRange(["-r", "linux-x64", "--no-self-contained"]);
+            }
+
+            if (disableIncrementalCache)
+            {
+                arguments.Add("/p:ContainerArchiveNoIncremental=true");
+            }
+
+            return new DotnetCommand(Log, arguments.ToArray())
+                .WithWorkingDirectory(newProjectDir.FullName)
+                .Execute();
+        }
+
+        try
+        {
+            Publish().Should().Pass();
+            Assert.IsTrue(File.Exists(archivePath));
+            Assert.IsTrue(File.Exists(linuxX64CachePath));
+
+            File.SetLastWriteTimeUtc(archivePath, sentinelTime);
+            Publish().Should().Pass();
+            Assert.AreEqual(sentinelTime, File.GetLastWriteTimeUtc(archivePath), "The second eligible publish should reuse the archive.");
+
+            File.SetLastWriteTimeUtc(archivePath, sentinelTime);
+            Publish(disableIncrementalCache: true).Should().Pass();
+            Assert.AreNotEqual(sentinelTime, File.GetLastWriteTimeUtc(archivePath), "The opt-out should rebuild and replace the archive.");
+
+            File.Delete(linuxX64CachePath);
+            Publish(multiRid: true).Should().Pass();
+            Assert.IsFalse(File.Exists(linuxX64CachePath), "Multi-RID inner builds must not write an incremental cache.");
+            Assert.IsFalse(File.Exists(linuxArm64CachePath), "Multi-RID inner builds must not write an incremental cache.");
+        }
+        finally
+        {
+            newProjectDir.Delete(recursive: true);
+        }
+    }
+
     private DirectoryInfo CreateNewProject(string template, string tfm = ToolsetInfo.CurrentTargetFramework, [CallerMemberName] string callerMemberName = "")
     {
         DirectoryInfo newProjectDir = new DirectoryInfo(Path.Combine(TestSettings.TestArtifactsDirectory, callerMemberName));
@@ -1590,7 +1663,7 @@ public class EndToEndTests : SdkTest, IDisposable
         string publishDirectory = BuildLocalApp(tfm: ToolsetInfo.CurrentTargetFramework, rid: rid);
 
         // Build the image
-        Registry registry = new(DockerRegistryManager.BaseImageSource, logger, RegistryMode.Push);
+        Registry registry = new(DockerRegistryManager.BaseImageSource, logger, RegistryMode.Push, TestContext.CancellationToken);
         var isWin = rid.StartsWith("win");
         ImageBuilder? imageBuilder = await registry.GetImageManifestAsync(
             DockerRegistryManager.RuntimeBaseImage,
@@ -1644,7 +1717,7 @@ public class EndToEndTests : SdkTest, IDisposable
         string publishDirectory = BuildLocalApp(tfm: ToolsetInfo.CurrentTargetFramework, rid: rid);
 
         // Build the image
-        Registry registry = new(DockerRegistryManager.BaseImageSource, logger, RegistryMode.Push);
+        Registry registry = new(DockerRegistryManager.BaseImageSource, logger, RegistryMode.Push, TestContext.CancellationToken);
         ImageBuilder? imageBuilder = await registry.GetImageManifestAsync(
             DockerRegistryManager.RuntimeBaseImage,
             DockerRegistryManager.Net8PreviewWindowsSpecificImageTag,
@@ -1669,7 +1742,7 @@ public class EndToEndTests : SdkTest, IDisposable
         var destinationReference = new DestinationImageReference(new ArchiveFileRegistry(archivePath), NewImageName(), new[] { rid });
 
         (var taskLog, var errors) = SetupTaskLog();
-        var telemetry = new Telemetry(sourceReference, destinationReference, taskLog);
+        var telemetry = new Telemetry(sourceReference, destinationReference, taskLog, TestContext.CancellationToken);
 
         await ImagePublisher.PublishImageAsync(builtImage, sourceReference, destinationReference, false, taskLog, telemetry, CancellationToken.None)
             .ConfigureAwait(false);

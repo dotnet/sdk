@@ -55,8 +55,43 @@ namespace Microsoft.DotNet.Cli.NuGetPackageDownloader.Tests
                 .Invoke(downloader, [new ToolPackage.PackageId("Test.Package"), null, null])!;
             sources.Should().ContainSingle().Which.Source.Should().Be(feedDirectory);
 
-            var version = await downloader.GetLatestPackageVersion(new ToolPackage.PackageId("Test.Package"));
+            var version = await downloader.GetLatestPackageVersion(
+                new ToolPackage.PackageId("Test.Package"),
+                TestContext.CancellationToken);
             version.ToNormalizedString().Should().Be("1.0.0");
+        }
+
+        [TestMethod]
+        [DataRow(false, false)]
+        [DataRow(true, false)]
+        [DataRow(false, true)]
+        [DataRow(true, true)]
+        public void PackageVerificationUsesTheSpecifiedWorkingDirectory(bool requireFirstPartySignature, bool inheritWorkingDirectory)
+        {
+            TestDirectory testDirectory = TestAssetsManager.CreateTestDirectory();
+            string workingDirectory = Path.Combine(testDirectory.Path, "working");
+            Directory.CreateDirectory(workingDirectory);
+
+            string configPath = Path.Combine(workingDirectory, "NuGet.Config");
+            File.WriteAllText(configPath, "<configuration>");
+            CreatePackage(testDirectory.Path, "Test.Package", "1.0.0");
+            var package = new FilePath(Path.Combine(testDirectory.Path, "Test.Package.1.0.0.nupkg"));
+            string? directory = inheritWorkingDirectory ? null : workingDirectory;
+
+            string commandOutput;
+            bool verified = requireFirstPartySignature
+                ? new FirstPartyNuGetPackageSigningVerifier().Verify(package, TestContext.CancellationToken, out commandOutput, directory)
+                : FirstPartyNuGetPackageSigningVerifier.NuGetVerify(package, TestContext.CancellationToken, out commandOutput, directory);
+
+            verified.Should().BeFalse();
+            if (inheritWorkingDirectory)
+            {
+                commandOutput.Should().Contain("NU3004").And.NotContain(configPath);
+            }
+            else
+            {
+                commandOutput.Should().Contain(configPath);
+            }
         }
 
         [TestMethod]
@@ -76,11 +111,35 @@ namespace Microsoft.DotNet.Cli.NuGetPackageDownloader.Tests
             var versions = await downloader.GetLatestPackageVersions(
                 new ToolPackage.PackageId("Test.Package"),
                 numberOfResults: 0,
+                TestContext.CancellationToken,
                 sourceLocation,
                 includePreview: true);
 
             versions.Select(version => version.ToNormalizedString())
                 .Should().Equal("1.0.0-preview.2", "1.0.0-preview.1");
+        }
+
+        [TestMethod]
+        public async Task GetLatestPackageVersionsHonorsCancellation()
+        {
+            TestDirectory testDirectory = TestAssetsManager.CreateTestDirectory();
+            string feedDirectory = Path.Combine(testDirectory.Path, "feed");
+            Directory.CreateDirectory(feedDirectory);
+            CreatePackage(feedDirectory, "Test.Package", "1.0.0");
+
+            NuGetPackageDownloader downloader = new(
+                new DirectoryPath(Path.Combine(testDirectory.Path, "packages")),
+                currentWorkingDirectory: testDirectory.Path);
+            PackageSourceLocation sourceLocation = new(sourceFeedOverrides: [feedDirectory]);
+            using var cancellationSource = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+            await cancellationSource.CancelAsync();
+
+            await Assert.ThrowsExactlyAsync<TaskCanceledException>(
+                () => downloader.GetLatestPackageVersions(
+                    new ToolPackage.PackageId("Test.Package"),
+                    numberOfResults: 1,
+                    cancellationSource.Token,
+                    sourceLocation));
         }
 
         private static void CreatePackage(string feedDirectory, string packageId, string version)

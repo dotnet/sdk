@@ -1,4 +1,4 @@
-﻿// Licensed to the .NET Foundation under one or more agreements.
+// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
 #nullable disable
@@ -39,22 +39,23 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             _logger = new NuGetTestLogger();
             _installer =
                 new NuGetPackageDownloader(_tempDirectory, null, new MockFirstPartyNuGetPackageSigningVerifier(), _logger,
-                    restoreActionConfig: new RestoreActionConfig(NoCache: true), timer: () => ExponentialRetry.Timer(ExponentialRetry.TestingIntervals));
+                    restoreActionConfig: new RestoreActionConfig(NoCache: true), timer: () => ExponentialRetry.Timer(ExponentialRetry.TestingIntervals, TestContext.CancellationToken));
             _toolInstaller =
                 new NuGetPackageDownloader(_tempDirectory, null, new MockFirstPartyNuGetPackageSigningVerifier(), _logger,
-                    restoreActionConfig: new RestoreActionConfig(NoCache: true), timer: () => ExponentialRetry.Timer(ExponentialRetry.TestingIntervals), shouldUsePackageSourceMapping: true);
+                    restoreActionConfig: new RestoreActionConfig(NoCache: true), timer: () => ExponentialRetry.Timer(ExponentialRetry.TestingIntervals, TestContext.CancellationToken), shouldUsePackageSourceMapping: true);
         }
 
         [TestMethod]
         public async Task GivenNoFeedInstallFailsWithException() =>
             await Assert.ThrowsExactlyAsync<NuGetPackageNotFoundException>(() =>
-                _installer.DownloadPackageAsync(TestPackageId, new NuGetVersion(TestPackageVersion)));
+                _installer.DownloadPackageAsync(TestPackageId, TestContext.CancellationToken, new NuGetVersion(TestPackageVersion)));
 
         [TestMethod]
         public async Task GivenASourceInstallSucceeds()
         {
             string packagePath = await _installer.DownloadPackageAsync(
                 TestPackageId,
+                TestContext.CancellationToken,
                 new NuGetVersion(TestPackageVersion),
                 new PackageSourceLocation(sourceFeedOverrides: new[] { GetTestLocalFeedPath() }));
             File.Exists(packagePath).Should().BeTrue();
@@ -70,6 +71,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             await Assert.ThrowsExactlyAsync<NuGetPackageNotFoundException>(() =>
                 _installer.DownloadPackageAsync(
                     TestPackageId,
+                    TestContext.CancellationToken,
                     new NuGetVersion(TestPackageVersion),
                     new PackageSourceLocation(sourceFeedOverrides: new[] { nonExistFeed.Value })));
         }
@@ -87,6 +89,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             await Assert.ThrowsExactlyAsync<NuGetPackageNotFoundException>(() =>
                 installer.DownloadPackageAsync(
                     TestPackageId,
+                    TestContext.CancellationToken,
                     new NuGetVersion(TestPackageVersion),
                     new PackageSourceLocation(sourceFeedOverrides: new[]
                     {
@@ -101,6 +104,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             Func<Task> downloadAction = () =>
                 _installer.DownloadPackageAsync(
                     TestPackageId,
+                    TestContext.CancellationToken,
                     new NuGetVersion(TestPackageVersion),
                     new PackageSourceLocation(sourceFeedOverrides: new[] { source }));
 
@@ -119,6 +123,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
 
             string packagePath = await _installer.DownloadPackageAsync(
                 TestPackageId,
+                TestContext.CancellationToken,
                 new NuGetVersion(TestPackageVersion),
                 new PackageSourceLocation(nugetConfigPath));
             File.Exists(packagePath).Should().BeTrue();
@@ -138,6 +143,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             await Assert.ThrowsExactlyAsync<NuGetPackageNotFoundException>(() =>
                 _installer.DownloadPackageAsync(
                     TestPackageId,
+                    TestContext.CancellationToken,
                     new NuGetVersion(TestPackageVersion),
                     new PackageSourceLocation(validNugetConfigPath,
                         sourceFeedOverrides: new[] { nonExistFeed.Value })));
@@ -155,6 +161,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
 
             string packagePath = await _installer.DownloadPackageAsync(
                 TestPackageId,
+                TestContext.CancellationToken,
                 new NuGetVersion(TestPackageVersion),
                 new PackageSourceLocation(rootConfigDirectory: directoryBelowNugetConfig));
             File.Exists(packagePath).Should().BeTrue();
@@ -166,6 +173,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             NuGetVersion packageVersion = null;
             string packagePath = await _installer.DownloadPackageAsync(
                 TestPackageId,
+                TestContext.CancellationToken,
                 packageVersion,
                 packageSourceLocation: new PackageSourceLocation(sourceFeedOverrides: new[] {GetTestLocalFeedPath()}));
             packagePath.Should().Contain("global.tool.console.demo.1.0.4.nupkg", "It can get the latest non preview version");
@@ -183,6 +191,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             Log.WriteLine("Relative path: " + relativePath);
             string packagePath = await _installer.DownloadPackageAsync(
                 TestPackageId,
+                TestContext.CancellationToken,
                 new NuGetVersion(TestPackageVersion),
                 new PackageSourceLocation(sourceFeedOverrides: new[] { relativePath }));
             File.Exists(packagePath).Should().BeTrue();
@@ -213,6 +222,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
 
             Func<Task> downloadAction = () => _toolInstaller.DownloadPackageAsync(
                 TestPackageId,
+                TestContext.CancellationToken,
                 new NuGetVersion(TestPackageVersion),
                 new PackageSourceLocation(nugetConfig: configPath));
             (await downloadAction.Should().ThrowAsync<NuGetPackageInstallerException>()).And.Message.Should().Contain(string.Format(CliStrings.FailedToFindSourceUnderPackageSourceMapping, TestPackageId));
@@ -242,6 +252,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
 
             Func<Task> downloadAction = () => _toolInstaller.DownloadPackageAsync(
                 TestPackageId,
+                TestContext.CancellationToken,
                 new NuGetVersion(TestPackageVersion),
                 new PackageSourceLocation(nugetConfig: configPath));
             (await downloadAction.Should().ThrowAsync<NuGetPackageInstallerException>()).And.Message.Should().Contain(string.Format(CliStrings.FailedToMapSourceUnderPackageSourceMapping, TestPackageId));
@@ -255,6 +266,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             Log.WriteLine(relativePath);
             string packagePath = await _installer.DownloadPackageAsync(
                 TestPackageId,
+                TestContext.CancellationToken,
                 packageSourceLocation: new PackageSourceLocation(sourceFeedOverrides: new[] { relativePath }),
                 includePreview: true);
             File.Exists(packagePath).Should().BeTrue();
@@ -287,12 +299,14 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                 _logger, bufferedReporter, restoreActionConfig: new RestoreActionConfig(NoCache: true));
             await nuGetPackageDownloader.DownloadPackageAsync(
                 TestPackageId,
+                TestContext.CancellationToken,
                 new NuGetVersion(TestPackageVersion),
                 new PackageSourceLocation(sourceFeedOverrides: new[] { GetTestLocalFeedPath() }));
 
             // download 2 packages should only print the message once
             string packagePath = await nuGetPackageDownloader.DownloadPackageAsync(
                 TestPackageId,
+                TestContext.CancellationToken,
                 new NuGetVersion(TestPackageVersion),
                 new PackageSourceLocation(sourceFeedOverrides: new[] { GetTestLocalFeedPath() }));
 
@@ -312,12 +326,14 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                 _logger, bufferedReporter, restoreActionConfig: new RestoreActionConfig(NoCache: true), verbosityOptions: VerbosityOptions.quiet);
             await nuGetPackageDownloader.DownloadPackageAsync(
                 TestPackageId,
+                TestContext.CancellationToken,
                 new NuGetVersion(TestPackageVersion),
                 new PackageSourceLocation(sourceFeedOverrides: new[] { GetTestLocalFeedPath() }));
 
             // download 2 packages should only print the message once
             string packagePath = await nuGetPackageDownloader.DownloadPackageAsync(
                 TestPackageId,
+                TestContext.CancellationToken,
                 new NuGetVersion(TestPackageVersion),
                 new PackageSourceLocation(sourceFeedOverrides: new[] { GetTestLocalFeedPath() }));
 
@@ -340,6 +356,134 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                     $"Add {shaFromPackage} to the _firstPartyCertificateThumbprints of FirstPartyNuGetPackageSigningVerifier class. More info https://aka.ms/netsdkinternal-certificate-rotate");
         }
 
+        [TestMethod]
+        [OSCondition(OperatingSystems.Windows | OperatingSystems.Linux)]
+        public async Task GivenFirstPartySignatureRequiredItShouldUseFirstPartyVerifierEvenWithSourceMapping()
+        {
+            NuGetPackageDownloader nuGetPackageDownloader = new(_tempDirectory, null,
+                new MockFirstPartyNuGetPackageSigningVerifier(verifyResult: false, commandOutput: "not first party"),
+                _logger, restoreActionConfig: new RestoreActionConfig(NoCache: true),
+                verifySignatures: true,
+                shouldUsePackageSourceMapping: true,
+                requireFirstPartySignature: true);
+
+            Func<Task> action = () => nuGetPackageDownloader.DownloadPackageAsync(
+                new PackageId("Microsoft.iOS.Ref"), TestContext.CancellationToken, null, includePreview: true,
+                packageSourceLocation: new PackageSourceLocation(
+                    sourceFeedOverrides: new[] { "https://api.nuget.org/v3/index.json" }));
+
+            (await action.Should().ThrowAsync<NuGetPackageInstallerException>())
+                .And.Message.Should().Contain("not first party");
+        }
+
+        [TestMethod]
+        [OSCondition(OperatingSystems.Windows | OperatingSystems.Linux)]
+        public async Task GivenFirstPartySignatureRequiredItShouldVerifyPackagesFromUnsignedRepositories()
+        {
+            NuGetPackageDownloader nuGetPackageDownloader = new(_tempDirectory, null,
+                new MockFirstPartyNuGetPackageSigningVerifier(verifyResult: false, commandOutput: "not first party"),
+                _logger, restoreActionConfig: new RestoreActionConfig(NoCache: true),
+                verifySignatures: true,
+                requireFirstPartySignature: true);
+
+            Func<Task> action = () => nuGetPackageDownloader.DownloadPackageAsync(
+                TestPackageId,
+                TestContext.CancellationToken,
+                new NuGetVersion(TestPackageVersion),
+                new PackageSourceLocation(sourceFeedOverrides: new[] { GetTestLocalFeedPath() }));
+
+            (await action.Should().ThrowAsync<NuGetPackageInstallerException>())
+                .And.Message.Should().Contain("not first party");
+        }
+
+        [TestMethod]
+        [OSCondition(OperatingSystems.Windows | OperatingSystems.Linux)]
+        [ResourceLock(WellKnownResources.EnvironmentVariables)]
+        public async Task WorkloadDownloaderRejectsUnsignedPackageFromLocalFeed()
+        {
+            string variable = NuGetSignatureVerificationEnabler.DotNetNuGetSignatureVerification;
+            string originalValue = Environment.GetEnvironmentVariable(variable);
+            try
+            {
+                Environment.SetEnvironmentVariable(variable, "true");
+                var testDirectory = TestAssetsManager.CreateTestDirectory();
+                DirectoryPath downloadDirectory = new(testDirectory.Path);
+                var downloader = NuGetPackageDownloader.CreateForWorkloads(
+                    downloadDirectory,
+                    verifyNuGetSignatures: true,
+                    currentWorkingDirectory: testDirectory.Path);
+                var version = new NuGetVersion(TestPackageVersion);
+
+                Func<Task> action = () => downloader.DownloadPackageAsync(
+                    TestPackageId,
+                    TestContext.CancellationToken,
+                    version,
+                    new PackageSourceLocation(sourceFeedOverrides: new[] { GetTestLocalFeedPath() }));
+
+                (await action.Should().ThrowAsync<NuGetPackageInstallerException>())
+                    .And.Message.Should().Contain("NU3004")
+                    .And.NotContain(CliStrings.PackageNotSignedByMicrosoft);
+                File.Exists(new VersionFolderPathResolver(downloadDirectory.Value)
+                    .GetPackageFilePath(TestPackageId.ToString(), version)).Should().BeFalse();
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(variable, originalValue);
+            }
+        }
+
+        [TestMethod]
+        [OSCondition(OperatingSystems.Windows | OperatingSystems.Linux)]
+        [ResourceLock(WellKnownResources.EnvironmentVariables)]
+        [DataRow("Microsoft.NET.Sdk.Android.Manifest-10.0.100", "36.1.118", true)]
+        [DataRow("Newtonsoft.Json", "13.0.3", false)]
+        public async Task WorkloadDownloaderRequiresMicrosoftAuthorSignature(string id, string packageVersion, bool isFirstParty)
+        {
+            string variable = NuGetSignatureVerificationEnabler.DotNetNuGetSignatureVerification;
+            string originalValue = Environment.GetEnvironmentVariable(variable);
+            try
+            {
+                Environment.SetEnvironmentVariable(variable, "true");
+                var testDirectory = TestAssetsManager.CreateTestDirectory(identifier: id);
+                var packageId = new PackageId(id);
+                var version = new NuGetVersion(packageVersion);
+                var source = new PackageSourceLocation(sourceFeedOverrides: new[] { "https://api.nuget.org/v3/index.json" });
+                var unverifiedDownloader = new NuGetPackageDownloader(
+                    new DirectoryPath(Path.Combine(testDirectory.Path, "unverified")),
+                    currentWorkingDirectory: testDirectory.Path);
+                string packagePath = await unverifiedDownloader.DownloadPackageAsync(
+                    packageId, TestContext.CancellationToken, version, source);
+
+                bool hasValidSignature = FirstPartyNuGetPackageSigningVerifier.NuGetVerify(
+                    new FilePath(packagePath), TestContext.CancellationToken, out string output, testDirectory.Path);
+                hasValidSignature.Should().BeTrue(output);
+
+                DirectoryPath downloadDirectory = new(Path.Combine(testDirectory.Path, "workload"));
+                var downloader = NuGetPackageDownloader.CreateForWorkloads(
+                    downloadDirectory,
+                    verifyNuGetSignatures: true,
+                    currentWorkingDirectory: testDirectory.Path);
+                Func<Task<string>> download = () => downloader.DownloadPackageAsync(
+                    packageId, TestContext.CancellationToken, version, source);
+
+                if (isFirstParty)
+                {
+                    File.Exists(await download()).Should().BeTrue();
+                }
+                else
+                {
+                    (await download.Should().ThrowAsync<NuGetPackageInstallerException>())
+                        .And.Message.Should().Contain(CliStrings.PackageNotSignedByMicrosoft);
+                    File.Exists(new VersionFolderPathResolver(downloadDirectory.Value)
+                        .GetPackageFilePath(id, version)).Should().BeFalse();
+                }
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(variable, originalValue);
+            }
+        }
+
         private string DownloadSamplePackage(PackageId packageId)
         {
             NuGetPackageDownloader nuGetPackageDownloader = new(_tempDirectory, null,
@@ -350,7 +494,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                     action: DownloadMostRecentSamplePackageFromPublicFeed,
                     shouldStopRetry: result => result != null,
                     maxRetryCount: 3,
-                    timer: () => ExponentialRetry.Timer(ExponentialRetry.Intervals),
+                    timer: () => ExponentialRetry.Timer(ExponentialRetry.Intervals, TestContext.CancellationToken),
                     taskDescription: "Run command while retry transient restore error")
                 .ConfigureAwait(false).GetAwaiter().GetResult();
 
@@ -359,7 +503,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                 try
                 {
                     return nuGetPackageDownloader.DownloadPackageAsync(
-                            new PackageId("Microsoft.iOS.Ref"), null, includePreview: true,
+                            new PackageId("Microsoft.iOS.Ref"), TestContext.CancellationToken, null, includePreview: true,
                             packageSourceLocation: new PackageSourceLocation(
                                 sourceFeedOverrides: new[] { "https://api.nuget.org/v3/index.json" })).GetAwaiter()
                         .GetResult();
@@ -380,9 +524,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             var mauiSamplePackage = DownloadSamplePackage(new PackageId("Microsoft.NET.Sdk.Maui.Manifest-8.0.100-rc.1.Msi.x64"));
 
             var package = new FirstPartyNuGetPackageSigningVerifier();
-            package.IsFirstParty(new FilePath(iosSamplePackage)).Should().BeTrue();
-            package.IsFirstParty(new FilePath(androidSamplePackage)).Should().BeTrue();
-            package.IsFirstParty(new FilePath(mauiSamplePackage)).Should().BeTrue();
+            package.IsFirstParty(new FilePath(iosSamplePackage), TestContext.CancellationToken).Should().BeTrue();
+            package.IsFirstParty(new FilePath(androidSamplePackage), TestContext.CancellationToken).Should().BeTrue();
+            package.IsFirstParty(new FilePath(mauiSamplePackage), TestContext.CancellationToken).Should().BeTrue();
         }
 
         private string GetShaFromSamplePackage(string samplePackage)
@@ -457,6 +601,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
 
             var download = () => _toolInstaller.DownloadPackageAsync(
                 TestPackageId,
+                TestContext.CancellationToken,
                 new NuGetVersion(TestPackageVersion),
                 new PackageSourceLocation(additionalSourceFeeds: new[] { someFeed }),
                 packageSourceMapping: mapping);
