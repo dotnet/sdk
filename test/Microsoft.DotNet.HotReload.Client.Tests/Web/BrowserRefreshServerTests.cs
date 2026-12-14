@@ -52,12 +52,12 @@ public class BrowserRefreshServerTests
     {
         await using var server = new RecordingBrowserRefreshServer();
 
-        await server.ReportCompilationErrorsInBrowserAsync(["error"], CancellationToken.None);
+        await server.ReportDiagnosticsAsync([("error", HotReloadDiagnosticKind.CompilationError)], CancellationToken.None);
         await server.UpdateStaticAssetsAsync(["/site.css"], CancellationToken.None);
 
         Assert.AreSequenceEqual(
         [
-            """{"type":"ReportDiagnostics","diagnostics":["error"]}""",
+            """{"type":"ReportDiagnostics","diagnostics":[{"message":"error","kind":1}]}""",
             """{"type":"UpdateStaticFile","path":"/site.css"}""",
         ], server.Messages);
     }
