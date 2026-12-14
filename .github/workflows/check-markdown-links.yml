@@ -35,5 +35,5 @@ jobs:
             --gitignore
             --root-dir .
             --ignore-path .github/workflows,eng/common,test/dotnet-new.IntegrationTests/Approvals,test/TemplateEngine/Microsoft.TemplateEngine.Authoring.TemplateVerifier.IntegrationTests/Snapshots
-            --ignore-links ${{ env.MLC_IGNORE_DYNAMIC_LINKS }}
+            --ignore-links '${{ env.MLC_IGNORE_DYNAMIC_LINKS }}'
             --offline
