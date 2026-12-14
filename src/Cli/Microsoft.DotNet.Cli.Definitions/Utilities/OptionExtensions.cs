@@ -78,22 +78,21 @@ public static class OptionExtensions
     }
 
     private static string GetFullPathFromArgument(string path)
-        => CommandDirectoryContext.GetFullPath(TrimTrailingQuoteOnWindows(path));
+        => CommandDirectoryContext.GetFullPath(RestoreTrailingSeparatorOnWindows(path));
 
     /// <summary>
     /// On Windows, a quoted path with a trailing separator such as <c>-o "C:\dir\"</c> is parsed with the trailing
-    /// <c>\"</c> as an escaped literal quote, so the CLI receives <c>C:\dir"</c>. A double quote is not valid in a
-    /// Windows path, so trailing quotes are removed to forward the intended directory instead of an escaped quote.
+    /// <c>\"</c> as an escaped literal quote, so the CLI receives <c>C:\dir"</c>. Restore the consumed separator
+    /// to forward the intended directory, including when the path is a drive root.
     /// </summary>
-    internal static string TrimTrailingQuoteOnWindows(string path)
+    internal static string RestoreTrailingSeparatorOnWindows(string path)
     {
-        if (!OperatingSystem.IsWindows())
+        if (!OperatingSystem.IsWindows() || !path.EndsWith('"'))
         {
             return path;
         }
 
-        string trimmed = path.TrimEnd('"');
-        return trimmed.Length > 0 ? trimmed : path;
+        return path.TrimEnd('"') + Path.DirectorySeparatorChar;
     }
 
     private static string FormatPathPropertyValue(string fullPath, bool surroundWithDoubleQuotes, Func<string, string>? escapePropertyValue)
