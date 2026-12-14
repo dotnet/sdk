@@ -9,8 +9,11 @@ using Microsoft.DotNet.Cli.Commands.Test.IPC;
 using Microsoft.DotNet.Cli.Commands.Test.IPC.Models;
 using Microsoft.DotNet.Cli.Commands.Test.IPC.Serializers;
 using Microsoft.DotNet.Cli.Commands.Test.Terminal;
+using Microsoft.DotNet.Cli.Utils;
 using Microsoft.DotNet.ProjectTools;
 using Microsoft.Testing.Platform.OutputDevice.Terminal;
+using OpenTelemetry;
+using OpenTelemetry.Trace;
 using ExitCode = Microsoft.DotNet.Cli.Commands.Test.ExitCode;
 
 namespace dotnet.Tests.CommandTests.Test;
@@ -18,6 +21,89 @@ namespace dotnet.Tests.CommandTests.Test;
 [TestClass]
 public sealed class TestApplicationLaunchTests
 {
+    [TestMethod]
+    [DataRow(null, ActivityTraceFlags.None)]
+    [DataRow(null, ActivityTraceFlags.Recorded)]
+    [DataRow("00-30f1a2ed78f69d81d3b01c9377a5650c-55279f040a84c4c9-01", ActivityTraceFlags.Recorded)]
+    public void CreateProcessStartInfo_PropagatesCurrentActivityContext(string? parentId, ActivityTraceFlags flags)
+    {
+        using var provider = Sdk.CreateTracerProviderBuilder().Build();
+        using var activity = new Activity("dotnet test").SetIdFormat(ActivityIdFormat.W3C);
+        if (parentId is not null)
+        {
+            activity.SetParentId(parentId);
+        }
+        activity.Start();
+        activity.ActivityTraceFlags = flags;
+        activity.TraceStateString = "vendor=value";
+        using TestApplication application = CreateApplication(new TestOptions(false, false, TestListFormat.Text));
+
+        ProcessStartInfo startInfo = application.CreateProcessStartInfo();
+
+        startInfo.Environment[Activities.TRACEPARENT].Should().Be(activity.Id);
+        startInfo.Environment[Activities.TRACESTATE].Should().Be("vendor=value");
+    }
+
+    [TestMethod]
+    [DataRow(false, false)]
+    [DataRow(false, true)]
+    [DataRow(true, false)]
+    [DataRow(true, true)]
+    public void CreateProcessStartInfo_ExplicitTraceContextOverridesCurrentActivity(bool commandLine, bool withState)
+    {
+        using var provider = Sdk.CreateTracerProviderBuilder().Build();
+        using var activity = new Activity("dotnet test").SetIdFormat(ActivityIdFormat.W3C).Start();
+        activity.TraceStateString = "vendor=ambient";
+        string parentName = OperatingSystem.IsWindows() && !withState ? "traceparent" : Activities.TRACEPARENT;
+        var environment = new Dictionary<string, string>
+        {
+            [parentName] = "00-30f1a2ed78f69d81d3b01c9377a5650c-55279f040a84c4c9-01",
+        };
+        if (withState)
+        {
+            environment[Activities.TRACESTATE] = "vendor=explicit";
+        }
+        new ProcessStartInfo().Environment.TryGetValue(Activities.TRACESTATE, out string? inheritedState);
+        using TestApplication application = CreateApplication(
+            new TestOptions(false, false, TestListFormat.Text),
+            environmentVariables: commandLine ? environment : null,
+            launchProfile: commandLine ? null : new ProjectLaunchProfile
+            {
+                EnvironmentVariables = environment.ToImmutableDictionary(),
+            });
+
+        ProcessStartInfo startInfo = application.CreateProcessStartInfo();
+
+        startInfo.Environment[Activities.TRACEPARENT].Should().Be(environment[parentName]);
+        startInfo.Environment.TryGetValue(Activities.TRACESTATE, out string? traceState);
+        traceState.Should().Be(withState ? "vendor=explicit" : inheritedState);
+    }
+
+    [TestMethod]
+    public void CreateProcessStartInfo_WithoutCurrentActivityPreservesInheritedTraceContext()
+    {
+        Activity? previousActivity = Activity.Current;
+        try
+        {
+            Activity.Current = null;
+            var inheritedEnvironment = new ProcessStartInfo().Environment;
+            using TestApplication application = CreateApplication(new TestOptions(false, false, TestListFormat.Text));
+
+            ProcessStartInfo startInfo = application.CreateProcessStartInfo();
+
+            foreach (string name in new[] { Activities.TRACEPARENT, Activities.TRACESTATE })
+            {
+                startInfo.Environment.TryGetValue(name, out string? actual).Should()
+                    .Be(inheritedEnvironment.TryGetValue(name, out string? expected));
+                actual.Should().Be(expected);
+            }
+        }
+        finally
+        {
+            Activity.Current = previousActivity;
+        }
+    }
+
     [TestMethod]
     [DataRow(false, "0")]
     [DataRow(true, "1")]

@@ -5,6 +5,7 @@
 - [.NET SDK Telemetry Documentation](#net-sdk-telemetry-documentation)
   - [Table of Contents](#table-of-contents)
   - [How to Control Telemetry](#how-to-control-telemetry)
+    - [MTP test-host trace context](#mtp-test-host-trace-context)
   - [CLI Activity Duration Metrics](#cli-activity-duration-metrics)
   - [Common Properties Collected](#common-properties-collected)
     - [Copilot session correlation](#copilot-session-correlation)
@@ -78,6 +79,17 @@ In addition to the default Application Insights exporter, the SDK can also expor
   and of course the overall OTel SDK disablement flag OTEL_SDK_DISABLED must not be `true`
 
 When the OTLP exporter is enabled, all standard OpenTelemetry OTLP environment variables (endpoint, protocol, headers, timeout, etc.) are honored by the OpenTelemetry SDK's `OtlpExporterOptions` to configure the export destination.
+
+### MTP test-host trace context
+
+When `dotnet test` has an active W3C activity, the [MTP launcher](../../src/Cli/dotnet/Commands/Test/MTP/TestApplication.cs)
+passes that activity's `TRACEPARENT` and, when present, its `TRACESTATE` to spawned
+Microsoft.Testing.Platform processes.
+Test hosts with MTP OpenTelemetry instrumentation can therefore nest beneath the CLI
+invocation, rather than starting a separate trace or becoming its sibling under an incoming
+parent. A `TRACEPARENT` supplied by a launch profile or `--environment` takes precedence;
+in that case the launcher does not inject either CLI header. An explicit `TRACESTATE` is
+also honored. When no CLI context is injected, normal environment inheritance applies.
 
 ### Telemetry Delivery
 
