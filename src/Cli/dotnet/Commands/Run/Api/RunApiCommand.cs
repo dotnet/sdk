@@ -152,7 +152,7 @@ internal abstract class RunApiInput
                 buildCommand.CreateProjectInstance,
                 expandExecutableProfile: true,
                 out _);
-            var targetCommand = (Utils.Command)runCommand.GetTargetCommand(result.Profile, buildCommand.CreateProjectInstance, cachedRunProperties: null, runPropertiesFromEvaluation: false, logger: null);
+            var targetCommand = runCommand.GetTargetCommand(result.Profile, buildCommand.CreateProjectInstance, cachedRunProperties: null, runPropertiesFromEvaluation: false, logger: null);
 
             return new RunApiOutput.RunCommand
             {
