@@ -8,6 +8,7 @@ using System.Runtime.ExceptionServices;
 using Microsoft.Dotnet.Installation;
 using Microsoft.Dotnet.Installation.Internal;
 using Microsoft.DotNet.Tools.Bootstrapper.Telemetry;
+using Microsoft.DotNet.Tools.Bootstrapper.WindowsInstaller;
 
 namespace Microsoft.DotNet.Tools.Bootstrapper.Tests;
 
@@ -302,7 +303,7 @@ public class ErrorPropagationTests : IDisposable
     public void ApplyErrorTags_InstallerExitCode_IsTagged()
     {
         using var activity = _testSource.StartActivity("command/sdk/install", ActivityKind.Internal)!;
-        var ex = new DotnetInstallException(DotnetInstallErrorCode.InstallerFailed, "failed", version: "10.0.405") { InstallerExitCode = 1603 };
+        var ex = new InstallerExitCodeException(DotnetInstallErrorCode.InstallerFailed, "failed", exitCode: 1603, version: "10.0.405");
 
         var errorInfo = ErrorCodeMapper.GetErrorInfo(ex);
         ErrorCodeMapper.ApplyErrorTags(activity, errorInfo);

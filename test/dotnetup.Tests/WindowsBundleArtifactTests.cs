@@ -143,10 +143,10 @@ public class WindowsBundleArtifactTests : IDisposable
         var artifact = CreateArtifact(StableChannel, runner: runner);
         artifact.Prepare();
 
-        var ex = Assert.ThrowsExactly<DotnetInstallException>(() => artifact.TryRepair());
+        var ex = Assert.Throws<DotnetInstallException>(() => artifact.TryRepair());
 
         ex.ErrorCode.Should().Be(DotnetInstallErrorCode.InstallerFailed);
-        ex.InstallerExitCode.Should().Be(1603);
+        ex.Should().BeOfType<InstallerExitCodeException>().Which.ExitCode.Should().Be(1603);
         runner.Calls.Should().ContainSingle().Which.Arguments.Should().Equal("/repair", "/passive", "/norestart");
     }
 
@@ -156,10 +156,10 @@ public class WindowsBundleArtifactTests : IDisposable
         var artifact = CreateArtifact(StableChannel, runner: new FakeRunner(exitCode: 1638));
         artifact.Prepare();
 
-        var ex = Assert.ThrowsExactly<DotnetInstallException>(() => artifact.TryRepair());
+        var ex = Assert.Throws<DotnetInstallException>(() => artifact.TryRepair());
 
         ex.ErrorCode.Should().Be(DotnetInstallErrorCode.NewerVersionInstalled);
-        ex.InstallerExitCode.Should().Be(1638);
+        ex.Should().BeOfType<InstallerExitCodeException>().Which.ExitCode.Should().Be(1638);
         ex.Message.Should().Contain("newer version").And.Contain("1638");
     }
 
@@ -346,7 +346,7 @@ public class WindowsBundleArtifactTests : IDisposable
         var artifact = CreateArtifact(StableChannel, runner: new FakeRunner(exitCode: 1603) { RequestCancellation = true }, batchContext: batchContext);
         artifact.Prepare();
 
-        var ex = Assert.ThrowsExactly<DotnetInstallException>(artifact.Commit);
+        var ex = Assert.Throws<DotnetInstallException>(artifact.Commit);
 
         ex.ErrorCode.Should().Be(DotnetInstallErrorCode.InstallerFailed);
         batchContext.IsCancellationRequested.Should().BeTrue();

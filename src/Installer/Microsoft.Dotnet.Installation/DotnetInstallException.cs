@@ -224,11 +224,6 @@ public class DotnetInstallException : Exception
     /// </summary>
     public string? Component { get; }
 
-    /// <summary>
-    /// Gets the raw exit code returned by a native installer (e.g. a Windows bundle), if applicable.
-    /// </summary>
-    public int? InstallerExitCode { get; init; }
-
     /// <summary>Standard parameterless constructor.</summary>
     public DotnetInstallException()
     {

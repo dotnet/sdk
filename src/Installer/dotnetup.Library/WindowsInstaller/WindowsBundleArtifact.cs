@@ -322,39 +322,39 @@ internal sealed class WindowsBundleArtifact : IInstallArtifact
         throw CreateExitCodeException(outcome, exitCode);
     }
 
-    private DotnetInstallException CreateExitCodeException(BundleExitOutcome outcome, int exitCode) => outcome switch
+    private InstallerExitCodeException CreateExitCodeException(BundleExitOutcome outcome, int exitCode)
     {
-        BundleExitOutcome.Cancelled => CreateException(
-            DotnetInstallErrorCode.OperationCancelled,
-            Format(Strings.WindowsInstallerCancelled, Describe(), exitCode),
-            installerExitCode: exitCode),
-        BundleExitOutcome.Busy => CreateException(
-            DotnetInstallErrorCode.InstallerBusy,
-            Format(Strings.WindowsInstallerBusy, exitCode),
-            installerExitCode: exitCode),
-        BundleExitOutcome.ElevationRequired => CreateException(
-            DotnetInstallErrorCode.InstallerFailed,
-            Format(Strings.WindowsInstallerElevationRequired, Describe(), exitCode),
-            installerExitCode: exitCode),
-        BundleExitOutcome.NewerVersionInstalled => CreateException(
-            DotnetInstallErrorCode.NewerVersionInstalled,
-            Format(Strings.WindowsInstallerNewerVersionInstalledExitCode, Describe(), exitCode),
-            installerExitCode: exitCode),
-        _ => CreateException(
-            DotnetInstallErrorCode.InstallerFailed,
-            Format(Strings.WindowsInstallerFailed, Describe(), exitCode, exitCode),
-            installerExitCode: exitCode),
-    };
+        (DotnetInstallErrorCode errorCode, string message) = outcome switch
+        {
+            BundleExitOutcome.Cancelled => (
+                DotnetInstallErrorCode.OperationCancelled,
+                Format(Strings.WindowsInstallerCancelled, Describe(), exitCode)),
+            BundleExitOutcome.Busy => (
+                DotnetInstallErrorCode.InstallerBusy,
+                Format(Strings.WindowsInstallerBusy, exitCode)),
+            BundleExitOutcome.ElevationRequired => (
+                DotnetInstallErrorCode.InstallerFailed,
+                Format(Strings.WindowsInstallerElevationRequired, Describe(), exitCode)),
+            BundleExitOutcome.NewerVersionInstalled => (
+                DotnetInstallErrorCode.NewerVersionInstalled,
+                Format(Strings.WindowsInstallerNewerVersionInstalledExitCode, Describe(), exitCode)),
+            _ => (
+                DotnetInstallErrorCode.InstallerFailed,
+                Format(Strings.WindowsInstallerFailed, Describe(), exitCode, exitCode)),
+        };
+
+        return new InstallerExitCodeException(errorCode, message, exitCode, _version.ToString(), _request.Component.ToString());
+    }
 
     private string Describe() => $"{_request.Component.GetDisplayName()} {_version}";
 
     private static string Format(string format, params object?[] args) =>
         string.Format(CultureInfo.CurrentCulture, format, args);
 
-    private DotnetInstallException CreateException(DotnetInstallErrorCode errorCode, string message, Exception? innerException = null, int? installerExitCode = null) =>
+    private DotnetInstallException CreateException(DotnetInstallErrorCode errorCode, string message, Exception? innerException = null) =>
         innerException is null
-            ? new(errorCode, message, version: _version.ToString(), component: _request.Component.ToString()) { InstallerExitCode = installerExitCode }
-            : new(errorCode, message, innerException, version: _version.ToString(), component: _request.Component.ToString()) { InstallerExitCode = installerExitCode };
+            ? new(errorCode, message, version: _version.ToString(), component: _request.Component.ToString())
+            : new(errorCode, message, innerException, version: _version.ToString(), component: _request.Component.ToString());
 
     private static string ComputeHash(Stream stream)
     {

@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.Dotnet.Installation.Internal;
+using Microsoft.DotNet.Tools.Bootstrapper.WindowsInstaller;
 
 namespace Microsoft.DotNet.Tools.Bootstrapper.Telemetry;
 
@@ -357,7 +358,7 @@ public static class ErrorCodeMapper
             Category: baseCategory,
             StatusCode: httpStatus,
             Details: details,
-            InstallerExitCode: installEx.InstallerExitCode);
+            InstallerExitCode: (installEx as InstallerExitCodeException)?.ExitCode);
     }
 
     private static ExceptionErrorInfo MapIOException(IOException ioEx, string? stackTrace)
