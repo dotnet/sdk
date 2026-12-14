@@ -3,6 +3,7 @@
 
 using System.Security;
 using System.Text;
+using System.Xml.Linq;
 using Microsoft.Build.Evaluation;
 using Microsoft.Build.Framework;
 using Microsoft.Build.Utilities;
@@ -17,6 +18,7 @@ public class SdkMetadataTests : SdkTest
 {
     private const string MetadataTargets = "GenerateBundledVersions;PublishVersionFile;CopyKnownWorkloadManifestFile";
     private const string ChainTarget = "GenerateSdkRuntimeIdentifierChain";
+    private const string BundledVersionsProps = "Microsoft.NETCoreSdk.BundledVersions.props";
     private const string Graph = """
         {
           "runtimes": {
@@ -56,6 +58,47 @@ public class SdkMetadataTests : SdkTest
 
         project.Build(MetadataTargets);
         AssertContents(original);
+    }
+
+    [TestMethod]
+    [DataRow(false, "11.0.0", "11.0.1", "11.0.0-rc.3.26522.148")]
+    [DataRow(true, "12.0.0-preview.1.1", "12.0.0-preview.1.1", "12.0.0-preview.1.1")]
+    public void Net11BundledMetadataKeepsRuntimeDefaultsAndMonoVersionSeparate(
+        bool sourceOnly, string defaultRuntimeVersion, string latestRuntimeVersion, string monoRuntimeVersion)
+    {
+        const string livePackVersion = "12.0.0-preview.1.1";
+        MetadataProject project = CreateProject();
+        WriteFile(Path.Combine(project.PackageRoot, "microsoft.netcore.app.ref", livePackVersion, "data", "FrameworkList.xml"),
+            """<FileList TargetFrameworkVersion="12.0" />""");
+        project.Build("GenerateBundledVersionsProps", new()
+        {
+            ["DotNetBuildSourceOnly"] = sourceOnly ? "true" : "false",
+            ["MicrosoftNETCoreAppRefPackageVersion"] = livePackVersion,
+            ["MicrosoftNETCoreAppRuntimePackageVersion"] = livePackVersion,
+            ["MicrosoftAspNetCoreAppRefPackageVersion"] = livePackVersion,
+            ["MicrosoftAspNetCoreAppRuntimePackageVersion"] = livePackVersion,
+            ["MicrosoftWindowsDesktopAppRefPackageVersion"] = livePackVersion,
+            ["MicrosoftWindowsDesktopAppRuntimePackageVersion"] = livePackVersion,
+        });
+
+        XDocument metadata = XDocument.Load(project.Output(BundledVersionsProps));
+        metadata.Descendants("BundledNETCoreAppTargetFramework").Single().Value.Should().Be("net12.0");
+        XElement[] references = metadata.Descendants("KnownFrameworkReference")
+            .Where(reference => (string?)reference.Attribute("TargetFramework") == "net11.0").ToArray();
+        references.Should().HaveCount(5);
+        foreach (XElement reference in references)
+        {
+            bool isWindowsDesktop = (string?)reference.Attribute("RuntimeFrameworkName") == "Microsoft.WindowsDesktop.App";
+            string expectedPackVersion = isWindowsDesktop ? "11.0.1" : latestRuntimeVersion;
+            ((string?)reference.Attribute("DefaultRuntimeFrameworkVersion")).Should()
+                .Be(isWindowsDesktop ? "11.0.0" : defaultRuntimeVersion);
+            ((string?)reference.Attribute("LatestRuntimeFrameworkVersion")).Should().Be(expectedPackVersion);
+            ((string?)reference.Attribute("TargetingPackVersion")).Should().Be(expectedPackVersion);
+        }
+
+        XElement monoPack = metadata.Descendants("KnownRuntimePack")
+            .Single(pack => (string?)pack.Attribute("TargetFramework") == "net11.0" && (string?)pack.Attribute("RuntimePackLabels") == "Mono");
+        ((string?)monoPack.Attribute("LatestRuntimeFrameworkVersion")).Should().Be(monoRuntimeVersion);
     }
 
     /// <summary>
@@ -244,7 +287,8 @@ public class SdkMetadataTests : SdkTest
                     <MicrosoftNETCorePlatformsPackageVersion>1.0.0</MicrosoftNETCorePlatformsPackageVersion>
                     <MicrosoftNETCoreAppRefPackageVersion>11.0.0</MicrosoftNETCoreAppRefPackageVersion>
                     <MicrosoftNETCoreAppRuntimePackageVersion>11.0.0</MicrosoftNETCoreAppRuntimePackageVersion>
-                    <Net110PackageVersion>11.0.0</Net110PackageVersion>
+                    <VersionFeature110>1</VersionFeature110>
+                    <Net110MonoRuntimePackVersion>11.0.0-rc.3.26522.148</Net110MonoRuntimePackVersion>
                     <MicrosoftAspNetCoreAppRefPackageVersion>11.0.0</MicrosoftAspNetCoreAppRefPackageVersion>
                     <MicrosoftAspNetCoreAppRuntimePackageVersion>11.0.0</MicrosoftAspNetCoreAppRuntimePackageVersion>
                     <MicrosoftWindowsDesktopAppRefPackageVersion>11.0.0</MicrosoftWindowsDesktopAppRefPackageVersion>
@@ -286,7 +330,7 @@ public class SdkMetadataTests : SdkTest
         [
             ShippingFile("productVersion.txt"), ShippingFile("sdk-productVersion.txt"),
             ShippingFile("productCommit-test.txt"), ShippingFile("productCommit-test.json"),
-            Output("Microsoft.NETCoreSdk.BundledVersions.props"), Output("Microsoft.NETCoreSdk.BundledCliTools.props"),
+            Output(BundledVersionsProps), Output("Microsoft.NETCoreSdk.BundledCliTools.props"),
             Output("Microsoft.NETCoreSdk.BundledMSBuildInformation.props"),
             Output(".version"), Output(".toolsetversion"), Output("KnownWorkloadManifests.txt")
         ];
