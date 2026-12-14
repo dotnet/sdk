@@ -40,7 +40,7 @@ jobs:
           labels=$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq '.labels[].name')
           echo "Current labels:"
           echo "${labels:-<none>}"
-          found=$(grep -Fxf <(printf '%s\n' "$BLOCKING_LABELS" | sed '/^$/d') <<< "$labels" || true)
+          found=$(grep -Fixf <(printf '%s\n' "$BLOCKING_LABELS" | sed '/^$/d') <<< "$labels" || true)
           if [ -n "$found" ]; then
             echo "::error::Labels on this PR prevent it from being merged: $(paste -sd, - <<< "$found" | sed 's/,/, /g'). Please contact the repo owners for more information."
             exit 1
