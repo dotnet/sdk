@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class UriPropertiesShouldNotBeStringsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA1056NoWarningWithUrlAsync()
         {
@@ -26,7 +28,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                         public Uri SampleUri { get; set; }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -39,7 +41,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                         public int SampleUri { get; set; }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -54,7 +56,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public string SampleUri { get; set; }
                     }
 
-                """, GetCA1056CSharpResultAt(6, 23, "A.SampleUri"));
+                """, TestContext.CancellationToken, GetCA1056CSharpResultAt(6, 23, "A.SampleUri"));
         }
 
         [TestMethod]
@@ -67,7 +69,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                         public string Sample { get; set; }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -82,7 +84,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                         public int CompareTo(object obj) { throw new NotImplementedException(); }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -95,7 +97,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                         private string SampleUrl { get; set; }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -116,7 +118,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         protected override string SampleUrl { get; set; }
                     }
 
-                """, GetCA1056CSharpResultAt(6, 34, "Base.SampleUrl"));
+                """, TestContext.CancellationToken, GetCA1056CSharpResultAt(6, 34, "Base.SampleUrl"));
         }
 
         [TestMethod]
@@ -135,7 +137,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             End Property
                     End Module
 
-                """, GetCA1056BasicResultAt(5, 34, "A.SampleUrl"));
+                """, TestContext.CancellationToken, GetCA1056BasicResultAt(5, 34, "A.SampleUrl"));
         }
 
         [TestMethod, WorkItem(3146, "https://github.com/dotnet/roslyn-analyzers/issues/3146")]
@@ -152,7 +154,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public string UrlPathSegment { get; }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1056CSharpResultAt(4, 12, "IPath.UrlPathSegment"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -166,7 +168,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                     Public Property UrlPathSegment As String Implements IPath.UrlPathSegment
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1056BasicResultAt(3, 14, "IPath.UrlPathSegment"));
         }
 
@@ -208,7 +210,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 csharpTest.ExpectedDiagnostics.Add(GetCA1056CSharpResultAt(6, 19, "A.SampleUri"));
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var basicTest = new VerifyVB.Test
             {
@@ -244,7 +246,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 basicTest.ExpectedDiagnostics.Add(GetCA1056BasicResultAt(5, 30, "A.SampleUri"));
             }
 
-            await basicTest.RunAsync(CancellationToken.None);
+            await basicTest.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCA1056CSharpResultAt(int line, int column, params string[] args)

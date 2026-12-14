@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class UseXmlReaderForDeserializeTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestDeserializeWithStreamParameterDiagnosticAsync()
         {
@@ -31,7 +33,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new XmlSerializer(typeof(TestClass)).Deserialize(stream);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 9, "XmlSerializer", "Deserialize"));
         }
 
@@ -51,7 +53,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new XmlSerializer(typeof(TestClass)).Deserialize(textReader);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 9, "XmlSerializer", "Deserialize"));
         }
 
@@ -71,7 +73,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         return base.Deserialize(xmlSerializationReader);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 16, "XmlSerializer", "Deserialize"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -86,7 +88,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Deserialize = MyBase.Deserialize(xmlSerializationReader)
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(9, 23, "XmlSerializer", "Deserialize"));
         }
 
@@ -111,7 +113,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Deserialize(xmlSerializationReader);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(15, 9, "TestClass", "Deserialize"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -130,7 +132,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Deserialize(xmlSerializationReader)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(13, 9, "TestClass", "Deserialize"));
         }
 
@@ -163,7 +165,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Deserialize(xmlSerializationReader);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(23, 9, "SubTestClass", "Deserialize"));
         }
 
@@ -183,7 +185,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new XmlSerializer(typeof(TestClass)).Deserialize(xmlReader);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -203,7 +205,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new XmlSerializer(typeof(TestClass)).Deserialize(xmlReader, str);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -222,7 +224,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new XmlSerializer(typeof(TestClass)).Deserialize(xmlReader, xmlDeserializationEvents);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -241,7 +243,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new XmlSerializer(typeof(TestClass)).Deserialize(xmlReader, str, xmlDeserializationEvents);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -274,7 +276,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Deserialize(xmlSerializationReader);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -299,7 +301,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new TestClass().Deserialize(xmlSerializationReader);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)

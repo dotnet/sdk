@@ -12,10 +12,12 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class MarkAllAssembliesWithComVisibleTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task NoTypesComVisibleMissingAsync()
         {
-            await VerifyCS.VerifyAnalyzerAsync("");
+            await VerifyCS.VerifyAnalyzerAsync("", TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -25,7 +27,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 using System.Runtime.InteropServices;
 
                 [assembly: ComVisible(true)]
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -35,7 +37,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 using System.Runtime.InteropServices;
 
                 [assembly: ComVisible(false)]
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -45,7 +47,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 public class C
                 {
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetAddComVisibleFalseResult());
         }
 
@@ -60,7 +62,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 public class C
                 {
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetExposeIndividualTypesResult());
         }
 
@@ -75,7 +77,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 public class C
                 {
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -85,7 +87,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 internal class C
                 {
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -99,7 +101,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 internal class C
                 {
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -113,7 +115,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 internal class C
                 {
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetExposeIndividualTypesResult()

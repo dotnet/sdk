@@ -297,6 +297,11 @@ namespace Microsoft.NET.Sdk.StaticWebAssets.Tests
                     .Should().Contain(libraryInitializer);
             }
 
+            var publish = CreatePublishCommand(projectDirectory, "RazorComponentApp");
+            ExecuteCommand(publish).Should().Pass();
+            File.ReadAllText(Path.Combine(appIntermediate, "staticwebassets.publish.json"))
+                .Should().NotContain("Microsoft.NET.Sdk.BlazorWeb.HotReload");
+
             static StaticWebAssetsManifest AssertLocalBrowserTools(string intermediatePath, string sourceId)
             {
                 var manifest = StaticWebAssetsManifest.FromJsonBytes(
@@ -305,9 +310,14 @@ namespace Microsoft.NET.Sdk.StaticWebAssets.Tests
                     a.RelativePath.StartsWith("_framework/Microsoft.NET.Sdk.BlazorWeb.HotReload", StringComparison.Ordinal))
                     .ToArray();
 
-                browserTools.Where(a => a.IsPrimaryAsset()).Should().HaveCount(3);
-                browserTools.Should().OnlyContain(a => a.SourceId == sourceId);
-                browserTools.Should().Contain(a => a.IsAlternativeAsset() && a.AssetTraitValue == "gzip");
+                var primaries = browserTools.Where(a => a.IsPrimaryAsset()).ToArray();
+                primaries.Should().HaveCount(3);
+                browserTools.Should().OnlyContain(a => a.SourceId == sourceId && a.AssetMode == StaticWebAsset.AssetModes.Local);
+                foreach (var primary in primaries)
+                {
+                    browserTools.Should().Contain(a =>
+                        a.IsAlternativeAsset() && a.AssetTraitValue == "gzip" && a.RelatedAsset == primary.Identity);
+                }
                 foreach (var asset in browserTools)
                 {
                     manifest.Endpoints.Should().Contain(e => e.AssetFile == asset.Identity);
@@ -320,6 +330,9 @@ namespace Microsoft.NET.Sdk.StaticWebAssets.Tests
                 {
                     endpoints.Endpoints.Should().Contain(e =>
                         e.Route == $"_framework/{fileName}" && e.Selectors.Length == 0);
+                    endpoints.Endpoints.Should().Contain(e =>
+                        e.Route == $"_framework/{fileName}" &&
+                        e.Selectors.Any(s => s.Name == "Content-Encoding" && s.Value == "gzip"));
                 }
 
                 return manifest;
@@ -402,10 +415,16 @@ namespace Microsoft.NET.Sdk.StaticWebAssets.Tests
                 .ToArray();
 
             browserToolsAssets.Should().HaveCount(3);
-            browserToolsAssets.Should().OnlyContain(a => a.SourceId == "blazorwasm");
+            browserToolsAssets.Should().OnlyContain(a => a.SourceId == "blazorwasm" && a.AssetMode == StaticWebAsset.AssetModes.All);
+            var hostEndpoints = JsonSerializer.Deserialize(
+                File.ReadAllBytes(Path.Combine(build.GetIntermediateDirectory(DefaultTfm, "Debug").ToString(),
+                    "staticwebassets.build.endpoints.json")),
+                StaticWebAssetsJsonSerializerContext.Default.StaticWebAssetEndpointsManifest);
             foreach (var asset in browserToolsAssets)
             {
                 hostManifest.Endpoints.Should().Contain(e => e.AssetFile == asset.Identity);
+                hostEndpoints.Endpoints.Should().Contain(e =>
+                    e.Route == asset.RelativePath && e.Selectors.Length == 0);
             }
         }
 

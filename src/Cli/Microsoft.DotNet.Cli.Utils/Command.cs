@@ -28,13 +28,25 @@ public class Command(Process? process, bool trimTrailingNewlines = false, IDicti
     public CommandResult Execute(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return ExecuteCore(processStarted: null, cancellationToken);
+        return ExecuteCore(processStarted: null, cancellationToken, out _);
     }
 
     public CommandResult Execute(Action<Process>? processStarted, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return ExecuteCore(processStarted, cancellationToken);
+        return ExecuteCore(processStarted, cancellationToken, out _);
+    }
+
+    /// <summary>
+    /// Runs an app that receives console signals directly. If it exits after cooperative
+    /// cancellation, its exit code takes precedence over the CLI's cancellation exit code.
+    /// </summary>
+    internal (int ExitCode, bool HandledCooperativeSignal) ExecuteSignalOwningChildProcess(
+        CancellationToken cancellationToken, Action<Process>? processStarted = null)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        CommandResult result = ExecuteCore(processStarted, cancellationToken, out bool handledCooperativeSignal, preserveChildExitCode: true);
+        return (result.ExitCode, handledCooperativeSignal);
     }
 
     internal Command WithoutProcessLogging()
@@ -51,8 +63,13 @@ public class Command(Process? process, bool trimTrailingNewlines = false, IDicti
         return this;
     }
 
-    private CommandResult ExecuteCore(Action<Process>? processStarted, CancellationToken cancellationToken)
+    private CommandResult ExecuteCore(
+        Action<Process>? processStarted,
+        CancellationToken cancellationToken,
+        out bool handledCooperativeSignal,
+        bool preserveChildExitCode = false)
     {
+        handledCooperativeSignal = false;
         if (_logProcess)
         {
             Reporter.Verbose.WriteLine(string.Format(
@@ -80,6 +97,11 @@ public class Command(Process? process, bool trimTrailingNewlines = false, IDicti
             ? ProcessLifecycle.OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan)
             : null)
         {
+            if (preserveChildExitCode)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
             _process.Start();
             processStarted?.Invoke(_process);
             reaper.NotifyProcessStarted();
@@ -98,7 +120,11 @@ public class Command(Process? process, bool trimTrailingNewlines = false, IDicti
                 ProcessLifecycle.GetProcessTerminationToken(cancellationToken);
             if (!processTerminationToken.CanBeCanceled)
             {
+#if NET
+                _process.WaitForExitStatus();
+#else
                 _process.WaitForExit();
+#endif
             }
             else
             {
@@ -117,6 +143,11 @@ public class Command(Process? process, bool trimTrailingNewlines = false, IDicti
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                 }
+            }
+
+            if (preserveChildExitCode)
+            {
+                handledCooperativeSignal = ProcessLifecycle.TryMarkSoftCancellationHandledByChildProcess();
             }
 
             taskOut?.Wait();

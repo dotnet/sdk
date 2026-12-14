@@ -12,6 +12,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotSerializeTypeWithPointerFieldsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestChildPointerToStructureDiagnosticAsync()
         {
@@ -29,7 +31,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 struct TestStructB
                 {
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 26, "pointer"));
         }
 
@@ -45,7 +47,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     private int* pointer;
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 18, "pointer"));
         }
 
@@ -61,7 +63,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     private bool* pointer;
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 19, "pointer"));
         }
 
@@ -77,7 +79,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     private int** pointer;
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 19, "pointer"));
         }
 
@@ -93,7 +95,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     private int** pointer { get; set; }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 19, "pointer"));
         }
 
@@ -109,7 +111,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     private int*[] pointers;
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 20, "pointers"));
         }
 
@@ -131,7 +133,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     private int* pointer;
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(13, 18, "pointer"));
         }
 
@@ -154,7 +156,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     private int* pointer;
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(14, 18, "pointer"));
         }
 
@@ -177,7 +179,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     private int* pointer;
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(14, 18, "pointer"));
         }
 
@@ -199,7 +201,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     public int* pointer;
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(13, 17, "pointer"));
         }
 
@@ -221,7 +223,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     private int*[] pointers;
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(13, 20, "pointers"));
         }
 
@@ -243,7 +245,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     public int* pointer2;
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 26, "pointer1"),
             GetCSharpResultAt(13, 17, "pointer2"));
         }
@@ -262,7 +264,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
                     private int* pointer2;
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 18, "pointer1"),
             GetCSharpResultAt(9, 18, "pointer2"));
         }
@@ -279,7 +281,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     private TestStructA* pointer;
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 26, "pointer"));
         }
 
@@ -301,7 +303,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     public TestStructB* pointer;
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(13, 25, "pointer"));
         }
 
@@ -328,7 +330,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     private int* pointer2;
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 28, "pointer1"),
             GetCSharpResultAt(18, 18, "pointer2"));
         }
@@ -347,7 +349,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
                     private int* pointer;
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 18, "pointer"));
         }
 
@@ -362,7 +364,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     private T[] normalField;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -376,7 +378,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     private int normalField;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -389,7 +391,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     private int* pointer;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -404,7 +406,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     [NonSerialized]
                     private int* pointer;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -418,7 +420,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     private static int* pointer;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)

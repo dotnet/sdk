@@ -619,16 +619,6 @@ setx PATH "%PATH%;{0}"
         <target state="translated">Le projet a déjà une référence à '{0}'.</target>
         <note />
       </trans-unit>
-      <trans-unit id="ProjectArgumentDescription">
-        <source>The project file to operate on. If a file is not specified, the command will search the current directory for one.</source>
-        <target state="translated">Fichier projet à traiter. Si aucun fichier n'est spécifié, la commande en recherche un dans le répertoire actif.</target>
-        <note />
-      </trans-unit>
-      <trans-unit id="ProjectArgumentName">
-        <source>PROJECT</source>
-        <target state="translated">PROJECT</target>
-        <note />
-      </trans-unit>
       <trans-unit id="ProjectCouldNotBeEvaluated">
         <source>Project `{0}` could not be evaluated. Evaluation failed with following error:
 {1}.</source>
@@ -766,11 +756,6 @@ setx PATH "%PATH%;{0}"
       <trans-unit id="SolutionFolderAlreadyContainsProjectWithFilename">
         <source>Solution folder '{0}' already contains a project with the filename '{1}'.</source>
         <target state="translated">Le dossier solution '{0}' contient déjà un projet portant le nom de fichier '{1}'.</target>
-        <note />
-      </trans-unit>
-      <trans-unit id="SolutionOrProjectArgumentName">
-        <source>PROJECT | SOLUTION</source>
-        <target state="translated">PROJECT | SOLUTION</target>
         <note />
       </trans-unit>
       <trans-unit id="SpecifyAtLeastOneProjectToAdd">
