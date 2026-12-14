@@ -20,6 +20,7 @@ using Microsoft.DotNet.Cli.Utils.Extensions;
 using Microsoft.DotNet.FileBasedPrograms;
 using Microsoft.DotNet.ProjectTools;
 using Microsoft.DotNet.Utilities;
+using ProcessCommand = Microsoft.DotNet.Cli.Utils.Command;
 
 namespace Microsoft.DotNet.Cli.Commands.Run;
 
@@ -246,7 +247,7 @@ public class RunCommand
             // Ignore Ctrl-C for the remainder of the command's execution
             Console.CancelKeyPress += (sender, e) => { e.Cancel = true; };
 
-            return targetCommand.Execute(cancellationToken).ExitCode;
+            return targetCommand.ExecuteSignalOwningChildProcess(cancellationToken).ExitCode;
         }
         catch (InvalidProjectFileException e)
         {
@@ -271,7 +272,7 @@ public class RunCommand
         }
     }
 
-    internal ICommand GetTargetCommand(LaunchProfile? launchSettings, Func<ProjectCollection, ProjectInstance>? projectFactory, RunProperties? cachedRunProperties, bool runPropertiesFromEvaluation, FacadeLogger? logger)
+    internal ProcessCommand GetTargetCommand(LaunchProfile? launchSettings, Func<ProjectCollection, ProjectInstance>? projectFactory, RunProperties? cachedRunProperties, bool runPropertiesFromEvaluation, FacadeLogger? logger)
         => launchSettings switch
         {
             null => GetTargetCommandForProject(launchSettings: null, projectFactory, cachedRunProperties, runPropertiesFromEvaluation, logger),
@@ -430,7 +431,7 @@ public class RunCommand
         }
     }
 
-    private ICommand GetTargetCommandForExecutable(ExecutableLaunchProfile launchSettings)
+    private ProcessCommand GetTargetCommandForExecutable(ExecutableLaunchProfile launchSettings)
     {
         var workingDirectory = launchSettings.WorkingDirectory ?? Path.GetDirectoryName(ProjectOrEntryPointPath);
 
@@ -440,8 +441,8 @@ public class RunCommand
             NoLaunchProfileArguments ? null : launchSettings.CommandLineArgs);
 
         var commandSpec = new CommandSpec(launchSettings.ExecutablePath, commandArgs);
-        var command = CommandFactoryUsingResolver.Create(commandSpec)
-            .WorkingDirectory(workingDirectory);
+        var command = CommandFactoryUsingResolver.Create(commandSpec);
+        command.WorkingDirectory(workingDirectory);
 
         CommonRunHelpers.ApplyLaunchEnvironmentVariables(
             launchSettings,
@@ -618,9 +619,9 @@ public class RunCommand
         }
     }
 
-    private ICommand GetTargetCommandForProject(ProjectLaunchProfile? launchSettings, Func<ProjectCollection, ProjectInstance>? projectFactory, RunProperties? cachedRunProperties, bool runPropertiesFromEvaluation, FacadeLogger? logger)
+    private ProcessCommand GetTargetCommandForProject(ProjectLaunchProfile? launchSettings, Func<ProjectCollection, ProjectInstance>? projectFactory, RunProperties? cachedRunProperties, bool runPropertiesFromEvaluation, FacadeLogger? logger)
     {
-        ICommand command;
+        ProcessCommand command;
         ProjectInstance? project = null;
         bool requiresProjectExpansion = launchSettings is not null
             && ProjectLaunchProfileParser.RequiresMSBuildExpansion(
@@ -705,12 +706,12 @@ public class RunCommand
             }
         }
 
-        static ICommand CreateCommandFromRunProperties(RunProperties runProperties)
+        static ProcessCommand CreateCommandFromRunProperties(RunProperties runProperties)
         {
             CommandSpec commandSpec = new(runProperties.Command, runProperties.Arguments);
 
-            var command = CommandFactoryUsingResolver.Create(commandSpec)
-                .WorkingDirectory(runProperties.WorkingDirectory);
+            var command = CommandFactoryUsingResolver.Create(commandSpec);
+            command.WorkingDirectory(runProperties.WorkingDirectory);
 
             SetRootVariableName(
                 command,
@@ -733,7 +734,7 @@ public class RunCommand
             }
         }
 
-        static ICommand CreateCommandForCscBuiltProgram(string entryPointFileFullPath, string[] args)
+        static ProcessCommand CreateCommandForCscBuiltProgram(string entryPointFileFullPath, string[] args)
         {
             var artifactsPath = VirtualProjectBuilder.GetArtifactsPath(entryPointFileFullPath);
             var exePath = FileBasedAppRunPlan.GetCscBuiltProgramLaunchArtifacts(entryPointFileFullPath, artifactsPath).AppHost;
