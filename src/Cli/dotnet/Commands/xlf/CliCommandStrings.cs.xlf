@@ -4530,6 +4530,11 @@ Pokud chcete zobrazit hodnotu, zadejte odpovídající volbu příkazového řá
         <target state="translated">Vyhledat dostupné workloady nebo verze workloadů.</target>
         <note />
       </trans-unit>
+      <trans-unit id="WorkloadSetClientImpersonationFailed">
+        <source>Unable to access workload set tracking entries using the requesting client's identity.</source>
+        <target state="new">Unable to access workload set tracking entries using the requesting client's identity.</target>
+        <note />
+      </trans-unit>
       <trans-unit id="WorkloadSetFromGlobalJsonInstalled">
         <source>Using workload version {0}, which was specified in the global.json file at {1}.</source>
         <target state="translated">Používá se verze úlohy {0}, která byla zadána v souboru global.json na {1}.</target>

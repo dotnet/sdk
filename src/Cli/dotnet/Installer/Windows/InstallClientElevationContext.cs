@@ -6,6 +6,7 @@
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.Runtime.Versioning;
+using System.Security.Principal;
 
 namespace Microsoft.DotNet.Cli.Installer.Windows;
 
@@ -59,7 +60,8 @@ internal sealed class InstallClientElevationContext(ISynchronizingLogger logger)
 
             if (_serverProcess.Start())
             {
-                InitializeDispatcher(new NamedPipeClientStream(".", WindowsUtils.CreatePipeName(_serverProcess.Id), PipeDirection.InOut));
+                InitializeDispatcher(new NamedPipeClientStream(".", WindowsUtils.CreatePipeName(_serverProcess.Id),
+                    PipeDirection.InOut, PipeOptions.None, TokenImpersonationLevel.Impersonation));
                 Dispatcher.Connect();
 
                 // Add a pipe to the logger to allow the server to send log requests. This avoids having an elevated process writing

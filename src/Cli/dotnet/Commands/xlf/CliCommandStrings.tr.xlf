@@ -4530,6 +4530,11 @@ Bir değeri görüntülemek için, bir değer sağlamadan ilgili komut satırı 
         <target state="translated">Kullanılabilir iş yüklerini veya iş yükü sürümlerini arayın.</target>
         <note />
       </trans-unit>
+      <trans-unit id="WorkloadSetClientImpersonationFailed">
+        <source>Unable to access workload set tracking entries using the requesting client's identity.</source>
+        <target state="new">Unable to access workload set tracking entries using the requesting client's identity.</target>
+        <note />
+      </trans-unit>
       <trans-unit id="WorkloadSetFromGlobalJsonInstalled">
         <source>Using workload version {0}, which was specified in the global.json file at {1}.</source>
         <target state="translated">{1} içindeki global.json dosyasında belirtilen {0} iş yükü sürümünün kullanılması.</target>

@@ -1,9 +1,14 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.IO.Pipes;
 using System.Runtime.CompilerServices;
+using System.Runtime.Versioning;
+using System.Security;
+using System.Security.Principal;
 using System.Text.Json;
 using Microsoft.DotNet.Cli.Commands.Workload;
+using Microsoft.DotNet.Cli.Installer.Windows;
 using Microsoft.NET.Sdk.WorkloadManifestReader;
 
 namespace Microsoft.DotNet.Cli.Workload.Install.Tests;
@@ -250,6 +255,135 @@ public class GlobalJsonWorkloadSetsFileTests : SdkTest
             var exception = Assert.ThrowsExactly<InvalidDataException>(() => file.GetGlobalJsonWorkloadSetVersions());
             exception.Message.Should().Contain(invalidGlobalJsonPath);
         }
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [SupportedOSPlatform("windows")]
+    public async Task GivenDirectoryReplacementTrackedPathsAreReadAsPipeClient()
+    {
+        var testDirectory = CreateTestDirectory();
+        var trackedDirectory = Path.Combine(testDirectory, "tracked");
+        var originalDirectory = Path.Combine(testDirectory, "original");
+        var replacementDirectory = Path.Combine(testDirectory, "replacement");
+        var trackedPath = WriteGlobalJson(trackedDirectory, "10.0.100");
+        WriteGlobalJson(replacementDirectory, "10.0.101");
+        var otherPath = WriteGlobalJson(Path.Combine(testDirectory, "other"), "10.0.100");
+
+        string pipeName = Guid.NewGuid().ToString();
+        using var serverPipe = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1,
+            PipeTransmissionMode.Message, PipeOptions.Asynchronous);
+        using var clientPipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut,
+            PipeOptions.Asynchronous, TokenImpersonationLevel.Impersonation);
+        var connection = serverPipe.WaitForConnectionAsync(TestContext.CancellationToken);
+        await clientPipe.ConnectAsync(TestContext.CancellationToken);
+        await connection;
+        // Impersonation uses the identity associated with the last message read by the server.
+        var request = clientPipe.WriteAsync(new byte[] { 1 }, TestContext.CancellationToken);
+        serverPipe.ReadByte().Should().Be(1);
+        await request;
+        var dispatcher = new InstallMessageDispatcher(serverPipe);
+        using var caller = WindowsIdentity.GetCurrent();
+
+        void AssertClientIdentity()
+        {
+            using var identity = WindowsIdentity.GetCurrent(ifImpersonating: true);
+            Assert.IsNotNull(identity);
+            identity.ImpersonationLevel.Should().Be(TokenImpersonationLevel.Impersonation);
+            Assert.AreEqual(caller.User, identity.User);
+        }
+
+        int inspectedPaths = 0;
+        bool junctionCreated = false;
+        var file = new GlobalJsonWorkloadSetsFile(s_featureBand, Path.Combine(testDirectory, "dotnet"), _ =>
+        {
+            AssertClientIdentity();
+            if (++inspectedPaths == 2)
+            {
+                // The first entry has passed inspection. Replace its directory before it is opened.
+                // A local junction exercises replacement without requiring symlink privileges or an SMB server.
+                Directory.Move(trackedDirectory, originalDirectory);
+                new RunExeCommand(Log, "cmd", "/c", "mklink", "/J", trackedDirectory, replacementDirectory)
+                    .Execute().Should().Pass();
+                junctionCreated = true;
+            }
+            return DriveType.Fixed;
+        });
+        WriteGcRoots(file, new Dictionary<string, string>
+        {
+            [trackedPath] = "10.0.100",
+            [otherPath] = "10.0.100",
+        });
+
+        try
+        {
+            var versions = file.GetGlobalJsonWorkloadSetVersions(action => dispatcher.RunAsClient(() =>
+            {
+                AssertClientIdentity();
+                action();
+                AssertClientIdentity();
+                // Both reads must have completed before impersonation ends. A later path-based read must fail.
+                Directory.Delete(trackedDirectory);
+                junctionCreated = false;
+                File.Delete(otherPath);
+            }));
+
+            inspectedPaths.Should().Be(2);
+            // The replacement version was read, not the original one, and therefore its GC root was pruned.
+            versions.Should().BeEquivalentTo(new Dictionary<string, string> { [otherPath] = "10.0.100" });
+            ReadGcRoots(file).Should().BeEquivalentTo(versions);
+            using var impersonatedIdentity = WindowsIdentity.GetCurrent(ifImpersonating: true);
+            impersonatedIdentity.Should().BeNull();
+        }
+        finally
+        {
+            if (junctionCreated)
+            {
+                Directory.Delete(trackedDirectory);
+            }
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    [SupportedOSPlatform("windows")]
+    [DataRow(TokenImpersonationLevel.Anonymous)]
+    [DataRow(TokenImpersonationLevel.Identification)]
+    [DataRow(TokenImpersonationLevel.Impersonation)]
+    public async Task GivenTrackedPathAccessFailureItRestoresServerIdentity(TokenImpersonationLevel impersonationLevel)
+    {
+        var testDirectory = CreateTestDirectory(identifier: impersonationLevel.ToString());
+        var globalJsonPath = impersonationLevel == TokenImpersonationLevel.Impersonation
+            ? @"\\server\share\global.json"
+            : WriteGlobalJson(testDirectory, "10.0.100");
+        var file = new GlobalJsonWorkloadSetsFile(s_featureBand, Path.Combine(testDirectory, "dotnet"), DriveLookupNotExpected);
+        WriteGcRoots(file, new Dictionary<string, string> { [globalJsonPath] = "10.0.100" });
+        string originalContents = File.ReadAllText(file.Path);
+        string pipeName = Guid.NewGuid().ToString();
+        using var serverPipe = new NamedPipeServerStream(pipeName, PipeDirection.InOut, 1,
+            PipeTransmissionMode.Message, PipeOptions.Asynchronous);
+        using var clientPipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut,
+            PipeOptions.Asynchronous, impersonationLevel);
+        var connection = serverPipe.WaitForConnectionAsync(TestContext.CancellationToken);
+        await clientPipe.ConnectAsync(TestContext.CancellationToken);
+        await connection;
+        var request = clientPipe.WriteAsync(new byte[] { 1 }, TestContext.CancellationToken);
+        serverPipe.ReadByte().Should().Be(1);
+        await request;
+        var dispatcher = new InstallMessageDispatcher(serverPipe);
+
+        if (impersonationLevel == TokenImpersonationLevel.Impersonation)
+        {
+            Assert.ThrowsExactly<InvalidDataException>(() => file.GetGlobalJsonWorkloadSetVersions(dispatcher.RunAsClient));
+        }
+        else
+        {
+            Assert.ThrowsExactly<SecurityException>(() => file.GetGlobalJsonWorkloadSetVersions(dispatcher.RunAsClient));
+        }
+
+        File.ReadAllText(file.Path).Should().Be(originalContents);
+        using var identity = WindowsIdentity.GetCurrent(ifImpersonating: true);
+        identity.Should().BeNull();
     }
 
     [TestMethod]

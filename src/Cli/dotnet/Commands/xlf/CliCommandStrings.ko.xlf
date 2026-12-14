@@ -4530,6 +4530,11 @@ To display a value, specify the corresponding command-line option without provid
         <target state="translated">사용 가능한 워크로드 또는 워크로드 버전을 검색합니다.</target>
         <note />
       </trans-unit>
+      <trans-unit id="WorkloadSetClientImpersonationFailed">
+        <source>Unable to access workload set tracking entries using the requesting client's identity.</source>
+        <target state="new">Unable to access workload set tracking entries using the requesting client's identity.</target>
+        <note />
+      </trans-unit>
       <trans-unit id="WorkloadSetFromGlobalJsonInstalled">
         <source>Using workload version {0}, which was specified in the global.json file at {1}.</source>
         <target state="translated">{1}의 global.json 파일에 지정된 워크로드 버전 {0}을(를) 사용합니다.</target>

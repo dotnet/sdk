@@ -72,6 +72,18 @@ On Linux, its helper waits for `/proc/self/task/*/syscall` to report a blocked
 `read(0, ...)` before cancelling; an incomplete task alone does not establish that the
 runtime worker has started the read.
 
+## Workload installer identity boundary
+
+The elevated MSI broker must inspect and read tracked `global.json` paths under its
+named-pipe client's identity. Path and link checks alone cannot prevent directory-replacement
+races. Keep both inspection and reading inside the impersonation callback in
+[`GlobalJsonWorkloadSetsFile`](dotnet/Commands/Workload/GlobalJsonWorkloadSetFile.cs),
+as wired by [`NetSdkMsiInstallerServer`](dotnet/Commands/Workload/Install/NetSdkMsiInstallerServer.cs).
+Fail closed if the pipe cannot supply an impersonation-capable identity. Machine-owned
+GC-roots state is opened and updated outside that callback. The deterministic replacement
+and identity-restoration tests are in
+[`GlobalJsonWorkloadSetsFileTests`](../../test/dotnet.Tests/CommandTests/Workload/Install/GlobalJsonWorkloadSetsFileTests.cs).
+
 ## Three-project command split
 
 A `dotnet` command or option spans three cooperating projects:

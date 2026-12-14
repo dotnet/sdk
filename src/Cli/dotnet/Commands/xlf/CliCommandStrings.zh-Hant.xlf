@@ -4530,6 +4530,11 @@ To display a value, specify the corresponding command-line option without provid
         <target state="translated">搜尋可用的工作負載或工作負載版本。</target>
         <note />
       </trans-unit>
+      <trans-unit id="WorkloadSetClientImpersonationFailed">
+        <source>Unable to access workload set tracking entries using the requesting client's identity.</source>
+        <target state="new">Unable to access workload set tracking entries using the requesting client's identity.</target>
+        <note />
+      </trans-unit>
       <trans-unit id="WorkloadSetFromGlobalJsonInstalled">
         <source>Using workload version {0}, which was specified in the global.json file at {1}.</source>
         <target state="translated">使用工作負載版本 {0}，這是在 {1} 的 global.json 檔案中所指定。</target>

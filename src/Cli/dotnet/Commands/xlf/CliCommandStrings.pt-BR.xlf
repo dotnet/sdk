@@ -4530,6 +4530,11 @@ Para exibir um valor, especifique a opção de linha de comando correspondente s
         <target state="translated">Pesquisar cargas de trabalho disponíveis ou versões de cargas de trabalho.</target>
         <note />
       </trans-unit>
+      <trans-unit id="WorkloadSetClientImpersonationFailed">
+        <source>Unable to access workload set tracking entries using the requesting client's identity.</source>
+        <target state="new">Unable to access workload set tracking entries using the requesting client's identity.</target>
+        <note />
+      </trans-unit>
       <trans-unit id="WorkloadSetFromGlobalJsonInstalled">
         <source>Using workload version {0}, which was specified in the global.json file at {1}.</source>
         <target state="translated">Usando a versão {0} da carga de trabalho, que foi especificada no arquivo global.json em {1}.</target>

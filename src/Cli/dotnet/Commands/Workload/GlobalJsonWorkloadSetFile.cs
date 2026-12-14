@@ -41,7 +41,11 @@ internal class GlobalJsonWorkloadSetsFile(SdkFeatureBand sdkFeatureBand, string 
         }
     }
 
-    public Dictionary<string, string> GetGlobalJsonWorkloadSetVersions()
+    /// <param name="accessTrackedPaths">
+    /// Runs inspection and reading exactly once, synchronously, under the caller's identity.
+    /// Null uses the current identity. The MSI broker supplies its pipe-client impersonation scope.
+    /// </param>
+    public Dictionary<string, string> GetGlobalJsonWorkloadSetVersions(Action<Action> accessTrackedPaths = null)
     {
         //  If the file doesn't exist, we don't need to create it
         FileStream OpenFile()
@@ -69,30 +73,43 @@ internal class GlobalJsonWorkloadSetsFile(SdkFeatureBand sdkFeatureBand, string 
 
             var globalJsonWorkloadSetVersions = JsonSerializer.Deserialize(fileStream, GlobalJsonWorkloadSetsJsonSerializerContext.Default.DictionaryStringString);
 
-            //  This may run in the elevated MSI server, so validate every stored path before opening any of them.
-            //  Opening a UNC or WebDAV path would authenticate to a remote host as the elevated user.
-            foreach (var globalJsonPath in globalJsonWorkloadSetVersions.Keys)
+            bool updated = false;
+
+            void ReadTrackedPaths()
             {
-                if (!ResolvesToLocalPath(globalJsonPath, _getDriveType, GetLinkTarget))
+                foreach (var globalJsonPath in globalJsonWorkloadSetVersions.Keys)
                 {
-                    throw new InvalidDataException(string.Format(CliCommandStrings.WorkloadSetGlobalJsonPathNotLocal, Path, globalJsonPath));
+                    if (!ResolvesToLocalPath(globalJsonPath, _getDriveType, GetLinkTarget))
+                    {
+                        throw new InvalidDataException(string.Format(CliCommandStrings.WorkloadSetGlobalJsonPathNotLocal, Path, globalJsonPath));
+                    }
+                }
+
+                //  Create copy of dictionary for iteration so we can modify the original in the loop
+                foreach (var kvp in new Dictionary<string, string>(globalJsonWorkloadSetVersions))
+                {
+                    var updatedVersion = GetWorkloadVersionFromGlobalJson(kvp.Key);
+                    //  If the version in global.json has changed, we remove it from the GC root file rather than updating it.
+                    //  This avoids having workload sets in the GC Root file which may not be installed, which makes
+                    //  garbage collection easier
+                    if (updatedVersion == null || updatedVersion != kvp.Value)
+                    {
+                        updated = true;
+                        globalJsonWorkloadSetVersions.Remove(kvp.Key);
+                    }
                 }
             }
 
-            bool updated = false;
-
-            //  Create copy of dictionary for iteration so we can modify the original in the loop
-            foreach (var kvp in new Dictionary<string, string>(globalJsonWorkloadSetVersions))
+            // A directory can be replaced between inspections or before the read. In the MSI broker, keep all
+            // tracked-path access under the pipe client's identity, not just validation. The GC-roots file stays
+            // open outside impersonation so machine-owned state is read and updated with the server's permissions.
+            if (accessTrackedPaths == null)
             {
-                var updatedVersion = GetWorkloadVersionFromGlobalJson(kvp.Key);
-                //  If the version in global.json has changed, we remove it from the GC root file rather than updating it.
-                //  This avoids having workload sets in the GC Root file which may not be installed, which makes
-                //  garbage collection easier
-                if (updatedVersion == null || updatedVersion != kvp.Value)
-                {
-                    updated = true;
-                    globalJsonWorkloadSetVersions.Remove(kvp.Key);
-                }
+                ReadTrackedPaths();
+            }
+            else
+            {
+                accessTrackedPaths(ReadTrackedPaths);
             }
 
             if (updated)
@@ -142,8 +159,8 @@ internal class GlobalJsonWorkloadSetsFile(SdkFeatureBand sdkFeatureBand, string 
     /// <summary>
     ///  Determines whether <paramref name="path"/> and every symbolic link or junction along it resolve to a local
     ///  path accepted by <see cref="IsLocalFullyQualifiedPath"/>. Each existing component is inspected from the
-    ///  root down. When a component is a link, its target is validated as text before anything under it is touched,
-    ///  so a link to a UNC, WebDAV, or network-drive location is rejected without being followed.
+    ///  root down. This is a best-effort locality check, not protection against concurrent directory replacement.
+    ///  The MSI broker must impersonate the caller throughout inspection and reading.
     /// </summary>
     /// <param name="getLinkTarget">
     ///  Returns the raw target of the link at a path, or <see langword="null"/> when the path does not exist or is not
@@ -203,7 +220,8 @@ internal class GlobalJsonWorkloadSetsFile(SdkFeatureBand sdkFeatureBand, string 
         FileAttributes attributes;
         try
         {
-            //  Does not follow links, so this only touches the already-validated local component itself.
+            // Inspect the component itself. An ancestor could have changed since inspection, so the broker
+            // must also use the caller's identity for this operation.
             attributes = File.GetAttributes(path);
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
