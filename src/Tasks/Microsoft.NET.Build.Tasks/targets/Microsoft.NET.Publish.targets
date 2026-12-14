@@ -1251,42 +1251,16 @@ Copyright (c) .NET Foundation. All rights reserved.
     </PropertyGroup>
   </Target>
 
-  <!-- Classify bundle inputs as late as possible so that targets that run earlier in publish can
-       freely add, change, or remove ResolvedFileToPublish items. The bundler decides which files stay
-       outside the bundle by reading their contents; those files are published next to the bundle. -->
+  <!-- Collect candidates late and leave them all available to signing targets that run before
+       GenerateSingleFileBundle. Only the bundler decides which candidates stay loose. -->
   <Target Name="PrepareForBundle"
       DependsOnTargets="_ComputeFilesToBundle"
       Condition="'$(PublishSingleFile)' == 'true'">
 
     <ItemGroup>
-      <_FilesToBundle Include="@(ResolvedFileToPublish)"
-                      Condition="'%(ResolvedFileToPublish.ExcludeFromSingleFile)' != 'true'" />
-      <ResolvedFileToPublish Remove="@(_FilesToBundle)" />
-    </ItemGroup>
-
-    <NETSdkError Condition="'$(NoBuild)' == 'true' and !Exists('%(_FilesToBundle.Identity)')"
-                 ResourceName="PublishInputFileNotFound"
-                 FormatArguments="$([MSBuild]::Escape('%(_FilesToBundle.FullPath)'))" />
-
-    <GenerateBundle FilesToBundle="@(_FilesToBundle)"
-                    AppHostName="$(PublishedSingleFileName)"
-                    IncludeSymbols="$(IncludeSymbolsInSingleFile)"
-                    EnableCompressionInSingleFile="$(EnableCompressionInSingleFile)"
-                    IncludeNativeLibraries="$(IncludeNativeLibrariesForSelfExtract)"
-                    IncludeAllContent="$(IncludeAllContentForSelfExtract)"
-                    TargetFrameworkVersion="$(_TargetFrameworkVersionWithoutV)"
-                    RuntimeIdentifier="$(RuntimeIdentifier)"
-                    OutputDir="$(PublishDir)"
-                    ShowDiagnosticOutput="$(TraceSingleFileBundler)"
-                    ComputeBundleContentsOnly="true">
-      <Output TaskParameter="ExcludedFiles" ItemName="_BundleExcludedFiles" />
-    </GenerateBundle>
-
-    <ItemGroup>
-      <ResolvedFileToPublish Include="@(_BundleExcludedFiles)" />
-
-      <!-- FilesToBundle contains only files that will actually be bundled (excluded files removed) -->
-      <FilesToBundle Include="@(_FilesToBundle)" Exclude="@(_BundleExcludedFiles)" />
+      <FilesToBundle Include="@(ResolvedFileToPublish)"
+                     Condition="'%(ResolvedFileToPublish.ExcludeFromSingleFile)' != 'true'" />
+      <ResolvedFileToPublish Remove="@(FilesToBundle)" />
 
       <!-- Discovery may have assumed that files which did not exist yet would be bundled. -->
       <_SingleFileDiscoveryBundledFile Remove="@(_SingleFileDiscoveryBundledFile)" />
@@ -1294,7 +1268,7 @@ Copyright (c) .NET Foundation. All rights reserved.
 
     <PropertyGroup>
       <AppHostFile>$(PublishedSingleFileName)</AppHostFile>
-      <_SingleFileBundleInputsClassified>true</_SingleFileBundleInputsClassified>
+      <_SingleFileBundleInputsPrepared>true</_SingleFileBundleInputsPrepared>
     </PropertyGroup>
   </Target>
 
@@ -1305,7 +1279,7 @@ Copyright (c) .NET Foundation. All rights reserved.
        that has not run) cannot be classified; they are assumed to be bundled. -->
   <Target Name="_ComputeSingleFileBundleDiscoveryItems"
           DependsOnTargets="_ComputeFilesToBundle"
-          Condition="'$(PublishSingleFile)' == 'true' and '$(PublishAot)' != 'true' and '$(RuntimeIdentifier)' != '' and '$(_SingleFileBundleInputsClassified)' != 'true'">
+          Condition="'$(PublishSingleFile)' == 'true' and '$(PublishAot)' != 'true' and '$(RuntimeIdentifier)' != '' and '$(_SingleFileBundleInputsPrepared)' != 'true'">
 
     <ItemGroup>
       <_SingleFileDiscoveryCandidate Include="@(ResolvedFileToPublish)"
@@ -1336,7 +1310,19 @@ Copyright (c) .NET Foundation. All rights reserved.
     </ItemGroup>
   </Target>
 
-  <Target Name="_GenerateSingleFileBundleInputCache">
+  <Target Name="GenerateSingleFileBundle"
+          Condition="'$(PublishSingleFile)' == 'true' and '$(PublishAot)' != 'true'"
+          DependsOnTargets="PrepareForBundle">
+
+    <NETSdkError Condition="'$(IncludeAllContentForSelfExtract)' == 'true' And '$(IncludeNativeLibrariesForSelfExtract)' != 'true'"
+                 ResourceName="CannotIncludeAllContentButNotNativeLibrariesInSingleFile" />
+
+    <NETSdkError Condition="'$(NoBuild)' == 'true' and !Exists('%(FilesToBundle.Identity)')"
+                 ResourceName="PublishInputFileNotFound"
+                 FormatArguments="$([MSBuild]::Escape('%(FilesToBundle.FullPath)'))" />
+
+    <!-- Evaluate incrementality after BeforeTargets hooks can replace bundle inputs.
+         Hash source paths, destination paths and timestamps in candidate order. -->
     <ItemGroup>
       <_GenerateSingleFileBundlePropertyInputsCacheToHash Include="$(PublishedSingleFilePath)" />
       <_GenerateSingleFileBundlePropertyInputsCacheToHash Include="$(TraceSingleFileBundler)" />
@@ -1348,37 +1334,30 @@ Copyright (c) .NET Foundation. All rights reserved.
       <_GenerateSingleFileBundlePropertyInputsCacheToHash Include="$(RuntimeIdentifier)" />
       <_GenerateSingleFileBundlePropertyInputsCacheToHash Include="$(PublishDir)" />
       <_GenerateSingleFileBundlePropertyInputsCacheToHash Include="$(_TargetFrameworkVersionWithoutV)" />
-      <_GenerateSingleFileBundlePropertyInputsCacheToHash Include="@(FilesToBundle)" />
+      <_GenerateSingleFileBundlePropertyInputsCacheToHash Include="$(_EnableMacOSCodeSign)" />
+      <_GenerateSingleFileBundlePropertyInputsCacheToHash Include="@(FilesToBundle->'%(FullPath)');@(FilesToBundle->'%(RelativePath)');@(FilesToBundle->'%(ModifiedTime)')" />
     </ItemGroup>
 
     <Hash ItemsToHash="@(_GenerateSingleFileBundlePropertyInputsCacheToHash)">
       <Output TaskParameter="HashResult" PropertyName="_GenerateSingleFileBundlePropertyInputsCacheHash" />
     </Hash>
 
-    <WriteLinesToFile
-      Lines="$(_GenerateSingleFileBundlePropertyInputsCacheHash)"
-      File="$(_GenerateSingleFileBundlePropertyInputsCache)"
-      Overwrite="true"
-      WriteOnlyWhenDifferent="true" />
-  </Target>
+    <ReadLinesFromFile File="$(_GenerateSingleFileBundlePropertyInputsCache)">
+      <Output TaskParameter="Lines" ItemName="_PriorSingleFileBundleInputsHash" />
+    </ReadLinesFromFile>
+    <PropertyGroup>
+      <_SingleFileBundleUpToDate>false</_SingleFileBundleUpToDate>
+      <_SingleFileBundleUpToDate Condition="'@(_PriorSingleFileBundleInputsHash)' == '$(_GenerateSingleFileBundlePropertyInputsCacheHash)' and Exists('$(PublishedSingleFilePath)')">true</_SingleFileBundleUpToDate>
+    </PropertyGroup>
 
-  <Target Name="GenerateSingleFileBundle"
-          Condition="'$(PublishSingleFile)' == 'true' and '$(PublishAot)' != 'true'"
-          DependsOnTargets="PrepareForBundle;_GenerateSingleFileBundleInputCache"
-          Inputs="@(FilesToBundle);$(_GenerateSingleFileBundlePropertyInputsCache)"
-          Outputs="$(PublishedSingleFilePath)">
-
-    <NETSdkError Condition="'$(IncludeAllContentForSelfExtract)' == 'true' And '$(IncludeNativeLibrariesForSelfExtract)' != 'true'"
-                 ResourceName="CannotIncludeAllContentButNotNativeLibrariesInSingleFile" />
-
-    <NETSdkWarning Condition="'$(IncludeAllContentForSelfExtract)' == 'true'"
+    <NETSdkWarning Condition="'$(IncludeAllContentForSelfExtract)' == 'true' and '$(_SingleFileBundleUpToDate)' != 'true'"
                    ResourceName="IncludeAllContentForSelfExtractIsLegacy" />
 
-    <NETSdkError Condition="'$(NoBuild)' == 'true' and !Exists('%(FilesToBundle.Identity)')"
-                 ResourceName="PublishInputFileNotFound"
-                 FormatArguments="$([MSBuild]::Escape('%(FilesToBundle.FullPath)'))" />
+    <!-- Invalidate the old fingerprint before rewriting the bundle, in case generation fails. -->
+    <Delete Files="$(_GenerateSingleFileBundlePropertyInputsCache)"
+            Condition="'$(_SingleFileBundleUpToDate)' != 'true'" />
 
-    <!-- Bundle the files in FilesToBundle (excluded files were already filtered out by PrepareForBundle) -->
+    <!-- Even when the bundle is current, recover exclusions for publish cleanup and copy. -->
     <GenerateBundle FilesToBundle="@(FilesToBundle)"
                     AppHostName="$(PublishedSingleFileName)"
                     IncludeSymbols="$(IncludeSymbolsInSingleFile)"
@@ -1389,17 +1368,20 @@ Copyright (c) .NET Foundation. All rights reserved.
                     RuntimeIdentifier="$(RuntimeIdentifier)"
                     OutputDir="$(PublishDir)"
                     ShowDiagnosticOutput="$(TraceSingleFileBundler)"
-                    EnableMacOSCodeSign="$(_EnableMacOSCodeSign)">
+                    EnableMacOSCodeSign="$(_EnableMacOSCodeSign)"
+                    ComputeBundleContentsOnly="$(_SingleFileBundleUpToDate)">
       <Output TaskParameter="ExcludedFiles" ItemName="_FilesExcludedFromBundleByTask"/>
     </GenerateBundle>
 
-    <!-- Note: We don't add _FilesExcludedFromBundleByTask to ResolvedFileToPublish here because
-         those files should have already been added by PrepareForBundle.
-         This is a safety check to ensure the task's exclusion matches our pre-computation. -->
-    <NETSdkWarning Condition="'@(_FilesExcludedFromBundleByTask)' != ''"
-                   ResourceName="SingleFileBundleUnexpectedExclusion"
-                   FormatArguments="@(_FilesExcludedFromBundleByTask, ', ')" />
+    <ItemGroup>
+      <ResolvedFileToPublish Include="@(_FilesExcludedFromBundleByTask)" />
+    </ItemGroup>
 
+    <WriteLinesToFile
+      Condition="'$(_SingleFileBundleUpToDate)' != 'true'"
+      Lines="$(_GenerateSingleFileBundlePropertyInputsCacheHash)"
+      File="$(_GenerateSingleFileBundlePropertyInputsCache)"
+      Overwrite="true" />
   </Target>
 
   <Target Name="_ComputeIntermediateDepsFilePath">

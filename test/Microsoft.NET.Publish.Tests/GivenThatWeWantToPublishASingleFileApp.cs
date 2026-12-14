@@ -1335,6 +1335,79 @@ class C
         }
 
         [TestMethod]
+        public void It_publishes_the_native_input_replaced_by_a_signing_target()
+        {
+            var testProject = new TestProject()
+            {
+                Name = "SingleFileSigning",
+                TargetFrameworks = ToolsetInfo.CurrentTargetFramework,
+                IsExe = true,
+            };
+            testProject.AdditionalProperties.Add("SelfContained", "true");
+
+            var testAsset = TestAssetsManager.CreateTestProject(testProject)
+                .WithProjectChanges(project =>
+                {
+                    var ns = project.Root.Name.Namespace;
+                    project.Root.Add(
+                        new XElement(ns + "ItemGroup",
+                            new XElement(ns + "None",
+                                new XAttribute("Update", "native.dll"),
+                                new XAttribute("CopyToPublishDirectory", "IfDifferent"))),
+                        new XElement(ns + "Target",
+                            new XAttribute("Name", "ReplaceWithSignedInput"),
+                            new XAttribute("BeforeTargets", "GenerateSingleFileBundle"),
+                            new XElement(ns + "ItemGroup",
+                                new XElement(ns + "_UnsignedInput",
+                                    new XAttribute("Include", "@(FilesToBundle)"),
+                                    new XAttribute("Condition", "'%(FilesToBundle.RelativePath)' == 'native.dll'")),
+                                new XElement(ns + "FilesToBundle", new XAttribute("Remove", "@(_UnsignedInput)")),
+                                new XElement(ns + "FilesToBundle",
+                                    new XAttribute("Include", "@(_UnsignedInput->'$(SignedInput)')"),
+                                    new XAttribute("RelativePath", "$(SignedDestination)")))));
+                });
+
+            string projectDir = Path.Combine(testAsset.Path, testProject.Name);
+            byte[] nativeBytes = File.ReadAllBytes(SdkTestContext.Current.ToolsetUnderTest.DotNetHostPath);
+            File.WriteAllBytes(Path.Combine(projectDir, "native.dll"), nativeBytes);
+            byte[] signedBytes = [.. nativeBytes, 1];
+            byte[] olderSignedBytes = [.. nativeBytes, 2];
+            File.WriteAllBytes(Path.Combine(projectDir, "signed.dll"), signedBytes);
+            string olderSignedPath = Path.Combine(projectDir, "older-signed.dll");
+            File.WriteAllBytes(olderSignedPath, olderSignedBytes);
+            File.SetLastWriteTimeUtc(olderSignedPath, File.GetLastWriteTimeUtc(Path.Combine(projectDir, "signed.dll")).AddDays(-1));
+
+            var publish = new PublishCommand(testAsset);
+            string publishDir = GetPublishDirectory(publish).FullName;
+            string bundlePath = Path.Combine(publishDir, $"{testProject.Name}{Constants.ExeSuffix}");
+            string loosePath = Path.Combine(publishDir, "native.dll");
+
+            void Publish(string input, string destination = "native.dll") =>
+                publish.Execute(PublishSingleFile, RuntimeIdentifier, $"/p:SignedInput={input}", $"/p:SignedDestination={destination}")
+                    .Should().Pass().And.NotHaveStdOutContaining("NETSDK1236");
+
+            Publish("signed.dll");
+            File.ReadAllBytes(loosePath).Should().Equal(signedBytes);
+
+            DateTime bundleWriteTime = File.GetLastWriteTimeUtc(bundlePath);
+            WaitForUtcNowToAdvance();
+            Publish("signed.dll");
+            File.GetLastWriteTimeUtc(bundlePath).Should().Be(bundleWriteTime);
+            File.ReadAllBytes(loosePath).Should().Equal(signedBytes);
+
+            Publish("older-signed.dll");
+            File.GetLastWriteTimeUtc(bundlePath).Should().BeAfter(bundleWriteTime);
+            File.ReadAllBytes(loosePath).Should().Equal(olderSignedBytes);
+
+            bundleWriteTime = File.GetLastWriteTimeUtc(bundlePath);
+            WaitForUtcNowToAdvance();
+            Publish("older-signed.dll", "renamed.dll");
+            File.GetLastWriteTimeUtc(bundlePath).Should().BeAfter(bundleWriteTime);
+            File.Exists(loosePath).Should().BeFalse();
+            File.ReadAllBytes(Path.Combine(publishDir, "renamed.dll")).Should().Equal(olderSignedBytes);
+        }
+
+        [TestMethod]
         public void It_preserves_native_dependencies_on_subsequent_publish()
         {
             // This test validates the fix for https://github.com/dotnet/sdk/issues/52151
