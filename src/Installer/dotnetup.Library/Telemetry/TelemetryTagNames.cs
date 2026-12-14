@@ -26,6 +26,7 @@ internal static class TelemetryTagNames
     public const string ErrorStackTrace = "error.stack_trace";
     public const string ErrorExceptionChain = "error.exception_chain";
     public const string InstallerExitCode = "installer.exit_code";
+    public const string InstallerSuccessExitCodes = "installer.success_exit_codes";
 
     // Install tags
     public const string InstallComponent = "install.component";

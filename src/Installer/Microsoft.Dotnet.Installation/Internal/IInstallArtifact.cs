@@ -31,6 +31,9 @@ internal interface IInstallArtifact : IDisposable
     /// <summary>Size of the downloaded file once <see cref="Prepare"/> has completed, if known.</summary>
     long? DownloadedBytes => null;
 
+    /// <summary>Exit code of the last successful native installer run, for artifacts that run one.</summary>
+    int? InstallerExitCode => null;
+
     /// <summary>
     /// Throws when an existing folder the artifact would install into holds a different build, since installing keeps existing folders.
     /// </summary>

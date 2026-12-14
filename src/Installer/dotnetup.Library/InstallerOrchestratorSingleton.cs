@@ -539,7 +539,7 @@ internal class InstallerOrchestratorSingleton
                 Installation.FromDotnetInstall(prepared.Install, prepared.Artifact.ExtractedSubcomponents));
         }
 
-        return new InstallResult(prepared.Install, WasAlreadyInstalled: false, Repaired: repaired, DownloadedBytes: prepared.Artifact.DownloadedBytes);
+        return new InstallResult(prepared.Install, WasAlreadyInstalled: false, Repaired: repaired, DownloadedBytes: prepared.Artifact.DownloadedBytes, InstallerExitCode: prepared.Artifact.InstallerExitCode);
     }
 #pragma warning restore CA1822
 

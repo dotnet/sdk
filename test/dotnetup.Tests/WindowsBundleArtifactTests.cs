@@ -105,6 +105,21 @@ public class WindowsBundleArtifactTests : IDisposable
         runner.Calls.Should().ContainSingle();
         runner.Calls[0].Path.Should().Be(artifact.BundlePath);
         runner.Calls[0].Arguments.Should().Equal("/install", "/passive", "/norestart");
+        artifact.InstallerExitCode.Should().Be(0);
+    }
+
+    [TestMethod]
+    [DataRow(3010)]
+    [DataRow(1641)]
+    public void Commit_RestartExitCode_RecordsExitCodeAndSkipsValidation(int exitCode)
+    {
+        var artifact = CreateArtifact(StableChannel, runner: new FakeRunner(exitCode: exitCode));
+        artifact.Prepare();
+
+        artifact.Commit();
+
+        artifact.InstallerExitCode.Should().Be(exitCode);
+        artifact.RequiresPostInstallValidation.Should().BeFalse();
     }
 
     [TestMethod]
@@ -465,9 +480,10 @@ public class WindowsBundleArtifactTests : IDisposable
         var artifact = CreateArtifact(StableChannel, runner: new FakeRunner(exitCode));
         artifact.Prepare();
 
-        var ex = Assert.ThrowsExactly<DotnetInstallException>(artifact.Commit);
+        var ex = Assert.ThrowsExactly<InstallerExitCodeException>(artifact.Commit);
 
         ex.ErrorCode.Should().Be(expected);
+        ex.ExitCode.Should().Be(exitCode);
         ex.Message.Should().Contain(exitCode.ToString(CultureInfo.InvariantCulture));
     }
 

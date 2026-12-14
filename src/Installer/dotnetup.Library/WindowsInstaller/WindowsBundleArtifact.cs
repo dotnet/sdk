@@ -79,6 +79,8 @@ internal sealed class WindowsBundleArtifact : IInstallArtifact
 
     public long? DownloadedBytes { get; private set; }
 
+    public int? InstallerExitCode { get; private set; }
+
     public void Prepare()
     {
         var (reporter, downloadTask) = _progress.BeginDownload();
@@ -302,11 +304,13 @@ internal sealed class WindowsBundleArtifact : IInstallArtifact
         BundleExitOutcome outcome = BundleExitCodes.Classify(exitCode);
         if (outcome == BundleExitOutcome.Success)
         {
+            InstallerExitCode = exitCode;
             return;
         }
 
         if (outcome == BundleExitOutcome.SuccessRestartRequired)
         {
+            InstallerExitCode = exitCode;
             RequiresPostInstallValidation = false;
             _notices.WriteLine(Format(Strings.WindowsInstallerRestartRequired, Describe()));
             return;
@@ -314,6 +318,7 @@ internal sealed class WindowsBundleArtifact : IInstallArtifact
 
         if (outcome == BundleExitOutcome.SuccessRestartInitiated)
         {
+            InstallerExitCode = exitCode;
             RequiresPostInstallValidation = false;
             _notices.WriteLine(Format(Strings.WindowsInstallerRestartInitiated, Describe()));
             return;

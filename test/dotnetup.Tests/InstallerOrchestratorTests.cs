@@ -466,6 +466,25 @@ public class InstallerOrchestratorTests
     }
 
     [TestMethod]
+    public void GetSuccessExitCodesTagValue_IsNullWithoutNonZeroCodesAndCountsByCode()
+    {
+        using var testEnv = new TestEnvironment();
+        var install = MakeResolvedRequest(testEnv, InstallMechanism.WindowsInstallerBundle, untracked: true).ToInstall();
+
+        InstallExecutor.GetSuccessExitCodesTagValue(new InstallBatchResult(
+            [new InstallResult(install, WasAlreadyInstalled: false, InstallerExitCode: 0), new InstallResult(install, WasAlreadyInstalled: true)],
+            [])).Should().BeNull();
+        InstallExecutor.GetSuccessExitCodesTagValue(new InstallBatchResult(
+            [
+                new InstallResult(install, WasAlreadyInstalled: false, InstallerExitCode: 3010),
+                new InstallResult(install, WasAlreadyInstalled: false, InstallerExitCode: 0),
+                new InstallResult(install, WasAlreadyInstalled: false, InstallerExitCode: 1641),
+                new InstallResult(install, WasAlreadyInstalled: false, InstallerExitCode: 3010),
+            ],
+            [])).Should().Be("1641:1,3010:2");
+    }
+
+    [TestMethod]
     public void CommitPreparedInstall_ArtifactThatInitiatedRestart_SkipsPostInstallVerification()
     {
         using var testEnv = new TestEnvironment();
