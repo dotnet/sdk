@@ -12,6 +12,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class ReviewCodeForInformationDisclosureVulnerabilitiesTests : TaintedDataAnalyzerTestBase<ReviewCodeForInformationDisclosureVulnerabilities, ReviewCodeForInformationDisclosureVulnerabilities>
     {
+
         protected override DiagnosticDescriptor Rule => ReviewCodeForInformationDisclosureVulnerabilities.Rule;
 
         [TestMethod]
@@ -50,7 +51,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(15, 13, 15, 33, "void HttpResponse.Write(string s)", "void WebForm.Page_Load(object sender, EventArgs eventArgs)", "string Exception.ToString()", "void WebForm.Page_Load(object sender, EventArgs eventArgs)"),
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -86,7 +87,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetBasicResultAt(12, 13, 12, 31, "Sub HttpResponse.Write(s As String)", "Sub WebForm.Page_Load(sender As Object, eventArgs As EventArgs)", "Function Exception.ToString() As String", "Sub WebForm.Page_Load(sender As Object, eventArgs As EventArgs)"),
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -120,7 +121,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                             """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -151,7 +152,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                             """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -175,7 +176,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -216,7 +217,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(16, 13, 16, 28, "void HttpResponse.Write(string s)", "void Class.Blah(HttpResponse response)", "string Exception.ToString()", "void Class.Blah(HttpResponse response)"),
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -258,7 +259,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(17, 13, 17, 32, "string HtmlSelect.InnerHtml", "void Class.Blah()", "string Exception.Message", "void Class.Blah()"),
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -300,7 +301,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(17, 13, 17, 38, "string BulletedList.Text", "void Class.Blah()", "string Exception.StackTrace", "void Class.Blah()"),
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -364,7 +365,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                             """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2457, "https://github.com/dotnet/roslyn-analyzers/issues/2457")]
@@ -418,7 +419,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                             """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

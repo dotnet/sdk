@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotDisableCertificateValidationTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestLambdaDiagnosticAsync()
         {
@@ -29,7 +31,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.ServerCertificateValidationCallback += (a, b, c, d) => { return true; };
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 68));
         }
 
@@ -47,7 +49,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.ServerCertificateValidationCallback += (a, b, c, d) => true;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 68));
         }
 
@@ -65,7 +67,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.ServerCertificateValidationCallback += delegate { return true; };
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 68));
         }
 
@@ -94,7 +96,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 67));
         }
 
@@ -123,7 +125,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.ServerCertificateValidationCallback = new RemoteCertificateValidationCallback(AcceptAllCertifications);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(19, 67));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -143,7 +145,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(9, 82));
         }
 
@@ -169,7 +171,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.ServerCertificateValidationCallback = new RemoteCertificateValidationCallback(AcceptAllCertifications);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(16, 67));
         }
 
@@ -224,7 +226,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     },
                     AdditionalProjectReferences = { "DependencyProject" },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -289,7 +291,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     },
                     AdditionalProjectReferences = { "DependencyProject" },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -305,7 +307,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.ServerCertificateValidationCallback += (a, b, c, d) => { if(a != null) {return true;} return false;};
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -321,7 +323,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.ServerCertificateValidationCallback += (a, b, c, d) => false;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -337,7 +339,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.ServerCertificateValidationCallback += delegate { return false; };
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -369,7 +371,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -400,7 +402,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.ServerCertificateValidationCallback = new RemoteCertificateValidationCallback(AcceptAllCertifications);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.Net
@@ -420,7 +422,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End If
                     End Function
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -446,7 +448,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -470,7 +472,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.ServerCertificateValidationCallback = new RemoteCertificateValidationCallback(AcceptAllCertifications);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -510,7 +512,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.ServerCertificateValidationCallback = new RemoteCertificateValidationCallback(AcceptAllCertifications);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.Net
@@ -530,7 +532,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Return True
                     End Function
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -578,7 +580,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.ServerCertificateValidationCallback = new RemoteCertificateValidationCallback(AcceptAllCertifications);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column)
