@@ -195,6 +195,11 @@ an AI-enablement gap. When you encounter one, use the
 
 ## Keeping AI context and docs in sync
 
+For notable user-visible SDK changes, follow the [release notes guidance](documentation/project-docs/SDK-PR-guide.md#keeping-sdk-release-notes-current).
+When the target release is confirmed, check its unreleased changelog and any open release-notes PR.
+If an entry is missing or stale, update the draft when it is in scope. Otherwise, flag the gap in the handoff.
+Do not guess a shipping version or add an entry to a released changelog for a change that has not shipped.
+
 Before completion, run the [`update-docs` skill](.agents/skills/update-docs/SKILL.md). It owns the
 required checklist for memory, instructions, `AGENTS.md`, skills, agents, contributor
 documentation, help, snapshots, and localized resources.

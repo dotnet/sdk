@@ -19,6 +19,7 @@ and [`CODEOWNERS`](../../CODEOWNERS) is the ownership source of truth.
 | [`build/`](../../build) | Repository-specific build targets and generated-resource support. | Imported from root `Directory.Build.*`. |
 | [`scripts/`](../../scripts) | Repository maintenance and evaluation utilities, including conditional-test selection. | Used by developers, agents, and CI. |
 | [`documentation/`](../../documentation) | Contributor and subsystem documentation. Start with the [Developer Guide](../../documentation/project-docs/developer-guide.md). | Must remain synchronized with product and workflow changes. |
+| [`docs/release notes/sdk/11/`](../../docs/release%20notes/sdk/11/README.md) | .NET SDK 11 release notes, with one changelog per SDK version. The index defines release ranges and attribution guidance. | Entries are grounded in release-branch history, issues, and implementing PRs. |
 | [`.github/`](..) | GitHub workflows, agents, and memory. | Guides GitHub automation and AI-assisted development. |
 | [`.agents/skills/`](../../.agents/skills) | Repository skills and their supporting files. | [Skill authoring and validation guidance](../../.agents/skills/AGENTS.md). |
 | [`.azuredevops/`](../../.azuredevops), [`eng/pipelines`](../../eng/pipelines) | Azure DevOps pipeline entry points and shared templates. | Build and submit tests to Helix. |
