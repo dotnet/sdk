@@ -13,6 +13,8 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
     [TestClass]
     public sealed class UseMatchingEventSourceEventIdTests
     {
+        public TestContext TestContext { get; set; }
+
         private static DiagnosticResult CSResult(int markup, int expected, int actual)
             => VerifyCS.Diagnostic().WithLocation(markup).WithArguments(expected, actual);
 
@@ -52,7 +54,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     [Event(3)]
                     public void Failed(int code) { base.WriteEvent(/* id */ 3 /* end */, code); }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -88,7 +90,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     [Event(StoppedId)]
                     public void Stopped() => WriteEvent(StoppedId);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -154,7 +156,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     [Event((ShortId))]
                     public void ShortConstant() => WriteEvent(ShortId);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -186,7 +188,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         WriteEvent(arg1:=name, eventId:=MySource.StartedId)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -234,7 +236,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     Private Overloads Sub WriteEvent(value As Short)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -272,7 +274,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                     private void WriteEvent(char value) { }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -300,7 +302,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     [Event(5)]
                     public void Started() => WriteEvent(5);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -372,7 +374,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                     private void WriteEvent(int eventId) { }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -388,7 +390,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                     private new void WriteEvent(int eventId) { }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -438,7 +440,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         MyBase.WriteEvent(3, code)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -504,7 +506,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         WriteEvent(8)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
     }
 }
