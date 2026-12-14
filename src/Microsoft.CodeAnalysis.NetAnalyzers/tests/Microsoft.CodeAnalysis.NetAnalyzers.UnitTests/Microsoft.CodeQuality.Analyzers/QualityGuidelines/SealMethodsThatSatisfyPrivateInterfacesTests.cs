@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
     [TestClass]
     public class SealMethodsThatSatisfyPrivateInterfacesTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestCSharp_ClassesThatCannotBeSubClassedOutsideThisAssembly_HasNoDiagnosticAsync()
         {
@@ -44,7 +46,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -64,7 +66,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     }
                 }
 
-                """, GetCSharpResultAt(9, 25));
+                """, TestContext.CancellationToken, GetCSharpResultAt(9, 25));
         }
 
         [TestMethod]
@@ -82,7 +84,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     public abstract void M();
                 }
 
-                """, GetCSharpResultAt(9, 26));
+                """, TestContext.CancellationToken, GetCSharpResultAt(9, 26));
         }
 
         [TestMethod]
@@ -100,7 +102,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -113,7 +115,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -131,7 +133,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -149,7 +151,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -174,7 +176,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     }
                 }
 
-                """, GetCSharpResultAt(14, 26));
+                """, TestContext.CancellationToken, GetCSharpResultAt(14, 26));
         }
 
         [TestMethod]
@@ -197,7 +199,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -220,7 +222,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -244,7 +246,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 {
                 }
 
-                """, GetCSharpResultAt(14, 14));
+                """, TestContext.CancellationToken, GetCSharpResultAt(14, 14));
         }
 
         [TestMethod]
@@ -266,7 +268,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 class C : B, IFace
                 {
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -285,7 +287,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     End Sub
                 End Class
 
-                """, GetBasicResultAt(9, 28));
+                """, TestContext.CancellationToken, GetBasicResultAt(9, 28));
         }
 
         [TestMethod]
@@ -303,7 +305,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     Public MustOverride Sub M() Implements IFace.M
                 End Class
 
-                """, GetBasicResultAt(9, 29));
+                """, TestContext.CancellationToken, GetBasicResultAt(9, 29));
         }
 
         [TestMethod]
@@ -327,7 +329,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     End Sub
                 End Class
 
-                """, GetBasicResultAt(14, 26));
+                """, TestContext.CancellationToken, GetBasicResultAt(14, 26));
         }
 
         [TestMethod]
@@ -349,7 +351,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     Public NotOverridable Overrides Sub M() Implements IFace.M
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -368,7 +370,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     Public Sub IFace_M() Implements IFace.M
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -385,7 +387,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     Private Sub M() Implements IFace.M
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -402,7 +404,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     Public Sub M() Implements IFace.M
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -419,7 +421,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     Friend Sub M() Implements IFace.M
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -436,7 +438,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     Public Overridable Sub M() Implements IFace.M
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4406, "https://github.com/dotnet/roslyn-analyzers/issues/4406")]
@@ -459,7 +461,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         public abstract void [|Method|]();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Namespace FxCopRule
@@ -477,7 +479,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         Public MustOverride Sub [|Method|]() Implements IInternal1.Method
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         // TODO:
@@ -504,7 +506,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Namespace NS
@@ -523,7 +525,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         Inherits C
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column)

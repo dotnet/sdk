@@ -155,8 +155,8 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.ValueContentAnalysis
         protected override bool ComputeEqualsByHashCodeParts(CacheBasedEquatable<ValueContentAbstractValue> obj)
         {
             var other = (ValueContentAbstractValue)obj;
-            return HashUtilities.Combine(LiteralValues) == HashUtilities.Combine(other.LiteralValues)
-                && NonLiteralState.GetHashCode() == other.NonLiteralState.GetHashCode();
+            return NonLiteralState == other.NonLiteralState
+                && LiteralValues.SetEqualsSet(other.LiteralValues);
         }
 
         /// <summary>

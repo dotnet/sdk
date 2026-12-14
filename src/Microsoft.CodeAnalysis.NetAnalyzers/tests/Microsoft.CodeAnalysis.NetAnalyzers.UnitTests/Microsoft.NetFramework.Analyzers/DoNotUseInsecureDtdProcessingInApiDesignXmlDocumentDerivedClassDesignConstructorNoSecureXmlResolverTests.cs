@@ -16,6 +16,8 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
     [TestClass]
     public partial class DoNotUseInsecureDtdProcessingInApiDesignAnalyzerTests
     {
+        public TestContext TestContext { get; set; }
+
         private static DiagnosticResult GetCA3077ConstructorCSharpResultAt(int line, int column, string name)
 #pragma warning disable RS0030 // Do not use banned APIs
             => VerifyCS.Diagnostic().WithLocation(line, column).WithArguments(string.Format(CultureInfo.CurrentCulture, MicrosoftNetFrameworkAnalyzersResources.XmlDocumentDerivedClassConstructorNoSecureXmlResolverMessage, name));
@@ -618,7 +620,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
             };
 
             test.ExpectedDiagnostics.AddRange(expected);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         private async Task VerifyVisualBasicAnalyzerAsync(string source, params DiagnosticResult[] expected)
@@ -630,7 +632,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
             };
 
             test.ExpectedDiagnostics.AddRange(expected);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
     }
 }

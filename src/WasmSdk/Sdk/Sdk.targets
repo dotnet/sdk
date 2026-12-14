@@ -76,6 +76,40 @@ Copyright (c) .NET Foundation. All rights reserved.
   <Import Sdk="Microsoft.NET.Sdk.Publish" Project="Sdk.targets" Condition="'$(_WasmSdkImportsMicrosoftNETSdkPublish)' == 'true'" />
   <Import Project="$(_WebAssemblyTargetsFile)" Condition="'$(_WebAssemblyTargetsFile)' != ''" />
 
+  <!--
+    Publish omits managed diagnostics unless the app resolves OpenTelemetry or opts in. Defaults are recognized by
+    the _*IsDefault markers set where the WebAssembly defaults are assigned; explicit values are left unchanged.
+
+    When the build is known to be for publish, resolve before the runtimeconfig is generated so it gets the publish
+    values; the next regular build regenerates it with the build values. Otherwise (for example -t:Publish or
+    NoBuild) resolve before publish and the Browser pack applies the items to the published boot config.
+  -->
+  <PropertyGroup>
+    <_WasmResolvePublishDiagnosticsBeforeTargets>PrepareForPublish</_WasmResolvePublishDiagnosticsBeforeTargets>
+    <_WasmResolvePublishDiagnosticsBeforeTargets Condition="'$(_IsPublishing)' == 'true' or '$(DeployOnBuild)' == 'true' or '$(WasmBuildingForNestedPublish)' == 'true'">_GenerateRuntimeConfigurationFilesInputCache;PrepareForPublish</_WasmResolvePublishDiagnosticsBeforeTargets>
+  </PropertyGroup>
+
+  <Target Name="_WasmResolvePublishDiagnostics"
+          DependsOnTargets="ResolveAssemblyReferences"
+          BeforeTargets="$(_WasmResolvePublishDiagnosticsBeforeTargets)"
+          Condition="'$(RuntimeIdentifier)' == 'browser-wasm' and '$(_WasmTargetingNET120OrLater)' == 'true'">
+    <PropertyGroup>
+      <_WasmPublishDiagnostics>false</_WasmPublishDiagnostics>
+      <_WasmPublishDiagnostics Condition="@(ReferenceCopyLocalPaths->WithMetadataValue('Filename', 'OpenTelemetry')->WithMetadataValue('Extension', '.dll')->Count()) != 0">true</_WasmPublishDiagnostics>
+      <_WasmPublishDiagnostics Condition="'$(UsingMicrosoftNETSdkBlazorWebAssembly)' == 'true' and '$(_BlazorWebAssemblyDiagnosticsEnabledIsDefault)' != 'true' and '$(BlazorWebAssemblyDiagnosticsEnabled)' != ''">$(BlazorWebAssemblyDiagnosticsEnabled)</_WasmPublishDiagnostics>
+    </PropertyGroup>
+    <ItemGroup>
+      <_WasmPublishDiagnosticsSwitch Include="System.Diagnostics.Metrics.Meter.IsSupported" Condition="'$(_WasmMetricsSupportIsDefault)' == 'true' or '$(MetricsSupport)' == ''" />
+      <_WasmPublishDiagnosticsSwitch Include="System.Diagnostics.Tracing.EventSource.IsSupported" Condition="'$(_WasmEventSourceSupportIsDefault)' == 'true' or '$(EventSourceSupport)' == ''" />
+      <_WasmPublishDiagnosticsSwitch Include="System.Net.Http.EnableActivityPropagation" Condition="'$(_WasmHttpActivityPropagationSupportIsDefault)' == 'true' or '$(HttpActivityPropagationSupport)' == ''" />
+      <RuntimeHostConfigurationOption Remove="@(_WasmPublishDiagnosticsSwitch)" />
+      <RuntimeHostConfigurationOption Include="@(_WasmPublishDiagnosticsSwitch)">
+        <Value>$(_WasmPublishDiagnostics)</Value>
+        <Trim>true</Trim>
+      </RuntimeHostConfigurationOption>
+    </ItemGroup>
+  </Target>
+
   <Target Name="GetWebAssemblyProjectReference"
           Returns="@(_WebAssemblyProjectReference)">
     <ItemGroup>

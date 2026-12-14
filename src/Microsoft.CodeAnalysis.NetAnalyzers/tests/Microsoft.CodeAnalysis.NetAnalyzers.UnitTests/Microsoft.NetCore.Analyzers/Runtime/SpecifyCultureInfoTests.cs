@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class SpecifyCultureInfoTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         [DataRow("build_property.InvariantGlobalization = false", """"[|"aaa".ToLower()|]"""")]
         [DataRow("build_property.InvariantGlobalization = true", "\"aaa\".ToLower()")]
@@ -40,7 +42,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Sources = { source },
                     AnalyzerConfigFiles = { ("/.editorconfig", $"[*]\r\n{property}") },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -58,7 +60,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return "aaa".ToLower();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 16, "string.ToLower()", "CultureInfoTestClass0.SpecifyCultureInfo01()", "string.ToLower(CultureInfo)"));
         }
 
@@ -101,7 +103,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 16, "string.ToLower()", "CultureInfoTestClass1.LowercaseAString(string)", "string.ToLower(CultureInfo)"),
             GetCSharpResultAt(16, 20, "string.ToLower()", "CultureInfoTestClass1.InsideALambda(string)", "string.ToLower(CultureInfo)"),
             GetCSharpResultAt(28, 24, "string.ToLower()", "CultureInfoTestClass1.PropertyWithALambda.get", "string.ToLower(CultureInfo)"));
@@ -132,7 +134,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.WriteLine(string.Format(provider, format));
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, "CultureInfoTestClass2.MethodOverloadHasCultureInfoAsFirstArgument(string)", "CultureInfoTestClass2.Method()", "CultureInfoTestClass2.MethodOverloadHasCultureInfoAsFirstArgument(CultureInfo, string)"));
         }
 
@@ -160,7 +162,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(9,9): warning CA1304: The behavior of 'CultureInfoTestClass2.MethodOverloadHasCultureInfoAsFirstAndSecondArgument(ref CultureInfo)' could vary based on the current user's locale settings. Replace this call in 'CultureInfoTestClass2.Method(CultureInfo)' with a call to 'CultureInfoTestClass2.MethodOverloadHasCultureInfoAsFirstAndSecondArgument(ref CultureInfo, CultureInfo)'.
             GetCSharpResultAt(9, 9, "CultureInfoTestClass2.MethodOverloadHasCultureInfoAsFirstAndSecondArgument(ref CultureInfo)", "CultureInfoTestClass2.Method(CultureInfo)", "CultureInfoTestClass2.MethodOverloadHasCultureInfoAsFirstAndSecondArgument(ref CultureInfo, CultureInfo)"));
         }
@@ -190,7 +192,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.WriteLine(string.Format(provider, format));
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -223,7 +225,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.WriteLine(string.Format(provider, format));
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, "CultureInfoTestClass2.MethodOverloadHasCultureInfoAsLastArgument(string)", "CultureInfoTestClass2.Method()", "CultureInfoTestClass2.MethodOverloadHasCultureInfoAsLastArgument(string, CultureInfo)"));
         }
 
@@ -253,7 +255,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.WriteLine(string.Format(provider, format));
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -281,7 +283,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.WriteLine(string.Format(provider, ""));
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, "CultureInfoTestClass2.MethodOverloadHasJustCultureInfo()", "CultureInfoTestClass2.Method()", "CultureInfoTestClass2.MethodOverloadHasJustCultureInfo(CultureInfo)"));
         }
 
@@ -310,7 +312,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.WriteLine(string.Format(provider, ""));
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -345,7 +347,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, "CultureInfoTestClass2.TargetMethodIsNonGenerics()", "CultureInfoTestClass2.Method()", "CultureInfoTestClass2.TargetMethodIsNonGenerics<T>(CultureInfo)"));
         }
 
@@ -377,7 +379,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, "CultureInfoTestClass2.MethodOverloadCount3()", "CultureInfoTestClass2.Method()", "CultureInfoTestClass2.MethodOverloadCount3(CultureInfo)"));
         }
 
@@ -406,7 +408,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.WriteLine(string.Format(provider, ""));
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, "CultureInfoTestClass2.MethodOverloadWithJustCultureInfoAsExtraParameter(int, int)", "CultureInfoTestClass2.Method()", "CultureInfoTestClass2.MethodOverloadWithJustCultureInfoAsExtraParameter(int, int, CultureInfo)"));
         }
 
@@ -479,7 +481,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -495,7 +497,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Return "aaa".ToLower()
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(7, 16, "String.ToLower()", "CultureInfoTestClass0.SpecifyCultureInfo01()", "String.ToLower(CultureInfo)"));
         }
 
@@ -529,7 +531,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Get
                     End Property
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(7, 16, "String.ToLower()", "CultureInfoTestClass1.LowercaseAString(String)", "String.ToLower(CultureInfo)"),
             GetBasicResultAt(12, 48, "String.ToLower()", "CultureInfoTestClass1.InsideALambda(String)", "String.ToLower(CultureInfo)"),
             GetBasicResultAt(21, 52, "String.ToLower()", "CultureInfoTestClass1.PropertyWithALambda()", "String.ToLower(CultureInfo)"));
@@ -556,7 +558,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.WriteLine(String.Format(provider, format))
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(7, 9, "CultureInfoTestClass2.MethodOverloadHasCultureInfoAsFirstArgument(String)", "CultureInfoTestClass2.Method()", "CultureInfoTestClass2.MethodOverloadHasCultureInfoAsFirstArgument(CultureInfo, String)"));
         }
 
@@ -585,7 +587,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.WriteLine(String.Format(provider, format))
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(7, 9, "CultureInfoTestClass2.MethodOverloadHasCultureInfoAsLastArgument(String)", "CultureInfoTestClass2.Method()", "CultureInfoTestClass2.MethodOverloadHasCultureInfoAsLastArgument(String, CultureInfo)"));
         }
 
@@ -610,7 +612,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.WriteLine(String.Format(provider, ""))
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(7, 9, "CultureInfoTestClass2.MethodOverloadHasJustCultureInfo()", "CultureInfoTestClass2.Method()", "CultureInfoTestClass2.MethodOverloadHasJustCultureInfo(CultureInfo)"));
         }
 
@@ -638,7 +640,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Shared Sub MethodOverloadCount3(b As String)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(7, 9, "CultureInfoTestClass2.MethodOverloadCount3()", "CultureInfoTestClass2.Method()", "CultureInfoTestClass2.MethodOverloadCount3(CultureInfo)"));
         }
 
@@ -663,7 +665,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.WriteLine(String.Format(provider, ""))
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(7, 9, "CultureInfoTestClass2.MethodOverloadWithJustCultureInfoAsExtraParameter(Integer, Integer)", "CultureInfoTestClass2.Method()", "CultureInfoTestClass2.MethodOverloadWithJustCultureInfoAsExtraParameter(Integer, Integer, CultureInfo)"));
         }
 
@@ -715,7 +717,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         MyBase.New(name)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3204, "https://github.com/dotnet/roslyn-analyzers/issues/3204")]
@@ -773,7 +775,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 csharpTest.ExpectedDiagnostics.Add(GetCSharpResultAt(13, 13, "C.M1(string)", "C.M()", "C.M1(string, CultureInfo)"));
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var vbTest = new VerifyVB.Test
             {
@@ -815,7 +817,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 vbTest.ExpectedDiagnostics.Add(GetBasicResultAt(13, 13, "C.M1(String)", "C.M()", "C.M1(String, CultureInfo)"));
             }
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, string invocation, string containingMethod, string preferredOverload) =>

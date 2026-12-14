@@ -17,6 +17,8 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
     [TestClass]
     public class TypesShouldNotExtendCertainBaseTypesTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TypesShouldNotExtendCertainBaseTypes_CSharp_NoDiagnosticAsync()
         {
@@ -26,7 +28,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                 class C : Attribute
                 {
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -46,7 +48,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                 GetCSharpApplicationExceptionResultAt(4, 14, "C1", "System.ApplicationException")
             };
 
-            await VerifyCS.VerifyAnalyzerAsync(source, expected);
+            await VerifyCS.VerifyAnalyzerAsync(source, TestContext.CancellationToken, expected);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -60,7 +62,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyAnalyzerAsync(source);
+            await VerifyCS.VerifyAnalyzerAsync(source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -80,7 +82,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                 GetCSharpXmlDocumentResultAt(4, 14, "C1", "System.Xml.XmlDocument")
             };
 
-            await VerifyCS.VerifyAnalyzerAsync(source, expected);
+            await VerifyCS.VerifyAnalyzerAsync(source, TestContext.CancellationToken, expected);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -94,7 +96,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyAnalyzerAsync(source);
+            await VerifyCS.VerifyAnalyzerAsync(source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -138,7 +140,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                 GetCSharpStackResultAt(24, 14, "C6", "System.Collections.Stack")
             };
 
-            await VerifyCS.VerifyAnalyzerAsync(source, expected);
+            await VerifyCS.VerifyAnalyzerAsync(source, TestContext.CancellationToken, expected);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -175,7 +177,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyAnalyzerAsync(source);
+            await VerifyCS.VerifyAnalyzerAsync(source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -188,7 +190,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                     Inherits Attribute
 
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -210,7 +212,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                 GetBasicApplicationExceptionResultAt(4, 14, "C1", "System.ApplicationException")
             };
 
-            await VerifyVB.VerifyAnalyzerAsync(source, expected);
+            await VerifyVB.VerifyAnalyzerAsync(source, TestContext.CancellationToken, expected);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -225,7 +227,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                 End Class
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(source);
+            await VerifyVB.VerifyAnalyzerAsync(source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -246,7 +248,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                 GetBasicXmlDocumentResultAt(4, 14, "C1", "System.Xml.XmlDocument")
             };
 
-            await VerifyVB.VerifyAnalyzerAsync(source, expected);
+            await VerifyVB.VerifyAnalyzerAsync(source, TestContext.CancellationToken, expected);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -261,7 +263,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                 End Class
                 """;
 
-            await VerifyVB.VerifyAnalyzerAsync(source);
+            await VerifyVB.VerifyAnalyzerAsync(source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -312,7 +314,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                 GetBasicStackResultAt(29, 14, "C6", "System.Collections.Stack")
             };
 
-            await VerifyVB.VerifyAnalyzerAsync(source, expected);
+            await VerifyVB.VerifyAnalyzerAsync(source, TestContext.CancellationToken, expected);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -352,7 +354,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                     End Class
                 End Class
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(source);
+            await VerifyVB.VerifyAnalyzerAsync(source, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpCollectionBaseResultAt(int line, int column, string declaredTypeName, string badBaseTypeName)
