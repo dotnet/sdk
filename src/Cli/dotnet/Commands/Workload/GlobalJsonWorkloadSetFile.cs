@@ -9,8 +9,14 @@ using Microsoft.NET.Sdk.WorkloadManifestReader;
 
 namespace Microsoft.DotNet.Cli.Commands.Workload;
 
-internal class GlobalJsonWorkloadSetsFile(SdkFeatureBand sdkFeatureBand, string dotnetDir)
+/// <param name="getDriveType">
+///  Returns the <see cref="DriveType"/> of a Windows drive root such as <c>C:\</c>. Defaults to
+///  <see cref="DriveInfo.DriveType"/>; tests can replace it to simulate mapped network drives.
+/// </param>
+internal class GlobalJsonWorkloadSetsFile(SdkFeatureBand sdkFeatureBand, string dotnetDir, Func<string, DriveType> getDriveType = null)
 {
+    private readonly Func<string, DriveType> _getDriveType = getDriveType ?? (root => new DriveInfo(root).DriveType);
+
     public string Path { get; } = System.IO.Path.Combine(WorkloadInstallType.GetInstallStateFolder(sdkFeatureBand, dotnetDir), "globaljsonworkloadsets.json");
 
     public void RecordWorkloadSetInGlobalJson(string globalJsonPath, string workloadSetVersion)
@@ -62,6 +68,17 @@ internal class GlobalJsonWorkloadSetsFile(SdkFeatureBand sdkFeatureBand, string 
             }
 
             var globalJsonWorkloadSetVersions = JsonSerializer.Deserialize(fileStream, GlobalJsonWorkloadSetsJsonSerializerContext.Default.DictionaryStringString);
+
+            //  This may run in the elevated MSI server, so validate every stored path before opening any of them.
+            //  Opening a UNC or WebDAV path would authenticate to a remote host as the elevated user.
+            foreach (var globalJsonPath in globalJsonWorkloadSetVersions.Keys)
+            {
+                if (!ResolvesToLocalPath(globalJsonPath, _getDriveType, GetLinkTarget))
+                {
+                    throw new InvalidDataException(string.Format(CliCommandStrings.WorkloadSetGlobalJsonPathNotLocal, Path, globalJsonPath));
+                }
+            }
+
             bool updated = false;
 
             //  Create copy of dictionary for iteration so we can modify the original in the loop
@@ -86,6 +103,123 @@ internal class GlobalJsonWorkloadSetsFile(SdkFeatureBand sdkFeatureBand, string 
 
             return globalJsonWorkloadSetVersions;
         }
+    }
+
+    /// <summary>
+    ///  Determines whether <paramref name="path"/> is a fully qualified path on a local drive. On Windows only
+    ///  drive-letter paths (for example <c>C:\repo\global.json</c>) on a non-network drive are accepted, which
+    ///  excludes UNC, WebDAV, device (<c>\\?\</c>, <c>\\.\</c>), relative, drive-relative, and root-relative paths.
+    ///  On other platforms the path must be absolute.
+    /// </summary>
+    internal static bool IsLocalFullyQualifiedPath(string path, Func<string, DriveType> getDriveType)
+    {
+        if (string.IsNullOrEmpty(path) || path.Contains('\0'))
+        {
+            return false;
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            return path[0] == '/';
+        }
+
+        //  Require "X:\" or "X:/". A colon anywhere else denotes a URI scheme or an alternate data stream.
+        if (path.Length < 3 ||
+            !char.IsAsciiLetter(path[0]) ||
+            path[1] != ':' ||
+            (path[2] != '\\' && path[2] != '/') ||
+            path.IndexOf(':', 2) >= 0)
+        {
+            return false;
+        }
+
+        //  A mapped network drive cannot be detected from the string alone.
+        return getDriveType(path.Substring(0, 2) + "\\") != DriveType.Network;
+    }
+
+    private const int MaxLinkHops = 32;
+
+    /// <summary>
+    ///  Determines whether <paramref name="path"/> and every symbolic link or junction along it resolve to a local
+    ///  path accepted by <see cref="IsLocalFullyQualifiedPath"/>. Each existing component is inspected from the
+    ///  root down. When a component is a link, its target is validated as text before anything under it is touched,
+    ///  so a link to a UNC, WebDAV, or network-drive location is rejected without being followed.
+    /// </summary>
+    /// <param name="getLinkTarget">
+    ///  Returns the raw target of the link at a path, or <see langword="null"/> when the path does not exist or is not
+    ///  a link. It must not follow the link.
+    /// </param>
+    internal static bool ResolvesToLocalPath(string path, Func<string, DriveType> getDriveType, Func<string, string> getLinkTarget)
+    {
+        for (int hop = 0; hop <= MaxLinkHops; hop++)
+        {
+            if (!IsLocalFullyQualifiedPath(path, getDriveType))
+            {
+                return false;
+            }
+
+            string fullPath = System.IO.Path.GetFullPath(path);
+            string root = System.IO.Path.GetPathRoot(fullPath);
+            string[] segments = fullPath.Substring(root.Length).Split(
+                [System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
+
+            string redirectedPath = null;
+            string current = root;
+            for (int i = 0; i < segments.Length; i++)
+            {
+                current = System.IO.Path.Combine(current, segments[i]);
+                string target = getLinkTarget(current);
+                if (target == null)
+                {
+                    continue;
+                }
+
+                //  Relative link targets are relative to the directory that contains the link.
+                string resolvedTarget = System.IO.Path.IsPathRooted(target)
+                    ? target
+                    : System.IO.Path.Combine(System.IO.Path.GetDirectoryName(current), target);
+
+                string[] redirectedSegments = new string[segments.Length - i];
+                redirectedSegments[0] = resolvedTarget;
+                Array.Copy(segments, i + 1, redirectedSegments, 1, segments.Length - i - 1);
+                redirectedPath = System.IO.Path.Combine(redirectedSegments);
+                break;
+            }
+
+            if (redirectedPath == null)
+            {
+                return true;
+            }
+
+            path = redirectedPath;
+        }
+
+        //  Too many links, possibly a cycle.
+        return false;
+    }
+
+    private static string GetLinkTarget(string path)
+    {
+        FileAttributes attributes;
+        try
+        {
+            //  Does not follow links, so this only touches the already-validated local component itself.
+            attributes = File.GetAttributes(path);
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
+
+        if ((attributes & FileAttributes.ReparsePoint) == 0)
+        {
+            return null;
+        }
+
+        //  LinkTarget reads the link's own reparse data and returns null for reparse points that are not links,
+        //  such as cloud-synced placeholder files.
+        FileSystemInfo info = (attributes & FileAttributes.Directory) != 0 ? new DirectoryInfo(path) : new FileInfo(path);
+        return info.LinkTarget;
     }
 
     private static string GetWorkloadVersionFromGlobalJson(string globalJsonPath)

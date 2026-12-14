@@ -4540,6 +4540,11 @@ To display a value, specify the corresponding command-line option without provid
         <target state="translated">Версия рабочей нагрузки {0}, указанная в {1}, не найдена. Запустите команду "dotnet workload restore", чтобы установить эту версию рабочей нагрузки.</target>
         <note>{Locked="dotnet workload restore"}</note>
       </trans-unit>
+      <trans-unit id="WorkloadSetGlobalJsonPathNotLocal">
+        <source>The workload set file '{0}' contains an unsupported global.json path: '{1}'. Only fully qualified paths on a local drive are supported. UNC, WebDAV, device, relative, and network drive paths, and symbolic links or junctions that point to them, are not allowed. Remove the entry from '{0}' and try again.</source>
+        <target state="new">The workload set file '{0}' contains an unsupported global.json path: '{1}'. Only fully qualified paths on a local drive are supported. UNC, WebDAV, device, relative, and network drive paths, and symbolic links or junctions that point to them, are not allowed. Remove the entry from '{0}' and try again.</target>
+        <note>{0} is the path to the globaljsonworkloadsets.json file. {1} is the global.json path stored in that file. {Locked="global.json"}{Locked="UNC"}{Locked="WebDAV"}</note>
+      </trans-unit>
       <trans-unit id="WorkloadSetVersionInPackageVersionFormat">
         <source>'{0}' is not a valid workload set version. The workload set version should have '0' as the minor component (for example, '10.0.105' or '10.0.103.1'). Did you mean '{1}'?{2}</source>
         <target state="translated">'{0}' не является допустимой версией набора рабочей нагрузки. Версия набора рабочей нагрузки должна содержать "0" в качестве дополнительного компонента (например, "10.0.105" или "10.0.103.1"). Вы имели в виду '{1}'?{2}</target>

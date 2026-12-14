@@ -4540,6 +4540,11 @@ Pour afficher une valeur, spécifiez l’option de ligne de commande corresponda
         <target state="translated">La version de charge de travail {0}, qui a été spécifiée dans {1}, est introuvable. Exécutez « dotnet workload restore » pour installer cette version de charge de travail.</target>
         <note>{Locked="dotnet workload restore"}</note>
       </trans-unit>
+      <trans-unit id="WorkloadSetGlobalJsonPathNotLocal">
+        <source>The workload set file '{0}' contains an unsupported global.json path: '{1}'. Only fully qualified paths on a local drive are supported. UNC, WebDAV, device, relative, and network drive paths, and symbolic links or junctions that point to them, are not allowed. Remove the entry from '{0}' and try again.</source>
+        <target state="new">The workload set file '{0}' contains an unsupported global.json path: '{1}'. Only fully qualified paths on a local drive are supported. UNC, WebDAV, device, relative, and network drive paths, and symbolic links or junctions that point to them, are not allowed. Remove the entry from '{0}' and try again.</target>
+        <note>{0} is the path to the globaljsonworkloadsets.json file. {1} is the global.json path stored in that file. {Locked="global.json"}{Locked="UNC"}{Locked="WebDAV"}</note>
+      </trans-unit>
       <trans-unit id="WorkloadSetVersionInPackageVersionFormat">
         <source>'{0}' is not a valid workload set version. The workload set version should have '0' as the minor component (for example, '10.0.105' or '10.0.103.1'). Did you mean '{1}'?{2}</source>
         <target state="translated">« {0} » n’est pas une version valide de l’ensemble de charges de travail. La version de l’ensemble de charges de travail doit avoir « 0 » comme composant mineur (par exemple, « 10.0.105 ou « 10.0.103.1 »). Voulez-vous dire « {1} » ?{2}</target>

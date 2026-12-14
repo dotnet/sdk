@@ -4540,6 +4540,11 @@ To display a value, specify the corresponding command-line option without provid
         <target state="translated">找不到在 {1} 中指定的工作负载版本 {0}。运行“dotnet workload restore”以安装此工作负载版本。</target>
         <note>{Locked="dotnet workload restore"}</note>
       </trans-unit>
+      <trans-unit id="WorkloadSetGlobalJsonPathNotLocal">
+        <source>The workload set file '{0}' contains an unsupported global.json path: '{1}'. Only fully qualified paths on a local drive are supported. UNC, WebDAV, device, relative, and network drive paths, and symbolic links or junctions that point to them, are not allowed. Remove the entry from '{0}' and try again.</source>
+        <target state="new">The workload set file '{0}' contains an unsupported global.json path: '{1}'. Only fully qualified paths on a local drive are supported. UNC, WebDAV, device, relative, and network drive paths, and symbolic links or junctions that point to them, are not allowed. Remove the entry from '{0}' and try again.</target>
+        <note>{0} is the path to the globaljsonworkloadsets.json file. {1} is the global.json path stored in that file. {Locked="global.json"}{Locked="UNC"}{Locked="WebDAV"}</note>
+      </trans-unit>
       <trans-unit id="WorkloadSetVersionInPackageVersionFormat">
         <source>'{0}' is not a valid workload set version. The workload set version should have '0' as the minor component (for example, '10.0.105' or '10.0.103.1'). Did you mean '{1}'?{2}</source>
         <target state="translated">'{0}' 不是有效的工作负载集版本。工作负载集版本应将 “0” 作为次要组件 (例如 “10.0.105” 或 “10.0.103.1”)。你是说 '{1}' 吗？{2}</target>

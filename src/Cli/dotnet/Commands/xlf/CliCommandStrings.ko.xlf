@@ -4540,6 +4540,11 @@ To display a value, specify the corresponding command-line option without provid
         <target state="translated">{1}에 지정된 워크로드 버전 {0}을(를) 찾을 수 없습니다. "dotnet workload restore"을 실행하여 이 워크로드 버전을 설치합니다.</target>
         <note>{Locked="dotnet workload restore"}</note>
       </trans-unit>
+      <trans-unit id="WorkloadSetGlobalJsonPathNotLocal">
+        <source>The workload set file '{0}' contains an unsupported global.json path: '{1}'. Only fully qualified paths on a local drive are supported. UNC, WebDAV, device, relative, and network drive paths, and symbolic links or junctions that point to them, are not allowed. Remove the entry from '{0}' and try again.</source>
+        <target state="new">The workload set file '{0}' contains an unsupported global.json path: '{1}'. Only fully qualified paths on a local drive are supported. UNC, WebDAV, device, relative, and network drive paths, and symbolic links or junctions that point to them, are not allowed. Remove the entry from '{0}' and try again.</target>
+        <note>{0} is the path to the globaljsonworkloadsets.json file. {1} is the global.json path stored in that file. {Locked="global.json"}{Locked="UNC"}{Locked="WebDAV"}</note>
+      </trans-unit>
       <trans-unit id="WorkloadSetVersionInPackageVersionFormat">
         <source>'{0}' is not a valid workload set version. The workload set version should have '0' as the minor component (for example, '10.0.105' or '10.0.103.1'). Did you mean '{1}'?{2}</source>
         <target state="translated">'{0}' 올바른 워크로드 집합 버전이 아닙니다. 워크로드 집합 버전의 부 구성 요소는 '0'이어야 합니다(예: '10.0.105' 또는 '10.0.103.1'). '{1}' 의미했나요?{2}</target>
