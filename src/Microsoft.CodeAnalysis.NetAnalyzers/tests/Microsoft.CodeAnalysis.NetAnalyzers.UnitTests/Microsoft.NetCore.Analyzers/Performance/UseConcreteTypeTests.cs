@@ -1738,7 +1738,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         IList<int> {|#0:x|}, {|#1:y|};
                         {{target}} = Make();
                         x.Clear();
-                        y.Clear();
+                        y.GetEnumerator();
                     }
 
                     public {{returnType}} Make() => {{value}};
