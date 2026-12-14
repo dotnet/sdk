@@ -47,6 +47,7 @@ public enum ErrorCategory
 /// Number of additional failures that were dropped because the on-exception
 /// cap was hit. Zero when no overflow occurred.
 /// </param>
+/// <param name="InstallerExitCode">Raw exit code returned by a native installer, if applicable.</param>
 public sealed record ExceptionErrorInfo(
     string ErrorType,
     ErrorCategory Category = ErrorCategory.Product,
@@ -55,7 +56,8 @@ public sealed record ExceptionErrorInfo(
     string? Details = null,
     string? StackTrace = null,
     IReadOnlyList<ExceptionErrorInfo>? AdditionalFailures = null,
-    int TruncatedAdditionalFailureCount = 0);
+    int TruncatedAdditionalFailureCount = 0,
+    int? InstallerExitCode = null);
 
 /// <summary>
 /// Maps exceptions to error info for telemetry.
@@ -93,6 +95,11 @@ public static class ErrorCodeMapper
         if (errorInfo is { HResult: { } hResult })
         {
             activity.SetTag("error.hresult", hResult);
+        }
+
+        if (errorInfo is { InstallerExitCode: { } installerExitCode })
+        {
+            activity.SetTag("installer.exit_code", installerExitCode);
         }
 
         if (errorInfo is { Details: { } details })
@@ -349,7 +356,8 @@ public static class ErrorCodeMapper
             errorCode.ToString(),
             Category: baseCategory,
             StatusCode: httpStatus,
-            Details: details);
+            Details: details,
+            InstallerExitCode: installEx.InstallerExitCode);
     }
 
     private static ExceptionErrorInfo MapIOException(IOException ioEx, string? stackTrace)

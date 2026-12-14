@@ -326,19 +326,24 @@ internal sealed class WindowsBundleArtifact : IInstallArtifact
     {
         BundleExitOutcome.Cancelled => CreateException(
             DotnetInstallErrorCode.OperationCancelled,
-            Format(Strings.WindowsInstallerCancelled, Describe(), exitCode)),
+            Format(Strings.WindowsInstallerCancelled, Describe(), exitCode),
+            installerExitCode: exitCode),
         BundleExitOutcome.Busy => CreateException(
             DotnetInstallErrorCode.InstallerBusy,
-            Format(Strings.WindowsInstallerBusy, exitCode)),
+            Format(Strings.WindowsInstallerBusy, exitCode),
+            installerExitCode: exitCode),
         BundleExitOutcome.ElevationRequired => CreateException(
             DotnetInstallErrorCode.InstallerFailed,
-            Format(Strings.WindowsInstallerElevationRequired, Describe(), exitCode)),
+            Format(Strings.WindowsInstallerElevationRequired, Describe(), exitCode),
+            installerExitCode: exitCode),
         BundleExitOutcome.NewerVersionInstalled => CreateException(
             DotnetInstallErrorCode.NewerVersionInstalled,
-            Format(Strings.WindowsInstallerNewerVersionInstalledExitCode, Describe(), exitCode)),
+            Format(Strings.WindowsInstallerNewerVersionInstalledExitCode, Describe(), exitCode),
+            installerExitCode: exitCode),
         _ => CreateException(
             DotnetInstallErrorCode.InstallerFailed,
-            Format(Strings.WindowsInstallerFailed, Describe(), exitCode, exitCode)),
+            Format(Strings.WindowsInstallerFailed, Describe(), exitCode, exitCode),
+            installerExitCode: exitCode),
     };
 
     private string Describe() => $"{_request.Component.GetDisplayName()} {_version}";
@@ -346,10 +351,10 @@ internal sealed class WindowsBundleArtifact : IInstallArtifact
     private static string Format(string format, params object?[] args) =>
         string.Format(CultureInfo.CurrentCulture, format, args);
 
-    private DotnetInstallException CreateException(DotnetInstallErrorCode errorCode, string message, Exception? innerException = null) =>
+    private DotnetInstallException CreateException(DotnetInstallErrorCode errorCode, string message, Exception? innerException = null, int? installerExitCode = null) =>
         innerException is null
-            ? new(errorCode, message, version: _version.ToString(), component: _request.Component.ToString())
-            : new(errorCode, message, innerException, version: _version.ToString(), component: _request.Component.ToString());
+            ? new(errorCode, message, version: _version.ToString(), component: _request.Component.ToString()) { InstallerExitCode = installerExitCode }
+            : new(errorCode, message, innerException, version: _version.ToString(), component: _request.Component.ToString()) { InstallerExitCode = installerExitCode };
 
     private static string ComputeHash(Stream stream)
     {

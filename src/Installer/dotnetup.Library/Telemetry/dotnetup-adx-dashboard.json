@@ -1810,7 +1810,7 @@
         "kind": "inline",
         "dataSourceId": "a9b0ad41-3a6a-4daa-8263-3bb2006d61eb"
       },
-      "text": "_dotnetupCommands\n| where not(is_success)\n| where error_category == \"product\" or isempty(error_category)\n| extend error_type_prop = tostring(Properties[\"error.type\"])\n| extend error_type = iif(isnotempty(error_type_prop), error_type_prop, \"(no error.type)\")\n| extend error_code = tostring(Properties[\"error.code\"])\n| extend display_error = iif(error_type == \"Exception\" and isnotempty(error_code) and error_code != \"Exception\", error_code, error_type)\n| summarize Count = count() by display_error\n| order by Count desc",
+      "text": "_dotnetupCommands\n| where not(is_success)\n| where error_category == \"product\" or isempty(error_category)\n| extend error_type_prop = tostring(Properties[\"error.type\"])\n| extend error_type = iif(isnotempty(error_type_prop), error_type_prop, \"(no error.type)\")\n| extend error_code = tostring(Properties[\"error.code\"])\n| extend display_error = iif(error_type == \"Exception\" and isnotempty(error_code) and error_code != \"Exception\", error_code, error_type)\n| extend installer_exit_code = tostring(Properties[\"installer.exit_code\"])\n| extend display_error = iif(isnotempty(installer_exit_code), strcat(display_error, \" (\", installer_exit_code, \")\"), display_error)\n| summarize Count = count() by display_error\n| order by Count desc",
       "usedVariables": [
         "_dotnetupCommands"
       ]

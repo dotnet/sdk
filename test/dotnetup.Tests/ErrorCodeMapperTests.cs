@@ -299,6 +299,31 @@ public class ErrorPropagationTests : IDisposable
     }
 
     [TestMethod]
+    public void ApplyErrorTags_InstallerExitCode_IsTagged()
+    {
+        using var activity = _testSource.StartActivity("command/sdk/install", ActivityKind.Internal)!;
+        var ex = new DotnetInstallException(DotnetInstallErrorCode.InstallerFailed, "failed", version: "10.0.405") { InstallerExitCode = 1603 };
+
+        var errorInfo = ErrorCodeMapper.GetErrorInfo(ex);
+        ErrorCodeMapper.ApplyErrorTags(activity, errorInfo);
+
+        Assert.AreEqual(1603, errorInfo.InstallerExitCode);
+        Assert.AreEqual(1603, activity.GetTagItem("installer.exit_code"));
+        Assert.AreEqual("10.0.405", activity.GetTagItem("error.details"));
+    }
+
+    [TestMethod]
+    public void ApplyErrorTags_NoInstallerExitCode_OmitsTag()
+    {
+        using var activity = _testSource.StartActivity("command/sdk/install", ActivityKind.Internal)!;
+        var ex = new DotnetInstallException(DotnetInstallErrorCode.DownloadFailed, "failed", version: "10.0.405");
+
+        ErrorCodeMapper.ApplyErrorTags(activity, ErrorCodeMapper.GetErrorInfo(ex));
+
+        Assert.IsNull(activity.GetTagItem("installer.exit_code"));
+    }
+
+    [TestMethod]
     public void ErrorInfo_PropagatedToRootSpan_IncludesStackTrace()
     {
         using var rootActivity = _testSource.StartActivity("dotnetup")!;

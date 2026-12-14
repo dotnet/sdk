@@ -146,6 +146,7 @@ public class WindowsBundleArtifactTests : IDisposable
         var ex = Assert.ThrowsExactly<DotnetInstallException>(() => artifact.TryRepair());
 
         ex.ErrorCode.Should().Be(DotnetInstallErrorCode.InstallerFailed);
+        ex.InstallerExitCode.Should().Be(1603);
         runner.Calls.Should().ContainSingle().Which.Arguments.Should().Equal("/repair", "/passive", "/norestart");
     }
 
@@ -158,6 +159,7 @@ public class WindowsBundleArtifactTests : IDisposable
         var ex = Assert.ThrowsExactly<DotnetInstallException>(() => artifact.TryRepair());
 
         ex.ErrorCode.Should().Be(DotnetInstallErrorCode.NewerVersionInstalled);
+        ex.InstallerExitCode.Should().Be(1638);
         ex.Message.Should().Contain("newer version").And.Contain("1638");
     }
 
