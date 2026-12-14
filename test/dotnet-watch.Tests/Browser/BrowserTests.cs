@@ -22,7 +22,7 @@ public class BrowserTests(ITestOutputHelper logger) : DotNetWatchTestBase(logger
         await App.WaitUntilOutputContains("Content root path:");
 
         // Verify we launched the browser.
-        await App.WaitUntilOutputContains(MessageDescriptor.LaunchingBrowser.GetMessage("https://localhost:5001", ""));
+        await App.WaitUntilOutputContains(MessageDescriptor.LaunchingBrowser.GetMessage("https://localhost:5001"));
     }
 
     [PlatformSpecificTheory(TestPlatforms.Windows | TestPlatforms.Linux)] // https://github.com/dotnet/sdk/issues/53061
@@ -43,7 +43,7 @@ public class BrowserTests(ITestOutputHelper logger) : DotNetWatchTestBase(logger
         await App.WaitUntilOutputContains(new Regex("🧪 Error connecting to 'ws://localhost:.*': The server returned status code '403' when status code '101' was expected."));
     }
 
-    [PlatformSpecificFact(TestPlatforms.Windows)] // https://github.com/dotnet/aspnetcore/issues/63759
+    [PlatformSpecificFact(TestPlatforms.Windows | TestPlatforms.Linux)] // https://github.com/dotnet/sdk/issues/53061
     public async Task OriginValidation_Environment()
     {
         var testAsset = TestAssets.CopyTestAsset("WatchRazorWithDeps")
@@ -65,20 +65,20 @@ public class BrowserTests(ITestOutputHelper logger) : DotNetWatchTestBase(logger
         await App.WaitUntilOutputContains(MessageDescriptor.ConnectedToRefreshServer, "Browser #1");
     }
 
-    [PlatformSpecificFact(TestPlatforms.Windows)] // https://github.com/dotnet/aspnetcore/issues/63759
+    [PlatformSpecificFact(TestPlatforms.Windows | TestPlatforms.Linux)] // https://github.com/dotnet/sdk/issues/53061
     public async Task BrowserDiagnostics()
     {
         var testAsset = TestAssets.CopyTestAsset("WatchRazorWithDeps")
-                .WithSource();
+            .WithSource();
 
         App.UseTestBrowser();
 
         var kestrelUrl = $"http://localhost:{TestOptions.GetTestPort()}";
-        var tfm = ToolsetInfo.CurrentTargetFramework;
+        var projectDisplay = $"RazorApp ({ToolsetInfo.CurrentTargetFramework})";
 
         App.Start(testAsset, ["--urls", kestrelUrl], relativeProjectDirectory: "RazorApp", testFlags: TestFlags.ReadKeyFromStdin);
 
-        await App.WaitUntilOutputContains(MessageDescriptor.ConfiguredToUseBrowserRefresh);
+        await App.WaitUntilOutputContains(MessageDescriptor.UsingBrowserRefreshMiddleware);
         await App.WaitUntilOutputContains(MessageDescriptor.ConfiguredToLaunchBrowser);
         await App.WaitUntilOutputContains(MessageDescriptor.WaitingForChanges);
 
@@ -98,7 +98,7 @@ public class BrowserTests(ITestOutputHelper logger) : DotNetWatchTestBase(logger
             public virtual int F() => 1;
             """));
 
-        var errorMessage = $"{homePagePath}(13,9): error ENC0023: Adding an abstract method or overriding an inherited method requires restarting the application.";
+        var errorMessage = $"[{projectDisplay}] {homePagePath}(13,9): error ENC0023: Adding an abstract method or overriding an inherited method requires restarting the application.";
         var jsonErrorMessage = JsonSerializer.Serialize(errorMessage);
 
         await App.WaitUntilOutputContains(errorMessage);
@@ -106,18 +106,18 @@ public class BrowserTests(ITestOutputHelper logger) : DotNetWatchTestBase(logger
         await App.WaitUntilOutputContains("Do you want to restart your app?");
 
         await App.WaitUntilOutputContains($$"""
-            🧪 Received: {"type":"HotReloadDiagnosticsv1","diagnostics":[{{jsonErrorMessage}}]}
+            🧪 Received: {"type":"ReportDiagnostics","diagnostics":[{{jsonErrorMessage}}]}
             """);
 
         // auto restart next time:
         App.SendKey('a');
 
         // browser page is reloaded when the app restarts:
-        await App.WaitUntilOutputContains(MessageDescriptor.ReloadingBrowser, $"RazorApp ({tfm})");
+        await App.WaitUntilOutputContains(MessageDescriptor.ReloadingBrowser, projectDisplay);
 
         // browser page was reloaded after the app restarted:
         await App.WaitUntilOutputContains("""
-            🧪 Received: Reload
+            🧪 Received: {"type":"Reload"}
             """);
 
         // no other browser refresh messages sent:
@@ -130,18 +130,18 @@ public class BrowserTests(ITestOutputHelper logger) : DotNetWatchTestBase(logger
         // another rude edit:
         UpdateSourceFile(homePagePath, src => src.Replace("public virtual int F() => 1;", "/* member placeholder */"));
 
-        errorMessage = $"{homePagePath}(11,5): error ENC0033: Deleting method 'F()' requires restarting the application.";
-        await App.WaitUntilOutputContains("[auto-restart] " + errorMessage);
+        errorMessage = $"[{projectDisplay}] [auto-restart] {homePagePath}(11,5): error ENC0033: Deleting method 'F()' requires restarting the application.";
+        await App.WaitUntilOutputContains(errorMessage);
 
         await App.WaitUntilOutputContains($$"""
-            🧪 Received: {"type":"HotReloadDiagnosticsv1","diagnostics":["Restarting application to apply changes ..."]}
+            🧪 Received: {"type":"ReportDiagnostics","diagnostics":["Restarting application to apply changes ..."]}
             """);
 
         await App.WaitUntilOutputContains(MessageDescriptor.WaitingForChanges);
 
         // browser page was reloaded after the app restarted:
         await App.WaitUntilOutputContains("""
-            🧪 Received: Reload
+            🧪 Received: {"type":"Reload"}
             """);
 
         App.Process.ClearOutput();
@@ -149,14 +149,14 @@ public class BrowserTests(ITestOutputHelper logger) : DotNetWatchTestBase(logger
         // valid edit:
         UpdateSourceFile(homePagePath, src => src.Replace("/* member placeholder */", "public int F() => 1;"));
 
-        await App.WaitUntilOutputContains(MessageDescriptor.HotReloadSucceeded);
+        await App.WaitUntilOutputContains(MessageDescriptor.ManagedCodeChangesApplied);
 
         await App.WaitUntilOutputContains($$"""
-            🧪 Received: {"type":"HotReloadDiagnosticsv1","diagnostics":[]}
+            🧪 Received: {"type":"ReportDiagnostics","diagnostics":[]}
             """);
 
         await App.WaitUntilOutputContains($$"""
-            🧪 Received: {"type":"AspNetCoreHotReloadApplied"}
+            🧪 Received: {"type":"RefreshBrowser"}
             """);
 
         // no other browser refresh messages sent:

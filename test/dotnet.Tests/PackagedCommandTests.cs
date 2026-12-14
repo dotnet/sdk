@@ -23,7 +23,7 @@ namespace Microsoft.DotNet.Tests
             var testInstance = _testAssetsManager.CopyTestAsset(appName)
                 .WithSource();
 
-            NuGetConfigWriter.Write(testInstance.Path, TestContext.Current.TestPackages);
+            NuGetConfigWriter.Write(testInstance.Path, SdkTestContext.Current.TestPackages);
 
             new BuildCommand(testInstance)
                 .Execute()
@@ -45,7 +45,7 @@ namespace Microsoft.DotNet.Tests
             var testInstance = _testAssetsManager.CopyTestAsset("AppWithToolDependency", identifier: toolPrefersCLIRuntime ? "preferCLIRuntime" : "")
                 .WithSource();
 
-            NuGetConfigWriter.Write(testInstance.Path, TestContext.Current.TestPackages);
+            NuGetConfigWriter.Write(testInstance.Path, SdkTestContext.Current.TestPackages);
 
             testInstance = testInstance.WithProjectChanges(project =>
             {
@@ -80,11 +80,11 @@ namespace Microsoft.DotNet.Tests
             var testInstance = _testAssetsManager.CopyTestAsset("AppWithToolDependency")
                 .WithSource();
 
-            NuGetConfigWriter.Write(testInstance.Path, TestContext.Current.TestPackages);
+            NuGetConfigWriter.Write(testInstance.Path, SdkTestContext.Current.TestPackages);
 
-            string packagesPath = Path.Combine(TestContext.Current.TestExecutionDirectory, "tool-fallback-packages");
+            var packagesDirectory = _testAssetsManager.CreateTestDirectory("ToolPkgs").Path;
 
-            testInstance = testInstance.WithProjectChanges((_, project) =>
+            testInstance = testInstance.WithProjectChanges(project =>
             {
                 var ns = project.Root.Name.Namespace;
 
@@ -103,16 +103,11 @@ namespace Microsoft.DotNet.Tests
                 project.Root.Element(ns + "PropertyGroup")
                     .Add(new XElement(ns + "DotnetCliToolTargetFramework", "netcoreapp1.1"));
 
-                //  Use project-specific global packages folder
+                // Keep the test-specific packages path short for FullFramework NuGet.
                 project.Root.Element(ns + "PropertyGroup")
-                    .Add(new XElement(ns + "RestorePackagesPath", packagesPath));
+                    .Add(new XElement(ns + "RestorePackagesPath", packagesDirectory));
 
             });
-
-            var toolFolder = Path.Combine(packagesPath,
-                                          ".tools",
-                                          toolName);
-
 
             new RestoreCommand(testInstance)
                 .Execute()
@@ -133,7 +128,7 @@ namespace Microsoft.DotNet.Tests
             var testInstance = _testAssetsManager.CopyTestAsset("AppWithDepOnToolWithOutputName")
                 .WithSource();
 
-            NuGetConfigWriter.Write(testInstance.Path, TestContext.Current.TestPackages);
+            NuGetConfigWriter.Write(testInstance.Path, SdkTestContext.Current.TestPackages);
 
             new BuildCommand(testInstance)
                 .Execute()
@@ -208,7 +203,7 @@ namespace Microsoft.DotNet.Tests
             var testInstance = _testAssetsManager.CopyTestAsset("DependencyContextFromTool")
                 .WithSource();
 
-            NuGetConfigWriter.Write(testInstance.Path, TestContext.Current.TestPackages);
+            NuGetConfigWriter.Write(testInstance.Path, SdkTestContext.Current.TestPackages);
 
             testInstance.Restore(Log);
 
@@ -224,7 +219,7 @@ namespace Microsoft.DotNet.Tests
             var testInstance = _testAssetsManager.CopyTestAsset("AppWithDirectDep")
                 .WithSource();
 
-            NuGetConfigWriter.Write(testInstance.Path, TestContext.Current.TestPackages);
+            NuGetConfigWriter.Write(testInstance.Path, SdkTestContext.Current.TestPackages);
 
             new BuildCommand(testInstance)
                 .Execute()

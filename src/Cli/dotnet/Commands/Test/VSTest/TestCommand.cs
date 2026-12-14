@@ -7,6 +7,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
 using Microsoft.DotNet.Cli.Commands.Restore;
+using Microsoft.DotNet.Cli.CommandLine;
 using Microsoft.DotNet.Cli.Extensions;
 using Microsoft.DotNet.Cli.Utils;
 using Microsoft.DotNet.Cli.Utils.Extensions;
@@ -49,10 +50,18 @@ public class TestCommand(
         // When we have settings, we want to exclude the '--' as it doesn't end up in unmatched tokens, so we pass settings.Length - 1
         if (ContainsBuiltTestSources(parseResult, GetSettingsCount(settings)))
         {
-            return ForwardToVSTestConsole(parseResult, args, settings, testSessionCorrelationId);
+            int exitCode = ForwardToVSTestConsole(parseResult, args, settings, testSessionCorrelationId);
+
+            // Reached only when the invocation completed, whether the tests passed or failed. An invocation that
+            // throws or is interrupted deliberately leaves the artifacts on disk for diagnosis.
+            VSTestArtifactsDirectory.Delete();
+            return exitCode;
         }
 
-        return ForwardToMsbuild(parseResult, settings, testSessionCorrelationId);
+        int msbuildExitCode = ForwardToMsbuild(parseResult, settings, testSessionCorrelationId);
+
+        VSTestArtifactsDirectory.Delete();
+        return msbuildExitCode;
     }
 
     internal /*internal for testing*/ static (string[] Args, string[] Settings) SeparateSettingsFromArgs(string[] args)
@@ -77,6 +86,8 @@ public class TestCommand(
 
     private static int ForwardToMsbuild(ParseResult parseResult, string[] settings, string testSessionCorrelationId)
     {
+        var definition = (TestCommandDefinition.VSTest)parseResult.CommandResult.Command;
+
         // Workaround for https://github.com/Microsoft/vstest/issues/1503
         const string NodeWindowEnvironmentName = "MSBUILDENSURESTDOUTFORTASKPROCESSES";
         string? previousNodeWindowSetting = Environment.GetEnvironmentVariable(NodeWindowEnvironmentName);
@@ -125,7 +136,7 @@ public class TestCommand(
             int exitCode = FromParseResult(parseResult, settings, testSessionCorrelationId, additionalBuildProperties).Execute();
 
             // We run post processing also if execution is failed for possible partial successful result to post process.
-            exitCode |= RunArtifactPostProcessingIfNeeded(testSessionCorrelationId, parseResult, FeatureFlag.Instance);
+            exitCode |= RunArtifactPostProcessingIfNeeded(testSessionCorrelationId, parseResult.GetValue(definition.DiagOption), FeatureFlag.Instance);
 
             return exitCode;
         }
@@ -147,6 +158,8 @@ public class TestCommand(
 
     private static int ForwardToVSTestConsole(ParseResult parseResult, string[] args, string[] settings, string testSessionCorrelationId)
     {
+        var definition = (TestCommandDefinition.VSTest)parseResult.CommandResult.Command;
+
         List<string> convertedArgs = new VSTestArgumentConverter().Convert(args, out List<string> ignoredArgs);
         if (ignoredArgs.Any())
         {
@@ -167,14 +180,14 @@ public class TestCommand(
         int exitCode = new VSTestForwardingApp(convertedArgs).Execute();
 
         // We run post processing also if execution is failed for possible partial successful result to post process.
-        exitCode |= RunArtifactPostProcessingIfNeeded(testSessionCorrelationId, parseResult, FeatureFlag.Instance);
+        exitCode |= RunArtifactPostProcessingIfNeeded(testSessionCorrelationId, parseResult.GetValue(definition.DiagOption), FeatureFlag.Instance);
 
         return exitCode;
     }
 
     public static TestCommand FromArgs(string[] args, string? testSessionCorrelationId = null, string? msbuildPath = null)
     {
-        var parseResult = Parser.Parse(["dotnet", "test", ..args]);
+        var parseResult = Parser.Parse(["dotnet", "test", .. args]);
 
         // settings parameters are after -- (including --), these should not be considered by the parser
         string[] settings = [.. args.SkipWhile(a => a != "--")];
@@ -188,6 +201,8 @@ public class TestCommand(
 
     private static TestCommand FromParseResult(ParseResult result, string[] settings, string testSessionCorrelationId, string[] additionalBuildProperties, string? msbuildPath = null)
     {
+        var definition = (TestCommandDefinition.VSTest)result.CommandResult.Command;
+
         result.ShowHelpOrErrorIfAppropriate();
 
         // Extra msbuild properties won't be parsed and so end up in the UnmatchedTokens list. In addition to those
@@ -199,17 +214,12 @@ public class TestCommand(
             : result.UnmatchedTokens;
 
         var parsedArgs =
-            result.OptionValuesToBeForwarded(TestCommandParser.GetCommand()) // all msbuild-recognized tokens
+            result.OptionValuesToBeForwarded(definition.Options) // all msbuild-recognized tokens
                 .Concat(unMatchedNonSettingsArgs); // all tokens that the test-parser doesn't explicitly track (minus the settings tokens)
 
         VSTestTrace.SafeWriteTrace(() => $"MSBuild args from forwarded options: {string.Join(", ", parsedArgs)}");
 
-        var msbuildArgs = new List<string>(additionalBuildProperties)
-        {
-            "-nologo",
-        };
-
-        msbuildArgs.AddRange(parsedArgs);
+        List<string> msbuildArgs = [.. additionalBuildProperties, .. parsedArgs];
 
         if (settings.Any())
         {
@@ -220,7 +230,7 @@ public class TestCommand(
             msbuildArgs.Add($"-property:VSTestCLIRunSettings=\"{runSettingsArg}\"");
         }
 
-        string? verbosityArg = result.ForwardedOptionValues<IReadOnlyCollection<string>>(TestCommandParser.GetCommand(), "--verbosity")?.SingleOrDefault() ?? null;
+        string? verbosityArg = result.ForwardedOptionValues(definition, "--verbosity")?.SingleOrDefault() ?? null;
         if (verbosityArg != null)
         {
             string[] verbosity = verbosityArg.Split(':', 2);
@@ -237,14 +247,16 @@ public class TestCommand(
             msbuildArgs.Add($"-property:VSTestSessionCorrelationId={testSessionCorrelationId}");
         }
 
-        bool noRestore = result.GetValue(TestCommandParser.NoRestoreOption) || result.GetValue(TestCommandParser.NoBuildOption);
+        bool noRestore = result.GetValue(definition.NoRestoreOption) || result.GetValue(definition.NoBuildOption);
 
         var parsedMSBuildArgs = MSBuildArgs.AnalyzeMSBuildArguments(
             msbuildArgs,
-            CommonOptions.PropertiesOption,
-            CommonOptions.RestorePropertiesOption,
-            TestCommandParser.VsTestTargetOption,
-            TestCommandParser.VerbosityOption);
+            CommonOptions.CreatePropertyOption(),
+            CommonOptions.CreateRestorePropertyOption(),
+            CommonOptions.CreateRequiredMSBuildTargetOption("VSTest"),
+            CommonOptions.CreateVerbosityOption(),
+            CommonOptions.CreateNoLogoOption())
+            .CloneWithNoLogo(true);
 
         TestCommand testCommand = new(
             parsedMSBuildArgs,
@@ -252,7 +264,7 @@ public class TestCommand(
             msbuildPath);
 
         // Apply environment variables provided by the user via --environment (-e) option, if present
-        if (result.GetValue(CommonOptions.TestEnvOption) is { } environmentVariables)
+        if (result.GetValue(definition.TestEnvOption) is { } environmentVariables)
         {
             foreach (var (name, value) in environmentVariables)
             {
@@ -260,27 +272,37 @@ public class TestCommand(
             }
         }
 
-        
+
         Dictionary<string, string> variables = VSTestForwardingApp.GetVSTestRootVariables();
-        foreach (var (rootVariableName, rootValue) in variables) {
+        foreach (var (rootVariableName, rootValue) in variables)
+        {
             testCommand.EnvironmentVariable(rootVariableName, rootValue);
             VSTestTrace.SafeWriteTrace(() => $"Root variable set {rootVariableName}:{rootValue}");
+        }
+
+        // vstest.console is started by the VSTest MSBuild task in this code path rather than by the SDK, so the
+        // artifacts directory is set on the MSBuild process and inherited from there. The variable is not one
+        // MSBuild itself acts on, so this has no effect on the build.
+        if (VSTestArtifactsDirectory.GetOrCreate() is { } artifactsDirectory)
+        {
+            testCommand.EnvironmentVariable(VSTestArtifactsDirectory.EnvironmentVariableName, artifactsDirectory);
+            VSTestTrace.SafeWriteTrace(() => $"Artifacts directory variable set {VSTestArtifactsDirectory.EnvironmentVariableName}:{artifactsDirectory}");
         }
 
         VSTestTrace.SafeWriteTrace(() => $"Starting test using MSBuild with arguments '{testCommand.GetArgumentsToMSBuild()}' custom MSBuild path '{msbuildPath}' norestore '{noRestore}'");
         return testCommand;
     }
 
-    internal static int RunArtifactPostProcessingIfNeeded(string testSessionCorrelationId, ParseResult parseResult, FeatureFlag disableFeatureFlag)
+    internal static int RunArtifactPostProcessingIfNeeded(string testSessionCorrelationId, string? diag, FeatureFlag disableFeatureFlag)
     {
         if (disableFeatureFlag.IsSet(FeatureFlag.DISABLE_ARTIFACTS_POSTPROCESSING))
         {
             return 0;
         }
 
-        // VSTest runner will save artifacts inside a temp folder if needed.
-        string expectedArtifactDirectory = Path.Combine(Path.GetTempPath(), testSessionCorrelationId);
-        if (!Directory.Exists(expectedArtifactDirectory))
+        // vstest.console saves the artifacts of the session in a subdirectory of the artifacts directory the SDK
+        // gave it, named after the correlation id. Its absence means the session produced nothing to process.
+        if (!TryFindArtifactDirectory(testSessionCorrelationId, out string? expectedArtifactDirectory))
         {
             VSTestTrace.SafeWriteTrace(() => "No artifact found, post-processing won't run.");
             return 0;
@@ -290,30 +312,36 @@ public class TestCommand(
 
         var artifactsPostProcessArgs = new List<string> { "--artifactsProcessingMode-postprocess", $"--testSessionCorrelationId:{testSessionCorrelationId}" };
 
-        if (parseResult.GetResult(TestCommandParser.DiagOption) is not null)
+        if (diag != null)
         {
-            artifactsPostProcessArgs.Add($"--diag:{parseResult.GetValue(TestCommandParser.DiagOption)}");
+            artifactsPostProcessArgs.Add($"--diag:{diag}");
         }
 
-        try
+        // The post-processing run receives the same artifacts directory as the collecting run did, so it resolves
+        // the same session subdirectory. The whole directory is removed once the invocation completes, so there is
+        // nothing to clean up here.
+        return new VSTestForwardingApp(artifactsPostProcessArgs).Execute();
+    }
+
+    /// <summary>
+    /// Locates the subdirectory vstest.console saved the artifacts of the session in. Returns
+    /// <see langword="false"/> when the artifacts directory was never created, which is the case when no
+    /// vstest.console was started at all.
+    /// </summary>
+    internal /*internal for testing*/ static bool TryFindArtifactDirectory(string testSessionCorrelationId, [NotNullWhen(true)] out string? artifactDirectory)
+    {
+        if (VSTestArtifactsDirectory.Current is { } artifactsDirectory)
         {
-            return new VSTestForwardingApp(artifactsPostProcessArgs).Execute();
-        }
-        finally
-        {
-            if (Directory.Exists(expectedArtifactDirectory))
+            string candidate = Path.Combine(artifactsDirectory, testSessionCorrelationId);
+            if (Directory.Exists(candidate))
             {
-                VSTestTrace.SafeWriteTrace(() => $"Cleaning artifact directory '{expectedArtifactDirectory}'.");
-                try
-                {
-                    Directory.Delete(expectedArtifactDirectory, true);
-                }
-                catch (Exception ex)
-                {
-                    VSTestTrace.SafeWriteTrace(() => $"Exception during artifact cleanup: \n{ex}");
-                }
+                artifactDirectory = candidate;
+                return true;
             }
         }
+
+        artifactDirectory = null;
+        return false;
     }
 
     internal /*internal for testing*/ static bool ContainsBuiltTestSources(ParseResult parseResult, int settingsLength)

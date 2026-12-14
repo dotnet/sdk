@@ -84,4 +84,8 @@
     <_RoslynAppHost Include="$(OutputPath)Roslyn\bincore\VBCSCompiler.dll" SigningIdentifier="com.microsoft.dotnet.vbcscompiler" />
   </ItemGroup>
 
+  <ItemGroup>
+    <_MSBuildAppHost Include="$(OutputPath)MSBuild.dll" />
+  </ItemGroup>
+
 </Project>

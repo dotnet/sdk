@@ -18,7 +18,8 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             _log = new TestLoggerFactory(log).CreateLogger(nameof(CommonTemplatesTests));
             _sharedHome = sharedHome;
-            _sharedHome.InstallPackage("Microsoft.TemplateEngine.Samples::10.0.115");
+            // Pinned so a newly published package cannot change generated output underneath the checked-in snapshots.
+            _sharedHome.InstallPackage("Microsoft.TemplateEngine.Samples::10.0.404");
         }
 
         [Theory]
@@ -45,8 +46,8 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
             string caseDescription)
         {
             _log.LogInformation($"Template with {caseDescription}");
-            Dictionary<string, string> environmentUnderTest = new() { ["DOTNET_NOLOGO"] = false.ToString() };
-            TestContext.Current.AddTestEnvironmentVariables(environmentUnderTest);
+            Dictionary<string, string?> environmentUnderTest = new() { ["DOTNET_NOLOGO"] = false.ToString() };
+            SdkTestContext.Current.AddTestEnvironmentVariables(environmentUnderTest);
             FileExtensions.AddTextExtension(".cshtml");
 
             TemplateVerifierOptions options = new TemplateVerifierOptions(templateName: shortName)
@@ -56,11 +57,11 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
                 SnapshotsDirectory = ApprovalsDirectory,
                 SettingsDirectory = _sharedHome.HomeDirectory,
                 DoNotAppendTemplateArgsToScenarioName = true,
-                DotnetExecutablePath = TestContext.Current.ToolsetUnderTest?.DotNetHostPath,
+                DotnetExecutablePath = SdkTestContext.Current.ToolsetUnderTest?.DotNetHostPath,
                 DoNotPrependCallerMethodNameToScenarioName = true,
                 ScenarioName = $"{folderName.Substring(folderName.IndexOf("-") + 1)}{GetScenarioName(arguments)}"
             }
-            .WithCustomEnvironment(environmentUnderTest)
+            .WithCustomEnvironment(environmentUnderTest!)
             .WithCustomScrubbers(
                ScrubbersDefinition.Empty
                .AddScrubber(sb => sb.Replace(DateTime.Now.ToString("MM/dd/yyyy"), "**/**/****")));
