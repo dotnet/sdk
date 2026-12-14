@@ -6,7 +6,7 @@ servicing fixes target the relevant `release/<major>.<minor>.<band>xx` branch.
 
 For the step-by-step authoring workflow — ID allocation, resource strings, release
 tracking, tests — use the
-[`add-net-analyzer`](../../../.github/skills/add-net-analyzer/SKILL.md) skill and
+[`add-net-analyzer`](../../../.agents/skills/add-net-analyzer/SKILL.md) skill and
 [`AGENTS.md`](../AGENTS.md). This document covers the parts that skill doesn't: the
 definition of done, and validating a rule against real code.
 

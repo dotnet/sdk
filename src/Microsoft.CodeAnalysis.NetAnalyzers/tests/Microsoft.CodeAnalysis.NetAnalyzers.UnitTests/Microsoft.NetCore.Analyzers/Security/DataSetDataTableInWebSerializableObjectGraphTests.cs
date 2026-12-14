@@ -13,6 +13,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DataSetDataTableInWebSerializableObjectGraphTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task WebServiceDirectlyReferencesAsync()
         {
@@ -94,7 +96,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 GetCSharpResultAt(12, 26, "DataSet", "DataSet MyClass.MyDataSet"));
         }
 
-        private static async Task VerifyServiceModelCSharpAsync(string source, params DiagnosticResult[] expected)
+        private async Task VerifyServiceModelCSharpAsync(string source, params DiagnosticResult[] expected)
         {
 #pragma warning disable CA5386 // Avoid hardcoding SecurityProtocolType value
 #pragma warning disable SYSLIB0014 // ServicePointManager is obsolete
@@ -113,10 +115,10 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
             csharpTest.ExpectedDiagnostics.AddRange(expected);
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyWebServicesCSharpAsync(string source, params DiagnosticResult[] expected)
+        private async Task VerifyWebServicesCSharpAsync(string source, params DiagnosticResult[] expected)
         {
 #pragma warning disable CA5386 // Avoid hardcoding SecurityProtocolType value
 #pragma warning disable SYSLIB0014 // ServicePointManager is obsolete
@@ -135,7 +137,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
             csharpTest.ExpectedDiagnostics.AddRange(expected);
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)

@@ -14,6 +14,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DataSetDataTableInSerializableObjectGraphTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task JavaScriptSerializer_Deserialize_Generic_DiagnosticAsync()
         {
@@ -378,7 +380,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 GetCSharpResultAt(14, 20, "DataTable", "DataTable BlahClass.DT"));
         }
 
-        private static async Task VerifyCSharpAsync(string source, params DiagnosticResult[] expected)
+        private async Task VerifyCSharpAsync(string source, params DiagnosticResult[] expected)
         {
             var csharpTest = new VerifyCS.Test
             {
@@ -392,7 +394,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
             csharpTest.ExpectedDiagnostics.AddRange(expected);
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
         /// <summary>
@@ -401,7 +403,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
         /// <param name="source">Source code to test.</param>
         /// <param name="expected">Expected diagnostics.</param>
         /// <returns>Task of the test run.</returns>
-        private static async Task VerifyCSharpJssAsync(string source, params DiagnosticResult[] expected)
+        private async Task VerifyCSharpJssAsync(string source, params DiagnosticResult[] expected)
         {
             var csharpTest = new VerifyCS.Test
             {
@@ -416,7 +418,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
             csharpTest.ExpectedDiagnostics.AddRange(expected);
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
         /// <summary>
@@ -425,7 +427,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
         /// <param name="source">Source code to test.</param>
         /// <param name="expected">Expected diagnostics.</param>
         /// <returns>Task of the test run.</returns>
-        private static async Task VerifyCSharpNewtonsoftAsync(string source, params DiagnosticResult[] expected)
+        private async Task VerifyCSharpNewtonsoftAsync(string source, params DiagnosticResult[] expected)
         {
             var csharpTest = new VerifyCS.Test
             {
@@ -440,7 +442,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
             csharpTest.ExpectedDiagnostics.AddRange(expected);
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)

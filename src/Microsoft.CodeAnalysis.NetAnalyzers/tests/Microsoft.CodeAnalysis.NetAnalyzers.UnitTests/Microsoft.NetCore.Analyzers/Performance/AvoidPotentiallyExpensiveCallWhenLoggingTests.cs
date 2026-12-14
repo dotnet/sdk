@@ -19,6 +19,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     [TestClass]
     public class AvoidPotentiallyExpensiveCallWhenLoggingTests
     {
+        public TestContext TestContext { get; set; }
+
         public static readonly TheoryData<string> LogLevels = new()
         {
             "Trace",
@@ -6166,7 +6168,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
 
         // Helpers
 
-        private static async Task VerifyCSharpDiagnosticAsync([StringSyntax($"{LanguageNames.CSharp}-Test")] string source, CodeAnalysis.CSharp.LanguageVersion? languageVersion = null, (string, string)? editorConfigText = null)
+        private async Task VerifyCSharpDiagnosticAsync([StringSyntax($"{LanguageNames.CSharp}-Test")] string source, CodeAnalysis.CSharp.LanguageVersion? languageVersion = null, (string, string)? editorConfigText = null)
         {
             var test = new VerifyCS.Test
             {
@@ -6181,10 +6183,10 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 test.TestState.AnalyzerConfigFiles.Add((editorConfigText.Value.Item1, editorConfigText.Value.Item2));
             }
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyBasicDiagnosticAsync(string source, CodeAnalysis.VisualBasic.LanguageVersion? languageVersion = null, (string, string)? editorConfigText = null)
+        private async Task VerifyBasicDiagnosticAsync(string source, CodeAnalysis.VisualBasic.LanguageVersion? languageVersion = null, (string, string)? editorConfigText = null)
         {
             var test = new VerifyVB.Test
             {
@@ -6199,7 +6201,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 test.TestState.AnalyzerConfigFiles.Add((editorConfigText.Value.Item1, editorConfigText.Value.Item2));
             }
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         private static readonly ReferenceAssemblies Net60WithMELogging =
