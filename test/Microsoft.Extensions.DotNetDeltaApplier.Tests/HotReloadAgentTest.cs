@@ -155,13 +155,33 @@ namespace Microsoft.DotNet.HotReload.UnitTests
             Assert.AreSequenceEqual(
             [
                 $"Warning: Type '{handlerType}' has method 'Void ClearCache()' that does not match the required signature.",
-                $"Warning: Type '{handlerType}' has method 'Void UpdateContent()' that does not match the required signature."
+                $"Warning: Type '{handlerType}' has method 'Void UpdateContent()' that does not match the required signature.",
+                $"Warning: Type '{handlerType}' has method 'Void ReportDiagnostics(System.String[])' that does not match the required signature."
             ],
             log.Select(e => $"{e.severity}: {e.message}"));
 
             Assert.IsEmpty(actions.ClearCacheHandlers);
             Assert.IsEmpty(actions.UpdateContentHandlers);
+            Assert.IsEmpty(actions.ReportDiagnosticsHandlers);
             Assert.ContainsSingle(actions.UpdateApplicationHandlers);
+        }
+
+        [TestMethod]
+        public void ReportDiagnostics_InvokesHandlers()
+        {
+            var reporter = new AgentReporter();
+            var invoker = new MetadataUpdateHandlerInvoker(reporter);
+            var actions = invoker.GetUpdateHandlerActions([typeof(HandlerWithReportDiagnostics)]);
+            Assert.IsEmpty(reporter.GetAndClearLogEntries(ResponseLoggingLevel.Verbose));
+
+            HandlerWithReportDiagnostics.Log.Clear();
+            actions.ReportDiagnostics(reporter, [("error CS0001", HotReloadDiagnosticKind.CompilationError), ("error ENC0002", HotReloadDiagnosticKind.RudeEditError)]);
+
+            Assert.AreSequenceEqual(["error CS0001:1|error ENC0002:2"], HandlerWithReportDiagnostics.Log);
+
+            var logEntry = Assert.ContainsSingle(reporter.GetAndClearLogEntries(ResponseLoggingLevel.WarningsAndErrors));
+            Assert.AreEqual(AgentMessageSeverity.Warning, logEntry.severity);
+            Assert.StartsWith($"Exception from '{typeof(HandlerWithReportDiagnostics).FullName}.ReportDiagnostics'", logEntry.message);
         }
 
         [TestMethod]
@@ -176,7 +196,7 @@ namespace Microsoft.DotNet.HotReload.UnitTests
             var log = reporter.GetAndClearLogEntries(ResponseLoggingLevel.WarningsAndErrors);
             var logEntry = Assert.ContainsSingle(log);
             Assert.AreEqual(
-                $"Expected to find a static method 'ClearCache', 'UpdateApplication' or 'UpdateContent' on type '{handlerType.AssemblyQualifiedName}' but neither exists.", logEntry.message);
+                $"Expected to find a static method 'ClearCache', 'UpdateApplication', 'UpdateContent' or 'ReportDiagnostics' on type '{handlerType.AssemblyQualifiedName}' but none exists.", logEntry.message);
 
             Assert.AreEqual(AgentMessageSeverity.Warning, logEntry.severity);
             Assert.IsEmpty(actions.ClearCacheHandlers);
@@ -220,6 +240,18 @@ namespace Microsoft.DotNet.HotReload.UnitTests
             internal static void ClearCache() { }   
             internal static void UpdateContent() { }
             internal static void UpdateApplication(Type[]? _) { }
+            internal static void ReportDiagnostics(string[] _) { }
+        }
+
+        private static class HandlerWithReportDiagnostics
+        {
+            public static readonly List<string> Log = [];
+
+            internal static void ReportDiagnostics(IReadOnlyList<(string message, int kind)> diagnostics)
+            {
+                Log.Add(string.Join("|", diagnostics.Select(d => $"{d.message}:{d.kind}")));
+                throw new InvalidOperationException("Bug!");
+            }
         }
 
         private class HandlerWithNoActions
