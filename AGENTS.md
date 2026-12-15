@@ -50,6 +50,8 @@ For ownership, review, and retirement of AI artifacts, see [AI artifacts](docume
   Make the same change in sibling implementations, template variants, and shared test assets when they exist.
 - CLI options and help, MSBuild properties, items, targets, task parameters, NETSDK diagnostics, templates, layout contents, and `PublicAPI` files are public contracts.
   In your handoff, tell the user about each user-visible change that you intended.
+  Also say whether the change needs a dotnet/docs update, and route it as described in [User-facing documentation](documentation/project-docs/SDK-PR-guide.md#user-facing-documentation).
+  Recommend labels and dotnet/docs issues in the handoff, but do not apply labels or file issues unless asked.
 - Some files are generated from other files.
   Change the source file, not the generated file:
   - Change `.resx` files, not `.xlf` files.
