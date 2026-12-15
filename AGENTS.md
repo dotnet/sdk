@@ -38,6 +38,7 @@ If a check can find a broken rule, add the check instead of prose.
 Use `scripts/CheckRepoConventions.cs`, a unit test, or an analyzer.
 When you fix an agent mistake that recurs, add a check for it, not more prose.
 In agent-facing Markdown, write one sentence per line so that each instruction is a separate line in diffs.
+For ownership, review, and retirement of AI artifacts, see [AI artifacts](documentation/project-docs/ai-artifacts.md).
 
 ## Guardrails
 

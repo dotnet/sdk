@@ -3,6 +3,7 @@
 Skills live in `.agents/skills/<name>/SKILL.md` and follow the [agentskills.io specification](https://agentskills.io/specification.md).
 `scripts/CheckRepoConventions.cs` checks the format: the name, the description, the length, no "When to use" heading, and no bash or Python scripts.
 The [Validate Agent Skill Paths workflow](../../.github/workflows/validate-skill-paths.yml) rejects new files in the legacy .github/skills and .claude/skills folders.
+For ownership, review, and retirement of skills, see [AI artifacts](../../documentation/project-docs/ai-artifacts.md).
 
 Use your judgment for the things that the checks cannot find:
 
