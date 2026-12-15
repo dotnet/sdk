@@ -30,6 +30,7 @@ internal sealed class ContentTypeProvider
             ["*.markdown"] = new ContentTypeMapping("text/markdown", null, "*.markdown", 1),
             ["*.gz"] = new ContentTypeMapping("application/x-gzip", null, "*.gz", 1),
             ["*.br"] = new ContentTypeMapping("application/octet-stream", null, "*.br", 1),
+            ["*.zst"] = new ContentTypeMapping("application/octet-stream", null, "*.zst", 1),
             ["*.md"] = new ContentTypeMapping("text/markdown", null, "*.md", 1),
             ["*.bmp"] = new ContentTypeMapping("image/bmp", null, "*.bmp", 1),
             ["*.jpeg"] = new ContentTypeMapping("image/jpeg", null, "*.jpeg", 1),
@@ -481,7 +482,9 @@ internal sealed class ContentTypeProvider
 #endif
     {
         var extension = Path.GetExtension(fileName);
-        hasCompressedExtension = extension.Equals(".gz", StringComparison.OrdinalIgnoreCase) || extension.Equals(".br", StringComparison.OrdinalIgnoreCase);
+        hasCompressedExtension = extension.Equals(".gz", StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".br", StringComparison.OrdinalIgnoreCase) ||
+            extension.Equals(".zst", StringComparison.OrdinalIgnoreCase);
         if (hasCompressedExtension)
         {
             var fileNameNoExtension = Path.GetFileNameWithoutExtension(fileName);

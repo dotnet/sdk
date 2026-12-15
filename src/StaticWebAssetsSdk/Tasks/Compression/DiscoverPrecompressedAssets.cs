@@ -16,6 +16,7 @@ public class DiscoverPrecompressedAssets : Task, IMultiThreadableTask
 
     private const string GzipAssetTraitValue = "gzip";
     private const string BrotliAssetTraitValue = "br";
+    private const string ZstandardAssetTraitValue = "zstd";
 
     public ITaskItem[] CandidateAssets { get; set; }
 
@@ -80,14 +81,15 @@ public class DiscoverPrecompressedAssets : Task, IMultiThreadableTask
         // The only pattern that we support is a related asset that lives in the same directory, with the same name,
         // but without the compression extension. In any other case we are not going to consider the assets related
         // and an error will occur.
-        var identityWithoutExtension = candidate.Identity.Substring(0, candidate.Identity.Length - 3); // We take advantage we know the extension is .br or .gz.
+        var identityWithoutExtension = candidate.Identity.Substring(0, candidate.Identity.Length - Path.GetExtension(candidate.Identity).Length);
         return candidates.TryGetValue(identityWithoutExtension, out var relatedAsset) ? relatedAsset : null;
     }
 
     private static bool HasCompressionExtension(string relativePath)
     {
         return relativePath.EndsWith(".gz", StringComparison.OrdinalIgnoreCase) ||
-               relativePath.EndsWith(".br", StringComparison.OrdinalIgnoreCase);
+               relativePath.EndsWith(".br", StringComparison.OrdinalIgnoreCase) ||
+               relativePath.EndsWith(".zst", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsCompressedAsset(StaticWebAsset asset)
@@ -98,15 +100,20 @@ public class DiscoverPrecompressedAssets : Task, IMultiThreadableTask
         string fileExtension;
         string assetTraitValue;
 
-        if (!asset.RelativePath.EndsWith(".gz", StringComparison.OrdinalIgnoreCase))
-        {
-            fileExtension = ".br";
-            assetTraitValue = BrotliAssetTraitValue;
-        }
-        else
+        if (asset.RelativePath.EndsWith(".gz", StringComparison.OrdinalIgnoreCase))
         {
             fileExtension = ".gz";
             assetTraitValue = GzipAssetTraitValue;
+        }
+        else if (asset.RelativePath.EndsWith(".zst", StringComparison.OrdinalIgnoreCase))
+        {
+            fileExtension = ".zst";
+            assetTraitValue = ZstandardAssetTraitValue;
+        }
+        else
+        {
+            fileExtension = ".br";
+            assetTraitValue = BrotliAssetTraitValue;
         }
 
         var relativePath = relatedAsset.EmbedTokens(relatedAsset.RelativePath);
