@@ -2,20 +2,12 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Security.Cryptography;
-using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
 using Microsoft.Build.Framework;
 
 namespace Microsoft.AspNetCore.StaticWebAssets.Tasks.Utils;
 
-public static class ArtifactWriter
+public static partial class ArtifactWriter
 {
-    public static bool PersistFileIfChanged<T>(this Task task, T manifest, string artifactPath, JsonTypeInfo<T> serializer)
-    {
-        var data = JsonSerializer.SerializeToUtf8Bytes(manifest, serializer);
-        return PersistFileIfChanged(task, data, artifactPath);
-    }
-
     public static bool PersistFileIfChanged(this Task task, byte[] data, string artifactPath)
     {
         var newHash = ComputeHash(data);

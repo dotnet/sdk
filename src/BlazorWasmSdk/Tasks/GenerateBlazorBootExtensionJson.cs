@@ -4,6 +4,7 @@
 #nullable disable
 
 using System.Runtime.Serialization.Json;
+using Microsoft.AspNetCore.StaticWebAssets.Tasks.Utils;
 using Microsoft.Build.Framework;
 
 namespace Microsoft.NET.Sdk.BlazorWebAssembly
@@ -19,11 +20,7 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly
             {
                 using var buffer = new MemoryStream();
                 WriteJson(buffer);
-                byte[] contents = buffer.ToArray();
-                if (!File.Exists(OutputPath) || !contents.AsSpan().SequenceEqual(File.ReadAllBytes(OutputPath)))
-                {
-                    File.WriteAllBytes(OutputPath, contents);
-                }
+                this.PersistFileIfChanged(buffer.ToArray(), OutputPath);
             }
             catch (Exception ex)
             {
