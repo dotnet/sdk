@@ -20,4 +20,7 @@ public enum ProcessLifecycleTestMode
     SignalChild,
     DelayedSignalChild,
     IgnoringSignalChild,
+    CooperativeApp,
+    SignalOwningChild,
+    BlockedBeforeAppStart,
 }

@@ -15,6 +15,12 @@ public static partial class ProcessLifecycleTestApp
         ProcessLifecycleTestMode childMode = Enum.Parse<ProcessLifecycleTestMode>(args[0]);
         string markerPath = args[1];
 
+        if (childMode == ProcessLifecycleTestMode.CooperativeApp)
+        {
+            WaitForFile(markerPath + ".cancelled");
+            return 3;
+        }
+
         if (childMode == ProcessLifecycleTestMode.LifecycleReaperParent)
         {
             using IDisposable lifecycle = ProcessLifecycle.Initialize();
@@ -81,7 +87,10 @@ public static partial class ProcessLifecycleTestApp
             ? ProcessLifecycle.OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan)
             : null;
 
-        WriteMarker(markerPath, "ready");
+        if (childMode is not (ProcessLifecycleTestMode.SignalOwningChild or ProcessLifecycleTestMode.BlockedBeforeAppStart))
+        {
+            WriteMarker(markerPath, "ready");
+        }
 
         if (childMode == ProcessLifecycleTestMode.Repeated)
         {
@@ -113,6 +122,29 @@ public static partial class ProcessLifecycleTestApp
             return GetSignalExitCode(cancellationToken);
         }
 
+        if (childMode == ProcessLifecycleTestMode.BlockedBeforeAppStart)
+        {
+            CommandLoggingContext.SetVerbose(true);
+            Reporter.SetVerbose(new BlockingReporter(markerPath));
+            using Process app = CreateChildProcess(args, ProcessLifecycleTestMode.CooperativeApp);
+            return new Command(app).ExecuteSignalOwningChildProcess(cancellationToken).ExitCode;
+        }
+
+        if (childMode == ProcessLifecycleTestMode.SignalOwningChild)
+        {
+            using Process app = CreateChildProcess(args, ProcessLifecycleTestMode.CooperativeApp);
+            using CancellationTokenRegistration appCancellation =
+                cancellationToken.Register(() => File.WriteAllText(markerPath + ".cancelled", ""));
+            var result = new Command(app).ExecuteSignalOwningChildProcess(
+                cancellationToken,
+                _ => WriteMarker(markerPath, "signal-owning-child-ready"));
+
+            // Simulate CLI shutdown work that outlasts the automatic forceful deadline.
+            Thread.Sleep(TimeSpan.FromMilliseconds(1500));
+            WriteMarker(markerPath, result.HandledCooperativeSignal ? "shutdown-completed" : "signal-not-handled");
+            return result.ExitCode;
+        }
+
         cancellationToken.WaitHandle.WaitOne();
         WriteMarker(
             markerPath,
@@ -125,6 +157,21 @@ public static partial class ProcessLifecycleTestApp
         using FileStream stream = new(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
         using StreamWriter writer = new(stream);
         writer.Write(value);
+    }
+
+    private sealed class BlockingReporter(string markerPath) : IReporter
+    {
+        public void Write(string message)
+        {
+            WriteMarker(markerPath, "blocked-before-app-start");
+            Thread.Sleep(Timeout.Infinite);
+        }
+
+        public void WriteLine(string message) => Write(message);
+
+        public void WriteLine() => Write("");
+
+        public void WriteLine(string format, params object?[] args) => Write(format);
     }
 
     private static void RunReaperParent(string[] args, string markerPath, ProcessLifecycleTestMode childMode)
