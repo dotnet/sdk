@@ -40,29 +40,34 @@ internal static class Program
         brotli.SetAction((ParseResult parseResults) =>
         {
             var c = parseResults.GetValue(compressionLevelOption);
-            var s = parseResults.GetValue(sourcesOption);
-            var o = parseResults.GetValue(outputsOption);
-
-            Parallel.For(0, s.Count, i =>
-            {
-                var source = s[i];
-                var output = o[i];
-                try
-                {
-                    using var sourceStream = File.OpenRead(source);
-                    using var fileStream = new FileStream(output, FileMode.Create);
-
-                    using var stream = new BrotliStream(fileStream, c);
-                    sourceStream.CopyTo(stream);
-                }
-                catch (Exception ex)
-                {
-                    Console.Error.WriteLine($"Error compressing '{source}' into '{output}'");
-                    Console.Error.WriteLine(ex.ToString());
-                }
-            });
+            CompressFiles(
+                parseResults.GetValue(sourcesOption),
+                parseResults.GetValue(outputsOption),
+                (source, output) => new BrotliStream(output, c));
         });
 
         return rootCommand.Parse(args).Invoke();
+    }
+
+    private static void CompressFiles(List<string> sources, List<string> outputs, Func<Stream, Stream, Stream> createCompressionStream)
+    {
+        Parallel.For(0, sources.Count, i =>
+        {
+            var source = sources[i];
+            var output = outputs[i];
+            try
+            {
+                using var sourceStream = File.OpenRead(source);
+                using var fileStream = new FileStream(output, FileMode.Create);
+
+                using var stream = createCompressionStream(sourceStream, fileStream);
+                sourceStream.CopyTo(stream);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"Error compressing '{source}' into '{output}'");
+                Console.Error.WriteLine(ex.ToString());
+            }
+        });
     }
 }
