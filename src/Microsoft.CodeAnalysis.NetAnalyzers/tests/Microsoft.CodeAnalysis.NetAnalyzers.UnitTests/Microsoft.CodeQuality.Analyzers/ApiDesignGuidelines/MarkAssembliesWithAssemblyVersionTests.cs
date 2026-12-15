@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class MarkAssembliesWithAssemblyVersionAttributeTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA1016BasicTestWithNoComplianceAttributeAsync()
         {
@@ -30,7 +32,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Sub Main
             End Sub
         End class
-    """,
+    """, TestContext.CancellationToken,
                 VerifyVB.Diagnostic(MarkAssembliesWithAttributesDiagnosticAnalyzer.CA1016Rule));
         }
 
@@ -51,7 +53,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     class AssemblyVersionAttribute : Attribute {
         public AssemblyVersionAttribute(string s) {}
     }
-    """,
+    """, TestContext.CancellationToken,
                 VerifyCS.Diagnostic(MarkAssembliesWithAttributesDiagnosticAnalyzer.CA1016Rule));
         }
 
@@ -68,7 +70,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             {
             }
         }
-    """,
+    """, TestContext.CancellationToken,
                 VerifyCS.Diagnostic(MarkAssembliesWithAttributesDiagnosticAnalyzer.CA1016Rule));
         }
 
@@ -87,7 +89,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             {
             }
         }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -115,7 +117,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     """
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -132,7 +134,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             {
             }
         }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -149,7 +151,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             {
             }
         }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2143, "https://github.com/dotnet/roslyn-analyzers/issues/2143")]
@@ -174,7 +176,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     public class C
     {
     }
-    """);
+    """, TestContext.CancellationToken);
         }
     }
 }

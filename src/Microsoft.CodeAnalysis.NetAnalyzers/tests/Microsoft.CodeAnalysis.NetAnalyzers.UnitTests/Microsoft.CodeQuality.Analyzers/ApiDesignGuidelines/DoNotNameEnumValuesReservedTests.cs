@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class DoNotNameEnumValuesReservedTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA1700_NameContainsReserved_DiagnosticAsync()
         {
@@ -26,7 +28,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     SomethingReserved,
                     ReservedSuffix,
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(4, 5, "Enum1", "Reserved"),
                 GetCSharpResultAt(5, 5, "Enum1", "SomethingReserved"),
                 GetCSharpResultAt(6, 5, "Enum1", "ReservedSuffix"));
@@ -38,7 +40,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     SomethingReserved
                     ReservedSuffix
                 End Enum
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(3, 5, "Enum1", "Reserved"),
                 GetBasicResultAt(4, 5, "Enum1", "SomethingReserved"),
                 GetBasicResultAt(5, 5, "Enum1", "ReservedSuffix"));
@@ -53,7 +55,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     [|reserved|],
                     [|RESERVED|],
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Enum Enum1
@@ -63,7 +65,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 Public Enum Enum2
                     [|RESERVED|]
                 End Enum
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -76,7 +78,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     ReserveDSuffix,
                     ReSeRvEd,
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Enum Enum1
@@ -84,7 +86,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     ReserveDSuffix
                     ReSeRvEd
                 End Enum
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -97,7 +99,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     SomethingReserved,
                     ReservedSuffix,
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Friend Enum Enum1
@@ -105,7 +107,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     SomethingReserved
                     ReservedSuffix
                 End Enum
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -116,13 +118,13 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     Preserved,
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Enum Enum1
                     Preserved
                 End Enum
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, string className, string memberName)

@@ -10,12 +10,12 @@ permissions:
   contents: read
 
 env:
-  # build-failure-analyst.agent.md contains Markdown links whose targets use these
-  # environment variables. GitHub Actions expands them to URLs when that agent runs,
-  # but mlc scans the source statically and treats the unexpanded targets as missing
-  # local paths. This still happens in offline mode because they do not start with a
+  # build-failure-analyst.agent.md contains Markdown links whose targets are
+  # placeholders the agent fills in at run time from its context file. mlc scans
+  # the source statically and treats the unexpanded targets as missing local
+  # paths. This still happens in offline mode because they do not start with a
   # URL scheme until after expansion.
-  MLC_IGNORE_DYNAMIC_LINKS: '${GH_AW_BINLOG_HOST_PATH},${GITHUB_SERVER_URL}/*'
+  MLC_IGNORE_DYNAMIC_LINKS: '${GH_AW_BINLOG_HOST_PATH},${GH_AW_RUN_URL},${GITHUB_SERVER_URL}/*'
 
 jobs:
   check-markdown-links:
