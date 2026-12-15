@@ -248,7 +248,9 @@ public class UpdateWorkflowTests
     }
 
     [TestMethod]
-    public void UpdateKeepsNewerInstalledDailyBuildInsteadOfInstallingOlderRelease()
+    [DataRow(true)]
+    [DataRow(false)]
+    public void UpdateKeepsNewerInstalledDailyBuildOnlyWhenItExistsOnDisk(bool dailyOnDisk)
     {
         using var env = new TestEnvironment();
         using var mutex = new ScopedMutex(Constants.MutexNames.ModifyInstallationStates);
@@ -262,19 +264,26 @@ public class UpdateWorkflowTests
         spec.AllowPrerelease = true;
         manifest.AddInstallSpec(root, spec);
         const string daily = "10.0.300-alpha.1.26615.106";
-        env.StubComponentDirectories(null, (InstallComponent.SDK, daily));
-        File.WriteAllText(Path.Combine(root.Path, "sdk", daily, "dotnet.dll"), "");
-        File.WriteAllText(Path.Combine(root.Path, DotnetupUtilities.GetDotnetExeName()), "");
-        manifest.AddInstallation(root, new Installation
+        const string release = "10.0.202";
+        foreach (var version in dailyOnDisk ? new[] { daily } : new[] { release })
         {
-            Component = InstallComponent.SDK, Version = daily, Subcomponents = [$"sdk/{daily}"]
-        });
+            env.StubComponentDirectories(null, (InstallComponent.SDK, version));
+            File.WriteAllText(Path.Combine(root.Path, "sdk", version, "dotnet.dll"), "");
+        }
+        File.WriteAllText(Path.Combine(root.Path, DotnetupUtilities.GetDotnetExeName()), "");
+        foreach (var version in dailyOnDisk ? new[] { daily } : new[] { daily, release })
+        {
+            manifest.AddInstallation(root, new Installation
+            {
+                Component = InstallComponent.SDK, Version = version, Subcomponents = [$"sdk/{version}"]
+            });
+        }
         var releases = new OfflineReleaseManifest();
 
         new UpdateWorkflow(new ChannelVersionResolver(releases, new DailyChannelResolver(releases)))
             .Execute(env.ManifestPath, root.Path, InstallComponent.SDK, progressTarget: new NullProgressTarget());
 
-        manifest.GetInstallations(root).Should().ContainSingle().Which.Version.Should().Be(daily);
+        manifest.GetInstallations(root).Should().ContainSingle().Which.Version.Should().Be(dailyOnDisk ? daily : release);
     }
 
     private sealed class OfflineReleaseManifest : ReleaseManifest

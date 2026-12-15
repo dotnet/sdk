@@ -64,6 +64,11 @@ no code signature. For these builds, `dotnetup` verifies only the SHA-512 hash.
 
 - A daily channel, such as `daily` or `10.0-daily`.
 - A fully specified prerelease version that isn't in the release manifest.
+- A `global.json` SDK requirement that allows prereleases when the release
+  manifest confirms that no official release satisfies it, such as a new major
+  version before its first preview. Official releases are always preferred,
+  and if the release manifest can't be read, the install fails instead of
+  falling back.
 
 Before installation, `dotnetup` warns that the build isn't code-signed and
 only its SHA-512 hash is verified.
