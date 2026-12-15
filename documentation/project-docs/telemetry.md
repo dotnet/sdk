@@ -87,9 +87,11 @@ passes that activity's `TRACEPARENT` and, when present, its `TRACESTATE` to spaw
 Microsoft.Testing.Platform processes.
 Test hosts with MTP OpenTelemetry instrumentation can therefore nest beneath the CLI
 invocation, rather than starting a separate trace or becoming its sibling under an incoming
-parent. A `TRACEPARENT` supplied by a launch profile or `--environment` takes precedence;
-in that case the launcher does not inject either CLI header. An explicit `TRACESTATE` is
-also honored. When no CLI context is injected, normal environment inheritance applies.
+parent. Like MTP, the CLI trims surrounding whitespace from incoming `TRACEPARENT` and
+`TRACESTATE` environment variables. A `TRACEPARENT` supplied by a launch profile or
+`--environment` takes precedence; in that case the launcher does not inject either CLI
+header. An explicit `TRACESTATE` is also honored. When no CLI context is injected,
+normal environment inheritance applies.
 
 ### Telemetry Delivery
 

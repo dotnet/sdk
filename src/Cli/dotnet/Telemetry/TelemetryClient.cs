@@ -223,11 +223,11 @@ public class TelemetryClient : ITelemetryClient
         // A runtime parent may intentionally have no state. Do not mix it with environment state.
         var traceState = AppContext.GetData(Activities.TRACESTATE) as string;
 
-        // Fall back to environment variables for external callers.
+        // Fall back to the environment for external callers, trimming both values as MTP does.
         if (string.IsNullOrEmpty(traceParent))
         {
-            traceParent = Env.GetEnvironmentVariable(Activities.TRACEPARENT);
-            traceState = Env.GetEnvironmentVariable(Activities.TRACESTATE);
+            traceParent = Env.GetEnvironmentVariable(Activities.TRACEPARENT)?.Trim();
+            traceState = Env.GetEnvironmentVariable(Activities.TRACESTATE)?.Trim();
         }
 
         if (string.IsNullOrEmpty(traceParent))

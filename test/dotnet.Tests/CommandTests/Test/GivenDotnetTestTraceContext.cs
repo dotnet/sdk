@@ -17,6 +17,8 @@ public sealed class GivenDotnetTestTraceContext : SdkTest
     [TestMethod]
     [DataRow(null, null, false)]
     [DataRow(OuterTraceParent, "vendor=value", false)]
+    [DataRow(" " + OuterTraceParent + " ", " vendor=value ", false)]
+    [DataRow(" " + OuterTraceParent + " ", " vendor=value ", true)]
     [DataRow("invalid", "vendor=stale", false)]
     [DataRow("invalid", "vendor=stale", true)]
     public void TestHostIsAChildOfTheCliInvocation(string? traceParent, string? traceState, bool managed)
@@ -123,10 +125,10 @@ public sealed class GivenDotnetTestTraceContext : SdkTest
         string invocationTraceId = invocation["identifiers"]!["traceId"]!.GetValue<string>();
         host["TraceId"]!.GetValue<string>().Should().Be(invocationTraceId);
         host["ParentSpanId"]!.GetValue<string>().Should().Be(invocation["identifiers"]!["spanId"]!.GetValue<string>());
-        if (traceParent == OuterTraceParent)
+        if (traceParent?.Trim() == OuterTraceParent)
         {
             invocationTraceId.Should().Be(OuterTraceId);
-            host["TraceState"]!.GetValue<string>().Should().Be(traceState);
+            host["TraceState"]!.GetValue<string>().Should().Be("vendor=value");
         }
         else
         {
