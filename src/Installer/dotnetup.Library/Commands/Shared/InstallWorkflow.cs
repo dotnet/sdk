@@ -307,7 +307,8 @@ internal class InstallWorkflow
                 RequireReleasesJsonSignature = target.RequireReleasesJsonSignature,
             });
 
-        var resolvedVersion = _command.ChannelVersionResolver.GetLatestVersionForChannel(request.Channel, request.Component, request.InstallRoot.Architecture);
+        var resolvedVersion = _command.ChannelVersionResolver.GetLatestVersionForChannel(
+            request.Channel, request.Component, request.InstallRoot.Architecture, out bool usedDailyFallback);
 
         if (resolvedVersion is null)
         {
@@ -316,7 +317,7 @@ internal class InstallWorkflow
                 $"Could not resolve channel '{channel.Name}' to a .NET version for {component.GetDisplayName()}.");
         }
 
-        var resolved = new ResolvedInstallRequest(request, resolvedVersion);
+        var resolved = new ResolvedInstallRequest(request, resolvedVersion) { UsedDailyFallback = usedDailyFallback };
 
         RecordInstallTelemetry(
             component, explicitChannel,

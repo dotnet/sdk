@@ -249,6 +249,8 @@ internal class ReleaseManifest
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
             {
                 Product? product = FindProduct(GetReleasesIndex(), productVersion);
+                // null means the signed index confirms the product doesn't exist; ChannelVersionResolver may fall back
+                // to unsigned daily builds only on this result, so never return null for other failures.
                 return product is null ? null : _loader.Value.GetVerifiedReleases(product);
             }
         });

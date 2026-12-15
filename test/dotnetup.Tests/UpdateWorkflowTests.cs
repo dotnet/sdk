@@ -247,6 +247,36 @@ public class UpdateWorkflowTests
         manifest.GetInstallSpecs(root).Should().NotContain(s => s.GlobalJsonPath == missingPath);
     }
 
+    [TestMethod]
+    public void UpdateKeepsNewerInstalledDailyBuildInsteadOfInstallingOlderRelease()
+    {
+        using var env = new TestEnvironment();
+        using var mutex = new ScopedMutex(Constants.MutexNames.ModifyInstallationStates);
+        var manifest = new DotnetupSharedManifest(env.ManifestPath);
+        var root = new DotnetInstallRoot(env.InstallPath, InstallArchitecture.x64);
+        var path = Path.Combine(env.TempRoot, "global.json");
+        File.WriteAllText(path, """{"sdk":{"version":"10.0.100-alpha.1","rollForward":"latestFeature","allowPrerelease":true}}""");
+        var spec = RepositorySpec(path);
+        spec.VersionOrChannel = "10.0";
+        spec.MinimumVersion = "10.0.100-alpha.1";
+        spec.AllowPrerelease = true;
+        manifest.AddInstallSpec(root, spec);
+        const string daily = "10.0.300-alpha.1.26615.106";
+        env.StubComponentDirectories(null, (InstallComponent.SDK, daily));
+        File.WriteAllText(Path.Combine(root.Path, "sdk", daily, "dotnet.dll"), "");
+        File.WriteAllText(Path.Combine(root.Path, DotnetupUtilities.GetDotnetExeName()), "");
+        manifest.AddInstallation(root, new Installation
+        {
+            Component = InstallComponent.SDK, Version = daily, Subcomponents = [$"sdk/{daily}"]
+        });
+        var releases = new OfflineReleaseManifest();
+
+        new UpdateWorkflow(new ChannelVersionResolver(releases, new DailyChannelResolver(releases)))
+            .Execute(env.ManifestPath, root.Path, InstallComponent.SDK, progressTarget: new NullProgressTarget());
+
+        manifest.GetInstallations(root).Should().ContainSingle().Which.Version.Should().Be(daily);
+    }
+
     private sealed class OfflineReleaseManifest : ReleaseManifest
     {
         private readonly ReleaseIndexFixture _fixture = ReleaseIndexFixture.Create();

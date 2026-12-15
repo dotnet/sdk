@@ -232,6 +232,35 @@ internal class ChannelVersionResolver
     /// </param>
     /// <returns>Latest fully specified version string, or null if not found</returns>
     public ReleaseVersion? GetLatestVersionForChannel(UpdateChannel channel, InstallComponent component, InstallArchitecture? architecture = null)
+        => GetLatestVersionForChannel(channel, component, architecture, out _);
+
+    /// <summary>
+    /// Like <see cref="GetLatestVersionForChannel(UpdateChannel, InstallComponent, InstallArchitecture?)"/>, but
+    /// repository requirements that allow prereleases (<see cref="UpdateChannel.AllowPrerelease"/>) fall back to the
+    /// same scope's daily builds when no release in the releases index satisfies them, such as a new major version
+    /// before its first preview. <paramref name="usedDailyFallback"/> reports whether that unsigned source was used.
+    /// </summary>
+    public ReleaseVersion? GetLatestVersionForChannel(UpdateChannel channel, InstallComponent component, InstallArchitecture? architecture, out bool usedDailyFallback)
+    {
+        usedDailyFallback = false;
+        var version = ResolveVersion(channel, component, architecture);
+
+        // Fall back only on a confirmed absence (null); index failures must throw so an outage never installs unsigned daily builds.
+        if (version is null && channel.AllowPrerelease == true && !channel.IsDaily && !channel.IsFullySpecifiedVersion())
+        {
+            // Repository channel names are already valid daily scopes, except "latest", whose daily form is bare "daily".
+            var dailyChannel = new UpdateChannel(
+                channel.Name.Equals(LatestChannel, StringComparison.OrdinalIgnoreCase) ? DailyChannel : channel.Name + DailySuffix,
+                channel.MinimumVersion,
+                channel.AllowPrerelease);
+            version = ResolveVersion(dailyChannel, component, architecture);
+            usedDailyFallback = version is not null;
+        }
+
+        return version;
+    }
+
+    private ReleaseVersion? ResolveVersion(UpdateChannel channel, InstallComponent component, InstallArchitecture? architecture)
     {
         // Daily channels are resolved via aka.ms redirect rather than the release manifest.
         if (channel.IsDaily)

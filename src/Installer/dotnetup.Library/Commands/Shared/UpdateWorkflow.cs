@@ -180,12 +180,25 @@ internal class UpdateWorkflow
         }
 
         // Pass architecture so daily channels can be resolved via DailyChannelResolver.
-        var latestVersion = _channelVersionResolver.GetLatestVersionForChannel(channel, spec.Component, installRoot.Architecture);
+        var latestVersion = _channelVersionResolver.GetLatestVersionForChannel(
+            channel, spec.Component, installRoot.Architecture, out bool usedDailyFallback);
         string displayName = spec.Component.GetDisplayName();
         if (latestVersion is null)
         {
             throw new DotnetInstallException(DotnetInstallErrorCode.VersionNotFound,
                 $"Could not resolve channel '{channel.Name}' to a .NET version for {displayName}.");
+        }
+
+        // Garbage collection keeps only the newest matching installation, so installing an older
+        // release (e.g. an official preview below an installed daily build) would just be removed again.
+        var newestInstalledVersion = InstallSpecResolver.GetMatchingInstallations(spec.Component, channel, root.Installations,
+                i => i.Component, i => ReleaseVersion.TryParse(i.Version, out var version) ? version : null, getProductVersion: null)
+            .Select(i => new ReleaseVersion(i.Version))
+            .FirstOrDefault();
+        if (newestInstalledVersion?.CompareTo(latestVersion) > 0)
+        {
+            latestVersion = newestInstalledVersion;
+            usedDailyFallback = false;
         }
 
         // Check if this version is already installed (in the manifest)
@@ -209,7 +222,7 @@ internal class UpdateWorkflow
             }
         }
 
-        bool updated = InstallVersion(channel, spec, installRoot, latestVersion, alreadyInstalled, progressTarget, manifestPath, verbosity);
+        bool updated = InstallVersion(channel, spec, installRoot, latestVersion, usedDailyFallback, alreadyInstalled, progressTarget, manifestPath, verbosity);
 
         // Update global.json if requested and this spec came from a global.json,
         // but only if the latest version is newer than what's already specified.
@@ -268,6 +281,7 @@ internal class UpdateWorkflow
         InstallSpec spec,
         DotnetInstallRoot installRoot,
         ReleaseVersion latestVersion,
+        bool usedDailyFallback,
         bool alreadyInstalled,
         IProgressTarget progressTarget,
         string? manifestPath,
@@ -289,9 +303,9 @@ internal class UpdateWorkflow
             spec.Component,
             new InstallRequestOptions { ManifestPath = manifestPath, SkipInstallSpecRecording = true, Verbosity = verbosity });
 
-        var resolvedRequest = new ResolvedInstallRequest(installRequest, latestVersion);
+        var resolvedRequest = new ResolvedInstallRequest(installRequest, latestVersion) { UsedDailyFallback = usedDailyFallback };
 
-        if (UnsignedSourcePolicy.MayDownloadUnsigned(installRequest))
+        if (usedDailyFallback || UnsignedSourcePolicy.MayDownloadUnsigned(installRequest))
         {
             AnsiConsole.MarkupLine(DotnetupTheme.Warning(Microsoft.Dotnet.Installation.Strings.UnsignedBlobFeedWarning.EscapeMarkup()));
         }
