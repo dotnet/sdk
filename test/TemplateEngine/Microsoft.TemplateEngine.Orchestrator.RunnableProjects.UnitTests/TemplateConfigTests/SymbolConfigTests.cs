@@ -541,7 +541,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ArrayConfigForSymbolWithFormsButNotIdentity);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "name");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
+            Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
 
             ParameterSymbol? nameSymbol = symbolInfo as ParameterSymbol;
             Assert.IsNotNull(nameSymbol);
@@ -562,7 +562,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ArrayConfigForSymbolWithFormsButNotIdentity);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "testSymbol");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
+            Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
 
             ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
             Assert.IsNotNull(paramSymbol);
@@ -578,7 +578,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ArrayConfigWithNameSymbolAndValueFormsButNotIdentity);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "name");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
+            Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
 
             ParameterSymbol? nameSymbol = symbolInfo as ParameterSymbol;
             Assert.IsNotNull(nameSymbol);
@@ -596,7 +596,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ArrayConfigWithNameSymbolAndValueFormsWithIdentity);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "name");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
+            Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
 
             ParameterSymbol? nameSymbol = symbolInfo as ParameterSymbol;
             Assert.IsNotNull(nameSymbol);
@@ -614,7 +614,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ObjectConfigNameSymbolWithIdentityFormAndAddIdentityFalse);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "name");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
+            Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
 
             ParameterSymbol? nameSymbol = symbolInfo as ParameterSymbol;
             Assert.IsNotNull(nameSymbol);
@@ -632,7 +632,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ObjectConfigNameSymbolWithIdentityFormAndAddIdentityTrue);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "name");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
+            Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
 
             ParameterSymbol? nameSymbol = symbolInfo as ParameterSymbol;
             Assert.IsNotNull(nameSymbol);
@@ -650,7 +650,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(NameConfigWithObjectValueFormDefinitionAddIdentityTrue);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "name");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
+            Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
 
             ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
             Assert.IsNotNull(paramSymbol);
@@ -669,7 +669,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(NameConfigWithObjectValueFormDefinitionAddIdentityFalse);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "name");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
+            Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
 
             ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
             Assert.IsNotNull(paramSymbol);
@@ -687,7 +687,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(NameConfigObjectValueFormWithoutIdentityAndAddIdentityUnspecified);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "name");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
+            Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
 
             ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
             Assert.IsNotNull(paramSymbol);
@@ -706,7 +706,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(NameConfigObjectValueFormWithIdentityAndAddIdentityUnspecified);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "name");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
+            Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
 
             ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
             Assert.IsNotNull(paramSymbol);
@@ -725,7 +725,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ConfigForSymbolWithoutValueForms);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "testSymbol");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
+            Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
 
             ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
             Assert.IsNotNull(paramSymbol);
@@ -741,7 +741,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
         {
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ArrayConfigForSymbolWithValueFormsIncludingIdentity);
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "testSymbol");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
+            Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
 
             ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
             Assert.IsNotNull(paramSymbol);
@@ -759,7 +759,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
         {
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ConfigWithObjectValueFormDefinitionAddIdentityTrue);
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "testSymbol");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
+            Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
 
             ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
             Assert.IsNotNull(paramSymbol);
@@ -777,7 +777,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
         {
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ConfigWithObjectValueFormDefinitionAddIdentityFalse);
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "testSymbol");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
+            Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
 
             ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
             Assert.IsNotNull(paramSymbol);
@@ -794,7 +794,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
         {
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ObjectConfigParameterSymbolWithIdentityFormAndAddIdentityFalse);
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "testSymbol");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
+            Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
 
             ParameterSymbol? nameSymbol = symbolInfo as ParameterSymbol;
             Assert.IsNotNull(nameSymbol);
@@ -811,7 +811,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
         {
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ObjectConfigParameterSymbolWithIdentityFormAndAddIdentityTrue);
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "testSymbol");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
+            Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
 
             ParameterSymbol? nameSymbol = symbolInfo as ParameterSymbol;
             Assert.IsNotNull(nameSymbol);
@@ -828,7 +828,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
         {
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ParameterConfigObjectValueFormWithIdentityAndAddIdentityUnspecified);
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "testSymbol");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
+            Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
 
             ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
             Assert.IsNotNull(paramSymbol);
@@ -846,7 +846,7 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
         {
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ParameterConfigObjectValueFormWithoutIdentityAndAddIdentityUnspecified);
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "testSymbol");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
+            Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
 
             ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
             Assert.IsNotNull(paramSymbol);

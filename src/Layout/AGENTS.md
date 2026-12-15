@@ -40,6 +40,10 @@ Downlevel test runtimes are acquired by
 [`eng/restore-toolset.ps1`](../../eng/restore-toolset.ps1) and
 [`.sh`](../../eng/restore-toolset.sh) and overlaid by
 [`OverlaySdkOnLKG.targets`](redist/targets/OverlaySdkOnLKG.targets).
+For stabilized runtimes, the scripts record the build-stamped version in
+`.sdk-runtime-build-version` so a stale runtime is replaced when the build changes.
+The cross-architecture sidecar overlay excludes current-band .NET and ASP.NET Core
+runtimes to avoid overwriting the runtimes staged by the SDK.
 Targeting packs required by offline tests belong in that test-only overlay too,
 not in `BundledLayoutPackage`. Keep their versions aligned with
 `GenerateBundledVersions.targets`.
@@ -159,10 +163,25 @@ destinations retain the supplied version spelling; the package-path resolver in
 [`WorkloadManifestLayout.cs`](../Tasks/sdk-tasks/WorkloadManifestLayout.cs) keeps
 these separate.
 
-Test stale-file cleanup by running `LayoutManifests` directly. A full installer
-build first deletes the whole destination in
-[`LayoutBundledComponents`](redist/targets/GenerateInstallerLayout.targets), which
-hides cleanup bugs.
+Test stale-file cleanup by running `LayoutManifests` directly. When
+[`LayoutBundledComponents`](redist/targets/GenerateInstallerLayout.targets) uses its
+legacy path, a full installer build first deletes the whole destination,
+which hides cleanup bugs.
+
+### Bundled component layout ownership
+
+In [`LayoutBundledComponents`](redist/targets/GenerateInstallerLayout.targets),
+limit stale-file cleanup to files the layout owns: root runtime files and files
+under `host`, `shared`, `packs`, `library-packs`, and `sdk/<version>`. Files directly
+under `sdk` are not owned. When changing an output source or destination, update
+both the expected and existing output inventories and cover stale, missing, and
+unowned files in [`IncrementalLayoutTests`](../../test/sdk-tasks.Tests/IncrementalLayoutTests.cs).
+
+Keep every archive input in both manifests: the combined manifest determines
+whether the archive target runs at all.
+
+Keep test project outputs out of the redist staging tree. The bundled SDK copy
+reads that tree, so test outputs can leak into the SDK and invalidate warm builds.
 
 ### Workload metadata and root shim ownership
 

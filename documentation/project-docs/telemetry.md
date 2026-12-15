@@ -5,6 +5,7 @@
 - [.NET SDK Telemetry Documentation](#net-sdk-telemetry-documentation)
   - [Table of Contents](#table-of-contents)
   - [How to Control Telemetry](#how-to-control-telemetry)
+    - [MTP test-host trace context](#mtp-test-host-trace-context)
   - [CLI Activity Duration Metrics](#cli-activity-duration-metrics)
   - [Common Properties Collected](#common-properties-collected)
     - [Copilot session correlation](#copilot-session-correlation)
@@ -79,6 +80,19 @@ In addition to the default Application Insights exporter, the SDK can also expor
 
 When the OTLP exporter is enabled, all standard OpenTelemetry OTLP environment variables (endpoint, protocol, headers, timeout, etc.) are honored by the OpenTelemetry SDK's `OtlpExporterOptions` to configure the export destination.
 
+### MTP test-host trace context
+
+When `dotnet test` has an active W3C activity, the [MTP launcher](../../src/Cli/dotnet/Commands/Test/MTP/TestApplication.cs)
+passes that activity's `TRACEPARENT` and, when present, its `TRACESTATE` to spawned
+Microsoft.Testing.Platform processes.
+Test hosts with MTP OpenTelemetry instrumentation can therefore nest beneath the CLI
+invocation, rather than starting a separate trace or becoming its sibling under an incoming
+parent. Like MTP, the CLI trims surrounding whitespace from incoming `TRACEPARENT` and
+`TRACESTATE` environment variables. A `TRACEPARENT` supplied by a launch profile or
+`--environment` takes precedence; in that case the launcher does not inject either CLI
+header. An explicit `TRACESTATE` is also honored. When no CLI context is injected,
+normal environment inheritance applies.
+
 ### Telemetry Delivery
 
 The CLI uses Azure Monitor OpenTelemetry Exporter 1.9.0 or later for trace serialization, persistent storage,
@@ -95,8 +109,10 @@ and delivery. [TelemetryClient](../../src/Cli/dotnet/Telemetry/TelemetryClient.c
   use a separate 300-ms trace allowance in each runtime; there is no cross-runtime deadline coordination.
   Normal exports before shutdown remain network-first; this is not synchronous
   persistence of every ended span, and abrupt termination can lose queued spans. An upload already in flight
-  can still delay shutdown. Successful local shutdown waits for the batch processor to finish rather than
-  applying the old 10-ms timeout to persistence. Failed-command persistence is subject to the 300-ms timeout.
+  can still delay shutdown. Successful local shutdown gives the trace batch processor 100 ms to finalize
+  persistence; the zero drain budget prevents waiting for the subsequent upload. This is long enough for a cold
+  exporter to complete its atomic file write without reintroducing an unbounded exit delay. Failed-command
+  persistence is subject to the 300-ms timeout.
 2. **Subsequent invocations.** Azure schedules an eager background drain after a 50-ms startup delay; actual
   start time also depends on thread scheduling and storage work. The two-minute periodic retry timer remains.
   Accepted payloads are deleted; retryable failures remain for later attempts. Storage partitioning, retention,
@@ -118,8 +134,8 @@ and delivery. [TelemetryClient](../../src/Cli/dotnet/Telemetry/TelemetryClient.c
   be persisted, and a timeout can leave telemetry undelivered.
 4. **Persistent MSBuild hosts.** A logger finishes a build request with nonterminal `ForceFlush`, allowing the
   same provider to handle later builds. Locally the SDK enables
-  `Azure.Monitor.OpenTelemetry.Exporter.PersistOnForceFlush`; process exit uses `Shutdown`. CI uses a bounded
-  network-first flush. A force-flush result is not an ingestion acknowledgment.
+  `Azure.Monitor.OpenTelemetry.Exporter.PersistOnForceFlush` and gives trace persistence 100 ms; process exit uses
+  `Shutdown`. CI uses a bounded network-first flush. A force-flush result is not an ingestion acknowledgment.
 
 These Azure settings are process-wide. OTLP-enabled invocations retain bounded provider shutdown, and the trace
 and metric providers share the configured wait budget. This bounds provider waits, not all process-exit work. Azure's

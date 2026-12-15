@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class MarkAllNonSerializableFieldsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         [WorkItem(858655, "DevDiv")]
         public async Task CA2235WithOnlyPrimitiveFieldsAsync()
@@ -38,7 +40,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     internal bool b2;
                                     private bool b3;
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Imports System
@@ -58,7 +60,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     Friend b2 As Boolean
                                     Private b3 As Boolean
                                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -74,7 +76,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     internal const int i2 = 54;
                                     private const int i3 = 96;
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Imports System
@@ -86,7 +88,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     Friend Const i2 As Integer = 54
                                     Private Const i3 As Integer = 96
                                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -102,7 +104,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     internal int I2 { get; } = 54;
                                     private int I3 { get; } = 96;
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Imports System
@@ -133,7 +135,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     Friend Property AI2 As Integer = 54
                                     Private Property AI3 As Integer = 96
                                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -151,7 +153,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     public bool? NB = true;
                                     public Version V = new Version(1, 1, 12, 2);
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Imports System
@@ -164,7 +166,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     Public NB As Boolean? = true
                                     Public V As Version = New Version(1, 1, 12, 2)
                                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -180,7 +182,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         [NonSerialized]
                                         public Action<string> SomeAction;
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Imports System
@@ -190,7 +192,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         <NonSerialized>
                                         Public SomeAction As Action(Of String)
                                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -208,7 +210,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     internal SerializableType s2;
                                     private SerializableType s3;
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Imports System
@@ -223,7 +225,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     Friend s2 As SerializableType
                                     Private s3 As SerializableType
                                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -244,7 +246,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     internal NonSerializableType s2;
                                     private NonSerializableType s3;
                                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA2235CSharpResultAt(12, 50, "s2", "CA2235WithNonPublicNonSerializableFields", "NonSerializableType"),
                 GetCA2235CSharpResultAt(13, 49, "s3", "CA2235WithNonPublicNonSerializableFields", "NonSerializableType"));
 
@@ -263,7 +265,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     Friend s2 As NonSerializableType
                                     Private s3 As NonSerializableType
                                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetCA2235BasicResultAt(12, 28, "s2", "CA2235WithNonPublicNonSerializableFields", "NonSerializableType"),
                 GetCA2235BasicResultAt(13, 29, "s3", "CA2235WithNonPublicNonSerializableFields", "NonSerializableType"));
         }
@@ -294,7 +296,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     internal NonSerializableType {|CA2235:s2|};
                                     private NonSerializableType {|CA2235:s3|};
                                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA2235CSharpResultAt(12, 50, "s2", "CA2235WithNonPublicNonSerializableFields", "NonSerializableType"),
                 GetCA2235CSharpResultAt(13, 49, "s3", "CA2235WithNonPublicNonSerializableFields", "NonSerializableType"));
 
@@ -320,7 +322,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     Friend {|CA2235:s2|} As NonSerializableType
                                     Private {|CA2235:s3|} As NonSerializableType
                                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetCA2235BasicResultAt(12, 28, "s2", "CA2235WithNonPublicNonSerializableFields", "NonSerializableType"),
                 GetCA2235BasicResultAt(13, 29, "s3", "CA2235WithNonPublicNonSerializableFields", "NonSerializableType"));
         }
@@ -343,7 +345,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     internal SerializableType s2;
                                     private NonSerializableType s3;
                                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA2235CSharpResultAt(11, 48, "s1", "CA2235InternalWithNonPublicNonSerializableFields", "NonSerializableType"),
                 GetCA2235CSharpResultAt(13, 49, "s3", "CA2235InternalWithNonPublicNonSerializableFields", "NonSerializableType"));
 
@@ -362,7 +364,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     Friend s2 As SerializableType
                                     Private s3 As NonSerializableType
                                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetCA2235BasicResultAt(11, 28, "s1", "CA2235InternalWithNonPublicNonSerializableFields", "NonSerializableType"),
                 GetCA2235BasicResultAt(13, 29, "s3", "CA2235InternalWithNonPublicNonSerializableFields", "NonSerializableType"));
         }
@@ -384,7 +386,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     public SerializableType s1;
                                     internal NonSerializableType s2 {get; set; }
                                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA2235CSharpResultAt(12, 50, "s2", "CA2235WithNonSerializableAutoProperties", "NonSerializableType"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -401,7 +403,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     Public s1 As SerializableType
                                     Friend Property s2 As NonSerializableType
                                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetCA2235BasicResultAt(12, 37, "s2", "CA2235WithNonSerializableAutoProperties", "NonSerializableType"));
         }
 
@@ -431,7 +433,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     // Test0.cs(12,52): warning CA2235: Field s2 is a member of type CA2235WithNonSerializableArray which is serializable but is of type NonSerializableType[] which is not serializable
                     GetCA2235CSharpResultAt(12, 52, "s2", "CA2235WithNonSerializableArray", "NonSerializableType[]"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -456,7 +458,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     // Test0.vb(12,37): warning CA2235: Field s2 is a member of type CA2235WithNonSerializableArray which is serializable but is of type NonSerializableType() which is not serializable
                     GetCA2235BasicResultAt(12, 37, "s2", "CA2235WithNonSerializableArray", "NonSerializableType()"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -480,7 +482,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     public E1 s1;
                                     internal E2 s2;
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Imports System
@@ -497,7 +499,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     Public s1 As E1
                                     Friend Property s2 As E2
                                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1510, "https://github.com/dotnet/roslyn-analyzers/issues/1510")]
@@ -511,7 +513,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                 {
                                     public DateTime s1;
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Imports System
@@ -520,7 +522,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                 Friend Class CA2235WithDateTimeField
                                     Public s1 As DateTime
                                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1510, "https://github.com/dotnet/roslyn-analyzers/issues/1510")]
@@ -534,7 +536,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                 {
                                     public long? s1;
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Imports System
@@ -543,7 +545,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                 Friend Class CA2235WithNullableField
                                     Public s1 As Long?
                                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -563,7 +565,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     internal T s2;
                                     private delegate void s3();
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Imports System
@@ -576,7 +578,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     Friend s2 As T
                                     Private Delegate Sub s3()
                                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1883, "https://github.com/dotnet/roslyn-analyzers/issues/1883")]
@@ -592,7 +594,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     public const NonSerializableType s1 = null;
                                     public static NonSerializableType s2;
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Imports System
@@ -604,7 +606,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     Public Const s1 As Object = Nothing
                                     Public Shared s2 As NonSerializableType
                                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1970, "https://github.com/dotnet/roslyn-analyzers/issues/1970")]
@@ -622,7 +624,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     public CA2235WithISerializableImplementation(SerializationInfo info, StreamingContext context) { }
                                     public void GetObjectData(SerializationInfo info, StreamingContext context) { }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Imports System
@@ -639,7 +641,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     Private Sub GetObjectData(Info As SerializationInfo, Context As StreamingContext) Implements ISerializable.GetObjectData
                                     End Sub
                                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         internal static readonly string CA2235Message = MicrosoftNetCoreAnalyzersResources.MarkAllNonSerializableFieldsMessage;

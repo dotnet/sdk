@@ -67,6 +67,16 @@
   <Import Project="AotDependencies.props" />
   <Import Project="AotSourceFiles.props" />
 
+  <Target Name="SetSystemCommandLineExecutableNameForOptimizedPublish"
+          BeforeTargets="WriteIlcRspFileForCompilation"
+          Condition="'$(_UseOptimizedPublish)' == 'true'">
+    <ItemGroup>
+      <RuntimeHostConfigurationOption Include="System.CommandLine.ExecutableName"
+                                      Value="$(_SystemCommandLineExecutableName)"
+                                      Trim="false" />
+    </ItemGroup>
+  </Target>
+
   <ItemGroup>
     <Compile Include="NativeEntryPoint.cs" />
     <Compile Include="MSBuildSdkResolverRegistration.cs" />
@@ -104,5 +114,17 @@
 
   <Import Project="$(RepositoryEngineeringDir)common\native\LocateNativeCompiler.targets"
       Condition="'$(UseCommonLocateNativeCompilerTarget)' == 'true'" />
+
+  <!-- MSVC can keep the import library's old timestamp when the exports are unchanged.
+       Keep it tracked as a linker output, but refresh its timestamp after the DLL is linked
+       so an unchanged build can skip linking.
+       Workaround: Remove after https://github.com/dotnet/runtime/issues/137942 flows into the SDK. -->
+  <Target Name="_RefreshNativeImportLibraryTimestamp"
+          AfterTargets="LinkNative"
+          Condition="$([MSBuild]::IsOSPlatform('Windows')) and Exists('$(NativeBinary)') and Exists('$(NativeImportLibrary)')"
+          Inputs="$(NativeBinary)"
+          Outputs="$(NativeImportLibrary)">
+    <Touch Files="$(NativeImportLibrary)" AlwaysCreate="false" />
+  </Target>
 
 </Project>

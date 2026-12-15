@@ -12,6 +12,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotUseDSATests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestCreateObjectOfDSADerivedClassWithoutParameterDiagnosticAsync()
         {
@@ -40,7 +42,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(8, 22, "DSACng"),
                     },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -71,7 +73,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(8, 22, "DSACng"),
                     },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -102,7 +104,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(8, 22, "DSACng"),
                     },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -133,7 +135,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(8, 22, "DSACng"),
                     },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -150,7 +152,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         return dsa;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 9, "DSA"));
         }
 
@@ -168,7 +170,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         DSA GetDSA(DSA dsa) => dsa;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 32, "DSA"));
         }
 
@@ -186,7 +188,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var asymmetricAlgorithm = AsymmetricAlgorithm.Create("DSA");
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 35, "DSA"));
         }
 
@@ -204,7 +206,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var asymmetricAlgorithm = AsymmetricAlgorithm.Create("dSa");
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 35, "dSa"));
         }
 
@@ -222,7 +224,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var asymmetricAlgorithm = AsymmetricAlgorithm.Create("System.Security.Cryptography.DSA");
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 35, "System.Security.Cryptography.DSA"));
         }
 
@@ -240,7 +242,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("DSA");
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 28, "DSA"));
         }
 
@@ -258,7 +260,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("System.Security.Cryptography.DSA");
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 28, "System.Security.Cryptography.DSA"));
         }
 
@@ -275,7 +277,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var asymmetricAlgorithm = AsymmetricAlgorithm.Create("ECDsa");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -291,7 +293,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("ECDsa");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -307,7 +309,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("ECDsa", 1024);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -323,7 +325,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         return;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)
