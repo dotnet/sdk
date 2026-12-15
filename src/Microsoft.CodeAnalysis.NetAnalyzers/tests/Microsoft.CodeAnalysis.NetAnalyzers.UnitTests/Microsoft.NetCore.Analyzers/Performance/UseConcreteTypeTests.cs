@@ -1011,6 +1011,159 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
         }
 
         [TestMethod]
+        [DataRow("Pair<List<int>, int[], bool>", "T1, T2, T3", "T2", "T1")]
+        [DataRow("Pair<List<int>, int[]>", "T1, T2", "T2", "T1")]
+        [DataRow("Pair<int>", "T", "int[]", "List<int>")]
+        [DataRow("Pair", "", "int[]", "List<int>")]
+        public async Task ShouldNotTrigger_CustomDeconstruction(string type, string typeParameters, string firstType, string secondType)
+        {
+            string declaration = string.IsNullOrEmpty(typeParameters) ? "Pair" : $"Pair<{typeParameters}>";
+            await TestCSAsync($$"""
+                using System.Collections.Generic;
+
+                public class PairConsumer
+                {
+                    public void M()
+                    {
+                        IList<int> x = new List<int>(), y = new int[0];
+                        (x, y) = new {{type}}();
+                        x.Clear();
+                        y.Clear();
+                        var (a, b) = new {{type}}();
+                    }
+                }
+
+                public sealed class {{declaration}}
+                {
+                    public void Deconstruct(out {{firstType}} first, out {{secondType}} second)
+                    {
+                        first = default;
+                        second = default;
+                    }
+                }
+                """);
+        }
+
+        [TestMethod]
+        [DataRow("(x, y)", "new Pair()")]
+        [DataRow("(x, y)", "(Pair)MakeTuple()")]
+        [DataRow("(x, y)", "(new int[0], new List<int>())")]
+        [DataRow("(_, (x, y))", "(0, new Pair())")]
+        public async Task ShouldNotTrigger_UnknownDeconstruction(string target, string value)
+        {
+            await TestCSAsync($$"""
+                using System.Collections.Generic;
+
+                public class C
+                {
+                    public void M()
+                    {
+                        IList<int> x = new List<int>(), y = new int[0];
+                        {{target}} = {{value}};
+                        x.Clear();
+                        y.Clear();
+                    }
+
+                    public (List<int>, int[]) MakeTuple() => (new List<int>(), new int[0]);
+                }
+
+                public sealed class Pair
+                {
+                    public static explicit operator Pair((List<int>, int[]) value) => new Pair();
+                }
+
+                public static class Extensions
+                {
+                    public static void Deconstruct(this Pair pair, out int[] first, out List<int> second)
+                    {
+                        first = new int[0];
+                        second = new List<int>();
+                    }
+                }
+                """);
+        }
+
+        [TestMethod]
+        public async Task ShouldNotTrigger_ParameterReassignedByCustomDeconstruction()
+        {
+            await TestCSAsync("""
+                using System.Collections.Generic;
+
+                public class C
+                {
+                    public void Run() => Use(new List<int>());
+
+                    private void Use(IList<int> items)
+                    {
+                        (items, _) = new Pair();
+                        items.Clear();
+                    }
+                }
+
+                public sealed class Pair
+                {
+                    public void Deconstruct(out int[] first, out int second)
+                    {
+                        first = new int[0];
+                        second = 0;
+                    }
+                }
+                """);
+        }
+
+        [TestMethod]
+        [DataRow("(x, y)", "(int[], List<int>)", "(new int[0], new List<int>())")]
+        [DataRow("(_, _, _, _, _, _, _, x, y)", "(int, int, int, int, int, int, int, int[], List<int>)", "(0, 0, 0, 0, 0, 0, 0, new int[0], new List<int>())")]
+        [DataRow("(_, (x, y))", "(int, (int[], List<int>))", "(0, (new int[0], new List<int>()))")]
+        public async Task ShouldNotTrigger_TupleDeconstructionWithDifferentAssignments(string target, string returnType, string value)
+        {
+            await TestCSAsync($$"""
+                using System.Collections.Generic;
+
+                public class C
+                {
+                    public void M()
+                    {
+                        IList<int> x = new List<int>(), y = new int[0];
+                        {{target}} = Make();
+                        x.Clear();
+                        y.Clear();
+                    }
+
+                    public {{returnType}} Make() => {{value}};
+                }
+                """);
+        }
+
+        [TestMethod]
+        [DataRow("(x, y)", "(List<int>, int[])", "(new List<int>(), new int[0])")]
+        [DataRow("(_, _, _, _, _, _, _, x, y)", "(int, int, int, int, int, int, int, List<int>, int[])", "(0, 0, 0, 0, 0, 0, 0, new List<int>(), new int[0])")]
+        [DataRow("(_, (x, y))", "(int, (List<int>, int[]))", "(0, (new List<int>(), new int[0]))")]
+        public async Task ShouldTrigger_TupleDeconstruction(string target, string returnType, string value)
+        {
+            await TestCSAsync($$"""
+                using System.Collections.Generic;
+
+                public class C
+                {
+                    public void M()
+                    {
+                        IList<int> {|#0:x|}, {|#1:y|};
+                        {{target}} = Make();
+                        x.Clear();
+                        y.GetEnumerator();
+                    }
+
+                    public {{returnType}} Make() => {{value}};
+                }
+                """,
+                VerifyCS.Diagnostic(UseConcreteTypeAnalyzer.UseConcreteTypeForLocal)
+                    .WithLocation(0).WithArguments("x", "System.Collections.Generic.IList<int>", "System.Collections.Generic.List<int>"),
+                VerifyCS.Diagnostic(UseConcreteTypeAnalyzer.UseConcreteTypeForLocal)
+                    .WithLocation(1).WithArguments("y", "System.Collections.Generic.IList<int>", "int[]"));
+        }
+
+        [TestMethod]
         public async Task Locals()
         {
             const string Source = @"
