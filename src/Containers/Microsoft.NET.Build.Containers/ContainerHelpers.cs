@@ -69,7 +69,8 @@ public static class ContainerHelpers
             error = ParsePortError.InvalidPortNumber;
         }
 
-        if (!Enum.TryParse(portType, out PortType t))
+        // Enum.TryParse also accepts numeric and comma-separated values; only the exact names are valid.
+        if (!Enum.TryParse(portType, out PortType t) || Enum.GetName(t) != portType)
         {
             if (!string.IsNullOrEmpty(portType))
             {
