@@ -66,9 +66,9 @@ Review the affected area for:
 ## Check user-facing documentation (dotnet/docs)
 
 User-facing SDK documentation lives in [dotnet/docs](https://github.com/dotnet/docs).
-Check whether dotnet/docs needs an update when a change adds, removes, or alters a
-command, option, MSBuild property, item, target, diagnostic, telemetry data point,
-template, analyzer, or default behavior. Route the update by category:
+Check whether dotnet/docs needs an update when a change adds, removes, or alters behavior
+that users can observe or depend on. A change can match more than one route below; follow
+each route that applies:
 
 - **Breaking change:** recommend the `breaking-change` label on the issue and PR and follow
   the [required breaking-change process](../../../documentation/project-docs/breaking-change-guidelines.md#required-process-for-all-net-sdk-breaking-changes).
@@ -82,9 +82,9 @@ template, analyzer, or default behavior. Route the update by category:
   and recommend the `Area-Telemetry` label, whose policy reply asks for a matching
   dotnet/docs issue.
 - **New CA rule:** follow the [add-net-analyzer documentation step](../add-net-analyzer/SKILL.md#9-documentation).
-- **Any other new or changed user-visible behavior:** recommend filing a dotnet/docs issue
-  that describes the change, linked from the PR. Recommend the `Document for new feature`
-  label for new features.
+- **Other user-visible behavior:** if no route above already requests the dotnet/docs
+  update, recommend filing a dotnet/docs issue that describes the change, linked from the
+  PR. Recommend the `Document for new feature` label for new features.
 
 Recommend labels and dotnet/docs issues in the handoff; do not apply labels or file issues
 unless asked.
