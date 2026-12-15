@@ -10,6 +10,9 @@ namespace Microsoft.NET.Sdk.StaticWebAssets.Tool;
 
 internal static class Program
 {
+    private const int DefaultZstandardQuality = 19;
+    private const int MaxHttpZstandardWindowLog2 = 23;
+
     public static int Main(string[] args)
     {
         RootCommand rootCommand = new();
@@ -44,6 +47,40 @@ internal static class Program
                 parseResults.GetValue(sourcesOption),
                 parseResults.GetValue(outputsOption),
                 (source, output) => new BrotliStream(output, c));
+        });
+
+        Command zstd = new("zstd");
+
+        Option<int> qualityOption = new("-c")
+        {
+            DefaultValueFactory = (_) => DefaultZstandardQuality,
+            Description = "The quality level for the Zstandard compression algorithm, from 1 to 22."
+        };
+
+        zstd.Add(qualityOption);
+        zstd.Add(sourcesOption);
+        zstd.Add(outputsOption);
+
+        rootCommand.Add(zstd);
+
+        zstd.SetAction((ParseResult parseResults) =>
+        {
+            var options = new ZstandardCompressionOptions
+            {
+                Quality = parseResults.GetValue(qualityOption),
+                // Browsers reject 'zstd' content encoded responses that use a window larger than 8 MB (RFC 9659).
+                WindowLog2 = MaxHttpZstandardWindowLog2,
+            };
+
+            CompressFiles(
+                parseResults.GetValue(sourcesOption),
+                parseResults.GetValue(outputsOption),
+                (source, output) =>
+                {
+                    var stream = new ZstandardStream(output, options, leaveOpen: false);
+                    stream.SetSourceLength(source.Length);
+                    return stream;
+                });
         });
 
         return rootCommand.Parse(args).Invoke();
