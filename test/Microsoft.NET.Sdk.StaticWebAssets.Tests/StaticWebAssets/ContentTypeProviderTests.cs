@@ -93,6 +93,7 @@ public class ContentTypeProviderTests
     [TestMethod]
     [DataRow("something.unknown.gz", "application/x-gzip")]
     [DataRow("something.unknown.br", "application/octet-stream")]
+    [DataRow("something.unknown.zst", "application/octet-stream")]
     public void GetContentType_ReturnsGzipOrBrotliForUnknownCompressedMappings(string path, string expectedMapping)
     {
         // Arrange
@@ -108,6 +109,7 @@ public class ContentTypeProviderTests
     [TestMethod]
     [DataRow("Fake-License.txt.gz")]
     [DataRow("Fake-License.txt.br")]
+    [DataRow("Fake-License.txt.zst")]
     public void GetContentType_ReturnsTextPlainForCompressedTextFiles(string path)
     {
         // Arrange
