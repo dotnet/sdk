@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotAlwaysSkipTokenValidationInDelegatesTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         [DataRow("AudienceValidator = [|(a, b, c)")]
         [DataRow("LifetimeValidator = [|(a, b, c, d)")]
@@ -274,7 +276,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                             .Solution;
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         // Ideally we could detect this but we'll have to rely on CodeQL instead for more robust detection.
@@ -346,7 +348,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                             .Solution;
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -563,7 +565,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 """);
         }
 
-        private static async Task VerifyCSharpAnalyzerAsync(string source, params DiagnosticResult[] expected)
+        private async Task VerifyCSharpAnalyzerAsync(string source, params DiagnosticResult[] expected)
         {
             var csharpTest = new VerifyCS.Test
             {
@@ -576,7 +578,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
             csharpTest.ExpectedDiagnostics.AddRange(expected);
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
     }
 }

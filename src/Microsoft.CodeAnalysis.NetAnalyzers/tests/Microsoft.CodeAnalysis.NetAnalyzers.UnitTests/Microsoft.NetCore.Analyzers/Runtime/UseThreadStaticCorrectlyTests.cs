@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class UseThreadStaticsCorrectlyTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         [DataRow("public", "object")]
         [DataRow("public", "int")]
@@ -43,7 +45,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         {{visibility}} static event EventHandler Ev;
                                     }
 
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -66,7 +68,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         {visibility} Shared t_value As {type}
                                     End Class
 
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -105,7 +107,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(UseThreadStaticCorrectly.NonStaticFieldRule).WithLocation(1).WithArguments("ThreadStatic", "Prop"),
                     VerifyCS.Diagnostic(UseThreadStaticCorrectly.NonStaticFieldRule).WithLocation(2).WithArguments("ThreadStatic", "Value"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -126,7 +128,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         {{visibility}} {|#0:t_value|} As {{type}}
                                     End Class
 
-                    """,
+                    """, TestContext.CancellationToken,
                 VerifyVB.Diagnostic(UseThreadStaticCorrectly.NonStaticFieldRule).WithLocation(0).WithArguments("ThreadStatic", "t_value"));
         }
 
@@ -149,7 +151,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         private static {{type}} t_value {|CA2019:= {{initializer}}|};
                                     }
 
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -168,7 +170,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         Private Shared t_value As {{type}} {|CA2019:= {{initializer}}|}
                                     End Class
 
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -209,7 +211,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(UseThreadStaticCorrectly.NonStaticFieldRule).WithLocation(2).WithArguments("ContextStatic", "Prop"),
                     VerifyCS.Diagnostic(UseThreadStaticCorrectly.NonStaticFieldRule).WithLocation(3).WithArguments("ThreadStatic", "_thread"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -241,7 +243,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyVB.Diagnostic(UseThreadStaticCorrectly.NonStaticFieldRule).WithLocation(0).WithArguments("ContextStatic", "_context"),
                     VerifyVB.Diagnostic(UseThreadStaticCorrectly.NonStaticFieldRule).WithLocation(1).WithArguments("FixedAddressValueType", "_fixed"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -290,7 +292,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(UseThreadStaticCorrectly.NonStaticFieldRule).WithLocation(4).WithArguments("ThreadStatic", "First"),
                     VerifyCS.Diagnostic(UseThreadStaticCorrectly.NonStaticFieldRule).WithLocation(5).WithArguments("ThreadStatic", "Second"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -363,7 +365,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(UseThreadStaticCorrectly.UnsupportedTypeFieldRule).WithLocation(7).WithArguments("FixedAddressValueType", "s_enum"),
                     VerifyCS.Diagnostic(UseThreadStaticCorrectly.UnsupportedTypeFieldRule).WithLocation(8).WithArguments("FixedAddressValueType", "s_typeParameterEnum"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -395,7 +397,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(UseThreadStaticCorrectly.UnsupportedTypeFieldRule).WithLocation(0).WithArguments("FixedAddressValueType", "s_pointer"),
                     VerifyCS.Diagnostic(UseThreadStaticCorrectly.UnsupportedTypeFieldRule).WithLocation(1).WithArguments("FixedAddressValueType", "s_functionPointer"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -417,7 +419,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     VerifyCS.Diagnostic(UseThreadStaticCorrectly.NonStaticFieldRule).WithLocation(0).WithArguments("FixedAddressValueType", "_object"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -450,7 +452,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyVB.Diagnostic(UseThreadStaticCorrectly.UnsupportedTypeFieldRule).WithLocation(1).WithArguments("FixedAddressValueType", "s_string"),
                     VerifyVB.Diagnostic(UseThreadStaticCorrectly.UnsupportedTypeFieldRule).WithLocation(2).WithArguments("FixedAddressValueType", "s_int"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -506,7 +508,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(UseThreadStaticCorrectly.NotPInvokeRule).WithLocation(2).WithArguments("SuppressGCTransition", "StaticHelper"),
                     VerifyCS.Diagnostic(UseThreadStaticCorrectly.NotPInvokeRule).WithLocation(3).WithArguments("SuppressGCTransition", "ManagedPartial"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -540,7 +542,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(UseThreadStaticCorrectly.NotPInvokeRule).WithLocation(0).WithArguments("SuppressGCTransition", "ManagedLocal"),
                     VerifyCS.Diagnostic(UseThreadStaticCorrectly.NotPInvokeRule).WithLocation(1).WithArguments("SuppressGCTransition", "lambda expression"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -571,7 +573,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     VerifyVB.Diagnostic(UseThreadStaticCorrectly.NotPInvokeRule).WithLocation(0).WithArguments("SuppressGCTransition", "Managed"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

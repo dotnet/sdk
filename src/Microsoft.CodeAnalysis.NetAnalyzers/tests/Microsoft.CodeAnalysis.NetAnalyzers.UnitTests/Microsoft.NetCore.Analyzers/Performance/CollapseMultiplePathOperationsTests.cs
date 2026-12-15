@@ -10,6 +10,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     [TestClass]
     public class CollapseMultiplePathOperationsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task NoDiagnostic_SingleCombineCall()
         {
@@ -24,7 +26,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(csCode);
+            await VerifyCS.VerifyAnalyzerAsync(csCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -41,7 +43,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(csCode);
+            await VerifyCS.VerifyAnalyzerAsync(csCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -69,7 +71,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -97,7 +99,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -125,7 +127,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -149,7 +151,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -166,7 +168,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(csCode);
+            await VerifyCS.VerifyAnalyzerAsync(csCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -194,7 +196,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -222,7 +224,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -256,7 +258,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -284,7 +286,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -312,7 +314,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -346,7 +348,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -363,7 +365,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(csCode);
+            await VerifyCS.VerifyAnalyzerAsync(csCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -380,7 +382,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(csCode);
+            await VerifyCS.VerifyAnalyzerAsync(csCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -397,7 +399,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(csCode);
+            await VerifyCS.VerifyAnalyzerAsync(csCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -425,7 +427,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(csCode, fixedCode, TestContext.CancellationToken);
         }
     }
 }

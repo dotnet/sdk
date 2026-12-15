@@ -20,6 +20,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     [TestClass]
     public class PreferDictionaryTryGetValueMethodsTests
     {
+        public TestContext TestContext { get; set; }
+
         #region C# Tests
 
         private static string FormatCSharpTemplate(string content) => $$"""
@@ -1482,7 +1484,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60,
                 ExpectedDiagnostics = { diagnostic },
                 DisabledDiagnostics = { PreferDictionaryTryMethodsOverContainsKeyGuardAnalyzer.PreferTryAddRuleId }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1517,7 +1519,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             if (version != default)
                 test.LanguageVersion = version;
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1556,7 +1558,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60,
                 ExpectedDiagnostics = { diagnostic },
                 DisabledDiagnostics = { PreferDictionaryTryMethodsOverContainsKeyGuardAnalyzer.PreferTryAddRuleId }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1581,7 +1583,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 TestCode = testCode,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60,
                 DisabledDiagnostics = { PreferDictionaryTryMethodsOverContainsKeyGuardAnalyzer.PreferTryAddRuleId }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private static readonly string[] s_DictionaryRefs = {
@@ -1621,7 +1623,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 {
                     TestCode = testCode,
                     ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-                }.RunAsync(CancellationToken.None);
+                }.RunAsync(TestContext.CancellationToken);
                 return;
             }
 
@@ -1643,7 +1645,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 FixedCode = fixedCode,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60,
                 ExpectedDiagnostics = { diagnostic }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1668,7 +1670,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 {
                     TestCode = testCode,
                     ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-                }.RunAsync(CancellationToken.None);
+                }.RunAsync(TestContext.CancellationToken);
                 return;
             }
 
@@ -1693,7 +1695,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 FixedCode = fixedCode,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60,
                 ExpectedDiagnostics = { diagnostic }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, CombinatorialData]
@@ -1748,7 +1750,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1813,7 +1815,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.CSharp8,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1853,7 +1855,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 .WithLocation(0)
                 .WithLocation(1);
 
-            await VerifyCS.VerifyCodeFixAsync(code, diagnostic, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(code, diagnostic, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1902,7 +1904,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         .WithLocation(0)
                         .WithLocation(1),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7217, "https://github.com/dotnet/roslyn-analyzers/issues/7217")]
@@ -1938,7 +1940,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                                 }
                                 """;
 
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7295, "https://github.com/dotnet/roslyn-analyzers/issues/7295")]
@@ -1962,7 +1964,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                                 }
                                 """;
 
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7295, "https://github.com/dotnet/roslyn-analyzers/issues/7295")]
@@ -1986,7 +1988,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                                 }
                                 """;
 
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7295, "https://github.com/dotnet/roslyn-analyzers/issues/7295")]
@@ -2011,7 +2013,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                                 }
                                 """;
 
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7295, "https://github.com/dotnet/roslyn-analyzers/issues/7295")]
@@ -2055,7 +2057,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     .WithLocation(0)
                     .WithLocation(1);
 
-            await VerifyCS.VerifyCodeFixAsync(code, result, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(code, result, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2102,7 +2104,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     VerifyCS.Diagnostic(PreferDictionaryTryMethodsOverContainsKeyGuardAnalyzer.PreferTryGetValueDiagnostic).WithLocation(2).WithLocation(3)
                 },
                 DisabledDiagnostics = { PreferDictionaryTryMethodsOverContainsKeyGuardAnalyzer.PreferTryAddRuleId }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2151,7 +2153,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     VerifyVB.Diagnostic(PreferDictionaryTryMethodsOverContainsKeyGuardAnalyzer.PreferTryGetValueDiagnostic).WithLocation(2).WithLocation(3)
                 },
                 DisabledDiagnostics = { PreferDictionaryTryMethodsOverContainsKeyGuardAnalyzer.PreferTryAddRuleId }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private static string CreateCSharpCode(string content)

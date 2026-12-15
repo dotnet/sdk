@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
     [TestClass]
     public class PreferJaggedArraysOverMultidimensionalTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharpSimpleMembersAsync()
         {
@@ -51,7 +53,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     int[,] InterfaceMethod(int[,] array);
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpDefaultResultAt(4, 19, "MultidimensionalArrayField"),
             GetCSharpDefaultResultAt(6, 19, "MultidimensionalArrayProperty"),
             GetCSharpReturnResultAt(11, 19, "MethodReturningMultidimensionalArray", "int[*,*]"),
@@ -95,7 +97,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     Function InterfaceMethod(array As Integer(,)) As Integer(,)
                 End Interface
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicDefaultResultAt(3, 12, "MultidimensionalArrayField"),
             GetBasicDefaultResultAt(5, 30, "MultidimensionalArrayProperty"),
             GetBasicReturnResultAt(11, 21, "MethodReturningMultidimensionalArray", "Integer(*,*)"),
@@ -126,7 +128,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
 
                     public void MethodWithJaggedArrayParameter(int[][] jaggedParameter) { }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -149,7 +151,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     Public Sub MethodWithJaggedArrayParameter(jaggedParameter As Integer()())
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -183,7 +185,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpDefaultResultAt(4, 27, "MultidimensionalArrayProperty"),
             GetCSharpReturnResultAt(9, 27, "MethodReturningMultidimensionalArray", "int[*,*]"));
         }
@@ -218,7 +220,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     End Function
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicDefaultResultAt(3, 42, "MultidimensionalArrayProperty"),
             GetBasicReturnResultAt(9, 33, "MethodReturningMultidimensionalArray", "Integer(*,*)"));
         }
@@ -237,7 +239,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     public int[,] MethodReturningMultidimensionalArray(int[,] array)
                         => null;
                 }
-                """,
+                """, TestContext.CancellationToken,
                 VerifyCS.Diagnostic(PreferJaggedArraysOverMultidimensionalAnalyzer.ReturnRule).WithLocation(0).WithArguments("MethodReturningMultidimensionalArray", "int[*,*]"),
                 VerifyCS.Diagnostic(PreferJaggedArraysOverMultidimensionalAnalyzer.DefaultRule).WithLocation(1).WithArguments("array"));
 
@@ -253,7 +255,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         Return Nothing
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 VerifyVB.Diagnostic(PreferJaggedArraysOverMultidimensionalAnalyzer.ReturnRule).WithLocation(0).WithArguments("MethodReturningMultidimensionalArray", "Integer(*,*)"),
                 VerifyVB.Diagnostic(PreferJaggedArraysOverMultidimensionalAnalyzer.DefaultRule).WithLocation(1).WithArguments("array"));
         }
@@ -271,7 +273,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 {
                     public int[,] MultidimensionalArrayProperty { get; set; }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 VerifyCS.Diagnostic(PreferJaggedArraysOverMultidimensionalAnalyzer.DefaultRule).WithLocation(0).WithArguments("MultidimensionalArrayProperty"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -284,7 +286,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
 
                     Public Property MultidimensionalArrayProperty As Integer(,) Implements IC.MultidimensionalArrayProperty
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 VerifyVB.Diagnostic(PreferJaggedArraysOverMultidimensionalAnalyzer.DefaultRule).WithLocation(0).WithArguments("MultidimensionalArrayProperty"));
         }
 

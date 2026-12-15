@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotDisableUsingServicePointManagerSecurityProtocolsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task DocSample1_CSharp_ViolationAsync()
         {
@@ -31,7 +33,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.ServiceModel.DisableUsingServicePointManagerSecurityProtocols", true);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, "SetSwitch"));
         }
 
@@ -48,7 +50,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.ServiceModel.DisableUsingServicePointManagerSecurityProtocols", true)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(7, 9, "SetSwitch"));
         }
 
@@ -65,7 +67,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.ServiceModel.DisableUsingServicePointManagerSecurityProtocols", false);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -79,7 +81,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.ServiceModel.DisableUsingServicePointManagerSecurityProtocols", false)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -96,7 +98,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.ServiceModel.DisableUsingServicePointManagerSecurityProtocols", true);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 9, "SetSwitch"));
         }
 
@@ -114,7 +116,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.ServiceModel.DisableUsingServicePointManagerSecurityProtocols", 1 + 2 == 3);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 9, "SetSwitch"));
         }
 
@@ -132,7 +134,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.ServiceModel.DisableUsingServicePointManagerSecurityProtocols", 1 == 1 ? true : false);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 9, "SetSwitch"));
         }
 
@@ -151,7 +153,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch(constSwitchName, true);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, "SetSwitch"));
         }
 
@@ -168,7 +170,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.ServiceModel.DisableUsingServicePointManagerSecurityProtocols", false);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -184,7 +186,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.ServiceModel.DisableUsingServicePointManagerSecurityProtocols", 1 + 2 != 3);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -200,7 +202,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.ServiceModel.DisableUsingServicePointManagerSecurityProtocols", 1 == 1 ? false : true);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -216,7 +218,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch(null, true);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -235,7 +237,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch(switchName, true);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 9, "SetSwitch"));
         }
 
@@ -253,7 +255,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.ServiceModel.DisableUsingServicePointManagerSecurityProtocols", bool.Parse("true"));
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -299,7 +301,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 test.ExpectedDiagnostics.Add(GetCSharpResultAt(9, 9, "SetSwitch"));
             }
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)

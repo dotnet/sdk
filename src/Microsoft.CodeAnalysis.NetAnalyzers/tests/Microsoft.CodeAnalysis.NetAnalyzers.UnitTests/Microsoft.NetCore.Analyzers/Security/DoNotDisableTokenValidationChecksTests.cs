@@ -13,6 +13,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotDisableTokenValidationChecksTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestLiteralDiagnostic()
         {
@@ -222,7 +224,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 """);
         }
 
-        private static async Task VerifyCSharpAnalyzerAsync(string source, params DiagnosticResult[] expected)
+        private async Task VerifyCSharpAnalyzerAsync(string source, params DiagnosticResult[] expected)
         {
             var csharpTest = new VerifyCS.Test
             {
@@ -235,7 +237,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
             csharpTest.ExpectedDiagnostics.AddRange(expected);
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
     }
 }

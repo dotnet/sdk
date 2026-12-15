@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class UriReturnValuesShouldNotBeStringsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA1055NoWarningWithUrlAsync()
         {
@@ -26,7 +28,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                         public Uri GetUrl() { throw new NotImplementedException(); }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -39,7 +41,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                         public int GetUrl() { throw new NotImplementedException(); }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -54,7 +56,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public string GetUrl() { throw new NotImplementedException(); }
                     }
 
-                """, GetCA1055CSharpResultAt(6, 23, "A.GetUrl()"));
+                """, TestContext.CancellationToken, GetCA1055CSharpResultAt(6, 23, "A.GetUrl()"));
         }
 
         [TestMethod]
@@ -67,7 +69,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                         public string GetMethod() { throw new NotImplementedException(); }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -80,7 +82,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                         private string GetUrl() { throw new NotImplementedException(); }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -93,7 +95,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                         public string GetUrl(Uri u) { throw new NotImplementedException(); }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -114,7 +116,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         protected override string GetUrl() { throw new NotImplementedException(); }
                     }
 
-                """, GetCA1055CSharpResultAt(6, 34, "Base.GetUrl()"));
+                """, TestContext.CancellationToken, GetCA1055CSharpResultAt(6, 34, "Base.GetUrl()"));
         }
 
         [TestMethod]
@@ -130,7 +132,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         End Function
                     End Module
 
-                """, GetCA1055BasicResultAt(5, 18, "A.GetUrl()"));
+                """, TestContext.CancellationToken, GetCA1055BasicResultAt(5, 18, "A.GetUrl()"));
         }
 
         [TestMethod, WorkItem(6005, "https://github.com/dotnet/roslyn-analyzers/issues/6005")]
@@ -171,7 +173,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 csharpTest.ExpectedDiagnostics.Add(GetCA1055CSharpResultAt(6, 19, "A.GetUrl()"));
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var basicTest = new VerifyVB.Test
             {
@@ -204,7 +206,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 basicTest.ExpectedDiagnostics.Add(GetCA1055BasicResultAt(5, 14, "A.GetUrl()"));
             }
 
-            await basicTest.RunAsync(CancellationToken.None);
+            await basicTest.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCA1055CSharpResultAt(int line, int column, params string[] args)
