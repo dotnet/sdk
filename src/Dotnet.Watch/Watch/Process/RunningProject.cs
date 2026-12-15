@@ -27,6 +27,7 @@ internal sealed class RunningProject(
     ImmutableArray<string> managedCodeUpdateCapabilities) : IAsyncDisposable
 {
     private volatile int _isRestarting;
+    private ImmutableArray<(string message, HotReloadDiagnosticKind kind)> _lastDiagnostics = [];
 
     public ProjectGraphNode ProjectNode => projectNode;
     public ProjectOptions Options => options;
@@ -37,6 +38,15 @@ internal sealed class RunningProject(
 
     public string GetTargetFramework()
         => projectNode.ProjectInstance.GetTargetFramework();
+
+    public Task ReportDiagnosticsAsync(ImmutableArray<(string message, HotReloadDiagnosticKind kind)> diagnostics, CancellationToken cancellationToken)
+    {
+        _lastDiagnostics = diagnostics;
+        return clients.ReportDiagnosticsAsync(diagnostics, process.ExitedCancellationToken, cancellationToken);
+    }
+
+    public Task RepeatDiagnosticsAsync()
+        => IsRestarting ? Task.CompletedTask : clients.ReportDiagnosticsToAgentsAsync(_lastDiagnostics, process.ExitedCancellationToken);
 
     /// <summary>
     /// Set to true when the process termination is being requested so that it can be auto-restarted.

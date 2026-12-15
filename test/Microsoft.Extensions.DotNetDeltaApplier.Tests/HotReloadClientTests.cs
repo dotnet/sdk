@@ -117,6 +117,26 @@ public class HotReloadClientTests
     }
 
     [TestMethod]
+    public async Task ReportUpdateStartedPrecedesDiagnostics()
+    {
+        var notifications = new List<string>();
+        var agent = new TestHotReloadAgent()
+        {
+            ReportUpdateStartedImpl = () => notifications.Add("started"),
+            ReportDiagnosticsImpl = _ => notifications.Add("diagnostics")
+        };
+
+        await using var test = new Test(TestContext, agent, hasRemoteAgent: false);
+        await test.Client.GetConnectedAgentInfoAsync(CancellationToken.None);
+
+        await test.Client.ReportUpdateStartedAsync(CancellationToken.None);
+        await test.Client.ReportDiagnosticsAsync([], CancellationToken.None);
+        await test.Client.PendingUpdates;
+
+        Assert.AreSequenceEqual(["started", "diagnostics"], notifications);
+    }
+
+    [TestMethod]
     public async Task ReportDiagnostics()
     {
         (string message, HotReloadDiagnosticKind kind)[]? received = null;
