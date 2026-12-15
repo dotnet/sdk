@@ -19,6 +19,8 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
     [TestClass]
     public class RemoveEmptyFinalizersTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA1821CSharpTestNoWarningAsync()
         {
@@ -94,7 +96,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -119,7 +121,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 	}
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1821CSharpResultAt(5, 3),
                 GetCA1821CSharpResultAt(13, 3));
         }
@@ -144,7 +146,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         //// Comments here
                 	}
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -167,7 +169,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1821CSharpResultAt(11, 3));
         }
 
@@ -188,7 +190,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 	~Class1() => Debug.Fail("Finalizer called!");
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1821CSharpResultAt(11, 3));
         }
 
@@ -223,7 +225,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                             .Solution;
                     },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -247,7 +249,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                             .Solution;
                     },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1241, "https://github.com/dotnet/roslyn-analyzers/issues/1241")]
@@ -278,7 +280,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                             .Solution;
                     },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -303,7 +305,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                             .Solution;
                     },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -336,7 +338,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1821CSharpResultAt(7, 3));
         }
 
@@ -357,7 +359,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 {
                     public static bool SomeFlag;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -405,7 +407,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         End If
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -436,7 +438,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1821BasicResultAt(6, 29),
                 GetCA1821BasicResultAt(13, 29),
                 GetCA1821BasicResultAt(20, 29));
@@ -468,7 +470,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         Debug.Fail("Finalizer called!")
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -493,7 +495,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1821BasicResultAt(6, 29));
         }
 
@@ -509,7 +511,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         throw new System.Exception();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1821CSharpResultAt(4, 6));
         }
 
@@ -522,7 +524,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 {
                     ~Class1() => throw new System.Exception();
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1821CSharpResultAt(4, 6));
         }
 
@@ -538,7 +540,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1821BasicResultAt(4, 29));
         }
 
@@ -553,7 +555,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         {|CS0103:a|}{|CS1002:|}
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1788, "https://github.com/dotnet/roslyn-analyzers/issues/1788")]
@@ -565,7 +567,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     {|CS8057:~C1() { }
                     => {|CS1525:;|}|}
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1211, "https://github.com/dotnet/roslyn-analyzers/issues/1211")]
@@ -577,7 +579,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         {|BC30451:a|}
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1788, "https://github.com/dotnet/roslyn-analyzers/issues/1788")]
@@ -607,7 +609,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
 
                     ~SomeTestClass() => this.Dispose(false);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCA1821CSharpResultAt(int line, int column)

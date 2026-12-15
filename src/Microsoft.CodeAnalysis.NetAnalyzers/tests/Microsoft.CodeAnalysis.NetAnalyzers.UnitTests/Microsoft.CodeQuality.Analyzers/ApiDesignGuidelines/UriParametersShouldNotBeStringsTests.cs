@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class UriParametersShouldNotBeStringsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA1054NoWarningWithUrlNotStringTypeAsync()
         {
@@ -26,7 +28,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                         public static void Method(int url) { }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -41,7 +43,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public static void Method(string url) { }
                     }
 
-                """, GetCA1054CSharpResultAt(6, 42, "url", "A.Method(string)"));
+                """, TestContext.CancellationToken, GetCA1054CSharpResultAt(6, 42, "url", "A.Method(string)"));
         }
 
         [TestMethod]
@@ -55,7 +57,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public static void Method(string url) { }
                         public static void Method(Uri url) { }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1495, "https://github.com/dotnet/roslyn-analyzers/issues/1495")]
@@ -80,7 +82,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
 
                     public class B<T> { }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1495, "https://github.com/dotnet/roslyn-analyzers/issues/1495")]
@@ -104,7 +106,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public class B<T> { }
                     public class C<T> { }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(7,51): warning CA1054: Change the type of parameter url of method A.Method1<T1, T2>(string, T1) from string to System.Uri, or provide an overload to A.Method1<T1, T2>(string, T1) that allows url to be passed as a System.Uri object.
             GetCA1054CSharpResultAt(7, 51, "url", "A.Method1<T1, T2>(string, T1)"),
             // Test0.cs(11,46): warning CA1054: Change the type of parameter url of method A.Method2<T>(string, B<T>) from string to System.Uri, or provide an overload to A.Method2<T>(string, B<T>) that allows url to be passed as a System.Uri object.
@@ -123,7 +125,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public static void Method(string url, string url2) { }
                     }
 
-                """, GetCA1054CSharpResultAt(6, 42, "url", "A.Method(string, string)")
+                """, TestContext.CancellationToken, GetCA1054CSharpResultAt(6, 42, "url", "A.Method(string, string)")
  , GetCA1054CSharpResultAt(6, 54, "url2", "A.Method(string, string)"));
         }
 
@@ -140,7 +142,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public static void Method(Uri url, string url2) { }
                         public static void Method(Uri url, Uri url2) { }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -157,7 +159,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public static void Method(Uri url, Uri url2) { }
                     }
 
-                """, GetCA1054CSharpResultAt(6, 42, "url", "A.Method(string, string)")
+                """, TestContext.CancellationToken, GetCA1054CSharpResultAt(6, 42, "url", "A.Method(string, string)")
  , GetCA1054CSharpResultAt(6, 54, "url2", "A.Method(string, string)"));
 
         }
@@ -190,7 +192,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         }
                     }
 
-                """, GetCA1054CSharpResultAt(6, 28, "url", "IUrlInterface1.Method(string)")
+                """, TestContext.CancellationToken, GetCA1054CSharpResultAt(6, 28, "url", "IUrlInterface1.Method(string)")
  , GetCA1054CSharpResultAt(11, 28, "url", "IUrlInterface2.Method(string)"));
         }
 
@@ -204,7 +206,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                         public static void Method(string url) { }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -217,7 +219,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                         public void Method(string url) { }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -233,7 +235,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         End Sub
                     End Module
 
-                """, GetCA1054BasicResultAt(5, 27, "firstUri", "A.Method(String)"));
+                """, TestContext.CancellationToken, GetCA1054BasicResultAt(5, 27, "firstUri", "A.Method(String)"));
         }
 
         [TestMethod, WorkItem(6005, "https://github.com/dotnet/roslyn-analyzers/issues/6005")]
@@ -274,7 +276,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 csharpTest.ExpectedDiagnostics.Add(GetCA1054CSharpResultAt(6, 38, "url", "A.Method(string)"));
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var basicTest = new VerifyVB.Test
             {
@@ -307,7 +309,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 basicTest.ExpectedDiagnostics.Add(GetCA1054BasicResultAt(5, 23, "url", "A.Method(String)"));
             }
 
-            await basicTest.RunAsync(CancellationToken.None);
+            await basicTest.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCA1054CSharpResultAt(int line, int column, params string[] args)

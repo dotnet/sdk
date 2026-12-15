@@ -409,8 +409,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
 
             public string DiagnosticId { get; }
 
-            internal abstract Task VerifyAsync(string[] testSources);
-            internal abstract Task VerifyAsync(string methodName, string[] testSources, string[] fixedSources, int line, int column);
+            internal abstract Task VerifyAsync(string[] testSources, CancellationToken cancellationToken);
+            internal abstract Task VerifyAsync(string methodName, string[] testSources, string[] fixedSources, int line, int column, CancellationToken cancellationToken);
 
             public static int GetNumberOfLines(string source)
             {
@@ -432,7 +432,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             {
             }
 
-            internal override Task VerifyAsync(string[] testSources)
+            internal override Task VerifyAsync(string[] testSources, CancellationToken cancellationToken)
             {
                 var test = new Test.Utilities.CSharpCodeFixVerifier<TAnalyzer, TCodeFix>.Test();
 
@@ -444,10 +444,10 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
 
-                return test.RunAsync(CancellationToken.None);
+                return test.RunAsync(cancellationToken);
             }
 
-            internal override Task VerifyAsync(string methodName, string[] testSources, string[] fixedSources, int line, int column)
+            internal override Task VerifyAsync(string methodName, string[] testSources, string[] fixedSources, int line, int column, CancellationToken cancellationToken)
             {
                 var test = new Test.Utilities.CSharpCodeFixVerifier<TAnalyzer, TCodeFix>.Test();
 
@@ -474,7 +474,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
 
-                return test.RunAsync(CancellationToken.None);
+                return test.RunAsync(cancellationToken);
             }
         }
 
@@ -488,7 +488,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             {
             }
 
-            internal override Task VerifyAsync(string[] testSources)
+            internal override Task VerifyAsync(string[] testSources, CancellationToken cancellationToken)
             {
                 var test = new Test.Utilities.VisualBasicCodeFixVerifier<TAnalyzer, TCodeFix>.Test();
 
@@ -500,10 +500,10 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
 
-                return test.RunAsync(CancellationToken.None);
+                return test.RunAsync(cancellationToken);
             }
 
-            internal override Task VerifyAsync(string methodName, string[] testSources, string[] fixedSources, int line, int column)
+            internal override Task VerifyAsync(string methodName, string[] testSources, string[] fixedSources, int line, int column, CancellationToken cancellationToken)
             {
                 var test = new Test.Utilities.VisualBasicCodeFixVerifier<TAnalyzer, TCodeFix>.Test();
 
@@ -530,7 +530,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     }
                 }
 
-                return test.RunAsync(CancellationToken.None);
+                return test.RunAsync(cancellationToken);
             }
         }
     }

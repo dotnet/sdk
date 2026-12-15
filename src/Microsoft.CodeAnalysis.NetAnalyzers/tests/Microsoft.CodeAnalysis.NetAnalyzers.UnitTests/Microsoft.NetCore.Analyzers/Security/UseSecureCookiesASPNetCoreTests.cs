@@ -14,6 +14,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class UseSecureCookiesASPNetCoreTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestHasWrongSecurePropertyAssignmentDiagnosticAsync()
         {
@@ -343,7 +345,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 """);
         }
 
-        private static async Task VerifyCSharpAnalyzerAsync(string source, params DiagnosticResult[] expected)
+        private async Task VerifyCSharpAnalyzerAsync(string source, params DiagnosticResult[] expected)
         {
             var csharpTest = new VerifyCS.Test
             {
@@ -353,7 +355,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
             csharpTest.ExpectedDiagnostics.AddRange(expected);
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, DiagnosticDescriptor rule)

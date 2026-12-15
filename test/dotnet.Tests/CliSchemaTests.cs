@@ -196,6 +196,23 @@ public class CliSchemaTests : SdkTest
       "required": false,
       "recursive": false
     },
+    "--logger": {
+      "hidden": true,
+      "aliases": [
+        "--l",
+        "-l",
+        "-logger",
+        "/l",
+        "/logger"
+      ],
+      "valueType": "System.Collections.Generic.IEnumerable<System.String>",
+      "hasDefaultValue": false,
+      "arity": {
+        "minimum": 1
+      },
+      "required": false,
+      "recursive": false
+    },
     "--no-logo": {
       "description": "Do not display the startup banner or the copyright message.",
       "hidden": false,
@@ -957,6 +974,23 @@ public class CliSchemaTests : SdkTest
       "required": false,
       "recursive": false
     },
+    "--logger": {
+      "hidden": true,
+      "aliases": [
+        "--l",
+        "-l",
+        "-logger",
+        "/l",
+        "/logger"
+      ],
+      "valueType": "System.Collections.Generic.IEnumerable<System.String>",
+      "hasDefaultValue": false,
+      "arity": {
+        "minimum": 1
+      },
+      "required": false,
+      "recursive": false
+    },
     "--no-cache": {
       "description": "",
       "hidden": true,
@@ -1096,7 +1130,8 @@ public class CliSchemaTests : SdkTest
       "recursive": false
     },
     "--property": {
-      "hidden": true,
+      "description": "Set one or more MSBuild properties. Separate multiple properties with semicolons, or repeat the option.",
+      "hidden": false,
       "aliases": [
         "--p",
         "-p",
@@ -1104,6 +1139,7 @@ public class CliSchemaTests : SdkTest
         "/p",
         "/property"
       ],
+      "helpName": "NAME=VALUE",
       "valueType": "System.Collections.ObjectModel.ReadOnlyDictionary<System.String, System.String>",
       "hasDefaultValue": false,
       "arity": {

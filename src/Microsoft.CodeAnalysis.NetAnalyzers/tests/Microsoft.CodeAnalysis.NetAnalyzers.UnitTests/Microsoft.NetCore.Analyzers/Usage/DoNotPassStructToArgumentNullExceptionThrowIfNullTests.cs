@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
     [TestClass]
     public sealed class DoNotPassStructToArgumentNullExceptionThrowIfNullTests
     {
+        public TestContext TestContext { get; set; }
+
         #region C#
 
         #region Diagnostic
@@ -56,7 +58,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -100,7 +102,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -141,7 +143,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -187,7 +189,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -227,7 +229,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -272,7 +274,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -306,7 +308,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -349,7 +351,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -393,7 +395,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 LanguageVersion = LanguageVersion.CSharp9,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -442,7 +444,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 LanguageVersion = LanguageVersion.CSharp9,
                 ExpectedDiagnostics = { NullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -483,7 +485,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -523,7 +525,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -567,7 +569,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -603,7 +605,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -645,7 +647,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -679,7 +681,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -716,7 +718,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -756,7 +758,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -792,7 +794,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -833,7 +835,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     new DiagnosticResult(DoNotPassNonNullableValueToArgumentNullExceptionThrowIfNull.DoNotPassNonNullableValueDiagnostic).WithLocation(1),
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -884,7 +886,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     new DiagnosticResult(DoNotPassNonNullableValueToArgumentNullExceptionThrowIfNull.DoNotPassNullableStructDiagnostic).WithLocation(1),
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         #endregion
@@ -925,7 +927,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 TestCode = code,
                 LanguageVersion = LanguageVersion.CSharp8,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -958,7 +960,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 TestCode = code,
                 LanguageVersion = LanguageVersion.CSharp8,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -984,7 +986,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 TestCode = code,
                 LanguageVersion = LanguageVersion.CSharp9,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1010,7 +1012,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 TestCode = code,
                 LanguageVersion = LanguageVersion.CSharp8,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         #endregion
@@ -1053,7 +1055,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1092,7 +1094,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1129,7 +1131,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1171,7 +1173,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1209,7 +1211,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1251,7 +1253,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1281,7 +1283,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1319,7 +1321,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1362,7 +1364,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1409,7 +1411,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1448,7 +1450,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1488,7 +1490,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1518,7 +1520,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1556,7 +1558,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1588,7 +1590,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 FixedCode = fixedCode,
                 ExpectedDiagnostics = { NonNullableDiagnosticResult },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1625,7 +1627,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     new DiagnosticResult(DoNotPassNonNullableValueToArgumentNullExceptionThrowIfNull.DoNotPassNonNullableValueDiagnostic).WithLocation(1),
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1670,7 +1672,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     new DiagnosticResult(DoNotPassNonNullableValueToArgumentNullExceptionThrowIfNull.DoNotPassNullableStructDiagnostic).WithLocation(1),
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         #endregion
@@ -1710,7 +1712,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
             {
                 TestCode = code,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1735,7 +1737,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
             {
                 TestCode = code,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1757,7 +1759,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
             {
                 TestCode = code,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         #endregion

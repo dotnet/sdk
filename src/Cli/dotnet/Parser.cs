@@ -44,7 +44,6 @@ using Microsoft.DotNet.Cli.Extensions;
 using Microsoft.DotNet.Cli.Help;
 using Microsoft.DotNet.Cli.Utils;
 using Microsoft.DotNet.Cli.Utils.Extensions;
-using Microsoft.TemplateEngine.Cli;
 using Command = System.CommandLine.Command;
 
 #if !CLI_AOT
@@ -462,6 +461,11 @@ public static class Parser
     public static InvocationConfiguration InvocationConfiguration { get; } = new()
     {
         EnableDefaultExceptionHandler = false,
+        // ProcessLifecycle owns Ctrl+C, SIGTERM, and process-exit cancellation, while
+        // ProcessReaper owns forwarding Ctrl+C to child processes. Avoid a second
+        // System.CommandLine signal handler that would cancel an action while its child is
+        // handling Ctrl+C.
+        ProcessTerminationTimeout = null,
     };
 
     /// <summary>
@@ -540,7 +544,7 @@ public static class Parser
             return dotnetHelpBuilder;
         });
 
-        public static void additionalOption(HelpContext context)
+        public static void AdditionalOption(HelpContext context)
         {
             List<TwoColumnHelpRow> options = [];
             HashSet<Option> uniqueOptions = [];
@@ -573,37 +577,31 @@ public static class Parser
                 return;
             }
 
-            // argument/option cleanups specific to help
-            foreach (var option in command.Options)
-            {
-                option.EnsureHelpName();
-            }
-
             if (IsInNuGetCommandTree(command))
             {
-                NuGetCommand.Run(context.ParseResult);
+                NuGetCommand.Run(context.ParseResult, ProcessLifecycle.CancellationToken);
             }
             else if (command is MSBuildCommandDefinition)
             {
                 new MSBuildForwardingApp(
                     MSBuildArgs.ForHelp,
                     msbuildPath: null,
-                    CommandServices.CreateDefault()).Execute();
+                    CommandServices.CreateDefault()).Execute(ProcessLifecycle.CancellationToken);
                 context.Output.WriteLine();
-                additionalOption(context);
+                AdditionalOption(context);
             }
             else if (command is VSTestCommandDefinition)
             {
-                new VSTestForwardingApp(["--help"]).Execute();
+                new VSTestForwardingApp(["--help"], useArtifactsDirectory: false).Execute(ProcessLifecycle.CancellationToken);
             }
             else if (command is FormatCommandDefinition format)
             {
                 var arguments = context.ParseResult.GetValue(format.Arguments) ?? [];
-                new FormatForwardingApp([.. arguments, "--help"]).Execute();
+                new FormatForwardingApp([.. arguments, "--help"]).Execute(ProcessLifecycle.CancellationToken);
             }
             else if (command is FsiCommandDefinition)
             {
-                new FsiForwardingApp(["--help"]).Execute();
+                new FsiForwardingApp(["--help"]).Execute(ProcessLifecycle.CancellationToken);
             }
             else if (command is ICustomHelp helpCommand)
             {
@@ -615,35 +613,10 @@ public static class Parser
             }
             else
             {
-                // TODO: avoid modifying the commands:
-                // https://github.com/dotnet/sdk/issues/52136
-
-                if (command.Name.Equals(ListReferenceCommandDefinition.Name))
+                if (command is WorkloadSearchCommandDefinition workloadSearchCommand)
                 {
-                    Command? listCommand = command.Parents.Single() as Command;
-                    if (listCommand is not null)
-                    {
-                        for (int i = 0; i < listCommand.Arguments.Count; i++)
-                        {
-                            if (listCommand.Arguments[i].Name == CliStrings.SolutionOrProjectArgumentName)
-                            {
-                                // Name is immutable now, so we create a new Argument with the right name..
-                                listCommand.Arguments[i] = ListCommandDefinition.CreateSlnOrProjectArgument(CliStrings.ProjectArgumentName, CliStrings.ProjectArgumentDescription);
-                            }
-                        }
-                    }
-                }
-                else if (command.Name.Equals(AddPackageCommandDefinition.Name) || command.Name.Equals(AddCommandDefinition.Name))
-                {
-                    // Don't show package completions in help
-                    foreach (var argument in command.Arguments)
-                    {
-                        argument.CompletionSources.Clear();
-                    }
-                }
-                else if (command is WorkloadSearchCommandDefinition workloadSearchCommand)
-                {
-                    // Set shorter description for displaying parent command help.
+                    // TODO: Replace with a short-help/long-help concept for command descriptions instead of
+                    // modifying the shared command (https://github.com/dotnet/sdk/issues/52136).
                     workloadSearchCommand.VersionCommand.Description = CliStrings.ShortWorkloadSearchVersionDescription;
                 }
 

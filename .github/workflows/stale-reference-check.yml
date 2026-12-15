@@ -65,6 +65,7 @@ jobs:
       actions: read
       contents: read
       copilot-requests: write
+      id-token: write
       pull-requests: read
     uses: ./.github/workflows/stale-reference-interpret.lock.yml
     with:
