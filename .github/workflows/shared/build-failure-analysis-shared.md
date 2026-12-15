@@ -15,7 +15,8 @@
 #     into it, so each main workflow must re-declare its own.
 #   - `engine:` / `sandbox:` / `environment:` / `timeout-minutes:` / `steps:` — not in
 #     gh-aw's importable field set; the engine identifier in particular is
-#     always inherited from the importing workflow.
+#     always inherited from the importing workflow. The one exception is
+#     `engine.mcp` (MCP gateway timeouts), which is set below.
 #
 # Editing any block below changes BOTH workflows. Use the v1.2.2 compiler
 # and matching setup runtime so threat detection preserves sandbox.agent.images
@@ -70,6 +71,14 @@ mcp-servers:
     mounts:
       - "/tmp/binlogs:/data/binlogs:ro"
     allowed: ["*"]
+# The MCP gateway cancels every tool call after 60s by default. On the SDK's
+# binlogs (hundreds of MB per leg), binlog-mcp calls can take longer. Copilot
+# CLI's own MCP client gives up after about 180s, and gh-aw cannot raise that
+# limit for servers behind the gateway, so a higher value here would not help.
+# Only engine.mcp can be imported; the callers still supply the engine id.
+engine:
+  mcp:
+    tool-timeout: "3m"
 tools:
   # cli-proxy + github.mode: gh-proxy route GitHub tools and Safe Outputs through the
   # generated CLI proxy instead of the native HTTP MCP endpoint on the internal awmg-mcpg
@@ -173,10 +182,15 @@ of read-only `shell` commands (including `cat`).
      `GH_AW_BINLOG_DIR` = `/data/binlogs`) and query the `binlog-mcp` MCP
      server (`binlog_errors`, `binlog_overview`, `binlog_warnings`, …) with
      `binlog_file` set to each leg's path — a failure usually surfaces in only
-     one leg, so do not analyse just the first. If no leg shows errors **and**
-     no failed-target/process evidence, the build compiled cleanly — the
-     pipeline failure is then a **non-build** (test/Helix/publishing) failure,
-     which is **out of scope**. This workflow analyses build failures only, so
+     one leg, so do not analyse just the first. Query the legs **one at a
+     time**: wait for each `binlog-mcp` call to return before starting the
+     next, and never issue `binlog-mcp` calls in parallel. Every leg is served
+     by the same `binlog-mcp` process, so concurrent queries on large binlogs
+     slow each other down until they hit the per-call timeout. If no leg
+     shows errors **and** no failed-target/process evidence, the build
+     compiled cleanly — the pipeline failure is then a **non-build**
+     (test/Helix/publishing) failure, which is **out of scope**. This
+     workflow analyses build failures only, so
      **post nothing**: call `noop` with a short reason and stop. Do **not**
      post a summary comment and do **not** invent fixes.
    - `GH_AW_MISSING_LEGS` lists build legs that **failed but published no
