@@ -1332,6 +1332,52 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
         }
 
         [TestMethod]
+        public async Task CrossFileCodeFixSkipsMethodTypeParameters()
+        {
+            const string declarations = """
+                using System;
+
+                public static class Values<T>
+                {
+                    public static ReadOnlySpan<char> Items => "abcdef".ToCharArray();
+                }
+                """;
+
+            const string source = """
+                using System;
+                using System.Buffers;
+
+                public class Consumer<T>
+                {
+                    public int Find<U>(ReadOnlySpan<char> text) => text.IndexOfAny([|Values<U>.Items|]);
+                    public int FindArray<U>(ReadOnlySpan<char> text) => text.IndexOfAny([|Values<U[]>.Items|]);
+                    public int FindForType(ReadOnlySpan<char> text) => text.IndexOfAny([|Values<T>.Items|]);
+                }
+                """;
+
+            const string fixedSource = """
+                using System;
+                using System.Buffers;
+
+                public class Consumer<T>
+                {
+                    private static readonly SearchValues<char> s_items = SearchValues.Create(Values<T>.Items);
+
+                    public int Find<U>(ReadOnlySpan<char> text) => text.IndexOfAny([|Values<U>.Items|]);
+                    public int FindArray<U>(ReadOnlySpan<char> text) => text.IndexOfAny([|Values<U[]>.Items|]);
+                    public int FindForType(ReadOnlySpan<char> text) => text.IndexOfAny(s_items);
+                }
+                """;
+
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+                TestState = { Sources = { source, declarations } },
+                FixedState = { Sources = { fixedSource, declarations }, MarkupHandling = MarkupMode.Allow },
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
         [DataRow("\"abcdef\".ToCharArray()")]
         [DataRow("new[] { 'a', 'b', 'c', 'd', 'e', 'f' }")]
         [DataRow("['a', 'b', 'c', 'd', 'e', 'f']")]
