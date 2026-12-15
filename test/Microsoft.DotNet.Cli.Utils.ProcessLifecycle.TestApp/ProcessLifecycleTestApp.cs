@@ -114,7 +114,7 @@ public static partial class ProcessLifecycleTestApp
         using StreamWriter writer = new(stream);
         writer.Write(value);
         writer.Flush();
-        File.WriteAllText(path + "." + value, "");
+        using FileStream sentinel = new(path + "." + value, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
     }
 
     private static void RunReaperParent(string[] args, string markerPath, string childMode)

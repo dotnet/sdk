@@ -116,7 +116,8 @@ public class ProcessLifecycleTests : SdkTest
 
         child.ExitCode.Should().Be(130);
         stopwatch.Elapsed.Should().BeLessThan(s_processTimingTimeout);
-        MarkerHasValue(GetMarkerPath(testDirectory.Path), "signal-cancelled").Should().BeTrue();
+        File.Exists(GetMarkerPath(testDirectory.Path) + ".override-completed").Should().BeFalse(
+            "the second SIGINT should terminate the child before its cooperative grace period completes");
     }
 
     [TestMethod]
