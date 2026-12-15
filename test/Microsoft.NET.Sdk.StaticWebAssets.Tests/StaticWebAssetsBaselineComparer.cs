@@ -122,7 +122,7 @@ Then, using the dogfood SDK run the .\src\RazorSdk\update-test-baselines.ps1 scr
         static bool DuplicatesExist(KeyValuePair<StaticWebAssetEndpoint, StaticWebAssetEndpoint[]> a)
         {
             var endpoint = a.Key;
-            if (endpoint.Route.EndsWith(".gz") || endpoint.Route.EndsWith(".br") || endpoint.Selectors.Length == 1)
+            if (endpoint.Route.EndsWith(".gz") || endpoint.Route.EndsWith(".br") || endpoint.Route.EndsWith(".zst") || endpoint.Selectors.Length == 1)
             {
                 // This is not exact, but there are situations in which our templatization process is not biyective and Build and Publish assets defined during build for
                 // the same asset end up having the same endpoint. To avoid issues with this, we relax the check to support finding more than one.
