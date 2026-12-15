@@ -42,7 +42,7 @@ internal static class AotRunCommand
     /// Plans and executes an eligible file-based application using an injected launcher.
     /// </summary>
     /// <param name="parseResult">The parsed run invocation.</param>
-    /// <param name="launch">Launches the committed invocation.</param>
+    /// <param name="launch">Launches the committed invocation and reports whether it handled a cooperative signal.</param>
     /// <param name="cancellationToken">Token observed while launching the invocation.</param>
     /// <param name="currentDirectory">The current directory used for discovery and relative paths.</param>
     /// <returns>The launcher exit code.</returns>
@@ -50,7 +50,7 @@ internal static class AotRunCommand
     /// <exception cref="GracefulException">Managed project discovery reports a user-facing input error.</exception>
     internal static int Execute(
         ParseResult parseResult,
-        Func<AotRunInvocation, int> launch,
+        Func<AotRunInvocation, (int ExitCode, bool HandledCooperativeSignal)> launch,
         CancellationToken cancellationToken,
         string? currentDirectory = null)
     {
@@ -198,13 +198,16 @@ internal static class AotRunCommand
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        int exitCode = launch(new AotRunInvocation(
+        (int exitCode, bool handledCooperativeSignal) = launch(new AotRunInvocation(
             command,
             commandArguments,
             launchEnvironment,
             workingDirectory,
             artifactsPath));
-        cancellationToken.ThrowIfCancellationRequested();
+        if (!handledCooperativeSignal)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+        }
         return exitCode;
     }
 
@@ -234,7 +237,7 @@ internal static class AotRunCommand
         }
     }
 
-    private static int Launch(AotRunInvocation invocation, CancellationToken cancellationToken)
+    private static (int ExitCode, bool HandledCooperativeSignal) Launch(AotRunInvocation invocation, CancellationToken cancellationToken)
     {
         var commandSpec = new CommandSpec(
             invocation.Command,
@@ -250,7 +253,7 @@ internal static class AotRunCommand
         Console.CancelKeyPress += cancelHandler;
         try
         {
-            return command.Execute(cancellationToken).ExitCode;
+            return command.ExecuteSignalOwningChildProcess(cancellationToken);
         }
         finally
         {

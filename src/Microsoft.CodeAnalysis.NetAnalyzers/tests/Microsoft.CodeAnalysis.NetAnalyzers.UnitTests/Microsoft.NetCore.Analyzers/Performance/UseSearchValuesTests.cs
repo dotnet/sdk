@@ -1172,6 +1172,208 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await VerifyCodeFixAsync(LanguageVersion.CSharp7_3, source, expected);
         }
 
+        [TestMethod]
+        [DataRow("char", "\"abcdef\".ToCharArray()", true)]
+        [DataRow("char", "new[] { 'a', 'b', 'c', 'd', 'e', 'f' }", true)]
+        [DataRow("char", "['a', 'b', 'c', 'd', 'e', 'f']", true)]
+        [DataRow("char", "\"abcde\".ToCharArray()", false)]
+        [DataRow("char", "\"/\\\\\"", false)]
+        [DataRow("char", "Environment.NewLine.ToCharArray()", false)]
+        [DataRow("byte", "\"abcdef\"u8", true)]
+        [DataRow("byte", "[(byte)'a', (byte)'b', (byte)'c', (byte)'d', (byte)'e', (byte)'f']", true)]
+        public async Task ReadOnlySpanPropertyInAnotherFile(string elementType, string initializer, bool expectDiagnostic)
+        {
+            string argument = expectDiagnostic ? "[|Values.Items|]" : "Values.Items";
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+                LanguageVersion = LanguageVersion.CSharp12,
+                TestState =
+                {
+                    Sources =
+                    {
+                        $$"""
+                        using System;
+
+                        public static class Values
+                        {
+                            public static ReadOnlySpan<{{elementType}}> Items => {{initializer}};
+                        }
+                        """,
+                        $$"""
+                        using System;
+
+                        public class Consumer
+                        {
+                            public int Find(ReadOnlySpan<{{elementType}}> text) => text.IndexOfAny({{argument}});
+                        }
+                        """,
+                    },
+                },
+            }.RunAsync(TestContext.CancellationToken);
+        }
+
+        [TestMethod]
+        [DataRow("\"abcdef\".ToCharArray()", true)]
+        [DataRow("new[] { 'a', 'b', 'c', 'd', 'e', 'f' }", true)]
+        [DataRow("['a', 'b', 'c', 'd', 'e', 'f']", true)]
+        [DataRow("\"abcde\".ToCharArray()", false)]
+        [DataRow("Environment.NewLine.ToCharArray()", false)]
+        public async Task ReadOnlyArrayFieldInAnotherFile(string initializer, bool expectDiagnostic)
+        {
+            string argument = expectDiagnostic ? "[|s_values|]" : "s_values";
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+                LanguageVersion = LanguageVersion.CSharp12,
+                TestState =
+                {
+                    Sources =
+                    {
+                        $$"""
+                        using System;
+
+                        public partial class Consumer
+                        {
+                            private static readonly char[] s_values = {{initializer}};
+                        }
+                        """,
+                        $$"""
+                        using System;
+
+                        public partial class Consumer
+                        {
+                            public int Find(string text) => text.IndexOfAny({{argument}});
+                            public int FindSpan(ReadOnlySpan<char> text) => text.IndexOfAny({{argument}});
+                        }
+                        """,
+                    },
+                },
+            }.RunAsync(TestContext.CancellationToken);
+        }
+
+        [TestMethod]
+        public async Task ReadOnlyArrayFieldWrittenInAnotherPartialDeclaration()
+        {
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+                TestState =
+                {
+                    Sources =
+                    {
+                        """
+                        public partial class Consumer
+                        {
+                            private static readonly char[] s_values = "abcdef".ToCharArray();
+                            public int Find(string text) => text.IndexOfAny(s_values);
+                        }
+                        """,
+                        """
+                        public partial class Consumer
+                        {
+                            public static void SetFirstValue(char value) => s_values[0] = value;
+                            public int FindInOtherPart(string text) => text.IndexOfAny(s_values);
+                        }
+                        """,
+                    },
+                },
+            }.RunAsync(TestContext.CancellationToken);
+        }
+
+        [TestMethod]
+        public async Task CrossFileCodeFixSkipsInitializersItCannotMove()
+        {
+            const string declarations = """
+                using System;
+
+                public partial class Consumer
+                {
+                    private static readonly char[] s_array = "abcdef".ToCharArray();
+                    private ReadOnlySpan<char> InstanceValues => "abcdef".ToCharArray();
+                }
+
+                public static class Values
+                {
+                    public static ReadOnlySpan<char> Items => "abcdef".ToCharArray();
+                }
+                """;
+
+            const string source = """
+                using System;
+                using System.Buffers;
+
+                public partial class Consumer
+                {
+                    public int FindArray(string text) => text.IndexOfAny([|s_array|]);
+                    public int FindInstance(ReadOnlySpan<char> text) => text.IndexOfAny([|InstanceValues|]);
+                    public int FindStatic(ReadOnlySpan<char> text) => text.IndexOfAny([|Values.Items|]);
+                }
+                """;
+
+            const string fixedSource = """
+                using System;
+                using System.Buffers;
+
+                public partial class Consumer
+                {
+                    private static readonly SearchValues<char> s_items = SearchValues.Create(Values.Items);
+
+                    public int FindArray(string text) => text.IndexOfAny([|s_array|]);
+                    public int FindInstance(ReadOnlySpan<char> text) => text.IndexOfAny([|InstanceValues|]);
+                    public int FindStatic(ReadOnlySpan<char> text) => text.IndexOfAny(s_items);
+                }
+                """;
+
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+                TestState = { Sources = { source, declarations } },
+                FixedState = { Sources = { fixedSource, declarations }, MarkupHandling = MarkupMode.Allow },
+            }.RunAsync(TestContext.CancellationToken);
+        }
+
+        [TestMethod]
+        [DataRow("\"abcdef\".ToCharArray()")]
+        [DataRow("new[] { 'a', 'b', 'c', 'd', 'e', 'f' }")]
+        [DataRow("['a', 'b', 'c', 'd', 'e', 'f']")]
+        public async Task ReadOnlySpanPropertyInReferencedProject(string initializer)
+        {
+            var test = new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+                LanguageVersion = LanguageVersion.CSharp12,
+                TestCode = """
+                    using System;
+
+                    public class Consumer
+                    {
+                        public int Find(ReadOnlySpan<char> text) => text.IndexOfAny(Values.Items);
+                    }
+                    """,
+            };
+
+            var referencedProject = new ProjectState("ValuesProject", LanguageNames.CSharp, "Values", ".cs")
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+                Sources =
+                {
+                    $$"""
+                    using System;
+
+                    public static class Values
+                    {
+                        public static ReadOnlySpan<char> Items => {{initializer}};
+                    }
+                    """,
+                },
+            };
+            test.TestState.AdditionalProjects.Add("ValuesProject", referencedProject);
+            test.TestState.AdditionalProjectReferences.Add("ValuesProject");
+
+            await test.RunAsync(TestContext.CancellationToken);
+        }
+
         private async Task VerifyAnalyzerAsync(LanguageVersion languageVersion, string source) =>
             await VerifyCodeFixAsync(languageVersion, source, expected: null);
 
