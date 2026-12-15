@@ -8,7 +8,7 @@ get reviewed, are validated, and are deleted when they no longer earn their keep
 ## AI artifact paths
 
 - `AGENTS.md`
-- `.agents/skills/**/SKILL.md`
+- `.agents/skills/` (each skill's `SKILL.md` and its reference files and scripts)
 - `.github/agents/*.agent.md`
 - `.github/workflows/*.md`
 - `.github/workflows/shared/*.md`
@@ -43,6 +43,9 @@ artifact, plus an area owner for area-specific guidance. Reviewers check that:
 - **Guidance is actionable and scoped.** It states what is specific to this repository,
   not general knowledge an agent already has, and does not conflict with the root
   [guardrails](../../AGENTS.md#guardrails).
+- **Checkable rules are checks, not prose.** If a check can find a violation of a rule,
+  the change adds the check instead of the prose, as described in
+  [Agent documentation](../../AGENTS.md#agent-documentation).
 - **The change was validated** as described in the next section.
 
 ## Validation
@@ -59,8 +62,9 @@ artifact, plus an area owner for area-specific guidance. Reviewers check that:
 - **Agentic workflows.** Regenerate the `.lock.yml` with `gh aw compile` and commit it
   with the source change; never hand-edit it. Compile on Linux or macOS (for example,
   WSL).
-- **Behavior.** For a new or materially changed skill, agent, or workflow, try it on at
-  least one representative task and summarize the result in the PR description.
+- **Behavior.** For a new or materially changed artifact, run at least one
+  representative task with the change and without it, and summarize the difference in
+  the PR description. Keep the change only if agents do the task better with it.
 
 ## Retiring an artifact
 
@@ -68,6 +72,7 @@ Retire an artifact when it:
 
 - describes code, commands, or workflows that no longer exist
 - duplicates or has been superseded by another artifact
+- restates a rule that a check now enforces
 - repeatedly leads agents to wrong results and cannot be corrected
 - has no owner who can confirm that it is still accurate
 - no longer provides value over the base AI model
