@@ -50,7 +50,7 @@ public class GivenThatWeCheckVisualStudioCompatibility : SdkTest
         result.Should().Pass();
         var output = result.StdOut;
         Assert.IsNotNull(output);
-        output.Contains("NETSDK1248").Should().Be(expectNet11Warning);
+        output.Contains("NETSDK1249").Should().Be(expectNet11Warning);
         if (expectNet11Warning)
         {
             output.Should().Contain(

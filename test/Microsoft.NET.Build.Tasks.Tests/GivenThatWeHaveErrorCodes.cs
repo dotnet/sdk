@@ -85,9 +85,9 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
                 }
             }
 
-            // These codes are assigned on main by #56119 but are absent on release/11.0.1xx.
+            // These codes are assigned on main (#56119) or reserved for main (#57434).
             // Fill the gap after checking for duplicates so the test also works after forward flow.
-            codes.UnionWith([1245, 1246, 1247]);
+            codes.UnionWith([1245, 1246, 1247, 1248]);
 
             for (int i = 0; i < codes.Count; i++)
             {
