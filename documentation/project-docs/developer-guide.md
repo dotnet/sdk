@@ -231,8 +231,8 @@ variables:
 ```
 
 When you add or change a CI entry point, preserve this variable and its provider-specific
-format. For CLI behavior, see the
-[telemetry documentation](telemetry.md#related-environment-variables).
+format. For CLI behavior, see the [telemetry settings](telemetry.md#related-environment-variables)
+and the [event schema inventory](telemetry.md#telemetry-events).
 
 ## Automated PR Maintenance Commands
 

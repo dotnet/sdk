@@ -1,15 +1,23 @@
 # .NET SDK Telemetry Documentation
 
+This guide describes the telemetry schema in this SDK checkout, before exporter-specific
+conversion. It covers the managed CLI, the Native AOT CLI, and events the SDK
+forwards through its MSBuild logger. It does not cover telemetry that external
+tools send independently, including [dotnetup](../general/dotnetup/telemetry.md).
+
 ## Table of Contents
 
 - [.NET SDK Telemetry Documentation](#net-sdk-telemetry-documentation)
   - [Table of Contents](#table-of-contents)
   - [How to Control Telemetry](#how-to-control-telemetry)
+  - [CLI Trace Spans](#cli-trace-spans)
   - [CLI Activity Duration Metrics](#cli-activity-duration-metrics)
   - [Common Properties Collected](#common-properties-collected)
     - [Copilot session correlation](#copilot-session-correlation)
+    - [Microsoft-internal user classification](#microsoft-internal-user-classification)
   - [Telemetry Events](#telemetry-events)
     - [Core CLI Events](#core-cli-events)
+    - [Run Events](#run-events)
     - [Test Events](#test-events)
     - [Template Engine Events](#template-engine-events)
     - [SDK-Collected Build Events](#sdk-collected-build-events)
@@ -46,7 +54,7 @@ The .NET SDK telemetry can be disabled using the following environment variable:
   or enable telemetry.
 
 - **`DOTNET_CLI_TELEMETRY_DISABLE_TRACE_EXPORT`**: Set to `1`, `true`, or `yes` to disable exporting trace
-  telemetry to Azure Monitor (both persistence and upload). Metrics/OTLP export and the local disk log are
+  telemetry to Azure Monitor (both persistence and upload). OTLP export and the local disk log are
   unaffected. This does not disable telemetry collection itself — use `DOTNET_CLI_TELEMETRY_OPTOUT` for that.
 
 - **`DOTNET_CLI_TELEMETRY_STORAGE_PATH`**: Overrides the base directory used by Azure Monitor to persist trace
@@ -62,7 +70,12 @@ The .NET SDK telemetry can be disabled using the following environment variable:
   - For Microsoft official builds: Telemetry is **enabled by default** (opt-out model)
   - For non-Microsoft builds: Telemetry is **disabled by default** (controlled by `MICROSOFT_ENABLE_TELEMETRY` compile flag)
 
-- **Connection String**: Telemetry data is sent to Application Insights with instrumentation key: `74cc1c9e-3e6e-4d05-b3fc-dde9101d0254`
+- **Application Insights**: Builds that include the Azure Monitor exporter send traces
+  to the configured Application Insights resource by default.
+
+The first-run notice does not gate collection. For example, `dotnet --version` can
+emit telemetry without showing the notice. The opt-out setting controls collection
+in [`TelemetryClient`](../../src/Cli/dotnet/Telemetry/TelemetryClient.cs).
 
 ### OpenTelemetry OTLP Exporter
 
@@ -148,24 +161,53 @@ persistence rather than the public persist-only/manual-drain API proposed in
 This pipeline only applies to **trace** telemetry sent to Azure Monitor. Metrics, OTLP export, and the local disk
 log are unaffected. Set `DOTNET_CLI_TELEMETRY_DISABLE_TRACE_EXPORT` to disable it.
 
-- **First Time Use**: Telemetry is only collected after the first-time-use notice has been shown and accepted (tracked via sentinel file)
+## CLI Trace Spans
 
-- **Event Namespace**: All telemetry events are automatically prefixed with `dotnet/cli/`
+The [CLI telemetry provider](../../src/Cli/dotnet/Telemetry/TelemetryClient.cs) subscribes
+to both `dotnet-cli` and `dotnet-cli-perf`. Both activity sources and the
+OpenTelemetry resource include the SDK version. The resource service name is
+`dotnet-cli`. The spans carry trace and parent IDs, timings, and status. The
+[common event properties](#common-properties-collected) are not span attributes.
+Spans can have [Microsoft-internal classification tags](#microsoft-internal-user-classification).
+
+| `dotnet-cli` operation name | When recorded | Operation-specific attributes |
+| --- | --- | --- |
+| `main` | CLI invocation, including the Native AOT bridge. See the [managed](../../src/Cli/dotnet/Program.cs) and [Native AOT](../../src/Cli/dotnet-aot/NativeEntryPoint.cs) entry points. | `process.pid`, `process.exit.code` (integers), `process.executable.name` (`dotnet`), `cli.runtime` (`managed` or `aot`), `command.name` (also used as the display name), and `dotnet.globalJson` (unhashed [host state](#toplevelparsercommand)). Execution determines which attributes are available. |
+| `telemetry-setup`, `parse`, `first-time-use`, `invocation`, `confirm-run-from-source` | Provider setup, argument parsing, [first-use setup](../../src/Cli/dotnet/FirstRunExperience.cs), [built-in command invocation](../../src/Cli/dotnet/CommandInvocation.cs), or [confirmation prompt](../../src/Cli/dotnet/InteractiveConsole.cs), respectively. | None. |
+| `lookup-external-command`, `resolve-command` | External command lookup and each [resolver attempt](../../src/Cli/dotnet/CommandFactory/CommandResolution/CompositeCommandResolver.cs). | Lookup: `command.name` (the external command name), `sdk.root` (SDK directory, Native AOT only). Resolver: `lookup.type` (resolver type), `lookup.status` (`found` or `notfound`), `lookup.command` (resolved path on success), `lookup.root_path` (the [SDK-bundled tools directory](../../src/Cli/dotnet/CommandFactory/CommandResolution/DotnetToolsCommandResolver.cs), `<sdk>/DotnetTools`, when applicable). These attributes are not hashed. |
+| `execute-extensible-command` | Launch of an external command. | None. |
+| `hostfxr-initialization`, `coreclr-invocation` | Native AOT invokes the [managed fallback](../../src/Cli/dotnet-aot/ManagedHost.cs). | None. |
+| `msbuild` | One build request handled by the [SDK's MSBuild logger](../../src/Cli/dotnet/Commands/MSBuild/MSBuildLogger.cs). | None. The span records the build result as status and contains the forwarded events below. |
+| `find-tool`, `execute-tool` | [`dotnet tool exec`](../../src/Cli/dotnet/Commands/Tool/Execute/ToolExecuteCommand.cs) locates and runs a tool. | Both: `tool.package.id`, `tool.package.version` (requested version range or `latest` for lookup, resolved version for execution). Lookup: `tool.exec.kind` (`local` or `one-shot` once selected). Execution: `tool.runner`. |
+| `install-tool`, `download-tool-package`, `create-shell-shim` | [Global or tool-path installation](../../src/Cli/dotnet/Commands/Tool/Install/ToolInstallGlobalOrToolPathCommand.cs) and its package and shim steps. | `install-tool`: `tool.package.id` (`PackageId`) and `tool.package.version` (`NuGetVersion`, when resolving a version for an already-installed tool). Other operations: none. |
+| `download-tool`, `extract-tool`, `move-global-tool-content`, `update-runtimeconfig`, `execute-local-tool` | Tool [download and extraction](../../src/Cli/dotnet/ToolPackage/ToolPackageDownloader.cs), [installation steps](../../src/Cli/dotnet/ToolPackage/ToolPackageDownloaderBase.cs), or [local tool execution](../../src/Cli/dotnet/Commands/Tool/Run/ToolRunCommand.cs). | None. |
+| `create-template-groups`, `get-template-command`, `instantiate-command`, `reparse-for-template`, `create-constraints`, `invoke-template`, `validate-constraints`, `invoker-invoking`, `actual-instantiate-template`, `post-actions` | Template [selection and parsing](../../src/Cli/Microsoft.TemplateEngine.Cli/Commands/create/InstantiateCommand.cs), [constraint setup](../../src/Cli/Microsoft.TemplateEngine.Cli/TemplateListCoordinator.cs), [validation](../../src/Cli/Microsoft.TemplateEngine.Cli/Commands/create/TemplateCommand.cs), and [instantiation and post-actions](../../src/Cli/Microsoft.TemplateEngine.Cli/TemplateInvoker.cs). | None. |
+
+The Native AOT CLI can add the standard `exception` span event to
+`lookup-external-command` or `execute-extensible-command` when an exception occurs.
+Its string fields are `exception.type`, `exception.message`, and `exception.stacktrace`.
+The CLI does not apply the [managed exception event's](#maincatchexceptionexception)
+message removal to this event. It has no `dotnet/cli/` prefix or common event properties.
 
 ## CLI Activity Duration Metrics
 
-Performance collectors such as PerfStar can opt into CLI phase timings by enabling
-the `dotnet-cli-perf` meter. Built-in SDK telemetry and its OTLP exporter do not
-enable this collection.
+The SDK exports the [`dotnet-cli-perf` duration histogram](../../src/Cli/Microsoft.DotNet.Cli.Utils/Activities.cs)
+when OTLP metrics export is configured. Other collectors can subscribe to the same
+meter independently. The OTLP meter provider also subscribes to the
+[runtime metrics](https://learn.microsoft.com/dotnet/core/diagnostics/built-in-metrics-runtime)
+through `OpenTelemetry.Instrumentation.Runtime`. Azure Monitor export in the CLI is
+trace-only.
 
-| Meter | Instrument | Unit | Tag |
+| Meter | Instrument | Type and unit | Tag |
 | --- | --- | --- | --- |
-| `dotnet-cli-perf` | `dotnet.cli.activity.duration` | `s` (seconds) | `activity.name` |
+| `dotnet-cli-perf` | `dotnet.cli.activity.duration` | `double` histogram, `s` (seconds) | `activity.name` (operation name, not display name) |
 
-Each completed activity from either source (`dotnet-cli` or `dotnet-cli-perf`)
-records its duration, tagged by operation name. To collect activity spans, subscribe to the relevant activity source. Skipped phases emit no activity; failed invocations still record their duration.
+When the instrument is enabled, each completed activity from either source
+(`dotnet-cli` or `dotnet-cli-perf`) records its duration. Skipped phases
+emit no activity. Failed invocations still record their duration.
 
-The `dotnet-cli-perf` source contains these activities:
+The `dotnet-cli-perf` activity source contains these spans. They have no
+operation-specific attributes.
 
 | Activity | Measured work |
 | --- | --- |
@@ -179,31 +221,35 @@ The `dotnet-cli-perf` source contains these activities:
 
 ## Common Properties Collected
 
-Every telemetry event automatically includes these common properties:
+[`TelemetryCommonProperties`](../../src/Cli/dotnet/Telemetry/TelemetryCommonProperties.cs)
+supplies the common properties below. The table shows the exact spelling and case
+of each key. Values are strings. Platform-specific
+values can be empty, and unavailable values can be null before export.
 
-| Property | Description | Example Value |
-|----------|-------------|---------------|
-| **OS Version** | Operating system version | `Microsoft Windows 10.0.14393` |
-| **OS Platform** | Operating system platform | `Windows`, `Linux`, `OSX` |
-| **OS Architecture** | Operating system architecture | `X64`, `X86`, `Arm64` |
-| **Output Redirected** | Whether console output is redirected | `True` or `False` |
-| **Runtime Id** | .NET runtime identifier | `win10-x64`, `linux-x64` |
-| **Product Version** | .NET SDK version | `8.0.100` |
-| **Telemetry Profile** | Custom telemetry profile (if set via env var) | Custom value or null |
-| **Docker Container** | Whether running in Docker container | `True` or `False` |
-| **CI** | Whether running in CI environment | `True` or `False` |
-| **LLM** | Detected LLM/assistant environment identifiers (comma-separated) | `claude`, `cursor`, `gemini`, `copilot`, `codex`, `aider`, `plandex`, `amp`, `qwen`, `droid`, `opencode`, `zed`, `kimi`, `openhands`, `goose`, `cline`, `roo`, `windsurf`, `generic_agent` |
-| **Current Path Hash** | SHA256 hash of current directory path | Hashed value |
-| **Machine ID** | SHA256 hash of machine MAC address (or GUID if unavailable) | Hashed value |
-| **Machine ID Old** | Legacy machine ID for compatibility | Hashed value |
-| **Device ID** | Device identifier | Device-specific ID |
-| **Kernel Version** | OS kernel version | `Darwin 17.4.0`, `Linux 4.9.0` |
-| **Installation Type** | How the SDK was installed | Installation method |
-| **Product Type** | Type of .NET product | Product identifier |
-| **Libc Release** | Libc release information | Libc release version |
-| **Libc Version** | Libc version information | Libc version number |
-| **SessionId** | Unique session identifier | GUID or CI-specific correlation identifier |
-| **CopilotAgentSessionId** | Executing Copilot session ID, normalized to match Copilot telemetry, or `not_present` when unavailable | UUID, 64-character lowercase SHA-256 digest, or `not_present` |
+| Property | Value |
+| --- | --- |
+| `OS Version` | Operating system version. |
+| `OS Platform` | Operating system platform, for example `Windows`, `Linux`, or `OSX`. |
+| `OS Architecture` | Operating system architecture, for example `X64` or `Arm64`. |
+| `Output Redirected` | `True` or `False`, based on whether standard output is redirected. |
+| `Runtime Id` | .NET runtime identifier, for example `linux-x64`. |
+| `Product Version` | .NET SDK version. |
+| `Telemetry Profile` | Value of `DOTNET_CLI_TELEMETRY_PROFILE`, if set. |
+| `Docker Container` | `True` or `False`, based on Docker container detection. |
+| `Continuous Integration` | `True` or `False`, based on CI environment detection. |
+| `llm` | Detected [assistant environment identifiers](../../src/Cli/dotnet/Telemetry/LLMEnvironmentDetectorForTelemetry.cs), separated by a comma and a space. Null if none are detected. |
+| `Current Path Hash` | SHA-256 of the current directory path. |
+| `Machine ID` | Cached SHA-256 of a machine MAC address, or a cached generated GUID if the MAC address is unavailable. |
+| `Machine ID Old` | Machine identifier from the older, version-specific cache. |
+| `devdeviceid` | Stored developer tools device ID. The SDK generates a GUID if none exists, or returns an empty string if it cannot cache the new ID. |
+| `Kernel Version` | The runtime's OS description. |
+| `Installation Type` | Windows installation type, such as `Client` or `Server Core`. |
+| `Product Type` | Windows product SKU as a decimal string. |
+| `Libc Release` | GNU libc release, for example `stable`. |
+| `Libc Version` | GNU libc version. |
+| `SessionId` | SDK telemetry session ID. The CLI uses the supplied ID, the environment seed, or a generated GUID. |
+| `CopilotAgentSessionId` | Executing Copilot session ID, normalized as described below. |
+| `event id` | New GUID string that the telemetry client generates for each event. |
 
 ### Copilot session correlation
 
@@ -230,7 +276,7 @@ internal to Microsoft and enriches trace activities with these tags:
 
 | Tag | Description |
 | --- | --- |
-| `dotnet.cli.is_microsoft_internal` | `true` when a probe finds Microsoft-internal evidence. It is `false` when detection completes without that evidence. |
+| `dotnet.cli.is_microsoft_internal` | Boolean. `true` when a probe finds Microsoft-internal evidence. It is `false` when detection completes without that evidence. The tag is absent if no result is available when the span ends. |
 | `dotnet.cli.microsoft_internal_source` | The probe that found the evidence. Emitted only for a positive result. |
 | `dotnet.cli.microsoft_internal_alias` | A normalized local account alias when local identity evidence supplies one. Emitted only for a positive result outside CI. |
 | `dotnet.cli.microsoft_internal_domain` | A normalized corporate domain when local identity evidence supplies one. Emitted only for a positive result outside CI. |
@@ -268,297 +314,345 @@ for the separate detection and telemetry integration layers.
 
 ## Telemetry Events
 
+[`TelemetryClient`](../../src/Cli/dotnet/Telemetry/TelemetryClient.cs) attaches each
+event below to the active span as an OpenTelemetry span event. Each event has a name,
+timestamp, and tags. Add `dotnet/cli/` to the name shown below to get the full name.
+Each event adds its own properties to the [common properties](#common-properties-collected).
+Event-specific values are strings, including numbers and booleans. The telemetry
+client omits null event-specific values but keeps empty strings. Durations in
+event properties are distinct from span timings and metrics.
+
+Unless specified otherwise, a hashed event value uses
+[SHA-256 after invariant uppercasing](../../src/Cli/Microsoft.DotNet.FileBasedPrograms/Sha256Hasher.cs).
+
 ### Core CLI Events
 
 #### `command/finish`
 
-**When fired**: At the end of every dotnet CLI command execution
-
-**Properties**:
-
-- `exitCode`: The exit code of the command
-
-**Description**: Tracks the completion status of any dotnet command
-
----
+The [managed CLI](../../src/Cli/dotnet/Program.cs) emits this event from its shutdown path.
+The [Native AOT CLI](../../src/Cli/dotnet-aot/NativeEntryPoint.cs) emits it if it
+handles the command itself. On fallback, the managed CLI emits the event instead.
+The `exitCode` field is the command's numeric exit code as a string.
 
 #### `schema`
 
-**When fired**: When CLI schema is generated or accessed
-
-**Properties**:
-
-- `command`: The command hierarchy as a string
-
-**Description**: Tracks schema generation for the CLI
-
----
+[`--cli-schema`](../../src/Cli/dotnet/CliSchema.cs) emits this event after printing
+the command schema. The `command` field is the parsed command hierarchy, with
+spaces between components. It is not hashed.
 
 #### `toplevelparser/command`
 
-**When fired**: For every top-level dotnet command
+The [parser filter](../../src/Cli/dotnet/Telemetry/TelemetryFilter.cs) emits these hashed
+properties when a CLI entry point reports a parse result:
 
-**Properties**:
+- `verb`: Top-level command name or token. If there is no command, the filter uses
+  the active terminating option name, if any, or the empty string.
+- `globalJson`: [SDK resolver state][hostfxr-sdk-resolver], if available: `not_found`,
+  `valid`, `invalid_json`, `invalid_data`, or `__invalid_data_no_fallback`.
+  This is not the path or contents of `global.json`.
+- `help`: `true`, only when the active parser action prints help.
 
-- `verb`: Top-level command name (build, restore, publish, etc.)
-
-**Measurements**: Performance data (startup time, parse time, etc.)
-
-**Description**: Tracks usage patterns of main dotnet commands
-
----
+[hostfxr-sdk-resolver]: https://github.com/dotnet/dotnet/blob/2bef9ab3a91a1c959dd5a6509cabab0a98abfeca/src/runtime/src/native/corehost/fxr/hostfxr.cpp
 
 #### `sublevelparser/command`
 
-**When fired**: For subcommands and specific command options
+The same [parser filter](../../src/Cli/dotnet/Telemetry/TelemetryFilter.cs) can emit
+multiple events for one parse result. Each event has a `verb` and one of the following
+property sets. The filter hashes all values, including verbs and booleans.
 
-**Properties**: Various depending on command (verbosity, configuration, framework, etc.)
-
-**Description**: Tracks detailed command option usage
-
----
+| When emitted | Extra properties |
+| --- | --- |
+| Built-in command with a verbosity value | `verbosity` (enum name). |
+| `package update` | `vulnerable` (`True` or `False` based on whether `--vulnerable` is present). The verb is `package update`. |
+| `new`, `help` | `argument` (first argument token, when present). |
+| `add`, `remove`, `list`, `solution`, `nuget` | `argument` (name of the first parsed child command, when present). |
+| `workload`, `tool`, `new` | `subcommand` and `argument` (first subcommand and first argument tokens, or empty strings). |
+| `build`, `publish` | One event per option with a valid value: `framework`, `runtime`, or `configuration`. `publish` has a second rule for `runtime` and can report it twice. |
+| `run`, `clean`, `test` | One event per option with a valid value: `framework` or `configuration`. |
+| `pack` | `configuration`, when a valid value is available. |
+| `vstest` | One event per option with a valid value: `Platform`, `Framework`, or `logger`. For multiple logger values, the filter joins them with semicolons before hashing. |
 
 #### `commandresolution/commandresolved`
 
-**When fired**: When a command is resolved through the command factory
-
-**Properties**:
-
-- `commandName`: SHA256 hash of command name
-- `commandResolver`: Type of command resolver used
-
-**Description**: Tracks how commands are resolved in the CLI
-
----
+The [composite command resolver](../../src/Cli/dotnet/CommandFactory/CommandResolution/CompositeCommandResolver.cs)
+emits this event on successful resolution. `commandName` is hashed.
+`commandResolver` is the resolver's type name.
 
 #### `install/reportsuccess`
 
-**When fired**: When installation success is reported
-
-**Properties**:
-
-- `exeName`: Name of the install method that was used - one of `debianpackage`, a specific macOS `.pkg` file name, or a specific Windows exe installer file name.
-
-**Description**: Tracks successful tool installations
-
----
+The [`internal-reportinstallsuccess` command](../../src/Cli/dotnet/Commands/Hidden/InternalReportInstallSuccess/InternalReportInstallSuccessCommand.cs)
+reports an SDK installation. `exeName` is the hashed basename supplied by the installer.
+This event does not track `dotnet tool install`.
 
 #### `mainCatchException/exception`
 
-**When fired**: When unhandled exceptions occur in the main CLI
+The [managed CLI](../../src/Cli/dotnet/Program.cs) emits this event when its outer
+catch block handles an unexpected exception. It does not emit the event for expected
+command errors handled by the preceding catch block. `exceptionType` is the type
+name. `detail` contains exception types and stack traces, including inner
+exceptions, without exception messages. Neither property is hashed.
 
-**Properties**:
+### Run Events
 
-- `exceptionType`: Type of exception
-- `detail`: Exception details (sensitive message removed)
+#### `run`
 
-**Description**: Tracks unhandled exceptions for diagnostics
+The [managed run command](../../src/Cli/dotnet/Commands/Run/RunCommand.cs) emits
+this event after selecting the target command and before launching it.
+[`RunTelemetry`](../../src/Cli/dotnet/Commands/Run/RunTelemetry.cs) defines these properties:
+
+| Property | Value |
+| --- | --- |
+| `app_type` | `file_based` or `project_based`. |
+| `project_id` | SHA-256 of the file app's entry-point path, or of the project path. For a project, the CLI uses a path relative to the repository root when available. It does not normalize the casing before hashing. |
+| `sdk_count` | SDK directive count for file-based apps, with a default of `1`. Project-based apps report `1`. |
+| `package_reference_count`, `project_reference_count` | Counts of package and direct project references. Project-based runs report `0` if they skip the build or if telemetry evaluation fails. |
+| `launch_profile_requested` | `none` for `--no-launch-profile`, `explicit` for a named profile, `default_used` for an implicitly applied profile, or `false` when no profile applies. |
+| `launch_profile_is_default` | `true` if the profile name is `(Default)`, ignoring case. Otherwise `false`. Present for `explicit` and `default_used` only. The event does not include the profile name. |
+| `additional_properties_count` | Additional property directive count, for file-based apps only. |
+| `used_msbuild`, `used_roslyn_compiler` | `true` or `false` for file-based apps only. These record whether the CLI performed a full MSBuild build or directly invoked the compiler, respectively. |
 
 ### Test Events
 
 #### `test/artifact-post-processing`
 
-**When fired**: Once per `dotnet test` Microsoft.Testing.Platform run that planned at least one artifact post-processing job. Runs that plan nothing (no mergeable artifacts) emit nothing.
+Microsoft.Testing.Platform mode in `dotnet test` emits
+[this event](../../src/Cli/dotnet/Commands/Test/MTP/ArtifactPostProcessingTelemetry.cs)
+after the post-processing job loop if it planned at least one job.
 
-**Properties**:
-
-- `jobs_planned`: Number of elected test-application relaunches planned
-- `jobs_executed`: Number of jobs actually attempted (differs from `jobs_planned` only when the run was cancelled mid-way)
-- `jobs_failed`: Number of jobs that reported a failure
-- `artifact_count`: Total number of input artifacts across all planned groups
-- `kinds`: Semicolon-separated, sorted, distinct artifact kinds that were merged; any kind outside a fixed well-known list is reported as `other`
-- `extensions`: Semicolon-separated, sorted, distinct file extensions from file-extension fallback groups; any extension outside a fixed well-known list is reported as `other`
-- `duration_ms`: Total wall-clock time spent post-processing, in milliseconds
-
-**Description**: Tracks how often artifact post-processing runs and on which shipped formats. No file paths, artifact contents, project names, or user-defined identifiers are collected — that is why unknown kinds and extensions are bucketed as `other`.
+- `jobs_planned`, `jobs_executed`, `jobs_failed`: Counts of planned, attempted,
+  and failed post-processing jobs.
+- `artifact_count`: Count of input artifacts across all planned groups.
+- `kinds`, `extensions`: Sorted, distinct, semicolon-separated artifact kinds and
+  fallback file extensions. The source defines the allowlists and uses `other` for
+  unrecognized values. Neither field contains filenames, paths, or artifact contents.
+- `duration_ms`: Wall-clock time spent post-processing, in whole milliseconds.
 
 ### Template Engine Events
 
 #### `template/new-install`
 
-**When fired**: During template package installation
-
-**Properties**:
-
-- `CountOfThingsToInstall`: Number of template packages being installed
-
-**Description**: Tracks template package installation operations
-
----
+The [template package coordinator](../../src/Cli/Microsoft.TemplateEngine.Cli/TemplatePackageCoordinator.cs)
+emits this event when it processes a `dotnet new install` request.
+`CountOfThingsToInstall` is the number of requested template packages.
 
 #### `template/new-create-template`
 
-**When fired**: When creating a new project from template
+The [template invoker](../../src/Cli/Microsoft.TemplateEngine.Cli/TemplateInvoker.cs)
+emits this event when a template creation attempt leaves its `try` block.
 
-**Properties**:
-
-- `language`: Template language (C#, F#, VB, etc)
-- `argument-error`: Whether there were argument errors ("True"/"False")
-- `framework`: Framework choice (only sent for Microsoft-authored templates)
-- `template-name`: SHA256 hash of template identity
-- `template-short-name`: SHA256 hash of template short names
-- `package-name`: SHA256 hash of package name
-- `package-version`: SHA256 hash of package version
-- `is-template-3rd-party`: Whether template is third-party
-- `create-success`: Whether creation succeeded
-- `auth`: Authentication choice (only sent for Microsoft-authored templates)
-
-**Description**: Tracks template usage and creation success
+- `language`: Template language, if available.
+- `argument-error`: Always `False` at this emission site. Earlier argument validation
+  errors do not reach the site.
+- `template-name`: Hashed template identity.
+- `template-short-name`: Hashed comma-joined list of short names, if available.
+- `package-name`, `package-version`: Hashed package identifier and version, if available.
+- `framework`, `auth`: Valid template choices, only for Microsoft-authored templates.
+  The invoker hashes each choice and joins multiple hashes with semicolons.
+- `is-template-3rd-party`: `True` if the template author is not `Microsoft`
+  (case-insensitive), otherwise `False`.
+- `create-success`: `False` for a caught creation exception, otherwise `True`. This
+  field does not reflect the returned command status.
 
 ### SDK-Collected Build Events
 
-[`MSBuildLogger`](../../src/Cli/dotnet/Commands/MSBuild/MSBuildLogger.cs) collects the
-existing events below. MSBuild loads the logger from the SDK. The logger can run in the
-CLI process, a child MSBuild process, or a persistent MSBuild server.
+[`MSBuildLogger`](../../src/Cli/dotnet/Commands/MSBuild/MSBuildLogger.cs) forwards
+only the allowed events in this section and the next two sections. It can run in the
+CLI, a child process, or a persistent MSBuild server. It keeps the `msbuild` span open
+through logger shutdown to capture the final `build` event after `BuildFinished`.
 
-The logger creates an internal activity for each build. When trace context is available,
-the activity is a child of the invoking CLI trace. Server reuse changes telemetry delivery
-and correlation only. It does not change the listed data points or properties.
-
-The activity remains open through logger shutdown because MSBuild emits the final `build`
-telemetry event after `BuildFinished` (see
-[dotnet/sdk#55749](https://github.com/dotnet/sdk/issues/55749)).
-`TelemetryHostMatrixTests` validates the real OTLP export path for cold and hot MSBuild
-servers, in-process builds, server fallback, and telemetry opt-out. The test installs the
-pinned Aspire CLI version from the repository's configured feeds, runs its dashboard on
-loopback endpoints, and verifies exported events through the dashboard telemetry API.
+For the entries produced by [`AllowEmptyTelemetry`](../../src/Tasks/Microsoft.NET.Build.Tasks/AllowEmptyTelemetry.cs),
+the task sends evaluated MSBuild values. It uses the literal string `null` for empty
+values after any required hashing.
 
 #### `msbuild/roslyn/compilercache`
 
-**When fired**: When the Roslyn [compiler output cache](https://github.com/dotnet/roslyn/blob/main/docs/compilers/Design/compiler-output-cache-experiment.md)
-is enabled and a compilation runs on the compiler server through the MSBuild `Csc` or `Vbc` task
-
-**Properties**:
+[Roslyn's compiler output cache][roslyn-compiler-cache] reports this event when
+the cache is enabled and the `Csc` or `Vbc` MSBuild task uses the compiler server.
 
 - `cachestatus`: Cache lookup result: `hit` or `miss`
 - `storeresult`: Cache store result: `none`, `stored`, `skippedrace`, `skippedexists`, or `failed`
+- `compileresult`: `succeeded` or `failed`, omitted on a cache hit
 - `language`: Compiler language: `C#` or `Visual Basic`
 - `keycomputems`: Milliseconds spent computing the deterministic cache key
 - `restorems`: Milliseconds spent attempting to restore a cached result
-- `storems`: Milliseconds spent storing the result; omitted when no store was attempted
-- `compilems`: Milliseconds spent compiling and emitting on a cache miss; omitted on a cache hit or when compilation failed
+- `storems`: Milliseconds spent storing the result, omitted when no store was attempted
+- `compilems`: Milliseconds spent compiling and emitting on a cache miss, omitted on a hit
 
-**Description**: Tracks the effectiveness and performance of the experimental Roslyn compiler output cache
-
----
+[roslyn-compiler-cache]: https://github.com/dotnet/dotnet/blob/2bef9ab3a91a1c959dd5a6509cabab0a98abfeca/src/roslyn/src/Compilers/Server/VBCSCompiler/CompilerServerTelemetry.cs
 
 #### `msbuild/targetframeworkeval`
 
-**When fired**: When target framework is evaluated
+The [target framework telemetry target](../../src/Tasks/Microsoft.NET.Build.Tasks/targets/Microsoft.NET.TargetFrameworkInference.targets)
+runs after the unsupported-framework check. Its properties are:
 
-**Properties**:
-
-- `TargetFrameworkVersion`: Target framework version
-- `RuntimeIdentifier`: Runtime identifier
-- `SelfContained`: Whether self-contained
-- `UseApphost`: Whether using app host
-- `OutputType`: Output type (Exe, Library, etc.)
-- `UseArtifactsOutput`: Whether using artifacts output
-- `ArtifactsPathLocationType`: Artifacts path location type - one of `Explicitly Specified`, `DirectoryBuildPropsFolder`, or `ProjectFolder`.
-
-**Description**: Tracks target framework configurations
-
----
+- `TargetFrameworkVersion` (the target framework moniker), `RuntimeIdentifier`,
+  `TargetPlatformIdentifier`, and `OutputType`.
+- `SelfContained`, `UseApphost`, `UseArtifactsOutput`, `UseMonoRuntime`, `PublishAot`,
+  `PublishTrimmed`, `PublishSelfContained`, `PublishReadyToRun`,
+  `PublishReadyToRunComposite`, and `PublishProtocol`.
+- `ArtifactsPathLocationType`: `ExplicitlySpecified`, `DirectoryBuildPropsFolder`,
+  `ProjectFolder`, `FileBasedApp`, or the empty-value sentinel. See the
+  [artifacts path properties](../../src/Tasks/Microsoft.NET.Build.Tasks/targets/Microsoft.NET.DefaultArtifactsPath.props).
+- `Configuration`: Hashed build configuration.
 
 #### `taskBaseCatchException`
 
-**When fired**: When exceptions occur in SDK-provided MSBuild tasks
-
-**Properties**:
-
-- `exceptionType`: Exception type
-- `detail`: Exception details (message removed)
-
-**Description**: Tracks exceptions in MSBuild task execution
-
----
+[`TaskBase`](../../src/Tasks/Common/TaskBase.cs) reports unexpected exceptions from
+SDK tasks that inherit it. It excludes handled `BuildErrorException` failures.
+`exceptionType` is the exception type. `detail` contains types and stack traces
+without exception messages. Neither property is hashed.
 
 #### `PublishProperties`
 
-**When fired**: During the Publish Target
-
-**Properties**: Gathers the values of the following MSBuild Properties if they are set in the project file or via command line:
-
-- PublishReadyToRun
-- PublishSingleFile
-- PublishTrimmed
-- PublishAot
-- PublishProtocol
-
-**Description**: Tracks publish-related properties
-
----
+The [publish target](../../src/Tasks/Microsoft.NET.Build.Tasks/targets/Microsoft.NET.Publish.targets)
+reports `PublishReadyToRun`, `PublishTrimmed`, `PublishSingleFile`, `PublishAot`,
+and `PublishProtocol`.
 
 #### `WorkloadPublishProperties`
 
-**When fired**: During workload publish operations
-
-**Properties**: Gathers the values of the following MSBuild Properties if they are set in the project file or via command line:
-
-- TargetPlatformIdentifier: TargetPlatformIdentifier
-- RuntimeIdentifier: RuntimeIdentifier
-- BlazorWasm: _WorkloadUsesBlazorWasm
-- WasmSDK: _WorkloadUsesWasmSDK
-- UsesMaui: UseMaui
-- UsesMobileSDKOnly: _WorkloadUsesMobileSDKOnly
-- UsesOtherMobileSDK: _WorkloadUsesOther
-- MonoAOT: _WorkloadUsesMonoAOT
-- NativeAOT: _WorkloadUsesNativeAOT
-- Interp: _WorkloadUsesInterpreter
-- LibraryMode: _WorkloadUsesLibraryMode
-- ResolvedRuntimePack: _MonoWorkloadRuntimePackPackageVersion
-- StripILAfterAOT: _WorkloadUsesStripILAfterAOT
-
-**Description**: Tracks workload-specific publish properties
-
----
+The [workload telemetry target](../../src/Workloads/Manifests/Microsoft.NET.Workload.Mono.Toolchain.Current.Manifest/WorkloadTelemetry.targets)
+reports these properties after publishing for a current framework when the Mono
+workload targets mobile: `TargetPlatformIdentifier`, `RuntimeIdentifier`, `BlazorWasm`,
+`WasmSDK`, `UsingBrowserRuntimeWorkload`, `UsesMaui`, `UsesMobileSDKOnly`,
+`UsesOtherMobileSDK`, `MonoAOT`, `NativeAOT`, `Interp`, `LibraryMode`,
+`ResolvedRuntimePack` (runtime pack version), and `StripILAfterAOT`.
 
 #### `ReadyToRun`
 
-**When fired**: During ReadyToRun compilation
-
-**Properties**: Gathers the values of the following MSBuild Properties and Items if they are set in the project file or via command line:
-
-- PublishReadyToRunUseCrossgen2: PublishReadyToRunUseCrossgen2
-- Crossgen2PackVersion: ResolvedCrossgen2Pack.NuGetPackageVersion
-- CompileListCount: _ReadyToRunCompileList->Count()
-- FailedCount: _ReadyToRunCompilationFailures->Count()
-
-**Description**: Tracks ReadyToRun compilation usage
-
----
+The [ReadyToRun compilation target](../../src/Tasks/Microsoft.NET.Build.Tasks/targets/Microsoft.NET.CrossGen.targets)
+reports `PublishReadyToRunUseCrossgen2`, `PublishReadyToRunContainerFormat`,
+`Crossgen2PackVersion` (resolved package version), `CompileListCount` (compile list
+item count), and `FailedCount` (compilation failure count).
 
 ### MSBuild Engine Telemetry
 
-See [MSBuild Telemetry Documentation](https://github.com/dotnet/msbuild/blob/main/documentation/wiki/CollectedTelemetry.md) for details on these events.
+MSBuild owns these payloads. The SDK logger adds `msbuild/` to their names, hashes
+the fields noted below, and aggregates the three task count events. See also
+the [MSBuild telemetry guide](https://github.com/dotnet/msbuild/blob/main/documentation/wiki/CollectedTelemetry.md).
+
+#### `msbuild/build`
+
+[MSBuild's build summary][msbuild-build] reports the following fields when available:
+
+- Engine and host: `BuildEngineVersion`, `BuildEngineDisplayVersion`,
+  `BuildEngineFrameworkName`, `BuildEngineHost`, `TelemetrySchemaVersion`, `IsCI`,
+  and `IsStandaloneExecution`.
+- Invocation: `ProjectPath` (the SDK hashes the filename that MSBuild supplies),
+  `BuildTarget` (the SDK hashes the target value that MSBuild sanitizes), and
+  `ResponseFileUsed`.
+- Server and modes: `InitialMSBuildServerState`, `ServerEnableReason`,
+  `ServerFallbackReason`, `BuildCheckEnabled`, `MultiThreadedModeEnabled`,
+  `TaskHostConsoleOutputForwarded`, and `SACEnabled` (Windows Smart App Control).
+- Timings: `BuildDurationInMilliseconds` (from the request),
+  `InnerBuildDurationInMilliseconds` (from the engine's start), and
+  `CoordinatorWaitDurationMs`.
+- Outcome: `BuildSuccess`, `FailureCategory` (primary error category), and
+  `ErrorCounts` (string representation of MSBuild's per-category count record,
+  not a JSON object).
+
+#### `msbuild/loggingConfiguration`
+
+[MSBuild's logging configuration][msbuild-logging] reports `TerminalLogger`,
+`ConsoleLogger`, `FileLogger`, `BinaryLogger`, and `BinaryLoggerUsedDefaultName`
+as Boolean strings. When available, it adds `TerminalLoggerUserIntent`,
+`TerminalLoggerUserIntentSource`, `TerminalLoggerDefault`, `TerminalLoggerDefaultSource`,
+`ConsoleLoggerVerbosity`, and `FileLoggerVerbosity`.
+
+#### BuildCheck events
+
+[MSBuild's BuildCheck telemetry][msbuild-buildcheck] uses `SubmissionId` to
+correlate these events:
+
+| Event | When emitted | Additional properties |
+| --- | --- | --- |
+| `msbuild/buildcheck/acquisitionfailure` | A custom check assembly fails to load. | `AssemblyName`, `ExceptionType`, `ExceptionMessage` (the last two only when available). The SDK hashes all three. MSBuild also truncates and hashes the message before the SDK receives it. |
+| `msbuild/buildcheck/run` | BuildCheck run summary. | `RulesCount`, `CustomRulesCount`, `ViolationsCount`, `TotalRuntimeInMilliseconds`. |
+| `msbuild/buildcheck/rule` | Rule statistics for a BuildCheck run. | `RuleId` and `CheckFriendlyName` (hashed), `IsBuiltIn`, `DefaultSeverityId`, `DefaultSeverity`, `EnabledProjectsCount`, `ExplicitSeverities` and `ExplicitSeveritiesIds` (comma-separated, when any exist), `ViolationMessagesCount`, `ViolationWarningsCount`, `ViolationErrorsCount`, `IsThrottled`, `TotalRuntimeInMilliseconds`. |
+
+#### Task execution events
+
+The SDK sums integer values from [MSBuild's project telemetry][msbuild-project]
+per property across the build. It emits each aggregate at `BuildFinished` only
+if it received that event. MSBuild omits zero counts.
+
+| Event | Properties |
+| --- | --- |
+| `msbuild/build/tasks` | `TasksExecutedCount`, `TaskHostTasksExecutedCount`. |
+| `msbuild/build/tasks/taskfactory` | `AssemblyTaskFactoryTasksExecutedCount`, `IntrinsicTaskFactoryTasksExecutedCount`, `CodeTaskFactoryTasksExecutedCount`, `RoslynCodeTaskFactoryTasksExecutedCount`, `XamlTaskFactoryTasksExecutedCount`, `CustomTaskFactoryTasksExecutedCount`. |
+| `msbuild/build/tasks/msbuild-subclassed` | One dynamic key per Microsoft task base type used by a custom subclass. MSBuild replaces dots in the base type name with underscores. The value is the usage count. |
+
+The SDK forwards `msbuild/build/tasks/details` without its own aggregation.
+When task execution details are available, [MSBuild][msbuild-task-details]
+reports `BuildInsightsSchemaVersion`, `TaskCount`
+(entries included), `TotalTaskCount` (entries before truncation), and `Tasks`.
+`Tasks` is a JSON string with up to 100 entries, ordered by descending execution
+count. Each entry supplies `Name`, `TotalMilliseconds`, `ExecutionsCount`,
+`IsCustom`, and `IsNuget`. It can also supply `TotalMemoryBytes`, `FactoryName`,
+and `TaskHostRuntime`. MSBuild hashes custom task names and unrecognized factory names
+from their original UTF-8 bytes, without case normalization, and emits lowercase hex.
+
+<!-- These producer links point to the dependency revision used to verify the schema. -->
+[msbuild-build]: https://github.com/dotnet/dotnet/blob/2bef9ab3a91a1c959dd5a6509cabab0a98abfeca/src/msbuild/src/Framework/Telemetry/BuildTelemetry.cs
+[msbuild-logging]: https://github.com/dotnet/dotnet/blob/2bef9ab3a91a1c959dd5a6509cabab0a98abfeca/src/msbuild/src/Framework/Telemetry/LoggingConfigurationTelemetry.cs
+[msbuild-buildcheck]: https://github.com/dotnet/dotnet/blob/2bef9ab3a91a1c959dd5a6509cabab0a98abfeca/src/msbuild/src/Framework/Telemetry/BuildCheckTelemetry.cs
+[msbuild-project]: https://github.com/dotnet/dotnet/blob/2bef9ab3a91a1c959dd5a6509cabab0a98abfeca/src/msbuild/src/Build/BackEnd/Components/Logging/ProjectTelemetry.cs
+[msbuild-task-details]: https://github.com/dotnet/dotnet/blob/2bef9ab3a91a1c959dd5a6509cabab0a98abfeca/src/msbuild/src/Build/TelemetryInfra/TasksDetailsTelemetry.cs
 
 ### Container Events
 
-See [Container Telemetry Documentation](https://github.com/dotnet/sdk-container-builds/blob/main/docs/Telemetry.md) for details.
+#### `sdk/container/inference`
+
+The [base-image task](../../src/Containers/Microsoft.NET.Build.Containers/Tasks/ComputeDotnetBaseImageAndTag.cs)
+reports an inferred image or a supplied image that skips inference:
+
+- `InferencePerformed`: `True` if the task inferred the image, otherwise `False`.
+- `TargetFramework`: Target framework version as `major.minor`.
+- `BaseImage`, `BaseImageTag`, `ContainerFamily`: Only for inferred images or parsed
+  user-supplied Microsoft Container Registry images, when available.
+- `ProjectType`: `AspNetCore` or `Console`.
+- `PublishMode`: `FrameworkDependent`, `SelfContained`, `Trimmed`, or `Aot`.
+- `IsInvariant`: Whether the build uses invariant globalization.
+- `TargetRuntimes`: Target runtime identifiers separated by semicolons.
+
+#### `sdk/container/publish/success`
+
+The [image publisher](../../src/Containers/Microsoft.NET.Build.Containers/ImagePublisher.cs)
+reports this event after a successful local or remote publish. The
+[publish context](../../src/Containers/Microsoft.NET.Build.Containers/Telemetry.cs)
+defines these properties:
+
+- `RemotePullType`, `RemotePushType`: Registry category, if applicable. Values:
+  `Azure`, `AWS`, `Google`, `GitHub`, `DockerHub`, `MCR`, or `Other`.
+- `LocalPushType`: Local storage category, if applicable. Values: `Docker`, `Podman`,
+  `Wslc`, `MacOSContainer`, `Tarball`, or `Unknown`.
+- `LocalPullType`: Reserved for local pull. The SDK does not currently populate it.
+
+#### `sdk/container/publish/error`
+
+Selected base-image retrieval and local publish failures report the same context
+as success plus an `error` code. Values: `unknown_repository`, `credential_failure`,
+`rid_mismatch`, `missing_binary`, or `local_load`. `credential_failure` adds
+`direction` (currently `pull`). `rid_mismatch` adds `target_rid` and `available_rids`
+(a comma-separated list).
 
 ### `dotnet new` Command MSBuild Evaluation
 
 #### `new/msbuild-eval`
 
-**When fired**: When MSBuild project evaluation occurs during `dotnet new`
+The [`dotnet new` MSBuild evaluator](../../src/Cli/dotnet/Commands/New/MSBuildEvaluation/MSBuildEvaluator.cs)
+reports this event after attempting to evaluate a selected project. It does not
+report it when project discovery finds zero or multiple candidates.
 
-**Properties** (hashed):
-
-- `ProjectPath`: Project path
-- `SdkStyleProject`: Whether it's SDK-style project
-- `Status`: Evaluation status
-- `TargetFrameworks`: Target frameworks
-
-**Measurements**:
-
-- `EvaluationTime`: Total evaluation time in milliseconds
-- `InnerEvaluationTime`: Inner evaluation time in milliseconds
-
-**Description**: Tracks MSBuild evaluation performance for new projects
+- `ProjectPath`: Hashed project path.
+- `SdkStyleProject`: `True` if the evaluated project uses the .NET SDK, otherwise `False`.
+- `Status`: Evaluation status, such as `Succeeded`, `NoRestore`, or `Failed`.
+  If the evaluator has no result, it reports `<null>`.
+- `TargetFrameworks`: One hashed framework or a comma-separated list of individual
+  hashes. If there is no framework value, it reports `<null>`.
 
 ## How to update this document
 
-- Ensure that all telemetry events and properties are accurately documented
-- Review and update common properties as needed
-- Add new events or properties as they are introduced in the .NET SDK
-- Follow the pre-existing format
+Update this inventory when you add, remove, or change an event, span, or metric.
+Record the exact name, trigger, keys, value types, and units. Identify optional
+fields and any hashing, redaction, or aggregation. Link to the emitter and, for
+forwarded events, check both the dependency's producer and the SDK logger.
