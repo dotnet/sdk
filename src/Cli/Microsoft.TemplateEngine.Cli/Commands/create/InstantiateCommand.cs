@@ -247,21 +247,10 @@ namespace Microsoft.TemplateEngine.Cli.Commands
             if (candidates.Count == 1)
             {
                 TemplateCommand templateCommandToRun = candidates.Single();
-                // The new command is shared by every parse in the process, so the template command is attached only for this invocation.
-                args.NewOrInstantiateCommand.Subcommands.Add(templateCommandToRun);
-                try
-                {
-                    var templateParseActivity = Activities.Source.StartActivity("reparse-for-template");
-                    ParseResult updatedParseResult = args.ParseResult.RootCommandResult.Command.Parse(
-                        args.ParseResult.Tokens.Select(t => t.Value).ToArray(),
-                        args.ParseResult.Configuration);
-                    templateParseActivity?.Stop();
-                    return await templateCommandToRun.InvokeAsync(updatedParseResult, cancellationToken).ConfigureAwait(false);
-                }
-                finally
-                {
-                    args.NewOrInstantiateCommand.Subcommands.Remove(templateCommandToRun);
-                }
+                var templateParseActivity = Activities.Source.StartActivity("reparse-for-template");
+                ParseResult updatedParseResult = templateCommandToRun.Parse(args.TokensToInvoke, ParserFactory.ParserConfiguration);
+                templateParseActivity?.Stop();
+                return await templateCommandToRun.InvokeAsync(updatedParseResult, cancellationToken).ConfigureAwait(false);
             }
             else if (candidates.Any())
             {
