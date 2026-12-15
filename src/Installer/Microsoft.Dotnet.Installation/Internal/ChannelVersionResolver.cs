@@ -246,17 +246,21 @@ internal class ChannelVersionResolver
         var version = ResolveVersion(channel, component, architecture);
 
         // Fall back only on a confirmed absence (null); index failures must throw so an outage never installs unsigned daily builds.
-        if (version is null && channel.AllowPrerelease == true && !channel.IsDaily && !channel.IsFullySpecifiedVersion())
+        if (version is not null || channel.AllowPrerelease != true)
         {
-            // Repository channel names are already valid daily scopes, except "latest", whose daily form is bare "daily".
-            string dailyName = channel.Name.Equals(LatestChannel, StringComparison.OrdinalIgnoreCase) ? DailyChannel : channel.Name + DailySuffix;
-            if (IsValidChannelFormat(dailyName))
-            {
-                version = ResolveVersion(new UpdateChannel(dailyName, channel.MinimumVersion, channel.AllowPrerelease), component, architecture);
-                usedDailyFallback = version is not null;
-            }
+            return version;
         }
 
+        // Appending -daily gives the same scope's daily channel ("latest" maps to bare "daily"); exact versions and
+        // channels that are already daily fail the format check.
+        string dailyName = channel.Name.Equals(LatestChannel, StringComparison.OrdinalIgnoreCase) ? DailyChannel : channel.Name + DailySuffix;
+        if (!IsValidChannelFormat(dailyName))
+        {
+            return null;
+        }
+
+        version = ResolveVersion(new UpdateChannel(dailyName, channel.MinimumVersion, channel.AllowPrerelease), component, architecture);
+        usedDailyFallback = version is not null;
         return version;
     }
 

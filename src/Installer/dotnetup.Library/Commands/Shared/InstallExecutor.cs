@@ -38,7 +38,7 @@ internal class InstallExecutor
 
         InstallSummaryDisplay.DisplayInstallingLine(requests, installRoot.Path);
 
-        if (requests.Any(r => r.UsedDailyFallback || UnsignedSourcePolicy.MayDownloadUnsigned(r.Request)))
+        if (requests.Any(UnsignedSourcePolicy.MayDownloadUnsigned))
         {
             SpectreAnsiConsole.MarkupLine(DotnetupTheme.Warning(Microsoft.Dotnet.Installation.Strings.UnsignedBlobFeedWarning.EscapeMarkup()));
         }

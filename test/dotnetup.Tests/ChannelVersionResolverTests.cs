@@ -270,9 +270,7 @@ namespace Microsoft.DotNet.Tools.Dotnetup.Tests
             string name, string? minimum, bool previews, string? expected)
         {
             var releaseManifest = new TrackingReleaseManifest();
-            using var httpClient = new HttpClient(new StubRedirectHandler(new Dictionary<string, string>()));
-            using var dailyResolver = new DailyChannelResolver(releaseManifest, httpClient);
-            var resolver = new ChannelVersionResolver(releaseManifest, dailyResolver);
+            var resolver = CreateResolver(releaseManifest, new StubRedirectHandler(new Dictionary<string, string>()));
             var channel = new UpdateChannel(name, minimum is null ? null : new ReleaseVersion(minimum), previews);
 
             var selected = resolver.GetLatestVersionForChannel(channel, InstallComponent.SDK);
@@ -596,6 +594,7 @@ namespace Microsoft.DotNet.Tools.Dotnetup.Tests
         }
 
         private const string DailySdk12 = "12.0.100-alpha.1.26615.106";
+        private const string PinnedSdk12 = "12.0.100-alpha.1.26557.102";
 
         [TestMethod]
         [DataRow("12.0", "12.0")]
@@ -603,77 +602,51 @@ namespace Microsoft.DotNet.Tools.Dotnetup.Tests
         [DataRow("12", "12.0")]
         public void GetLatestVersionForChannel_RepositoryChannelWithoutRelease_FallsBackToDailyScope(string name, string akaMsScope)
         {
-            using var httpClient = new HttpClient(new StubRedirectHandler(new Dictionary<string, string>
-            {
-                [$"https://aka.ms/dotnet/{akaMsScope}/daily/dotnet-sdk-"] = $"https://ci.dot.net/public/Sdk/{DailySdk12}/dotnet-sdk-{DailySdk12}-win-x64.zip",
-            }));
-            var releaseManifest = new TrackingReleaseManifest();
-            using var dailyResolver = new DailyChannelResolver(releaseManifest, httpClient);
-            var resolver = new ChannelVersionResolver(releaseManifest, dailyResolver);
-            var channel = new UpdateChannel(name, new ReleaseVersion("12.0.100-alpha.1.26557.102"), allowPrerelease: true);
+            var resolver = CreateResolver(new TrackingReleaseManifest(), DailyRedirect(akaMsScope, DailySdk12));
 
-            var version = resolver.GetLatestVersionForChannel(channel, InstallComponent.SDK, InstallArchitecture.x64, out bool usedDailyFallback);
+            var version = resolver.GetLatestVersionForChannel(
+                new UpdateChannel(name, new ReleaseVersion(PinnedSdk12), allowPrerelease: true), InstallComponent.SDK, InstallArchitecture.x64, out bool usedDailyFallback);
 
             (version?.ToString()).Should().Be(DailySdk12);
             usedDailyFallback.Should().BeTrue();
         }
 
         [TestMethod]
-        [DataRow(null, "12.0.100-alpha.1.26557.102")]
-        [DataRow(false, "12.0.100-alpha.1.26557.102")]
-        [DataRow(true, "12.0.100")]
-        [DataRow(true, "12.0.100-alpha.1.30000.1")]
-        public void GetLatestVersionForChannel_DailyFallback_RequiresPrereleasesAndHonorsMinimum(bool? allowPrerelease, string minimum)
+        [DataRow("12.0", null, PinnedSdk12, null)]
+        [DataRow("12.0", false, PinnedSdk12, null)]
+        [DataRow("12.0", true, "12.0.100", null)]
+        [DataRow("12.0", true, "12.0.100-alpha.1.30000.1", null)]
+        [DataRow("5.0", true, "5.0.100-preview.1", "5.0.100-preview.7.20366.6")]
+        public void GetLatestVersionForChannel_DailyFallback_OnlyWhenNoReleaseQualifiesAndDailyMeetsMinimum(
+            string name, bool? allowPrerelease, string minimum, string? expected)
         {
-            using var httpClient = new HttpClient(new StubRedirectHandler(new Dictionary<string, string>
-            {
-                ["https://aka.ms/dotnet/12.0/daily/dotnet-sdk-"] = $"https://ci.dot.net/public/Sdk/{DailySdk12}/dotnet-sdk-{DailySdk12}-win-x64.zip",
-            }));
-            var releaseManifest = new TrackingReleaseManifest();
-            using var dailyResolver = new DailyChannelResolver(releaseManifest, httpClient);
-            var resolver = new ChannelVersionResolver(releaseManifest, dailyResolver);
+            var resolver = CreateResolver(new TrackingReleaseManifest(), DailyRedirect(name, DailySdk12));
 
             var version = resolver.GetLatestVersionForChannel(
-                new UpdateChannel("12.0", new ReleaseVersion(minimum), allowPrerelease), InstallComponent.SDK, InstallArchitecture.x64, out bool usedDailyFallback);
+                new UpdateChannel(name, new ReleaseVersion(minimum), allowPrerelease), InstallComponent.SDK, InstallArchitecture.x64, out bool usedDailyFallback);
 
-            version.Should().BeNull();
-            usedDailyFallback.Should().BeFalse();
-        }
-
-        [TestMethod]
-        public void GetLatestVersionForChannel_OfficialReleaseSatisfiesRequirement_DoesNotUseDailyFallback()
-        {
-            using var httpClient = new HttpClient(new StubRedirectHandler(new Dictionary<string, string>
-            {
-                ["https://aka.ms/dotnet/5.0/daily/dotnet-sdk-"] = "https://ci.dot.net/public/Sdk/5.0.100-rtm.1/dotnet-sdk-5.0.100-rtm.1-win-x64.zip",
-            }));
-            var releaseManifest = new TrackingReleaseManifest();
-            using var dailyResolver = new DailyChannelResolver(releaseManifest, httpClient);
-            var resolver = new ChannelVersionResolver(releaseManifest, dailyResolver);
-
-            var version = resolver.GetLatestVersionForChannel(
-                new UpdateChannel("5.0", new ReleaseVersion("5.0.100-preview.1"), allowPrerelease: true), InstallComponent.SDK, InstallArchitecture.x64, out bool usedDailyFallback);
-
-            (version?.ToString()).Should().Be("5.0.100-preview.7.20366.6");
+            (version?.ToString()).Should().Be(expected);
             usedDailyFallback.Should().BeFalse();
         }
 
         [TestMethod]
         public void GetLatestVersionForChannel_ReleaseIndexFailure_DoesNotFallBackToDaily()
         {
-            using var handler = new StubRedirectHandler(new Dictionary<string, string>
-            {
-                ["https://aka.ms/dotnet/12.0/daily/dotnet-sdk-"] = $"https://ci.dot.net/public/Sdk/{DailySdk12}/dotnet-sdk-{DailySdk12}-win-x64.zip",
-            });
-            using var httpClient = new HttpClient(handler);
-            var releaseManifest = new ThrowingReleaseManifest();
-            using var dailyResolver = new DailyChannelResolver(releaseManifest, httpClient);
-            var resolver = new ChannelVersionResolver(releaseManifest, dailyResolver);
+            var handler = DailyRedirect("12.0", DailySdk12);
+            var resolver = CreateResolver(new ThrowingReleaseManifest(), handler);
 
             Assert.ThrowsExactly<DotnetInstallException>(() => resolver.GetLatestVersionForChannel(
-                new UpdateChannel("12.0", new ReleaseVersion("12.0.100-alpha.1.26557.102"), allowPrerelease: true), InstallComponent.SDK, InstallArchitecture.x64));
+                new UpdateChannel("12.0", new ReleaseVersion(PinnedSdk12), allowPrerelease: true), InstallComponent.SDK, InstallArchitecture.x64));
             handler.RequestCount.Should().Be(0);
         }
+
+        private static ChannelVersionResolver CreateResolver(ReleaseManifest releaseManifest, StubRedirectHandler handler)
+            => new(releaseManifest, new DailyChannelResolver(releaseManifest, new HttpClient(handler)));
+
+        private static StubRedirectHandler DailyRedirect(string akaMsScope, string version) => new(new Dictionary<string, string>
+        {
+            [$"https://aka.ms/dotnet/{akaMsScope}/daily/dotnet-sdk-"] = $"https://ci.dot.net/public/Sdk/{version}/dotnet-sdk-{version}-win-x64.zip",
+        });
 
         private sealed class ThrowingReleaseManifest : ReleaseManifest
         {

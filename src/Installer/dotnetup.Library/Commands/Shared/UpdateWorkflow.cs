@@ -304,7 +304,7 @@ internal class UpdateWorkflow
 
         var resolvedRequest = new ResolvedInstallRequest(installRequest, latestVersion) { UsedDailyFallback = usedDailyFallback };
 
-        if (usedDailyFallback || UnsignedSourcePolicy.MayDownloadUnsigned(installRequest))
+        if (UnsignedSourcePolicy.MayDownloadUnsigned(resolvedRequest))
         {
             AnsiConsole.MarkupLine(DotnetupTheme.Warning(Microsoft.Dotnet.Installation.Strings.UnsignedBlobFeedWarning.EscapeMarkup()));
         }
