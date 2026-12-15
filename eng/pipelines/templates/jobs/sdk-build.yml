@@ -183,8 +183,6 @@ jobs:
               /p:SkippedTestScopes="$(SkippedTestScopes)"
             displayName: 🟣 Queue Tests
             env:
-              # Required by Arcade for running in Helix.
-              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
               HelixAccessToken: $(HelixApiAccessToken)
               RunAoTTests: ${{ parameters.runAoTTests }}
               TestFullMSBuild: ${{ parameters.testFullMSBuild }}
@@ -209,8 +207,6 @@ jobs:
               /p:SkippedTestScopes="$(SkippedTestScopes)"
             displayName: 🟣 Queue Tests
             env:
-              # Required by Arcade for running in Helix.
-              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
               HelixAccessToken: $(HelixApiAccessToken)
               RunAoTTests: ${{ parameters.runAoTTests }}
               TARGET_ARCHITECTURE: ${{ parameters.targetArchitecture }}
@@ -343,7 +339,7 @@ jobs:
         displayName: 🟣 Publish NativeAOT Size Analysis
         inputs:
           targetPath: $(Build.ArtifactStagingDirectory)/aot-size-analysis
-          artifactName: $(System.PhaseName)_AotSizeAnalysis
+          artifactName: $(System.PhaseName)_AotSizeAnalysis_Attempt$(System.JobAttempt)
         continueOnError: true
         condition: not(canceled())
 
@@ -351,6 +347,6 @@ jobs:
       displayName: 🟣 Publish Built Assets
       inputs:
         targetPath: $(Build.SourcesDirectory)/artifacts/packages/$(buildConfiguration)/Shipping
-        artifactName: $(System.PhaseName)_Assets
+        artifactName: $(System.PhaseName)_Assets_Attempt$(System.JobAttempt)
       continueOnError: true
       condition: not(canceled())

@@ -324,6 +324,13 @@
       <_SingleImageContainerFormat Condition="$(_SkipContainerPublishing) == 'true' ">OCI</_SingleImageContainerFormat>
     </PropertyGroup>
 
+    <SerializeContainerItems Items="@(ContainerLabel)">
+      <Output TaskParameter="SerializedItems" PropertyName="_SerializedContainerLabels" />
+    </SerializeContainerItems>
+    <SerializeContainerItems Items="@(ContainerEnvironmentVariable)">
+      <Output TaskParameter="SerializedItems" PropertyName="_SerializedContainerEnvironmentVariables" />
+    </SerializeContainerItems>
+
     <ItemGroup>
       <_rids Include="$(ContainerRuntimeIdentifiers)" Condition="'$(ContainerRuntimeIdentifiers)' != ''" />
       <_rids Include="$(RuntimeIdentifiers)" Condition="'$(ContainerRuntimeIdentifiers)' == '' and '$(RuntimeIdentifiers)' != ''" />
@@ -339,9 +346,9 @@
           ContainerRegistry=$(ContainerRegistry);
           _ContainerImageTags=@(ContainerImageTags, ';');
           ContainerRepository=$(ContainerRepository);
-          _ContainerLabel=@(ContainerLabel->'%(Identity):%(Value)');
+          _ContainerLabel=$(_SerializedContainerLabels);
           _ContainerPort=@(ContainerPort->'%(Identity):%(Type)');
-          _ContainerEnvironmentVariables=@(ContainerEnvironmentVariable->'%(Identity):%(Value)');
+          _ContainerEnvironmentVariables=$(_SerializedContainerEnvironmentVariables);
           ContainerGenerateLabels=$(ContainerGenerateLabels);
           ContainerGenerateLabelsImageCreated=$(ContainerGenerateLabelsImageCreated);
           ContainerGenerateLabelsImageBaseDigest=$(ContainerGenerateLabelsImageBaseDigest);
@@ -384,14 +391,6 @@
       <OriginalImageTags Include="$(_ContainerImageTags)"/>
       <ContainerImageTags Include="@(OriginalImageTags->'%(Identity)-$(ContainerRuntimeIdentifier)')" />
 
-      <_ParsedContainerLabel
-        Condition="'$(_ContainerLabel)' != ':'"
-        Include="$(_ContainerLabel)"/>
-      <ContainerLabel
-        Condition="@(_ParsedContainerLabel->Count()) > 0 "
-        Include="$([System.String]::Copy('%(_ParsedContainerLabel.Identity)').Split(':', 2)[0])"
-        Value="$([System.String]::Copy('%(_ParsedContainerLabel.Identity)').Split(':', 2)[1])" />
-
       <_ParsedContainerPort
         Condition="'$(_ContainerPort)' != ':'"
         Include="$(_ContainerPort)"/>
@@ -399,15 +398,15 @@
         Condition="@(_ParsedContainerPort->Count()) > 0 "
         Include="$([System.String]::Copy('%(_ParsedContainerPort.Identity)').Split(':')[0])"
         Type="$([System.String]::Copy('%(_ParsedContainerPort.Identity)').Split(':')[1])" />
-
-      <_ParsedContainerEnvironmentVariables
-        Condition="'$(_ContainerEnvironmentVariables)' != ':'"
-        Include="$(_ContainerEnvironmentVariables)"/>
-      <ContainerEnvironmentVariables
-        Condition="@(_ParsedContainerEnvironmentVariables->Count()) > 0 "
-        Include="$([System.String]::Copy('%(_ParsedContainerEnvironmentVariables.Identity)').Split(':')[0])"
-        Value="$([System.String]::Copy('%(_ParsedContainerEnvironmentVariables.Identity)').Split(':')[1])" />
     </ItemGroup>
+
+    <!-- Add the outer build's labels and environment variables to the inner build's items. -->
+    <SerializeContainerItems Deserialize="true" SerializedItems="$(_ContainerLabel)" Condition="'$(_ContainerLabel)' != ''">
+      <Output TaskParameter="Items" ItemName="ContainerLabel" />
+    </SerializeContainerItems>
+    <SerializeContainerItems Deserialize="true" SerializedItems="$(_ContainerEnvironmentVariables)" Condition="'$(_ContainerEnvironmentVariables)' != ''">
+      <Output TaskParameter="Items" ItemName="ContainerEnvironmentVariables" />
+    </SerializeContainerItems>
   </Target>
 
   <Target Name="_ContainerEstablishRIDNess">
