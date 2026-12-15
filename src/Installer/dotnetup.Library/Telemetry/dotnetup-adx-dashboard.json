@@ -895,6 +895,24 @@
       }
     },
     {
+      "id": "a060972a-177a-4d2e-bd0c-21a4cd5b3b0b",
+      "title": "Windows Installer Outcomes by Exit Code",
+      "description": "Admin-mode .exe bundle installs. Failures use installer.exit_code; successes needing a restart use installer.success_exit_codes (code:count).",
+      "visualType": "table",
+      "pageId": "a9f233eb-eb63-4ccf-93e7-91fd158112a4",
+      "layout": {
+        "x": 0,
+        "y": 21,
+        "width": 24,
+        "height": 7
+      },
+      "queryRef": {
+        "kind": "query",
+        "queryId": "97b7eda5-20df-43ba-b844-2f7bafc9fd00"
+      },
+      "visualOptions": {}
+    },
+    {
       "id": "c00e5e28-66f7-4200-a1f2-4c0c0678a9d9",
       "title": "Request Source Distribution",
       "visualType": "pie",
@@ -1968,6 +1986,17 @@
       "text": "_dotnetupAll\n| where Message in (\"dotnetup/download/complete\", \"dotnetup/extract/complete\")\n| extend from_cache = tostring(Properties[\"download.from_cache\"])\n| extend duration_ms = todouble(Properties[\"operation.duration_ms\"])\n| where isnotnull(duration_ms)\n| extend operation = case(\n    Message == \"dotnetup/download/complete\" and (from_cache == \"true\" or from_cache == \"True\"), \"download (cached)\",\n    Message == \"dotnetup/download/complete\", \"download (network)\",\n    \"extract\")\n| summarize AvgDuration = avg(duration_ms) by Hour = bin(TimeGenerated, 1h), operation",
       "usedVariables": [
         "_dotnetupAll"
+      ]
+    },
+    {
+      "id": "97b7eda5-20df-43ba-b844-2f7bafc9fd00",
+      "dataSource": {
+        "kind": "inline",
+        "dataSourceId": "a9b0ad41-3a6a-4daa-8263-3bb2006d61eb"
+      },
+      "text": "let runs = _dotnetupCommands\n| where command in (\"sdk/install\", \"runtime/install\")\n| where tostring(Properties[\"install.mechanism\"]) == \"windowsinstallerbundle\"\n| extend failure_code = tostring(Properties[\"installer.exit_code\"])\n| extend success_codes = tostring(Properties[\"installer.success_exit_codes\"])\n| extend Outcome = case(\n    isnotempty(failure_code), strcat(\"failed: exit \", failure_code),\n    not(is_success), \"failed: no installer exit code\",\n    isnotempty(success_codes), strcat(\"succeeded: \", success_codes),\n    \"succeeded: exit 0 or no installer run\");\nruns\n| summarize Runs = count() by Command = command, Outcome\n| join kind=inner (runs | summarize Total = count() by Command = command) on Command\n| extend Percent = round(100.0 * Runs / Total, 2)\n| project Command, Outcome, Runs, Percent\n| order by Command asc, Runs desc",
+      "usedVariables": [
+        "_dotnetupCommands"
       ]
     }
   ]
