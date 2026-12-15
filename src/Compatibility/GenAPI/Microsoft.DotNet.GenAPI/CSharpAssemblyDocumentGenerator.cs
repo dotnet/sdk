@@ -17,6 +17,7 @@ using Microsoft.CodeAnalysis.Simplification;
 using Microsoft.DotNet.ApiSymbolExtensions;
 using Microsoft.DotNet.ApiSymbolExtensions.Logging;
 using Microsoft.DotNet.GenAPI.SyntaxRewriter;
+using MetadataReader = System.Reflection.Metadata.MetadataReader;
 
 namespace Microsoft.DotNet.GenAPI;
 
@@ -60,7 +61,12 @@ public sealed class CSharpAssemblyDocumentGenerator
         Project project = _adhocWorkspace.AddProject(ProjectInfo.Create(
             ProjectId.CreateNewId(), VersionStamp.Create(), assemblySymbol.Name, assemblySymbol.Name, LanguageNames.CSharp,
             compilationOptions: _compilationOptions));
-        project = project.AddMetadataReferences(ExcludeReferencesToAssembly(_options.MetadataReferences ?? _options.Loader.MetadataReferences, assemblySymbol.Name));
+        IEnumerable<MetadataReference> metadataReferences = _options.MetadataReferences ?? _options.Loader.MetadataReferences;
+        if (IsCoreLibrary(assemblySymbol))
+        {
+            metadataReferences = ExcludeReferencesToAssembly(metadataReferences, assemblySymbol.Name);
+        }
+        project = project.AddMetadataReferences(metadataReferences);
 
         IEnumerable<INamespaceSymbol> namespaceSymbols = EnumerateNamespaces(assemblySymbol).Where(_options.SymbolFilter.Include);
 
@@ -114,6 +120,12 @@ public sealed class CSharpAssemblyDocumentGenerator
     // holds its generated source declares each of its types twice. For a core library such as System.Runtime, the
     // generated source then uses the source System.String while literals use the metadata System.String, and binding
     // attribute arguments recurses through user-defined conversion lookup until the stack overflows.
+    // Other assemblies keep the reference so that types removed by a symbol filter still resolve, which lets the
+    // simplifier shorten references to them.
+    // See https://github.com/dotnet/sdk/issues/54778.
+    private static bool IsCoreLibrary(IAssemblySymbol assemblySymbol) =>
+        SymbolEqualityComparer.Default.Equals(assemblySymbol.GetTypeByMetadataName("System.Object")?.ContainingAssembly, assemblySymbol);
+
     private static IEnumerable<MetadataReference> ExcludeReferencesToAssembly(IEnumerable<MetadataReference> references, string assemblyName) =>
         references.Where(reference => !string.Equals(GetAssemblyName(reference), assemblyName, StringComparison.OrdinalIgnoreCase));
 
@@ -127,7 +139,7 @@ public sealed class CSharpAssemblyDocumentGenerator
         if (reference is PortableExecutableReference peReference &&
             peReference.GetMetadata() is AssemblyMetadata assemblyMetadata)
         {
-            System.Reflection.Metadata.MetadataReader reader = assemblyMetadata.GetModules()[0].GetMetadataReader();
+            MetadataReader reader = assemblyMetadata.GetModules()[0].GetMetadataReader();
             return reader.IsAssembly ? reader.GetString(reader.GetAssemblyDefinition().Name) : null;
         }
 
