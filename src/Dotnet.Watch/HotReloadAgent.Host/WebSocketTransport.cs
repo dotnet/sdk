@@ -42,6 +42,16 @@ internal sealed class WebSocketTransport(string serverUrl, string serverPublicKe
     public override string DisplayName
         => $"WebSocket {serverUrl}";
 
+    internal static void ReportConnectionFailed(string message, Action<string> log)
+    {
+        var reporter = new AgentReporter();
+        new MetadataUpdateHandlerInvoker(reporter).ReportConnectionStatus(message);
+        foreach (var (entry, _) in reporter.GetAndClearLogEntries(ResponseLoggingLevel.Verbose))
+        {
+            log(entry);
+        }
+    }
+
     public override async ValueTask SendAsync(IResponse response, CancellationToken cancellationToken)
     {
         // Connect on first send (which is InitializationResponse)

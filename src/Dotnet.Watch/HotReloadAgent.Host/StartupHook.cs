@@ -40,13 +40,22 @@ internal sealed class StartupHook
 
         Log($"Loaded into process {processId}: {processPath} ({typeof(StartupHook).Assembly.Location})");
 
-        var transport = Transport.TryCreate(Log);
+        var transport = Transport.TryCreate(Log, out var webSocketError);
 
         HotReloadAgent.ClearHotReloadEnvironmentVariables(typeof(StartupHook));
 
         if (transport == null)
         {
-            Log($"No hot reload endpoint configured. Set {AgentEnvironmentVariables.DotNetWatchHotReloadNamedPipeName} or {AgentEnvironmentVariables.DotNetWatchHotReloadWebSocketEndpoint}");
+            if (webSocketError != null)
+            {
+                Log(webSocketError);
+                WebSocketTransport.ReportConnectionFailed(webSocketError, Log);
+            }
+            else
+            {
+                Log($"No hot reload endpoint configured. Set {AgentEnvironmentVariables.DotNetWatchHotReloadNamedPipeName} or {AgentEnvironmentVariables.DotNetWatchHotReloadWebSocketEndpoint}");
+            }
+
             return;
         }
 

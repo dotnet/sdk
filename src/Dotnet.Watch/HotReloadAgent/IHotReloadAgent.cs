@@ -19,4 +19,5 @@ internal interface IHotReloadAgent : IDisposable
     void ApplyStaticAssetUpdate(RuntimeStaticAssetUpdate update);
     void ReportDiagnostics(IReadOnlyList<(string message, HotReloadDiagnosticKind kind)> diagnostics);
     void ReportUpdateStarted();
+    void ReportConnectionEstablished();
 }

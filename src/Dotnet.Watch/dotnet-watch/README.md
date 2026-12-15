@@ -219,6 +219,14 @@ The agent calls the handler on a background thread, before it reports diagnostic
 If the file changes cancel each other out, the agent reports the previous diagnostics again.
 This uses the same binary transports as `ReportDiagnostics` and is not supported on Blazor WebAssembly.
 
+DotNetDeltaApplier apps that connect over WebSocket can declare these startup handlers:
+
+- `static void ReportConnectionEstablished()` runs after server authentication and the initial response, before replaying updates.
+- `static void ReportConnectionFailed(string message)` receives the reason if the WebSocket settings are invalid or the connection attempt fails.
+
+The startup hook calls these methods locally, before the app's entry point. They do not report
+later disconnects or apply to named pipes or browser WebSockets.
+
 ## Contribution
 
 Follow the contribution steps for the dotnet SDK: /documentation/project-docs/developer-guide.md. If developing from Visual Studio, open the dotnet-watch.slnf.

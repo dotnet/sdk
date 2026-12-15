@@ -197,7 +197,7 @@ namespace Microsoft.DotNet.HotReload.UnitTests
             var log = reporter.GetAndClearLogEntries(ResponseLoggingLevel.WarningsAndErrors);
             var logEntry = Assert.ContainsSingle(log);
             Assert.AreEqual(
-                $"Expected to find a static method 'ClearCache', 'UpdateApplication', 'UpdateContent', 'ReportDiagnostics' or 'ReportUpdateStarted' on type '{handlerType.AssemblyQualifiedName}' but none exists.", logEntry.message);
+                $"Expected to find a static method 'ClearCache', 'UpdateApplication', 'UpdateContent', 'ReportDiagnostics', 'ReportUpdateStarted', 'ReportConnectionEstablished' or 'ReportConnectionFailed' on type '{handlerType.AssemblyQualifiedName}' but none exists.", logEntry.message);
 
             Assert.AreEqual(AgentMessageSeverity.Warning, logEntry.severity);
             Assert.IsEmpty(actions.ClearCacheHandlers);

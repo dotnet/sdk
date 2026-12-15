@@ -73,7 +73,21 @@ internal sealed class Listener(Transport transport, IHotReloadAgent agent, int p
         agent.Reporter.Report("Writing capabilities: " + agent.Capabilities, AgentMessageSeverity.Verbose);
 
         var response = new ClientInitializationResponse(processId, capabilities: agent.Capabilities);
-        await transport.SendAsync(response, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await transport.SendAsync(response, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (transport is WebSocketTransport &&
+            (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested))
+        {
+            WebSocketTransport.ReportConnectionFailed(e.Message, log);
+            throw;
+        }
+
+        if (transport is WebSocketTransport)
+        {
+            agent.ReportConnectionEstablished();
+        }
 
         // Apply updates made before this process was launched to avoid executing unupdated versions of the affected modules.
 
