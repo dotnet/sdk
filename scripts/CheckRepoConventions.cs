@@ -36,7 +36,14 @@ for (int i = 0; i < args.Length; i++)
 }
 
 string repoRoot = Git("rev-parse", "--show-toplevel").Trim();
-string netCurrent = Regex.Match(File.ReadAllText(Path.Combine(repoRoot, "Directory.Build.props")), "<NetCurrent>([^<]+)</NetCurrent>").Groups[1].Value;
+// Arcade defines NetCurrent as net<major>.0 for its own major version.
+Match arcadeVersion = Regex.Match(File.ReadAllText(Path.Combine(repoRoot, "global.json")), @"""Microsoft\.DotNet\.Arcade\.Sdk""\s*:\s*""(\d+)\.");
+if (!arcadeVersion.Success)
+{
+    Console.Error.WriteLine("Could not find the Microsoft.DotNet.Arcade.Sdk version in global.json.");
+    return 2;
+}
+string netCurrent = $"net{arcadeVersion.Groups[1].Value}.0";
 bool githubActions = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
 
 const string SessionIdName = "DOTNET_CLI_TELEMETRY_SESSIONID";
