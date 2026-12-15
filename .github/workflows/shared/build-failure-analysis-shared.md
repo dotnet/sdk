@@ -71,14 +71,16 @@ mcp-servers:
     mounts:
       - "/tmp/binlogs:/data/binlogs:ro"
     allowed: ["*"]
-# The MCP gateway cancels every tool call after 60s by default. On the SDK's
-# binlogs (hundreds of MB per leg), binlog-mcp calls can take longer. Copilot
-# CLI's own MCP client gives up after about 180s, and gh-aw cannot raise that
-# limit for servers behind the gateway, so a higher value here would not help.
+# The MCP gateway cancels every tool call after 60s by default, and binlog-mcp
+# calls on the SDK's binlogs (hundreds of MB per leg) can take longer. The
+# agent reaches binlog-mcp through gh-aw's MCP CLI bridge, which gives up on a
+# call after 120s without a response; gh-aw has no setting for that. 110s keeps
+# the gateway's deadline just inside the bridge's, so the gateway ends the call
+# with a clear error instead of the bridge abandoning it mid-flight.
 # Only engine.mcp can be imported; the callers still supply the engine id.
 engine:
   mcp:
-    tool-timeout: "3m"
+    tool-timeout: "110s"
 tools:
   # cli-proxy + github.mode: gh-proxy route GitHub tools and Safe Outputs through the
   # generated CLI proxy instead of the native HTTP MCP endpoint on the internal awmg-mcpg
@@ -163,10 +165,19 @@ of read-only `shell` commands (including `cat`).
 
 ## Instructions
 
-1. Read the agent-context environment variables: `GH_AW_BUILD_OUTCOME`,
-   `GH_AW_BINLOG_LIST`, `GH_AW_BINLOG_DIR`, `GH_AW_BINLOG_PATH`,
-   `GH_AW_BINLOG_HOST_PATH`, `GH_AW_PR_NUMBER`, `GH_AW_PR_HEAD_SHA`,
-   `GH_AW_PR_MERGE_SHA`, `GH_AW_WORKSPACE`, `GH_AW_MISSING_LEGS`.
+1. Read the run inputs with
+   `cat /tmp/gh-aw/build-failure-analysis/context.txt`. The workflow writes
+   them to that file before you start. They are **not** environment
+   variables, so do not look for them in the process environment. The file
+   has one `NAME=value` line each for `GH_AW_BUILD_OUTCOME`,
+   `GH_AW_BINLOG_DIR`, `GH_AW_BINLOG_PATH`, `GH_AW_BINLOG_HOST_PATH`,
+   `GH_AW_PR_NUMBER`, `GH_AW_PR_HEAD_SHA`, `GH_AW_PR_MERGE_SHA`,
+   `GH_AW_MISSING_LEGS`, `GH_AW_WORKSPACE`, `GH_AW_REPO_URL` and
+   `GH_AW_RUN_URL`.
+   `GH_AW_BINLOG_LIST` spans several lines: the binlog paths, one per line,
+   between `GH_AW_BINLOG_LIST<<GH_AW_EOF` and `GH_AW_EOF`. Wherever these
+   instructions or the playbook name one of these values, use the value from
+   this file. If the file is missing, call `report_incomplete` and say so.
 
 2. If `GH_AW_BUILD_OUTCOME == 'success'`, the build did not actually fail —
    there is nothing to analyze. Call `noop` with the message
