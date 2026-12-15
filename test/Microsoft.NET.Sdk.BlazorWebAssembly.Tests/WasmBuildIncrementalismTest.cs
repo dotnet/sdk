@@ -4,7 +4,9 @@
 #nullable disable
 
 using System.Text.Json;
+using Microsoft.Build.Framework;
 using Microsoft.NET.Sdk.WebAssembly;
+using Moq;
 
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
@@ -12,6 +14,29 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
     [TestClass]
     public class WasmBuildIncrementalismTest : AspNetSdkTest
     {
+        [TestMethod]
+        public void BootExtensionJsonPreservesTimestampWhenUnchanged()
+        {
+            string path = Path.Combine(TestAssetsManager.CreateTestDirectory().Path, "blazor.boot-extension.json");
+            WriteExtension();
+            string expected = File.ReadAllText(path);
+            File.SetLastWriteTimeUtc(path, new DateTime(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+            DateTime previousWriteTime = File.GetLastWriteTimeUtc(path);
+
+            WriteExtension();
+            File.GetLastWriteTimeUtc(path).Should().Be(previousWriteTime);
+
+            File.WriteAllText(path, """{"stale":true}""");
+            WriteExtension();
+            File.ReadAllText(path).Should().Be(expected);
+
+            void WriteExtension() => new GenerateBlazorBootExtensionJson
+            {
+                BuildEngine = Mock.Of<IBuildEngine>(),
+                OutputPath = path,
+            }.Execute().Should().BeTrue();
+        }
+
         [TestMethod]
         [RequiresMSBuildVersion("17.12")]
         public void Build_IsIncremental()

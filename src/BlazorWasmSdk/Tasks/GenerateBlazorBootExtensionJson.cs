@@ -15,13 +15,17 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly
 
         public override bool Execute()
         {
-            using var fileStream = File.Create(OutputPath);
-
             try
             {
-                WriteJson(fileStream);
+                using var buffer = new MemoryStream();
+                WriteJson(buffer);
+                byte[] contents = buffer.ToArray();
+                if (!File.Exists(OutputPath) || !contents.AsSpan().SequenceEqual(File.ReadAllBytes(OutputPath)))
+                {
+                    File.WriteAllBytes(OutputPath, contents);
+                }
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 Log.LogError(ex.ToString());
             }
