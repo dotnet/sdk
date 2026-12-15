@@ -249,12 +249,12 @@ internal class ChannelVersionResolver
         if (version is null && channel.AllowPrerelease == true && !channel.IsDaily && !channel.IsFullySpecifiedVersion())
         {
             // Repository channel names are already valid daily scopes, except "latest", whose daily form is bare "daily".
-            var dailyChannel = new UpdateChannel(
-                channel.Name.Equals(LatestChannel, StringComparison.OrdinalIgnoreCase) ? DailyChannel : channel.Name + DailySuffix,
-                channel.MinimumVersion,
-                channel.AllowPrerelease);
-            version = ResolveVersion(dailyChannel, component, architecture);
-            usedDailyFallback = version is not null;
+            string dailyName = channel.Name.Equals(LatestChannel, StringComparison.OrdinalIgnoreCase) ? DailyChannel : channel.Name + DailySuffix;
+            if (IsValidChannelFormat(dailyName))
+            {
+                version = ResolveVersion(new UpdateChannel(dailyName, channel.MinimumVersion, channel.AllowPrerelease), component, architecture);
+                usedDailyFallback = version is not null;
+            }
         }
 
         return version;

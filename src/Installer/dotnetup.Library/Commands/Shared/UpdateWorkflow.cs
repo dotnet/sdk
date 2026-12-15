@@ -198,7 +198,6 @@ internal class UpdateWorkflow
         if (newestInstalledVersion?.CompareTo(latestVersion) > 0)
         {
             latestVersion = newestInstalledVersion;
-            usedDailyFallback = false;
         }
 
         // Check if this version is already installed (in the manifest)
