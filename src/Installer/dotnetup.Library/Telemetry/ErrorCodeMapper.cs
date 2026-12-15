@@ -127,7 +127,8 @@ public static class ErrorCodeMapper
     /// the batch — duplicating them onto the root would just inflate
     /// payload size without adding signal.
     ///
-    /// Format: a JSON array of <c>{"type":"…","category":"…"}</c> entries.
+    /// Format: a JSON array of <c>{"type":"…","category":"…"}</c> entries, plus
+    /// <c>"installer_exit_code":N</c> when the failure came from a native installer exit code.
     /// When more than <see cref="ExceptionExtensions.MaxAdditionalFailures"/>
     /// failures were attached, a trailing
     /// <c>{"truncated":true,"remaining":N}</c> entry records the overflow.
@@ -154,11 +155,17 @@ public static class ErrorCodeMapper
         {
             foreach (var f in failures)
             {
-                array.Add((JsonNode)new JsonObject
+                var entry = new JsonObject
                 {
                     ["type"] = f.ErrorType,
                     ["category"] = f.Category.ToString().ToLowerInvariant(),
-                });
+                };
+                if (f.InstallerExitCode is int installerExitCode)
+                {
+                    entry["installer_exit_code"] = installerExitCode;
+                }
+
+                array.Add((JsonNode)entry);
             }
         }
         if (errorInfo.TruncatedAdditionalFailureCount > 0)

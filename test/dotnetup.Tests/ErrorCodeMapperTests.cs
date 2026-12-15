@@ -631,4 +631,21 @@ public class ErrorCodeMapperAdditionalFailureTests : IDisposable
         Assert.Contains("\"type\":\"Http404\"", json!, StringComparison.Ordinal);
         Assert.Contains("\"category\":\"user\"", json!, StringComparison.Ordinal);
     }
+
+    [TestMethod]
+    public void RecordException_AdditionalInstallerFailure_KeepsInstallerExitCode()
+    {
+        using var commandActivity = _source.StartActivity("command/test", ActivityKind.Internal);
+        Assert.IsNotNull(commandActivity);
+
+        var primary = new DotnetInstallException(DotnetInstallErrorCode.DownloadFailed, "primary");
+        primary.AttachAdditionalFailure(new InstallerExitCodeException(DotnetInstallErrorCode.InstallerFailed, "failed", exitCode: 1603));
+
+        DotnetupTelemetry.Instance.RecordException(new TrackedOperation(commandActivity!, "command", null), primary);
+
+        Assert.IsNull(commandActivity!.GetTagItem("installer.exit_code"));
+        Assert.AreEqual(
+            "[{\"type\":\"InstallerFailed\",\"category\":\"product\",\"installer_exit_code\":1603}]",
+            commandActivity.GetTagItem("error.additional_failures") as string);
+    }
 }
