@@ -46,7 +46,10 @@ The cross-architecture sidecar overlay excludes current-band .NET and ASP.NET Co
 runtimes to avoid overwriting the runtimes staged by the SDK.
 Targeting packs required by offline tests belong in that test-only overlay too,
 not in `BundledLayoutPackage`. Keep their versions aligned with
-`GenerateBundledVersions.targets`.
+`GenerateBundledVersions.targets`. When the test layout stages a downlevel TFM's
+servicing packs, pass that TFM to the overlay task so bootstrap metadata does not
+replace the matching generated versions. Leave the bootstrap fallback in place
+for other downlevel TFMs.
 Windows GUI tests also need the matching Windows Desktop shared runtime.
 Workload devserver runtimes follow
 [`VersionFeature110ForWorkloads`](../../eng/Versions.props), which can be newer

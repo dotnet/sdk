@@ -101,6 +101,50 @@ public class SdkMetadataTests : SdkTest
         ((string?)monoPack.Attribute("LatestRuntimeFrameworkVersion")).Should().Be(monoRuntimeVersion);
     }
 
+    [TestMethod]
+    public void BundledVersionOverridePreservesStagedDownlevelFrameworkVersions()
+    {
+        string root = TestAssetsManager.CreateTestDirectory().Path;
+        string stage0Path = WriteFile(Path.Combine(root, "stage0.props"), """
+            <Project>
+              <ItemGroup>
+                <KnownFrameworkReference Include="Microsoft.NETCore.App" TargetFramework="net11.0"
+                    LatestRuntimeFrameworkVersion="11.0.0-rc.3.26522.148" TargetingPackVersion="11.0.0-rc.3.26522.148" />
+                <KnownFrameworkReference Include="Microsoft.NETCore.App" TargetFramework="net10.0"
+                    LatestRuntimeFrameworkVersion="10.0.1" TargetingPackVersion="10.0.1" />
+              </ItemGroup>
+            </Project>
+            """);
+        string stage2Path = WriteFile(Path.Combine(root, "stage2.props"), """
+            <Project>
+              <ItemGroup>
+                <KnownFrameworkReference Include="Microsoft.NETCore.App" TargetFramework="net12.0" />
+                <KnownFrameworkReference Include="Microsoft.NETCore.App" TargetFramework="net11.0"
+                    DefaultRuntimeFrameworkVersion="11.0.0" LatestRuntimeFrameworkVersion="11.0.1" TargetingPackVersion="11.0.1" />
+                <KnownFrameworkReference Include="Microsoft.NETCore.App" TargetFramework="net10.0"
+                    LatestRuntimeFrameworkVersion="10.0.2" TargetingPackVersion="10.0.2" />
+              </ItemGroup>
+            </Project>
+            """);
+
+        var task = new OverrideAndCreateBundledNETCoreAppPackageVersion
+        {
+            BuildEngine = new MockBuildEngine(),
+            Stage0BundledVersionsPath = stage0Path,
+            Stage2BundledVersionsPath = stage2Path,
+            Stage2TargetFrameworksToPreserve = [new TaskItem("net11.0")],
+        };
+        Assert.IsTrue(task.Execute());
+
+        var references = XDocument.Load(stage2Path).Descendants("KnownFrameworkReference")
+            .ToDictionary(reference => (string)reference.Attribute("TargetFramework")!);
+        Assert.AreEqual("11.0.0", (string?)references["net11.0"].Attribute("DefaultRuntimeFrameworkVersion"));
+        Assert.AreEqual("11.0.1", (string?)references["net11.0"].Attribute("LatestRuntimeFrameworkVersion"));
+        Assert.AreEqual("11.0.1", (string?)references["net11.0"].Attribute("TargetingPackVersion"));
+        Assert.AreEqual("10.0.1", (string?)references["net10.0"].Attribute("LatestRuntimeFrameworkVersion"));
+        Assert.AreEqual("10.0.1", (string?)references["net10.0"].Attribute("TargetingPackVersion"));
+    }
+
     /// <summary>
     /// Verifies RID-only edits and reverts regenerate the UTF-8, LF-separated chain,
     /// while warm builds skip the task and preserve chain and state-file timestamps.

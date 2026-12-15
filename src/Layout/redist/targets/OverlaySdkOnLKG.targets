@@ -1,6 +1,7 @@
 <Project>
 
   <ItemGroup Condition="'$(DotNetBuildSourceOnly)' != 'true'">
+    <_Net110TestPackTargetFramework Include="net11.0" />
     <PackageDownload Update="Microsoft.NETCore.App.Ref;Microsoft.AspNetCore.App.Ref;Microsoft.WindowsDesktop.App.Ref"
                      Version="%(PackageDownload.Version);[11.0.$(VersionFeature110)]" />
   </ItemGroup>
@@ -68,6 +69,7 @@
     <OverrideAndCreateBundledNETCoreAppPackageVersion
       Stage0BundledVersionsPath="$(_DotNetHiveRoot)/sdk/$(Stage0SdkVersion)/Microsoft.NETCoreSdk.BundledVersions.props"
       Stage2BundledVersionsPath="$(TestHostDotNetRoot)/sdk/$(Version)/Microsoft.NETCoreSdk.BundledVersions.props"
+      Stage2TargetFrameworksToPreserve="@(_Net110TestPackTargetFramework)"
       Stage0MonoToolchainManifestTargetsPaths="@(_Stage0MonoToolchainManifestTargets)"
       Stage2MonoToolchainManifestTargetsPaths="@(_Stage2MonoToolchainManifestTargets)"/>
   
@@ -147,7 +149,7 @@
   <!-- Offline test projects still target net11. Keep their packs out of the shipping layout. -->
   <Target Name="OverlayNET110TestTargetingPacks"
           AfterTargets="OverlaySdkOnLKG"
-          Condition="'$(DotNetBuildSourceOnly)' != 'true'">
+          Condition="'@(_Net110TestPackTargetFramework)' != ''">
     <PropertyGroup>
       <_Net110CoreRefRoot>$(NuGetPackageRoot)microsoft.netcore.app.ref/11.0.$(VersionFeature110)/</_Net110CoreRefRoot>
       <_Net110AspNetRefRoot>$(NuGetPackageRoot)microsoft.aspnetcore.app.ref/11.0.$(VersionFeature110)/</_Net110AspNetRefRoot>

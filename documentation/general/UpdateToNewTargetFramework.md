@@ -59,6 +59,9 @@ cutover, not at branch creation. Set it to the latest published runtime patch nu
 release-day updates maintain this property afterward. Confirm the exact pack versions
 are available on the configured feeds, and update downlevel test targeting packs and
 restore-toolset runtime versions together so offline tests use the advertised versions.
+When staging those servicing packs, have the
+[test SDK overlay](../../src/Layout/redist/targets/OverlaySdkOnLKG.targets) preserve
+the generated metadata for that TFM rather than replacing it with bootstrap versions.
 Keep a separate Mono runtime pack pin in
 [`eng/ManualVersions.props`](../../eng/ManualVersions.props) if the GA or servicing packs
 are missing for RIDs supported by the previous pin. This bundled metadata pin is
