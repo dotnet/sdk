@@ -60,7 +60,7 @@ public sealed class CSharpAssemblyDocumentGenerator
         Project project = _adhocWorkspace.AddProject(ProjectInfo.Create(
             ProjectId.CreateNewId(), VersionStamp.Create(), assemblySymbol.Name, assemblySymbol.Name, LanguageNames.CSharp,
             compilationOptions: _compilationOptions));
-        project = project.AddMetadataReferences(_options.MetadataReferences ?? _options.Loader.MetadataReferences);
+        project = project.AddMetadataReferences(ExcludeReferencesToAssembly(_options.MetadataReferences ?? _options.Loader.MetadataReferences, assemblySymbol.Name));
 
         IEnumerable<INamespaceSymbol> namespaceSymbols = EnumerateNamespaces(assemblySymbol).Where(_options.SymbolFilter.Include);
 
@@ -108,6 +108,30 @@ public sealed class CSharpAssemblyDocumentGenerator
         }
 
         return document;
+    }
+
+    // The loader's references include the assemblies being generated. Referencing an assembly from the project that
+    // holds its generated source declares each of its types twice. For a core library such as System.Runtime, the
+    // generated source then uses the source System.String while literals use the metadata System.String, and binding
+    // attribute arguments recurses through user-defined conversion lookup until the stack overflows.
+    private static IEnumerable<MetadataReference> ExcludeReferencesToAssembly(IEnumerable<MetadataReference> references, string assemblyName) =>
+        references.Where(reference => !string.Equals(GetAssemblyName(reference), assemblyName, StringComparison.OrdinalIgnoreCase));
+
+    private static string? GetAssemblyName(MetadataReference reference)
+    {
+        if (reference is CompilationReference compilationReference)
+        {
+            return compilationReference.Compilation.AssemblyName;
+        }
+
+        if (reference is PortableExecutableReference peReference &&
+            peReference.GetMetadata() is AssemblyMetadata assemblyMetadata)
+        {
+            System.Reflection.Metadata.MetadataReader reader = assemblyMetadata.GetModules()[0].GetMetadataReader();
+            return reader.IsAssembly ? reader.GetString(reader.GetAssemblyDefinition().Name) : null;
+        }
+
+        return null;
     }
 
     private IEnumerable<SyntaxNode> Visit(INamespaceSymbol namespaceSymbol)
