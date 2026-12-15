@@ -3,6 +3,7 @@
 
 #nullable disable
 
+using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using Microsoft.Build.Framework;
 
@@ -25,7 +26,7 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly
                     File.WriteAllBytes(OutputPath, contents);
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is SerializationException or InvalidDataContractException or IOException or UnauthorizedAccessException)
             {
                 Log.LogError(ex.ToString());
             }
