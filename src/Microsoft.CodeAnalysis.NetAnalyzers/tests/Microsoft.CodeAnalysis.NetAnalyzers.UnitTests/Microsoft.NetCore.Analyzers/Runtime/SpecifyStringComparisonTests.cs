@@ -1035,8 +1035,9 @@ GetCA1307BasicResultsAt(7, 9, "StringComparisonTests.DoNothing(String)",
         [TestMethod]
         public async Task CA1307_LocalFunction_AnotherMemberIsAccessible_DiagnosticAsync()
         {
-            // This pins the existing behavior: the members of the containing type are not overloads of the
-            // local function, so this diagnostic is a false positive.
+            // This pins the existing behavior, which is a false positive: the members of the containing type are
+            // not overloads of the local function. When https://github.com/dotnet/sdk/issues/57624 is fixed,
+            // this test should expect no diagnostic.
             await VerifyCS.VerifyAnalyzerAsync("""
                 using System;
 
