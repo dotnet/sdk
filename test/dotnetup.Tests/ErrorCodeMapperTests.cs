@@ -8,6 +8,7 @@ using System.Runtime.ExceptionServices;
 using Microsoft.Dotnet.Installation;
 using Microsoft.Dotnet.Installation.Internal;
 using Microsoft.DotNet.Tools.Bootstrapper.Telemetry;
+using Microsoft.DotNet.Tools.Bootstrapper.WindowsInstaller;
 
 namespace Microsoft.DotNet.Tools.Bootstrapper.Tests;
 
@@ -296,6 +297,31 @@ public class ErrorPropagationTests : IDisposable
 
         Assert.AreEqual("ERROR_DISK_FULL", commandActivity.GetTagItem("error.details"));
         Assert.AreEqual("ERROR_DISK_FULL", rootActivity.GetTagItem("error.details"));
+    }
+
+    [TestMethod]
+    public void ApplyErrorTags_InstallerExitCode_IsTagged()
+    {
+        using var activity = _testSource.StartActivity("command/sdk/install", ActivityKind.Internal)!;
+        var ex = new InstallerExitCodeException(DotnetInstallErrorCode.InstallerFailed, "failed", exitCode: 1603, version: "10.0.405");
+
+        var errorInfo = ErrorCodeMapper.GetErrorInfo(ex);
+        ErrorCodeMapper.ApplyErrorTags(activity, errorInfo);
+
+        Assert.AreEqual(1603, errorInfo.InstallerExitCode);
+        Assert.AreEqual(1603, activity.GetTagItem("installer.exit_code"));
+        Assert.AreEqual("10.0.405", activity.GetTagItem("error.details"));
+    }
+
+    [TestMethod]
+    public void ApplyErrorTags_NoInstallerExitCode_OmitsTag()
+    {
+        using var activity = _testSource.StartActivity("command/sdk/install", ActivityKind.Internal)!;
+        var ex = new DotnetInstallException(DotnetInstallErrorCode.DownloadFailed, "failed", version: "10.0.405");
+
+        ErrorCodeMapper.ApplyErrorTags(activity, ErrorCodeMapper.GetErrorInfo(ex));
+
+        Assert.IsNull(activity.GetTagItem("installer.exit_code"));
     }
 
     [TestMethod]
@@ -604,5 +630,22 @@ public class ErrorCodeMapperAdditionalFailureTests : IDisposable
         Assert.IsNotNull(json);
         Assert.Contains("\"type\":\"Http404\"", json!, StringComparison.Ordinal);
         Assert.Contains("\"category\":\"user\"", json!, StringComparison.Ordinal);
+    }
+
+    [TestMethod]
+    public void RecordException_AdditionalInstallerFailure_KeepsInstallerExitCode()
+    {
+        using var commandActivity = _source.StartActivity("command/test", ActivityKind.Internal);
+        Assert.IsNotNull(commandActivity);
+
+        var primary = new DotnetInstallException(DotnetInstallErrorCode.DownloadFailed, "primary");
+        primary.AttachAdditionalFailure(new InstallerExitCodeException(DotnetInstallErrorCode.InstallerFailed, "failed", exitCode: 1603));
+
+        DotnetupTelemetry.Instance.RecordException(new TrackedOperation(commandActivity!, "command", null), primary);
+
+        Assert.IsNull(commandActivity!.GetTagItem("installer.exit_code"));
+        Assert.AreEqual(
+            "[{\"type\":\"InstallerFailed\",\"category\":\"product\",\"installer_exit_code\":1603}]",
+            commandActivity.GetTagItem("error.additional_failures") as string);
     }
 }

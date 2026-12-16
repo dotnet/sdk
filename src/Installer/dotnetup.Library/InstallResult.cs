@@ -14,7 +14,8 @@ namespace Microsoft.Dotnet.Installation;
 /// <param name="Repaired">True if the install only succeeded after an automatic repair.</param>
 /// <param name="DownloadedBytes">Size of the downloaded archive or installer, when one was downloaded.</param>
 /// <param name="Request">The batch request that produced this result; null outside a batch.</param>
-internal record InstallResult(DotnetInstall Install, bool WasAlreadyInstalled, bool Repaired = false, long? DownloadedBytes = null, ResolvedInstallRequest? Request = null);
+/// <param name="InstallerExitCode">Exit code of the native installer that completed the install, when one ran.</param>
+internal record InstallResult(DotnetInstall Install, bool WasAlreadyInstalled, bool Repaired = false, long? DownloadedBytes = null, ResolvedInstallRequest? Request = null, int? InstallerExitCode = null);
 
 /// <summary>
 /// Records a failed installation within a batch so that other installs can continue.

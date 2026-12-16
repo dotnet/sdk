@@ -466,17 +466,60 @@ public class InstallerOrchestratorTests
     }
 
     [TestMethod]
-    public void CommitPreparedInstall_ArtifactThatInitiatedRestart_SkipsPostInstallVerification()
+    public void GetSuccessExitCodesTagValue_IsNullWithoutNonZeroCodesAndCountsByCode()
     {
         using var testEnv = new TestEnvironment();
-        var artifact = new FakeArtifact { RequiresPostInstallValidation = false };
+        var install = MakeResolvedRequest(testEnv, InstallMechanism.WindowsInstallerBundle, untracked: true).ToInstall();
+
+        InstallExecutor.GetSuccessExitCodesTagValue(new InstallBatchResult(
+            [new InstallResult(install, WasAlreadyInstalled: false, InstallerExitCode: 0), new InstallResult(install, WasAlreadyInstalled: true)],
+            [])).Should().BeNull();
+        InstallExecutor.GetSuccessExitCodesTagValue(new InstallBatchResult(
+            [
+                new InstallResult(install, WasAlreadyInstalled: false, InstallerExitCode: 3010),
+                new InstallResult(install, WasAlreadyInstalled: false, InstallerExitCode: 0),
+                new InstallResult(install, WasAlreadyInstalled: false, InstallerExitCode: 1641),
+                new InstallResult(install, WasAlreadyInstalled: false, InstallerExitCode: 3010),
+            ],
+            [])).Should().Be("1641:1,3010:2");
+    }
+
+    [TestMethod]
+    [DataRow(3010)]
+    [DataRow(1641)]
+    public void CommitPreparedInstall_ArtifactThatInitiatedRestart_SkipsPostInstallVerification(int exitCode)
+    {
+        using var testEnv = new TestEnvironment();
+        var artifact = new FakeArtifact { RequiresPostInstallValidation = false, InstallerExitCode = exitCode };
         using var prepared = PrepareFakeBundle(testEnv, artifact);
 
         var result = InstallerOrchestratorSingleton.Instance.CommitPreparedInstall(prepared);
 
         result.WasAlreadyInstalled.Should().BeFalse();
+        result.InstallerExitCode.Should().Be(exitCode);
         artifact.CommitCalls.Should().Be(1);
         artifact.ProgressCompleted.Should().BeTrue();
+    }
+
+    [TestMethod]
+    [DataRow(3010)]
+    [DataRow(1641)]
+    public void CommitPreparedInstall_RepairNeedingRestart_ReportsRepairExitCode(int exitCode)
+    {
+        using var testEnv = new TestEnvironment();
+        var artifact = new FakeArtifact { InstallerExitCode = 0 };
+        using var prepared = PrepareFakeBundle(testEnv, artifact);
+        artifact.OnRepair = () =>
+        {
+            WriteSdkLayout(prepared.Install);
+            artifact.InstallerExitCode = exitCode;
+            return true;
+        };
+
+        var result = InstallerOrchestratorSingleton.Instance.CommitPreparedInstall(prepared);
+
+        result.Repaired.Should().BeTrue();
+        result.InstallerExitCode.Should().Be(exitCode);
     }
 
     [TestMethod]
@@ -734,6 +777,8 @@ public class InstallerOrchestratorTests
         public bool ProgressCompleted { get; private set; }
 
         public bool RequiresPostInstallValidation { get; init; } = true;
+
+        public int? InstallerExitCode { get; set; }
 
         public IReadOnlyList<string> ExtractedSubcomponents => [];
 

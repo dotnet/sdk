@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json.Nodes;
 using Microsoft.Dotnet.Installation.Internal;
+using Microsoft.DotNet.Tools.Bootstrapper.WindowsInstaller;
 
 namespace Microsoft.DotNet.Tools.Bootstrapper.Telemetry;
 
@@ -47,6 +48,7 @@ public enum ErrorCategory
 /// Number of additional failures that were dropped because the on-exception
 /// cap was hit. Zero when no overflow occurred.
 /// </param>
+/// <param name="InstallerExitCode">Raw exit code returned by a native installer, if applicable.</param>
 public sealed record ExceptionErrorInfo(
     string ErrorType,
     ErrorCategory Category = ErrorCategory.Product,
@@ -55,7 +57,8 @@ public sealed record ExceptionErrorInfo(
     string? Details = null,
     string? StackTrace = null,
     IReadOnlyList<ExceptionErrorInfo>? AdditionalFailures = null,
-    int TruncatedAdditionalFailureCount = 0);
+    int TruncatedAdditionalFailureCount = 0,
+    int? InstallerExitCode = null);
 
 /// <summary>
 /// Maps exceptions to error info for telemetry.
@@ -95,6 +98,11 @@ public static class ErrorCodeMapper
             activity.SetTag("error.hresult", hResult);
         }
 
+        if (errorInfo is { InstallerExitCode: { } installerExitCode })
+        {
+            activity.SetTag("installer.exit_code", installerExitCode);
+        }
+
         if (errorInfo is { Details: { } details })
         {
             activity.SetTag("error.details", details);
@@ -119,7 +127,8 @@ public static class ErrorCodeMapper
     /// the batch — duplicating them onto the root would just inflate
     /// payload size without adding signal.
     ///
-    /// Format: a JSON array of <c>{"type":"…","category":"…"}</c> entries.
+    /// Format: a JSON array of <c>{"type":"…","category":"…"}</c> entries, plus
+    /// <c>"installer_exit_code":N</c> when the failure came from a native installer exit code.
     /// When more than <see cref="ExceptionExtensions.MaxAdditionalFailures"/>
     /// failures were attached, a trailing
     /// <c>{"truncated":true,"remaining":N}</c> entry records the overflow.
@@ -146,11 +155,17 @@ public static class ErrorCodeMapper
         {
             foreach (var f in failures)
             {
-                array.Add((JsonNode)new JsonObject
+                var entry = new JsonObject
                 {
                     ["type"] = f.ErrorType,
                     ["category"] = f.Category.ToString().ToLowerInvariant(),
-                });
+                };
+                if (f.InstallerExitCode is int installerExitCode)
+                {
+                    entry["installer_exit_code"] = installerExitCode;
+                }
+
+                array.Add((JsonNode)entry);
             }
         }
         if (errorInfo.TruncatedAdditionalFailureCount > 0)
@@ -349,7 +364,8 @@ public static class ErrorCodeMapper
             errorCode.ToString(),
             Category: baseCategory,
             StatusCode: httpStatus,
-            Details: details);
+            Details: details,
+            InstallerExitCode: (installEx as InstallerExitCodeException)?.ExitCode);
     }
 
     private static ExceptionErrorInfo MapIOException(IOException ioEx, string? stackTrace)

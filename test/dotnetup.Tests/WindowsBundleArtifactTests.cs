@@ -105,6 +105,21 @@ public class WindowsBundleArtifactTests : IDisposable
         runner.Calls.Should().ContainSingle();
         runner.Calls[0].Path.Should().Be(artifact.BundlePath);
         runner.Calls[0].Arguments.Should().Equal("/install", "/passive", "/norestart");
+        artifact.InstallerExitCode.Should().Be(0);
+    }
+
+    [TestMethod]
+    [DataRow(3010)]
+    [DataRow(1641)]
+    public void Commit_RestartExitCode_RecordsExitCodeAndSkipsValidation(int exitCode)
+    {
+        var artifact = CreateArtifact(StableChannel, runner: new FakeRunner(exitCode: exitCode));
+        artifact.Prepare();
+
+        artifact.Commit();
+
+        artifact.InstallerExitCode.Should().Be(exitCode);
+        artifact.RequiresPostInstallValidation.Should().BeFalse();
     }
 
     [TestMethod]
@@ -143,9 +158,10 @@ public class WindowsBundleArtifactTests : IDisposable
         var artifact = CreateArtifact(StableChannel, runner: runner);
         artifact.Prepare();
 
-        var ex = Assert.ThrowsExactly<DotnetInstallException>(() => artifact.TryRepair());
+        var ex = Assert.Throws<DotnetInstallException>(() => artifact.TryRepair());
 
         ex.ErrorCode.Should().Be(DotnetInstallErrorCode.InstallerFailed);
+        ex.Should().BeOfType<InstallerExitCodeException>().Which.ExitCode.Should().Be(1603);
         runner.Calls.Should().ContainSingle().Which.Arguments.Should().Equal("/repair", "/passive", "/norestart");
     }
 
@@ -155,9 +171,10 @@ public class WindowsBundleArtifactTests : IDisposable
         var artifact = CreateArtifact(StableChannel, runner: new FakeRunner(exitCode: 1638));
         artifact.Prepare();
 
-        var ex = Assert.ThrowsExactly<DotnetInstallException>(() => artifact.TryRepair());
+        var ex = Assert.Throws<DotnetInstallException>(() => artifact.TryRepair());
 
         ex.ErrorCode.Should().Be(DotnetInstallErrorCode.NewerVersionInstalled);
+        ex.Should().BeOfType<InstallerExitCodeException>().Which.ExitCode.Should().Be(1638);
         ex.Message.Should().Contain("newer version").And.Contain("1638");
     }
 
@@ -344,7 +361,7 @@ public class WindowsBundleArtifactTests : IDisposable
         var artifact = CreateArtifact(StableChannel, runner: new FakeRunner(exitCode: 1603) { RequestCancellation = true }, batchContext: batchContext);
         artifact.Prepare();
 
-        var ex = Assert.ThrowsExactly<DotnetInstallException>(artifact.Commit);
+        var ex = Assert.Throws<DotnetInstallException>(artifact.Commit);
 
         ex.ErrorCode.Should().Be(DotnetInstallErrorCode.InstallerFailed);
         batchContext.IsCancellationRequested.Should().BeTrue();
@@ -463,9 +480,10 @@ public class WindowsBundleArtifactTests : IDisposable
         var artifact = CreateArtifact(StableChannel, runner: new FakeRunner(exitCode));
         artifact.Prepare();
 
-        var ex = Assert.ThrowsExactly<DotnetInstallException>(artifact.Commit);
+        var ex = Assert.ThrowsExactly<InstallerExitCodeException>(artifact.Commit);
 
         ex.ErrorCode.Should().Be(expected);
+        ex.ExitCode.Should().Be(exitCode);
         ex.Message.Should().Contain(exitCode.ToString(CultureInfo.InvariantCulture));
     }
 
