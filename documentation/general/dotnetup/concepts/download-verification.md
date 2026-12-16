@@ -67,10 +67,9 @@ no code signature. For these builds, `dotnetup` verifies only the SHA-512 hash.
 - A version channel, such as `12.0`, or a `global.json` SDK requirement, when
   the release manifest confirms that no official release satisfies it, such as
   a new major version before its first preview. Official releases are always
-  preferred, a `global.json` with `allowPrerelease: false` and a stable
-  version never falls back (a prerelease version always allows prereleases),
-  and if the release manifest can't be read, the install fails instead of
-  falling back.
+  preferred, a `global.json` with `allowPrerelease: false` never falls back
+  (combining it with a prerelease version is rejected as invalid), and if the
+  release manifest can't be read, the install fails instead of falling back.
 
 Before installation, `dotnetup` warns that the build isn't code-signed and
 only its SHA-512 hash is verified.

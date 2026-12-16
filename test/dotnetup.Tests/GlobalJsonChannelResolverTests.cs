@@ -83,15 +83,7 @@ public class GlobalJsonChannelResolverTests
     }
 
     [TestMethod]
-    public void Resolve_PrereleaseRequestOverridesAllowPrereleaseFalseLikeTheHost()
-    {
-        var channel = ReadChannel("""{"sdk":{"version":"11.0.100-preview.1","allowPrerelease":false}}""");
-
-        Resolve(channel, Installations("11.0.100-preview.1", "11.0.100-preview.2"))!
-            .Version.Should().Be("11.0.100-preview.2");
-    }
-
-    [TestMethod]
+    [DataRow("""{"sdk":{"version":"11.0.100-preview.1","allowPrerelease":false}}""")]
     [DataRow("""{"sdk":{"version":"not-a-version"}}""")]
     [DataRow("""{"sdk":{"version":"10.0.100","rollForward":"not-a-policy"}}""")]
     [DataRow("""{"sdk":{"version":"10.0.100","allowPrerelease":"false"}}""")]
