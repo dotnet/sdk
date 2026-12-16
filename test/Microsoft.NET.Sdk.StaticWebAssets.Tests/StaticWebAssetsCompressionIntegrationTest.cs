@@ -246,6 +246,59 @@ namespace Microsoft.NET.Sdk.StaticWebAssets.Tests
         }
 
         [TestMethod]
+        public void Publish_DoesNotCompressWithZstandard_WhenTargetingNet8()
+        {
+            ProjectDirectory = CreateAspNetSdkTestAsset("RazorComponentApp")
+                .WithTargetFramework("net8.0")
+                .WithProjectChanges(document => document.Descendants("PropertyGroup")
+                    .First()
+                    .Add(new XElement("EnableDefaultCompressedItems", "true")));
+
+            var publish = CreatePublishCommand(ProjectDirectory);
+            ExecuteCommand(publish).Should().Pass();
+
+            var intermediateOutputPath = publish.GetIntermediateDirectory("net8.0", "Debug").ToString();
+            var manifest = StaticWebAssetsManifest.FromJsonBytes(File.ReadAllBytes(Path.Combine(intermediateOutputPath, "staticwebassets.publish.json")));
+
+            manifest.Assets.Should().Contain(a => a.AssetTraitName == "Content-Encoding" && a.AssetTraitValue == "br");
+            manifest.Assets.Should().NotContain(a => a.AssetTraitValue == "zstd");
+        }
+
+        [TestMethod]
+        public void Build_Detects_PrecompressedZstandardAssets()
+        {
+            var testAsset = "RazorAppWithP2PReference";
+            ProjectDirectory = CreateAspNetSdkTestAsset(testAsset);
+
+            var file = Path.Combine(ProjectDirectory.Path, "ClassLibrary", "wwwroot", "js", "project-transitive-dep.js");
+            var zstdFile = file + ".zst";
+
+            using (var zstdStream = new ZstandardStream(File.Create(zstdFile), CompressionMode.Compress))
+            {
+                using var stream = File.OpenRead(file);
+                stream.CopyTo(zstdStream);
+            }
+
+            var build = CreateBuildCommand(ProjectDirectory, "AppWithP2PReference");
+            ExecuteCommand(build).Should().Pass();
+
+            var intermediateOutputPath = build.GetIntermediateDirectory(DefaultTfm, "Debug").ToString();
+            var manifest = StaticWebAssetsManifest.FromJsonBytes(File.ReadAllBytes(Path.Combine(intermediateOutputPath, "staticwebassets.build.json")));
+
+            var zstdAsset = manifest.Assets.Single(a => a.RelativePath == "js/project-transitive-dep.js.zst");
+            zstdAsset.AssetRole.Should().Be("Alternative");
+            zstdAsset.AssetTraitName.Should().Be("Content-Encoding");
+            zstdAsset.AssetTraitValue.Should().Be("zstd");
+            manifest.Assets.Single(a => a.Identity == zstdAsset.RelatedAsset).RelativePath.Should().Be("js/project-transitive-dep.js");
+
+            manifest.Assets.Should().NotContain(a => a.RelativePath.StartsWith("js/project-transitive-dep.js.zst."));
+
+            var endpoints = manifest.Endpoints.Where(e => e.AssetFile == zstdAsset.Identity).ToArray();
+            endpoints.Should().NotBeEmpty();
+            endpoints.Should().OnlyContain(e => e.ResponseHeaders.Any(h => h.Name == "Content-Encoding" && h.Value == "zstd"));
+        }
+
+        [TestMethod]
         public void Publish_PassesZstandardCompressionLevel_ToZstandardCompressTask()
         {
             var testAsset = "RazorAppWithP2PReference";
