@@ -41,9 +41,10 @@ namespace Microsoft.DotNet.Cli.NuGetPackageDownloader.Tests
                 .Save(Path.Combine(invocationDirectory, "NuGet.Config"));
 
             const BindingFlags InstanceFields = BindingFlags.Instance | BindingFlags.NonPublic;
-            var updater = (WorkloadAdvertisingManifestUpdater)typeof(WorkloadManifestUpdater)
-                .GetMethod("GetAdvertisingUpdaterInstance", BindingFlags.Static | BindingFlags.NonPublic)!
-                .Invoke(null, [Path.Combine(testDirectory.Path, "home"), invocationDirectory])!;
+            var updater = WorkloadManifestUpdater.GetAdvertisingUpdaterInstance(
+                Path.Combine(testDirectory.Path, "home"),
+                invocationDirectory,
+                Path.Combine(testDirectory.Path, "temp"));
             var resolver = (IWorkloadResolver)typeof(WorkloadAdvertisingManifestUpdater)
                 .GetField("_workloadResolver", InstanceFields)!.GetValue(updater)!;
             resolver.GetWorkloadManifestProvider().GetWorkloadVersion().GlobalJsonPath.Should().Be(globalJsonPath);

@@ -39,7 +39,6 @@ namespace Microsoft.DotNet.Cli.New.Tests
 
             var parseResult = Parser.Parse(["dotnet"]);
             IWorkloadsRepositoryEnumerator workloadsEnumerator = new WorkloadInfoHelper(
-                isInteractive: false,
                 currentSdkVersion: "1.2.3",
                 workloadRecordRepo: repoMock.Object,
                 workloadResolver: resolverMock.Object);

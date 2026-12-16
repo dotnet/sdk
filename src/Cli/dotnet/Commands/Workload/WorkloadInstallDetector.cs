@@ -34,40 +34,37 @@ internal static class WorkloadInstallDetector
     public static bool HasInstalledWorkloadsForCurrentBand(string? dotnetDir = null)
     {
         dotnetDir = string.IsNullOrWhiteSpace(dotnetDir) ? Path.GetDirectoryName(Environment.ProcessPath) : dotnetDir;
+        if (string.IsNullOrWhiteSpace(dotnetDir))
+        {
+            return false;
+        }
+
         var sdkFeatureBand = new SdkFeatureBand(Product.Version);
 
-        return WorkloadInstallType.GetWorkloadInstallType(sdkFeatureBand, dotnetDir) switch
-        {
-            InstallType.Msi => HasMsiWorkloadRecords(sdkFeatureBand),
-            _ => HasFileBasedWorkloadRecords(dotnetDir, sdkFeatureBand),
-        };
-    }
-
-    private static bool HasFileBasedWorkloadRecords(string? dotnetDir, SdkFeatureBand sdkFeatureBand)
-    {
-        // Records live under {workloadRoot}/metadata/workloads, where workloadRoot is the user profile
-        // for user-local installs and the dotnet root otherwise. This mirrors the layout used by
-        // FileBasedInstaller / FileBasedInstallationRecordRepository.
-        if (dotnetDir is null)
-        {
-            return false;
-        }
-
-        return FileBasedWorkloadInstallationRecordRepositoryFactory
-            .Create(dotnetDir, sdkFeatureBand, CliFolderPathCalculator.DotnetUserProfileFolderPath)
+        return CreateInstallationRecordRepository(dotnetDir, sdkFeatureBand, CliFolderPathCalculator.DotnetUserProfileFolderPath)
             .GetInstalledWorkloads(sdkFeatureBand)
             .Any();
     }
 
-    private static bool HasMsiWorkloadRecords(SdkFeatureBand sdkFeatureBand)
+    /// <summary>
+    /// Creates a read-only installation record repository for the specified SDK installation.
+    /// </summary>
+    public static IWorkloadInstallationRecordRepository CreateInstallationRecordRepository(
+        string dotnetDir,
+        SdkFeatureBand sdkFeatureBand,
+        string userProfileDir)
     {
-        if (!OperatingSystem.IsWindows())
+        if (WorkloadInstallType.GetWorkloadInstallType(sdkFeatureBand, dotnetDir) == InstallType.Msi)
         {
-            return false;
+#if TARGET_WINDOWS
+            return OperatingSystem.IsWindows()
+                ? new ReadOnlyWindowsWorkloadInstallationRecordRepository()
+                : FileBasedWorkloadInstallationRecordRepositoryFactory.Create(dotnetDir, sdkFeatureBand, userProfileDir);
+#else
+            return FileBasedWorkloadInstallationRecordRepositoryFactory.Create(dotnetDir, sdkFeatureBand, userProfileDir);
+#endif
         }
 
-        return new ReadOnlyWindowsWorkloadInstallationRecordRepository()
-            .GetInstalledWorkloads(sdkFeatureBand)
-            .Any();
+        return FileBasedWorkloadInstallationRecordRepositoryFactory.Create(dotnetDir, sdkFeatureBand, userProfileDir);
     }
 }

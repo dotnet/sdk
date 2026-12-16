@@ -80,16 +80,24 @@ internal class WorkloadAdvertisingManifestUpdater(
         }
     }
 
-    public async Task BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(CancellationToken cancellationToken)
+    public async Task BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(
+        CancellationToken cancellationToken,
+        Func<bool, CancellationToken, Task>? updateAdvertisingManifests = null)
     {
         if (!BackgroundUpdatesAreDisabled() &&
             AdManifestSentinelIsDueForUpdate() &&
             await UpdatedAdManifestPackagesExistAsync(cancellationToken).ConfigureAwait(false))
         {
-            await UpdateAdvertisingManifestsAsync(
-                cancellationToken,
-                false,
-                ShouldUseWorkloadSetMode(_sdkFeatureBand, _userProfileDir)).ConfigureAwait(false);
+            bool useWorkloadSets = ShouldUseWorkloadSetMode(_sdkFeatureBand, _userProfileDir);
+            if (updateAdvertisingManifests is null)
+            {
+                await UpdateAdvertisingManifestsAsync(cancellationToken, false, useWorkloadSets).ConfigureAwait(false);
+            }
+            else
+            {
+                await updateAdvertisingManifests(useWorkloadSets, cancellationToken).ConfigureAwait(false);
+            }
+
             var sentinelPath = GetAdvertisingManifestSentinelPath(_sdkFeatureBand);
             if (File.Exists(sentinelPath))
             {

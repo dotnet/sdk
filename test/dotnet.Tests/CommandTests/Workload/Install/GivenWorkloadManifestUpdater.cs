@@ -118,13 +118,21 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
         {
             (var manifestUpdater, var nugetDownloader, var sentinelPath, var configCommand) = GetTestUpdater(
                 packageVersions: [new NuGetVersion("1.0.0")]);
+            bool updateActionInvoked = false;
 
             configCommand.Execute(TestContext.CancellationToken).Should().Be(0);
-            await manifestUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(TestContext.CancellationToken);
+            await manifestUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(
+                TestContext.CancellationToken,
+                (_, _) =>
+                {
+                    updateActionInvoked = true;
+                    return Task.CompletedTask;
+                });
 
             nugetDownloader.GetLatestPackageVersionCallParams.Should().HaveCount(_installedManifests.Length);
             nugetDownloader.DownloadCallParams.Should().BeEmpty();
             File.Exists(sentinelPath).Should().BeFalse();
+            updateActionInvoked.Should().BeFalse();
         }
 
         [TestMethod]

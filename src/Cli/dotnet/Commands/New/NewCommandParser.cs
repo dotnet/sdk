@@ -119,7 +119,7 @@ internal static class NewCommandParser
         }
 
         builtIns.Add((typeof(IWorkloadsInfoProvider), new WorkloadsInfoProvider(
-                new Lazy<IWorkloadsRepositoryEnumerator>(() => new WorkloadInfoHelper(isInteractive))))
+                new Lazy<IWorkloadsRepositoryEnumerator>(() => new WorkloadInfoHelper())))
         );
         builtIns.Add((typeof(ISdkInfoProvider), new SdkInfoProvider()));
 

@@ -38,23 +38,19 @@ internal sealed class WorkloadListCommand : WorkloadCommandBase<WorkloadListComm
         INuGetPackageDownloader nugetPackageDownloader = null,
         IWorkloadManifestUpdater workloadManifestUpdater = null,
         IWorkloadResolver workloadResolver = null
-    ) : base(parseResult, reporter, tempDirPath, nugetPackageDownloader)
+    ) : base(parseResult, reporter, tempDirPath, nugetPackageDownloader, disposeTemporaryDirectoryOnExecute: true)
     {
         _machineReadableOption = parseResult.GetValue(Definition.MachineReadableOption);
         IsInteractive = parseResult.GetValue(Definition.RestoreOptions.InteractiveOption);
 
         var resolvedReporter = _machineReadableOption ? NullReporter.Instance : Reporter;
         _workloadListHelper = new WorkloadInfoHelper(
-            IsInteractive,
-            Verbosity,
-            parseResult.GetValue(Definition.VersionOption) ?? null,
-            VerifySignatures,
-            resolvedReporter,
-            workloadRecordRepo,
-            currentSdkVersion,
-            dotnetDir,
-            userProfileDir,
-            workloadResolver
+            targetSdkVersion: parseResult.GetValue(Definition.VersionOption),
+            workloadRecordRepo: workloadRecordRepo,
+            currentSdkVersion: currentSdkVersion,
+            dotnetDir: dotnetDir,
+            userProfileDir: userProfileDir,
+            workloadResolver: workloadResolver
         );
 
         _includePreviews = parseResult.GetValue(Definition.IncludePreviewsOption);
@@ -63,11 +59,28 @@ internal sealed class WorkloadListCommand : WorkloadCommandBase<WorkloadListComm
         var packageSourceLocation = parseResult.ToPackageSourceLocation(Definition.ConfigOption, Definition.SourceOption);
 
         _workloadManifestUpdater = workloadManifestUpdater ?? new WorkloadManifestUpdater(resolvedReporter,
-            _workloadListHelper.WorkloadResolver, PackageDownloader, userProfileDir1, _workloadListHelper.WorkloadRecordRepo, _workloadListHelper.Installer,
+            _workloadListHelper.WorkloadResolver, PackageDownloader, userProfileDir1, _workloadListHelper.WorkloadRecordRepo,
+            WorkloadInstallerFactory.GetWorkloadManifestInstaller(
+                _workloadListHelper._currentSdkFeatureBand,
+                PackageDownloader,
+                TempDirectoryPath,
+                _workloadListHelper.DotnetPath),
             packageSourceLocation, displayManifestUpdates: Verbosity.IsDiagnostic());
     }
 
     public override int Execute(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return ExecuteCore(cancellationToken);
+        }
+        finally
+        {
+            DisposeTemporaryDirectory();
+        }
+    }
+
+    private int ExecuteCore(CancellationToken cancellationToken)
     {
         IEnumerable<WorkloadId> installedList = _workloadListHelper.InstalledSdkWorkloadIds;
 
