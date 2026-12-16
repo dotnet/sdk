@@ -6,13 +6,11 @@ on:
   # Because the workflow runs from the PR merge commit, every release branch needs this same
   # pull_request version of the file; a branch still on pull_request_target never reports the
   # required allowed-labels check.
+  # zizmor: ignore[concurrency-limits] -- cancelling overlapping runs can leave the required check cancelled; every run reads the current labels
   pull_request:
     types: [opened, reopened, synchronize, labeled, unlabeled, ready_for_review]
 permissions:
   pull-requests: read # Read the PR's current labels.
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
 env:
   DOTNET_CLI_TELEMETRY_SESSIONID: gha-${{ github.repository_id }}-${{ github.run_id }}-${{ github.run_attempt }}
 
