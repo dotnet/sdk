@@ -247,10 +247,13 @@ namespace Microsoft.TemplateEngine.Cli.Commands
             if (candidates.Count == 1)
             {
                 TemplateCommand templateCommandToRun = candidates.Single();
+                args.NewOrInstantiateCommand.Subcommands.Add(templateCommandToRun);
                 var templateParseActivity = Activities.Source.StartActivity("reparse-for-template");
-                ParseResult updatedParseResult = templateCommandToRun.Parse(args.TokensToInvoke, ParserFactory.ParserConfiguration);
+                ParseResult updatedParseResult = args.ParseResult.RootCommandResult.Command.Parse(
+                    args.ParseResult.Tokens.Select(t => t.Value).ToArray(),
+                    args.ParseResult.Configuration);
                 templateParseActivity?.Stop();
-                return await templateCommandToRun.InvokeAsync(updatedParseResult, cancellationToken).ConfigureAwait(false);
+                return await candidates.Single().InvokeAsync(updatedParseResult, cancellationToken).ConfigureAwait(false);
             }
             else if (candidates.Any())
             {

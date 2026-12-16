@@ -55,8 +55,13 @@ public class TelemetryCommandTests : SdkTest
     public void DotnetNewCommandFirstArgumentShouldBeSentToTelemetry()
     {
         const string argumentToSend = "console";
-        string[] args = { "new", argumentToSend };
-        Cli.Program.ProcessArgsAndExecute(args);
+        var newCommand = Cli.Parser.RootCommand.Subcommands.Single(command => command.Name == "new");
+        var originalSubcommands = newCommand.Subcommands.ToArray();
+
+        // Instantiating a template registers it on the shared parser and changes subsequent 'dotnet new' help.
+        Cli.Program.ProcessArgsAndExecute(["new", argumentToSend, "--help"]);
+
+        newCommand.Subcommands.Should().Equal(originalSubcommands);
         _fakeTelemetry
             .LogEntries.Should()
             .Contain(e => e.EventName == "sublevelparser/command" &&

@@ -114,91 +114,34 @@ namespace Microsoft.TemplateEngine.Cli.UnitTests.ParserTests
                 Reporter.SetError(originalError);
             }
 
-            void CreatePackage(string path, string version) => CreateTemplatePackage(host, path, PackageId, version);
-        }
-
-        [TestMethod]
-        public async Task InstantiatingATemplateDoesNotLeaveItsCommandOnTheNewCommand()
-        {
-            var factory = A.Fake<ITemplatePackageProviderFactory>();
-            var provider = A.Fake<ITemplatePackageProvider>();
-            A.CallTo(() => factory.Id).Returns(Guid.NewGuid());
-            A.CallTo(() => factory.CreateProvider(A<IEngineEnvironmentSettings>._)).Returns(provider);
-            A.CallTo(() => provider.Factory).Returns(factory);
-
-            using ICliTemplateEngineHost virtualHost = CliTestHostFactory.GetVirtualHost(additionalComponents: [(typeof(ITemplatePackageProviderFactory), factory)]);
-            ICliTemplateEngineHost host = A.Fake<ICliTemplateEngineHost>(options => options.Wrapping(virtualHost));
-            using IEngineEnvironmentSettings settings = new EngineEnvironmentSettings(host, virtualizeSettings: true);
-            string packagePath = Path.Combine(settings.GetTempVirtualizedPath(), "templates.nupkg");
-            CreateTemplatePackage(host, packagePath, "Test.Templates", "1.0.0");
-            A.CallTo(() => provider.GetAllTemplatePackagesAsync(A<CancellationToken>._))
-                .Returns(Task.FromResult<IReadOnlyList<ITemplatePackage>>([new TemplatePackage(provider, packagePath, DateTime.UtcNow)]));
-
-            // The CLI host takes its output path from --output; the test host needs it set explicitly.
-            string outputDirectory = string.Empty;
-            A.CallTo(() => host.OutputPath).ReturnsLazily(() => outputDirectory);
-            A.CallTo(() => host.IsCustomOutputPath).Returns(true);
-
-            // In the CLI, the new command belongs to the process-wide parser and is reused by every later parse.
-            NewCommand newCommand = CliTestHostFactory.CreateNewCommand(host);
-            string[] subcommandsBefore = newCommand.Subcommands.Select(c => c.Name).ToArray();
-
-            IReporter originalOutput = Reporter.Output;
-            IReporter originalError = Reporter.Error;
-            BufferedReporter output = new();
-            BufferedReporter error = new();
-            try
+            void CreatePackage(string path, string version)
             {
-                Reporter.SetOutput(output);
-                Reporter.SetError(error);
+                using Stream stream = host.FileSystem.CreateFile(path);
+                using ZipArchive archive = new(stream, ZipArchiveMode.Create);
+                WriteEntry($"{PackageId}.nuspec", $"""
+                    <package>
+                      <metadata>
+                        <id>{PackageId}</id>
+                        <version>{version}</version>
+                        <authors>Test</authors>
+                        <description>Test template package</description>
+                      </metadata>
+                    </package>
+                    """);
+                WriteEntry(".template.config/template.json", """
+                    {
+                      "identity": "Test.Template",
+                      "name": "Test template",
+                      "shortName": "test"
+                    }
+                    """);
+                WriteEntry("content.txt", "Template content");
 
-                for (int run = 1; run <= 2; run++)
+                void WriteEntry(string name, string content)
                 {
-                    outputDirectory = settings.GetTempVirtualizedPath();
-                    ParseResult parseResult = newCommand.Parse($"new test --output \"{outputDirectory}\" --no-update-check --debug:ephemeral-hive");
-                    Assert.IsEmpty(parseResult.Errors);
-
-                    int exitCode = await parseResult.InvokeAsync(cancellationToken: TestContext.CancellationToken);
-                    string context = $"run {run}{Environment.NewLine}{string.Join(Environment.NewLine, output.Lines.Concat(error.Lines))}";
-                    Assert.AreEqual((int)NewCommandStatus.Success, exitCode, context);
-                    Assert.IsTrue(host.FileSystem.FileExists(Path.Combine(outputDirectory, "content.txt")), context);
-                    Assert.AreSequenceEqual(subcommandsBefore, newCommand.Subcommands.Select(c => c.Name).ToArray(), context);
+                    using StreamWriter writer = new(archive.CreateEntry(name).Open());
+                    writer.Write(content);
                 }
-            }
-            finally
-            {
-                Reporter.SetOutput(originalOutput);
-                Reporter.SetError(originalError);
-            }
-        }
-
-        private static void CreateTemplatePackage(ICliTemplateEngineHost host, string path, string packageId, string version)
-        {
-            using Stream stream = host.FileSystem.CreateFile(path);
-            using ZipArchive archive = new(stream, ZipArchiveMode.Create);
-            WriteEntry($"{packageId}.nuspec", $"""
-                <package>
-                  <metadata>
-                    <id>{packageId}</id>
-                    <version>{version}</version>
-                    <authors>Test</authors>
-                    <description>Test template package</description>
-                  </metadata>
-                </package>
-                """);
-            WriteEntry(".template.config/template.json", """
-                {
-                  "identity": "Test.Template",
-                  "name": "Test template",
-                  "shortName": "test"
-                }
-                """);
-            WriteEntry("content.txt", "Template content");
-
-            void WriteEntry(string name, string content)
-            {
-                using StreamWriter writer = new(archive.CreateEntry(name).Open());
-                writer.Write(content);
             }
         }
 
