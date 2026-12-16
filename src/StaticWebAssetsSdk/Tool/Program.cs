@@ -43,7 +43,7 @@ internal static class Program
         brotli.SetAction((ParseResult parseResults) =>
         {
             var c = parseResults.GetValue(compressionLevelOption);
-            CompressFiles(
+            return CompressFiles(
                 parseResults.GetValue(sourcesOption),
                 parseResults.GetValue(outputsOption),
                 (source, output) => new BrotliStream(output, c));
@@ -72,7 +72,7 @@ internal static class Program
                 WindowLog2 = MaxHttpZstandardWindowLog2,
             };
 
-            CompressFiles(
+            return CompressFiles(
                 parseResults.GetValue(sourcesOption),
                 parseResults.GetValue(outputsOption),
                 (source, output) =>
@@ -86,8 +86,9 @@ internal static class Program
         return rootCommand.Parse(args).Invoke();
     }
 
-    private static void CompressFiles(List<string> sources, List<string> outputs, Func<Stream, Stream, Stream> createCompressionStream)
+    private static int CompressFiles(List<string> sources, List<string> outputs, Func<Stream, Stream, Stream> createCompressionStream)
     {
+        var failed = false;
         Parallel.For(0, sources.Count, i =>
         {
             var source = sources[i];
@@ -102,9 +103,23 @@ internal static class Program
             }
             catch (Exception ex)
             {
+                failed = true;
                 Console.Error.WriteLine($"Error compressing '{source}' into '{output}'");
                 Console.Error.WriteLine(ex.ToString());
+
+                // A partial output would be considered up to date by the next incremental build.
+                try
+                {
+                    File.Delete(output);
+                }
+                catch (Exception deleteException)
+                {
+                    Console.Error.WriteLine($"Error deleting '{output}'");
+                    Console.Error.WriteLine(deleteException.ToString());
+                }
             }
         });
+
+        return failed ? 1 : 0;
     }
 }
