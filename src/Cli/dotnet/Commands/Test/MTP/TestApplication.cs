@@ -8,6 +8,7 @@ using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Threading;
+using Microsoft.DotNet.Cli.CommandFactory.CommandResolution;
 using Microsoft.DotNet.Cli.Commands.Test.IPC;
 using Microsoft.DotNet.Cli.Commands.Test.IPC.Models;
 using Microsoft.DotNet.Cli.Commands.Test.IPC.Serializers;
@@ -439,18 +440,35 @@ internal sealed class TestApplication(
         processStartInfo.Environment.Remove(InvocationLifetimeEnvironmentVariables.Role);
         processStartInfo.Environment.Remove(InvocationLifetimeEnvironmentVariables.Coordinated);
 
-        if (Module.LaunchSettings is ProjectLaunchProfile)
+        var launchProfile = Module.LaunchSettings as ProjectLaunchProfile;
+        var environmentNameComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+        // An explicitly supplied parent keeps the existing environment rather than picking up the CLI's state.
+        if (ActivityContextFactory.MakeActivityContextEnvironment() is { } activityContextEnvironment &&
+            activityContextEnvironment.ContainsKey(Activities.TRACEPARENT) &&
+            !Module.EnvironmentVariables.Keys.Any(IsTraceParent) &&
+            launchProfile?.EnvironmentVariables.Keys.Any(IsTraceParent) != true)
         {
-            foreach (var entry in Module.LaunchSettings.EnvironmentVariables)
+            // TRACESTATE belongs to the propagated parent, not the inherited one.
+            processStartInfo.Environment.Remove(Activities.TRACESTATE);
+            foreach (var (name, value) in activityContextEnvironment)
+            {
+                processStartInfo.Environment[name] = value;
+            }
+        }
+
+        if (launchProfile is not null)
+        {
+            foreach (var entry in launchProfile.EnvironmentVariables)
             {
                 processStartInfo.Environment[entry.Key] = entry.Value;
             }
 
             if (_artifactPostProcessingInvocation is null &&
                 !_buildOptions.NoLaunchProfileArguments &&
-                !string.IsNullOrEmpty(Module.LaunchSettings.CommandLineArgs))
+                !string.IsNullOrEmpty(launchProfile.CommandLineArgs))
             {
-                processStartInfo.Arguments = $"{processStartInfo.Arguments} {Module.LaunchSettings.CommandLineArgs}";
+                processStartInfo.Arguments = $"{processStartInfo.Arguments} {launchProfile.CommandLineArgs}";
             }
         }
 
@@ -488,6 +506,8 @@ internal sealed class TestApplication(
 
         processStartInfo.Environment["DOTNET_CLI_TEST_COMMAND_WORKING_DIRECTORY"] = Directory.GetCurrentDirectory();
         return processStartInfo;
+
+        bool IsTraceParent(string name) => string.Equals(name, Activities.TRACEPARENT, environmentNameComparison);
     }
 
     private string GetArguments()
