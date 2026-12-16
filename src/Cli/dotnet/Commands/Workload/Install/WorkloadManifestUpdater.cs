@@ -97,29 +97,56 @@ internal partial class WorkloadManifestUpdater
             var advertisingUpdater = GetAdvertisingUpdaterInstance(userProfileDir, workingDirectory, Path.GetTempPath());
             await advertisingUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(
                 cancellationToken,
-                async (useWorkloadSets, updateCancellationToken) =>
-                {
-                    using var tempDirectory = new TemporaryDirectory();
-                    EventHandler processExitHandler = (_, _) => tempDirectory.Dispose();
-                    AppDomain.CurrentDomain.ProcessExit += processExitHandler;
-
-                    try
+                (useWorkloadSets, updateCancellationToken) => UpdateAdvertisingManifestsInTemporaryDirectoryAsync(
+                    (tempDirectory, downloadCancellationToken) =>
                     {
-                        var updateAdvertisingUpdater = GetAdvertisingUpdaterInstance(userProfileDir, workingDirectory, tempDirectory.DirectoryPath);
-                        await updateAdvertisingUpdater.UpdateAdvertisingManifestsAsync(
-                            updateCancellationToken,
+                        var updateAdvertisingUpdater = GetAdvertisingUpdaterInstance(userProfileDir, workingDirectory, tempDirectory);
+                        return updateAdvertisingUpdater.UpdateAdvertisingManifestsAsync(
+                            downloadCancellationToken,
                             includePreviews: false,
                             useWorkloadSets: useWorkloadSets);
-                    }
-                    finally
-                    {
-                        AppDomain.CurrentDomain.ProcessExit -= processExitHandler;
-                    }
-                });
+                    },
+                    updateCancellationToken));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Never surface messages on background updates
+        }
+    }
+
+    internal static async Task UpdateAdvertisingManifestsInTemporaryDirectoryAsync(
+        Func<string, CancellationToken, Task> update,
+        CancellationToken cancellationToken)
+    {
+        // The exit handler can be invoked concurrently with completion. It only cancels this
+        // source; the linked source owns the registrations and is disposed by the update.
+        var exitCancellation = new CancellationTokenSource();
+        using var updateCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, exitCancellation.Token);
+        var updateFinished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        EventHandler processExitHandler = (_, _) =>
+        {
+            try
+            {
+                Task.WhenAll(exitCancellation.CancelAsync(), updateFinished.Task).Wait(TimeSpan.FromSeconds(2));
+            }
+            catch (AggregateException)
+            {
+                // Cancellation failures in a background update must not disrupt process exit.
+            }
+        };
+
+        AppDomain.CurrentDomain.ProcessExit += processExitHandler;
+        try
+        {
+            updateCancellation.Token.ThrowIfCancellationRequested();
+            using var tempDirectory = new TemporaryDirectory();
+            await update(tempDirectory.DirectoryPath, updateCancellation.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            // Only the updater deletes the directory, after the download has closed its files.
+            updateFinished.SetResult();
+            AppDomain.CurrentDomain.ProcessExit -= processExitHandler;
         }
     }
 

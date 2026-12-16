@@ -4,6 +4,9 @@
 #nullable disable
 
 using Microsoft.DotNet.Cli.Commands.Workload;
+#if TARGET_WINDOWS
+using Microsoft.DotNet.Cli.Installer.Windows;
+#endif
 using Microsoft.DotNet.Cli.NuGetPackageDownloader;
 using Microsoft.DotNet.Cli.Utils;
 using Microsoft.DotNet.Configurer;
@@ -18,6 +21,7 @@ internal class WorkloadInstallerFactory
         SdkFeatureBand sdkFeatureBand,
         INuGetPackageDownloader nugetPackageDownloader,
         string tempDirPath,
+        bool verifyMsiSignature,
         string dotnetDir = null)
     {
         dotnetDir = string.IsNullOrWhiteSpace(dotnetDir) ? Path.GetDirectoryName(Environment.ProcessPath) : dotnetDir;
@@ -32,7 +36,14 @@ internal class WorkloadInstallerFactory
                 throw new InvalidOperationException(CliCommandStrings.OSDoesNotSupportMsi);
             }
 
-            return WindowsMsiManifestInstaller.CreateForAdvertisingManifestUpdates(nugetPackageDownloader, out _);
+            Action<string> verifyPackageSignature = null;
+            if (verifyMsiSignature)
+            {
+                bool allowOnlineRevocationChecks = SignCheck.AllowOnlineRevocationChecks();
+                verifyPackageSignature = msiPath => MsiPackageCache.VerifyMsiPackageSignature(msiPath, allowOnlineRevocationChecks);
+            }
+
+            return new WindowsMsiManifestInstaller(nugetPackageDownloader, verifyPackageSignature: verifyPackageSignature);
 #endif
         }
 

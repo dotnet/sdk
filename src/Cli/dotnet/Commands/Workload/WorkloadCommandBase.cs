@@ -108,7 +108,7 @@ internal abstract class WorkloadCommandBase<TDefinition> : CommandBase<TDefiniti
     /// <param name="tempDirPath">The directory to use for volatile output. If no value is specified, the commandline
     /// option is used if present, otherwise the default temp directory used.</param>
     /// <param name="nugetPackageDownloader">The package downloader to use for acquiring NuGet packages.</param>
-    /// <param name="disposeTemporaryDirectoryOnExecute">Whether to retain ownership of the default temporary directory for cleanup after execution.</param>
+    /// <param name="disposeTemporaryDirectoryOnExecute">Whether to retain ownership of the default temporary directory for cleanup after execution or if construction fails.</param>
     public WorkloadCommandBase(
         ParseResult parseResult,
         IReporter? reporter = null,
@@ -140,31 +140,29 @@ internal abstract class WorkloadCommandBase<TDefinition> : CommandBase<TDefiniti
         }
         else if (disposeTemporaryDirectoryOnExecute)
         {
-            var temporaryDirectory = new TemporaryDirectory();
-            _temporaryDirectory = temporaryDirectory;
-            TempDirectoryPath = temporaryDirectory.DirectoryPath;
+            _temporaryDirectory = new TemporaryDirectory();
+            TempDirectoryPath = _temporaryDirectory.DirectoryPath;
         }
         else
         {
             TempDirectoryPath = TemporaryDirectory.CreateSubdirectory();
         }
 
-        TempPackagesDirectory = new DirectoryPath(Path.Combine(TempDirectoryPath, "dotnet-sdk-advertising-temp"));
-
-        if (nugetPackageDownloader is not null)
+        try
         {
-            IsPackageDownloaderProvided = true;
-            PackageDownloader = nugetPackageDownloader;
-        }
-        else
-        {
-            IsPackageDownloaderProvided = false;
-            PackageDownloader = NuGetPackageDownloader.NuGetPackageDownloader.CreateForWorkloads(
+            TempPackagesDirectory = new DirectoryPath(Path.Combine(TempDirectoryPath, "dotnet-sdk-advertising-temp"));
+            IsPackageDownloaderProvided = nugetPackageDownloader is not null;
+            PackageDownloader = nugetPackageDownloader ?? NuGetPackageDownloader.NuGetPackageDownloader.CreateForWorkloads(
                 TempPackagesDirectory,
                 VerifySignatures,
                 nugetLogger,
                 Reporter,
                 RestoreActionConfiguration);
+        }
+        catch
+        {
+            DisposeTemporaryDirectory();
+            throw;
         }
     }
 

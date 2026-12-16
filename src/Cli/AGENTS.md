@@ -61,6 +61,10 @@ Only roll back MSIs whose installation this transaction actually attempted; mark
 attempt before native execution so partial installs still roll back, but cancellation
 before installation and already-installed no-ops cannot remove existing manifests.
 
+The [background advertising updater](dotnet/Commands/Workload/Install/WorkloadManifestUpdater.cs)
+creates scratch only after it finds an update. At process exit, it cancels the update
+and waits for a bounded time rather than deleting scratch while NuGet may hold files open.
+
 `Console.In` synchronizes `ReadLineAsync` as well as `ReadLine`. The
 [`run-api` command](dotnet/Commands/Run/Api/RunApiCommand.cs) uses
 `Console.OpenStandardInputHandle()` with `FileStream`/`StreamReader` instead. Keep the

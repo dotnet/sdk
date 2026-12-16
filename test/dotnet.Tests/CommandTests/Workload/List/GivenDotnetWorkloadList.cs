@@ -6,7 +6,9 @@
 using System.CommandLine;
 using ManifestReaderTests;
 using Microsoft.DotNet.Cli.Commands;
+using Microsoft.DotNet.Cli.Commands.Workload;
 using Microsoft.DotNet.Cli.Commands.Workload.List;
+using Microsoft.DotNet.Cli.Workload.Install.Tests;
 using Microsoft.NET.Sdk.WorkloadManifestReader;
 
 namespace Microsoft.DotNet.Cli.Workload.List.Tests
@@ -25,6 +27,72 @@ namespace Microsoft.DotNet.Cli.Workload.List.Tests
             _machineReadableParseResult = Parser.Parse("dotnet workload list --machine-readable");
             _parseResult = Parser.Parse("dotnet workload list");
             _manifestPath = Path.Combine(TestAssetsManager.GetAndValidateTestProjectDirectory("SampleManifest"), "MockListSample.json");
+        }
+
+        // The temp override must also be isolated from tests that use the default temp path without an environment lock.
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        [DoNotParallelize]
+        public void ItCleansUpOwnedScratchDirectory(bool missingWorkloadSet)
+        {
+            const string sdkVersion = "6.0.100";
+            const string absentWorkloadSetVersion = "6.0.199";
+            string testDirectory = TestAssetsManager.CreateTestDirectory(identifier: missingWorkloadSet ? "failure" : "success").Path;
+            string tempRoot = Directory.CreateDirectory(Path.Combine(testDirectory, "temp")).FullName;
+            string dotnetRoot = Path.Combine(testDirectory, "dotnet");
+
+            if (missingWorkloadSet)
+            {
+                string installStateDirectory = WorkloadInstallType.GetInstallStateFolder(new SdkFeatureBand(sdkVersion), dotnetRoot);
+                Directory.CreateDirectory(installStateDirectory);
+                File.WriteAllText(Path.Combine(installStateDirectory, "default.json"),
+                    new InstallStateContents { UseWorkloadSets = true, WorkloadVersion = absentWorkloadSetVersion }.ToString());
+            }
+
+            string tempVariable = OperatingSystem.IsWindows() ? "TMP" : "TMPDIR";
+            string previousTemp = Environment.GetEnvironmentVariable(tempVariable);
+            Environment.SetEnvironmentVariable(tempVariable, tempRoot);
+            try
+            {
+                WorkloadListCommand CreateCommand() => new(_machineReadableParseResult, _reporter,
+                    new MockWorkloadRecordRepo([]), sdkVersion, dotnetDir: dotnetRoot, userProfileDir: testDirectory,
+                    workloadManifestUpdater: new MockWorkloadManifestUpdater());
+
+                if (missingWorkloadSet)
+                {
+                    Assert.ThrowsExactly<FileNotFoundException>(() => CreateCommand()).Message.Should().Contain(absentWorkloadSetVersion);
+                }
+                else
+                {
+                    var command = CreateCommand();
+                    Directory.GetDirectories(tempRoot).Should().ContainSingle();
+                    command.Execute(TestContext.CancellationToken).Should().Be(0);
+                }
+
+                Directory.EnumerateFileSystemEntries(tempRoot).Should().BeEmpty();
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(tempVariable, previousTemp);
+            }
+        }
+
+        [TestMethod]
+        public void ItPreservesCallerOwnedScratchDirectory()
+        {
+            string testDirectory = TestAssetsManager.CreateTestDirectory().Path;
+            string tempDir = Directory.CreateDirectory(Path.Combine(testDirectory, "temp")).FullName;
+            string sentinel = Path.Combine(tempDir, "sentinel.txt");
+            File.WriteAllText(sentinel, "caller data");
+            var parseResult = Parser.Parse(["dotnet", "workload", "list", "--machine-readable", "--temp-dir", tempDir]);
+
+            var command = new WorkloadListCommand(parseResult, _reporter, new MockWorkloadRecordRepo([]), "6.0.100",
+                dotnetDir: Path.Combine(testDirectory, "dotnet"), userProfileDir: testDirectory,
+                workloadManifestUpdater: new MockWorkloadManifestUpdater());
+            command.Execute(TestContext.CancellationToken).Should().Be(0);
+
+            File.ReadAllText(sentinel).Should().Be("caller data");
         }
 
         [TestMethod]
