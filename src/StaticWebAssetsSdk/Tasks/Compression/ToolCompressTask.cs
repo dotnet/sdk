@@ -25,6 +25,8 @@ public abstract class ToolCompressTask : ToolTask
 
     protected override string ToolName => Path.GetDirectoryName(DotNetPath);
 
+    protected override MessageImportance StandardErrorLoggingImportance => MessageImportance.High;
+
     private string DotNetPath
     {
         get
