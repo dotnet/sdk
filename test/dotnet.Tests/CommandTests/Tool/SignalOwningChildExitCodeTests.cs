@@ -23,9 +23,20 @@ public partial class SignalOwningChildExitCodeTests : SdkTest
     [DataRow("run")]
     [DataRow("manifest")]
     [DataRow("one-shot")]
-    public async Task ToolPreservesChildExitCodeAfterCooperativeInterrupt(string launch)
+    public Task ToolPreservesChildExitCodeAfterCooperativeInterrupt(string launch)
+        => VerifyToolExitCodeAfterCooperativeInterrupt(launch, native: false);
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows | OperatingSystems.Linux)]
+    public Task NativeToolRunPreservesChildExitCodeAfterCooperativeInterrupt()
     {
-        var asset = CreateSignalHandlingApp(launch);
+        RequireNativeCli();
+        return VerifyToolExitCodeAfterCooperativeInterrupt("run", native: true);
+    }
+
+    private async Task VerifyToolExitCodeAfterCooperativeInterrupt(string launch, bool native)
+    {
+        var asset = CreateSignalHandlingApp(native ? $"native-{launch}" : launch);
         string feed = Path.Combine(asset.Path, "feed");
         string config = Path.Combine(asset.Path, "NuGet.Config");
         string packages = Path.Combine(asset.Path, "packages");
@@ -58,7 +69,7 @@ public partial class SignalOwningChildExitCodeTests : SdkTest
             args = launch == "run" ? ["tool", "run", ToolName] : ["tool", "execute", ToolName, "--configfile", config];
         }
 
-        await VerifyExitCodeAfterSigInt(ToolCommand(args), expectedExitCode: 3, watch: false, native: false);
+        await VerifyExitCodeAfterSigInt(ToolCommand(args), expectedExitCode: 3, watch: false, native);
     }
 
     [TestMethod]
@@ -67,10 +78,9 @@ public partial class SignalOwningChildExitCodeTests : SdkTest
     [DataRow(true)]
     public async Task WatchPreservesWatcherExitCodeAfterCooperativeInterrupt(bool native)
     {
-        string nativeLibrary = OperatingSystem.IsWindows() ? "dotnet-aot.dll" : "libdotnet-aot.so";
-        if (native && !File.Exists(Path.Combine(SdkTestContext.Current.ToolsetUnderTest.SdkFolderUnderTest, nativeLibrary)))
+        if (native)
         {
-            Assert.Inconclusive("The SDK under test does not contain the Native AOT CLI.");
+            RequireNativeCli();
         }
 
         var asset = CreateSignalHandlingApp(native ? "native-watch" : "managed-watch");
@@ -80,11 +90,19 @@ public partial class SignalOwningChildExitCodeTests : SdkTest
             .WithEnvironmentVariable("__DOTNET_WATCH_TEST_FLAGS", "ReadKeyFromStdin")
             .WithEnvironmentVariable("DOTNET_STARTUP_HOOKS", typeof(RunApiTestApp).Assembly.Location)
             .WithEnvironmentVariable("DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER", "1")
-            .WithEnvironmentVariable("MSBUILDDISABLENODEREUSE", "1")
-            .WithEnvironmentVariable("DOTNET_CLI_ENABLEAOT", native ? "true" : "false");
+            .WithEnvironmentVariable("MSBUILDDISABLENODEREUSE", "1");
         command.RedirectStandardInput = true;
 
         await VerifyExitCodeAfterSigInt(command, expectedExitCode: 0, watch: true, native);
+    }
+
+    private static void RequireNativeCli()
+    {
+        string nativeLibrary = OperatingSystem.IsWindows() ? "dotnet-aot.dll" : "libdotnet-aot.so";
+        if (!File.Exists(Path.Combine(SdkTestContext.Current.ToolsetUnderTest.SdkFolderUnderTest, nativeLibrary)))
+        {
+            Assert.Inconclusive("The SDK under test does not contain the Native AOT CLI.");
+        }
     }
 
     private TestAsset CreateSignalHandlingApp(string identifier)
@@ -143,7 +161,8 @@ public partial class SignalOwningChildExitCodeTests : SdkTest
         using var collector = new TcpListener(IPAddress.Loopback, 0);
         collector.Start();
         string endpoint = $"http://{collector.LocalEndpoint}";
-        command.WithEnvironmentVariable("DOTNET_CLI_TELEMETRY_OPTOUT", "0")
+        command.WithEnvironmentVariable("DOTNET_CLI_ENABLEAOT", native ? "true" : "false")
+            .WithEnvironmentVariable("DOTNET_CLI_TELEMETRY_OPTOUT", "0")
             .WithEnvironmentVariable("DOTNET_CLI_TELEMETRY_ENABLE_EXPORTER", "1")
             .WithEnvironmentVariable("DOTNET_CLI_TELEMETRY_DISABLE_TRACE_EXPORT", "1")
             .WithEnvironmentVariable("DOTNET_CLI_TELEMETRY_SHUTDOWN_TIMEOUT_MS", "2500")
