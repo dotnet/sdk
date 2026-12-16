@@ -1092,6 +1092,19 @@ public class DotnetDownloaderBlobFeedTests
             "a batch of stable/named-channel requests should not trigger the unsigned-download warning");
     }
 
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void MayDownloadUnsigned_ResolvedRequest_TrueWhenResolutionUsedDailyFallback(bool usedDailyFallback)
+    {
+        var request = new ResolvedInstallRequest(BuildRequest("12.0", InstallComponent.SDK), new ReleaseVersion("12.0.100-alpha.1.26615.106"))
+        {
+            UsedDailyFallback = usedDailyFallback,
+        };
+
+        UnsignedSourcePolicy.MayDownloadUnsigned(request).Should().Be(usedDailyFallback);
+    }
+
     // --- Test helpers ---
 
     /// <summary>

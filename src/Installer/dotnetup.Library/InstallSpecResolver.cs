@@ -20,13 +20,20 @@ internal static class InstallSpecResolver
         var result = Evaluate(spec);
         if (result.Spec is { } requirement)
         {
-            result.MatchingInstallations = GetMatchingInstallations(spec.Component, requirement, installations,
-                i => i.Component, i => ReleaseVersion.TryParse(i.Version, out var version) ? version : null,
-                spec.InstallSource == InstallSource.GlobalJson
-                    ? i => ReleaseVersion.TryParse(i.ProductVersion, out var version) ? version : null : null).ToList();
+            result.MatchingInstallations = GetMatchingInstallations(spec, requirement, installations).ToList();
         }
         return result;
     }
+
+    /// <summary>
+    /// Returns installations eligible for <paramref name="requirement"/>, newest first. Repository requirements
+    /// also match stabilized builds through their product version.
+    /// </summary>
+    public static IEnumerable<Installation> GetMatchingInstallations(InstallSpec spec, UpdateChannel requirement, IEnumerable<Installation> installations) =>
+        GetMatchingInstallations(spec.Component, requirement, installations,
+            i => i.Component, i => ReleaseVersion.TryParse(i.Version, out var version) ? version : null,
+            spec.InstallSource == InstallSource.GlobalJson
+                ? i => ReleaseVersion.TryParse(i.ProductVersion, out var version) ? version : null : null);
 
     /// <summary>Returns eligible installations ordered newest first.</summary>
     public static IEnumerable<T> GetMatchingInstallations<T>(InstallComponent component, UpdateChannel requirement,

@@ -7,6 +7,7 @@ using Microsoft.DotNet.Tools.Bootstrapper;
 using Microsoft.DotNet.Tools.Bootstrapper.Commands.Shared;
 using Microsoft.DotNet.Tools.Dotnetup.Tests.Utilities;
 using Microsoft.Deployment.DotNet.Releases;
+using Spectre.Console;
 using System.Text.Json;
 
 namespace Microsoft.DotNet.Tools.Dotnetup.Tests;
@@ -284,6 +285,56 @@ public class UpdateWorkflowTests
             .Execute(env.ManifestPath, root.Path, InstallComponent.SDK, progressTarget: new NullProgressTarget());
 
         manifest.GetInstallations(root).Should().ContainSingle().Which.Version.Should().Be(dailyOnDisk ? daily : release);
+    }
+
+    [TestMethod]
+    public void UpdateKeepsNewerStabilizedBuildMatchingThroughProductVersion()
+    {
+        using var env = new TestEnvironment();
+        using var mutex = new ScopedMutex(Constants.MutexNames.ModifyInstallationStates);
+        var manifest = new DotnetupSharedManifest(env.ManifestPath);
+        var root = new DotnetInstallRoot(env.InstallPath, InstallArchitecture.x64);
+        var path = Path.Combine(env.TempRoot, "global.json");
+        File.WriteAllText(path, """{"sdk":{"version":"10.0.100","rollForward":"latestFeature","allowPrerelease":false}}""");
+        var spec = RepositorySpec(path);
+        spec.VersionOrChannel = "10.0";
+        spec.MinimumVersion = "10.0.100";
+        spec.AllowPrerelease = false;
+        manifest.AddInstallSpec(root, spec);
+        const string stabilized = "10.0.300-rtm.26615.106";
+        const string release = "10.0.202";
+        foreach (var layout in new[] { "10.0.300", release })
+        {
+            env.StubComponentDirectories(null, (InstallComponent.SDK, layout));
+            File.WriteAllText(Path.Combine(root.Path, "sdk", layout, "dotnet.dll"), "");
+        }
+        File.WriteAllText(Path.Combine(root.Path, DotnetupUtilities.GetDotnetExeName()), "");
+        manifest.AddInstallation(root, new Installation
+        {
+            Component = InstallComponent.SDK, Version = stabilized, ProductVersion = "10.0.300", Subcomponents = ["sdk/10.0.300"]
+        });
+        manifest.AddInstallation(root, new Installation
+        {
+            Component = InstallComponent.SDK, Version = release, Subcomponents = [$"sdk/{release}"]
+        });
+        var releases = new OfflineReleaseManifest();
+        var output = new StringWriter();
+        var previousConsole = AnsiConsole.Console;
+        AnsiConsole.Console = AnsiConsole.Create(new AnsiConsoleSettings
+        {
+            Ansi = AnsiSupport.No, ColorSystem = ColorSystemSupport.NoColors, Interactive = InteractionSupport.No, Out = new AnsiConsoleOutput(output),
+        });
+        try
+        {
+            new UpdateWorkflow(new ChannelVersionResolver(releases, new DailyChannelResolver(releases)))
+                .Execute(env.ManifestPath, root.Path, InstallComponent.SDK, progressTarget: new NullProgressTarget());
+        }
+        finally
+        {
+            AnsiConsole.Console = previousConsole;
+        }
+
+        output.ToString().Should().Contain($"already up to date ({stabilized})");
     }
 
     private sealed class OfflineReleaseManifest : ReleaseManifest

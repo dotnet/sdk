@@ -192,8 +192,7 @@ internal class UpdateWorkflow
         // Garbage collection keeps only the newest matching installation, so installing an older release
         // (e.g. an official preview below an installed daily build) would just be removed again.
         // Records of newer builds missing on disk are removed so they can't outrank the resolved release.
-        foreach (var installation in InstallSpecResolver.GetMatchingInstallations(spec.Component, channel, root.Installations,
-            i => i.Component, i => ReleaseVersion.TryParse(i.Version, out var version) ? version : null, getProductVersion: null))
+        foreach (var installation in InstallSpecResolver.GetMatchingInstallations(spec, channel, root.Installations))
         {
             var installedVersion = new ReleaseVersion(installation.Version);
             if (installedVersion.CompareTo(latestVersion) <= 0)
