@@ -595,15 +595,16 @@ public class DotnetDownloaderBlobFeedTests
     }
 
     /// <summary>
-    /// A global.json requirement that allows prereleases can resolve to a daily build when no official
+    /// A channel that doesn't disallow prereleases can resolve to a daily build when no official
     /// release qualifies, so its prerelease manifest miss falls back to the blob feed.
     /// </summary>
     [TestMethod]
     [DataRow(true, "12.0.100-alpha.1.26615.106", true)]
+    [DataRow(null, "12.0.100-alpha.1.26615.106", true)]
     [DataRow(false, "12.0.100-alpha.1.26615.106", false)]
     [DataRow(true, "12.0.100", false)]
-    public void ResolveManifestEntry_RepositoryChannelAllowingPrereleases_FallsBackForPrerelease(
-        bool allowPrerelease, string resolved, bool expectFallback)
+    public void ResolveManifestEntry_ChannelWithDailyFallback_FallsBackForPrerelease(
+        bool? allowPrerelease, string resolved, bool expectFallback)
     {
         string rid = DotnetupUtilities.GetRuntimeIdentifier(InstallArchitecture.x64);
         string ext = DotnetupTestUtilities.DefaultArchiveFileExtension;

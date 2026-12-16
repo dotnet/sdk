@@ -597,23 +597,25 @@ namespace Microsoft.DotNet.Tools.Dotnetup.Tests
         private const string PinnedSdk12 = "12.0.100-alpha.1.26557.102";
 
         [TestMethod]
-        [DataRow("12.0", "12.0")]
-        [DataRow("12.0.1xx", "12.0.1xx")]
-        [DataRow("12", "12.0")]
-        public void GetLatestVersionForChannel_RepositoryChannelWithoutRelease_FallsBackToDailyScope(string name, string akaMsScope)
+        [DataRow("12.0", "12.0", true)]
+        [DataRow("12.0.1xx", "12.0.1xx", true)]
+        [DataRow("12", "12.0", true)]
+        [DataRow("12.0", "12.0", null)]
+        [DataRow("12.0.1xx", "12.0.1xx", null)]
+        [DataRow("12", "12.0", null)]
+        public void GetLatestVersionForChannel_ChannelWithoutRelease_FallsBackToDailyScope(string name, string akaMsScope, bool? allowPrerelease)
         {
             var resolver = CreateResolver(new TrackingReleaseManifest(), DailyRedirect(akaMsScope, DailySdk12));
+            var minimum = allowPrerelease is null ? null : new ReleaseVersion(PinnedSdk12);
 
             var version = resolver.GetLatestVersionForChannel(
-                new UpdateChannel(name, new ReleaseVersion(PinnedSdk12), allowPrerelease: true), InstallComponent.SDK, InstallArchitecture.x64, out bool usedDailyFallback);
+                new UpdateChannel(name, minimum, allowPrerelease), InstallComponent.SDK, InstallArchitecture.x64, out bool usedDailyFallback);
 
             (version?.ToString()).Should().Be(DailySdk12);
             usedDailyFallback.Should().BeTrue();
         }
 
         [TestMethod]
-        [DataRow("12.0", null, PinnedSdk12, null)]
-        [DataRow("12.0", false, PinnedSdk12, null)]
         [DataRow("12.0", true, "12.0.100", null)]
         [DataRow("12.0", true, "12.0.100-alpha.1.30000.1", null)]
         [DataRow("5.0", true, "5.0.100-preview.1", "5.0.100-preview.7.20366.6")]
@@ -630,13 +632,51 @@ namespace Microsoft.DotNet.Tools.Dotnetup.Tests
         }
 
         [TestMethod]
+        public void GetLatestVersionForChannel_PrereleasesDisallowed_DoesNotQueryDaily()
+        {
+            var handler = DailyRedirect("12.0", DailySdk12);
+            var resolver = CreateResolver(new TrackingReleaseManifest(), handler);
+
+            var version = resolver.GetLatestVersionForChannel(
+                new UpdateChannel("12.0", new ReleaseVersion("12.0.100"), allowPrerelease: false), InstallComponent.SDK, InstallArchitecture.x64, out bool usedDailyFallback);
+
+            version.Should().BeNull();
+            usedDailyFallback.Should().BeFalse();
+            handler.RequestCount.Should().Be(0);
+        }
+
+        [TestMethod]
+        public void GetLatestVersionForChannel_WithoutFallbackReporting_DoesNotFallBackToDaily()
+        {
+            var handler = DailyRedirect("12.0", DailySdk12);
+            var resolver = CreateResolver(new TrackingReleaseManifest(), handler);
+
+            resolver.GetLatestVersionForChannel(new UpdateChannel("12.0"), InstallComponent.SDK, InstallArchitecture.x64).Should().BeNull();
+            handler.RequestCount.Should().Be(0);
+        }
+
+        [TestMethod]
+        public void GetLatestVersionForChannel_ExactDailyVersion_ResolvesWithoutQueryingDaily()
+        {
+            var handler = DailyRedirect("12.0", DailySdk12);
+            var resolver = CreateResolver(new TrackingReleaseManifest(), handler);
+
+            var version = resolver.GetLatestVersionForChannel(
+                new UpdateChannel(PinnedSdk12, new ReleaseVersion(PinnedSdk12), allowPrerelease: true), InstallComponent.SDK, InstallArchitecture.x64, out bool usedDailyFallback);
+
+            (version?.ToString()).Should().Be(PinnedSdk12);
+            usedDailyFallback.Should().BeFalse();
+            handler.RequestCount.Should().Be(0);
+        }
+
+        [TestMethod]
         public void GetLatestVersionForChannel_ReleaseIndexFailure_DoesNotFallBackToDaily()
         {
             var handler = DailyRedirect("12.0", DailySdk12);
             var resolver = CreateResolver(new ThrowingReleaseManifest(), handler);
 
             Assert.ThrowsExactly<DotnetInstallException>(() => resolver.GetLatestVersionForChannel(
-                new UpdateChannel("12.0", new ReleaseVersion(PinnedSdk12), allowPrerelease: true), InstallComponent.SDK, InstallArchitecture.x64));
+                new UpdateChannel("12.0", new ReleaseVersion(PinnedSdk12), allowPrerelease: true), InstallComponent.SDK, InstallArchitecture.x64, out _));
             handler.RequestCount.Should().Be(0);
         }
 

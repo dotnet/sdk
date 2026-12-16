@@ -389,8 +389,8 @@ internal class DotnetDownloader : IArtifactDownloader
     /// Returns true if a manifest miss should fall back to the blob feed.
     /// We only fall back when the user gave us an exact prerelease version
     /// (e.g. <c>10.0.100-preview.4.25216.37</c>) and the manifest doesn't yet
-    /// know about it, when a repository requirement that allows prereleases resolved
-    /// to a daily build (see <see cref="ChannelVersionResolver"/>), OR when the channel
+    /// know about it, when a channel with a daily fallback resolved to a daily build
+    /// (see <see cref="ChannelVersionResolver.GetDailyFallbackChannel"/>), OR when the channel
     /// is a daily channel (where the resolved version always points at a blob-feed-only
     /// build). Stable versions and named channels (e.g. "preview") are served only from
     /// the manifest so that real misses surface as errors.
@@ -407,7 +407,7 @@ internal class DotnetDownloader : IArtifactDownloader
         }
 
         return !string.IsNullOrEmpty(resolvedVersion.Prerelease)
-            && (installRequest.Channel.IsFullySpecifiedVersion() || installRequest.Channel.AllowPrerelease == true);
+            && (installRequest.Channel.IsFullySpecifiedVersion() || ChannelVersionResolver.GetDailyFallbackChannel(installRequest.Channel) is not null);
     }
 
     /// <summary>

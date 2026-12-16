@@ -232,13 +232,13 @@ internal class ChannelVersionResolver
     /// </param>
     /// <returns>Latest fully specified version string, or null if not found</returns>
     public ReleaseVersion? GetLatestVersionForChannel(UpdateChannel channel, InstallComponent component, InstallArchitecture? architecture = null)
-        => GetLatestVersionForChannel(channel, component, architecture, out _);
+        => ResolveVersion(channel, component, architecture);
 
     /// <summary>
     /// Like <see cref="GetLatestVersionForChannel(UpdateChannel, InstallComponent, InstallArchitecture?)"/>, but
-    /// repository requirements that allow prereleases (<see cref="UpdateChannel.AllowPrerelease"/>) fall back to the
-    /// same scope's daily builds when no release in the releases index satisfies them, such as a new major version
-    /// before its first preview. <paramref name="usedDailyFallback"/> reports whether that unsigned source was used.
+    /// channels that don't disallow prereleases (<see cref="UpdateChannel.AllowPrerelease"/> is not false) fall back
+    /// to the same scope's daily builds when no release in the releases index satisfies them, such as a new major
+    /// version before its first preview. <paramref name="usedDailyFallback"/> reports whether that unsigned source was used.
     /// </summary>
     public ReleaseVersion? GetLatestVersionForChannel(UpdateChannel channel, InstallComponent component, InstallArchitecture? architecture, out bool usedDailyFallback)
     {
@@ -246,22 +246,29 @@ internal class ChannelVersionResolver
         var version = ResolveVersion(channel, component, architecture);
 
         // Fall back only on a confirmed absence (null); index failures must throw so an outage never installs unsigned daily builds.
-        if (version is not null || channel.AllowPrerelease != true)
+        if (version is not null || GetDailyFallbackChannel(channel) is not { } dailyChannel)
         {
             return version;
         }
 
-        // Appending -daily gives the same scope's daily channel ("latest" maps to bare "daily"); exact versions and
-        // channels that are already daily fail the format check.
-        string dailyName = channel.Name.Equals(LatestChannel, StringComparison.OrdinalIgnoreCase) ? DailyChannel : channel.Name + DailySuffix;
-        if (!IsValidChannelFormat(dailyName))
+        version = ResolveVersion(dailyChannel, component, architecture);
+        usedDailyFallback = version is not null;
+        return version;
+    }
+
+    /// <summary>
+    /// Returns the same scope's daily channel ("latest" maps to bare "daily"), or null when the channel disallows
+    /// prereleases or has no daily counterpart, such as exact versions, named channels, and channels already daily.
+    /// </summary>
+    public static UpdateChannel? GetDailyFallbackChannel(UpdateChannel channel)
+    {
+        if (channel.AllowPrerelease == false)
         {
             return null;
         }
 
-        version = ResolveVersion(new UpdateChannel(dailyName, channel.MinimumVersion, channel.AllowPrerelease), component, architecture);
-        usedDailyFallback = version is not null;
-        return version;
+        string dailyName = channel.Name.Equals(LatestChannel, StringComparison.OrdinalIgnoreCase) ? DailyChannel : channel.Name + DailySuffix;
+        return IsValidChannelFormat(dailyName) ? new UpdateChannel(dailyName, channel.MinimumVersion, channel.AllowPrerelease) : null;
     }
 
     private ReleaseVersion? ResolveVersion(UpdateChannel channel, InstallComponent component, InstallArchitecture? architecture)

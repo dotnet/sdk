@@ -442,7 +442,8 @@ does two things:
    a daily channel name (e.g. `daily`, `10.0-daily`) or a fully-specified
    prerelease version (e.g. `10.0.100-preview.4.25216.37`) — so it can be
    evaluated without any HTTP or manifest probe. The one exception is a
-   `global.json` requirement that allows prereleases: when the release
+   version channel (e.g. `12.0`) or `global.json` requirement that doesn't
+   set `allowPrerelease: false`: when the release
    manifest confirms no official release satisfies it, `ChannelVersionResolver`
    falls back to the same scope's daily build and sets
    `ResolvedInstallRequest.UsedDailyFallback`, which also triggers the warning.
