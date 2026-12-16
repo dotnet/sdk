@@ -109,7 +109,8 @@ This decision keeps the separate process and the durable storage, and removes in
 - Preserve per-command event meaning, timestamps, sessions, and trace relationships.
 - Honor telemetry opt-out before persistence, launch, and upload.
 - Support concurrent commands and multiple installed SDK versions.
-- Bound memory use, request duration, sender lifetime, disk use, and retry behavior.
+- Keep the producer store write short. Let the drainer take as long as it needs.
+- Bound memory use, request duration, disk use, and retry behavior.
 - Support the managed CLI, the Native AOT CLI, and MSBuild logger entry points.
 - Delivery is best effort, with possible loss and duplication.
 
@@ -117,28 +118,32 @@ This decision keeps the separate process and the durable storage, and removes in
 
 Separate telemetry capture from Azure Monitor delivery.
 
-1. Ordinary CLI commands persist Azure Monitor telemetry to the local outbound store and do no Azure Monitor network work.
-2. Each ordinary telemetry-enabled command starts the hidden `dotnet send-telemetry` command as a detached process.
-3. The sender tries to get an exclusive send lock without waiting. If another sender has the lock, the new sender exits.
-4. The lock owner uploads the stored telemetry, records the results, and exits.
+1. Ordinary CLI commands write telemetry records to an SDK-owned central store. They do not load or configure the Azure Monitor exporter, and they do no Azure Monitor network work.
+2. Each ordinary telemetry-enabled command starts the hidden `dotnet send-telemetry` command (the drainer) as a detached process.
+3. The drainer tries to get the drainer lock without waiting. The lock identity includes the options that select the storage, so drainers for different stores can run at the same time. If another drainer has the lock for the same store, the new drainer exits.
+4. The lock owner leases each record file in the central store with an exclusive file lock, converts the records to `Activity` objects, and gives them to the upstream Azure Monitor exporter. After the exporter processes the activities, the drainer deletes the file and releases the lease.
+5. The drainer runs until the store is empty or backoff is active, and then exits.
 
-The outbound store is the existing shared Azure Monitor exporter storage, unless the specification finds a requirement that it cannot meet.
+Only the drainer contains Azure Monitor logic.
+The exporter, its storage, its blob leases, and its retry behavior exist only in the drainer process.
 Ordinary commands do not check lock ownership before launch.
-Concurrent launches are acceptable because only one sender sends.
+Concurrent launches are acceptable. The drainer lock follows the dotnetup named-mutex pattern. On platforms where that lock is advisory, two drainers for the same store can occasionally run at the same time. The file leases then prevent most double processing, and the remaining duplicates are accepted.
 
 OTLP and metrics are out of scope.
 When the user configures OTLP, the producer keeps its current OTLP export and flush behavior.
 
 ```mermaid
 flowchart LR
-    C[Ordinary CLI command] --> Q[Local outbound store]
+    C[Ordinary CLI command] --> Q[Central store]
     C --> O[Configured OTLP exporter]
     C --> L[Start detached send-telemetry]
-    L --> K{Send lock}
-    K -- held by another sender --> X[Exit]
-    K -- acquired --> U[Upload stored records]
-    Q --> U
-    U --> A[Azure Monitor]
+    L --> K{Drainer lock for this store}
+    K -- held by another drainer --> X[Exit]
+    K -- acquired --> F[Lease file and convert to activities]
+    Q --> F
+    F --> E[Azure Monitor exporter in drainer]
+    E --> A[Azure Monitor]
+    E --> D[Delete file and release lease]
 ```
 
 ## Consequences
@@ -147,20 +152,25 @@ flowchart LR
 
 - Commands do not wait for Azure Monitor delivery in local or CI use.
 - Commands do no Azure Monitor network work while they run.
-- Exit cost becomes local persistence plus one process launch, independent of the network.
+- Exit cost becomes a short local store write plus one process launch, independent of the network.
 - A failed command does not wait for failure telemetry to upload.
-- The producer has one Azure Monitor configuration. The CI exit mode, the failure exit mode, the in-command drain, and their switches are removed.
+- The producer has no Azure Monitor configuration. The CI exit mode, the failure exit mode, the in-command drain, and their switches are removed.
 - Upload, retry, backoff, and lease code has one owner in one process. Tests of that code do not depend on command timing.
+- The exporter storage and its blob leases are used only by the drainer. Producers and drainers do not compete for exporter leases.
+- The drainer has no short time budget, so it can finish uploads that a command exit abandons today.
 
 ### Costs and risks
 
-- **Process launch on each command.** Each telemetry-enabled command starts a process, also when the lock is held. Tools that run `dotnet` often, such as IDE extensions, can start many senders. The specification requires a measured exit budget and a cheap sender entry point.
-- **CPU after the command.** The sender uses CPU and network after the command exits. In CI, this work can run at the same time as the next pipeline step.
-- **Loss at teardown.** A detached process can stop at machine shutdown, container teardown, or the end of a CI job. CI agents can stop orphaned processes at the end of a job. Later commands in the same job send earlier data, so the data from the last commands has the highest risk.
-- **Files in use.** A running sender keeps SDK files open. On Windows, this can block an SDK update or uninstall. The specification bounds sender lifetime.
-- **Delayed delivery.** Telemetry from one command can be sent by a later command or by a different SDK version. The store format and retry state become cross-version contracts.
+- **Process launch on each command.** Each telemetry-enabled command starts a process, also when the lock is held. Tools that run `dotnet` often, such as IDE extensions, can start many drainers. Most of them exit after a failed lock attempt. Because the design tolerates more than one drainer, a failure to suppress a launch costs one short process, not incorrect delivery. The specification requires a measured exit budget and a cheap drainer entry point.
+- **Command re-resolution.** The detached `dotnet send-telemetry` launch goes through the `dotnet` host and SDK resolution again. This is accepted. A dedicated Native AOT drainer binary is a candidate to reduce this cost later.
+- **CPU after the command.** The drainer uses CPU and network after the command exits. In CI, this work can run at the same time as the next pipeline step.
+- **Loss at teardown.** A detached process can stop at machine shutdown, container teardown, or the end of a CI job. CI agents can stop orphaned processes at the end of a job. Later commands in the same job send earlier data, so the data from the last commands has the highest risk. Some CI telemetry loss is accepted.
+- **Exporter lease delay and duplicates.** If a drainer stops during an upload, the exporter keeps the affected blobs leased for 180 seconds. A later drainer sends them after the lease expires. A drainer that stops after the exporter accepts activities and before it deletes the central-store file causes the file to be processed again. These delays and duplicates are accepted.
+- **Duplicate drainers.** On platforms where the drainer lock is advisory, two drainers for the same store can occasionally run at the same time. File leases limit the effect. The remaining duplicates are accepted.
+- **Files in use.** A running drainer keeps SDK files open. The drainer runs as long as it needs to drain the store, so on Windows it can block an SDK update or uninstall for longer.
+- **Delayed delivery.** Telemetry from one command can be sent by a later command or by a different SDK version. The central-store record format and retry state become cross-version contracts.
 - **Local data lifetime.** A durable queue keeps command telemetry on disk longer. Privacy review must include local persistence.
-- **Upstream dependency.** If the store remains the upstream exporter storage, the producer needs a persist-only exporter mode, and the sender needs a send-and-exit mode. These modes need coordination with the Azure SDK team.
+- **SDK-owned store.** The SDK owns the central-store format, its file leases, retention, and quota. The drainer uses the upstream exporter without new exporter modes.
 
 OTLP keeps its producer-side flush cost.
 That cost occurs only when the user configures OTLP, and is out of scope.
@@ -174,17 +184,19 @@ That cost occurs only when the user configures OTLP, and is out of scope.
 | Check queue or lock state before launch | Duplicates sender logic in each command. The decision is stale before the sender starts, because another sender can finish or start. The sender must check again. This alternative saves a process launch when another sender is active, at the cost of more producer logic. |
 | Install a service or scheduled task | Adds installation, lifecycle, permission, and resource costs that are too large for the need. |
 | Use a storage directory for each command | Makes isolation easier but makes recovery across invocations and SDK versions harder. |
-| Delete local data before upload | Loses telemetry when the sender stops or the request fails. Azure CLI uses this approach. |
-| Write an SDK-owned store and uploader | Gives full control, but brings back the forked code that #56274 removed. Use only if the upstream exporter cannot support the required modes. |
+| Delete local data before upload | Loses telemetry when the drainer stops or the request fails. Azure CLI uses this approach. |
+| Producers persist through the upstream exporter storage | Puts Azure Monitor exporter configuration, storage, and blob leases in every command. Producers and drainers then compete for the same exporter leases. Needs new persist-only and send-and-exit exporter modes. |
+| Write an SDK-owned uploader | Gives full control, but brings back the forked code that #56274 removed. The drainer uses the upstream exporter instead. |
+| Guarantee exactly one drainer | Needs a lock that is mandatory on all platforms and file systems. Advisory locks on Unix-like platforms cannot give this guarantee. The design tolerates duplicate drainers instead. |
 
 ## Open decisions
 
 | Question | Required decision |
 |---|---|
-| Store and transport | Use upstream exporter storage with new persist-only and send-and-exit modes, or an SDK-owned store. |
-| Sender entry point | Select the entry point with the lowest launch cost, for example the Native AOT CLI when it is available. |
-| Exit budget | Set a measured budget for persistence and launch at command exit, for the managed and Native AOT CLIs. |
-| Launch suppression | Decide whether frequent invocations need a cheap launch limit, based on measured launch cost. |
+| Drainer entry point | The launch re-resolves `dotnet send-telemetry` through the host. Decide whether to add a dedicated Native AOT drainer binary to lower launch cost. |
+| Exit budget | Set a short, measured budget for the store write and launch at command exit, for the managed and Native AOT CLIs. |
+| Launch suppression | Decide whether frequent invocations need a cheap launch limit, based on measured launch cost. Duplicate drainers are tolerated, so this is an optimization, not a correctness requirement. |
+| Lock identity | Decide whether the drainer lock identity must include the drainer assembly name or version. Adopt this only if it meets a stated functional requirement that the store options alone do not meet. |
 | Retry and backoff | Define backoff after network failure, so that an offline machine does not attempt a connection for each command. |
 | CI tail | Decide whether to document an explicit final `dotnet send-telemetry` step for CI jobs that need the data from the last commands. |
 | Quotas | Choose disk quota, retention, poison-record handling, and eviction. |
