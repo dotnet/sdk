@@ -101,8 +101,10 @@ CLI-owned path options (such as `--output`, `--artifacts-path`, `--packages`, an
 [`MSBuildPropertyEscaping`](../Microsoft.DotNet.ProjectTools/MSBuildPropertyEscaping.cs)
 to escape literal paths with MSBuild's API before adding command-line quotes. When adding a path
 option, forward it with `ForwardAsPathProperty`/`ForwardAsOutputPath` in the definition and wire
-the `ForwardAsLiteral*` override in the managed parser. Keep explicit `-p:` values on their
-existing MSBuild-syntax path; they are not literals.
+the `ForwardAsLiteral*` override in the managed parser. Both forwarders restore the trailing
+separator on Windows, because `-o "C:\dir\"` arrives as `C:\dir"` with the separator consumed
+(see [`OptionExtensions`](Microsoft.DotNet.Cli.Definitions/Utilities/OptionExtensions.cs)).
+Keep explicit `-p:` values on their existing MSBuild-syntax path; they are not literals.
 
 When changing AOT-linked commands, resources, dependencies, or first-run behavior,
 follow the [size and trimming contracts](dotnet-aot/DESIGN.md#size-and-trimming-contracts).
