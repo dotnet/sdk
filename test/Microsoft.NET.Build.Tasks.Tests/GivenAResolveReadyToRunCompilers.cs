@@ -24,14 +24,17 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
         [DataRow("maccatalyst-arm64", "maccatalyst", "arm64")]
         [DataRow("freebsd-x64", "freebsd", "x64")]
         [DataRow("openbsd-x64", "openbsd", "x64")]
+        [DataRow("illumos-x64", "illumos", "x64")]
+        [DataRow("solaris-x64", "solaris", "x64")]
+        [DataRow("haiku-x64", "haiku", "x64")]
         [DataRow("browser-wasm", "browser", "wasm")]
         [DataRow("wasi-wasm", "wasi", "wasm")]
-        public void It_resolves_crossgen2_metadata_for_supported_target_os_rids(
+        public void It_resolves_crossgen2_metadata_for_target_os_rids(
             string runtimeIdentifier,
             string expectedTargetOS,
             string expectedArchitecture)
         {
-            var (task, _, packageDirectory, runtimeGraphPath) = CreateTask(runtimeIdentifier);
+            var (task, packageDirectory, runtimeGraphPath) = CreateTask(runtimeIdentifier);
 
             try
             {
@@ -47,28 +50,7 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
             }
         }
 
-        [TestMethod]
-        [DataRow("illumos-x64")]
-        [DataRow("solaris-x64")]
-        [DataRow("haiku-x64")]
-        public void It_rejects_crossgen2_for_unsupported_target_os_rids(string runtimeIdentifier)
-        {
-            var (task, buildEngine, packageDirectory, runtimeGraphPath) = CreateTask(runtimeIdentifier);
-
-            try
-            {
-                task.Execute().Should().BeFalse();
-                task.Crossgen2Tool.Should().BeNull();
-                buildEngine.Errors.Should().ContainSingle();
-            }
-            finally
-            {
-                File.Delete(runtimeGraphPath);
-                Directory.Delete(packageDirectory, recursive: true);
-            }
-        }
-
-        private static (ResolveReadyToRunCompilers Task, MockBuildEngine BuildEngine, string PackageDirectory, string RuntimeGraphPath) CreateTask(
+        private static (ResolveReadyToRunCompilers Task, string PackageDirectory, string RuntimeGraphPath) CreateTask(
             string runtimeIdentifier)
         {
             string packageDirectory = Path.Combine(Path.GetTempPath(), "r2r-" + Guid.NewGuid().ToString("N"));
@@ -111,10 +93,9 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
             crossgen2Pack.SetMetadata(MetadataKeys.PackageDirectory, packageDirectory);
             crossgen2Pack.SetMetadata(MetadataKeys.NuGetPackageVersion, "11.0.0");
 
-            MockBuildEngine buildEngine = new();
             ResolveReadyToRunCompilers task = new()
             {
-                BuildEngine = buildEngine,
+                BuildEngine = new MockBuildEngine(),
                 RuntimePacks = new ITaskItem[] { runtimePack },
                 Crossgen2Packs = new ITaskItem[] { crossgen2Pack },
                 TargetingPacks = Array.Empty<ITaskItem>(),
@@ -123,7 +104,7 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
                 ReadyToRunUseCrossgen2 = true
             };
 
-            return (task, buildEngine, packageDirectory, runtimeGraphPath);
+            return (task, packageDirectory, runtimeGraphPath);
         }
     }
 }
