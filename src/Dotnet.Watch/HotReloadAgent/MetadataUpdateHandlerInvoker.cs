@@ -201,6 +201,8 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
     {
         try
         {
+            reporter.Report("Invoking update started handlers.", AgentMessageSeverity.Verbose);
+
             GetActions().ReportUpdateStarted(reporter);
         }
         catch (Exception e)

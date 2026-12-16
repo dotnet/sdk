@@ -45,6 +45,9 @@ internal sealed class RunningProject(
         return clients.ReportDiagnosticsAsync(diagnostics, process.ExitedCancellationToken, cancellationToken);
     }
 
+    /// <summary>
+    /// Re-reports the last diagnostics so the app can stop showing progress without clearing earlier diagnostics.
+    /// </summary>
     public Task RepeatDiagnosticsAsync()
         => IsRestarting ? Task.CompletedTask : clients.ReportDiagnosticsToAgentsAsync(_lastDiagnostics, process.ExitedCancellationToken);
 

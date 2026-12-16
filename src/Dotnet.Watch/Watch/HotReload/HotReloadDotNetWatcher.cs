@@ -244,6 +244,7 @@ internal sealed class HotReloadDotNetWatcher
 
                     iterationCancellationToken.ThrowIfCancellationRequested();
                     var notifiedProjects = runningProjectsManager.CurrentRunningProjects;
+                    // Wait for the notifications to be queued, not for the agents to handle them.
                     await notifiedProjects.ForEachValueAsync(
                         (project, _) => project.Clients.ReportUpdateStartedAsync(project.Process.ExitedCancellationToken),
                         iterationCancellationToken);
@@ -261,7 +262,9 @@ internal sealed class HotReloadDotNetWatcher
                     if (changedFiles.IsEmpty)
                     {
                         iterationCancellationToken.ThrowIfCancellationRequested();
-                        // End the batch without clearing errors from earlier edits.
+                        // The start notification was already queued, but the changes cancelled out
+                        // (for example, an editor created and then deleted a temp file).
+                        // Repeat the last diagnostics so the app stops showing progress.
                         await notifiedProjects.ForEachValueAsync((project, _) => project.RepeatDiagnosticsAsync(), iterationCancellationToken);
                         continue;
                     }

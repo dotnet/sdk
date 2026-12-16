@@ -78,6 +78,7 @@ public class MetadataUpdateHandlerTests : DotNetWatchTestBase
         var diagnostics = await App.WaitForOutputLineContaining("<Diagnostics: ");
         Assert.Contains("CS0103", diagnostics);
         await App.WaitUntilOutputContains("Exception from 'AppUpdateHandler.ReportUpdateStarted': System.InvalidOperationException: Handler failed");
+        App.AssertOutputContains("Invoking update started handlers.");
 
         var tempFile = Path.Combine(testAsset.Path, "Transient.cs");
         File.WriteAllText(tempFile, "");
