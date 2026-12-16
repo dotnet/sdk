@@ -124,6 +124,7 @@ Copyright (c) .NET Foundation. All rights reserved.
       $(CompressionExcludePatterns);
       **/*.gz;
       **/*.br;
+      **/*.zst;
       **/*.jpeg;
       **/*.jpg;
       **/*.png;
