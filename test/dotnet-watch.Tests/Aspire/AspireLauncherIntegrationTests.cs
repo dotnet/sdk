@@ -191,4 +191,97 @@ public class AspireLauncherIntegrationTests : MSTestFramework::Microsoft.NET.Tes
             expectedStatusEvents.Order(),
             statusEvents.Select(e => $"type={e.Type}, projects=[{string.Join(";", e.Projects.Order())}]").Order());
     }
+
+    /// <summary>
+    /// <see href="https://github.com/dotnet/sdk/issues/57565"/>
+    /// </summary>
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX, IgnoreMessage = "https://github.com/dotnet/sdk/issues/53061")]
+    public async Task ServerAndResource_FileBasedApp()
+    {
+        var testAsset = TestAssets.CreateTestAsset("AspireFBA");
+        var tfm = ToolsetInfo.CurrentTargetFramework;
+
+        var appFile = Path.Combine(testAsset.Path, "App.cs");
+        File.WriteAllText(appFile, """
+            using System;
+            using System.Threading;
+
+            while (true)
+            {
+                Console.WriteLine(Message.Text());
+                Thread.Sleep(500);
+            }
+
+            class Message
+            {
+                public static string Text() => "<Before>";
+            }
+            """);
+
+        var pipeId = Guid.NewGuid();
+        var serverPipe = $"SERVER_{pipeId:N}";
+        var statusPipeName = $"STATUS_{pipeId:N}";
+
+        await using var server = CreateServerApp(serverPipe);
+        await using var resource = CreateResourceApp(serverPipe);
+
+        resource.Start(testAsset, ["--entrypoint", appFile, "--no-launch-profile", "--", "--file", appFile]);
+
+        var statusReaderTask = PipeUtilities.ReadStatusEventsAsync(
+            statusPipeName,
+            events =>
+                events.Count(e => e.Type == WatchStatusEvent.Types.Building) >= 2 &&
+                events.Count(e => e.Type == WatchStatusEvent.Types.BuildComplete) >= 2 &&
+                events.Any(e => e.Type == WatchStatusEvent.Types.HotReloadApplied) &&
+                events.Count(e => e.Type == WatchStatusEvent.Types.Restarting) >= 1 &&
+                events.Count(e => e.Type == WatchStatusEvent.Types.ProcessStarted) >= 2,
+            TestContext.CancellationToken);
+
+        server.Start(testAsset,
+        [
+            "--status-pipe", statusPipeName,
+            "--resource", appFile,
+        ]);
+
+        await server.WaitUntilOutputContains(MessageDescriptor.Capabilities, $"App.cs ({tfm})");
+        await server.WaitUntilOutputContains(MessageDescriptor.WaitingForChanges);
+        await resource.WaitUntilOutputContains("<Before>");
+
+        // File addition triggers re-evaluation and in-proc restore:
+        var dataDir = Path.Combine(testAsset.Path, "data");
+        Directory.CreateDirectory(dataDir);
+        UpdateSourceFile(Path.Combine(dataDir, "notes.txt"), "hello");
+
+        await server.WaitForOutputLineContaining(MessageDescriptor.FileAdditionTriggeredReEvaluation);
+        await server.WaitForOutputLineContaining(MessageDescriptor.ReEvaluationCompleted);
+
+        // Valid Hot Reload edit:
+        UpdateSourceFile(appFile, src => src.Replace("<Before>", "<HotReloaded>"));
+
+        await server.WaitForOutputLineContaining(MessageDescriptor.ManagedCodeChangesApplied);
+        await resource.WaitForOutputLineContaining("<HotReloaded>");
+
+        // Rude edit (class -> struct) triggers rebuild of App.cs and restart of the resource:
+        UpdateSourceFile(appFile, src => src.Replace("class Message", "struct Message").Replace("<HotReloaded>", "<AfterRudeEdit>"));
+
+        await server.WaitForOutputLineContaining(MessageDescriptor.ProjectsRebuilt);
+        await server.WaitForOutputLineContaining(MessageDescriptor.ProjectsRestarted);
+        await resource.WaitForOutputLineContaining("<AfterRudeEdit>");
+
+        var statusEvents = await statusReaderTask;
+
+        foreach (var statusEvent in statusEvents)
+        {
+            AssertEx.SequenceEqual([appFile], statusEvent.Projects);
+        }
+
+        Assert.AreEqual(2, statusEvents.Count(e => e.Type == WatchStatusEvent.Types.Building));
+        Assert.AreEqual(2, statusEvents.Count(e => e.Type == WatchStatusEvent.Types.BuildComplete && e.Success == true));
+        Assert.AreEqual(0, statusEvents.Count(e => e.Type == WatchStatusEvent.Types.BuildComplete && e.Success != true));
+        Assert.ContainsSingle(e => e.Type == WatchStatusEvent.Types.Restarting, statusEvents);
+        Assert.AreEqual(2, statusEvents.Count(e => e.Type == WatchStatusEvent.Types.ProcessStarted));
+        Assert.AreEqual(0, statusEvents.Count(e => e.Type == WatchStatusEvent.Types.ProcessExited));
+        Assert.Contains(e => e.Type == WatchStatusEvent.Types.HotReloadApplied, statusEvents);
+    }
 }

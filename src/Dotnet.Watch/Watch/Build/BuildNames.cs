@@ -34,6 +34,7 @@ internal static class PropertyNames
     public const string PublishTrimmed = nameof(PublishTrimmed);
     public const string PublishAot = nameof(PublishAot);
     public const string EnableHotReloadInRuntimeConfigDevFile = nameof(EnableHotReloadInRuntimeConfigDevFile);
+    public const string EntryPointFilePath = nameof(EntryPointFilePath);
 }
 
 internal static class ItemNames

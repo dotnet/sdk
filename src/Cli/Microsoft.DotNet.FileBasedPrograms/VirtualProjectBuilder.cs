@@ -287,22 +287,6 @@ sealed class VirtualProjectBuilder
             reportError);
     }
 
-    public static async ValueTask<IProjectInstance> CreateProjectInstanceAsync(
-        IBuildService buildService,
-        string entryPointFilePath,
-        string targetFramework,
-        IProjectCollection projectCollection,
-        Action<string, int, string> errorReporter)
-    {
-        var builder = new VirtualProjectBuilder(buildService, entryPointFilePath, targetFramework);
-
-        var result = await builder.CreateProjectInstanceAsync(
-            projectCollection,
-            (text, path, textSpan, message, _) => errorReporter(path, text.Lines.GetLinePositionSpan(textSpan).Start.Line + 1, message)).ConfigureAwait(false);
-
-        return result.Project;
-    }
-
     internal readonly struct Result(
         IProjectInstance project,
         IProjectRootElement projectRootElement,

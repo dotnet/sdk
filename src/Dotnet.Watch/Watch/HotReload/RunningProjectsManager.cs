@@ -94,6 +94,7 @@ internal sealed class RunningProjectsManager(ProcessRunner processRunner, ILogge
                 var relaunch =
                     !cancellationToken.IsCancellationRequested &&
                     !publishedRunningProject.Options.IsMainProject &&
+                    !publishedRunningProject.IsRestarting &&
                     exitCode.HasValue &&
                     exitCode.Value != 0;
 
@@ -201,7 +202,7 @@ internal sealed class RunningProjectsManager(ProcessRunner processRunner, ILogge
         catch (OperationCanceledException) when (processExitedSource.IsCancellationRequested)
         {
             // Process exited during initialization. This should not happen since we control the process during this time.
-            logger.LogError("Failed to launch '{ProjectPath}'. Process {PID} exited during initialization.", projectPath, launchResult.ProcessId);
+            logger.LogError("Failed to launch '{ProjectPath}'. Process {PID} exited during initialization.", projectOptions.Representation.ProjectOrEntryPointFilePath, launchResult.ProcessId);
             return null;
         }
     }

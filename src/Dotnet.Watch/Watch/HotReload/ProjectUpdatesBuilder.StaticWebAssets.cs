@@ -104,7 +104,7 @@ internal sealed partial class ProjectUpdatesBuilder
                 if (!runningProject.Clients.UseRefreshServerToApplyStaticAssets && !runningProject.Clients.IsManagedAgentSupported)
                 {
                     // Static assets are applied via managed Hot Reload agent (e.g. in MAUI Blazor app), but managed Hot Reload is not supported (e.g. startup hooks are disabled).
-                    _projectsToRebuild.Add(runningProject.ProjectNode.ProjectInstance.FullPath);
+                    _projectsToRebuild.Add(runningProject.Options.Representation);
                     _projectsToRestart.Add(runningProject);
                 }
                 else
