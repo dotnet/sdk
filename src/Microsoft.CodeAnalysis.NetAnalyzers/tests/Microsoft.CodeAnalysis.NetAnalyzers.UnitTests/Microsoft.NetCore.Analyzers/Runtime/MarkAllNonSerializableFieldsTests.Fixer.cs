@@ -19,6 +19,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public partial class MarkAllNonSerializableFieldsFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA2235WithNonSerializableFieldsWithFixAsync()
         {
@@ -42,7 +44,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         [NonSerialized]
         internal NonSerializableType s1;
     }
-    """);
+    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
                 Imports System
@@ -64,7 +66,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         <NonSerialized>
         Friend s1 As NonSerializableType
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -95,7 +97,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                     """,
                 CodeActionIndex = 1,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VisualBasicCodeFixTest<SerializationRulesDiagnosticAnalyzer, BasicMarkAllNonSerializableFieldsFixer, DefaultVerifier>
             {
@@ -122,7 +124,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Class
                     """,
                 CodeActionIndex = 1,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -148,7 +150,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         [NonSerialized]
         internal NonSerializableType s1, s2 = new NonSerializableType(), s3;
     }
-    """);
+    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
                 Imports System
@@ -170,7 +172,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         <NonSerialized>
         Friend s1, s2, s3 As NonSerializableType
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -205,7 +207,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                     """,
                 CodeActionIndex = 1,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VisualBasicCodeFixTest<SerializationRulesDiagnosticAnalyzer, BasicMarkAllNonSerializableFieldsFixer, DefaultVerifier>
             {
@@ -242,7 +244,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Class
                     """,
                 CodeActionIndex = 1,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

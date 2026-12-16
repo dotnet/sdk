@@ -771,7 +771,7 @@ test("interpreter bounds execution and retains detection before trusted recordin
     assert.match(workflow, /^timeout-minutes: 20$/m);
     const generated = await readFile(path.join(workflowDirectory, "stale-reference-interpret.lock.yml"), "utf8");
     const agent = generated.match(/^  agent:\r?\n([\s\S]*?)(?=^  \w+:\r?\n)/m)?.[1] ?? "";
-    assert.match(agent, /COPILOT_MODEL: \$\{\{ vars\.GH_AW_MODEL_AGENT_COPILOT \|\| vars\.GH_AW_DEFAULT_MODEL_COPILOT \|\| 'auto' \}\}/);
+    assert.match(agent, /COPILOT_MODEL: \$\{\{ needs\.activation\.outputs\.model-routing != 'true' && \(vars\.GH_AW_MODEL_AGENT_COPILOT \|\| vars\.GH_AW_DEFAULT_MODEL_COPILOT \|\| 'auto'\) \|\| '' \}\}/);
     assert.match(agent, /GH_AW_MAX_TURNS: 64/);
     const credits = Number(agent.match(/GH_AW_MAX_AI_CREDITS="(\d+)"/)?.[1]);
     assert.equal(credits, 150);

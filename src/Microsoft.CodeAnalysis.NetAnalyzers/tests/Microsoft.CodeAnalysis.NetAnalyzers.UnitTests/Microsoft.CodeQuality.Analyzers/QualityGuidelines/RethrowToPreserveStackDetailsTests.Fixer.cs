@@ -14,6 +14,8 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
     [TestClass]
     public class RethrowToPreserveStackDetailsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestCSharp_RethrowExplicitlyToThrowImplicitlyAsync()
         {
@@ -67,7 +69,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
             throw new ArithmeticException();
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
         [TestMethod]
         public async Task TestBasic_RethrowExplicitlyToThrowImplicitlyAsync()
@@ -102,7 +104,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
             End Sub
         End Class
 
-        """
+        """, TestContext.CancellationToken
     );
         }
 
@@ -151,7 +153,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
             }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -185,7 +187,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
             End Try
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
     }
 }
