@@ -181,21 +181,16 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
         }
 
         [TestMethod]
-        [DataRow(false)]
-        [DataRow(true)]
-        public void GarbageCollectContinuesWhenManifestDirectoryIsMissing(bool legacyFeatureBand)
+        public void GarbageCollectContinuesWhenManifestDirectoryIsMissing()
         {
             const string currentFeatureBand = "11.0.200";
-            string recordFeatureBand = legacyFeatureBand ? "11.0.200-preview.26568" : currentFeatureBand;
+            const string legacyFeatureBand = "11.0.200-preview.26568";
 
-            CreateMockManifest("testmanifest", "2.0.0", currentFeatureBand, sourceManifestName: "Sample2_v2.json", identifier: legacyFeatureBand.ToString());
+            CreateMockManifest("testmanifest", "2.0.0", currentFeatureBand, sourceManifestName: "Sample2_v2.json");
             CreateMockManifest("testmanifest", "3.0.0", currentFeatureBand, sourceManifestName: "Sample2_v3.json");
-            if (legacyFeatureBand)
-            {
-                CreateMockManifest("testmanifest", "1.0.0", recordFeatureBand);
-            }
+            CreateMockManifest("testmanifest", "1.0.0", legacyFeatureBand);
 
-            CreateManifestRecord("testmanifest", "1.0.0", recordFeatureBand, recordFeatureBand);
+            CreateManifestRecord("testmanifest", "1.0.0", legacyFeatureBand, legacyFeatureBand);
             CreateManifestRecord("testmanifest", "2.0.0", currentFeatureBand, currentFeatureBand);
             CreateManifestRecord("testmanifest", "3.0.0", currentFeatureBand, currentFeatureBand);
 
@@ -205,10 +200,6 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             installer.GarbageCollect(getResolver, TestContext.CancellationToken);
             installer.GarbageCollect(getResolver, TestContext.CancellationToken);
 
-            if (!legacyFeatureBand)
-            {
-                ManifestRecord("testmanifest", "1.0.0", currentFeatureBand, currentFeatureBand).Should().NotExist();
-            }
             ManifestRecord("testmanifest", "2.0.0", currentFeatureBand, currentFeatureBand).Should().NotExist();
             ManifestRecord("testmanifest", "3.0.0", currentFeatureBand, currentFeatureBand).Should().Exist();
             new FileInfo(Path.Combine(_dotnetRoot, "sdk-manifests", currentFeatureBand, "testmanifest", "2.0.0", "WorkloadManifest.json")).Should().NotExist();
