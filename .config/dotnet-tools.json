@@ -3,7 +3,7 @@
   "isRoot": true,
   "tools": {
     "microsoft.dotnet.helix.jobmonitor": {
-      "version": "11.0.0-beta.26614.130",
+      "version": "11.0.0-beta.26616.112",
       "commands": [
         "dotnet-helix-job-monitor"
       ]
