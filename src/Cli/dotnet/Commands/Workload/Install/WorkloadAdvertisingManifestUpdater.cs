@@ -82,7 +82,7 @@ internal class WorkloadAdvertisingManifestUpdater(
 
     public async Task BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(CancellationToken cancellationToken)
     {
-        if (BackgroundUpdatesAreDisabled() || !AdManifestSentinelIsDueForUpdate())
+        if (!BackgroundUpdateIsDue(_userProfileDir, _sdkFeatureBand, _getEnvironmentVariable))
         {
             return;
         }
@@ -349,12 +349,27 @@ internal class WorkloadAdvertisingManifestUpdater(
         return new(new ManifestVersion(_workloadResolver.GetManifestVersion(manifestId.ToString())), new SdkFeatureBand(_workloadResolver.GetManifestFeatureBand(manifestId.ToString())));
     }
 
-    private bool BackgroundUpdatesAreDisabled() => bool.TryParse(_getEnvironmentVariable(EnvironmentVariableNames.WORKLOAD_UPDATE_NOTIFY_DISABLE), out var disableEnvVar) && disableEnvVar;
-
-    private bool AdManifestSentinelIsDueForUpdate()
+    /// <summary>
+    ///  Whether background advertising-manifest updates are enabled and the sentinel's interval has passed. Static so
+    ///  <see cref="WorkloadManifestUpdater.BackgroundUpdateAdvertisingManifestsAsync"/> can check it before building
+    ///  an updater, which it does for every build, run, test and publish.
+    /// </summary>
+    internal static bool BackgroundUpdateIsDue(string userProfileDir, SdkFeatureBand featureBand, Func<string, string?> getEnvironmentVariable)
     {
-        var sentinelPath = GetAdvertisingManifestSentinelPath(_sdkFeatureBand);
-        if (!int.TryParse(_getEnvironmentVariable(EnvironmentVariableNames.WORKLOAD_UPDATE_NOTIFY_INTERVAL_HOURS), out int updateIntervalHours))
+        if (BackgroundUpdatesAreDisabled(getEnvironmentVariable))
+        {
+            return false;
+        }
+
+        return AdManifestSentinelIsDueForUpdate(userProfileDir, featureBand, getEnvironmentVariable);
+    }
+
+    private static bool BackgroundUpdatesAreDisabled(Func<string, string?> getEnvironmentVariable) => bool.TryParse(getEnvironmentVariable(EnvironmentVariableNames.WORKLOAD_UPDATE_NOTIFY_DISABLE), out var disableEnvVar) && disableEnvVar;
+
+    private static bool AdManifestSentinelIsDueForUpdate(string userProfileDir, SdkFeatureBand featureBand, Func<string, string?> getEnvironmentVariable)
+    {
+        var sentinelPath = GetAdvertisingManifestSentinelPath(userProfileDir, featureBand);
+        if (!int.TryParse(getEnvironmentVariable(EnvironmentVariableNames.WORKLOAD_UPDATE_NOTIFY_INTERVAL_HOURS), out int updateIntervalHours))
         {
             updateIntervalHours = 24;
         }
@@ -408,7 +423,9 @@ internal class WorkloadAdvertisingManifestUpdater(
         return false;
     }
 
-    private string GetAdvertisingManifestSentinelPath(SdkFeatureBand featureBand) => Path.Combine(_userProfileDir, $".workloadAdvertisingManifestSentinel{featureBand}");
+    private string GetAdvertisingManifestSentinelPath(SdkFeatureBand featureBand) => GetAdvertisingManifestSentinelPath(_userProfileDir, featureBand);
+
+    private static string GetAdvertisingManifestSentinelPath(string userProfileDir, SdkFeatureBand featureBand) => Path.Combine(userProfileDir, $".workloadAdvertisingManifestSentinel{featureBand}");
 
     private string GetAdvertisingWorkloadsFilePath(SdkFeatureBand featureBand) => GetAdvertisingWorkloadsFilePath(_userProfileDir, featureBand);
 

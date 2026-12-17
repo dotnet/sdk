@@ -80,7 +80,14 @@ internal partial class WorkloadManifestUpdater
     {
         try
         {
-            // This runs for every build, run, test and publish, so the directory must not outlive the update check.
+            // This runs for every build, run, test and publish. Return before building the updater, and its temp
+            // directory, unless updates are enabled and the sentinel says one is due.
+            if (!WorkloadAdvertisingManifestUpdater.BackgroundUpdateIsDue(userProfileDir, new SdkFeatureBand(Product.Version), Environment.GetEnvironmentVariable))
+            {
+                return;
+            }
+
+            // The directory must not outlive the update check.
             using var tempPackagesDir = new TemporaryDirectory();
             var advertisingUpdater = GetAdvertisingUpdaterInstance(userProfileDir, workingDirectory ?? Directory.GetCurrentDirectory(), new DirectoryPath(tempPackagesDir.DirectoryPath));
             await advertisingUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(cancellationToken);
