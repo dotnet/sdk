@@ -101,6 +101,7 @@ internal sealed class AnsiTerminalTestProgressFrame(int width, int height)
         terminal.Append(' ');
         charsTaken++;
         AppendToWidth(terminal, progress.AssemblyName, nonReservedWidth, ref charsTaken);
+        bool identityFits = progress.TargetFramework is null && progress.Architecture is null;
 
         if (charsTaken < nonReservedWidth && (progress.TargetFramework != null || progress.Architecture != null))
         {
@@ -141,9 +142,23 @@ internal sealed class AnsiTerminalTestProgressFrame(int width, int height)
                 }
 
                 terminal.Append(')');
+                charsTaken += lengthNeeded + 1;
+                identityFits = true;
             }
         }
 
+        // The logical progress of the module is secondary information: it is dropped, never truncated, when the line is narrow.
+        if (identityFits && progress.ProgressUnits is { IsPlanSealed: true } units)
+        {
+            string unitsText = string.Create(CultureInfo.CurrentCulture, $"{units.Completed}/{units.Total}");
+            if (charsTaken + 1 + unitsText.Length <= nonReservedWidth)
+            {
+                terminal.Append(' ');
+                terminal.SetColor(TerminalColor.Gray);
+                terminal.Append(unitsText);
+                terminal.ResetColor();
+            }
+        }
         terminal.SetCursorHorizontal(Width - durationString.Length);
         terminal.Append(durationString);
     }
