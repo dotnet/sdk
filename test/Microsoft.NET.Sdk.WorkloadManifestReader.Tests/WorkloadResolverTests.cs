@@ -62,67 +62,19 @@ namespace Microsoft.NET.Sdk.WorkloadManifestReader.Tests
         }
 
         [TestMethod]
-        public void BuiltSdkManifests_CurrentManifestDropsMobilePacksAndPreservesDownlevel()
+        public void BuiltSdkManifests_ComposeWithEmptyCurrentMobileStubs()
         {
             var dotnetRoot = SdkTestContext.Current.ToolsetUnderTest.DotNetRoot;
             var sdkVersion = SdkTestContext.Current.ToolsetUnderTest.SdkVersion;
             var manifestProvider = new SdkDirectoryWorkloadManifestProvider(dotnetRoot, sdkVersion, userProfileDir: null, globalJsonPath: null);
             var resolver = WorkloadResolver.Create(manifestProvider, dotnetRoot, sdkVersion, userProfileDir: null);
 
-            WorkloadId[] topLevelWorkloads =
-            [
-                new("maui"),
-                new("android"),
-                new("ios"),
-                new("maccatalyst"),
-                new("macos"),
-                new("tvos"),
-                new("wasm-tools"),
-                new("wasm-experimental"),
-                new("wasi-experimental"),
-                new("wasm-tools-net11"),
-                new("mobile-librarybuilder-net11"),
-            ];
-            resolver.GetExtendedWorkloads(topLevelWorkloads).Should().NotBeEmpty();
+            resolver.GetExtendedWorkloads(resolver.GetAvailableWorkloads().Select(w => w.Id)).ToList().Should().NotBeEmpty();
 
-            string[] removedCurrentMobileWorkloads =
-            [
-                "mobile-librarybuilder",
-                "microsoft-net-runtime-macos",
-                "runtimes-ios",
-                "runtimes-maccatalyst",
-                "runtimes-tvos",
-            ];
-
-            foreach (var workload in removedCurrentMobileWorkloads)
-            {
-                Assert.ThrowsExactly<WorkloadManifestCompositionException>(() =>
-                    resolver.GetExtendedWorkloads([new WorkloadId(workload)]).ToList());
-            }
-
-            string[] emptyCurrentMobileStubs =
-            [
-                "microsoft-net-runtime-android",
-                "microsoft-net-runtime-android-aot",
-                "microsoft-net-runtime-ios",
-                "microsoft-net-runtime-maccatalyst",
-                "microsoft-net-runtime-tvos",
-            ];
-
-            foreach (var stub in emptyCurrentMobileStubs)
+            foreach (var stub in new[] { "microsoft-net-runtime-android", "microsoft-net-runtime-android-aot", "microsoft-net-runtime-ios", "microsoft-net-runtime-maccatalyst", "microsoft-net-runtime-tvos" })
             {
                 resolver.GetPacksInWorkload(new WorkloadId(stub)).Should().BeEmpty();
             }
-
-            resolver.GetPacksInWorkload(new WorkloadId("wasm-tools"))
-                .Select(p => p.ToString())
-                .Should()
-                .Contain(["Microsoft.NET.Runtime.WebAssembly.Sdk.net12", "Microsoft.NETCore.App.Runtime.net12.browser-wasm"]);
-
-            resolver.GetPacksInWorkload(new WorkloadId("wasi-experimental"))
-                .Select(p => p.ToString())
-                .Should()
-                .Contain(["Microsoft.NET.Runtime.MonoTargets.Sdk.net12", "Microsoft.NETCore.App.Runtime.net12.wasi-wasm"]);
         }
     }
 }

@@ -324,41 +324,27 @@ namespace Microsoft.NET.Build.Tests
         [DataRow($"{ToolsetInfo.CurrentTargetFramework}-android", false)]
         [DataRow($"{ToolsetInfo.CurrentTargetFramework}-ios", false)]
         [DataRow("net11.0-android", true)]
-        public void MobileWorkloadTargets_OnlyApplyBeforeNet12(string targetFramework, bool expectUsingMobileWorkload)
+        public void MobileWorkloadTargets_OnlyApplyBeforeNet12(string targetFramework, bool expectMobileWorkload)
         {
             var testProject = new TestProject
             {
                 Name = "MobileWorkloadCheck",
                 TargetFrameworks = targetFramework
             };
-            testProject.AdditionalProperties["TargetPlatformSupported"] = "true";
-            testProject.AdditionalProperties["TargetPlatformVersion"] = "1.0";
-
             var testAsset = TestAssetsManager.CreateTestProject(testProject, identifier: targetFramework);
 
-            var usingMobileWorkloadCommand = new GetValuesCommand(testAsset, "UsingMobileWorkload")
-            {
-                DependsOnTargets = string.Empty,
-                ShouldRestore = false
-            };
-            usingMobileWorkloadCommand.Execute().Should().Pass();
+            var result = new MSBuildCommand(testAsset, string.Empty)
+                .ExecuteWithoutRestore("-getProperty:UsingMobileWorkload", "-getItem:MissingWorkloadPack");
+            result.Should().Pass();
 
-            if (expectUsingMobileWorkload)
-            {
-                usingMobileWorkloadCommand.GetValues().Should().BeEquivalentTo("true");
-            }
-            else
-            {
-                usingMobileWorkloadCommand.GetValues().Should().BeEmpty();
+            using var doc = System.Text.Json.JsonDocument.Parse(result.StdOut!);
+            doc.RootElement.GetProperty("Properties").GetProperty("UsingMobileWorkload").GetString()
+                .Should().Be(expectMobileWorkload ? "true" : "");
 
-                var missingPacksCommand = new GetValuesCommand(testAsset, "MissingWorkloadPack", GetValuesCommand.ValueType.Item)
-                {
-                    DependsOnTargets = string.Empty,
-                    ShouldRestore = false
-                };
-                missingPacksCommand.Execute().Should().Pass();
-                missingPacksCommand.GetValues().Should().NotContain("Microsoft.NET.Runtime.MonoTargets.Sdk.net12");
-            }
+            var hasMonoTargetsPack = doc.RootElement.GetProperty("Items").GetProperty("MissingWorkloadPack")
+                .EnumerateArray()
+                .Any(item => item.GetProperty("Identity").GetString()!.StartsWith("Microsoft.NET.Runtime.MonoTargets.Sdk.", StringComparison.Ordinal));
+            hasMonoTargetsPack.Should().Be(expectMobileWorkload);
         }
     }
 }
