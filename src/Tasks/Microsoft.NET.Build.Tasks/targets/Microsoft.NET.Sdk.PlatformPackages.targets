@@ -21,19 +21,20 @@ Copyright (c) .NET Foundation. All rights reserved.
         <!-- Android runs NativeAOT on optimized builds, not only on publish -->
         <_IsPublishing Condition="'$(_IsPublishing)' == '' and '$(PublishAot)' == 'true' and '$(Optimize)' == 'true'">true</_IsPublishing>
         <_IsPublishing Condition="'$(_IsPublishing)' == '' and '$(_AndroidRuntime)' == 'NativeAOT'">true</_IsPublishing>
-        <PublishAotUsingRuntimePack Condition="'$(PublishAotUsingRuntimePack)' == '' and '$(PublishAot)' == 'true' and '$(_IsPublishing)' == 'true'">true</PublishAotUsingRuntimePack>
+        <PublishAotUsingRuntimePack Condition="'$(PublishAotUsingRuntimePack)' == '' and '$(PublishAot)' == 'true'">true</PublishAotUsingRuntimePack>
       </PropertyGroup>
 
       <PropertyGroup Condition="'$(AndroidApplication)' == 'true' or ('$(AndroidApplication)' == '' and '$(_IsExecutable)' == 'true')">
         <RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' == '' and '$(RuntimeIdentifiers)' == ''">android-arm64;android-x64</RuntimeIdentifiers>
         <!-- Restore runs before platform package targets set TargetPlatformSupported -->
+        <SelfContained Condition="'$(TargetPlatformSupported)' != 'true' and '$(SelfContained)' == ''">true</SelfContained>
         <EnableSingleFileAnalyzer Condition="'$(TargetPlatformSupported)' != 'true' and '$(EnableSingleFileAnalyzer)' == ''">true</EnableSingleFileAnalyzer>
         <PublishTrimmed Condition="'$(TargetPlatformSupported)' != 'true' and '$(PublishTrimmed)' == '' and ('$(AndroidLinkMode)' == 'SdkOnly' or '$(AndroidLinkMode)' == 'Full' or ('$(Optimize)' == 'true' and '$(AndroidLinkMode)' != 'None'))">true</PublishTrimmed>
         <PublishReadyToRun Condition="'$(TargetPlatformSupported)' != 'true' and '$(PublishReadyToRun)' == '' and (('$(_IsPublishing)' != 'true' and '$(Optimize)' == 'true') or ('$(_IsPublishing)' == 'true' and '$(PublishAot)' != 'true'))">true</PublishReadyToRun>
       </PropertyGroup>
     </When>
 
-    <When Condition="'$(CheckEolWorkloads)' != 'false' and $([MSBuild]::VersionLessThanOrEquals($(_TargetFrameworkVersionWithoutV), 10.0))">
+    <When Condition="'$(CheckEolWorkloads)' != 'false' and '$(TargetPlatformSupported)' != 'true' and $([MSBuild]::VersionLessThanOrEquals($(_TargetFrameworkVersionWithoutV), 10.0))">
       <PropertyGroup>
         <TargetPlatformSupported>true</TargetPlatformSupported>
         <TargetPlatformVersion Condition="'$(TargetPlatformVersion)' == ''">21.0</TargetPlatformVersion>

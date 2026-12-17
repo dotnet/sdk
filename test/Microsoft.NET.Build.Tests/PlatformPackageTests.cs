@@ -153,6 +153,14 @@ public class PlatformPackageTests : SdkTest
             "Microsoft.NETCore.App.Runtime.android-x64",
         ]);
 
+        Dictionary<string, string> debugSingleRidNoAnalyzer = Evaluate("/p:Configuration=Debug", "/p:RuntimeIdentifier=android-arm64", "/p:EnableSingleFileAnalyzer=false");
+        debugSingleRidNoAnalyzer["PackageDownloads"].Split(',').Should().Contain("Microsoft.NETCore.App.Runtime.android-arm64");
+
+        Dictionary<string, string> debugPublishAot = Evaluate("/p:Configuration=Debug", "/p:RuntimeIdentifier=android-arm64", "/p:PublishAot=true");
+        debugPublishAot["_IsPublishing"].Should().BeEmpty();
+        debugPublishAot["PublishAotUsingRuntimePack"].Should().Be("true");
+        debugPublishAot["PackageDownloads"].Split(',').Should().Contain("Microsoft.NETCore.App.Runtime.android-arm64");
+
         // Even with EnableSingleFileAnalyzer=false, Release CoreCLR still trims and requests ILLink + Crossgen2.
         Dictionary<string, string> releaseEval = Evaluate("/p:Configuration=Release", "/p:EnableSingleFileAnalyzer=false");
         releaseEval["PublishTrimmed"].Should().Be("true");
