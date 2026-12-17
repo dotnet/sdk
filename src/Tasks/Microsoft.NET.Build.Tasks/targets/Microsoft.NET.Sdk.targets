@@ -1534,6 +1534,13 @@ Copyright (c) .NET Foundation. All rights reserved.
     <SdkSupportedTargetPlatformIdentifier Include="windows" DisplayName="Windows" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(_DisablePlatformPackages)' != 'true' and
+                        '$(TargetFrameworkIdentifier)' == '.NETCoreApp' and
+                        $([MSBuild]::VersionGreaterThanOrEquals($(TargetFrameworkVersion), '12.0')) and
+                        '@(SdkSupportedTargetPlatformIdentifier->AnyHaveMetadataValue('Identity', 'android'))' != 'true'">
+    <SdkSupportedTargetPlatformIdentifier Include="android" DisplayName="Android" />
+  </ItemGroup>
+
   <Import Project="$(MSBuildThisFileDirectory)Microsoft.NET.Windows.targets" Condition="'$(TargetPlatformIdentifier)' == 'Windows'" />
 
   <!-- TargetPlatformMoniker and TargetPlatformDisplayName would normally be set in Microsoft.Common.CurrentVersion.targets.  However, the

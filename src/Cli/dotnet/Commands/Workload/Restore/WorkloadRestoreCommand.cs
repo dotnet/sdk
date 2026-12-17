@@ -28,6 +28,31 @@ internal sealed class WorkloadRestoreCommand : WorkloadCommandBase<WorkloadResto
 
     public override int Execute(CancellationToken cancellationToken)
     {
+        string currentDirectory = Directory.GetCurrentDirectory();
+        List<string> allProjects = DiscoverAllProjects(
+            currentDirectory,
+            cancellationToken,
+            _slnOrProjectArgument).Distinct().ToList();
+
+        bool hasExplicitRestoreMode =
+            _result.GetValue(Definition.WorkloadSetVersionOption)?.Any() == true ||
+            !string.IsNullOrWhiteSpace(_result.GetValue(Definition.FromRollbackFileOption)) ||
+            _result.GetValue(Definition.PrintDownloadLinkOnlyOption) ||
+            !string.IsNullOrWhiteSpace(_result.GetValue(Definition.DownloadToCacheOption)) ||
+            !string.IsNullOrWhiteSpace(_result.GetValue(Definition.SdkVersionOption)) ||
+            !string.IsNullOrWhiteSpace(SdkDirectoryWorkloadManifestProvider.GlobalJsonReader.GetWorkloadVersionFromGlobalJson(
+                SdkDirectoryWorkloadManifestProvider.GetGlobalJsonPath(currentDirectory), out _));
+
+        // Only probe before update when no workloads are installed yet; otherwise keep the
+        // update-first order so installed workloads are updated and CachingWorkloadResolver sees new manifests.
+        List<WorkloadId> allWorkloadId = !hasExplicitRestoreMode && !WorkloadInstallDetector.HasInstalledWorkloadsForCurrentBand()
+            ? RunTargetToGetWorkloadIds(allProjects)
+            : null;
+        if (allWorkloadId is { Count: 0 })
+        {
+            return 0;
+        }
+
         var workloadResolverFactory = new WorkloadResolverFactory();
         var creationResult = workloadResolverFactory.Create();
         var workloadInstaller = WorkloadInstallerFactory.GetWorkloadInstaller(NullReporter.Instance, new SdkFeatureBand(creationResult.SdkVersion),
@@ -45,16 +70,14 @@ internal sealed class WorkloadRestoreCommand : WorkloadCommandBase<WorkloadResto
 
         recorder.Run(() =>
         {
-            // First discover projects. This may return an error if no projects are found, and we shouldn't delay until after Update if that's the case.
-            var allProjects = DiscoverAllProjects(
-                Directory.GetCurrentDirectory(),
-                cancellationToken,
-                _slnOrProjectArgument).Distinct();
-
-            // Then update manifests and install a workload set as necessary
             new WorkloadUpdateCommand(_result, recorder: recorder, isRestoring: true).Execute(cancellationToken);
 
-            List<WorkloadId> allWorkloadId = RunTargetToGetWorkloadIds(allProjects);
+            allWorkloadId ??= RunTargetToGetWorkloadIds(allProjects);
+            if (allWorkloadId.Count == 0)
+            {
+                return;
+            }
+
             Reporter.WriteLine(string.Format(CliCommandStrings.InstallingWorkloads, string.Join(" ", allWorkloadId)));
 
             new WorkloadInstallCommand(_result,
