@@ -224,20 +224,16 @@ namespace Microsoft.DotNet.Tests
         [MemberData(nameof(LLMTelemetryTestCases))]
         public void CanDetectLLMStatusForEnvVars(Dictionary<string, string>? envVars, string? expected)
         {
-            // Save and clear all ambient LLM env vars so the test is isolated
-            // from the host environment (e.g., when running inside a Copilot CLI agent).
-            var savedEnvVars = _allLLMEnvVars
-                .Select(v => (v, Environment.GetEnvironmentVariable(v)))
-                .Where(t => t.Item2 != null)
-                .ToArray();
-            foreach (var (key, _) in savedEnvVars)
-            {
-                Environment.SetEnvironmentVariable(key, null);
-            }
-
+            var savedEnvVars = _allLLMEnvVars.ToDictionary(v => v, Environment.GetEnvironmentVariable);
             try
             {
-                if (envVars is not null){
+                foreach (var name in _allLLMEnvVars)
+                {
+                    Environment.SetEnvironmentVariable(name, null);
+                }
+
+                if (envVars is not null)
+                {
                     foreach (var (key, value) in envVars)
                     {
                         Environment.SetEnvironmentVariable(key, value);
@@ -248,14 +244,6 @@ namespace Microsoft.DotNet.Tests
             }
             finally
             {
-                if (envVars is not null)
-                {
-                    foreach (var (key, value) in envVars)
-                    {
-                        Environment.SetEnvironmentVariable(key, null);
-                    }
-                }
-                // Restore saved ambient env vars
                 foreach (var (key, value) in savedEnvVars)
                 {
                     Environment.SetEnvironmentVariable(key, value);

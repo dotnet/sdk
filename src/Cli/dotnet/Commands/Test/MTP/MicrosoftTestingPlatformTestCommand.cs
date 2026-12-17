@@ -125,6 +125,12 @@ internal partial class MicrosoftTestingPlatformTestCommand
         var noProgress = parseResult.HasOption(definition.NoProgressOption);
         var noAnsi = parseResult.HasOption(definition.NoAnsiOption);
 
+        if (new LLMEnvironmentDetectorForTelemetry().IsLLMEnvironment())
+        {
+            noProgress = true;
+            noAnsi = true;
+        }
+
         // TODO: Replace this with proper CI detection that we already have in telemetry. https://github.com/microsoft/testfx/issues/5533#issuecomment-2838893327
         bool inCI = string.Equals(Environment.GetEnvironmentVariable("TF_BUILD"), "true", StringComparison.OrdinalIgnoreCase) || string.Equals(Environment.GetEnvironmentVariable("GITHUB_ACTIONS"), "true", StringComparison.OrdinalIgnoreCase);
 

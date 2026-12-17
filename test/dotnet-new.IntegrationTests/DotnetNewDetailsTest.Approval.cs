@@ -3,13 +3,15 @@
 
 using System.Text.RegularExpressions;
 using Microsoft.DotNet.Cli.Utils;
-using Newtonsoft.Json.Linq;
+using Microsoft.TemplateEngine.Cli.NuGet;
+using NuGet.Configuration;
 
 namespace Microsoft.DotNet.Cli.New.IntegrationTests
 {
     public partial class DotnetNewDetailsTest : BaseIntegrationTest
     {
-        private const string _nuGetPackageId = "Uno.ProjectTemplates.Dotnet";
+        private const string _nuGetPackageId = "Microsoft.Android.Templates";
+        private const string _dotnetPublicFeed = "https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet-public/nuget/v3/index.json";
 
 #pragma warning disable xUnit1004 // Test methods should not be skipped
         [Fact(Skip = "https://github.com/dotnet/templating/issues/6811")]
@@ -33,27 +35,47 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             var folder = CreateTemporaryFolder();
 
-            var createCommandResult = () => new DotnetNewCommand(_log, "details", _nuGetPackageId)
-                .WithCustomHive(CreateTemporaryFolder(folderName: "Home"))
-                .WithWorkingDirectory(folder)
-                .Execute();
-
-            createCommandResult().Should().Fail();
-
+            // Write a NuGet.Config that clears all globally-configured sources so that
+            // the first call (which omits --nuget-source) cannot fall back to any feed
+            // that already carries the package (e.g. a CI-wide dotnet11 feed).
+            // This makes the "must fail" assertion deterministic across environments.
             File.WriteAllText(Path.Combine(folder, "NuGet.Config"), @"<?xml version=""1.0"" encoding=""utf-8""?>
 <configuration>
   <packageSources>
     <clear />
-    <add key=""NuGet.org"" value=""https://api.nuget.org/v3/index.json"" />
   </packageSources>
 </configuration>
 ");
 
-            var commandResult = createCommandResult();
+            new DotnetNewCommand(_log, "details", _nuGetPackageId)
+                .WithCustomHive(CreateTemporaryFolder(folderName: "Home"))
+                .WithWorkingDirectory(folder)
+                .Execute()
+                .Should()
+                .Fail();
+
+            var commandResult = new DotnetNewCommand(_log, "details", _nuGetPackageId, "--nuget-source", _dotnetPublicFeed)
+                .WithCustomHive(CreateTemporaryFolder(folderName: "Home"))
+                .WithWorkingDirectory(folder)
+                .Execute();
 
             commandResult.Should().Pass();
 
-            return Verify(commandResult.StdOut);
+            return Verify(commandResult.StdOut)
+                .AddScrubber(output =>
+                {
+                    output.ScrubByRegex(@"^   Package version:.*$", "   Package version: %VERSION%", RegexOptions.Multiline);
+                    output.ScrubByRegex(@"(microsoft\.android\.templates/)[^/]+/", "$1%VERSION%/");
+                    output.ScrubByRegex(@"(microsoft\.android\.templates\.)[^/]+(\.nupkg)", "$1%VERSION%$2");
+                    output.ScrubByRegex(@"(https://pkgs\.dev\.azure\.com/)(?:dnceng/)?(9ee6d478-d288-47f7-aacc-f6e6d082ae6d/)", "$1$2");
+                    // Template list varies between package versions on the public feed;
+                    // omit it because the remote details response may not include it.
+                    int idx = output.ToString().IndexOf("   Templates:");
+                    if (idx >= 0)
+                    {
+                        output.Remove(idx, output.Length - idx);
+                    }
+                });
         }
 
 #pragma warning disable xUnit1004 // Test methods should not be skipped
@@ -78,10 +100,12 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             string packageName = "Microsoft.Azure.WebJobs.ItemTemplates";
             string latestVersion = await GetLatestVersion(packageName);
+            string workingDirectory = CreateTemporaryFolder();
+            WriteNuGetConfig(workingDirectory, _dotnetPublicFeed);
 
-            CommandResult commandResult = new DotnetNewCommand(_log, "details", packageName)
-            .WithCustomHive(CreateTemporaryFolder(folderName: "Home"))
-                .WithWorkingDirectory(CreateTemporaryFolder())
+            CommandResult commandResult = new DotnetNewCommand(_log, "details", packageName, "--nuget-source", _dotnetPublicFeed)
+                .WithCustomHive(CreateTemporaryFolder(folderName: "Home"))
+                .WithWorkingDirectory(workingDirectory)
                 .Execute();
 
             commandResult
@@ -125,9 +149,12 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         public Task CanDisplayDetails_InstalledPackage_NuGetFeed()
         {
             string home = CreateTemporaryFolder(folderName: "Home");
-            new DotnetNewCommand(_log, "install", _nuGetPackageId, "--nuget-source", "https://api.nuget.org/v3/index.json")
+            string workingDirectory = CreateTemporaryFolder();
+            WriteNuGetConfig(workingDirectory, _dotnetPublicFeed);
+
+            new DotnetNewCommand(_log, "install", _nuGetPackageId, "--nuget-source", _dotnetPublicFeed)
                 .WithoutBuiltInTemplates().WithCustomHive(home)
-                .WithWorkingDirectory(CreateTemporaryFolder())
+                .WithWorkingDirectory(workingDirectory)
                 .Execute()
                 .Should()
                 .ExitWith(0)
@@ -135,14 +162,30 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
 
             CommandResult commandResult = new DotnetNewCommand(_log, "details", _nuGetPackageId)
                 .WithCustomHive(home).WithoutBuiltInTemplates()
-                .WithWorkingDirectory(CreateTemporaryFolder())
+                .WithWorkingDirectory(workingDirectory)
                 .Execute();
 
             commandResult
                 .Should()
                 .Pass();
 
-            return Verify(commandResult.StdOut);
+            return Verify(commandResult.StdOut)
+                .AddScrubber(output =>
+                {
+                    output.ScrubByRegex(@"^   Package version:.*$", "   Package version: %VERSION%", RegexOptions.Multiline);
+                    output.ScrubByRegex(@"(microsoft\.android\.templates/)[^/]+/", "$1%VERSION%/");
+                    output.ScrubByRegex(@"(microsoft\.android\.templates\.)[^/]+(\.nupkg)", "$1%VERSION%$2");
+                    int idx = output.ToString().IndexOf("   Templates:");
+                    if (idx >= 0)
+                    {
+                        int lineEnd = output.ToString().IndexOf('\n', idx);
+                        if (lineEnd >= 0)
+                        {
+                            output.Remove(lineEnd + 1, output.Length - lineEnd - 1);
+                            output.Append("      %TEMPLATES%");
+                        }
+                    }
+                });
         }
 
         [Fact]
@@ -152,17 +195,20 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
             string latestVersion = await GetLatestVersion(packageName);
 
             string home = CreateTemporaryFolder(folderName: "Home");
-            new DotnetNewCommand(_log, "install", packageName)
+            string workingDirectory = CreateTemporaryFolder();
+            WriteNuGetConfig(workingDirectory, _dotnetPublicFeed);
+
+            new DotnetNewCommand(_log, "install", packageName, "--nuget-source", _dotnetPublicFeed)
                 .WithoutBuiltInTemplates().WithCustomHive(home)
-                .WithWorkingDirectory(CreateTemporaryFolder())
+                .WithWorkingDirectory(workingDirectory)
                 .Execute()
                 .Should()
                 .ExitWith(0)
                 .And.NotHaveStdErr();
 
-            CommandResult commandResult = new DotnetNewCommand(_log, "details", packageName)
+            CommandResult commandResult = new DotnetNewCommand(_log, "details", packageName, "--nuget-source", _dotnetPublicFeed)
                 .WithCustomHive(home).WithoutBuiltInTemplates()
-                .WithWorkingDirectory(CreateTemporaryFolder())
+                .WithWorkingDirectory(workingDirectory)
                 .Execute();
 
             commandResult
@@ -201,19 +247,27 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
 
         private async Task<string> GetLatestVersion(string packageName)
         {
-            using (HttpClient client = new HttpClient())
+            var metadata = await new NugetApiManager().GetPackageMetadataAsync(
+                packageName,
+                sourceFeed: new PackageSource(_dotnetPublicFeed));
+            if (metadata == null)
             {
-                string json = await client.GetStringAsync($"https://api.nuget.org/v3-flatcontainer/{packageName.ToLowerInvariant()}/index.json");
-                JObject obj = JObject.Parse(json);
-
-                var versions = obj["versions"]?.ToObject<List<string>>();
-                if (versions == null || versions.Count == 0)
-                {
-                    throw new Exception("No versions found.");
-                }
-
-                return versions.Last();
+                throw new Exception($"Package '{packageName}' not found.");
             }
+
+            return metadata.PackageVersion.ToNormalizedString();
+        }
+
+        private static void WriteNuGetConfig(string directory, string source)
+        {
+            File.WriteAllText(Path.Combine(directory, "NuGet.Config"), $@"<?xml version=""1.0"" encoding=""utf-8""?>
+<configuration>
+  <packageSources>
+    <clear />
+    <add key=""TestSource"" value=""{source}"" />
+  </packageSources>
+</configuration>
+");
         }
 
         private string ExtractVersion(string? stdOut)

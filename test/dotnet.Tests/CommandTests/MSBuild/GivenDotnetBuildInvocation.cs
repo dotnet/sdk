@@ -128,14 +128,12 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
             CommandDirectoryContext.PerformActionWithBasePath(WorkingDirectory, () =>
             {
                 var savedEnvVars = TelemetryCommonPropertiesTests._allLLMEnvVars
-                    .Select(v => (v, Environment.GetEnvironmentVariable(v)))
-                    .Where(t => t.Item2 != null)
-                    .ToArray();
+                    .ToDictionary(v => v, Environment.GetEnvironmentVariable);
                 try
                 {
-                    foreach (var (key, _) in savedEnvVars)
+                    foreach (var name in TelemetryCommonPropertiesTests._allLLMEnvVars)
                     {
-                        Environment.SetEnvironmentVariable(key, null);
+                        Environment.SetEnvironmentVariable(name, null);
                     }
 
                     // Set environment variables to simulate LLM environment
@@ -160,14 +158,6 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
                 }
                 finally
                 {
-                    // Clear the environment variables after the test
-                    if (llmEnvVarsToSet is not null)
-                    {
-                        foreach (var (key, value) in llmEnvVarsToSet)
-                        {
-                            Environment.SetEnvironmentVariable(key, null);
-                        }
-                    }
                     foreach (var (key, value) in savedEnvVars)
                     {
                         Environment.SetEnvironmentVariable(key, value);
