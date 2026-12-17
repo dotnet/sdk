@@ -195,6 +195,11 @@ Maintainers often found these problems in CLI reviews:
   ([#26427](https://github.com/dotnet/sdk/pull/26427), [#27042](https://github.com/dotnet/sdk/pull/27042)).
   Do not rename existing telemetry properties
   ([#29131](https://github.com/dotnet/sdk/pull/29131)).
+- **Console output.** Resolve `Console.Out`/`Console.Error` when writing; do not store
+  them in fields. After `Console.SetOut`, writes through a stored writer take console
+  writer locks in the opposite order from writes through `Console.Out`, which deadlocked
+  test hosts on Linux and macOS ([#57241](https://github.com/dotnet/sdk/issues/57241),
+  [`AnsiConsole`](Microsoft.DotNet.Cli.Utils/AnsiConsole.cs)).
 
 ## Per-command services
 

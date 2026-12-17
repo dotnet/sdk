@@ -7,10 +7,11 @@ public class AnsiConsole
 {
     private const int Light = 0x08;
     private readonly bool _ansiEnabled;
+    private readonly Func<TextWriter> _getWriter;
 
-    private AnsiConsole(TextWriter writer)
+    private AnsiConsole(Func<TextWriter> getWriter)
     {
-        Writer = writer;
+        _getWriter = getWriter;
 
         OriginalForegroundColor = Console.ForegroundColor;
         _boldRecursion = ((int)OriginalForegroundColor & Light) != 0 ? 1 : 0;
@@ -20,17 +21,22 @@ public class AnsiConsole
 
     private int _boldRecursion;
 
+    // Resolve the console writer on every use instead of capturing it. Writing through a captured writer after
+    // Console.SetOut takes the original writer's lock before the current one, while writes through Console.Out take
+    // them in the opposite order whenever the current writer forwards to the original (as test frameworks do). On
+    // Unix, console stream writes also lock Console.Out, so the two orders deadlock
+    // (https://github.com/dotnet/sdk/issues/57241).
     public static AnsiConsole GetOutput()
     {
-        return new AnsiConsole(Console.Out);
+        return new AnsiConsole(static () => Console.Out);
     }
 
     public static AnsiConsole GetError()
     {
-        return new AnsiConsole(Console.Error);
+        return new AnsiConsole(static () => Console.Error);
     }
 
-    public TextWriter Writer { get; }
+    public TextWriter Writer => _getWriter();
 
     public ConsoleColor OriginalForegroundColor { get; }
 
