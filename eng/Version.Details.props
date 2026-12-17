@@ -136,7 +136,7 @@ This file should be imported by eng/Versions.props
     <SystemSecurityPermissionsPackageVersion>12.0.0-alpha.1.26564.101</SystemSecurityPermissionsPackageVersion>
     <SystemServiceProcessServiceControllerPackageVersion>12.0.0-alpha.1.26564.101</SystemServiceProcessServiceControllerPackageVersion>
     <SystemTextEncodingCodePagesPackageVersion>12.0.0-alpha.1.26564.101</SystemTextEncodingCodePagesPackageVersion>
-    <SystemTextJsonPackageVersion>12.0.0-alpha.1.26564.101</SystemTextJsonPackageVersion>
+    <SystemTextJsonPackageVersion>10.0.16</SystemTextJsonPackageVersion>
     <SystemWindowsExtensionsPackageVersion>12.0.0-alpha.1.26564.101</SystemWindowsExtensionsPackageVersion>
     <!-- microsoft-testfx dependencies -->
     <MicrosoftTestingPlatformPackageVersion>3.0.0-preview.26613.2</MicrosoftTestingPlatformPackageVersion>
