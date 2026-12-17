@@ -12,6 +12,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class OverrideGetHashCodeOnOverridingEqualsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task Good_Class_EqualsAsync()
         {
@@ -25,7 +27,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return 0
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -34,7 +36,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             await VerifyVB.VerifyAnalyzerAsync("""
                 Class C
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -50,7 +52,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return 0
                     End Function
                 End Structure
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -59,7 +61,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             await VerifyVB.VerifyAnalyzerAsync("""
                 Structure C
                 End Structure
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -72,7 +74,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return True
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(2,7): warning CA2224: Override GetHashCode on overriding Equals
             GetBasicResultAt(2, 7));
         }
@@ -87,7 +89,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return True
                     End Function
                 End Structure
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(2,11): warning CA2224: Override GetHashCode on overriding Equals
             GetBasicResultAt(2, 11));
         }
@@ -106,7 +108,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return 0
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(2,7): warning CA2224: Override GetHashCode on overriding Equals
             GetBasicResultAt(2, 7));
         }
@@ -131,7 +133,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return 0
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(8,7): warning CA2224: Override GetHashCode on overriding Equals
             GetBasicResultAt(8, 7));
         }
