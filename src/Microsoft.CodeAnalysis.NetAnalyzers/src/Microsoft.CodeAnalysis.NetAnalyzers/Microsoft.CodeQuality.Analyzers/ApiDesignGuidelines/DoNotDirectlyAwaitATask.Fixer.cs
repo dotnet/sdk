@@ -12,6 +12,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.Editing;
+using Microsoft.CodeAnalysis.Operations;
 using Microsoft.CodeAnalysis.Simplification;
 
 namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
@@ -36,6 +37,15 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
             if (expression != null)
             {
                 bool isUsingExpression = context.Diagnostics[0].Properties.ContainsKey(DoNotDirectlyAwaitATaskAnalyzer.UsingExpressionProperty);
+                if (isUsingExpression)
+                {
+                    SemanticModel semanticModel = await context.Document.GetRequiredSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
+                    if (!CanConfigureUsingExpression(semanticModel, expression, context.CancellationToken))
+                    {
+                        return;
+                    }
+                }
+
                 string title = MicrosoftCodeQualityAnalyzersResources.AppendConfigureAwaitFalse;
                 context.RegisterCodeFix(
                     CodeAction.Create(title,
@@ -51,6 +61,24 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
                     context.Diagnostics);
             }
         }
+
+        // await using skips null resources, but ConfiguredAsyncDisposable wraps null and tries to dispose it.
+        private static bool CanConfigureUsingExpression(SemanticModel semanticModel, SyntaxNode expression, CancellationToken cancellationToken)
+            => semanticModel.GetOperation(expression, cancellationToken) is { } operation &&
+                !CanBeNullByConstruction(operation) &&
+                semanticModel.GetTypeInfo(expression, cancellationToken).Nullability.FlowState != NullableFlowState.MaybeNull;
+
+        private static bool CanBeNullByConstruction(IOperation? operation)
+            => operation?.Type.IsNullableValueType() == true || operation switch
+            {
+                { ConstantValue: { HasValue: true, Value: null } } or
+                IConversionOperation { IsTryCast: true } or IConditionalAccessOperation => true,
+                IConversionOperation { Conversion.IsUserDefined: false } conversion => CanBeNullByConstruction(conversion.Operand),
+                IParenthesizedOperation parenthesized => CanBeNullByConstruction(parenthesized.Operand),
+                IConditionalOperation conditional => CanBeNullByConstruction(conditional.WhenTrue) || CanBeNullByConstruction(conditional.WhenFalse),
+                ICoalesceOperation coalesce => CanBeNullByConstruction(coalesce.WhenNull),
+                _ => false,
+            };
 
         private static async Task<Document> GetFixAsync(Document document, SyntaxNode expression, bool isUsingExpression, bool argument, CancellationToken cancellationToken)
         {
@@ -111,7 +139,11 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
                 foreach (var diagnostic in diagnostics)
                 {
                     SyntaxNode expression = editor.OriginalRoot.FindNode(diagnostic.Location.SourceSpan);
-                    FixDiagnostic(editor, expression, diagnostic.Properties.ContainsKey(DoNotDirectlyAwaitATaskAnalyzer.UsingExpressionProperty), argument: useConfigureAwaitTrue);
+                    bool isUsingExpression = diagnostic.Properties.ContainsKey(DoNotDirectlyAwaitATaskAnalyzer.UsingExpressionProperty);
+                    if (!isUsingExpression || CanConfigureUsingExpression(editor.SemanticModel, expression, fixAllContext.CancellationToken))
+                    {
+                        FixDiagnostic(editor, expression, isUsingExpression, argument: useConfigureAwaitTrue);
+                    }
                 }
 
                 return editor.GetChangedDocument();
