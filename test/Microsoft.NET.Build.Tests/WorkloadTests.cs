@@ -88,7 +88,7 @@ namespace Microsoft.NET.Build.Tests
             var testProject = new TestProject()
             {
                 Name = "WorkloadTest",
-                TargetFrameworks = $"{ToolsetInfo.CurrentTargetFramework}-android;{ToolsetInfo.CurrentTargetFramework}-ios"
+                TargetFrameworks = "net11.0-android;net11.0-ios"
             };
 
             var testAsset = TestAssetsManager
@@ -115,7 +115,7 @@ namespace Microsoft.NET.Build.Tests
             var testProject = new TestProject()
             {
                 Name = "WorkloadTest",
-                TargetFrameworks = $"{ToolsetInfo.CurrentTargetFramework}-android;{ToolsetInfo.CurrentTargetFramework}-ios"
+                TargetFrameworks = "net11.0-android;net11.0-ios"
             };
 
             var testAsset = TestAssetsManager
@@ -317,6 +317,47 @@ namespace Microsoft.NET.Build.Tests
                 getValuesCommand.GetValues()
                     .Should()
                     .Contain(expected.Split(";")); // there are extra workloads in certain platform, only assert contains
+            }
+        }
+
+        [TestMethod]
+        [DataRow($"{ToolsetInfo.CurrentTargetFramework}-android", false)]
+        [DataRow($"{ToolsetInfo.CurrentTargetFramework}-ios", false)]
+        [DataRow("net11.0-android", true)]
+        public void MobileWorkloadTargets_OnlyApplyBeforeNet12(string targetFramework, bool expectUsingMobileWorkload)
+        {
+            var testProject = new TestProject
+            {
+                Name = "MobileWorkloadCheck",
+                TargetFrameworks = targetFramework
+            };
+            testProject.AdditionalProperties["TargetPlatformSupported"] = "true";
+            testProject.AdditionalProperties["TargetPlatformVersion"] = "1.0";
+
+            var testAsset = TestAssetsManager.CreateTestProject(testProject, identifier: targetFramework);
+
+            var usingMobileWorkloadCommand = new GetValuesCommand(testAsset, "UsingMobileWorkload")
+            {
+                DependsOnTargets = string.Empty,
+                ShouldRestore = false
+            };
+            usingMobileWorkloadCommand.Execute().Should().Pass();
+
+            if (expectUsingMobileWorkload)
+            {
+                usingMobileWorkloadCommand.GetValues().Should().BeEquivalentTo("true");
+            }
+            else
+            {
+                usingMobileWorkloadCommand.GetValues().Should().BeEmpty();
+
+                var missingPacksCommand = new GetValuesCommand(testAsset, "MissingWorkloadPack", GetValuesCommand.ValueType.Item)
+                {
+                    DependsOnTargets = string.Empty,
+                    ShouldRestore = false
+                };
+                missingPacksCommand.Execute().Should().Pass();
+                missingPacksCommand.GetValues().Should().NotContain("Microsoft.NET.Runtime.MonoTargets.Sdk.net12");
             }
         }
     }

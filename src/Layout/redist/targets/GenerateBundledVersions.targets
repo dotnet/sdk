@@ -400,7 +400,7 @@
         @(Net90MonoRuntimePackRids);
         " />
 
-      <Net110MonoRuntimePackRids Include="browser-wasm;wasi-wasm" />
+      <Net110MonoRuntimePackRids Include="@(Net100MonoRuntimePackRids)" />
 
       <AspNetCore30RuntimePackRids Include="
         win-x64;

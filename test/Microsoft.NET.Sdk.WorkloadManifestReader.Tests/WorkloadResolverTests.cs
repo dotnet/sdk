@@ -62,14 +62,13 @@ namespace Microsoft.NET.Sdk.WorkloadManifestReader.Tests
         }
 
         [TestMethod]
-        public void BuiltSdkManifests_ComposeAndDropNet11MobileMonoWhileKeepingNet11WasmMono()
+        public void BuiltSdkManifests_CurrentManifestDropsMobilePacksAndPreservesDownlevel()
         {
             var dotnetRoot = SdkTestContext.Current.ToolsetUnderTest.DotNetRoot;
             var sdkVersion = SdkTestContext.Current.ToolsetUnderTest.SdkVersion;
             var manifestProvider = new SdkDirectoryWorkloadManifestProvider(dotnetRoot, sdkVersion, userProfileDir: null, globalJsonPath: null);
             var resolver = WorkloadResolver.Create(manifestProvider, dotnetRoot, sdkVersion, userProfileDir: null);
 
-            // Verify all bundled 11.0 manifests and built-in manifests compose cleanly without missing extends.
             WorkloadId[] topLevelWorkloads =
             [
                 new("maui"),
@@ -79,62 +78,51 @@ namespace Microsoft.NET.Sdk.WorkloadManifestReader.Tests
                 new("macos"),
                 new("tvos"),
                 new("wasm-tools"),
+                new("wasm-experimental"),
+                new("wasi-experimental"),
                 new("wasm-tools-net11"),
-                new("wasm-experimental-net11"),
-                new("wasi-experimental-net11"),
+                new("mobile-librarybuilder-net11"),
             ];
             resolver.GetExtendedWorkloads(topLevelWorkloads).Should().NotBeEmpty();
 
-            // .NET 11 mobile runtime and AOT workloads are removed; only shared MonoTargets.Sdk tooling and WASM/WASI remain.
-            string[] removedNet11MobileWorkloads =
+            string[] removedCurrentMobileWorkloads =
             [
-                "mobile-librarybuilder-net11",
-                "microsoft-net-runtime-android-net11",
-                "microsoft-net-runtime-android-aot-net11",
-                "microsoft-net-runtime-ios-net11",
-                "runtimes-ios-net11",
-                "microsoft-net-runtime-maccatalyst-net11",
-                "runtimes-maccatalyst-net11",
-                "microsoft-net-runtime-macos-net11",
-                "microsoft-net-runtime-tvos-net11",
-                "runtimes-tvos-net11",
+                "mobile-librarybuilder",
+                "microsoft-net-runtime-macos",
+                "runtimes-ios",
+                "runtimes-maccatalyst",
+                "runtimes-tvos",
             ];
 
-            foreach (var workload in removedNet11MobileWorkloads)
+            foreach (var workload in removedCurrentMobileWorkloads)
             {
                 Assert.ThrowsExactly<WorkloadManifestCompositionException>(() =>
                     resolver.GetExtendedWorkloads([new WorkloadId(workload)]).ToList());
             }
 
-            resolver.GetPacksInWorkload(new WorkloadId("microsoft-net-runtime-mono-tooling-net11"))
-                .Select(p => p.ToString())
-                .Should()
-                .BeEquivalentTo(["Microsoft.NET.Runtime.MonoTargets.Sdk.net11"]);
+            string[] emptyCurrentMobileStubs =
+            [
+                "microsoft-net-runtime-android",
+                "microsoft-net-runtime-android-aot",
+                "microsoft-net-runtime-ios",
+                "microsoft-net-runtime-maccatalyst",
+                "microsoft-net-runtime-tvos",
+            ];
 
-            // WebAssembly and WASI net11 workloads retain Mono runtime packs and Mono AOT compiler packs.
-            resolver.GetPacksInWorkload(new WorkloadId("wasm-tools-net11"))
-                .Select(p => p.ToString())
-                .Should()
-                .Contain([
-                    "Microsoft.NET.Runtime.MonoAOTCompiler.Task.net11",
-                    "Microsoft.NETCore.App.Runtime.Mono.net11.browser-wasm",
-                    "Microsoft.NETCore.App.Runtime.net11.browser-wasm",
-                    "Microsoft.NETCore.App.Runtime.AOT.Cross.net11.browser-wasm",
-                ]);
+            foreach (var stub in emptyCurrentMobileStubs)
+            {
+                resolver.GetPacksInWorkload(new WorkloadId(stub)).Should().BeEmpty();
+            }
 
-            resolver.GetPacksInWorkload(new WorkloadId("wasm-experimental-net11"))
+            resolver.GetPacksInWorkload(new WorkloadId("wasm-tools"))
                 .Select(p => p.ToString())
                 .Should()
-                .Contain("Microsoft.NETCore.App.Runtime.Mono.multithread.net11.browser-wasm");
+                .Contain(["Microsoft.NET.Runtime.WebAssembly.Sdk.net12", "Microsoft.NETCore.App.Runtime.net12.browser-wasm"]);
 
-            resolver.GetPacksInWorkload(new WorkloadId("wasi-experimental-net11"))
+            resolver.GetPacksInWorkload(new WorkloadId("wasi-experimental"))
                 .Select(p => p.ToString())
                 .Should()
-                .Contain([
-                    "Microsoft.NET.Runtime.MonoAOTCompiler.Task.net11",
-                    "Microsoft.NETCore.App.Runtime.Mono.net11.wasi-wasm",
-                    "Microsoft.NETCore.App.Runtime.AOT.Cross.net11.wasi-wasm",
-                ]);
+                .Contain(["Microsoft.NET.Runtime.MonoTargets.Sdk.net12", "Microsoft.NETCore.App.Runtime.net12.wasi-wasm"]);
         }
     }
 }
