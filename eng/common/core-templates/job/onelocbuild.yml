@@ -12,7 +12,7 @@ parameters:
   GitHubAppServiceConnection: 'dnceng-oneloc-githubapp'
   GitHubAppKeyVaultName: 'EngKeyVault'
   GitHubAppIdSecretName: 'oneloc-localization-app-app-id'
-  GitHubAppKeyName: 'oneloc-localization-app-key'
+  GitHubAppPrivateKeySecretName: 'oneloc-localization-app-app-private-key'
 
   SourcesDirectory: $(System.DefaultWorkingDirectory)
   CreatePr: true
@@ -70,12 +70,10 @@ jobs:
   steps:
     - ${{ if eq(parameters.is1ESPipeline, '') }}:
       - 'Illegal entry point, is1ESPipeline is not defined. Repository yaml should not directly reference templates in core-templates folder.': error
-    - ${{ if notin(variables['System.TeamProject'], 'internal', 'DevDiv') }}:
+    - ${{ if notIn(variables['System.TeamProject'], 'internal', 'DevDiv') }}:
       - 'OneLocBuild is supported only in dnceng/internal and DevDiv/DevDiv.': error
     - ${{ if eq(parameters.CeapexServiceConnection, '') }}:
       - 'CeapexServiceConnection must identify a WIF service connection.': error
-    - ${{ if and(eq(parameters.RepoType, 'gitHub'), eq(parameters.GitHubAppServiceConnection, '')) }}:
-      - 'GitHubAppServiceConnection must identify a WIF service connection for GitHub repositories.': error
 
     - ${{ if ne(parameters.SkipLocProjectJsonGeneration, 'true') }}:
       - task: Powershell@2
@@ -103,7 +101,7 @@ jobs:
             azureSubscription: ${{ parameters.GitHubAppServiceConnection }}
           keyVaultName: ${{ parameters.GitHubAppKeyVaultName }}
           appIdSecretName: ${{ parameters.GitHubAppIdSecretName }}
-          keyName: ${{ parameters.GitHubAppKeyName }}
+          appPrivateKeySecretName: ${{ parameters.GitHubAppPrivateKeySecretName }}
           installationOwner: ${{ parameters.GitHubOrg }}
           outputVariableName: 'GitHubAppInstallationToken'
           condition: ${{ parameters.condition }}
