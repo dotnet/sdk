@@ -11,41 +11,37 @@ Copyright (c) .NET Foundation. All rights reserved.
 -->
 <Project>
   <Choose>
-    <When Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp' and '$(_TargetFrameworkVersionWithoutV)' != '' and '$(TargetPlatformIdentifier)' == 'android'">
-      <Choose>
-        <When Condition="$([MSBuild]::VersionGreaterThanOrEquals($(_TargetFrameworkVersionWithoutV), 12.0))">
-          <PropertyGroup>
-            <TargetPlatformPackageId Condition="'$(TargetPlatformPackageId)' == ''">Microsoft.Android</TargetPlatformPackageId>
-            <!-- Must match the default API level in Microsoft.Android's SupportedPlatforms.targets -->
-            <TargetPlatformVersion Condition="'$(TargetPlatformVersion)' == '' and $([MSBuild]::VersionEquals($(_TargetFrameworkVersionWithoutV), 12.0))">37.2</TargetPlatformVersion>
-            <UseCurrentRuntimeIdentifier Condition="'$(UseCurrentRuntimeIdentifier)' == ''">false</UseCurrentRuntimeIdentifier>
-            <UseDefaultPublishRuntimeIdentifier Condition="'$(UseDefaultPublishRuntimeIdentifier)' == ''">false</UseDefaultPublishRuntimeIdentifier>
-            <!-- Android runs NativeAOT on optimized builds, not only on publish -->
-            <_IsPublishing Condition="'$(_IsPublishing)' == '' and '$(PublishAot)' == 'true' and '$(Optimize)' == 'true'">true</_IsPublishing>
-            <_IsPublishing Condition="'$(_IsPublishing)' == '' and '$(_AndroidRuntime)' == 'NativeAOT'">true</_IsPublishing>
-            <PublishAotUsingRuntimePack Condition="'$(PublishAotUsingRuntimePack)' == '' and '$(PublishAot)' == 'true' and '$(_IsPublishing)' == 'true'">true</PublishAotUsingRuntimePack>
-          </PropertyGroup>
+    <When Condition="$([MSBuild]::VersionGreaterThanOrEquals($(_TargetFrameworkVersionWithoutV), 12.0))">
+      <PropertyGroup>
+        <TargetPlatformPackageId Condition="'$(TargetPlatformPackageId)' == ''">Microsoft.Android</TargetPlatformPackageId>
+        <!-- Must match the default API level in Microsoft.Android's SupportedPlatforms.targets -->
+        <TargetPlatformVersion Condition="'$(TargetPlatformVersion)' == '' and $([MSBuild]::VersionEquals($(_TargetFrameworkVersionWithoutV), 12.0))">37.2</TargetPlatformVersion>
+        <UseCurrentRuntimeIdentifier Condition="'$(UseCurrentRuntimeIdentifier)' == ''">false</UseCurrentRuntimeIdentifier>
+        <UseDefaultPublishRuntimeIdentifier Condition="'$(UseDefaultPublishRuntimeIdentifier)' == ''">false</UseDefaultPublishRuntimeIdentifier>
+        <!-- Android runs NativeAOT on optimized builds, not only on publish -->
+        <_IsPublishing Condition="'$(_IsPublishing)' == '' and '$(PublishAot)' == 'true' and '$(Optimize)' == 'true'">true</_IsPublishing>
+        <_IsPublishing Condition="'$(_IsPublishing)' == '' and '$(_AndroidRuntime)' == 'NativeAOT'">true</_IsPublishing>
+        <PublishAotUsingRuntimePack Condition="'$(PublishAotUsingRuntimePack)' == '' and '$(PublishAot)' == 'true' and '$(_IsPublishing)' == 'true'">true</PublishAotUsingRuntimePack>
+      </PropertyGroup>
 
-          <PropertyGroup Condition="'$(AndroidApplication)' == 'true' or ('$(AndroidApplication)' == '' and '$(_IsExecutable)' == 'true')">
-            <RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' == '' and '$(RuntimeIdentifiers)' == ''">android-arm64;android-x64</RuntimeIdentifiers>
-            <!-- Restore runs before platform package targets set TargetPlatformSupported -->
-            <EnableSingleFileAnalyzer Condition="'$(TargetPlatformSupported)' != 'true' and '$(EnableSingleFileAnalyzer)' == ''">true</EnableSingleFileAnalyzer>
-            <PublishReadyToRun Condition="'$(TargetPlatformSupported)' != 'true' and '$(PublishReadyToRun)' == '' and (('$(_IsPublishing)' != 'true' and '$(Optimize)' == 'true') or ('$(_IsPublishing)' == 'true' and '$(PublishAot)' != 'true'))">true</PublishReadyToRun>
-          </PropertyGroup>
-        </When>
+      <PropertyGroup Condition="'$(AndroidApplication)' == 'true' or ('$(AndroidApplication)' == '' and '$(_IsExecutable)' == 'true')">
+        <RuntimeIdentifiers Condition="'$(RuntimeIdentifier)' == '' and '$(RuntimeIdentifiers)' == ''">android-arm64;android-x64</RuntimeIdentifiers>
+        <!-- Restore runs before platform package targets set TargetPlatformSupported -->
+        <EnableSingleFileAnalyzer Condition="'$(TargetPlatformSupported)' != 'true' and '$(EnableSingleFileAnalyzer)' == ''">true</EnableSingleFileAnalyzer>
+        <PublishTrimmed Condition="'$(TargetPlatformSupported)' != 'true' and '$(PublishTrimmed)' == '' and ('$(AndroidLinkMode)' == 'SdkOnly' or '$(AndroidLinkMode)' == 'Full' or ('$(Optimize)' == 'true' and '$(AndroidLinkMode)' != 'None'))">true</PublishTrimmed>
+        <PublishReadyToRun Condition="'$(TargetPlatformSupported)' != 'true' and '$(PublishReadyToRun)' == '' and (('$(_IsPublishing)' != 'true' and '$(Optimize)' == 'true') or ('$(_IsPublishing)' == 'true' and '$(PublishAot)' != 'true'))">true</PublishReadyToRun>
+      </PropertyGroup>
+    </When>
 
-        <When Condition="'$(CheckEolWorkloads)' != 'false' and $([MSBuild]::VersionLessThanOrEquals($(_TargetFrameworkVersionWithoutV), 10.0))">
-          <PropertyGroup>
-            <WarningsAsErrors>$(WarningsAsErrors);NETSDK1202</WarningsAsErrors>
-            <TargetPlatformSupported>true</TargetPlatformSupported>
-            <TargetPlatformVersion Condition="'$(TargetPlatformVersion)' == ''">21.0</TargetPlatformVersion>
-          </PropertyGroup>
-          <ItemGroup>
-            <SdkSupportedTargetPlatformVersion Include="$(TargetPlatformVersion)" />
-            <EolWorkload Include="net$(_TargetFrameworkVersionWithoutV)-android" Url="https://aka.ms/maui-support-policy" />
-          </ItemGroup>
-        </When>
-      </Choose>
+    <When Condition="'$(CheckEolWorkloads)' != 'false' and $([MSBuild]::VersionLessThanOrEquals($(_TargetFrameworkVersionWithoutV), 10.0))">
+      <PropertyGroup>
+        <TargetPlatformSupported>true</TargetPlatformSupported>
+        <TargetPlatformVersion Condition="'$(TargetPlatformVersion)' == ''">21.0</TargetPlatformVersion>
+      </PropertyGroup>
+      <ItemGroup>
+        <SdkSupportedTargetPlatformVersion Include="$(TargetPlatformVersion)" />
+        <EolWorkload Include="net$(_TargetFrameworkVersionWithoutV)-android" IsError="true" Url="https://aka.ms/maui-support-policy" />
+      </ItemGroup>
     </When>
   </Choose>
 </Project>

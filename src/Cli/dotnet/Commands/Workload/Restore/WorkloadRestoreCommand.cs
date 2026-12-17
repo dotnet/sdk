@@ -34,20 +34,19 @@ internal sealed class WorkloadRestoreCommand : WorkloadCommandBase<WorkloadResto
             cancellationToken,
             _slnOrProjectArgument).Distinct().ToList();
 
-        bool hasExplicitRestoreMode =
-            _result.GetValue(Definition.WorkloadSetVersionOption)?.Any() == true ||
-            !string.IsNullOrWhiteSpace(_result.GetValue(Definition.FromRollbackFileOption)) ||
-            _result.GetValue(Definition.PrintDownloadLinkOnlyOption) ||
-            !string.IsNullOrWhiteSpace(_result.GetValue(Definition.DownloadToCacheOption)) ||
-            !string.IsNullOrWhiteSpace(_result.GetValue(Definition.SdkVersionOption)) ||
-            !string.IsNullOrWhiteSpace(SdkDirectoryWorkloadManifestProvider.GlobalJsonReader.GetWorkloadVersionFromGlobalJson(
-                SdkDirectoryWorkloadManifestProvider.GetGlobalJsonPath(currentDirectory), out _));
+        // Only probe before update when no workloads are installed yet, so existing workloads still update first.
+        bool canSkipBeforeUpdate =
+            _result.GetValue(Definition.WorkloadSetVersionOption)?.Any() != true &&
+            string.IsNullOrWhiteSpace(_result.GetValue(Definition.FromRollbackFileOption)) &&
+            !_result.GetValue(Definition.PrintDownloadLinkOnlyOption) &&
+            string.IsNullOrWhiteSpace(_result.GetValue(Definition.FromCacheOption)) &&
+            string.IsNullOrWhiteSpace(_result.GetValue(Definition.DownloadToCacheOption)) &&
+            string.IsNullOrWhiteSpace(_result.GetValue(Definition.SdkVersionOption)) &&
+            string.IsNullOrWhiteSpace(SdkDirectoryWorkloadManifestProvider.GlobalJsonReader.GetWorkloadVersionFromGlobalJson(
+                SdkDirectoryWorkloadManifestProvider.GetGlobalJsonPath(currentDirectory), out _)) &&
+            !WorkloadInstallDetector.HasInstalledWorkloadsForCurrentBand();
 
-        // Only probe before update when no workloads are installed yet; otherwise keep the
-        // update-first order so installed workloads are updated and CachingWorkloadResolver sees new manifests.
-        List<WorkloadId> allWorkloadId = !hasExplicitRestoreMode && !WorkloadInstallDetector.HasInstalledWorkloadsForCurrentBand()
-            ? RunTargetToGetWorkloadIds(allProjects)
-            : null;
+        List<WorkloadId> allWorkloadId = canSkipBeforeUpdate ? RunTargetToGetWorkloadIds(allProjects) : null;
         if (allWorkloadId is { Count: 0 })
         {
             return 0;

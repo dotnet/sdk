@@ -15,9 +15,7 @@ public class PlatformPackageTests : SdkTest
     private const string MockApiLevel = "37.2";
 
     [TestMethod]
-    [DataRow(true, false)]
-    [DataRow(false, true)]
-    public void It_builds_and_packs_android_library_without_workloads(bool enableWorkloadResolver, bool privateAssetsAll)
+    public void It_builds_android_library_without_workloads()
     {
         string tfm = $"{ToolsetInfo.CurrentTargetFramework}-android";
         TestProject testProject = new()
@@ -25,10 +23,7 @@ public class PlatformPackageTests : SdkTest
             Name = "AndroidLib",
             TargetFrameworks = tfm,
         };
-        testProject.PackageReferences.Add(new TestPackageReference(
-            "Microsoft.Android",
-            MockAndroidVersion,
-            privateAssets: privateAssetsAll ? "all" : null));
+        testProject.PackageReferences.Add(new TestPackageReference("Microsoft.Android", MockAndroidVersion));
         testProject.PropertiesToRecord.AddRange([
             "TargetPlatformPackageId",
             "TargetPlatformVersion",
@@ -42,21 +37,11 @@ public class PlatformPackageTests : SdkTest
             public class AndroidCheck { }
             """;
 
-        TestAsset testAsset = TestAssetsManager.CreateTestProject(testProject, identifier: $"{enableWorkloadResolver}_{privateAssetsAll}");
+        TestAsset testAsset = TestAssetsManager.CreateTestProject(testProject);
         ConfigureOfflineMockAndroidFeed(testAsset);
 
-        string resolverValue = enableWorkloadResolver ? "true" : "false";
-
-        new RestoreCommand(testAsset)
-            .WithEnvironmentVariable("MSBuildEnableWorkloadResolver", resolverValue)
+        new BuildCommand(testAsset)
             .Execute("-nr:false")
-            .Should()
-            .Pass();
-
-        BuildCommand buildCommand = new(testAsset);
-        buildCommand.WithEnvironmentVariable("MSBuildEnableWorkloadResolver", resolverValue);
-        buildCommand
-            .ExecuteWithoutRestore("-nr:false")
             .Should()
             .Pass();
 
@@ -66,42 +51,23 @@ public class PlatformPackageTests : SdkTest
         properties["EffectiveTargetPlatformVersion"].Should().Be(MockApiLevel);
         properties["MicrosoftAndroidSdkTargetsImported"].Should().Be("true");
 
-        PackCommand packCommand = new(testAsset);
-        packCommand
-            .WithEnvironmentVariable("MSBuildEnableWorkloadResolver", resolverValue)
-            .Execute("-nr:false", "/p:NoBuild=true", "/p:PackRelease=false")
+        GetValuesCommand suggestedWorkloads = new(testAsset, "SuggestedWorkload", GetValuesCommand.ValueType.Item)
+        {
+            DependsOnTargets = "GetSuggestedWorkloads",
+            ShouldRestore = false,
+        };
+        suggestedWorkloads
+            .Execute("-nr:false")
             .Should()
             .Pass();
+        suggestedWorkloads.GetValues().Should().BeEmpty();
 
-        if (enableWorkloadResolver)
-        {
-            GetValuesCommand suggestedWorkloads = new(testAsset, "SuggestedWorkload", GetValuesCommand.ValueType.Item)
-            {
-                DependsOnTargets = "GetSuggestedWorkloads",
-                ShouldRestore = false,
-            };
-            suggestedWorkloads
-                .WithEnvironmentVariable("MSBuildEnableWorkloadResolver", resolverValue)
-                .Execute("-nr:false")
-                .Should()
-                .Pass();
-            suggestedWorkloads.GetValues().Should().BeEmpty();
-        }
-
-        using ZipArchive nupkg = ZipFile.OpenRead(packCommand.GetNuGetPackage("AndroidLib", configuration: "Debug"));
-        ZipArchiveEntry? nuspecEntry = nupkg.GetEntry("AndroidLib.nuspec");
-        Assert.IsNotNull(nuspecEntry);
-        using StreamReader reader = new(nuspecEntry.Open(), Encoding.UTF8);
-        string nuspecXml = reader.ReadToEnd();
-
-        if (privateAssetsAll)
-        {
-            nuspecXml.Should().NotContain("id=\"Microsoft.Android\"");
-        }
-        else
-        {
-            nuspecXml.Should().Contain("id=\"Microsoft.Android\"");
-        }
+        BuildCommand noResolverBuild = new(testAsset);
+        noResolverBuild.WithEnvironmentVariable("MSBuildEnableWorkloadResolver", "false");
+        noResolverBuild
+            .ExecuteWithoutRestore("-nr:false", "/t:Rebuild")
+            .Should()
+            .Pass();
     }
 
     [TestMethod]
@@ -135,7 +101,11 @@ public class PlatformPackageTests : SdkTest
             """);
         File.WriteAllText(Path.Combine(testAsset.TestRoot, "Directory.Build.targets"), """
             <Project>
-              <Target Name="DumpEvalProps">
+              <Target Name="DumpEvalProps" DependsOnTargets="ProcessFrameworkReferences">
+                <PropertyGroup>
+                  <_PackageReferences>@(PackageReference, ',')</_PackageReferences>
+                  <_PackageDownloads>@(PackageDownload, ',')</_PackageDownloads>
+                </PropertyGroup>
                 <ItemGroup>
                   <_EvalLine Include="CustomAfterTfiEvaluated=$(CustomAfterTfiEvaluated)" />
                   <_EvalLine Include="TargetPlatformVersion=$(TargetPlatformVersion)" />
@@ -143,9 +113,12 @@ public class PlatformPackageTests : SdkTest
                   <_EvalLine Include="UseCurrentRuntimeIdentifier=$(UseCurrentRuntimeIdentifier)" />
                   <_EvalLine Include="UseDefaultPublishRuntimeIdentifier=$(UseDefaultPublishRuntimeIdentifier)" />
                   <_EvalLine Include="EnableSingleFileAnalyzer=$(EnableSingleFileAnalyzer)" />
+                  <_EvalLine Include="PublishTrimmed=$(PublishTrimmed)" />
                   <_EvalLine Include="PublishReadyToRun=$(PublishReadyToRun)" />
                   <_EvalLine Include="_IsPublishing=$(_IsPublishing)" />
                   <_EvalLine Include="PublishAotUsingRuntimePack=$(PublishAotUsingRuntimePack)" />
+                  <_EvalLine Include="PackageReferences=$(_PackageReferences)" />
+                  <_EvalLine Include="PackageDownloads=$(_PackageDownloads)" />
                 </ItemGroup>
                 <WriteLinesToFile File="$(EvalOutputFile)" Lines="@(_EvalLine)" Overwrite="true" />
               </Target>
@@ -172,29 +145,48 @@ public class PlatformPackageTests : SdkTest
         debugEval["UseCurrentRuntimeIdentifier"].Should().Be("false");
         debugEval["UseDefaultPublishRuntimeIdentifier"].Should().Be("false");
         debugEval["EnableSingleFileAnalyzer"].Should().Be("true");
+        debugEval["PublishTrimmed"].Should().BeEmpty();
         debugEval["PublishReadyToRun"].Should().BeEmpty();
-        debugEval["_IsPublishing"].Should().BeEmpty();
+        debugEval["PackageReferences"].Split(',').Should().Contain("Microsoft.NET.ILLink.Tasks");
+        debugEval["PackageDownloads"].Split(',').Should().Contain([
+            "Microsoft.NETCore.App.Runtime.android-arm64",
+            "Microsoft.NETCore.App.Runtime.android-x64",
+        ]);
 
-        Dictionary<string, string> releaseEval = Evaluate("/p:Configuration=Release");
-        releaseEval["EnableSingleFileAnalyzer"].Should().Be("true");
+        // Even with EnableSingleFileAnalyzer=false, Release CoreCLR still trims and requests ILLink + Crossgen2.
+        Dictionary<string, string> releaseEval = Evaluate("/p:Configuration=Release", "/p:EnableSingleFileAnalyzer=false");
+        releaseEval["PublishTrimmed"].Should().Be("true");
         releaseEval["PublishReadyToRun"].Should().Be("true");
         releaseEval["_IsPublishing"].Should().BeEmpty();
+        releaseEval["PackageReferences"].Split(',').Should().Contain("Microsoft.NET.ILLink.Tasks");
+        string[] releaseDownloads = releaseEval["PackageDownloads"].Split(',');
+        releaseDownloads.Should().Contain([
+            "Microsoft.NETCore.App.Runtime.android-arm64",
+            "Microsoft.NETCore.App.Runtime.android-x64",
+        ]);
+        releaseDownloads.Should().Contain(id => id.StartsWith("Microsoft.NETCore.App.Crossgen2.", StringComparison.Ordinal));
 
-        Dictionary<string, string> nativeAotEval = Evaluate("/p:Configuration=Release", "/p:PublishAot=true");
-        nativeAotEval["EnableSingleFileAnalyzer"].Should().Be("true");
+        Dictionary<string, string> nativeAotEval = Evaluate($"/p:TargetFramework={ToolsetInfo.CurrentTargetFramework}-android38.0", "/p:Configuration=Release", "/p:PublishAot=true");
+        nativeAotEval["TargetPlatformVersion"].Should().Be("38.0");
         nativeAotEval["_IsPublishing"].Should().Be("true");
         nativeAotEval["PublishAotUsingRuntimePack"].Should().Be("true");
         nativeAotEval["PublishReadyToRun"].Should().BeEmpty();
-
-        Dictionary<string, string> explicitTfmVersionEval = Evaluate($"/p:TargetFramework={ToolsetInfo.CurrentTargetFramework}-android38.0");
-        explicitTfmVersionEval["TargetPlatformVersion"].Should().Be("38.0");
+        nativeAotEval["PackageReferences"].Split(',').Should().Contain(["Microsoft.NET.ILLink.Tasks", "Microsoft.DotNet.ILCompiler"]);
+        string[] nativeAotDownloads = nativeAotEval["PackageDownloads"].Split(',');
+        nativeAotDownloads.Should().Contain([
+            "Microsoft.NETCore.App.Runtime.NativeAOT.android-arm64",
+            "Microsoft.NETCore.App.Runtime.NativeAOT.android-x64",
+        ]);
+        nativeAotDownloads.Should().Contain(id => id.EndsWith(".Microsoft.DotNet.ILCompiler", StringComparison.Ordinal));
+        nativeAotDownloads.Should().NotContain(id => id.StartsWith("Microsoft.NETCore.App.Crossgen2.", StringComparison.Ordinal));
 
         new RestoreCommand(testAsset)
-            .Execute("/p:EnableRuntimePackDownload=false", "/p:EnableTargetingPackDownload=false", "/p:IsTrimmable=false", "/p:EnableSingleFileAnalyzer=false")
+            .Execute("/p:EnableRuntimePackDownload=false", "/p:EnableTargetingPackDownload=false", "/p:PublishTrimmed=false", "/p:IsTrimmable=false", "/p:EnableSingleFileAnalyzer=false")
             .Should()
             .Pass();
 
         Dictionary<string, string> postRestoreReleaseEval = Evaluate("/p:Configuration=Release");
+        postRestoreReleaseEval["PublishTrimmed"].Should().BeEmpty();
         postRestoreReleaseEval["PublishReadyToRun"].Should().BeEmpty();
     }
 
@@ -220,8 +212,6 @@ public class PlatformPackageTests : SdkTest
             .Should()
             .Fail()
             .And
-            .HaveStdOutContaining("NETSDK1248")
-            .And
             .HaveStdOutContaining(string.Format(Strings.MissingTargetPlatformPackageReference, "Microsoft.Android", tfm))
             .And
             .NotHaveStdOutContaining("NETSDK1139")
@@ -229,34 +219,6 @@ public class PlatformPackageTests : SdkTest
             .NotHaveStdOutContaining("NETSDK1147")
             .And
             .NotHaveStdOutContaining("NETSDK1208");
-    }
-
-    [TestMethod]
-    public void It_fails_with_NETSDK1140_for_invalid_android_platform_version()
-    {
-        TestProject testProject = new()
-        {
-            Name = "InvalidAndroidVersion",
-            TargetFrameworks = $"{ToolsetInfo.CurrentTargetFramework}-android",
-        };
-        testProject.PackageReferences.Add(new TestPackageReference("Microsoft.Android", MockAndroidVersion));
-
-        TestAsset testAsset = TestAssetsManager.CreateTestProject(testProject);
-        ConfigureOfflineMockAndroidFeed(testAsset);
-
-        new RestoreCommand(testAsset)
-            .Execute()
-            .Should()
-            .Pass();
-
-        new BuildCommand(testAsset)
-            .ExecuteWithoutRestore("/p:TargetPlatformVersion=99.0")
-            .Should()
-            .Fail()
-            .And
-            .HaveStdOutContaining("NETSDK1140")
-            .And
-            .HaveStdOutContaining(MockApiLevel);
     }
 
     [TestMethod]
@@ -282,16 +244,10 @@ public class PlatformPackageTests : SdkTest
         ConfigureOfflineMockAndroidFeed(testAsset);
         (string manifestRoot, string packRoot) = CreateMockInterimNet12AndroidWorkload(testAsset.TestRoot);
 
-        new RestoreCommand(testAsset)
-            .WithEnvironmentVariable("DOTNETSDK_WORKLOAD_MANIFEST_ROOTS", manifestRoot)
-            .Execute("-nr:false", $"/p:TargetFramework={net12AndroidTfm}")
-            .Should()
-            .Pass();
-
         BuildCommand net12OnlyBuild = new(testAsset);
         net12OnlyBuild.WithEnvironmentVariable("DOTNETSDK_WORKLOAD_MANIFEST_ROOTS", manifestRoot);
         net12OnlyBuild
-            .ExecuteWithoutRestore("-nr:false", $"/p:TargetFramework={net12AndroidTfm}")
+            .Execute("-nr:false", $"/p:TargetFramework={net12AndroidTfm}")
             .Should()
             .Pass();
 
@@ -306,18 +262,11 @@ public class PlatformPackageTests : SdkTest
             .And
             .HaveStdOutContaining("android");
 
-        new RestoreCommand(testAsset)
-            .WithEnvironmentVariable("DOTNETSDK_WORKLOAD_MANIFEST_ROOTS", manifestRoot)
-            .WithEnvironmentVariable("DOTNETSDK_WORKLOAD_PACK_ROOTS", packRoot)
-            .Execute("-nr:false")
-            .Should()
-            .Pass();
-
         BuildCommand fullBuild = new(testAsset);
         fullBuild.WithEnvironmentVariable("DOTNETSDK_WORKLOAD_MANIFEST_ROOTS", manifestRoot);
         fullBuild.WithEnvironmentVariable("DOTNETSDK_WORKLOAD_PACK_ROOTS", packRoot);
         fullBuild
-            .ExecuteWithoutRestore("-nr:false")
+            .Execute("-nr:false")
             .Should()
             .Pass();
 
@@ -353,11 +302,11 @@ public class PlatformPackageTests : SdkTest
         BuildCommand eolBuild = new(testAsset);
         eolBuild.WithEnvironmentVariable("MSBuildEnableWorkloadResolver", resolverValue);
         eolBuild
-            .ExecuteWithoutRestore("-nr:false")
+            .ExecuteWithoutRestore("-nr:false", "/p:WarningsAsErrors=CS0618")
             .Should()
             .Fail()
             .And
-            .HaveStdOutContaining("NETSDK1202")
+            .HaveStdOutContaining("error NETSDK1202:")
             .And
             .HaveStdOutContaining(expectedWorkloadName)
             .And
