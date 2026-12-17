@@ -195,6 +195,12 @@ Maintainers often found these problems in CLI reviews:
   ([#26427](https://github.com/dotnet/sdk/pull/26427), [#27042](https://github.com/dotnet/sdk/pull/27042)).
   Do not rename existing telemetry properties
   ([#29131](https://github.com/dotnet/sdk/pull/29131)).
+- **Machine-readable output.** When an option value makes a command write
+  machine-readable output to stdout, such as `--format json`, opt that option in from the
+  command's managed parser with `RouteVerboseToStdErrWhen` or
+  `RouteVerboseToStdErrWhenJson` from [`ParserOptionActions.cs`](dotnet/ParserOptionActions.cs).
+  Verbose output, including global `-d`/`--diagnostics` output, then goes to stderr
+  ([#57429](https://github.com/dotnet/sdk/issues/57429)).
 
 ## Per-command services
 
