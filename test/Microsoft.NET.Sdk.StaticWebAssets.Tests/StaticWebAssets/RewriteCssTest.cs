@@ -299,6 +299,60 @@ public class RewriteCssTest
     }
 
     [TestMethod]
+    [DataRow(
+        ".parent { @media (max-width: 600px) { &:hover, & > .button {} } }",
+        ".parent[TestScope] { @media (max-width: 600px) { &:hover, & > .button[TestScope] {} } }",
+        DisplayName = "Nesting selector targets the parent or a child inside a nested at-rule")]
+    [DataRow(
+        """.parent { [title="Tom & Jerry"] {} }""",
+        """.parent[TestScope] { [title="Tom & Jerry"][TestScope] {} }""",
+        DisplayName = "Ampersand in an attribute value is not a nesting selector")]
+    [DataRow(
+        ".parent { ::deep .child {} & .wrapper ::deep .child {} }",
+        ".parent[TestScope] {  .child {} & .wrapper[TestScope]  .child {} }",
+        DisplayName = "Leading deep uses the parent scope; non-leading deep scopes the preceding selector")]
+    [DataRow(
+        ".parent { ::deep .child { @media (min-width: 1px) { .grandchild {} } } } .outer ::deep .inner { .leaf {} }",
+        ".parent[TestScope] {  .child { @media (min-width: 1px) { .grandchild {} } } } .outer[TestScope]  .inner { .leaf {} }",
+        DisplayName = "Rules nested under a deep rule are not scoped")]
+    [DataRow(
+        ".p { .c {} margin: 0; } .q { .d {} color: red }",
+        ".p[TestScope] { .c[TestScope] {} margin: 0; } .q[TestScope] { .d[TestScope] {} color: red }",
+        DisplayName = "Declarations after a nested rule are not scoped")]
+    [DataRow(
+        ".parent { .child { color: red;",
+        ".parent[TestScope] { .child[TestScope] { color: red;",
+        DisplayName = "Scopes a nested rule in an unclosed block")]
+    public void RewritesNestedSelectors(string css, string expected)
+    {
+        var result = RewriteCss.AddScopeToSelectors("file.css", css, "TestScope", out var errors);
+
+        Assert.IsEmpty(errors);
+        Assert.AreEqual(expected, result);
+    }
+
+    [TestMethod]
+    [DataRow(
+        @".parent { \2d\2d config: { color: red; } { color: blue; }; .child {} }",
+        @".parent[TestScope] { \2d\2d config: { color: red; } { color: blue; }; .child[TestScope] {} }",
+        DisplayName = "Consecutive brace blocks in an escaped custom property are not rules")]
+    [DataRow(
+        ".parent { background: url(foo[}bar); .child {} }",
+        ".parent[TestScope] { background: url(foo[}bar); .child[TestScope] {} }",
+        DisplayName = "Brackets and braces in an unquoted URL are not structural")]
+    [DataRow(
+        ".parent { content: \"line\\\r\n; .not-a-rule {}\"; .child {} }",
+        ".parent[TestScope] { content: \"line\\\r\n; .not-a-rule {}\"; .child[TestScope] {} }",
+        DisplayName = "An escaped newline keeps apparent selectors inside a string")]
+    public void IgnoresRuleDelimitersInDeclarationValues(string css, string expected)
+    {
+        var result = RewriteCss.AddScopeToSelectors("file.css", css, "TestScope", out var errors);
+
+        Assert.IsEmpty(errors);
+        Assert.AreEqual(expected, result);
+    }
+
+    [TestMethod]
     public void AddsScopeToKeyframeNames()
     {
         // Arrange/act

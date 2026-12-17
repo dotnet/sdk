@@ -429,7 +429,7 @@ The build pipeline is extensible through `GenerateComputedBuildStaticWebAssets` 
 
 ### Scoped CSS (`Microsoft.NET.Sdk.StaticWebAssets.ScopedCss.targets`)
 
-`.razor.css` files → compute unique scope identifiers → rewrite CSS selectors with scope attributes → concatenate into a single bundle (`{ProjectName}.styles.css`). The bundle becomes a `Computed` asset.
+`.razor.css` files → compute unique scope identifiers → rewrite CSS selectors with scope attributes → concatenate into a single bundle (`{ProjectName}.styles.css`). The bundle becomes a `Computed` asset. Because `Microsoft.Css.Parser` does not recognize nested rules, `NestedRuleScanner` locates nested selectors for `RewriteCss` to scope without flattening the stylesheet. Nested selectors are scoped in place; matching the scope-attribute placement of equivalent flattened selectors is out of scope.
 
 ### JS Modules (`Microsoft.NET.Sdk.StaticWebAssets.JSModules.targets`)
 
