@@ -7,6 +7,7 @@ using Microsoft.DotNet.Cli.CommandLine;
 using Microsoft.DotNet.Cli.Commands.Restore;
 using Microsoft.DotNet.Cli.Commands.Run;
 using Microsoft.DotNet.Cli.Commands.Test;
+using Microsoft.DotNet.Cli.MSBuild.Tests;
 using Microsoft.DotNet.Cli.Utils;
 using BuildCommand = Microsoft.DotNet.Cli.Commands.Build.BuildCommand;
 using PackCommand = Microsoft.DotNet.Cli.Commands.Pack.PackCommand;
@@ -70,6 +71,7 @@ public class CommonOptionsTests : SdkTest
     [TestMethod]
     [DataRow("build")]
     [DataRow("publish")]
+    [DoNotParallelize] // Child dotnet processes in other classes inherit Configuration without acquiring an environment lock.
     public void ConfigurationPropertyOverridesEnvironmentVariable(string command)
     {
         string? originalConfiguration = Environment.GetEnvironmentVariable("Configuration");
@@ -114,6 +116,7 @@ public class CommonOptionsTests : SdkTest
     [DataRow(true, false)]
     [DataRow(false, true)]
     [DataRow(true, true)]
+    [DoNotParallelize] // Child dotnet processes in other classes inherit Configuration without acquiring an environment lock.
     public void ConfigurationForwardingPreservesExplicitOrderAndOnlyMovesItsDefault(bool configurationFirst, bool explicitConfiguration)
     {
         string? originalConfiguration = Environment.GetEnvironmentVariable("Configuration");
@@ -153,6 +156,7 @@ public class CommonOptionsTests : SdkTest
     [DataRow("build", true)]
     [DataRow("publish", true)]
     [DataRow("pack", true)]
+    [DoNotParallelize] // Child dotnet processes in other classes inherit Configuration without acquiring an environment lock.
     public void FinalMSBuildArgumentsRespectConfigurationPrecedence(string command, bool explicitConfiguration)
     {
         string? originalConfiguration = Environment.GetEnvironmentVariable("Configuration");
@@ -163,11 +167,13 @@ public class CommonOptionsTests : SdkTest
             string[] arguments = explicitConfiguration
                 ? [Path.Combine(asset.Path, "HelloWorld.csproj"), "--no-restore", "-p:Other=Value;configuration=Debug", "-c", "OptionConfiguration"]
                 : [Path.Combine(asset.Path, "HelloWorld.csproj"), "-p:Other=Value;configuration=Debug"];
+            const string msbuildPath = "<msbuildpath>";
+            var services = TestCommandServices.CreateNonLLM();
             var restoringCommand = (RestoringCommand)(command switch
             {
-                "build" => BuildCommand.FromArgs(arguments),
-                "publish" => PublishCommand.FromArgs(arguments, CancellationToken.None),
-                _ => PackCommand.FromArgs(arguments, CancellationToken.None)
+                "build" => BuildCommand.FromArgs(arguments, msbuildPath, services),
+                "publish" => PublishCommand.FromArgs(arguments, TestContext.CancellationToken, msbuildPath, services),
+                _ => PackCommand.FromArgs(arguments, TestContext.CancellationToken, msbuildPath, services)
             });
             var finalArgs = MSBuildArgs.AnalyzeMSBuildArguments(restoringCommand.MSBuildArguments,
                 CommonOptions.CreatePropertyOption(), CommonOptions.CreateRestorePropertyOption());
@@ -188,6 +194,7 @@ public class CommonOptionsTests : SdkTest
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
+    [DoNotParallelize] // Child dotnet processes in other classes inherit Configuration without acquiring an environment lock.
     public void RunAndMTPBuildOptionsRespectConfigurationPrecedence(bool explicitConfiguration)
     {
         string? originalConfiguration = Environment.GetEnvironmentVariable("Configuration");
@@ -220,6 +227,7 @@ public class CommonOptionsTests : SdkTest
     [DataRow("publish", false)]
     [DataRow("build", true)]
     [DataRow("publish", true)]
+    [DoNotParallelize] // Child dotnet processes in other classes inherit Configuration without acquiring an environment lock.
     public void ConfigurationEnvironmentDefaultAndExplicitOptionArePreserved(string command, bool explicitConfiguration)
     {
         string? originalConfiguration = Environment.GetEnvironmentVariable("Configuration");
