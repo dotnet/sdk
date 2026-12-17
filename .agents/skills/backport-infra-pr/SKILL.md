@@ -44,9 +44,9 @@ Target **every** returned branch directly. Do not rely on inter-branch merge flo
 
 For each branch, record one status:
 
-- **Already fixed:** the change is already present. In a sparse clone, `git apply --check --reverse` succeeds for the source patch (`gh pr diff <number> --patch`).
+- **Already fixed:** the change is already present. In a sparse clone, `git apply --check --reverse` succeeds for the aggregate source diff (`gh pr diff <number>`, without `--patch`). Use this same aggregate diff for the forward applicability check; obtain the mail patch separately for `git am`.
 - **Backport open:** an open PR targets the branch and references the source PR. Check `gh pr list --base <branch> --search "<number>"` and the source PR's earlier `/backport` replies.
-- **Not applicable:** the affected files or code don't exist on the branch. Say why.
+- **Not applicable:** the change depends on existing files or code that are absent on the branch. Missing files that the source patch adds are not a reason to skip it; check whether those additions apply. Say why.
 - **Needs backport:** none of the above. Record whether `git apply --check` succeeds.
 
 ### 4. Confirm the plan
@@ -66,7 +66,7 @@ gh pr comment <url> --body "/backport to <branch>"
 
 Watch the source PR for the workflow's reply, which links the new PR or reports a conflict. For conflicts, backport manually:
 
-1. In a temporary sparse clone, create `<user>/backport-<number>-<band>` from `origin/<branch>`.
+1. In a temporary sparse clone, create `<user>/backport-<number>-<channel>-<band>` (for example, `<user>/backport-57472-10.0-1xx`) from `origin/<branch>`.
 2. Apply the patch with `git am -3`.
 3. Resolve only unambiguous conflicts. Otherwise, stop and report the conflict.
 4. Run `git diff --check`.
