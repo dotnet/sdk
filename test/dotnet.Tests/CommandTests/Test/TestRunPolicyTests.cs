@@ -102,6 +102,72 @@ public class TestRunPolicyTests
     }
 
     [TestMethod]
+    public void ExitingOneOfMultipleActiveApplicationsKeepsTimeoutRunning()
+    {
+        var timeProvider = new ManualTimeProvider();
+        using var policy = new TestRunPolicy(maximumFailedTests: null, timeout: TimeSpan.FromSeconds(1), timeProvider: timeProvider);
+        policy.OnTestApplicationStarted();
+        policy.OnTestApplicationStarted();
+
+        policy.OnTestApplicationExited();
+
+        policy.Reason.Should().Be(TestRunCancellationReason.None);
+        policy.Token.IsCancellationRequested.Should().BeFalse();
+
+        timeProvider.Advance(TimeSpan.FromSeconds(1));
+
+        policy.Reason.Should().Be(TestRunCancellationReason.Timeout);
+    }
+
+    [TestMethod]
+    public void ExitingWithoutMatchingStartThrows()
+    {
+        using var policy = new TestRunPolicy(maximumFailedTests: null, timeout: TimeSpan.FromSeconds(1));
+
+        Assert.ThrowsExactly<InvalidOperationException>(policy.OnTestApplicationExited);
+    }
+
+    [TestMethod]
+    public void ExitingAtDeadlineCancelsEvenIfTimerCallbackHasNotRun()
+    {
+        var timeProvider = new ManualTimeProvider();
+        using var policy = new TestRunPolicy(maximumFailedTests: null, timeout: TimeSpan.FromSeconds(1), timeProvider: timeProvider);
+        policy.OnTestApplicationStarted();
+        timeProvider.Advance(TimeSpan.FromSeconds(1), dispatchTimer: false);
+
+        policy.OnTestApplicationExited();
+
+        policy.Reason.Should().Be(TestRunCancellationReason.Timeout);
+        policy.Token.IsCancellationRequested.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public void QueuedTimeoutCallbackDoesNotCancelAfterLastApplicationExits()
+    {
+        var timeProvider = new ManualTimeProvider();
+        using var policy = new TestRunPolicy(maximumFailedTests: null, timeout: TimeSpan.FromSeconds(1), timeProvider: timeProvider);
+        policy.OnTestApplicationStarted();
+        policy.OnTestApplicationExited();
+
+        timeProvider.DispatchQueuedTimerCallback();
+
+        policy.Reason.Should().Be(TestRunCancellationReason.None);
+        policy.Token.IsCancellationRequested.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void StartingApplicationAfterDisposalDoesNotScheduleTimer()
+    {
+        var timeProvider = new ManualTimeProvider();
+        var policy = new TestRunPolicy(maximumFailedTests: null, timeout: TimeSpan.FromSeconds(1), timeProvider: timeProvider);
+        policy.Dispose();
+
+        policy.OnTestApplicationStarted();
+
+        timeProvider.HasCreatedTimer.Should().BeFalse();
+    }
+
+    [TestMethod]
     public async Task TimeoutOnlyCountsTimeWithActiveTestApplications()
     {
         CancellationToken cancellationToken = TestContext.CancellationToken;
@@ -199,11 +265,18 @@ public class TestRunPolicyTests
             }
         }
 
-        public void Advance(TimeSpan elapsed)
+        public bool HasCreatedTimer => _timer is not null;
+
+        public void Advance(TimeSpan elapsed, bool dispatchTimer = true)
         {
             long timestamp = Interlocked.Add(ref _timestamp, elapsed.Ticks);
-            _timer?.InvokeIfDue(timestamp);
+            if (dispatchTimer)
+            {
+                _timer?.InvokeIfDue(timestamp);
+            }
         }
+
+        public void DispatchQueuedTimerCallback() => _timer!.InvokeCallback();
 
         private sealed class ManualTimer(
             ManualTimeProvider timeProvider,
@@ -256,8 +329,10 @@ public class TestRunPolicyTests
                     _dueTimestamp = long.MaxValue;
                 }
 
-                callback(state);
+                InvokeCallback();
             }
+
+            public void InvokeCallback() => callback(state);
         }
     }
 }

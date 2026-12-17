@@ -23,4 +23,8 @@ public enum ProcessLifecycleTestMode
     CooperativeApp,
     SignalOwningChild,
     BlockedBeforeAppStart,
+    IgnoringCancellationChild,
+    MtpLifecycle,
+    MtpSigTermLifecycle,
+    MSBuildExternal,
 }
