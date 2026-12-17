@@ -229,21 +229,6 @@
       <_RuntimeComponentResources Include="wasi-experimental"
                                   Title=".NET 12.0 Wasi Experimental"
                                   Description=".NET 12.0 Experimental SDK and tooling for WASI"/>
-      <_RuntimeComponentResources Include="microsoft-net-runtime-android"
-                                  Title=".NET 12.0 Android Build Tools"
-                                  Description="Build tools for Android compilation and native linking."/>
-      <_RuntimeComponentResources Include="microsoft-net-runtime-android-aot"
-                                  Title=".NET 12.0 Android Build Tools (AoT)"
-                                  Description="Build tools for Android ahead-of-time (AoT) compilation and native linking."/>
-      <_RuntimeComponentResources Include="microsoft-net-runtime-ios"
-                                  Title=".NET 12.0 iOS Build Tools"
-                                  Description="Build tools for iOS compilation and native linking."/>
-      <_RuntimeComponentResources Include="microsoft-net-runtime-tvos"
-                                  Title=".NET 12.0 tvOS Build Tools"
-                                  Description="Build tools for tvOS compilation and native linking."/>
-      <_RuntimeComponentResources Include="microsoft-net-runtime-maccatalyst"
-                                  Title=".NET 12.0 Mac Catalyst Build Tools"
-                                  Description="Build tools for Mac Catalyst compilation and native linking."/>
 
       <_RuntimeComponentResources Include="microsoft-net-runtime-mono-tooling-net11"
                                   Title=".NET 11.0 Shared Mobile Build Tools"
