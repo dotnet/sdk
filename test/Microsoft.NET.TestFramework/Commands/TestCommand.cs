@@ -48,26 +48,6 @@ namespace Microsoft.NET.TestFramework.Commands
 
         public Encoding? StandardOutputEncoding { get; set; }
 
-        /// <summary>
-        /// Maximum time <see cref="Execute(IEnumerable{string})"/> waits for the command's process. When it expires,
-        /// hang diagnostics are written, the process tree is killed and the command throws <see cref="TimeoutException"/>.
-        /// <see langword="null"/> disables the limit. Defaults to the number of minutes in the
-        /// DOTNET_SDK_TEST_COMMAND_TIMEOUT_MINUTES environment variable (zero disables it), or 20 minutes,
-        /// and is disabled when a debugger is attached to the test host.
-        /// </summary>
-        public TimeSpan? CommandTimeout { get; set; } = CommandHangWatchdog.GetConfiguredTimeout();
-
-        /// <summary>
-        /// Directory for the report and dump written when <see cref="CommandTimeout"/> expires. Defaults to
-        /// HELIX_WORKITEM_UPLOAD_ROOT so that Helix uploads them, or a folder under the temporary directory.
-        /// </summary>
-        public string? HangDiagnosticsDirectory { get; set; }
-
-        /// <summary>
-        /// When true (the default), a dump of a .NET child process is written when <see cref="CommandTimeout"/> expires.
-        /// </summary>
-        public bool CollectHangDump { get; set; } = true;
-
         protected TestCommand(ITestOutputHelper log)
         {
             Log = log;
@@ -266,23 +246,7 @@ namespace Microsoft.NET.TestFramework.Commands
             var display = $"{fileToShow} {string.Join(" ", spec.Arguments)}";
 
             Log.WriteLine($"Executing '{display}':");
-            CommandResult result;
-            using (CommandHangWatchdog? watchdog = CommandHangWatchdog.Start(display, CommandTimeout, HangDiagnosticsDirectory, CollectHangDump, Log))
-            {
-                Action<Process>? processStarted = ProcessStartedHandler;
-                if (watchdog is not null)
-                {
-                    processStarted = process =>
-                    {
-                        watchdog.OnProcessStarted(process);
-                        ProcessStartedHandler?.Invoke(process);
-                    };
-                }
-
-                result = command.Execute(processStarted, ProcessLifecycle.CancellationToken);
-                watchdog?.Complete();
-            }
-
+            var result = command.Execute(ProcessStartedHandler, ProcessLifecycle.CancellationToken);
             Log.WriteLine($"Command '{display}' exited with exit code {result.ExitCode}.");
 
             // On failure, dump the already-captured output so the cause is visible in test logs.

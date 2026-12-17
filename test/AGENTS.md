@@ -36,14 +36,6 @@ Guidance for changes under `test/`.
   `DisableTestBinlogCapture = true`. Explicit logger destinations remain in place,
   with changed logs archived for retention. See the [run-tests skill](../.agents/skills/run-tests/SKILL.md)
   for local retention and response-file behavior.
-- **Command hang watchdog.** `TestCommand.Execute` stops waiting for a command after
-  `CommandTimeout` (default 20 minutes; set `DOTNET_SDK_TEST_COMMAND_TIMEOUT_MINUTES`,
-  where `0` disables it; disabled under a debugger). It writes a `command-hang-*.txt` report
-  (child state, including an exit the test host never observed, and the process tree) and a
-  dump of a .NET child to `HELIX_WORKITEM_UPLOAD_ROOT`, kills the tree and throws
-  `TimeoutException`. A test that legitimately runs one command for longer should raise
-  `CommandTimeout` on that command rather than disable the watchdog globally. See
-  [`CommandHangWatchdog`](Microsoft.NET.TestFramework/Commands/CommandHangWatchdog.cs).
 - **Test asset placement.** Put test inputs (projects, packages, workloads, etc.) in
   `test/TestAssets/`. They are automatically deployed to Helix via `test/UnitTests.proj`.
 - **Prefer `TestProject` and the existing helpers and assets.** Change project XML
