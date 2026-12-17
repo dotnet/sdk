@@ -168,13 +168,17 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             nugetDownloader.DelayGetLatestPackageVersionUntil = releaseVersionChecks.Task;
 
             var firstCheck = manifestUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(TestContext.CancellationToken);
+            Task secondCheck = Task.CompletedTask;
             try
             {
                 firstCheck.IsCompleted.Should().BeFalse();
                 nugetDownloader.GetLatestPackageVersionCallParams.Should().HaveCount(_installedManifests.Length);
                 File.Exists(sentinelPath).Should().BeTrue();
 
-                await manifestUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(TestContext.CancellationToken);
+                // A second check within the interval must return without probing; if it probed, it would
+                // wait on the delayed version checks, so assert completion rather than awaiting it here.
+                secondCheck = manifestUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(TestContext.CancellationToken);
+                secondCheck.IsCompleted.Should().BeTrue();
                 nugetDownloader.GetLatestPackageVersionCallParams.Should().HaveCount(_installedManifests.Length);
             }
             finally
@@ -183,6 +187,7 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             }
 
             await firstCheck;
+            await secondCheck;
             nugetDownloader.DownloadCallParams.Should().BeEmpty();
         }
 

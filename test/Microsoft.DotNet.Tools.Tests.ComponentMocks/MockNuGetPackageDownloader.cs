@@ -149,11 +149,11 @@ namespace Microsoft.DotNet.Cli.NuGetPackageDownloader
                 ? Task.FromResult(GetHighestPackageVersion())
                 : Task.FromException<NuGetVersion>(new NuGetPackageNotFoundException(string.Format(CliStrings.IsNotFoundInNuGetFeeds, packageId, MOCK_FEEDS_TEXT)));
 
-            return DelayGetLatestPackageVersionUntil is { } delay ? DelayResultAsync(delay, result) : result;
+            return DelayGetLatestPackageVersionUntil is { } delay ? DelayResultAsync(delay, result, cancellationToken) : result;
 
-            static async Task<NuGetVersion> DelayResultAsync(Task delay, Task<NuGetVersion> result)
+            static async Task<NuGetVersion> DelayResultAsync(Task delay, Task<NuGetVersion> result, CancellationToken cancellationToken)
             {
-                await delay;
+                await delay.WaitAsync(cancellationToken);
                 return await result;
             }
         }
