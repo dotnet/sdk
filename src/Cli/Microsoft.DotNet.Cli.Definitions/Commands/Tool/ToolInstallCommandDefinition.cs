@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.CommandLine;
+using Microsoft.DotNet.Cli.CommandLine;
 
 namespace Microsoft.DotNet.Cli.Commands.Tool.Install;
 
@@ -19,6 +20,7 @@ internal sealed class ToolInstallCommandDefinition : ToolUpdateInstallCommandDef
     // Don't use the common options version as we don't want this to be a forwarded option
     public readonly Option<string> ArchitectureOption = new("--arch", "-a")
     {
+        TelemetryPolicy = TargetPlatformOptions.ArchitectureTelemetryPolicy,
         Description = CommandDefinitionStrings.ArchitectureOptionDescription
     };
 

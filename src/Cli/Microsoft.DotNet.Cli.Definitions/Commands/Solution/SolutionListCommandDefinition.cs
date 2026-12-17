@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.CommandLine;
+using Microsoft.DotNet.Cli.CommandLine;
 
 namespace Microsoft.DotNet.Cli.Commands.Solution.List;
 
@@ -18,7 +19,7 @@ public sealed class SolutionListCommandDefinition : Command
         Description = CommandDefinitionStrings.SolutionListFormatOptionDescription,
         Arity = ArgumentArity.ExactlyOne,
         DefaultValueFactory = _ => "table"
-    }.AcceptOnlyFromAmong("table", "json");
+    }.AcceptOnlyFromAmongWithTracking("table", "json");
 
     public SolutionListCommandDefinition()
         : base("list", CommandDefinitionStrings.ListAppFullName)

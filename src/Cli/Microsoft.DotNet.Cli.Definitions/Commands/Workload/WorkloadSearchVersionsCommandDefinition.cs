@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.CommandLine;
+using Microsoft.DotNet.Cli.CommandLine;
 
 namespace Microsoft.DotNet.Cli.Commands.Workload.Search;
 
@@ -20,10 +21,11 @@ internal sealed class WorkloadSearchVersionsCommandDefinition : WorkloadCommandD
 
     public readonly Option<string> FormatOption = new("--format")
     {
+        TelemetryPolicy = TelemetryValuePolicy.AllowList("json", "list"),
         Description = CommandDefinitionStrings.FormatOptionDescription
     };
 
-    public readonly Option<bool> IncludePreviewsOption = new("--include-previews");
+    public readonly Option<bool> IncludePreviewsOption = new Option<bool>("--include-previews");
 
     public readonly Option<FileInfo> ConfigOption = CreateConfigOption();
 

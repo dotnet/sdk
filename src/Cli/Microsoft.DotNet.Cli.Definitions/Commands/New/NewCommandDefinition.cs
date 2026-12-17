@@ -180,10 +180,10 @@ public sealed class NewCommandDefinition : Command
         Recursive = true
     };
 
-    public static Argument<string> CreateShortNameArgument() => new(ShortNameArgumentName)
+    public static Argument<string> CreateShortNameArgument() => new Argument<string>(ShortNameArgumentName)
     {
         Description = CommandDefinitionStrings.Command_Instantiate_Argument_ShortName,
         Arity = new ArgumentArity(0, 1),
         Hidden = true
-    };
+    }.WithTelemetry(TelemetryValuePolicy.Hash);
 }

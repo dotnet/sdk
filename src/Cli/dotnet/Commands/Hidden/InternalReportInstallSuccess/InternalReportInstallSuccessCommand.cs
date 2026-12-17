@@ -3,7 +3,6 @@
 
 using System.CommandLine;
 using Microsoft.DotNet.Cli.Telemetry;
-using Microsoft.DotNet.Cli.Utils;
 using Microsoft.DotNet.Utilities;
 
 namespace Microsoft.DotNet.Cli.Commands.Hidden.InternalReportInstallSuccess;
@@ -27,12 +26,12 @@ public class InternalReportInstallSuccessCommand
     {
         var definition = (InternalReportInstallSuccessCommandDefinition)result.CommandResult.Command;
         var exeName = Path.GetFileName(result.GetValue(definition.Argument));
+        ArgumentNullException.ThrowIfNull(exeName);
 
-        var filter = new TelemetryFilter(Sha256Hasher.HashWithNormalizedCasing);
-        foreach (var e in filter.Filter(new InstallerSuccessReport(exeName)))
+        telemetry.TrackEvent("install/reportsuccess", new Dictionary<string, string?>
         {
-            telemetry.TrackEvent(e.EventName, e.Properties);
-        }
+            ["exeName"] = Sha256Hasher.HashWithNormalizedCasing(exeName)
+        });
     }
 
     internal class ThreadBlockingTelemetry : ITelemetryClient

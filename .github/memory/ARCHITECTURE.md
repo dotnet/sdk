@@ -40,6 +40,16 @@ is the command registry. [`Parser.cs`](../../src/Cli/dotnet/Parser.cs) attaches 
 or AOT actions to that common tree. Keep definitions dependency-light and AOT-safe;
 managed-only behavior is excluded from the AOT build with `#if !CLI_AOT`.
 
+Command definitions also own explicit telemetry collection metadata through
+[`SymbolTelemetryExtensions`](../../src/Cli/Microsoft.DotNet.Cli.CommandLine/SymbolTelemetryExtensions.cs).
+The shared
+[`CommandInvocationTelemetry`](../../src/Cli/dotnet/Telemetry/CommandInvocationTelemetry.cs)
+collector captures approved parser data and emits one completion event.
+[`Program`](../../src/Cli/dotnet/Program.cs) emits completion for managed execution
+(including AOT fallback), and
+[`NativeEntryPoint`](../../src/Cli/dotnet-aot/NativeEntryPoint.cs) emits completion
+when it executes the command in-process.
+
 ### MSBuild SDK Import Pair
 
 A project using `Sdk="Microsoft.NET.Sdk"` imports

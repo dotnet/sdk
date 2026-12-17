@@ -16,7 +16,8 @@ internal sealed class NuGetCommandDefinition : Command
         Arity = ArgumentArity.Zero
     };
 
-    public readonly Option<string> VerbosityOption = new("--verbosity", "-v");
+    public readonly Option<string> VerbosityOption = new Option<string>("--verbosity", "-v")
+        .WithTelemetry(TelemetryValuePolicy.AllowList("quiet", "normal", "detailed"));
 
     public readonly NuGetDeleteCommandDefinition DeleteCommand = new();
     public readonly NuGetLocalsCommandDefinition LocalsCommand = new();
@@ -24,6 +25,7 @@ internal sealed class NuGetCommandDefinition : Command
     public readonly NuGetVerifyCommandDefinition VerifyCommand = new();
     public readonly NuGetTrustCommandDefinition TrustCommand = new();
     public readonly NuGetSignCommandDefinition SignCommand = new();
+    public readonly NuGetWhyCommandDefinition WhyCommand = new();
 
     public NuGetCommandDefinition()
         : base("nuget")
@@ -41,9 +43,58 @@ internal sealed class NuGetCommandDefinition : Command
         Subcommands.Add(VerifyCommand);
         Subcommands.Add(TrustCommand);
         Subcommands.Add(SignCommand);
+        Subcommands.Add(WhyCommand);
+    }
+}
 
-        // TODO: https://github.com/dotnet/sdk/issues/52661
-        // Add `why` and `package` command definitions. They are currently only added to the implementation.
+/// <summary>
+/// Static shape of NuGet's <c>dotnet nuget why</c> command, so the AOT CLI resolves the same command
+/// identity (and telemetry) as the managed CLI. The managed CLI replaces this definition with NuGet's
+/// own command and copies the telemetry metadata from here.
+/// </summary>
+/// <remarks>
+/// Mirrors <see href="https://github.com/NuGet/NuGet.Client/blob/dev/src/NuGet.Core/NuGet.CommandLine.XPlat/Commands/Why/WhyCommand.cs">WhyCommand.Register</see>.
+/// Descriptions are intentionally empty: help for the <c>nuget</c> tree is always forwarded to NuGet.
+/// TODO: https://github.com/dotnet/sdk/issues/52661 - use NuGet's definition directly.
+/// </remarks>
+public sealed class NuGetWhyCommandDefinition : Command
+{
+    public readonly Argument<string> PathArgument = new("PROJECT|SOLUTION|FILE")
+    {
+        // NuGet uses ZeroOrMore with a custom parser that takes at most one token, because a
+        // ZeroOrOne first argument would otherwise consume the required PACKAGE argument.
+        Arity = ArgumentArity.ZeroOrMore,
+        CustomParser = result =>
+        {
+            bool hasPath = result.Tokens.Count > 1
+                || (result.Tokens.Count == 1 && (File.Exists(result.Tokens[0].Value) || Directory.Exists(result.Tokens[0].Value)));
+            if (hasPath)
+            {
+                result.OnlyTake(1);
+                return result.Tokens[0].Value;
+            }
+
+            result.OnlyTake(0);
+            return Directory.GetCurrentDirectory();
+        }
+    };
+
+    public readonly Argument<string> PackageArgument = new("PACKAGE")
+    {
+        Arity = ArgumentArity.ExactlyOne
+    };
+
+    public readonly Option<List<string>> FrameworkOption = new Option<List<string>>("--framework", "-f")
+    {
+        Arity = ArgumentArity.OneOrMore
+    }.WithTelemetry(CommonOptions.FrameworkTelemetryPolicy);
+
+    public NuGetWhyCommandDefinition()
+        : base("why")
+    {
+        Arguments.Add(PathArgument);
+        Arguments.Add(PackageArgument);
+        Options.Add(FrameworkOption);
     }
 }
 
@@ -112,7 +163,7 @@ public sealed class NuGetLocalsCommandDefinition : Command
         : base("locals")
     {
         FoldersArgument = new Argument<string>("folders");
-        FoldersArgument.AcceptOnlyFromAmong(["all", "http-cache", "global-packages", "plugins-cache", "temp"]);
+        FoldersArgument.AcceptOnlyFromAmongWithTracking(["all", "http-cache", "global-packages", "plugins-cache", "temp"]);
 
         Arguments.Add(FoldersArgument);
 
@@ -319,7 +370,7 @@ public sealed class NuGetTrustCertificateCommandDefinition : NuGetTrustSubcomman
     public readonly Option<string> AlgorithmOption = new Option<string>("--algorithm")
     {
         DefaultValueFactory = _ => "SHA256"
-    }.AcceptOnlyFromAmong("SHA256", "SHA384", "SHA512");
+    }.AcceptOnlyFromAmongWithTracking("SHA256", "SHA384", "SHA512");
 
     public NuGetTrustCertificateCommandDefinition(NuGetTrustCommandDefinition parent)
         : base("certificate", parent)
@@ -363,13 +414,17 @@ public sealed class NuGetSignCommandDefinition : Command
     public readonly Option<string> OutputOption = new("--output", "-o");
     public readonly Option<string> CertificatePathOption = new("--certificate-path");
     public readonly Option<string> CertificateStoreNameOption = new("--certificate-store-name");
-    public readonly Option<string> CertificateStoreLocationOption = new("--certificate-store-location");
+    public readonly Option<string> CertificateStoreLocationOption = new Option<string>("--certificate-store-location")
+        .WithTelemetry(TelemetryValuePolicy.AllowList(Enum.GetNames<System.Security.Cryptography.X509Certificates.StoreLocation>()));
     public readonly Option<string> CertificateSubjectNameOption = new("--certificate-subject-name");
     public readonly Option<string> CertificateFingerprintOption = new("--certificate-fingerprint");
     public readonly Option<string> CertificatePasswordOption = new("--certificate-password");
-    public readonly Option<string> HashAlgorithmOption = new("--hash-algorithm");
+    private static readonly TelemetryValuePolicy s_hashAlgorithmTelemetryPolicy = TelemetryValuePolicy.AllowList("SHA256", "SHA384", "SHA512");
+    public readonly Option<string> HashAlgorithmOption = new Option<string>("--hash-algorithm")
+        .WithTelemetry(s_hashAlgorithmTelemetryPolicy);
     public readonly Option<string> TimestamperOption = new("--timestamper");
-    public readonly Option<string> TimestampHashAlgorithmOption = new("--timestamp-hash-algorithm");
+    public readonly Option<string> TimestampHashAlgorithmOption = new Option<string>("--timestamp-hash-algorithm")
+        .WithTelemetry(s_hashAlgorithmTelemetryPolicy);
 
     public readonly Option<bool> OverwriteOption = new("--overwrite")
     {

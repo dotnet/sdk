@@ -23,6 +23,7 @@ internal abstract class WorkloadCommandDefinitionBase(string name, string descri
 
     public static Argument<IEnumerable<string>> CreateWorkloadIdArgument() => new("workloadId")
     {
+        TelemetryPolicy = TelemetryValuePolicy.Hash,
         HelpName = CommandDefinitionStrings.WorkloadIdArgumentName,
         Arity = ArgumentArity.OneOrMore,
         Description = CommandDefinitionStrings.WorkloadIdArgumentDescription

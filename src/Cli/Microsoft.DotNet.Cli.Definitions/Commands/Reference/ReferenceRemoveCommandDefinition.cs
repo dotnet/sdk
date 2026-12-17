@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.CommandLine;
+using Microsoft.DotNet.Cli.CommandLine;
 
 namespace Microsoft.DotNet.Cli.Commands.Reference.Remove;
 
@@ -36,6 +37,7 @@ internal abstract class ReferenceRemoveCommandDefinitionBase : Command
 
     public static Option<string> CreateFrameworkOption() => new("--framework", "-f")
     {
+        TelemetryPolicy = CommonOptions.FrameworkTelemetryPolicy,
         Description = CommandDefinitionStrings.ReferenceRemoveCmdFrameworkDescription,
         HelpName = CommandDefinitionStrings.CommonCmdFramework
     };

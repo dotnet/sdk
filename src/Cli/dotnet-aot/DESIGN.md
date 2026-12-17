@@ -298,6 +298,14 @@ sequenceDiagram
     end
 ```
 
+Invocation telemetry uses the shared
+[`CommandInvocationTelemetry`](../dotnet/Telemetry/CommandInvocationTelemetry.cs) collector.
+[`NativeEntryPoint`](NativeEntryPoint.cs) owns completion only for in-process execution.
+When an action requests managed fallback, it relinquishes ownership before entering the managed CLI.
+The executing runtime emits one `command/complete` event.
+See the [invocation contract](../../../documentation/project-docs/telemetry.md#commandcomplete)
+for collection policies and migration details.
+
 ### Layer 3 — `dotnet.dll` (Managed CLI)
 
 The existing managed CLI, unchanged. It contains all commands, telemetry,

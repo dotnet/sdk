@@ -853,7 +853,7 @@ public partial class NativeEntryPointTests
                         hostfxrPath: "",
                         args: ["aotteltool"]));
 
-                events.Should().Contain("toplevelparser/command");
+                events.Should().NotContain("toplevelparser/command");
                 events.Should().Contain("commandresolution/commandresolved");
             }
             finally
@@ -865,12 +865,12 @@ public partial class NativeEntryPointTests
     }
 
     [TestMethod]
-    public void ExecuteCore_AotDisabled_DefersToManagedHost_DoesNotEmitParserTelemetry()
+    public void ExecuteCore_AotDisabled_DefersToManagedHost_DoesNotEmitLegacyTelemetry()
     {
         WithEnvRestore(() =>
         {
             // With AOT disabled the bridge defers straight to the managed host, which is the process
-            // that owns the "classic" parser/resolution telemetry. The bridge must NOT emit those
+            // that owns invocation/resolution telemetry. The bridge must NOT emit those
             // events itself, otherwise they would be double-counted once the managed CLI runs.
             Environment.SetEnvironmentVariable("DOTNET_CLI_ENABLEAOT", "false");
 

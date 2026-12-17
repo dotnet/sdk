@@ -58,7 +58,7 @@ internal abstract partial class TestCommandDefinition
             Description = CommandDefinitionStrings.CmdResultsDirectoryLayoutDescription,
             HelpName = CommandDefinitionStrings.CmdResultsDirectoryLayoutName,
             Arity = ArgumentArity.ExactlyOne
-        }.AcceptOnlyFromAmong("flat", "per-module");
+        }.AcceptOnlyFromAmongWithTracking("flat", "per-module");
 
         public const string ConfigFileOptionName = "--config-file";
 
@@ -164,7 +164,7 @@ internal abstract partial class TestCommandDefinition
             Description = CommandDefinitionStrings.CmdListTestsDescription,
             HelpName = $"{ListTestsFormatText}|{ListTestsFormatJson}",
             Arity = ArgumentArity.ZeroOrOne
-        }.AcceptOnlyFromAmong(ListTestsFormatText, ListTestsFormatJson);
+        }.AcceptOnlyFromAmongWithTracking(ListTestsFormatText, ListTestsFormatJson);
 
         public readonly Option<bool> NoLaunchProfileOption = new("--no-launch-profile")
         {

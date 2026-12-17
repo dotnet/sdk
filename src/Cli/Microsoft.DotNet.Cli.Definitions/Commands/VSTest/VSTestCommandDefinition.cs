@@ -12,15 +12,18 @@ internal sealed class VSTestCommandDefinition : Command
 
     public const string TestPlatformOptionName = "--Platform";
 
-    public readonly Option<string> TestPlatformOption = new(TestPlatformOptionName);
+    public readonly Option<string> TestPlatformOption = new Option<string>(TestPlatformOptionName)
+        .WithTelemetry(TargetPlatformOptions.ArchitectureTelemetryPolicy);
 
     public const string TestFrameworkOptionName = "--Framework";
 
-    public readonly Option<string> TestFrameworkOption = new(TestFrameworkOptionName);
+    public readonly Option<string> TestFrameworkOption = new Option<string>(TestFrameworkOptionName)
+        .WithTelemetry(CommonOptions.FrameworkTelemetryPolicy);
 
     public const string TestLoggerOptionName = "--logger";
 
-    public readonly Option<string[]> TestLoggerOption = new(TestLoggerOptionName);
+    public readonly Option<string[]> TestLoggerOption = new Option<string[]>(TestLoggerOptionName)
+        .WithTelemetry(TelemetryValuePolicy.Hash);
 
     public VSTestCommandDefinition()
         : base("vstest")
