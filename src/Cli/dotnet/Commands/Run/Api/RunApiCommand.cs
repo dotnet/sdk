@@ -146,7 +146,8 @@ internal abstract class RunApiInput
                 msbuildArgs: msbuildArgs,
                 applicationArgs: [],
                 readCodeFromStdin: false,
-                environmentVariables: ReadOnlyDictionary<string, string>.Empty);
+                environmentVariables: ReadOnlyDictionary<string, string>.Empty,
+                environmentProvider: new EnvironmentProvider());
 
             var result = runCommand.ReadLaunchProfileSettings(
                 buildCommand.CreateProjectInstance,
