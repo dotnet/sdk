@@ -33,6 +33,7 @@ namespace Microsoft.NetCore.Analyzers.Performance
             public ConcurrentDictionary<IMethodSymbol, bool> MethodsAssignedToDelegate { get; } = new(SymbolEqualityComparer.Default);
 
             public INamedTypeSymbol? Void { get; private set; }
+            private INamedTypeSymbol? Unknown { get; set; }
             private Func<ISymbol, bool>? _checkVisibility;
 
             private Collector()
@@ -56,6 +57,7 @@ namespace Microsoft.NetCore.Analyzers.Performance
                 MethodsAssignedToDelegate.Clear();
 
                 Void = null;
+                Unknown = null;
                 _checkVisibility = null;
 
                 static void DrainDictionary<T, U>(ConcurrentDictionary<T, PooledConcurrentSet<U>> d)
@@ -70,10 +72,11 @@ namespace Microsoft.NetCore.Analyzers.Performance
                 }
             }
 
-            public static Collector GetInstance(INamedTypeSymbol voidType, Func<ISymbol, bool> visibilityChecker)
+            public static Collector GetInstance(INamedTypeSymbol voidType, INamedTypeSymbol unknownType, Func<ISymbol, bool> visibilityChecker)
             {
                 var c = _pool.Allocate();
                 c.Void = voidType;
+                c.Unknown = unknownType;
                 c._checkVisibility = visibilityChecker;
                 return c;
             }
