@@ -130,13 +130,36 @@ public static partial class ProcessLifecycleTestApp
             }
         }
 
-        using CancellationTokenRegistration registration = childMode is "uncooperative" or "repeated"
+        using IDisposable softCancellationTimeout =
+            childMode is "repeated" or "extended-grace"
+                ? ProcessLifecycle.OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan)
+                : null!;
+        using CancellationTokenRegistration registration =
+            childMode is "cooperative" or "uncooperative" or "repeated" or "extended-grace"
             ? cancellationToken.Register(() => WriteMarker(markerPath, "signal-cancelled"))
             : default;
         // Cooperative cancellation tests must not race the automatic shutdown deadline on busy workers.
         using IDisposable? cooperativeTimeout = childMode == "cooperative"
             ? ProcessLifecycle.OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan)
             : null;
+
+        // Register before publishing readiness, and wait for the callback rather than the token's
+        // wait handle, which is signaled before callbacks run.
+        using ManualResetEventSlim forcefulCancelled = new();
+        using CancellationTokenRegistration forcefulRegistration =
+            childMode == "forceful-cooperative"
+                ? ProcessLifecycle.ForcefulCancellationToken.Register(() =>
+                {
+                    try
+                    {
+                        WriteMarker(markerPath, "forceful-cancelled");
+                    }
+                    finally
+                    {
+                        forcefulCancelled.Set();
+                    }
+                })
+                : default;
 
         if (childMode is not ("signal-owning-child" or "blocked-before-app-start"))
         {
@@ -145,8 +168,6 @@ public static partial class ProcessLifecycleTestApp
 
         if (childMode == "repeated")
         {
-            using IDisposable softCancellationTimeout =
-                ProcessLifecycle.OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan);
             Thread.Sleep(Timeout.Infinite);
         }
 
@@ -157,17 +178,13 @@ public static partial class ProcessLifecycleTestApp
 
         if (childMode == "forceful-cooperative")
         {
-            ProcessLifecycle.ForcefulCancellationToken.WaitHandle.WaitOne();
-            WriteMarker(markerPath, "forceful-cancelled");
+            forcefulCancelled.Wait();
             return GetSignalExitCode(cancellationToken);
         }
 
         if (childMode == "extended-grace")
         {
             cancellationToken.WaitHandle.WaitOne();
-            using IDisposable softCancellationTimeout =
-                ProcessLifecycle.OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan);
-            WriteMarker(markerPath, "signal-cancelled");
             Thread.Sleep(TimeSpan.FromMilliseconds(750));
             WriteMarker(markerPath, "override-completed");
             return GetSignalExitCode(cancellationToken);
@@ -208,6 +225,8 @@ public static partial class ProcessLifecycleTestApp
         using FileStream stream = new(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
         using StreamWriter writer = new(stream);
         writer.Write(value);
+        writer.Flush();
+        using FileStream sentinel = new(path + "." + value, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
     }
 
     private sealed class BlockingReporter(string markerPath) : IReporter
