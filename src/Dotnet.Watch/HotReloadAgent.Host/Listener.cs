@@ -112,6 +112,10 @@ internal sealed class Listener(Transport transport, IHotReloadAgent agent, int p
                     await ReadAndReportDiagnosticsAsync(request.Stream, cancellationToken).ConfigureAwait(false);
                     break;
 
+                case RequestType.ReportUpdateStarted:
+                    await ReadAndReportUpdateStartedAsync(request.Stream, cancellationToken).ConfigureAwait(false);
+                    break;
+
                 case RequestType.InitialUpdatesCompleted when initialUpdates:
                     return;
 
@@ -204,6 +208,14 @@ internal sealed class Listener(Transport transport, IHotReloadAgent agent, int p
         var logEntries = agent.Reporter.GetAndClearLogEntries(request.ResponseLoggingLevel);
 
         // Handler failures are logged and do not fail the request.
+        await SendResponseAsync(new UpdateResponse(logEntries, success: true), cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask ReadAndReportUpdateStartedAsync(Stream stream, CancellationToken cancellationToken)
+    {
+        var request = await ReportUpdateStartedRequest.ReadAsync(stream, cancellationToken).ConfigureAwait(false);
+        agent.ReportUpdateStarted();
+        var logEntries = agent.Reporter.GetAndClearLogEntries(request.ResponseLoggingLevel);
         await SendResponseAsync(new UpdateResponse(logEntries, success: true), cancellationToken).ConfigureAwait(false);
     }
 

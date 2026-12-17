@@ -53,6 +53,8 @@ internal sealed partial class TerminalTestReporter : IDisposable
     /// non-TTY, or ANSI not supported) there is no point allocating per-test running-state.
     /// </summary>
     private readonly bool _showActiveTests;
+    private readonly TestProgressTracker? _progressTracker;
+    internal bool IsRetry => _isRetry;
 
     private int _handshakeFailuresCount;
 
@@ -119,6 +121,13 @@ internal sealed partial class TerminalTestReporter : IDisposable
 
         _terminalWithProgress = new TestProgressStateAwareTerminal(terminal, showProgress);
         _showActiveTests = _options.ShowActiveTests && showProgress;
+
+        // Module units are drawn only by the cursor renderer. When nothing else consumes the tracker, a console that
+        // redirects its output or cannot render live ANSI must not make the SDK advertise progress nobody can show.
+        _progressTracker = _options.ProgressTracker is { } progressTracker
+            && (!_options.ProgressTrackerRequiresLiveRenderer || showProgress)
+                ? progressTracker
+                : null;
     }
 
     public void TestExecutionStarted(DateTimeOffset testStartTime, int workerCount, bool isDiscovery, bool isHelp, bool isRetry)
