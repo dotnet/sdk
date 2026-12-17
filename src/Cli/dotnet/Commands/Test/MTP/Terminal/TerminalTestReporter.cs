@@ -2060,6 +2060,8 @@ internal sealed partial class TerminalTestReporter : IDisposable
             _ => TerminalColor.Default,
         };
 
+    internal void RefreshProgress() => _terminalWithProgress.RefreshProgress();
+
     public void TestInProgress(
         string assembly,
         string? targetFramework,
