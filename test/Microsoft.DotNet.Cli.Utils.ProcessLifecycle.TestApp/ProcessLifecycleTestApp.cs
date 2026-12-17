@@ -72,6 +72,24 @@ public static partial class ProcessLifecycleTestApp
             ? cancellationToken.Register(() => WriteMarker(markerPath, "signal-cancelled"))
             : default;
 
+        // Register before publishing readiness, and wait for the callback rather than the token's
+        // wait handle, which is signaled before callbacks run.
+        using ManualResetEventSlim forcefulCancelled = new();
+        using CancellationTokenRegistration forcefulRegistration =
+            childMode == "forceful-cooperative"
+                ? ProcessLifecycle.ForcefulCancellationToken.Register(() =>
+                {
+                    try
+                    {
+                        WriteMarker(markerPath, "forceful-cancelled");
+                    }
+                    finally
+                    {
+                        forcefulCancelled.Set();
+                    }
+                })
+                : default;
+
         WriteMarker(markerPath, "ready");
 
         if (childMode == "repeated")
@@ -86,10 +104,7 @@ public static partial class ProcessLifecycleTestApp
 
         if (childMode == "forceful-cooperative")
         {
-            using CancellationTokenRegistration forcefulRegistration =
-                ProcessLifecycle.ForcefulCancellationToken.Register(
-                    () => WriteMarker(markerPath, "forceful-cancelled"));
-            ProcessLifecycle.ForcefulCancellationToken.WaitHandle.WaitOne();
+            forcefulCancelled.Wait();
             return GetSignalExitCode(cancellationToken);
         }
 
