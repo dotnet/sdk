@@ -62,18 +62,19 @@ namespace Microsoft.NET.Sdk.WorkloadManifestReader.Tests
         }
 
         [TestMethod]
-        public void BuiltSdkManifests_ComposeWithEmptyCurrentMobileStubs()
+        public void BuiltSdkManifests_ComposeWithoutBundledMobileWorkloads()
         {
             var dotnetRoot = SdkTestContext.Current.ToolsetUnderTest.DotNetRoot;
             var sdkVersion = SdkTestContext.Current.ToolsetUnderTest.SdkVersion;
             var manifestProvider = new SdkDirectoryWorkloadManifestProvider(dotnetRoot, sdkVersion, userProfileDir: null, globalJsonPath: null);
             var resolver = WorkloadResolver.Create(manifestProvider, dotnetRoot, sdkVersion, userProfileDir: null);
 
-            resolver.GetExtendedWorkloads(resolver.GetAvailableWorkloads().Select(w => w.Id)).ToList().Should().NotBeEmpty();
+            var availableWorkloads = resolver.GetAvailableWorkloads().Select(w => w.Id).ToList();
+            resolver.GetExtendedWorkloads(availableWorkloads).ToList().Should().NotBeEmpty();
 
-            foreach (var stub in new[] { "microsoft-net-runtime-android", "microsoft-net-runtime-android-aot", "microsoft-net-runtime-ios", "microsoft-net-runtime-maccatalyst", "microsoft-net-runtime-tvos" })
+            foreach (var workload in new[] { "android", "ios", "maccatalyst", "macos", "maui", "tvos" })
             {
-                resolver.GetPacksInWorkload(new WorkloadId(stub)).Should().BeEmpty();
+                availableWorkloads.Should().NotContain(new WorkloadId(workload));
             }
         }
     }

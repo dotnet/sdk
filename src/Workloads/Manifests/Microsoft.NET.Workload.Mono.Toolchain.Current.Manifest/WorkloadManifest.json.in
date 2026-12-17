@@ -32,21 +32,6 @@
       "extends": [ "microsoft-net-runtime-mono-tooling" ],
       "platforms": [ "win-x64", "win-arm64", "linux-x64", "linux-arm64", "linux-musl-x64", "linux-musl-arm64", "osx-x64", "osx-arm64" ]
     },
-    "microsoft-net-runtime-android": {
-      "abstract": true
-    },
-    "microsoft-net-runtime-android-aot": {
-      "abstract": true
-    },
-    "microsoft-net-runtime-ios": {
-      "abstract": true
-    },
-    "microsoft-net-runtime-maccatalyst": {
-      "abstract": true
-    },
-    "microsoft-net-runtime-tvos": {
-      "abstract": true
-    },
     "microsoft-net-runtime-mono-tooling": {
       "abstract": true,
       "description": "Shared native build tooling",
