@@ -32,7 +32,16 @@ public static class ProgressFormatting
     public static string FormatProgressDescription(string action, InstallComponent component, string version) =>
         $"{action} {component.GetDisplayName()} {version}";
 
+    /// <summary>Builds a structured progress label for renderers that align individual fields.</summary>
+    public static ProgressDescription CreateProgressDescription(string action, InstallComponent component, string version) =>
+        new(action, component.GetDisplayName(), version);
+
     /// <summary>Formats bytes as MB without renderer-specific alignment.</summary>
     public static string FormatMB(long bytes) =>
         FormattableString.Invariant($"{bytes / (1024.0 * 1024.0):F1} MB");
+}
+
+public sealed record ProgressDescription(string Action, string Component, string Version)
+{
+    public override string ToString() => $"{Action} {Component} {Version}";
 }

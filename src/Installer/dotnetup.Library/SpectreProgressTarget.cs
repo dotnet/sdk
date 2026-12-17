@@ -42,10 +42,24 @@ public class SpectreProgressTarget : IProgressTarget
         }
 
         public IProgressTask AddTask(string description, double maxValue)
+            => AddTask(description, new SpectreProgressTaskDescription(description), maxValue, action: null);
+
+        public IProgressTask AddTask(ProgressDescription description, double maxValue)
+            => AddTask(
+                description.ToString(),
+                new SpectreProgressTaskDescription(description),
+                maxValue,
+                description.Action == ProgressFormatting.ActionInstalling ? description.Action : null);
+
+        private ShimmerProgressTask AddTask(
+            string description,
+            SpectreProgressTaskDescription taskDescription,
+            double maxValue,
+            string? action)
         {
             var progressTask = _progressContext.AddTask(description, maxValue: maxValue);
-            var adapter = new SpectreProgressTaskAdapter(progressTask, this, description);
-            var shimmer = new ShimmerProgressTask(adapter, description);
+            var adapter = new SpectreProgressTaskAdapter(progressTask, this, taskDescription);
+            var shimmer = new ShimmerProgressTask(adapter, description, action);
             lock (_lock)
             {
                 _tasks.Add(adapter);
@@ -75,7 +89,11 @@ public class SpectreProgressTarget : IProgressTarget
 
         private void RenderDescriptions()
         {
-            int width = _tasks.Max(task => task.Description.Length);
+            var width = new SpectreProgressTaskWidths(
+                _tasks.Max(task => task.Widths.Action),
+                _tasks.Max(task => task.Widths.Component),
+                _tasks.Max(task => task.Widths.Version),
+                _tasks.Max(task => task.Widths.Detail));
             foreach (var task in _tasks)
             {
                 task.Render(width);
@@ -85,11 +103,12 @@ public class SpectreProgressTarget : IProgressTarget
         private sealed class SpectreProgressTaskAdapter(
             Spectre.Console.ProgressTask task,
             Reporter reporter,
-            string description) : IProgressTask, IProgressTaskDisplay
+            SpectreProgressTaskDescription description) : IProgressTask, IProgressTaskDisplay
         {
-            private readonly SpectreProgressTaskDescription _description = new(description);
+            private readonly SpectreProgressTaskDescription _description = description;
 
             public string Description => _description.Description;
+            public SpectreProgressTaskWidths Widths => _description.Widths;
             public bool WantsIntermediateProgress => true;
 
             public void Report(double value, double? maxValue = null, string? detail = null)
@@ -108,12 +127,18 @@ public class SpectreProgressTarget : IProgressTarget
                 reporter.UpdateTask(() => _description.Complete(description, detail));
             }
 
+            public void Complete(ProgressDescription description, string? detail = null)
+            {
+                task.Value = task.MaxValue;
+                reporter.UpdateTask(() => _description.Complete(description, detail));
+            }
+
             // This controls the temporary shimmer override. Report only changes detail; Complete changes
             // the underlying Description, after ShimmerProgressTask clears the override.
-            public void SetDisplayDescription(string? description, string? detail, bool isMarkup) =>
-                reporter.UpdateTask(() => _description.SetDisplayDescription(description, detail, isMarkup));
+            public void SetDisplayAction(string? action, string? detail, bool isMarkup) =>
+                reporter.UpdateTask(() => _description.SetDisplayAction(action, detail, isMarkup));
 
-            public void Render(int width) => task.Description = _description.Render(width);
+            public void Render(SpectreProgressTaskWidths widths) => task.Description = _description.Render(widths);
         }
     }
 }
