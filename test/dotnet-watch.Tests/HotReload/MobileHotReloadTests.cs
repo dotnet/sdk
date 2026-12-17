@@ -22,7 +22,7 @@ public class MobileHotReloadTests : DotNetWatchTestBase
         var testAsset = TestAssets.CopyTestAsset("WatchMobileApp")
             .WithSource();
         var programPath = Path.Combine(testAsset.Path, "Program.cs");
-        AddConnectionHandlers(programPath);
+        AddInitializationHandler(programPath);
 
         App.Start(testAsset, []);
 
@@ -42,17 +42,17 @@ public class MobileHotReloadTests : DotNetWatchTestBase
             """Console.WriteLine("Changed!");"""));
 
         await App.AssertOutputLineStartsWith("Changed!");
-        await App.WaitUntilOutputContains("Exception from 'ConnectionHandler.ReportConnectionEstablished': System.InvalidOperationException: Connection handler failed");
+        await App.WaitUntilOutputContains("Exception from 'InitializationHandler.OnInitialized': System.InvalidOperationException: Handler failed");
     }
 
     [TestMethod]
     [DataRow("ws://127.0.0.1:0", null)]
     [DataRow("http://127.0.0.1:0", "Invalid DOTNET_WATCH_HOTRELOAD_WEBSOCKET_ENDPOINT")]
-    public void ReportsConnectionFailureWithoutWatch(string endpoint, string? expectedReason)
+    public void ReportsInitializationFailureWithoutWatch(string endpoint, string? expectedReason)
     {
         var testAsset = TestAssets.CopyTestAsset("WatchMobileApp", identifier: expectedReason == null ? "Unavailable" : "InvalidEndpoint").WithSource();
         var programPath = Path.Combine(testAsset.Path, "Program.cs");
-        AddConnectionHandlers(programPath);
+        AddInitializationHandler(programPath);
         File.WriteAllText(programPath, File.ReadAllText(programPath).Replace("while (true)", "while (args.Length == 0)"));
 
         var watchDirectory = Path.GetDirectoryName(typeof(HotReloadAppModel).Assembly.Location)!;
@@ -82,21 +82,25 @@ public class MobileHotReloadTests : DotNetWatchTestBase
         Assert.Contains($"{failure}{Environment.NewLine}Started", output);
     }
 
-    private static void AddConnectionHandlers(string programPath)
+    private static void AddInitializationHandler(string programPath)
     {
         var source = File.ReadAllText(programPath).Replace("// <metadata update handler placeholder>", """
-            [assembly: System.Reflection.Metadata.MetadataUpdateHandler(typeof(ConnectionHandler))]
+            [assembly: System.Reflection.Metadata.MetadataUpdateHandler(typeof(InitializationHandler))]
             """) + """
 
-            class ConnectionHandler
+            class InitializationHandler
             {
-                private static void ReportConnectionEstablished()
+                private static void OnInitialized(string? errorMessage)
                 {
-                    Console.WriteLine("<Connection established>");
-                    throw new InvalidOperationException("Connection handler failed");
-                }
+                    if (errorMessage != null)
+                    {
+                        Console.WriteLine($"Failed to establish connection: {errorMessage}");
+                        return;
+                    }
 
-                private static void ReportConnectionFailed(string message) => Console.WriteLine($"Failed to establish connection: {message}");
+                    Console.WriteLine("<Connection established>");
+                    throw new InvalidOperationException("Handler failed");
+                }
             }
             """;
 

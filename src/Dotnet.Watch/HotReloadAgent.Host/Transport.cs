@@ -25,9 +25,9 @@ internal abstract class Transport(Action<string> log) : IDisposable
         }
     }
 
-    public static Transport? TryCreate(Action<string> log, out string? webSocketError, int timeoutMS = 5000)
+    public static Transport? TryCreate(Action<string> log, out string? errorMessage, int timeoutMS = 5000)
     {
-        webSocketError = null;
+        errorMessage = null;
         var namedPipeName = Environment.GetEnvironmentVariable(AgentEnvironmentVariables.DotNetWatchHotReloadNamedPipeName);
         if (!string.IsNullOrEmpty(namedPipeName))
         {
@@ -41,14 +41,16 @@ internal abstract class Transport(Action<string> log) : IDisposable
             if (!Uri.TryCreate(webSocketEndpoint, UriKind.Absolute, out var uri) ||
                 uri.Scheme is not ("ws" or "wss"))
             {
-                webSocketError = $"Invalid {AgentEnvironmentVariables.DotNetWatchHotReloadWebSocketEndpoint} (expected a ws:// or wss:// URL).";
+                errorMessage = $"Invalid {AgentEnvironmentVariables.DotNetWatchHotReloadWebSocketEndpoint} (expected a ws:// or wss:// URL).";
+                log(errorMessage);
                 return null;
             }
 
             var serverPublicKey = Environment.GetEnvironmentVariable(AgentEnvironmentVariables.DotNetWatchHotReloadWebSocketKey);
             if (string.IsNullOrEmpty(serverPublicKey))
             {
-                webSocketError = $"{AgentEnvironmentVariables.DotNetWatchHotReloadWebSocketKey} must be set when using a WebSocket endpoint.";
+                errorMessage = $"{AgentEnvironmentVariables.DotNetWatchHotReloadWebSocketKey} must be set when using a WebSocket endpoint.";
+                log(errorMessage);
                 return null;
             }
 

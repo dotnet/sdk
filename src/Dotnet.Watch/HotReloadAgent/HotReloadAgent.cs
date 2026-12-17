@@ -297,8 +297,8 @@ internal sealed class HotReloadAgent : IDisposable, IHotReloadAgent
     public void ReportUpdateStarted()
         => _metadataUpdateHandlerInvoker.ReportUpdateStarted();
 
-    public void ReportConnectionEstablished()
-        => _metadataUpdateHandlerInvoker.ReportConnectionStatus(failureMessage: null);
+    public void ReportInitialized(string? errorMessage)
+        => _metadataUpdateHandlerInvoker.ReportInitialized(errorMessage);
 
     /// <summary>
     /// Clear any hot-reload specific environment variables. This prevents child processes from being

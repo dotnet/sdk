@@ -22,7 +22,7 @@ internal sealed class Listener(Transport transport, IHotReloadAgent agent, int p
 
     public Task Listen(CancellationToken cancellationToken)
     {
-        // Connect to the pipe synchronously.
+        // Connect synchronously.
         //
         // If a debugger is attached and there is a breakpoint in the startup code connecting asynchronously would
         // set up a race between this code connecting to the server, and the breakpoint being hit. If the breakpoint
@@ -77,17 +77,13 @@ internal sealed class Listener(Transport transport, IHotReloadAgent agent, int p
         {
             await transport.SendAsync(response, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception e) when (transport is WebSocketTransport &&
-            (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested))
+        catch (Exception e) when (e is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            WebSocketTransport.ReportConnectionFailed(e.Message, log);
+            MetadataUpdateHandlerInvoker.ReportInitializationFailure(e.Message, log);
             throw;
         }
 
-        if (transport is WebSocketTransport)
-        {
-            agent.ReportConnectionEstablished();
-        }
+        agent.ReportInitialized(errorMessage: null);
 
         // Apply updates made before this process was launched to avoid executing unupdated versions of the affected modules.
 

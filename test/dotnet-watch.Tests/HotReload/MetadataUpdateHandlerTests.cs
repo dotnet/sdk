@@ -37,7 +37,7 @@ public class MetadataUpdateHandlerTests : DotNetWatchTestBase
         await App.WaitUntilOutputContains("<Updated>");
 
         await App.WaitUntilOutputContains(
-            $"dotnet watch ⚠ [WatchHotReloadApp ({ToolsetInfo.CurrentTargetFramework})] Expected to find a static method 'ClearCache', 'UpdateApplication', 'UpdateContent', 'ReportDiagnostics', 'ReportUpdateStarted', 'ReportConnectionEstablished' or 'ReportConnectionFailed' on type 'AppUpdateHandler, WatchHotReloadApp, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null' but none exists.");
+            $"dotnet watch ⚠ [WatchHotReloadApp ({ToolsetInfo.CurrentTargetFramework})] Expected to find a static method 'ClearCache', 'UpdateApplication', 'UpdateContent', 'ReportDiagnostics', 'ReportUpdateStarted' or 'OnInitialized' on type 'AppUpdateHandler, WatchHotReloadApp, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null' but none exists.");
     }
 
     [TestMethod]
@@ -58,6 +58,11 @@ public class MetadataUpdateHandlerTests : DotNetWatchTestBase
                     throw new InvalidOperationException("Handler failed");
                 }
 
+                private static void OnInitialized(string? errorMessage)
+                {
+                    Console.WriteLine(errorMessage == null ? "<Initialized>" : $"<Initialization failed: {errorMessage}>");
+                }
+
                 private static void ReportUpdateStarted<T>() => throw new InvalidOperationException("Wrong overload");
 
                 private static void ReportDiagnostics(System.Collections.Generic.IReadOnlyList<(string message, int kind)> diagnostics)
@@ -68,6 +73,7 @@ public class MetadataUpdateHandlerTests : DotNetWatchTestBase
         File.WriteAllText(sourcePath, source, Encoding.UTF8);
         App.EnvironmentVariables["DOTNET_USE_POLLING_FILE_WATCHER"] = "0";
         App.Start(testAsset, []);
+        await App.WaitUntilOutputContains("<Initialized>");
         await App.WaitUntilOutputContains(MessageDescriptor.WaitingForChanges);
         await App.WaitUntilOutputContains("Process identifier = ");
         App.AssertOutputDoesNotContain("<Hot Reload started>");

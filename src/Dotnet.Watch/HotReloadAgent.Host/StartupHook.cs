@@ -40,16 +40,15 @@ internal sealed class StartupHook
 
         Log($"Loaded into process {processId}: {processPath} ({typeof(StartupHook).Assembly.Location})");
 
-        var transport = Transport.TryCreate(Log, out var webSocketError);
+        var transport = Transport.TryCreate(Log, out var errorMessage);
 
         HotReloadAgent.ClearHotReloadEnvironmentVariables(typeof(StartupHook));
 
         if (transport == null)
         {
-            if (webSocketError != null)
+            if (errorMessage != null)
             {
-                Log(webSocketError);
-                WebSocketTransport.ReportConnectionFailed(webSocketError, Log);
+                MetadataUpdateHandlerInvoker.ReportInitializationFailure(errorMessage, Log);
             }
             else
             {

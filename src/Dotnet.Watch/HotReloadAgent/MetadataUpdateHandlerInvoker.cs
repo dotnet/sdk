@@ -41,8 +41,7 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
         IReadOnlyList<UpdateHandler<ContentUpdateAction>> updateContentHandlers,
         IReadOnlyList<UpdateHandler<DiagnosticsAction>> reportDiagnosticsHandlers,
         IReadOnlyList<UpdateHandler<Action>> reportUpdateStartedHandlers,
-        IReadOnlyList<UpdateHandler<Action>> reportConnectionEstablishedHandlers,
-        IReadOnlyList<UpdateHandler<Action<string>>> reportConnectionFailedHandlers)
+        IReadOnlyList<UpdateHandler<Action<string?>>> initializedHandlers)
     {
         public void MetadataUpdated(AgentReporter reporter, Type[] updatedTypes)
         {
@@ -82,17 +81,8 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
         public void ReportUpdateStarted(AgentReporter reporter)
             => InvokeNotificationHandlers(reporter, reportUpdateStartedHandlers, static action => action());
 
-        public void ReportConnectionStatus(AgentReporter reporter, string? failureMessage)
-        {
-            if (failureMessage == null)
-            {
-                InvokeNotificationHandlers(reporter, reportConnectionEstablishedHandlers, static action => action());
-            }
-            else
-            {
-                InvokeNotificationHandlers(reporter, reportConnectionFailedHandlers, action => action(failureMessage));
-            }
-        }
+        public void ReportInitialized(AgentReporter reporter, string? errorMessage)
+            => InvokeNotificationHandlers(reporter, initializedHandlers, action => action(errorMessage));
 
         private static void InvokeNotificationHandlers<TAction>(AgentReporter reporter, IReadOnlyList<UpdateHandler<TAction>> handlers, Action<TAction> invoke)
             where TAction : Delegate
@@ -137,14 +127,13 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
     private const string UpdateContentHandlerName = "UpdateContent";
     private const string ReportDiagnosticsHandlerName = "ReportDiagnostics";
     private const string ReportUpdateStartedHandlerName = "ReportUpdateStarted";
-    private const string ReportConnectionEstablishedHandlerName = "ReportConnectionEstablished";
-    private const string ReportConnectionFailedHandlerName = "ReportConnectionFailed";
+    private const string OnInitializedHandlerName = "OnInitialized";
     private const BindingFlags HandlerMethodBindingFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
 
     private static readonly Type[] s_contentUpdateSignature = [typeof(string), typeof(bool), typeof(string), typeof(byte[])];
     private static readonly Type[] s_metadataUpdateSignature = [typeof(Type[])];
     private static readonly Type[] s_reportDiagnosticsSignature = [typeof(IReadOnlyList<(string, int)>)];
-    private static readonly Type[] s_reportConnectionFailedSignature = [typeof(string)];
+    private static readonly Type[] s_onInitializedSignature = [typeof(string)];
 
     private RegisteredActions? _actions;
 
@@ -232,15 +221,25 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
         }
     }
 
-    internal void ReportConnectionStatus(string? failureMessage)
+    internal void ReportInitialized(string? errorMessage)
     {
         try
         {
-            GetActions().ReportConnectionStatus(reporter, failureMessage);
+            GetActions().ReportInitialized(reporter, errorMessage);
         }
         catch (Exception e)
         {
             reporter.Report(e.ToString(), AgentMessageSeverity.Warning);
+        }
+    }
+
+    internal static void ReportInitializationFailure(string errorMessage, Action<string> log)
+    {
+        var reporter = new AgentReporter();
+        new MetadataUpdateHandlerInvoker(reporter).ReportInitialized(errorMessage);
+        foreach (var (message, _) in reporter.GetAndClearLogEntries(ResponseLoggingLevel.Verbose))
+        {
+            log(message);
         }
     }
 
@@ -290,8 +289,7 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
         var contentUpdateHandlers = new List<UpdateHandler<ContentUpdateAction>>();
         var reportDiagnosticsHandlers = new List<UpdateHandler<DiagnosticsAction>>();
         var reportUpdateStartedHandlers = new List<UpdateHandler<Action>>();
-        var reportConnectionEstablishedHandlers = new List<UpdateHandler<Action>>();
-        var reportConnectionFailedHandlers = new List<UpdateHandler<Action<string>>>();
+        var initializedHandlers = new List<UpdateHandler<Action<string?>>>();
 
         foreach (var handlerType in handlerTypes)
         {
@@ -322,19 +320,18 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
             }
 
             methodFound |= AddNotificationHandler(handlerType, ReportUpdateStartedHandlerName, Type.EmptyTypes, reportUpdateStartedHandlers);
-            methodFound |= AddNotificationHandler(handlerType, ReportConnectionEstablishedHandlerName, Type.EmptyTypes, reportConnectionEstablishedHandlers);
-            methodFound |= AddNotificationHandler(handlerType, ReportConnectionFailedHandlerName, s_reportConnectionFailedSignature, reportConnectionFailedHandlers);
+            methodFound |= AddNotificationHandler(handlerType, OnInitializedHandlerName, s_onInitializedSignature, initializedHandlers);
 
             if (!methodFound)
             {
                 reporter.Report(
-                    $"Expected to find a static method '{ClearCacheHandlerName}', '{UpdateApplicationHandlerName}', '{UpdateContentHandlerName}', '{ReportDiagnosticsHandlerName}', '{ReportUpdateStartedHandlerName}', '{ReportConnectionEstablishedHandlerName}' or '{ReportConnectionFailedHandlerName}' on type '{handlerType.AssemblyQualifiedName}' but none exists.",
+                    $"Expected to find a static method '{ClearCacheHandlerName}', '{UpdateApplicationHandlerName}', '{UpdateContentHandlerName}', '{ReportDiagnosticsHandlerName}', '{ReportUpdateStartedHandlerName}' or '{OnInitializedHandlerName}' on type '{handlerType.AssemblyQualifiedName}' but none exists.",
                     AgentMessageSeverity.Warning);
             }
         }
 
         return new RegisteredActions(clearCacheHandlers, applicationUpdateHandlers, contentUpdateHandlers, reportDiagnosticsHandlers,
-            reportUpdateStartedHandlers, reportConnectionEstablishedHandlers, reportConnectionFailedHandlers);
+            reportUpdateStartedHandlers, initializedHandlers);
 
         bool AddNotificationHandler<TAction>(Type handlerType, string name, Type[] signature, List<UpdateHandler<TAction>> handlers)
             where TAction : Delegate

@@ -219,13 +219,12 @@ The agent calls the handler on a background thread, before it reports diagnostic
 If the file changes cancel each other out, the agent reports the previous diagnostics again.
 This uses the same binary transports as `ReportDiagnostics` and is not supported on Blazor WebAssembly.
 
-DotNetDeltaApplier apps that connect over WebSocket can declare these startup handlers:
-
-- `static void ReportConnectionEstablished()` runs after server authentication and the initial response, before replaying updates.
-- `static void ReportConnectionFailed(string message)` receives the reason if the WebSocket settings are invalid or the connection attempt fails.
-
-The startup hook calls these methods locally, before the app's entry point. They do not report
-later disconnects or apply to named pipes or browser WebSockets.
+DotNetDeltaApplier apps can declare `static void OnInitialized(string? errorMessage)` to
+observe Hot Reload startup over a named pipe or authenticated WebSocket. It runs before the
+app's entry point, with `null` after the initial response or the startup error if setup fails.
+The metadata-update-handler attribute must be on an assembly loaded at startup, such as the
+entry assembly. It is not called when Hot Reload is not configured and does not apply to
+browser WebSockets.
 
 ## Contribution
 

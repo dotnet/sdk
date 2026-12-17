@@ -22,7 +22,7 @@ internal class TestHotReloadAgent : IHotReloadAgent
     public void ReportDiagnostics(IReadOnlyList<(string message, HotReloadDiagnosticKind kind)> diagnostics)
         => ReportDiagnosticsImpl?.Invoke(diagnostics);
 
-    public void ReportConnectionEstablished()
+    public void ReportInitialized(string? errorMessage)
     {
     }
 
