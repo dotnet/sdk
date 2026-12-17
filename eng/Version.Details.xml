@@ -407,9 +407,9 @@
       <Uri>https://github.com/dotnet/dotnet</Uri>
       <Sha>2bef9ab3a91a1c959dd5a6509cabab0a98abfeca</Sha>
     </Dependency>
-    <Dependency Name="System.Text.Json" Version="10.0.16">
+    <Dependency Name="System.Text.Json" Version="12.0.0-alpha.1.26564.101">
       <Uri>https://github.com/dotnet/dotnet</Uri>
-      <Sha>70751fcf866e05a69b085a8d9e233b5da81aef80</Sha>
+      <Sha>2bef9ab3a91a1c959dd5a6509cabab0a98abfeca</Sha>
     </Dependency>
     <Dependency Name="Microsoft.Bcl.AsyncInterfaces" Version="12.0.0-alpha.1.26564.101">
       <Uri>https://github.com/dotnet/dotnet</Uri>
