@@ -164,8 +164,8 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
 
             configCommand.Execute(TestContext.CancellationToken).Should().Be(0);
             nugetDownloader.GetLatestPackageVersionCallParams.Clear();
-            var versionChecks = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            nugetDownloader.GetLatestPackageVersionGate = versionChecks.Task;
+            var releaseVersionChecks = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            nugetDownloader.DelayGetLatestPackageVersionUntil = releaseVersionChecks.Task;
 
             var firstCheck = manifestUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(TestContext.CancellationToken);
             try
@@ -179,7 +179,7 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             }
             finally
             {
-                versionChecks.SetResult();
+                releaseVersionChecks.SetResult();
             }
 
             await firstCheck;

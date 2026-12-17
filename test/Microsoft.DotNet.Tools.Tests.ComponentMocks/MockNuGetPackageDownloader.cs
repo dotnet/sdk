@@ -34,7 +34,7 @@ namespace Microsoft.DotNet.Cli.NuGetPackageDownloader
         /// <summary>
         /// When set, <see cref="GetLatestPackageVersion"/> results don't complete until this task completes.
         /// </summary>
-        public Task? GetLatestPackageVersionGate { get; set; }
+        public Task? DelayGetLatestPackageVersionUntil { get; set; }
 
         public MockNuGetPackageDownloader(
             string? dotnetRoot = null,
@@ -149,11 +149,11 @@ namespace Microsoft.DotNet.Cli.NuGetPackageDownloader
                 ? Task.FromResult(GetHighestPackageVersion())
                 : Task.FromException<NuGetVersion>(new NuGetPackageNotFoundException(string.Format(CliStrings.IsNotFoundInNuGetFeeds, packageId, MOCK_FEEDS_TEXT)));
 
-            return GetLatestPackageVersionGate is { } gate ? WaitForGateAsync(gate, result) : result;
+            return DelayGetLatestPackageVersionUntil is { } delay ? DelayResultAsync(delay, result) : result;
 
-            static async Task<NuGetVersion> WaitForGateAsync(Task gate, Task<NuGetVersion> result)
+            static async Task<NuGetVersion> DelayResultAsync(Task delay, Task<NuGetVersion> result)
             {
-                await gate;
+                await delay;
                 return await result;
             }
         }
