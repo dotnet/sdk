@@ -57,6 +57,39 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
         }
 
         [TestMethod]
+        [WorkItem(57621, "https://github.com/dotnet/sdk/issues/57621")]
+        public async Task ShouldNotTrigger_ReassignedDeclarationPatternLocal_CSharp()
+        {
+            await TestCSAsync("""
+                class C
+                {
+                    public static IInterface M()
+                    {
+                        if (Convert() is Base c)
+                        {
+                            c.Foo();
+                            c = new OtherDerived();
+                            return c;
+                        }
+
+                        return null;
+                    }
+
+                    private static IInterface Convert() => null;
+                }
+
+                interface IInterface;
+
+                class Base : IInterface
+                {
+                    public virtual void Foo() { }
+                }
+
+                class OtherDerived : Base;
+                """);
+        }
+
+        [TestMethod]
         [DataRow("CType(Nothing, Object)")]
         [DataRow("If(condition, CType(Nothing, Object), New With {.Value = 1})")]
         [DataRow("If(condition, New With {.Value = 1}, CType(Nothing, Object))")]
