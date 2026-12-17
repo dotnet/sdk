@@ -174,7 +174,9 @@ public partial class HelpBuilder
     /// <param name="context">The help context.</param>
     public TwoColumnHelpRow GetTwoColumnRow(
         Symbol symbol,
-        HelpContext context)
+        HelpContext context) => GetTwoColumnRow(symbol, context, isInheritedOption: false);
+
+    private TwoColumnHelpRow GetTwoColumnRow(Symbol symbol, HelpContext context, bool isInheritedOption)
     {
         if (symbol is null)
         {
@@ -205,7 +207,7 @@ public partial class HelpBuilder
         {
             var firstColumnText = customization?.GetFirstColumn?.Invoke(context)
                 ?? (symbol is Option option
-                        ? Default.GetOptionUsageLabel(option)
+                        ? Default.GetOptionUsageLabel(option, isInheritedOption ? option.HelpName ?? "" : null)
                         : Default.GetCommandUsageLabel((Command)symbol));
 
             var customizedSymbolDescription = customization?.GetSecondColumn?.Invoke(context);
@@ -432,10 +434,10 @@ public partial class HelpBuilder
         }
     }
 
-    private IEnumerable<TwoColumnHelpRow> GetCommandArgumentRows(Command command, HelpContext context) =>
+    private IEnumerable<TwoColumnHelpRow> GetCommandArgumentRows(Command command, HelpContext context, bool includeHidden = false) =>
         RecurseWhileNotNull(command, c => c.Parents.OfType<Command>().FirstOrDefault())
             .Reverse()
-            .SelectMany(cmd => cmd.Arguments.Where(a => !a.Hidden))
+            .SelectMany(cmd => cmd.Arguments.Where(a => !a.Hidden || (includeHidden && cmd == command)))
             .Select(a => GetTwoColumnRow(a, context))
             .Distinct();
 

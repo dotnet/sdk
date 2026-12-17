@@ -2,11 +2,9 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 // Portions of the code in this file were ported from the spectre.console by Patrik Svensson, Phil Scott, Nils Andresen
-// https://github.com/spectreconsole/spectre.console/blob/main/src/Spectre.Console/Internal/Backends/Ansi/AnsiDetector.cs
+// https://github.com/spectreconsole/spectre.console/blob/04b5dac6398dce0838c48cc3a3b6d1cc8a7f1747/src/Spectre.Console.Ansi/AnsiDetector.cs
 // and from the supports-ansi project by Qingrong Ke
 // https://github.com/keqingrong/supports-ansi/blob/master/index.js
-
-using System.Text.RegularExpressions;
 
 namespace Microsoft.DotNet.Cli.Commands.Test.Terminal;
 
@@ -15,27 +13,32 @@ namespace Microsoft.DotNet.Cli.Commands.Test.Terminal;
 /// </summary>
 internal static class AnsiDetector
 {
-    private static readonly Regex[] TerminalsRegexes =
-    [
-        new("^xterm"), // xterm, PuTTY, Mintty
-        new("^rxvt"), // RXVT
-        new("^(?!eterm-color).*eterm.*"), // Accepts eterm, but not eterm-color, which does not support moving the cursor, see #9950.
-        new("^screen"), // GNU screen, tmux
-        new("tmux"), // tmux
-        new("^vt100"), // DEC VT series
-        new("^vt102"), // DEC VT series
-        new("^vt220"), // DEC VT series
-        new("^vt320"), // DEC VT series
-        new("ansi"), // ANSI
-        new("scoansi"), // SCO ANSI
-        new("cygwin"), // Cygwin, MinGW
-        new("linux"), // Linux console
-        new("konsole"), // Konsole
-        new("bvterm"), // Bitvise SSH Client
-        new("^st-256color"), // Suckless Simple Terminal, st
-        new("alacritty"), // Alacritty
-    ];
-
     public static bool IsAnsiSupported(string? termType)
-        => !string.IsNullOrEmpty(termType) && TerminalsRegexes.Any(regex => regex.IsMatch(termType));
+    {
+        if (string.IsNullOrEmpty(termType))
+        {
+            return false;
+        }
+
+        return termType.StartsWith("xterm", StringComparison.Ordinal)
+            || termType.StartsWith("rxvt", StringComparison.Ordinal)
+            || (termType.IndexOf("eterm", StringComparison.Ordinal) >= 0
+                && !termType.StartsWith("eterm-color", StringComparison.Ordinal))
+            || termType.StartsWith("screen", StringComparison.Ordinal)
+            || termType.IndexOf("tmux", StringComparison.Ordinal) >= 0
+            || termType.StartsWith("vt100", StringComparison.Ordinal)
+            || termType.StartsWith("vt102", StringComparison.Ordinal)
+            || termType.StartsWith("vt220", StringComparison.Ordinal)
+            || termType.StartsWith("vt320", StringComparison.Ordinal)
+            || termType.IndexOf("ansi", StringComparison.Ordinal) >= 0
+            || termType.IndexOf("scoansi", StringComparison.Ordinal) >= 0
+            || termType.IndexOf("cygwin", StringComparison.Ordinal) >= 0
+            || termType.IndexOf("linux", StringComparison.Ordinal) >= 0
+            || termType.IndexOf("konsole", StringComparison.Ordinal) >= 0
+            || termType.IndexOf("bvterm", StringComparison.Ordinal) >= 0
+            || termType.StartsWith("st-256color", StringComparison.Ordinal)
+            || termType.IndexOf("alacritty", StringComparison.Ordinal) >= 0
+            || termType.StartsWith("foot", StringComparison.Ordinal)
+            || termType.StartsWith("wezterm", StringComparison.Ordinal);
+    }
 }

@@ -27,6 +27,31 @@
         <target state="translated">Examine o uso do modo de criptografia '{0}' com especialistas em criptografia. Considere o uso dos modos recomendados (CBC, CTS).</target>
         <note />
       </trans-unit>
+      <trans-unit id="AttributeHasNoEffectDescription">
+        <source>Some attributes only take effect in certain places. 'ThreadStatic', 'ContextStatic' and 'FixedAddressValueType' only affect static fields, 'FixedAddressValueType' also needs the field to be of a struct type that is not a primitive or an enum, and 'SuppressGCTransition' only affects P/Invoke methods. Anywhere else they have no impact on behavior.</source>
+        <target state="new">Some attributes only take effect in certain places. 'ThreadStatic', 'ContextStatic' and 'FixedAddressValueType' only affect static fields, 'FixedAddressValueType' also needs the field to be of a struct type that is not a primitive or an enum, and 'SuppressGCTransition' only affects P/Invoke methods. Anywhere else they have no impact on behavior.</target>
+        <note />
+      </trans-unit>
+      <trans-unit id="AttributeHasNoEffectNonStaticFieldMessage">
+        <source>The '[{0}]' attribute has no effect on member '{1}' because it only applies to static fields</source>
+        <target state="new">The '[{0}]' attribute has no effect on member '{1}' because it only applies to static fields</target>
+        <note />
+      </trans-unit>
+      <trans-unit id="AttributeHasNoEffectNotPInvokeMessage">
+        <source>The '[{0}]' attribute has no effect on member '{1}' because it only applies to P/Invoke methods</source>
+        <target state="new">The '[{0}]' attribute has no effect on member '{1}' because it only applies to P/Invoke methods</target>
+        <note />
+      </trans-unit>
+      <trans-unit id="AttributeHasNoEffectTitle">
+        <source>Attribute has no effect</source>
+        <target state="new">Attribute has no effect</target>
+        <note />
+      </trans-unit>
+      <trans-unit id="AttributeHasNoEffectUnsupportedTypeFieldMessage">
+        <source>The '[{0}]' attribute has no effect on member '{1}' because it only applies to fields of a struct type that is not a primitive or an enum</source>
+        <target state="new">The '[{0}]' attribute has no effect on member '{1}' because it only applies to fields of a struct type that is not a primitive or an enum</target>
+        <note />
+      </trans-unit>
       <trans-unit id="AttributeStringLiteralsShouldParseCorrectlyDescription">
         <source>The string literal parameter of an attribute does not parse correctly for a URL, a GUID, or a version.</source>
         <target state="translated">O parâmetro literal de cadeia de caracteres de um atributo não é analisado corretamente para uma URL, um GUID ou uma versão.</target>
@@ -2630,7 +2655,7 @@ As ampliação e conversões definidas pelo usuário não são compatíveis com 
       </trans-unit>
       <trans-unit id="ProvideStreamMemoryBasedAsyncOverridesMessage">
         <source>'{0}' overrides array-based '{1}' but does not override memory-based '{2}'. Consider overriding memory-based '{2}' to improve performance.</source>
-        <target state="translated">'{0}' substitui '{1}', mas não substitui '{2}' baseado em memória. Considere substituir baseado em memória '{2}' para melhorar o desempenho.</target>
+        <target state="translated">'{0}' substitui '{1}' baseado em matriz, mas não substitui '{2}' baseado em memória. Considere substituir baseado em memória '{2}' para melhorar o desempenho.</target>
         <note>0 = type that subclasses Stream directly, 1 = array-based method, 2 = memory-based method</note>
       </trans-unit>
       <trans-unit id="ProvideStreamMemoryBasedAsyncOverridesTitle">
@@ -3043,21 +3068,6 @@ As ampliação e conversões definidas pelo usuário não são compatíveis com 
         <target state="translated">Inicialização do campo “ThreadStatic” inadequada</target>
         <note />
       </trans-unit>
-      <trans-unit id="ThreadStaticOnNonStaticFieldDescription">
-        <source>'ThreadStatic' only affects static fields. When applied to instance fields, it has no impact on behavior.</source>
-        <target state="translated">“ThreadStatic” afeta somente campos estáticos. Quando aplicado aos campos de instância, ele não afeta o comportamento.</target>
-        <note />
-      </trans-unit>
-      <trans-unit id="ThreadStaticOnNonStaticFieldMessage">
-        <source>Ensure 'ThreadStatic' is only used with static fields</source>
-        <target state="translated">Verificar se “ThreadStatic” só é usado com campos estáticos</target>
-        <note />
-      </trans-unit>
-      <trans-unit id="ThreadStaticOnNonStaticFieldTitle">
-        <source>'ThreadStatic' only affects static fields</source>
-        <target state="translated">“ThreadStatic” afeta somente campos estáticos</target>
-        <note />
-      </trans-unit>
       <trans-unit id="UseArgumentExceptionThrowHelperTitle">
         <source>Use ArgumentException throw helper</source>
         <target state="translated">Usar o auxiliar de lançamento ArgumentException</target>
@@ -3337,6 +3347,26 @@ As ampliação e conversões definidas pelo usuário não são compatíveis com 
         <source>Use managed equivalents of win32 api</source>
         <target state="translated">Usar equivalentes gerenciados da API win32</target>
         <note />
+      </trans-unit>
+      <trans-unit id="UseMatchingEventSourceEventIdCodeFixTitle">
+        <source>Change the WriteEvent event ID to match EventAttribute</source>
+        <target state="new">Change the WriteEvent event ID to match EventAttribute</target>
+        <note>{Locked="WriteEvent"}{Locked="EventAttribute"}</note>
+      </trans-unit>
+      <trans-unit id="UseMatchingEventSourceEventIdDescription">
+        <source>An EventSource event method must pass the same event ID to WriteEvent as the ID specified in its EventAttribute. A mismatched ID causes the event to be written with the wrong metadata or to fail at run time.</source>
+        <target state="new">An EventSource event method must pass the same event ID to WriteEvent as the ID specified in its EventAttribute. A mismatched ID causes the event to be written with the wrong metadata or to fail at run time.</target>
+        <note>{Locked="EventSource"}{Locked="WriteEvent"}{Locked="EventAttribute"}</note>
+      </trans-unit>
+      <trans-unit id="UseMatchingEventSourceEventIdMessage">
+        <source>The EventAttribute on this method specifies event ID {0}, but WriteEvent is called with event ID {1}</source>
+        <target state="new">The EventAttribute on this method specifies event ID {0}, but WriteEvent is called with event ID {1}</target>
+        <note>{Locked="EventAttribute"}{Locked="WriteEvent"}</note>
+      </trans-unit>
+      <trans-unit id="UseMatchingEventSourceEventIdTitle">
+        <source>Pass the event ID from EventAttribute to WriteEvent</source>
+        <target state="new">Pass the event ID from EventAttribute to WriteEvent</target>
+        <note>{Locked="EventAttribute"}{Locked="WriteEvent"}</note>
       </trans-unit>
       <trans-unit id="UseObjectDisposedExceptionThrowHelperTitle">
         <source>Use ObjectDisposedException throw helper</source>

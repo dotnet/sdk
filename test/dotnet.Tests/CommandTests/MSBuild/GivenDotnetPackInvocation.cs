@@ -37,6 +37,7 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
         [DataRow(new string[] { "-v", "diag" }, new string[] { "--verbosity:diag" })]
         [DataRow(new string[] { "--verbosity", "diag" }, new string[] { "--verbosity:diag" })]
         [DataRow(new string[] { "<project>" }, new string[] { "<project>" })]
+        [DataRow(new string[] { "--logger:xyz" }, new string[] { "--logger:xyz" })]
         [DataRow(new string[] { "--disable-build-servers" }, new string[] { "--property:UseRazorBuildServer=false", "--property:UseSharedCompilation=false", "/nodeReuse:false" })]
         public void MsbuildInvocationIsCorrect(string[] args, string[] expectedAdditionalArgs)
         {
@@ -47,7 +48,7 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
                     .ToArray();
 
                 var msbuildPath = "<msbuildpath>";
-                var command = (PackCommand)PackCommand.FromArgs(args, msbuildPath, TestCommandServices.CreateNonLLM());
+                var command = (PackCommand)PackCommand.FromArgs(args, TestContext.CancellationToken, msbuildPath, TestCommandServices.CreateNonLLM());
                 var expectedPrefix = args.FirstOrDefault() == "--no-build" ? ExpectedNoBuildPrefix : [.. ExpectedPrefix, .. GivenDotnetBuildInvocation.RestoreExpectedPrefixForImplicitRestore];
 
                 command.SeparateRestoreCommand.Should().BeNull();

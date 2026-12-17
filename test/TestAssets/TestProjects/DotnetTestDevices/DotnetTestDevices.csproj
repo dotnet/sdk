@@ -63,6 +63,11 @@
   <Target Name="_GeneratePostBuildDiscoveryProps"
           BeforeTargets="_MTPBuild"
           Condition="'$(GeneratePostBuildDiscoveryProps)' == 'true'">
+    <!-- Opt in only at build time so that _MTPBuild builds the app, while discovery can only see it
+         through the props file generated here. -->
+    <PropertyGroup>
+      <IsTestingPlatformApplication>true</IsTestingPlatformApplication>
+    </PropertyGroup>
     <ItemGroup>
       <_PostBuildDiscoveryPropsLines Include="&lt;Project&gt;" />
       <_PostBuildDiscoveryPropsLines Include="  &lt;PropertyGroup&gt;" />

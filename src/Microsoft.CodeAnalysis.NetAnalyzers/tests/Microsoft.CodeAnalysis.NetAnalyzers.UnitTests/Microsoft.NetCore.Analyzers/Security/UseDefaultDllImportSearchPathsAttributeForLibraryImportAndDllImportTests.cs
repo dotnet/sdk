@@ -20,6 +20,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class UseDefaultDllImportSearchPathsAttributeWithLibraryImportTests
     {
+        public TestContext TestContext { get; set; }
+
         private async Task RunAnalyzerAsync(string source, string generatedSource, params DiagnosticResult[] diagnostics)
         {
             await RunAnalyzerWithConfigAsync(source, generatedSource, null, diagnostics);
@@ -41,7 +43,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 test.TestState.AnalyzerConfigFiles.Add(editorConfig.Value);
             }
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         private const string LibraryImportAttribute = """
