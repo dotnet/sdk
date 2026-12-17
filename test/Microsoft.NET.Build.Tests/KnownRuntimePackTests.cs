@@ -271,58 +271,6 @@ namespace Microsoft.NET.Build.Tests
                 .Pass();
         }
 
-        [TestMethod]
-        [DataRow("android-arm64")]
-        [DataRow("iossimulator-x64")]
-        public void Net11MobileNativeLibrary_RequiresNativeAotAndUsesRuntimePack(string runtimeIdentifier)
-        {
-            var nonAotProject = new TestProject
-            {
-                Name = "Net11MobileLibNoAot",
-                TargetFrameworks = "net11.0",
-                RuntimeIdentifier = runtimeIdentifier
-            };
-            nonAotProject.AdditionalProperties["NativeLib"] = "Shared";
-
-            var nonAotAsset = TestAssetsManager.CreateTestProject(nonAotProject, identifier: $"noaot_{runtimeIdentifier}");
-
-            new MSBuildCommand(nonAotAsset, "ProcessFrameworkReferences")
-                .Execute()
-                .Should()
-                .Fail()
-                .And
-                .HaveStdOutContaining("Building mobile native libraries requires NativeAOT. Set PublishAot=true.");
-
-            var aotProject = new TestProject
-            {
-                Name = "Net11MobileLibAot",
-                TargetFrameworks = "net11.0",
-                RuntimeIdentifier = runtimeIdentifier
-            };
-            aotProject.AdditionalProperties["NativeLib"] = "Shared";
-            aotProject.AdditionalProperties["PublishAot"] = "true";
-            aotProject.AdditionalProperties["_IsPublishing"] = "true";
-            aotProject.AdditionalProperties["NetCoreTargetingPackRoot"] = "$(MSBuildProjectDirectory)/empty-packs";
-            aotProject.AdditionalProperties["AllowMissingPrunePackageData"] = "true";
-
-            var aotAsset = TestAssetsManager.CreateTestProject(aotProject, identifier: $"aot_{runtimeIdentifier}");
-
-            var getValuesCommand = new GetValuesCommand(aotAsset, "_PackageToDownload", GetValuesCommand.ValueType.Item)
-            {
-                DependsOnTargets = "ProcessFrameworkReferences",
-                ShouldRestore = false
-            };
-
-            getValuesCommand
-                .Execute()
-                .Should()
-                .Pass();
-
-            getValuesCommand.GetValues()
-                .Should()
-                .Contain($"Microsoft.NETCore.App.Runtime.NativeAOT.{runtimeIdentifier}");
-        }
-
         private void AddItem(TestAsset testAsset, XElement item)
         {
             testAsset.WithProjectChanges(project =>

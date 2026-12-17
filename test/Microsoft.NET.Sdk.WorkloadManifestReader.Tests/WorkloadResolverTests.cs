@@ -82,42 +82,34 @@ namespace Microsoft.NET.Sdk.WorkloadManifestReader.Tests
                 new("wasm-tools-net11"),
                 new("wasm-experimental-net11"),
                 new("wasi-experimental-net11"),
-                new("mobile-librarybuilder-net11"),
             ];
             resolver.GetExtendedWorkloads(topLevelWorkloads).Should().NotBeEmpty();
 
-            // Mobile net11 workloads use CoreCLR runtime packs and shared MonoTargets.Sdk, with no Mono runtime or Mono AOT packs.
-            string[] net11MobileWorkloads =
+            // .NET 11 mobile runtime and AOT workloads are removed; only shared MonoTargets.Sdk tooling and WASM/WASI remain.
+            string[] removedNet11MobileWorkloads =
             [
+                "mobile-librarybuilder-net11",
                 "microsoft-net-runtime-android-net11",
                 "microsoft-net-runtime-android-aot-net11",
                 "microsoft-net-runtime-ios-net11",
+                "runtimes-ios-net11",
                 "microsoft-net-runtime-maccatalyst-net11",
+                "runtimes-maccatalyst-net11",
                 "microsoft-net-runtime-macos-net11",
                 "microsoft-net-runtime-tvos-net11",
-                "mobile-librarybuilder-net11",
+                "runtimes-tvos-net11",
             ];
 
-            foreach (var workload in net11MobileWorkloads)
+            foreach (var workload in removedNet11MobileWorkloads)
             {
-                var packs = resolver.GetPacksInWorkload(new WorkloadId(workload)).Select(p => p.ToString()).ToList();
-                packs.Should().Contain("Microsoft.NET.Runtime.MonoTargets.Sdk.net11");
-                packs.Should().NotContain("Microsoft.NET.Runtime.MonoAOTCompiler.Task.net11");
-                packs.Should().NotContain(p => p.Contains(".Runtime.Mono.", StringComparison.OrdinalIgnoreCase));
-                packs.Should().NotContain(p => p.Contains(".AOT.Cross.", StringComparison.OrdinalIgnoreCase));
+                Assert.ThrowsExactly<WorkloadManifestCompositionException>(() =>
+                    resolver.GetExtendedWorkloads([new WorkloadId(workload)]).ToList());
             }
 
-            resolver.GetPacksInWorkload(new WorkloadId("microsoft-net-runtime-android-net11"))
+            resolver.GetPacksInWorkload(new WorkloadId("microsoft-net-runtime-mono-tooling-net11"))
                 .Select(p => p.ToString())
                 .Should()
-                .Contain(["Microsoft.NETCore.App.Runtime.net11.android-arm", "Microsoft.NETCore.App.Runtime.net11.android-arm64", "Microsoft.NETCore.App.Runtime.net11.android-x64"])
-                .And
-                .NotContain(p => p.EndsWith("android-x86", StringComparison.OrdinalIgnoreCase));
-
-            resolver.GetPacksInWorkload(new WorkloadId("microsoft-net-runtime-ios-net11"))
-                .Select(p => p.ToString())
-                .Should()
-                .Contain(["Microsoft.NETCore.App.Runtime.net11.ios-arm64", "Microsoft.NETCore.App.Runtime.net11.iossimulator-arm64", "Microsoft.NETCore.App.Runtime.net11.iossimulator-x64"]);
+                .BeEquivalentTo(["Microsoft.NET.Runtime.MonoTargets.Sdk.net11"]);
 
             // WebAssembly and WASI net11 workloads retain Mono runtime packs and Mono AOT compiler packs.
             resolver.GetPacksInWorkload(new WorkloadId("wasm-tools-net11"))

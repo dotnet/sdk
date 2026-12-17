@@ -32,10 +32,10 @@
     <UseMonoRuntime Condition="'$(UseMonoRuntime)' == ''">false</UseMonoRuntime>
   </PropertyGroup>
 
-  <PropertyGroup Condition="('$(TargetsCurrent)' == 'true' or '$(TargetsNet11)' == 'true') and '$(PublishAot)' == 'true' and '$(NativeLib)' != '' and
+  <PropertyGroup Condition="'$(TargetsCurrent)' == 'true' and '$(PublishAot)' == 'true' and '$(NativeLib)' != '' and
                             ('$(RuntimeIdentifier)' == 'android-arm' or '$(RuntimeIdentifier)' == 'android-arm64' or '$(RuntimeIdentifier)' == 'android-x64' or
-                             '$(RuntimeIdentifier)' == 'ios-arm64' or '$(RuntimeIdentifier)' == 'iossimulator-arm64' or ('$(TargetsNet11)' == 'true' and '$(RuntimeIdentifier)' == 'iossimulator-x64') or
-                             '$(RuntimeIdentifier)' == 'tvos-arm64' or '$(RuntimeIdentifier)' == 'tvossimulator-arm64' or ('$(TargetsNet11)' == 'true' and '$(RuntimeIdentifier)' == 'tvossimulator-x64') or
+                             '$(RuntimeIdentifier)' == 'ios-arm64' or '$(RuntimeIdentifier)' == 'iossimulator-arm64' or
+                             '$(RuntimeIdentifier)' == 'tvos-arm64' or '$(RuntimeIdentifier)' == 'tvossimulator-arm64' or
                              '$(RuntimeIdentifier)' == 'maccatalyst-arm64' or '$(RuntimeIdentifier)' == 'maccatalyst-x64')">
     <PublishAotUsingRuntimePack Condition="'$(PublishAotUsingRuntimePack)' == ''">true</PublishAotUsingRuntimePack>
   </PropertyGroup>
@@ -93,11 +93,11 @@
 
   <!-- Mobile library mode support -->
   <PropertyGroup Condition="'$(NativeLib)' != '' and '$(PublishAot)' != 'true'">
-    <_IsAndroidLibraryMode Condition="'$(RuntimeIdentifier)' == 'android-arm64' or '$(RuntimeIdentifier)' == 'android-arm' or '$(RuntimeIdentifier)' == 'android-x64' or ('$(TargetsCurrent)' != 'true' and '$(TargetsNet11)' != 'true' and '$(RuntimeIdentifier)' == 'android-x86')">true</_IsAndroidLibraryMode>
-    <_IsAppleMobileLibraryMode Condition="'$(RuntimeIdentifier)' == 'ios-arm64' or '$(RuntimeIdentifier)' == 'iossimulator-arm64' or ('$(TargetsNet11)' == 'true' and '$(RuntimeIdentifier)' == 'iossimulator-x64') or '$(RuntimeIdentifier)' == 'maccatalyst-arm64' or '$(RuntimeIdentifier)' == 'maccatalyst-x64' or '$(RuntimeIdentifier)' == 'tvos-arm64' or (('$(TargetsCurrent)' == 'true' or '$(TargetsNet11)' == 'true') and '$(RuntimeIdentifier)' == 'tvossimulator-arm64') or ('$(TargetsNet11)' == 'true' and '$(RuntimeIdentifier)' == 'tvossimulator-x64')">true</_IsAppleMobileLibraryMode>
-    <_IsiOSLibraryMode Condition="'$(RuntimeIdentifier)' == 'ios-arm64' or '$(RuntimeIdentifier)' == 'iossimulator-arm64' or ('$(TargetsNet11)' == 'true' and '$(RuntimeIdentifier)' == 'iossimulator-x64')">true</_IsiOSLibraryMode>
+    <_IsAndroidLibraryMode Condition="'$(RuntimeIdentifier)' == 'android-arm64' or '$(RuntimeIdentifier)' == 'android-arm' or '$(RuntimeIdentifier)' == 'android-x64' or ('$(TargetsCurrent)' != 'true' and '$(RuntimeIdentifier)' == 'android-x86')">true</_IsAndroidLibraryMode>
+    <_IsAppleMobileLibraryMode Condition="'$(RuntimeIdentifier)' == 'ios-arm64' or '$(RuntimeIdentifier)' == 'iossimulator-arm64' or '$(RuntimeIdentifier)' == 'maccatalyst-arm64' or '$(RuntimeIdentifier)' == 'maccatalyst-x64' or '$(RuntimeIdentifier)' == 'tvos-arm64' or ('$(TargetsCurrent)' == 'true' and '$(RuntimeIdentifier)' == 'tvossimulator-arm64')">true</_IsAppleMobileLibraryMode>
+    <_IsiOSLibraryMode Condition="'$(RuntimeIdentifier)' == 'ios-arm64' or '$(RuntimeIdentifier)' == 'iossimulator-arm64'">true</_IsiOSLibraryMode>
     <_IsMacCatalystLibraryMode Condition="'$(RuntimeIdentifier)' == 'maccatalyst-arm64' or '$(RuntimeIdentifier)' == 'maccatalyst-x64'">true</_IsMacCatalystLibraryMode>
-    <_IstvOSLibraryMode Condition="'$(RuntimeIdentifier)' == 'tvos-arm64' or ('$(TargetsNet11)' == 'true' and ('$(RuntimeIdentifier)' == 'tvossimulator-arm64' or '$(RuntimeIdentifier)' == 'tvossimulator-x64'))">true</_IstvOSLibraryMode>
+    <_IstvOSLibraryMode Condition="'$(RuntimeIdentifier)' == 'tvos-arm64'">true</_IstvOSLibraryMode>
   </PropertyGroup>
 
   <PropertyGroup
@@ -181,13 +181,13 @@
   <!-- start of TFM specific logic, make sure every node has a TargetsCurrent/TargetsNet* condition -->
 
   <Target Name="_CheckCurrentMobileNativeLibraryRuntime"
-          BeforeTargets="_CheckForMissingWorkload;ProcessFrameworkReferences;PrepareForBuild;CollectPackageReferences;Publish"
+          BeforeTargets="ProcessFrameworkReferences;PrepareForBuild;CollectPackageReferences;Publish"
           Condition="'$(TargetsCurrent)' == 'true' and '$(NativeLib)' != '' and '$(UsingMobileWorkload)' == 'true'">
     <Error Condition="'$(PublishAot)' != 'true'"
            Text="Building mobile native libraries requires NativeAOT. Set PublishAot=true." />
   </Target>
 
-  <ImportGroup Condition="'$(TargetsCurrent)' == 'true' and '$(TargetPlatformIdentifier)' == 'android'">
+  <ImportGroup Condition="'$(TargetsCurrent)' == 'true' and ('$(TargetPlatformIdentifier)' == 'android' or '$(_IsAndroidLibraryMode)' == 'true')">
     <Import Project="Sdk.props" Sdk="Microsoft.NET.Runtime.MonoTargets.Sdk.${NetVersion}" />
     <Import Project="Sdk.targets" Sdk="Microsoft.NET.Runtime.MonoTargets.Sdk.${NetVersion}" />
   </ImportGroup>
@@ -197,17 +197,17 @@
     <Import Project="Sdk.targets" Sdk="Microsoft.NET.Runtime.MonoTargets.Sdk.${NetVersion}" />
   </ImportGroup>
 
-  <ImportGroup Condition="'$(TargetsCurrent)' == 'true' and '$(TargetPlatformIdentifier)' == 'ios'">
+  <ImportGroup Condition="'$(TargetsCurrent)' == 'true' and ('$(TargetPlatformIdentifier)' == 'ios' or '$(_IsiOSLibraryMode)' == 'true')">
     <Import Project="Sdk.props" Sdk="Microsoft.NET.Runtime.MonoTargets.Sdk.${NetVersion}" />
     <Import Project="Sdk.targets" Sdk="Microsoft.NET.Runtime.MonoTargets.Sdk.${NetVersion}" />
   </ImportGroup>
 
-  <ImportGroup Condition="'$(TargetsCurrent)' == 'true' and '$(TargetPlatformIdentifier)' == 'maccatalyst'">
+  <ImportGroup Condition="'$(TargetsCurrent)' == 'true' and ('$(TargetPlatformIdentifier)' == 'maccatalyst' or '$(_IsMacCatalystLibraryMode)' == 'true')">
     <Import Project="Sdk.props" Sdk="Microsoft.NET.Runtime.MonoTargets.Sdk.${NetVersion}" />
     <Import Project="Sdk.targets" Sdk="Microsoft.NET.Runtime.MonoTargets.Sdk.${NetVersion}" />
   </ImportGroup>
 
-  <ImportGroup Condition="'$(TargetsCurrent)' == 'true' and '$(TargetPlatformIdentifier)' == 'tvos'">
+  <ImportGroup Condition="'$(TargetsCurrent)' == 'true' and ('$(TargetPlatformIdentifier)' == 'tvos' or '$(_IstvOSLibraryMode)' == 'true')">
     <Import Project="Sdk.props" Sdk="Microsoft.NET.Runtime.MonoTargets.Sdk.${NetVersion}" />
     <Import Project="Sdk.targets" Sdk="Microsoft.NET.Runtime.MonoTargets.Sdk.${NetVersion}" />
   </ImportGroup>

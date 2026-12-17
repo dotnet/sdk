@@ -3,13 +3,6 @@
 
   <!-- TFM specific -->
 
-  <Target Name="_CheckNet11MobileNativeLibraryRuntime"
-          BeforeTargets="_CheckForMissingWorkload;ProcessFrameworkReferences;PrepareForBuild;CollectPackageReferences;Publish"
-          Condition="'$(TargetsNet11)' == 'true' and '$(NativeLib)' != '' and '$(UsingMobileWorkload)' == 'true'">
-    <Error Condition="'$(PublishAot)' != 'true'"
-           Text="Building mobile native libraries requires NativeAOT. Set PublishAot=true." />
-  </Target>
-
   <Import Condition="'$(TargetsNet11)' == 'true' and '$(RunAOTCompilation)' == 'true' and '$(UseMonoRuntime)' != 'false' and ('$(UsingBrowserRuntimeWorkload)' == 'true' or '$(UsingWasiRuntimeWorkload)' == 'true')" Project="Sdk.props" Sdk="Microsoft.NET.Runtime.MonoAOTCompiler.Task.${NetVersion}" />
 
   <ImportGroup Condition="'$(TargetsNet11)' == 'true' and '$(TargetPlatformIdentifier)' == 'android'">
@@ -61,20 +54,19 @@
     <Import Project="Sdk.targets" Sdk="Microsoft.NET.Runtime.MonoTargets.Sdk.${NetVersion}" />
   </ImportGroup>
 
-  <PropertyGroup Condition="'$(TargetsNet11)' == 'true' and '$(_MonoWorkloadTargetsMobile)' == 'true'">
+  <PropertyGroup Condition="'$(TargetsNet11)' == 'true' and ('$(RuntimeIdentifier)' == 'browser-wasm' or '$(RuntimeIdentifier)' == 'wasi-wasm')">
     <_MonoWorkloadRuntimePackPackageVersion>$(_RuntimePackInWorkloadVersion11)</_MonoWorkloadRuntimePackPackageVersion>
     <_KnownWebAssemblySdkPackVersion>$(_RuntimePackInWorkloadVersion11)</_KnownWebAssemblySdkPackVersion>
   </PropertyGroup>
 
-  <ItemGroup Condition="'$(TargetsNet11)' == 'true' and '$(_MonoWorkloadTargetsMobile)' == 'true'">
+  <ItemGroup Condition="'$(TargetsNet11)' == 'true' and ('$(RuntimeIdentifier)' == 'browser-wasm' or '$(RuntimeIdentifier)' == 'wasi-wasm')">
     <KnownRuntimePack Update="@(KnownRuntimePack)">
-      <LatestRuntimeFrameworkVersion Condition="'%(KnownRuntimePack.TargetFramework)' == '${NetVersion}.0'">$(_MonoWorkloadRuntimePackPackageVersion)</LatestRuntimeFrameworkVersion>
+      <LatestRuntimeFrameworkVersion Condition="'%(KnownRuntimePack.TargetFramework)' == '${NetVersion}.0' and '%(KnownRuntimePack.RuntimePackLabels)' == 'Mono'">$(_MonoWorkloadRuntimePackPackageVersion)</LatestRuntimeFrameworkVersion>
       <!-- Overrides for wasm threading support -->
       <RuntimePackNamePatterns Condition="'%(KnownRuntimePack.TargetFramework)' == '${NetVersion}.0' and '%(KnownRuntimePack.RuntimePackLabels)' == 'Mono' and '$(RuntimeIdentifier)' == 'browser-wasm' and '$(WasmEnableThreads)' == 'true'">Microsoft.NETCore.App.Runtime.Mono.multithread.**RID**</RuntimePackNamePatterns>
     </KnownRuntimePack>
     <KnownFrameworkReference Update="Microsoft.NETCore.App">
       <TargetingPackVersion Condition="'%(KnownFrameworkReference.TargetFramework)' == '${NetVersion}.0'">$(_MonoWorkloadRuntimePackPackageVersion)</TargetingPackVersion>
-      <LatestRuntimeFrameworkVersion Condition="'%(KnownFrameworkReference.TargetFramework)' == '${NetVersion}.0'">$(_MonoWorkloadRuntimePackPackageVersion)</LatestRuntimeFrameworkVersion>
     </KnownFrameworkReference>
     <KnownWebAssemblySdkPack Update="@(KnownWebAssemblySdkPack)">
       <WebAssemblySdkPackVersion Condition="'%(KnownWebAssemblySdkPack.TargetFramework)' == '${NetVersion}.0'">$(_KnownWebAssemblySdkPackVersion)</WebAssemblySdkPackVersion>
