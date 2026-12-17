@@ -84,9 +84,17 @@ internal class WorkloadAdvertisingManifestUpdater(
         CancellationToken cancellationToken,
         Func<bool, CancellationToken, Task>? updateAdvertisingManifests = null)
     {
-        if (!BackgroundUpdatesAreDisabled() &&
-            AdManifestSentinelIsDueForUpdate() &&
-            await UpdatedAdManifestPackagesExistAsync(cancellationToken).ConfigureAwait(false))
+        if (BackgroundUpdatesAreDisabled() || !AdManifestSentinelIsDueForUpdate())
+        {
+            return;
+        }
+
+        // Back off for the configured interval regardless of the outcome (no update, failed lookup, or update).
+        // Touch the sentinel before probing because this check runs fire-and-forget and the process
+        // frequently exits before it completes.
+        TouchAdvertisingManifestSentinel();
+
+        if (await UpdatedAdManifestPackagesExistAsync(cancellationToken).ConfigureAwait(false))
         {
             bool useWorkloadSets = ShouldUseWorkloadSetMode(_sdkFeatureBand, _userProfileDir);
             if (updateAdvertisingManifests is null)
@@ -97,16 +105,19 @@ internal class WorkloadAdvertisingManifestUpdater(
             {
                 await updateAdvertisingManifests(useWorkloadSets, cancellationToken).ConfigureAwait(false);
             }
+        }
+    }
 
-            var sentinelPath = GetAdvertisingManifestSentinelPath(_sdkFeatureBand);
-            if (File.Exists(sentinelPath))
-            {
-                File.SetLastAccessTime(sentinelPath, DateTime.Now);
-            }
-            else
-            {
-                File.Create(sentinelPath).Close();
-            }
+    private void TouchAdvertisingManifestSentinel()
+    {
+        var sentinelPath = GetAdvertisingManifestSentinelPath(_sdkFeatureBand);
+        if (File.Exists(sentinelPath))
+        {
+            File.SetLastAccessTime(sentinelPath, DateTime.Now);
+        }
+        else
+        {
+            File.Create(sentinelPath).Close();
         }
     }
 

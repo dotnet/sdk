@@ -133,8 +133,14 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
 
             nugetDownloader.GetLatestPackageVersionCallParams.Should().HaveCount(_installedManifests.Length);
             nugetDownloader.DownloadCallParams.Should().BeEmpty();
-            File.Exists(sentinelPath).Should().BeFalse();
+            File.Exists(sentinelPath).Should().BeTrue();
             updateActionInvoked.Should().BeFalse();
+
+            nugetDownloader.GetLatestPackageVersionCallParams.Clear();
+            await manifestUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(TestContext.CancellationToken);
+
+            nugetDownloader.GetLatestPackageVersionCallParams.Should().BeEmpty();
+            nugetDownloader.DownloadCallParams.Should().BeEmpty();
         }
 
         [TestMethod]
@@ -181,6 +187,29 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
                     child.WaitForExit(timeout);
                 }
             }
+        }
+
+        [TestMethod]
+        public async Task GivenAdvertisingManifestUpdateItBacksOffWhenVersionChecksFail()
+        {
+            (var manifestUpdater, var nugetDownloader, var sentinelPath, var configCommand) = GetTestUpdater();
+            foreach (ManifestId manifest in _installedManifests)
+            {
+                nugetDownloader.PackageIdsToNotFind.Add($"{manifest}.manifest-6.0.100");
+            }
+
+            configCommand.Execute(TestContext.CancellationToken).Should().Be(0);
+            nugetDownloader.GetLatestPackageVersionCallParams.Clear();
+            await manifestUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(TestContext.CancellationToken);
+
+            nugetDownloader.GetLatestPackageVersionCallParams.Should().HaveCount(_installedManifests.Length);
+            nugetDownloader.DownloadCallParams.Should().BeEmpty();
+            File.Exists(sentinelPath).Should().BeTrue();
+
+            nugetDownloader.GetLatestPackageVersionCallParams.Clear();
+            await manifestUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(TestContext.CancellationToken);
+
+            nugetDownloader.GetLatestPackageVersionCallParams.Should().BeEmpty();
         }
 
         [TestMethod]
