@@ -51,8 +51,20 @@ namespace Microsoft.NET.Publish.Tests
         [TestMethod]
         public void compose_dependencies()
         {
+            ComposeDependencies(_runtimeRid, nameof(compose_dependencies));
+        }
+
+        [TestMethod]
+        [OSCondition(OperatingSystems.Linux)]
+        public void compose_dependencies_portable_linux()
+        {
+            ComposeDependencies("linux-x64", nameof(compose_dependencies_portable_linux));
+        }
+
+        private void ComposeDependencies(string runtimeRid, string identifier)
+        {
             TestAsset simpleDependenciesAsset = TestAssetsManager
-                .CopyTestAsset("TargetManifests")
+                .CopyTestAsset("TargetManifests", identifier: identifier)
                 .WithSource();
 
             var storeCommand = new ComposeStoreCommand(Log, simpleDependenciesAsset.TestRoot, "FluentAssertion.xml");
@@ -61,7 +73,7 @@ namespace Microsoft.NET.Publish.Tests
             var WorkingDir = Path.Combine(simpleDependenciesAsset.TestRoot, "w");
 
             storeCommand
-                .Execute($"/p:RuntimeIdentifier={_runtimeRid}", $"/p:TargetFramework={_tfm}", $"/p:ComposeDir={OutputFolder}", $"/p:ComposeWorkingDir={WorkingDir}", "/p:DoNotDecorateComposeDir=true", "/p:PreserveComposeWorkingDir=true", "/p:CreateProfilingSymbols=false")
+                .Execute($"/p:RuntimeIdentifier={runtimeRid}", $"/p:TargetFramework={_tfm}", $"/p:ComposeDir={OutputFolder}", $"/p:ComposeWorkingDir={WorkingDir}", "/p:DoNotDecorateComposeDir=true", "/p:PreserveComposeWorkingDir=true", "/p:CreateProfilingSymbols=false")
                 .Should()
                 .Pass();
             DirectoryInfo storeDirectory = new(OutputFolder);
@@ -74,7 +86,7 @@ namespace Microsoft.NET.Publish.Tests
                "fluentassertions/4.12.0/lib/netstandard1.3/FluentAssertions.dll",
                "fluentassertions.json/4.12.0/lib/netstandard1.3/FluentAssertions.Json.dll"
             };
-            AddPlatformSpecificFiles(files_on_disk);
+            AddPlatformSpecificFiles(files_on_disk, runtimeRid);
 
             storeDirectory.Should().OnlyHaveFiles(files_on_disk);
         }
@@ -118,7 +130,7 @@ namespace Microsoft.NET.Publish.Tests
                "fluentassertions/4.12.0/lib/netstandard1.3/FluentAssertions.dll",
                "fluentassertions.json/4.12.0/lib/netstandard1.3/FluentAssertions.Json.dll"
             };
-            AddPlatformSpecificFiles(files_on_disk);
+            AddPlatformSpecificFiles(files_on_disk, _runtimeRid);
 
             storeDirectory.Should().OnlyHaveFiles(files_on_disk);
         }
@@ -156,7 +168,7 @@ namespace Microsoft.NET.Publish.Tests
                "fluentassertions/4.12.0/lib/netstandard1.3/FluentAssertions.dll",
                "fluentassertions.json/4.12.0/lib/netstandard1.3/FluentAssertions.Json.dll",
             };
-            AddPlatformSpecificFiles(files_on_disk);
+            AddPlatformSpecificFiles(files_on_disk, _runtimeRid);
 
             storeDirectory.Should().OnlyHaveFiles(files_on_disk);
 
@@ -340,12 +352,18 @@ namespace Microsoft.NET.Publish.Tests
 
         }
 
-        private static void AddPlatformSpecificFiles(List<string> files)
+        private static void AddPlatformSpecificFiles(List<string> files, string runtimeRid)
         {
-            if (!OperatingSystem.IsWindows())
+            string extension = runtimeRid switch
             {
-                string extension = OperatingSystem.IsMacOS() ? "dylib" : "so";
-                files.Add($"runtime.{_runtimeRid}.runtime.native.system.security.cryptography/1.0.1/runtimes/{_runtimeRid}/native/System.Security.Cryptography.Native.{extension}");
+                "ubuntu.14.04-x64" => "so",
+                "osx.10.10-x64" => "dylib",
+                _ => null
+            };
+
+            if (extension is not null)
+            {
+                files.Add($"runtime.{runtimeRid}.runtime.native.system.security.cryptography/1.0.1/runtimes/{runtimeRid}/native/System.Security.Cryptography.Native.{extension}");
             }
         }
 
