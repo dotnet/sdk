@@ -17,10 +17,10 @@ public class CommandHangWatchdogTests : SdkTest
     public void CommandThatDoesNotExitIsKilledAndFailsWithDiagnostics()
     {
         var testDirectory = TestAssetsManager.CreateTestDirectory();
-        string diagnosticsDirectory = Path.Combine(testDirectory.Path, "diagnostics");
         int? childProcessId = null;
 
         // The helper never exits in this mode, so the watchdog always fires; the short limit only bounds test time.
+        // The report goes to the default location, so on Helix this also proves it is uploaded with the work item.
         TestCommand command = new RunExeCommand(
             Log,
             SdkTestContext.Current.ToolsetUnderTest.DotNetHostPath,
@@ -28,7 +28,6 @@ public class CommandHangWatchdogTests : SdkTest
             typeof(ProcessLifecycleTestApp).Assembly.Location)
         {
             CommandTimeout = TimeSpan.FromSeconds(2),
-            HangDiagnosticsDirectory = diagnosticsDirectory,
             CollectHangDump = false,
             ProcessStartedHandler = process => childProcessId = process.Id,
         }
@@ -42,7 +41,9 @@ public class CommandHangWatchdogTests : SdkTest
         HasProcessExited(childProcessId!.Value).Should().BeTrue("the watchdog kills the command's process");
 
         string reportPath = exception.Message.Substring(exception.Message.IndexOf("Hang diagnostics: ", StringComparison.Ordinal) + "Hang diagnostics: ".Length);
-        Path.GetDirectoryName(reportPath).Should().Be(diagnosticsDirectory);
+        string expectedDirectory = Environment.GetEnvironmentVariable("HELIX_WORKITEM_UPLOAD_ROOT")
+            ?? Path.Combine(Path.GetTempPath(), "dotnet-sdk-test-command-hangs");
+        Path.GetDirectoryName(reportPath).Should().Be(Path.TrimEndingDirectorySeparator(expectedDirectory));
         string report = File.ReadAllText(reportPath);
         report.Should().Contain($"Child process ID: {childProcessId}");
         report.Should().Contain("Child state: running");
