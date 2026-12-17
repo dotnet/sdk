@@ -291,6 +291,15 @@ Microsoft.NET.Build.Containers.Tasks.ParseContainerProperties.ParsedContainerIma
 Microsoft.NET.Build.Containers.Tasks.ParseContainerProperties.ParsedContainerRegistry.get -> string!
 Microsoft.NET.Build.Containers.Tasks.ParseContainerProperties.ParsedContainerTag.get -> string!
 Microsoft.NET.Build.Containers.Tasks.ParseContainerProperties.ParsedContainerDigest.get -> string!
+Microsoft.NET.Build.Containers.Tasks.SerializeContainerItems
+Microsoft.NET.Build.Containers.Tasks.SerializeContainerItems.Deserialize.get -> bool
+Microsoft.NET.Build.Containers.Tasks.SerializeContainerItems.Deserialize.set -> void
+Microsoft.NET.Build.Containers.Tasks.SerializeContainerItems.Items.get -> Microsoft.Build.Framework.ITaskItem![]!
+Microsoft.NET.Build.Containers.Tasks.SerializeContainerItems.Items.set -> void
+Microsoft.NET.Build.Containers.Tasks.SerializeContainerItems.SerializeContainerItems() -> void
+Microsoft.NET.Build.Containers.Tasks.SerializeContainerItems.SerializedItems.get -> string!
+Microsoft.NET.Build.Containers.Tasks.SerializeContainerItems.SerializedItems.set -> void
+override Microsoft.NET.Build.Containers.Tasks.SerializeContainerItems.Execute() -> bool
 override Microsoft.NET.Build.Containers.Tasks.CreateNewImage.Execute() -> bool
 override Microsoft.NET.Build.Containers.Tasks.ParseContainerProperties.Execute() -> bool
 static Microsoft.NET.Build.Containers.ContainerHelpers.TryParsePort(string! input, out Microsoft.NET.Build.Containers.Port? port, out Microsoft.NET.Build.Containers.ContainerHelpers.ParsePortError? error) -> bool

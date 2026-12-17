@@ -34,7 +34,7 @@ internal sealed class WorkloadSearchCommand : WorkloadCommandBase<WorkloadSearch
         _workloadResolver = creationResult.WorkloadResolver;
     }
 
-    protected override int ExecuteCore()
+    protected override int ExecuteCore(CancellationToken cancellationToken)
     {
         IEnumerable<WorkloadResolver.WorkloadInfo> availableWorkloads = _workloadResolver.GetAvailableWorkloads()
             .OrderBy(workload => workload.Id);

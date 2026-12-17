@@ -106,6 +106,11 @@ For hosted WebAssembly applications, the browser-facing client project owns the 
 initializer and configuration assets. The launching server consumes those referenced
 assets and hosts the forwarding route, while `dotnet watch` reads the client project's
 deterministic private-key output. This avoids competing host/client keys.
+The [Web SDK](../../src/WebSdk/Web/Targets/Sdk.Server.targets) marks server-owned
+browser-tools assets `AssetMode=Local`, which the shared
+[reference-export predicate](../../src/StaticWebAssetsSdk/Tasks/Data/StaticAssetsManifest.cs)
+excludes regardless of project mode. WebAssembly-owned browser-tools assets keep `All`
+so the hosted client's server can consume them.
 
 The [WebAssembly SDK](../../src/WasmSdk/Sdk/Sdk.targets) and the
 [Web SDK](../../src/WebSdk/Web/Targets/Sdk.Server.targets) opt in by naming their asset
@@ -177,15 +182,26 @@ layout and packaging. This is composition, not the normal home for product behav
 1. The native host selects an SDK. The managed CLI starts in
    [`Program.Main`](../../src/Cli/dotnet/Program.cs), while supported Native AOT paths
    start in [`NativeEntryPoint`](../../src/Cli/dotnet-aot/NativeEntryPoint.cs).
-2. Both paths use the shared command tree. The managed parser attaches handlers;
+2. Before telemetry or parsing, the Native AOT path resolves the versioned SDK directory
+   and registers its generated-string resource provider. The default external-localized
+   mode reads existing managed satellite assemblies as data; the experimental
+   external-all mode strictly preflights managed neutral owners before the AOT commit
+   point. [`AotResources.targets`](../../src/Cli/dotnet-aot/AotResources.targets) owns
+   ILC resource placement, and the [NativeAOT design](../../src/Cli/dotnet-aot/DESIGN.md#localized-resource-modes)
+   owns the lookup and fallback contract. The shared runtime is compiled into
+   [`Microsoft.DotNet.Cli.CoreUtils`](../../src/Cli/Microsoft.DotNet.Cli.CoreUtils),
+   while the analyzer-only
+   [`Microsoft.DotNet.Cli.Resources.Generator`](../../src/Cli/Microsoft.DotNet.Cli.Resources.Generator)
+   emits the generated accessors without adding a runtime assembly.
+3. Both paths use the shared command tree. The managed parser attaches handlers;
    unsupported AOT operations continue in the managed CLI.
-3. Built-in commands execute their handlers. Unmatched managed commands are resolved as
+4. Built-in commands execute their handlers. Unmatched managed commands are resolved as
    external `dotnet-*` commands, with file-based C# execution as another fallback.
-4. Build-family commands forward to MSBuild. MSBuild loads the SDK resolvers, then imports
+5. Build-family commands forward to MSBuild. MSBuild loads the SDK resolvers, then imports
    `Sdk.props`, evaluates the project, and imports `Sdk.targets`.
-5. Shipping targets invoke SDK tasks and integrate compiler, NuGet, runtime, and workload
+6. Shipping targets invoke SDK tasks and integrate compiler, NuGet, runtime, and workload
    artifacts owned by this and adjacent repositories.
-6. The repository build compiles the components first, then the redist project copies them
+7. The repository build compiles the components first, then the redist project copies them
    into the runnable SDK layout.
 
 ## Lifecycle Boundaries
@@ -212,3 +228,9 @@ activity during normal completion. Signal shutdown skips the detector wait.
 The adapter does not emit separate detector-health activities. Managed and Native AOT
 hosts reference the detector assembly through their project dependency graphs; only the
 telemetry adapter remains in the AOT shared-source closure.
+
+Managed and Native AOT command execution share
+[`ProcessLifecycle`](../../src/Cli/Microsoft.DotNet.Cli.Utils/ProcessLifecycle.cs) for
+Ctrl+C, SIGTERM, and process-exit cancellation.
+[`ProcessReaper`](../../src/Cli/Microsoft.DotNet.Cli.Utils/ProcessReaper.cs) separately
+coordinates signal forwarding and cleanup for child processes.
