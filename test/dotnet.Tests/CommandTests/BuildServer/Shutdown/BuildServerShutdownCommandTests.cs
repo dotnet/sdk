@@ -227,7 +227,6 @@ namespace Microsoft.DotNet.Tests.Commands
         }
 
         [TestMethod]
-        [Ignore("https://github.com/dotnet/sdk/issues/3684")]
         public void GivenARunningRazorServerItShutsDownSuccessfully()
         {
             var pipeName = Path.GetRandomFileName();
@@ -240,7 +239,10 @@ namespace Microsoft.DotNet.Tests.Commands
 
             new BuildCommand(testInstance)
                 .WithEnvironmentVariable(BuildServerProvider.PidFileDirectoryVariableName, pidDirectory)
-                .Execute($"/p:_RazorBuildServerPipeName={pipeName}")
+                .Execute(
+                    "/p:UseRazorSourceGenerator=false",
+                    $"/p:_RazorBuildServerPipeName={pipeName}",
+                    "/p:_RazorForceBuildServer=true")
                 .Should()
                 .Pass();
 
