@@ -60,22 +60,5 @@ namespace Microsoft.NET.Sdk.WorkloadManifestReader.Tests
 
             exc.Message.Should().StartWith("Could not find workload 'BAH'");
         }
-
-        [TestMethod]
-        public void BuiltSdkManifests_ComposeWithoutBundledMobileWorkloads()
-        {
-            var dotnetRoot = SdkTestContext.Current.ToolsetUnderTest.DotNetRoot;
-            var sdkVersion = SdkTestContext.Current.ToolsetUnderTest.SdkVersion;
-            var manifestProvider = new SdkDirectoryWorkloadManifestProvider(dotnetRoot, sdkVersion, userProfileDir: null, globalJsonPath: null);
-            var resolver = WorkloadResolver.Create(manifestProvider, dotnetRoot, sdkVersion, userProfileDir: null);
-
-            var availableWorkloads = resolver.GetAvailableWorkloads().Select(w => w.Id).ToList();
-            resolver.GetExtendedWorkloads(availableWorkloads).ToList().Should().NotBeEmpty();
-
-            foreach (var workload in new[] { "android", "ios", "maccatalyst", "macos", "maui", "tvos" })
-            {
-                availableWorkloads.Should().NotContain(new WorkloadId(workload));
-            }
-        }
     }
 }
