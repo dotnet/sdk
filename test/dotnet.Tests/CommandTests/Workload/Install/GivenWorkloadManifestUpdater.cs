@@ -157,6 +157,36 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
         }
 
         [TestMethod]
+        public async Task GivenAdvertisingManifestUpdateItWritesSentinelBeforeVersionChecksComplete()
+        {
+            (var manifestUpdater, var nugetDownloader, var sentinelPath, var configCommand) = GetTestUpdater(
+                packageVersions: [new NuGetVersion("1.0.0")]);
+
+            configCommand.Execute(TestContext.CancellationToken).Should().Be(0);
+            nugetDownloader.GetLatestPackageVersionCallParams.Clear();
+            var versionChecks = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            nugetDownloader.GetLatestPackageVersionGate = versionChecks.Task;
+
+            var firstCheck = manifestUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(TestContext.CancellationToken);
+            try
+            {
+                firstCheck.IsCompleted.Should().BeFalse();
+                nugetDownloader.GetLatestPackageVersionCallParams.Should().HaveCount(_installedManifests.Length);
+                File.Exists(sentinelPath).Should().BeTrue();
+
+                await manifestUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(TestContext.CancellationToken);
+                nugetDownloader.GetLatestPackageVersionCallParams.Should().HaveCount(_installedManifests.Length);
+            }
+            finally
+            {
+                versionChecks.SetResult();
+            }
+
+            await firstCheck;
+            nugetDownloader.DownloadCallParams.Should().BeEmpty();
+        }
+
+        [TestMethod]
         public async Task GivenAdvertisingManifestUpdateItChecksInstalledManifestFeatureBandAsFallback()
         {
             const string installedFeatureBand = "6.0.200";
