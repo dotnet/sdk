@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class DoNotExposeGenericListsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA1002_FieldsAsync()
         {
@@ -34,7 +36,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public List<int> field;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpExpectedResult(8, 26, "List<int>", "Class1.field"),
                 GetCSharpExpectedResult(13, 26, "List<int>", "Struct1.field"));
 
@@ -51,7 +53,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Public field As List(Of Integer)
                     End Structure
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicExpectedResult(6, 16, "List(Of Integer)", "Class1.field"),
                 GetBasicExpectedResult(10, 16, "List(Of Integer)", "Struct1.field"));
         }
@@ -92,7 +94,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         private List<double> PrivateGetList() => null;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.Collections.Generic
@@ -143,7 +145,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         End Function
                     End Structure
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -184,7 +186,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         private List<int> PrivateAutoProperty { get; set; }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.Collections.Generic
@@ -221,7 +223,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Private Property PrivateAutoProperty As List(Of Integer)
                     End Structure
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -239,7 +241,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public static int Ext3(this bool b, List<string> [|l|]) => 42;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.Collections.Generic
@@ -262,7 +264,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         End Function
                     End Module
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -316,7 +318,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """), },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -378,7 +380,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """), },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpExpectedResult(int line, int col, string returnTypeName, string typeDotMemberName)

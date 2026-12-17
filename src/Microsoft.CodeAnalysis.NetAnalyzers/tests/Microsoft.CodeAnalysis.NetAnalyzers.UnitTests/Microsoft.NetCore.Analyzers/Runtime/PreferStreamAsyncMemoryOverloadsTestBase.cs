@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 {
     public class PreferStreamAsyncMemoryOverloadsTestBase
     {
+        public TestContext TestContext { get; set; }
+
         // Verifies that the analyzer generates the specified C# diagnostic results, if any.
         protected Task CSharpVerifyAnalyzerAsync(string source, params DiagnosticResult[] expected) =>
             CSharpVerifyForVersionAsync(source, null, ReferenceAssemblies.Net.Net50, CodeAnalysis.CSharp.LanguageVersion.CSharp7_3, expected);
@@ -58,7 +60,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
             test.ExpectedDiagnostics.AddRange(expected);
 
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         // Verifies that the analyzer generates the specified VB diagnostic results, if any, for the specified originalSource.
@@ -78,7 +80,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
             test.ExpectedDiagnostics.AddRange(expected);
 
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         // Retrieves the C# diagnostic for the specified rule, lines, columns, method and preferred method.

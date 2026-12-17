@@ -34,11 +34,18 @@ public class ProcessLifecycleTests : SdkTest
         var testDirectory = TestAssetsManager.CreateTestDirectory();
         using Process child = StartChild("cooperative", testDirectory.Path);
 
-        WaitForMarker(testDirectory.Path, "ready");
-        child.SafeHandle.Signal(PosixSignal.SIGINT).Should().BeTrue();
-        WaitForMarker(testDirectory.Path, "signal-cancelled");
-        child.WaitForExit(s_waitTimeout).Should().BeTrue();
-        child.ExitCode.Should().Be(130);
+        try
+        {
+            WaitForMarker(testDirectory.Path, "ready");
+            child.SafeHandle.Signal(PosixSignal.SIGINT).Should().BeTrue();
+            WaitForMarker(testDirectory.Path, "signal-cancelled");
+            child.WaitForExit(s_waitTimeout).Should().BeTrue();
+            child.ExitCode.Should().Be(130);
+        }
+        finally
+        {
+            StopChild(child);
+        }
     }
 
     [TestMethod]
@@ -98,6 +105,43 @@ public class ProcessLifecycleTests : SdkTest
         WaitForMarker(testDirectory.Path, "override-completed");
         child.WaitForExit(s_waitTimeout).Should().BeTrue();
         child.ExitCode.Should().Be(130);
+    }
+
+    [TestMethod]
+    public void SignalOwningChildExitCodeIsNotReplacedAfterSoftCancellationTimeout()
+    {
+        var testDirectory = TestAssetsManager.CreateTestDirectory();
+        using Process child = StartChild("signal-owning-child", testDirectory.Path);
+        try
+        {
+            WaitForMarker(testDirectory.Path, "signal-owning-child-ready");
+            SendSignal(child, testDirectory.Path, PosixSignal.SIGINT);
+            WaitForMarker(testDirectory.Path, "shutdown-completed");
+            child.WaitForExit(s_waitTimeout).Should().BeTrue();
+            child.ExitCode.Should().Be(3);
+        }
+        finally
+        {
+            StopChild(child);
+        }
+    }
+
+    [TestMethod]
+    public void SignalOwningCommandStillCancelsWhenLoggingBeforeAppStart()
+    {
+        var testDirectory = TestAssetsManager.CreateTestDirectory();
+        using Process child = StartChild("blocked-before-app-start", testDirectory.Path);
+        try
+        {
+            WaitForMarker(testDirectory.Path, "blocked-before-app-start");
+            SendSignal(child, testDirectory.Path, PosixSignal.SIGINT);
+            child.WaitForExit(s_waitTimeout).Should().BeTrue();
+            child.ExitCode.Should().Be(130);
+        }
+        finally
+        {
+            StopChild(child);
+        }
     }
 
     [TestMethod]

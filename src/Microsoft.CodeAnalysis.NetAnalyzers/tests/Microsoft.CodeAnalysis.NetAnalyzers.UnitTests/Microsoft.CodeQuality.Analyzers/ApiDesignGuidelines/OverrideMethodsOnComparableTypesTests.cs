@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 {
     public partial class OverrideMethodsOnComparableTypesTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA1036ClassNoWarningCSharpAsync()
         {
@@ -68,7 +70,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             return true;
                         }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -113,7 +115,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         }
                     }
 
-                """, GetCA1036CSharpBothResultAt(4, 18, "A", "<=, >="));
+                """, TestContext.CancellationToken, GetCA1036CSharpBothResultAt(4, 18, "A", "<=, >="));
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -194,7 +196,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             }
                         }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -297,7 +299,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         }
                     }
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1036CSharpEqualsResultAt(52, 18, "B"));
         }
 
@@ -354,7 +356,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             return true;
                         }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -393,7 +395,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             }
                         }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -436,7 +438,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         }
                     }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1036CSharpBothResultAt(4, 18, "A", "<=, >="));
         }
 
@@ -475,7 +477,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         }
                     }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1036CSharpOperatorsResultAt(4, 18, "A", "==, !=, <=, >="));
         }
 
@@ -514,7 +516,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         }
                     }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1036CSharpOperatorsResultAt(4, 19, "A", "<, <=, >, >="));
         }
 
@@ -582,7 +584,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             }
                         }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -620,7 +622,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         }
                     }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1036CSharpOperatorsResultAt(4, 18, "A", "==, !=, <=, >="));
         }
 
@@ -661,7 +663,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         }
                     }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1036CSharpOperatorsResultAt(6, 18, "A", "==, !=, <=, >="));
         }
 
@@ -710,7 +712,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Operator
 
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -750,7 +752,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Structure
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1036BasicBothResultAt(4, 18, "A", "<=, >="));
         }
 
@@ -821,7 +823,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                     End Structure
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -901,7 +903,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Structure
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1036BasicBothResultAt(44, 18, "B", "<=, >="));
         }
 
@@ -950,7 +952,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Operator
 
                 End Structure
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -984,7 +986,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                     End Class
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1022,7 +1024,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1036BasicBothResultAt(4, 14, "A", "<=, >="));
         }
 
@@ -1091,7 +1093,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                     End Class
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1125,7 +1127,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1036BasicOperatorsResultAt(4, 14, "A", "=, <>, <=, >="));
         }
 
@@ -1160,7 +1162,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Structure
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1036BasicOperatorsResultAt(4, 18, "A", "<, <=, >, >="));
         }
 
@@ -1195,7 +1197,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Structure
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1036BasicOperatorsResultAt(4, 18, "A", "<, <=, >, >="));
         }
 
@@ -1234,14 +1236,14 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 End Structure
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA1036BasicOperatorsResultAt(8, 18, "A", "<, <=, >, >="));
         }
 
         [TestMethod]
         public async Task Bug1994CSharpAsync()
         {
-            await VerifyCS.VerifyAnalyzerAsync("enum MyEnum {}");
+            await VerifyCS.VerifyAnalyzerAsync("enum MyEnum {}", TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1252,7 +1254,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     ValueOne
                     ValueTwo
                 End Enum
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1671, "https://github.com/dotnet/roslyn-analyzers/issues/1671")]
@@ -1284,7 +1286,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(4,14): warning CA1036: BaseClass should define operator(s) '==, !=, <, <=, >, >=' since it implements IComparable.
             GetCA1036CSharpOperatorsResultAt(4, 14, "BaseClass", "==, !=, <, <=, >, >="));
         }
@@ -1325,7 +1327,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(4,14): warning CA1036: BaseClass should define operator(s) '==, !=, <, <=, >, >=' since it implements IComparable.
             GetCA1036CSharpOperatorsResultAt(4, 14, "BaseClass", "==, !=, <, <=, >, >="));
         }

@@ -17,6 +17,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class SpecifyIFormatProviderTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA1305_StringReturningStringFormatOverloads_CSharpAsync()
         {
@@ -48,7 +50,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return string.Format("aaa {0} {1} {2} {3}", "bbb", "ccc", "ddd", "");
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
 GetIFormatProviderAlternateStringRuleCSharpResultAt(10, 16, "string.Format(string, object)",
                                                             "IFormatProviderStringTest.SpecifyIFormatProvider1()",
                                                             "string.Format(IFormatProvider, string, params object[])"),
@@ -119,7 +121,7 @@ GetIFormatProviderAlternateStringRuleCSharpResultAt(25, 16, "string.Format(strin
                         return null;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
 GetIFormatProviderAlternateStringRuleCSharpResultAt(10, 9, "IFormatProviderOverloads.LeadingIFormatProviderReturningString(string)",
                                                            "IFormatProviderStringTest.SpecifyIFormatProvider()",
                                                            "IFormatProviderOverloads.LeadingIFormatProviderReturningString(IFormatProvider, string)"),
@@ -203,7 +205,7 @@ GetIFormatProviderAlternateStringRuleCSharpResultAt(12, 9, "IFormatProviderOverl
                         throw new NotImplementedException();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -247,7 +249,7 @@ GetIFormatProviderAlternateStringRuleCSharpResultAt(12, 9, "IFormatProviderOverl
                         Console.WriteLine(string.Format(provider, format));
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
 GetIFormatProviderAlternateRuleCSharpResultAt(9, 17, "Convert.ToInt32(string)",
                                                      "IFormatProviderStringTest.TestMethod()",
                                                      "Convert.ToInt32(string, IFormatProvider)"),
@@ -296,7 +298,7 @@ GetIFormatProviderAlternateRuleCSharpResultAt(12, 9, "IFormatProviderOverloads.T
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
 GetIFormatProviderAlternateRuleCSharpResultAt(8, 9, "IFormatProviderOverloads.TargetMethodIsNonGeneric(string)",
                                                     "IFormatProviderStringTest.TestMethod()",
                                                     "IFormatProviderOverloads.TargetMethodIsNonGeneric<T>(string, IFormatProvider)"));
@@ -334,7 +336,7 @@ GetIFormatProviderAlternateRuleCSharpResultAt(8, 9, "IFormatProviderOverloads.Ta
                         return null;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
 GetIFormatProviderAlternateStringRuleCSharpResultAt(10, 9, "IFormatProviderOverloads.IFormatProviderReturningString(string, IFormatProvider)",
                                                            "UICultureAsIFormatProviderReturningStringTest.TestMethod()",
                                                            "IFormatProviderOverloads.IFormatProviderReturningString(string, IFormatProvider, IFormatProvider)"),
@@ -391,7 +393,7 @@ GetIFormatProviderUICultureStringRuleCSharpResultAt(13, 9, "UICultureAsIFormatPr
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
 GetIFormatProviderAlternateRuleCSharpResultAt(10, 9, "IFormatProviderOverloads.IFormatProviderReturningNonString(string, IFormatProvider)",
                                                      "UICultureAsIFormatProviderReturningNonStringTest.TestMethod()",
                                                      "IFormatProviderOverloads.IFormatProviderReturningNonString(string, IFormatProvider, IFormatProvider)"),
@@ -441,7 +443,7 @@ GetIFormatProviderUICultureRuleCSharpResultAt(13, 9, "UICultureAsIFormatProvider
                         return null;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -473,7 +475,7 @@ GetIFormatProviderUICultureRuleCSharpResultAt(13, 9, "UICultureAsIFormatProvider
                         return null;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -497,7 +499,7 @@ GetIFormatProviderUICultureRuleCSharpResultAt(13, 9, "UICultureAsIFormatProvider
                         Console.WriteLine(activator);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -529,7 +531,7 @@ GetIFormatProviderUICultureRuleCSharpResultAt(13, 9, "UICultureAsIFormatProvider
                         Return String.Format("aaa {0} {1} {2} {3}", "bbb", "ccc", "ddd", "")
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
 GetIFormatProviderAlternateStringRuleBasicResultAt(11, 16, "String.Format(String, Object)",
                                                            "IFormatProviderStringTest.SpecifyIFormatProvider1()",
                                                            "String.Format(IFormatProvider, String, ParamArray Object())"),
@@ -594,7 +596,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                         Return Nothing
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
  GetIFormatProviderAlternateStringRuleBasicResultAt(10, 9, "IFormatProviderOverloads.LeadingIFormatProviderReturningString(String)",
                                                            "IFormatProviderStringTest.SpecifyIFormatProvider()",
                                                            "IFormatProviderOverloads.LeadingIFormatProviderReturningString(IFormatProvider, String)"),
@@ -654,7 +656,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                         Throw New NotImplementedException()
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -696,7 +698,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                         Console.WriteLine(String.Format(provider, format))
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
  GetIFormatProviderAlternateRuleBasicResultAt(10, 28, "Convert.ToInt32(String)",
                                                       "IFormatProviderStringTest.TestMethod()",
                                                       "Convert.ToInt32(String, IFormatProvider)"),
@@ -742,7 +744,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                         Return Nothing
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
  GetIFormatProviderAlternateStringRuleBasicResultAt(10, 9, "IFormatProviderOverloads.IFormatProviderReturningString(String, IFormatProvider)",
                                                            "UICultureAsIFormatProviderReturningStringTest.TestMethod()",
                                                            "IFormatProviderOverloads.IFormatProviderReturningString(String, IFormatProvider, IFormatProvider)"),
@@ -798,7 +800,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                     Public Shared Sub IFormatProviderReturningNonString(format As String, provider As IFormatProvider, provider2 As IFormatProvider)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
  GetIFormatProviderAlternateRuleBasicResultAt(10, 9, "IFormatProviderOverloads.IFormatProviderReturningNonString(String, IFormatProvider)",
                                                      "UICultureAsIFormatProviderReturningNonStringTest.TestMethod()",
                                                      "IFormatProviderOverloads.IFormatProviderReturningNonString(String, IFormatProvider, IFormatProvider)"),
@@ -860,7 +862,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                                                     "ComputerInfo.InstalledUICulture",
                                                     "IFormatProviderOverloads.IFormatProviderReturningNonString(String, IFormatProvider)"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -884,7 +886,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                         Console.WriteLine(activator__1)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -899,7 +901,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                         return b1.ToString() + b2.ToString();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class SomeClass
@@ -907,7 +909,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                         Return b.ToString()
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -922,7 +924,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                         return c1.ToString() + c2.ToString();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class SomeClass
@@ -930,7 +932,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                         Return c.ToString()
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -945,7 +947,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                         return s1.ToString() + s2.ToString();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class SomeClass
@@ -953,7 +955,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                         Return s.ToString()
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -969,7 +971,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                         return g.ToString() + g.ToString("D");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -978,7 +980,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                         Return g.ToString() + g.ToString("D")
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1001,7 +1003,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                         }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1020,7 +1022,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                         return _char.ToString() + _bool.ToString() + _guid.ToString();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -1033,7 +1035,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                         Return _char.ToString() & _bool.ToString() & _guid.ToString()
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3507, "https://github.com/dotnet/roslyn-analyzers/issues/3507")]
@@ -1055,7 +1057,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                             d.ToString("u");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3507, "https://github.com/dotnet/roslyn-analyzers/issues/3507")]
@@ -1074,7 +1076,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                             {|#2:d.ToString("hh")|};
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetIFormatProviderAlternateStringRuleCSharpResultAt(0, $"{type}.ToString(string)", $"C.M({type})", $"{type}.ToString(string, IFormatProvider)"),
                 GetIFormatProviderAlternateStringRuleCSharpResultAt(1, $"{type}.ToString(string)", $"C.M({type})", $"{type}.ToString(string, IFormatProvider)"),
                 GetIFormatProviderAlternateStringRuleCSharpResultAt(2, $"{type}.ToString(string)", $"C.M({type})", $"{type}.ToString(string, IFormatProvider)"));
@@ -1091,7 +1093,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                         return t.ToString("c");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3507, "https://github.com/dotnet/roslyn-analyzers/issues/3507")]
@@ -1106,7 +1108,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                             {|#1:t.ToString("hh:mm:ss")|};
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetIFormatProviderAlternateStringRuleCSharpResultAt(0, "TimeSpan.ToString(string)", "C.M(TimeSpan)", "TimeSpan.ToString(string, IFormatProvider)"),
                 GetIFormatProviderAlternateStringRuleCSharpResultAt(1, "TimeSpan.ToString(string)", "C.M(TimeSpan)", "TimeSpan.ToString(string, IFormatProvider)"));
         }
@@ -1158,7 +1160,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 },
             };
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var vbTest = new VerifyVB.Test
             {
@@ -1190,7 +1192,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 },
             };
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(5372, "https://github.com/dotnet/roslyn-analyzers/issues/5372")]
@@ -1261,7 +1263,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 csharpTest.ExpectedDiagnostics.Add(GetIFormatProviderAlternateStringRuleCSharpResultAt(23, 13, "C.M2(string)", "C.M()", "C.M2(IFormatProvider, string)"));
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var vbTest = new VerifyVB.Test
             {
@@ -1325,7 +1327,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 vbTest.ExpectedDiagnostics.Add(GetIFormatProviderAlternateStringRuleBasicResultAt(32, 13, "C.M2(String)", "C.M()", "C.M2(IFormatProvider, String)"));
             }
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(5372, "https://github.com/dotnet/roslyn-analyzers/issues/5372")]
@@ -1397,7 +1399,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 csharpTest.ExpectedDiagnostics.Add(GetIFormatProviderAlternateStringRuleCSharpResultAt(24, 13, "C.M3(string)", "C.M()", "C.M3(string, IFormatProvider)"));
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var vbTest = new VerifyVB.Test
             {
@@ -1468,7 +1470,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 vbTest.ExpectedDiagnostics.Add(GetIFormatProviderAlternateStringRuleBasicResultAt(39, 13, "C.M3(String)", "C.M()", "C.M3(IFormatProvider, String)"));
             }
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(5372, "https://github.com/dotnet/roslyn-analyzers/issues/5372")]
@@ -1525,7 +1527,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 csharpTest.ExpectedDiagnostics.Add(GetIFormatProviderAlternateStringRuleCSharpResultAt(12, 31, "string.Format(string, object)", "C.M()", "string.Format(IFormatProvider, string, params object[])"));
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var vbTest = new VerifyVB.Test
             {
@@ -1564,7 +1566,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 vbTest.ExpectedDiagnostics.Add(GetIFormatProviderAlternateStringRuleBasicResultAt(9, 38, "String.Format(String, Object)", "C.M()", "String.Format(IFormatProvider, String, ParamArray Object())"));
             }
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1623,7 +1625,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                     VerifyCS.Diagnostic(SpecifyIFormatProviderAnalyzer.IFormatProviderAlternateRule).WithLocation(3)
                         .WithArguments("C.MyMethod(string)", "C.M(ReadOnlySpan<char>)", "C.MyMethod(string, [IFormatProvider])"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -1658,7 +1660,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                     VerifyVB.Diagnostic(SpecifyIFormatProviderAnalyzer.IFormatProviderAlternateRule).WithLocation(1)
                         .WithArguments("C.MyMethod(String)", "C.M()", "C.MyMethod(String, [IFormatProvider])"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6586, "https://github.com/dotnet/roslyn-analyzers/issues/6586")]
@@ -1696,7 +1698,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 TestCode = code,
                 ExpectedDiagnostics = { result },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6746, "https://github.com/dotnet/roslyn-analyzers/issues/6586")]
@@ -1730,7 +1732,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
             {
                 TestCode = code,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6746, "https://github.com/dotnet/roslyn-analyzers/issues/6746")]
@@ -1754,7 +1756,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
             {
                 TestCode = code,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7154, "https://github.com/dotnet/roslyn-analyzers/issues/7154")]
@@ -1781,7 +1783,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
             {
                 TestCode = source,
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7154, "https://github.com/dotnet/roslyn-analyzers/issues/7154")]
@@ -1822,7 +1824,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 TestCode = source,
                 ExpectedDiagnostics = { expectedDiagnostic },
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7154, "https://github.com/dotnet/roslyn-analyzers/issues/7154")]
@@ -1840,7 +1842,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                                   }
                                   """;
 
-            return VerifyCS.VerifyAnalyzerAsync(source);
+            return VerifyCS.VerifyAnalyzerAsync(source, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7154, "https://github.com/dotnet/roslyn-analyzers/issues/7154")]
@@ -1869,7 +1871,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 TestCode = source,
                 ExpectedDiagnostics = { expectedDiagnostic },
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7154, "https://github.com/dotnet/roslyn-analyzers/issues/7154")]
@@ -1894,7 +1896,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
             {
                 TestCode = source,
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7154, "https://github.com/dotnet/roslyn-analyzers/issues/7154")]
@@ -1923,7 +1925,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 TestCode = source,
                 ExpectedDiagnostics = { expectedDiagnostic },
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7154, "https://github.com/dotnet/roslyn-analyzers/issues/7154")]
@@ -1953,7 +1955,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 TestCode = source,
                 ExpectedDiagnostics = { expectedDiagnostic },
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7154, "https://github.com/dotnet/roslyn-analyzers/issues/7154")]
@@ -1983,7 +1985,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 TestCode = source,
                 ExpectedDiagnostics = { expectedDiagnostic },
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7154, "https://github.com/dotnet/roslyn-analyzers/issues/7154")]
@@ -2013,7 +2015,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 TestCode = source,
                 ExpectedDiagnostics = { expectedDiagnostic },
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7154, "https://github.com/dotnet/roslyn-analyzers/issues/7154")]
@@ -2043,7 +2045,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 TestCode = source,
                 ExpectedDiagnostics = { expectedDiagnostic },
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7154, "https://github.com/dotnet/roslyn-analyzers/issues/7154")]
@@ -2073,7 +2075,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 TestCode = source,
                 ExpectedDiagnostics = { expectedDiagnostic },
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7154, "https://github.com/dotnet/roslyn-analyzers/issues/7154")]
@@ -2103,7 +2105,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 TestCode = source,
                 ExpectedDiagnostics = { expectedDiagnostic },
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7154, "https://github.com/dotnet/roslyn-analyzers/issues/7154")]
@@ -2133,7 +2135,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 TestCode = source,
                 ExpectedDiagnostics = { expectedDiagnostic },
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7154, "https://github.com/dotnet/roslyn-analyzers/issues/7154")]
@@ -2163,7 +2165,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 TestCode = source,
                 ExpectedDiagnostics = { expectedDiagnostic },
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7154, "https://github.com/dotnet/roslyn-analyzers/issues/7154")]
@@ -2193,7 +2195,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 TestCode = source,
                 ExpectedDiagnostics = { expectedDiagnostic },
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7154, "https://github.com/dotnet/roslyn-analyzers/issues/7154")]
@@ -2223,7 +2225,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 TestCode = source,
                 ExpectedDiagnostics = { expectedDiagnostic },
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7154, "https://github.com/dotnet/roslyn-analyzers/issues/7154")]
@@ -2253,7 +2255,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 TestCode = source,
                 ExpectedDiagnostics = { expectedDiagnostic },
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7154, "https://github.com/dotnet/roslyn-analyzers/issues/7154")]
@@ -2283,7 +2285,7 @@ GetIFormatProviderAlternateStringRuleBasicResultAt(23, 16, "String.Format(String
                 TestCode = source,
                 ExpectedDiagnostics = { expectedDiagnostic },
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private DiagnosticResult GetIFormatProviderAlternateStringRuleCSharpResultAt(int line, int column, string arg1, string arg2, string arg3) =>
