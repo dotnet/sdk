@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class DoNotUseEnumerableMethodsOnIndexableCollectionsInsteadUseTheCollectionDirectlyTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharpCasesAsync()
         {
@@ -157,7 +159,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Sources = { fixedCode },
                     MarkupHandling = MarkupMode.Allow,
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -332,7 +334,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Sources = { fixedCode },
                     MarkupHandling = MarkupMode.Allow,
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1817, "https://github.com/dotnet/roslyn-analyzers/issues/1817")]
@@ -411,7 +413,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
             };
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             string vbFirstOrDefaultAndLastOrDefault;
             if (!editorConfigText.EndsWith("true", System.StringComparison.Ordinal))
@@ -481,7 +483,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
             };
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1932, "https://github.com/dotnet/roslyn-analyzers/issues/1932")]
@@ -533,7 +535,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return new List<int> { 1, 2, 3 };
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1932, "https://github.com/dotnet/roslyn-analyzers/issues/1932")]
@@ -581,7 +583,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return New List(Of Integer) From {1, 2, 3}
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1932, "https://github.com/dotnet/roslyn-analyzers/issues/1932")]
@@ -633,7 +635,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return new List<int> { 1, 2, 3 };
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1932, "https://github.com/dotnet/roslyn-analyzers/issues/1932")]
@@ -681,7 +683,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return New List(Of Integer) From {1, 2, 3}
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1932, "https://github.com/dotnet/roslyn-analyzers/issues/1932")]
@@ -733,7 +735,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return new List<int> { 1, 2, 3 };
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1932, "https://github.com/dotnet/roslyn-analyzers/issues/1932")]
@@ -785,7 +787,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return new List<int> { 1, 2, 3 };
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1932, "https://github.com/dotnet/roslyn-analyzers/issues/1932")]
@@ -833,7 +835,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return New List(Of Integer) From {1, 2, 3}
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1932, "https://github.com/dotnet/roslyn-analyzers/issues/1932")]
@@ -885,7 +887,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return new List<int> { 1, 2, 3 };
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1932, "https://github.com/dotnet/roslyn-analyzers/issues/1932")]
@@ -933,7 +935,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return New List(Of Integer) From {1, 2, 3}
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1932, "https://github.com/dotnet/roslyn-analyzers/issues/1932")]
@@ -985,7 +987,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return new List<int> { 1, 2, 3 };
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1932, "https://github.com/dotnet/roslyn-analyzers/issues/1932")]
@@ -1033,7 +1035,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return New List(Of Integer) From {1, 2, 3}
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1932, "https://github.com/dotnet/roslyn-analyzers/issues/1932")]
@@ -1098,7 +1100,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return new List<int> { 1, 2, 3 };
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1932, "https://github.com/dotnet/roslyn-analyzers/issues/1932")]
@@ -1142,7 +1144,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return new List<int> { 1, 2, 3 };
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(5795, "https://github.com/dotnet/roslyn-analyzers/issues/5795")]
@@ -1187,7 +1189,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = source,
                 FixedCode = fixedSource,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

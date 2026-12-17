@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class DoNotDeclareStaticMembersOnGenericTypesTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharp_CA1000_ShouldGenerateAsync()
         {
@@ -52,7 +54,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             get { return string.Empty; }
                         }
                     }
-                """,
+                """, TestContext.CancellationToken,
     GetCSharpResultAt(10, 28),
     GetCSharpResultAt(15, 30),
     GetCSharpResultAt(23, 28),
@@ -91,7 +93,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         End Get
                     End Property
                 End Class
-                """,
+                """, TestContext.CancellationToken,
     GetBasicResultAt(6, 23),
     GetBasicResultAt(10, 37),
     GetBasicResultAt(18, 23),
@@ -134,7 +136,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             get { return string.Empty; }
                         }
                     }
-                """
+                """, TestContext.CancellationToken
     );
         }
 
@@ -169,7 +171,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         End Get
                     End Property
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -265,7 +267,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         get { return string.Empty; }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -353,7 +355,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         End Get
                     End Property
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -365,7 +367,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public static implicit operator Class1<T>(T value) => new Class1<T>();
                     public static explicit operator T(Class1<T> value) => default(T);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -381,7 +383,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return Nothing
                     End Operator
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1791, "https://github.com/dotnet/roslyn-analyzers/issues/1791")]
@@ -435,7 +437,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(7126, "https://github.com/dotnet/roslyn-analyzers/issues/7126")]
@@ -457,7 +459,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Sources = { code },
                     ReferenceAssemblies = ReferenceAssemblies.Net.Net60
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column)

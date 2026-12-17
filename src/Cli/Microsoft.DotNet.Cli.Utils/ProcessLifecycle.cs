@@ -24,6 +24,7 @@ internal static class ProcessLifecycle
     private static int s_cancellationRequested;
     private static int s_forcefulCancellationRequested;
     private static int s_signalExitCode;
+    private static bool s_softCancellationHandledByChildProcess;
 
     public static CancellationToken CancellationToken => s_cancellationTokenSource.Token;
 
@@ -67,6 +68,25 @@ internal static class ProcessLifecycle
             s_softCancellationTimeoutOverrides.Add(id, timeout);
             ScheduleForcefulCancellation_NoLock();
             return new SoftCancellationTimeoutOverride(id);
+        }
+    }
+
+    /// <summary>
+    /// Keeps the automatic deadline from being re-armed after a signal-owning child exits.
+    /// The cooperative token stays canceled, and a repeated signal still forces termination.
+    /// </summary>
+    internal static bool TryMarkSoftCancellationHandledByChildProcess()
+    {
+        lock (s_lock)
+        {
+            if (s_cancellationRequested == 0 || s_forcefulCancellationRequested != 0 || s_signalExitCode == 0)
+            {
+                return false;
+            }
+
+            s_softCancellationHandledByChildProcess = true;
+            CancelForcefulCancellationTimer_NoLock();
+            return true;
         }
     }
 
@@ -185,7 +205,10 @@ internal static class ProcessLifecycle
 
     private static void ScheduleForcefulCancellation_NoLock()
     {
-        if (s_cancellationRequested == 0 || s_forcefulCancellationRequested != 0 || s_signalExitCode == 0)
+        if (s_cancellationRequested == 0 ||
+            s_forcefulCancellationRequested != 0 ||
+            s_signalExitCode == 0 ||
+            s_softCancellationHandledByChildProcess)
         {
             return;
         }

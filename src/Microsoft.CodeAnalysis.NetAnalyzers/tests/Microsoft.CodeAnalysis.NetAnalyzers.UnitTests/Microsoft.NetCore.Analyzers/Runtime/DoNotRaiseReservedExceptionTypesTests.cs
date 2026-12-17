@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class DoNotRaiseReservedExceptionTypesTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CreateSystemNotImplementedExceptionAsync()
         {
@@ -31,7 +33,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -43,7 +45,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 		End Sub
                 	End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -63,7 +65,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetTooGenericCSharpResultAt(10, 19, "System.Exception"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -77,7 +79,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 		End Sub
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetTooGenericBasicResultAt(7, 19, "System.Exception"));
         }
 
@@ -98,7 +100,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetReservedCSharpResultAt(10, 19, "System.StackOverflowException"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -112,7 +114,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 		End Sub
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetReservedBasicResultAt(7, 19, "System.StackOverflowException"));
         }
 

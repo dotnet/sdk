@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class NormalizeStringsToUppercaseTests
     {
+        public TestContext TestContext { get; set; }
+
         #region No Diagnostic Tests
 
         [TestMethod]
@@ -52,7 +54,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.WriteLine("AAA".ToUpper(dynamicCulture));
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -80,7 +82,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.WriteLine("AAA".ToUpper(dynamicCulture))
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -118,7 +120,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.WriteLine("AAA".ToLower(dynamicCulture));
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -146,7 +148,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.WriteLine("AAA".ToLower(dynamicCulture))
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -163,7 +165,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.WriteLine("AAA".ToUpperInvariant());
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -174,7 +176,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.WriteLine("AAA".ToUpperInvariant())
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion
@@ -197,7 +199,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpDefaultResultAt(9, 27, "TestMethod", "ToLower", "ToUpperInvariant"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -211,7 +213,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicDefaultResultAt(7, 27, "TestMethod", "ToLower", "ToUpperInvariant"));
         }
 
@@ -231,7 +233,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpDefaultResultAt(9, 27, "TestMethod", "ToLowerInvariant", "ToUpperInvariant"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -245,7 +247,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicDefaultResultAt(7, 27, "TestMethod", "ToLowerInvariant", "ToUpperInvariant"));
         }
 

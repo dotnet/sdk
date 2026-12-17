@@ -1,6 +1,7 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.IO.Enumeration;
 using System.Text;
 using Microsoft.Build.Framework;
 using Microsoft.Build.Utilities;
@@ -34,6 +35,13 @@ public sealed class PrepareIncrementalLayout : Task
     public ITaskItem[] DestinationFiles { get; set; } = [];
 
     /// <summary>
+    /// Gets or sets the fully qualified root of a new output tree. On Windows, a
+    /// missing root can be normalized once instead of looking up short names for
+    /// each destination beneath it.
+    /// </summary>
+    public string NewDestinationRoot { get; set; } = string.Empty;
+
+    /// <summary>
     /// Gets or sets the fully qualified existing files owned by the caller's layout. Files
     /// not present in <see cref="ExpectedOutputs"/> are reported through
     /// <see cref="StaleOutputs"/>.
@@ -65,33 +73,26 @@ public sealed class PrepareIncrementalLayout : Task
             }
 
             StringComparer pathComparer = IncrementalLayoutState.PathComparer;
-            var sourcePaths = new HashSet<string>(pathComparer);
+            var sourcePaths = new HashSet<string>(StringComparer.Ordinal);
+            var checkedSources = new HashSet<string>(StringComparer.Ordinal);
             var destinationPaths = new HashSet<string>(pathComparer);
             var expectedOutputs = new List<ITaskItem>(SourceFiles.Length);
+            string? newDestinationPrefix = GetNewDestinationPrefix();
+            string? lookupFreePrefix = newDestinationPrefix?.Replace('~', '_');
 
             for (int index = 0; index < SourceFiles.Length; index++)
             {
-                bool sourcePathIsValid = IncrementalLayoutState.TryGetFullPath(
-                    Log,
-                    SourceFiles[index].ItemSpec,
-                    nameof(SourceFiles),
-                    out string sourcePath);
-                bool destinationPathIsValid = IncrementalLayoutState.TryGetFullPath(
-                    Log,
-                    DestinationFiles[index].ItemSpec,
-                    nameof(DestinationFiles),
-                    out string destinationPath);
-
-                if (!sourcePathIsValid || !destinationPathIsValid)
+                string source = SourceFiles[index].ItemSpec;
+                if (checkedSources.Add(source)
+                    && IncrementalLayoutState.TryGetFullPath(Log, source, nameof(SourceFiles), out string sourcePath))
                 {
-                    continue;
+                    sourcePaths.Add(sourcePath);
                 }
 
-                sourcePaths.Add(sourcePath);
-
-                if (!File.Exists(sourcePath))
+                string destinationPath = DestinationFiles[index].ItemSpec;
+                if (!IsNormalizedNewDestination(destinationPath, newDestinationPrefix, lookupFreePrefix)
+                    && !IncrementalLayoutState.TryGetFullPath(Log, destinationPath, nameof(DestinationFiles), out destinationPath))
                 {
-                    Log.LogError($"Incremental layout input '{sourcePath}' does not exist.");
                     continue;
                 }
 
@@ -110,6 +111,11 @@ public sealed class PrepareIncrementalLayout : Task
                 {
                     Log.LogError($"Incremental layout input '{sourcePath}' must not also be a destination.");
                 }
+            }
+
+            foreach (string missingSource in IncrementalLayoutState.FindMissingFiles(sourcePaths, static path => path))
+            {
+                Log.LogError($"Incremental layout input '{missingSource}' does not exist.");
             }
 
             ExpectedOutputs = expectedOutputs.ToArray();
@@ -138,6 +144,91 @@ public sealed class PrepareIncrementalLayout : Task
             Log.LogErrorFromException(exception, showStackTrace: true);
             return false;
         }
+    }
+
+    private string? GetNewDestinationPrefix()
+    {
+        if (!OperatingSystem.IsWindows() || !NewDestinationRoot.Contains('~')
+            || NewDestinationRoot.Length < 4 || !char.IsAsciiLetter(NewDestinationRoot[0])
+            || NewDestinationRoot[1] != ':' || NewDestinationRoot[2] != '\\')
+        {
+            return null;
+        }
+
+        string root = Path.TrimEndingDirectorySeparator(NewDestinationRoot);
+        if (!string.Equals(root, Path.GetFullPath(root), StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        try
+        {
+            File.GetAttributes(root);
+        }
+        catch (IOException exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return root + '\\';
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Log.LogMessage(MessageImportance.Low, $"Could not confirm that layout root '{root}' is missing: {exception.Message}");
+        }
+
+        return null;
+    }
+
+    private static bool IsNormalizedNewDestination(string path, string? newDestinationPrefix, string? lookupFreePrefix)
+    {
+        if (newDestinationPrefix is null || !path.StartsWith(newDestinationPrefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> suffix = path.AsSpan(newDestinationPrefix.Length);
+        if (suffix.IsEmpty || suffix.IndexOfAny('~', ':', '\0') >= 0)
+        {
+            return false;
+        }
+
+        // A missing root cannot have short names below it. Check lexical normalization
+        // on a same-length drive path without a tilde, so .NET does not query the disk.
+        string lookupFreePath = string.Concat(lookupFreePrefix, suffix);
+        return string.Equals(lookupFreePath, Path.GetFullPath(lookupFreePath), StringComparison.Ordinal);
+    }
+}
+
+/// <summary>
+/// Compares the expected files with a live listing of owned files. All paths must
+/// already be normalized and fully qualified. The owned listing must not contain
+/// directories or paths from persisted state.
+/// </summary>
+public sealed class FindIncrementalLayoutOutputChanges : Task
+{
+    [Required]
+    public ITaskItem[] ExpectedOutputs { get; set; } = [];
+
+    [Required]
+    public ITaskItem[] ExistingOutputs { get; set; } = [];
+
+    [Output]
+    public ITaskItem[] MissingOutputs { get; private set; } = [];
+
+    [Output]
+    public ITaskItem[] StaleOutputs { get; private set; } = [];
+
+    public override bool Execute()
+    {
+        var existingPaths = new HashSet<string>(ExistingOutputs.Select(file => file.ItemSpec), StringComparer.Ordinal);
+        var expectedPaths = new HashSet<string>(ExpectedOutputs.Select(file => file.ItemSpec), IncrementalLayoutState.PathComparer);
+        StaleOutputs = ExistingOutputs.Where(file => !expectedPaths.Contains(file.ItemSpec)).ToArray();
+
+        // Expected files not covered by the ownership globs still need to be checked,
+        // as do case-only aliases on file systems that allow both casings.
+        MissingOutputs = IncrementalLayoutState.FindMissingFiles(
+            ExpectedOutputs.Where(file => !existingPaths.Contains(file.ItemSpec)),
+            static file => file.ItemSpec).ToArray();
+
+        return true;
     }
 }
 
@@ -182,17 +273,22 @@ public sealed class CompleteIncrementalLayout : Task
                 File.Delete(completionStampPath);
             }
 
+            var normalizedOutputs = new List<string>(ExpectedOutputs.Length);
             foreach (ITaskItem expectedOutput in ExpectedOutputs)
             {
                 if (IncrementalLayoutState.TryGetFullPath(
                     Log,
                     expectedOutput.ItemSpec,
                     nameof(ExpectedOutputs),
-                    out string outputPath)
-                    && !File.Exists(outputPath))
+                    out string outputPath))
                 {
-                    Log.LogError($"Incremental layout output '{outputPath}' was not produced.");
+                    normalizedOutputs.Add(outputPath);
                 }
+            }
+
+            foreach (string missingOutput in IncrementalLayoutState.FindMissingFiles(normalizedOutputs, static path => path))
+            {
+                Log.LogError($"Incremental layout output '{missingOutput}' was not produced.");
             }
 
             if (!completionStampPathIsValid || Log.HasLoggedErrors)
@@ -218,6 +314,44 @@ internal static class IncrementalLayoutState
 {
     public static StringComparer PathComparer { get; } =
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+
+    public static IEnumerable<T> FindMissingFiles<T>(IEnumerable<T> files, Func<T, string> getPath)
+    {
+        foreach (IGrouping<string, T> directory in files.GroupBy(
+            file => Path.GetDirectoryName(getPath(file)) ?? string.Empty, StringComparer.Ordinal))
+        {
+            HashSet<string>? regularFiles = null;
+            if (directory.Skip(1).Any() && directory.Key.Length != 0)
+            {
+                try
+                {
+                    var entries = new FileSystemEnumerable<string>(
+                        directory.Key,
+                        static (ref FileSystemEntry entry) => entry.FileName.ToString(),
+                        new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false })
+                    {
+                        ShouldIncludePredicate = static (ref FileSystemEntry entry) =>
+                            !entry.IsDirectory && (entry.Attributes & FileAttributes.ReparsePoint) == 0
+                    };
+                    regularFiles = new HashSet<string>(entries, StringComparer.Ordinal);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    // Listing a directory may fail even when probing a known path succeeds.
+                }
+            }
+
+            foreach (T file in directory)
+            {
+                // Use File.Exists for links, case aliases, and paths absent from the listing.
+                string path = getPath(file);
+                if (regularFiles?.Contains(Path.GetFileName(path)) != true && !File.Exists(path))
+                {
+                    yield return file;
+                }
+            }
+        }
+    }
 
     public static bool TryGetFullPath(
         TaskLoggingHelper log,

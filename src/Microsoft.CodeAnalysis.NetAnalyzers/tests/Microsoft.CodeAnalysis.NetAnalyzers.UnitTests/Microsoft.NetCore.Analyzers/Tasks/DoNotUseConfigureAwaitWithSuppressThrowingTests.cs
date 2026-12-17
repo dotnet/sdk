@@ -11,6 +11,8 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
     [TestClass]
     public class DoNotUseConfigureAwaitWithSuppressThrowingTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task ValidateCSharp()
         {
@@ -114,7 +116,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                         ((Task)genericTask).ConfigureAwait(options);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
     }
 }
