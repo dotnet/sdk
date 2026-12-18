@@ -25,7 +25,7 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
                 Action act = () => NuGetPackageResolver.CreateResolver(new[] { userPackageFolder, missingFallbackFolder });
 
                 act.Should().ThrowExactly<BuildErrorException>()
-                    .WithMessage($"NETSDK1248: The package folder '{missingFallbackFolder}' listed in the project assets file does not exist.*");
+                    .WithMessage($"NETSDK1248: The package folder '{missingFallbackFolder}' listed in the assets file does not exist.*");
             }
             finally
             {
@@ -42,7 +42,7 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
             Action act = () => resolver.ResolvePackageAssetPath(s_package, "lib/net6.0/Newtonsoft.Json.dll");
 
             act.Should().ThrowExactly<BuildErrorException>()
-                .WithMessage($"NETSDK1248: The package folder '{missingUserPackageFolder}' listed in the project assets file does not exist.*");
+                .WithMessage($"NETSDK1248: The package folder '{missingUserPackageFolder}' listed in the assets file does not exist.*");
         }
 
         [TestMethod]
