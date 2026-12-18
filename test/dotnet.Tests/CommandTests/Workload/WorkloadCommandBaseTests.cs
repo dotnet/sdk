@@ -17,7 +17,7 @@ public class WorkloadCommandBaseTests : SdkTest
     {
         var command = new TempDirectoryProbeCommand(Parser.Parse(["dotnet", "workload", "list"]));
 
-        command.Execute(CancellationToken.None).Should().Be(0);
+        command.Execute(TestContext.CancellationToken).Should().Be(0);
 
         command.TempDirectoryExistedDuringExecute.Should().BeTrue();
         Directory.Exists(command.ObservedTempDirectory).Should().BeFalse();
@@ -28,7 +28,7 @@ public class WorkloadCommandBaseTests : SdkTest
     {
         var command = new TempDirectoryProbeCommand(Parser.Parse(["dotnet", "workload", "list"]), throwFromExecute: true);
 
-        Action execute = () => command.Execute(CancellationToken.None);
+        Action execute = () => command.Execute(TestContext.CancellationToken);
 
         execute.Should().Throw<GracefulException>();
         command.TempDirectoryExistedDuringExecute.Should().BeTrue();
@@ -41,7 +41,7 @@ public class WorkloadCommandBaseTests : SdkTest
         var testDirectory = TestAssetsManager.CreateTestDirectory().Path;
         var command = new TempDirectoryProbeCommand(Parser.Parse(["dotnet", "workload", "list"]), tempDirPath: testDirectory);
 
-        command.Execute(CancellationToken.None).Should().Be(0);
+        command.Execute(TestContext.CancellationToken).Should().Be(0);
 
         command.ObservedTempDirectory.Should().Be(testDirectory);
         Directory.Exists(testDirectory).Should().BeTrue();
@@ -54,7 +54,7 @@ public class WorkloadCommandBaseTests : SdkTest
         var testDirectory = TestAssetsManager.CreateTestDirectory().Path;
         var command = new TempDirectoryProbeCommand(Parser.Parse(["dotnet", "workload", "list", "--temp-dir", testDirectory]));
 
-        command.Execute(CancellationToken.None).Should().Be(0);
+        command.Execute(TestContext.CancellationToken).Should().Be(0);
 
         command.ObservedTempDirectory.Should().Be(testDirectory);
         Directory.Exists(testDirectory).Should().BeTrue();
@@ -67,8 +67,7 @@ public class WorkloadCommandBaseTests : SdkTest
     public void TempDirectoryIsDeletedWhenTheCommandConstructorThrows(string subcommand)
     {
         // The base constructor creates the temp directory, then the command's own constructor rejects --sdk-version, so
-        // Execute never runs. Run the real CLI with its temp folder redirected to an empty directory to see what's left.
-        var tempDirectory = TestAssetsManager.CreateTestDirectory(identifier: subcommand).Path;
+        // Execute never runs. Run the real CLI with its temp folder redirected to an empty directory to see what's left.        var tempDirectory = TestAssetsManager.CreateTestDirectory(identifier: subcommand).Path;
 
         new DotnetCommand(Log)
             .WithEnvironmentVariable("TMP", tempDirectory)

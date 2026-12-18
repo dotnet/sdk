@@ -70,6 +70,37 @@ public class ArtifactPostProcessingTelemetryTests
     }
 
     [TestMethod]
+    public void CreateProperties_PreservesKnownArtifactFormats()
+    {
+        var plan = new ArtifactPostProcessingPlan(
+        [
+            new ArtifactPostProcessingJob(
+                CreateApplication(),
+                [
+                    CreateGroup("nunit.report", isKind: true, artifactCount: 1),
+                    CreateGroup("microsoft.testing.trx", isKind: true, artifactCount: 1),
+                    CreateGroup("microsoft.codecoverage", isKind: true, artifactCount: 1),
+                    CreateGroup("junit.report", isKind: true, artifactCount: 1),
+                    CreateGroup("coverlet.cobertura", isKind: true, artifactCount: 1),
+                    CreateGroup(".xml", isKind: false, artifactCount: 1),
+                    CreateGroup(".trx", isKind: false, artifactCount: 1),
+                    CreateGroup(".json", isKind: false, artifactCount: 1),
+                    CreateGroup(".coverage", isKind: false, artifactCount: 1),
+                    CreateGroup(".cobertura", isKind: false, artifactCount: 1),
+                ]),
+        ]);
+
+        Dictionary<string, string?> properties = ArtifactPostProcessingTelemetry.CreateProperties(
+            plan,
+            executedJobs: 1,
+            failedJobs: 0,
+            TimeSpan.Zero);
+
+        properties["kinds"].Should().Be("coverlet.cobertura;junit.report;microsoft.codecoverage;microsoft.testing.trx;nunit.report");
+        properties["extensions"].Should().Be(".cobertura;.coverage;.json;.trx;.xml");
+    }
+
+    [TestMethod]
     public void CreateProperties_NeverReportsArtifactPaths()
     {
         ArtifactPostProcessingApplication application = CreateApplication();

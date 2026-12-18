@@ -34,7 +34,7 @@ Guidance for changes under `test/`.
   The `run-tests` skill's `--test-binlogs` option creates a separate directory per
   test-run iteration. Keep capture opt-in; a command that must not participate can set
   `DisableTestBinlogCapture = true`. Explicit logger destinations remain in place,
-  with changed logs archived for retention. See the [run-tests skill](../.github/skills/run-tests/SKILL.md)
+  with changed logs archived for retention. See the [run-tests skill](../.agents/skills/run-tests/SKILL.md)
   for local retention and response-file behavior.
 - **Test asset placement.** Put test inputs (projects, packages, workloads, etc.) in
   `test/TestAssets/`. They are automatically deployed to Helix via `test/UnitTests.proj`.

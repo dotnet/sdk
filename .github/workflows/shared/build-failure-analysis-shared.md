@@ -15,7 +15,8 @@
 #     into it, so each main workflow must re-declare its own.
 #   - `engine:` / `sandbox:` / `environment:` / `timeout-minutes:` / `steps:` — not in
 #     gh-aw's importable field set; the engine identifier in particular is
-#     always inherited from the importing workflow.
+#     always inherited from the importing workflow. The one exception is
+#     `engine.mcp` (MCP gateway timeouts), which is set below.
 #
 # Editing any block below changes BOTH workflows. Use the v1.2.2 compiler
 # and matching setup runtime so threat detection preserves sandbox.agent.images
@@ -70,6 +71,16 @@ mcp-servers:
     mounts:
       - "/tmp/binlogs:/data/binlogs:ro"
     allowed: ["*"]
+# The MCP gateway cancels every tool call after 60s by default, and binlog-mcp
+# calls on the SDK's binlogs (hundreds of MB per leg) can take longer. The
+# agent reaches binlog-mcp through gh-aw's MCP CLI bridge, which gives up on a
+# call after 120s without a response; gh-aw has no setting for that. 110s keeps
+# the gateway's deadline just inside the bridge's, so the gateway ends the call
+# with a clear error instead of the bridge abandoning it mid-flight.
+# Only engine.mcp can be imported; the callers still supply the engine id.
+engine:
+  mcp:
+    tool-timeout: "110s"
 tools:
   # cli-proxy + github.mode: gh-proxy route GitHub tools and Safe Outputs through the
   # generated CLI proxy instead of the native HTTP MCP endpoint on the internal awmg-mcpg
@@ -154,10 +165,19 @@ of read-only `shell` commands (including `cat`).
 
 ## Instructions
 
-1. Read the agent-context environment variables: `GH_AW_BUILD_OUTCOME`,
-   `GH_AW_BINLOG_LIST`, `GH_AW_BINLOG_DIR`, `GH_AW_BINLOG_PATH`,
-   `GH_AW_BINLOG_HOST_PATH`, `GH_AW_PR_NUMBER`, `GH_AW_PR_HEAD_SHA`,
-   `GH_AW_PR_MERGE_SHA`, `GH_AW_WORKSPACE`, `GH_AW_MISSING_LEGS`.
+1. Read the run inputs with
+   `cat /tmp/gh-aw/build-failure-analysis/context.txt`. The workflow writes
+   them to that file before you start. They are **not** environment
+   variables, so do not look for them in the process environment. The file
+   has one `NAME=value` line each for `GH_AW_BUILD_OUTCOME`,
+   `GH_AW_BINLOG_DIR`, `GH_AW_BINLOG_PATH`, `GH_AW_BINLOG_HOST_PATH`,
+   `GH_AW_PR_NUMBER`, `GH_AW_PR_HEAD_SHA`, `GH_AW_PR_MERGE_SHA`,
+   `GH_AW_MISSING_LEGS`, `GH_AW_WORKSPACE`, `GH_AW_REPO_URL` and
+   `GH_AW_RUN_URL`.
+   `GH_AW_BINLOG_LIST` spans several lines: the binlog paths, one per line,
+   between `GH_AW_BINLOG_LIST<<GH_AW_EOF` and `GH_AW_EOF`. Wherever these
+   instructions or the playbook name one of these values, use the value from
+   this file. If the file is missing, call `report_incomplete` and say so.
 
 2. If `GH_AW_BUILD_OUTCOME == 'success'`, the build did not actually fail —
    there is nothing to analyze. Call `noop` with the message
@@ -173,10 +193,15 @@ of read-only `shell` commands (including `cat`).
      `GH_AW_BINLOG_DIR` = `/data/binlogs`) and query the `binlog-mcp` MCP
      server (`binlog_errors`, `binlog_overview`, `binlog_warnings`, …) with
      `binlog_file` set to each leg's path — a failure usually surfaces in only
-     one leg, so do not analyse just the first. If no leg shows errors **and**
-     no failed-target/process evidence, the build compiled cleanly — the
-     pipeline failure is then a **non-build** (test/Helix/publishing) failure,
-     which is **out of scope**. This workflow analyses build failures only, so
+     one leg, so do not analyse just the first. Query the legs **one at a
+     time**: wait for each `binlog-mcp` call to return before starting the
+     next, and never issue `binlog-mcp` calls in parallel. Every leg is served
+     by the same `binlog-mcp` process, so concurrent queries on large binlogs
+     slow each other down until they hit the per-call timeout. If no leg
+     shows errors **and** no failed-target/process evidence, the build
+     compiled cleanly — the pipeline failure is then a **non-build**
+     (test/Helix/publishing) failure, which is **out of scope**. This
+     workflow analyses build failures only, so
      **post nothing**: call `noop` with a short reason and stop. Do **not**
      post a summary comment and do **not** invent fixes.
    - `GH_AW_MISSING_LEGS` lists build legs that **failed but published no

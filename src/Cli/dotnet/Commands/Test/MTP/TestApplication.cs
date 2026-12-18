@@ -8,6 +8,7 @@ using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Threading;
+using Microsoft.DotNet.Cli.CommandFactory.CommandResolution;
 using Microsoft.DotNet.Cli.Commands.Test.IPC;
 using Microsoft.DotNet.Cli.Commands.Test.IPC.Models;
 using Microsoft.DotNet.Cli.Commands.Test.IPC.Serializers;
@@ -120,13 +121,14 @@ internal sealed class TestApplication(
         {
             Logger.LogTrace($"Starting test process with command '{processStartInfo.FileName}' and arguments '{GetArgumentsForLogging(processStartInfo.Arguments)}'.");
 
-            process = Process.Start(processStartInfo)!;
+            process = ctrlC.StartAndRegister(() => Process.Start(processStartInfo));
+            if (process is null)
+            {
+                return ExitCode.TestSessionAborted;
+            }
+
             _testRunPolicy?.OnTestApplicationStarted();
             testApplicationStarted = true;
-
-            // Register with the Ctrl+C manager so a force-exit (second Ctrl+C) kills this process
-            // tree even if the child's own cooperative cancellation hangs.
-            ctrlC.Register(process);
 
             // Reading from process stdout/stderr is done on separate threads to avoid blocking IO on the threadpool.
             // Note: even with 'process.StandardOutput.ReadToEndAsync()' or 'process.BeginOutputReadLine()', we ended up with
@@ -160,18 +162,19 @@ internal sealed class TestApplication(
                 }
             }, TaskCreationOptions.LongRunning);
 
-            // WaitForExitAsync only waits for process exit (and doesn't wait for output) for our usage here.
-            // If we use BeginOutputReadLine/BeginErrorReadLine, it will also wait for output which can deadlock.
+            // WaitForExitStatusAsync waits only for process exit, not stdout/stderr EOF.
+            // WaitForExitAsync also waits for output when using BeginOutputReadLine/BeginErrorReadLine,
+            // which can deadlock if a child process keeps the output pipes open.
             bool artifactPostProcessingTimedOut = false;
             if (_artifactPostProcessingInvocation is null)
             {
-                await WaitForTestApplicationExitAsync(process, process.WaitForExitAsync());
+                await WaitForTestApplicationExitAsync(process, process.WaitForExitStatusAsync());
             }
             else
             {
                 try
                 {
-                    await process.WaitForExitAsync().WaitAsync(ArtifactPostProcessingTimeout, ctrlC.Token);
+                    await process.WaitForExitStatusAsync().WaitAsync(ArtifactPostProcessingTimeout, ctrlC.Token);
                 }
                 catch (Exception ex) when (ex is TimeoutException || (ex is OperationCanceledException && ctrlC.Token.IsCancellationRequested))
                 {
@@ -188,7 +191,7 @@ internal sealed class TestApplication(
                         Logger.LogTrace($"Artifact worker exited before it could be killed:\n{killException}");
                     }
 
-                    await process.WaitForExitAsync();
+                    await process.WaitForExitStatusAsync();
                     artifactPostProcessingTimedOut = ex is TimeoutException;
                 }
             }
@@ -427,8 +430,6 @@ internal sealed class TestApplication(
             Arguments = GetArguments(),
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            // False is already the default on .NET Core, but prefer to be explicit.
-            UseShellExecute = false,
         };
 
         if (!string.IsNullOrEmpty(Module.RunProperties.WorkingDirectory))
@@ -440,18 +441,35 @@ internal sealed class TestApplication(
         processStartInfo.Environment.Remove(InvocationLifetimeEnvironmentVariables.Role);
         processStartInfo.Environment.Remove(InvocationLifetimeEnvironmentVariables.Coordinated);
 
-        if (Module.LaunchSettings is ProjectLaunchProfile)
+        var launchProfile = Module.LaunchSettings as ProjectLaunchProfile;
+        var environmentNameComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+        // An explicitly supplied parent keeps the existing environment rather than picking up the CLI's state.
+        if (ActivityContextFactory.MakeActivityContextEnvironment() is { } activityContextEnvironment &&
+            activityContextEnvironment.ContainsKey(Activities.TRACEPARENT) &&
+            !Module.EnvironmentVariables.Keys.Any(IsTraceParent) &&
+            launchProfile?.EnvironmentVariables.Keys.Any(IsTraceParent) != true)
         {
-            foreach (var entry in Module.LaunchSettings.EnvironmentVariables)
+            // TRACESTATE belongs to the propagated parent, not the inherited one.
+            processStartInfo.Environment.Remove(Activities.TRACESTATE);
+            foreach (var (name, value) in activityContextEnvironment)
+            {
+                processStartInfo.Environment[name] = value;
+            }
+        }
+
+        if (launchProfile is not null)
+        {
+            foreach (var entry in launchProfile.EnvironmentVariables)
             {
                 processStartInfo.Environment[entry.Key] = entry.Value;
             }
 
             if (_artifactPostProcessingInvocation is null &&
                 !_buildOptions.NoLaunchProfileArguments &&
-                !string.IsNullOrEmpty(Module.LaunchSettings.CommandLineArgs))
+                !string.IsNullOrEmpty(launchProfile.CommandLineArgs))
             {
-                processStartInfo.Arguments = $"{processStartInfo.Arguments} {Module.LaunchSettings.CommandLineArgs}";
+                processStartInfo.Arguments = $"{processStartInfo.Arguments} {launchProfile.CommandLineArgs}";
             }
         }
 
@@ -489,6 +507,8 @@ internal sealed class TestApplication(
 
         processStartInfo.Environment["DOTNET_CLI_TEST_COMMAND_WORKING_DIRECTORY"] = Directory.GetCurrentDirectory();
         return processStartInfo;
+
+        bool IsTraceParent(string name) => string.Equals(name, Activities.TRACEPARENT, environmentNameComparison);
     }
 
     private string GetArguments()

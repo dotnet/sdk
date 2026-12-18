@@ -16,7 +16,9 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests.Microsoft.CodeQuality.An
     [TestClass]
     public class AvoidMultipleEnumerationsTests
     {
-        private static Task VerifyCSharpAsync(
+        public TestContext TestContext { get; set; }
+
+        private Task VerifyCSharpAsync(
             string code,
             string customizedEnumerationMethods = null,
             string customizedLinqChainMethods = null,
@@ -55,10 +57,10 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests.Microsoft.CodeQuality.An
                 },
             };
 
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
-        private static Task VerifyVisualBasicAsync(
+        private Task VerifyVisualBasicAsync(
             string code,
             string customizedEnumerationMethods = null,
             string customizedLinqChainMethods = null,
@@ -97,7 +99,7 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests.Microsoft.CodeQuality.An
                 },
             };
 
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4564,7 +4566,7 @@ End Namespace
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(csharpCode1);
+            await VerifyCS.VerifyAnalyzerAsync(csharpCode1, TestContext.CancellationToken);
 
             var vbCode = """
                 Imports System.Collections.Generic
@@ -4581,7 +4583,7 @@ End Namespace
                     End Class
                 End Namespace
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(vbCode);
+            await VerifyVB.VerifyAnalyzerAsync(vbCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4657,7 +4659,7 @@ End Namespace
                     private IEnumerable<int> Create() => Enumerable.Range(1, 10);
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(csharpCode);
+            await VerifyCS.VerifyAnalyzerAsync(csharpCode, TestContext.CancellationToken);
 
             var vbCode = """
                 Imports System.Collections.Generic
@@ -4678,7 +4680,7 @@ End Namespace
                     End Class
                 End Namespace
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(vbCode);
+            await VerifyVB.VerifyAnalyzerAsync(vbCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4704,7 +4706,7 @@ End Namespace
                     private IEnumerable<int> Create() => Enumerable.Range(1, 10);
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(csharpCode);
+            await VerifyCS.VerifyAnalyzerAsync(csharpCode, TestContext.CancellationToken);
 
             var vbCode = """
                 Imports System.Collections.Generic
@@ -4727,7 +4729,7 @@ End Namespace
                     End Class
                 End Namespace
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(vbCode);
+            await VerifyVB.VerifyAnalyzerAsync(vbCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4751,7 +4753,7 @@ End Namespace
                     private IEnumerable<int> Create() => Enumerable.Range(1, 10);
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(csharpCode);
+            await VerifyCS.VerifyAnalyzerAsync(csharpCode, TestContext.CancellationToken);
 
             var vbCode = """
                 Imports System.Collections.Generic
@@ -4772,7 +4774,7 @@ End Namespace
                     End Class
                 End Namespace
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(vbCode);
+            await VerifyVB.VerifyAnalyzerAsync(vbCode, TestContext.CancellationToken);
         }
     }
 }

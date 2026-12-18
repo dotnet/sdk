@@ -12,6 +12,9 @@
     <Platform>$(InstallerPlatform)</Platform>
     <PlatformName>$(InstallerPlatform)</PlatformName>
     <HarvestDirectorySuppressSpecificWarnings>5149</HarvestDirectorySuppressSpecificWarnings>
+    <!-- The WiX SDK hard-links installers from obj into the output directory by default. Signing rewrites the output
+         installers in place, which would also rewrite the obj copies through the link. See https://github.com/dotnet/sdk/issues/51112. -->
+    <CreateHardLinksForCopyFilesToOutputDirectoryIfPossible>false</CreateHardLinksForCopyFilesToOutputDirectoryIfPossible>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.wixproj'">
