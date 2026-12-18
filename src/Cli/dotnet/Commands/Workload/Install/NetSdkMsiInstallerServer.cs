@@ -143,6 +143,8 @@ internal class NetSdkMsiInstallerServer : MsiInstallerBase
         }
     }
 
+    protected override void AccessTrackedGlobalJsonPaths(Action action) => Dispatcher.RunAsClient(action);
+
     public void Shutdown()
     {
         // Restart the update agent if we shut it down.
