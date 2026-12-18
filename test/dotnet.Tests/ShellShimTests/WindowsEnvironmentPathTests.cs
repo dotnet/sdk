@@ -78,15 +78,33 @@ namespace Microsoft.DotNet.ShellShim.Tests
         }
 
         [TestMethod]
-        public void GivenPathNotSetItPrintsManualInstructions()
+        [DataRow("cmd", "Command Prompt", "\"%SystemRoot%\\System32\\rundll32.exe\" sysdm.cpl,EditEnvironmentVariables")]
+        [DataRow("powershell", "PowerShell", "& \"$env:SystemRoot\\System32\\rundll32.exe\" 'sysdm.cpl,EditEnvironmentVariables'")]
+        [DataRow("PWSH", "PowerShell", "& \"$env:SystemRoot\\System32\\rundll32.exe\" 'sysdm.cpl,EditEnvironmentVariables'")]
+        [DataRow("bash", "Start menu", null)]
+        [DataRow(null, "Start menu", null)]
+        public void GivenPathNotSetItPrintsManualInstructions(string shellName, string expectedEditor, string expectedCommand)
         {
             _mockPathInternal.UserLevelPath = @"%USERPROFILE%\Other";
-            _windowsEnvironmentPath.PrintAddPathInstructionIfPathDoesNotExist();
+            var path = new WindowsEnvironmentPath(
+                _toolsPath,
+                @"%USERPROFILE%\.dotnet\tools",
+                new MockEnvironmentProvider(_mockPathInternal),
+                new MockEnvironmentPathEditor(_mockPathInternal),
+                _reporter,
+                () => shellName);
 
-            _reporter.Lines.Should().Equal(
-                string.Format(
-                    CliStrings.EnvironmentPathWindowsManualInstructions,
-                    _toolsPath));
+            path.PrintAddPathInstructionIfPathDoesNotExist();
+
+            var message = _reporter.Lines.Should().ContainSingle().Subject;
+            message.Should().Contain(_toolsPath).And.Contain(expectedEditor)
+                .And.Contain("User variables").And.Contain("preserving the existing entries")
+                .And.Contain("Restart your terminal application or IDE")
+                .And.NotContain("setx");
+            if (expectedCommand != null)
+            {
+                message.Should().Contain(expectedCommand);
+            }
         }
 
         [TestMethod]
