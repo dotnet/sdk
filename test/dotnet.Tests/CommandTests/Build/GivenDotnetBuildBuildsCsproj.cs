@@ -170,6 +170,22 @@ namespace Microsoft.DotNet.Cli.Build.Tests
         }
 
         [TestMethod]
+        [DataRow("-clp:NoSummary")]
+        [DataRow("-consoleLoggerParameters:NoSummary")]
+        public void ItDoesNotPrintBuildSummaryWhenNoSummaryIsSpecified(string noSummaryArg)
+        {
+            var testInstance = TestAssetsManager.CopyTestAsset("MSBuildTestApp", identifier: noSummaryArg.Replace(":", "_"))
+                .WithSource()
+                .Restore(Log);
+
+            var cmd = new DotnetBuildCommand(Log)
+                .WithWorkingDirectory(testInstance.Path)
+                .Execute("--tl:off", noSummaryArg);
+            cmd.Should().Pass();
+            cmd.StdOut.Should().NotContain("Warning(s)").And.NotContain("Error(s)");
+        }
+
+        [TestMethod]
         public void DotnetBuildDoesNotPrintCopyrightInfo()
         {
             var testInstance = TestAssetsManager.CopyTestAsset("MSBuildTestApp")
