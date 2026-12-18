@@ -61,7 +61,12 @@ internal partial class WorkloadManifestUpdater : IWorkloadManifestUpdater
         => _advertisingUpdater.UpdateAdvertisingManifestsAsync(cancellationToken, includePreviews, useWorkloadSets, offlineCache);
 
     public Task BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(CancellationToken cancellationToken)
-        => _advertisingUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(cancellationToken);
+        => BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(cancellationToken, updateAdvertisingManifests: null);
+
+    internal Task BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(
+        CancellationToken cancellationToken,
+        Func<bool, CancellationToken, Task>? updateAdvertisingManifests)
+        => _advertisingUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(cancellationToken, updateAdvertisingManifests);
 
     public void DeleteUpdatableWorkloadsFile()
         => _advertisingUpdater.DeleteUpdatableWorkloadsFile();

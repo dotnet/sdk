@@ -17,8 +17,20 @@ internal static class WorkloadIntegrityChecker
     {
         var creationResult = new WorkloadResolverFactory().Create();
         var sdkFeatureBand = new SdkFeatureBand(creationResult.SdkVersion);
+        var repository = WorkloadInstallDetector.CreateInstallationRecordRepository(
+            creationResult.DotnetPath,
+            sdkFeatureBand,
+            creationResult.UserProfileDir);
+        var installedWorkloads = repository.GetInstalledWorkloads(sdkFeatureBand).ToArray();
+
+        if (installedWorkloads.Length == 0)
+        {
+            return;
+        }
+
         var verifySignatures = WorkloadUtilities.ShouldVerifySignatures();
-        var tempPackagesDirectory = new DirectoryPath(TemporaryDirectory.CreateSubdirectory());
+        using var tempDirectory = new TemporaryDirectory();
+        var tempPackagesDirectory = new DirectoryPath(tempDirectory.DirectoryPath);
         var packageDownloader = NuGetPackageDownloader.NuGetPackageDownloader.CreateForWorkloads(
             tempPackagesDirectory,
             verifySignatures);
@@ -31,11 +43,10 @@ internal static class WorkloadIntegrityChecker
             creationResult.UserProfileDir,
             verifySignatures,
             packageDownloader,
-            creationResult.DotnetPath);
-        var repository = installer.GetWorkloadInstallationRecordRepository();
-        var installedWorkloads = repository.GetInstalledWorkloads(sdkFeatureBand);
+            creationResult.DotnetPath,
+            tempDirectory.DirectoryPath);
 
-        if (installedWorkloads.Any())
+        try
         {
             reporter.WriteLine(CliCommandStrings.WorkloadIntegrityCheck);
             CliTransaction.RunNew(context => installer.InstallWorkloads(
@@ -44,6 +55,10 @@ internal static class WorkloadIntegrityChecker
                 context,
                 ProcessLifecycle.CancellationToken));
             reporter.WriteLine("----------------");
+        }
+        finally
+        {
+            installer.Shutdown();
         }
     }
 }

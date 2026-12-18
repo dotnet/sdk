@@ -183,23 +183,34 @@ internal class MsiPackageCache(
             return;
         }
 
+        VerifyMsiPackageSignature(msiPath, _allowOnlineRevocationChecks, Log);
+    }
+
+    /// <summary>
+    /// Verifies the MSI's Authenticode signature and Microsoft root without requiring a package cache.
+    /// </summary>
+    internal static void VerifyMsiPackageSignature(string msiPath, bool allowOnlineRevocationChecks, ISetupLogger? log = null)
+    {
         // MSI and authenticode verification only applies to Windows. NET only supports Win7 and later.
 #pragma warning disable CA1416
-        int result = Signature.IsAuthenticodeSigned(msiPath, _allowOnlineRevocationChecks);
+        int result = Signature.IsAuthenticodeSigned(msiPath, allowOnlineRevocationChecks);
 
         if (result != 0)
         {
-            ExitOnError((uint)result, $"Failed to verify Authenticode signature, package: {msiPath}, allow online revocation checks: {_allowOnlineRevocationChecks}");
+            throw CreateVerificationException(result, $"Failed to verify Authenticode signature, package: {msiPath}, allow online revocation checks: {allowOnlineRevocationChecks}");
         }
 
         result = Signature.HasMicrosoftTrustedRoot(msiPath);
 
         if (result != 0)
         {
-            ExitOnError((uint)result, $"Failed to verify the Authenticode signature terminates in a trusted Microsoft root certificate. Package: {msiPath}");
+            throw CreateVerificationException(result, $"Failed to verify the Authenticode signature terminates in a trusted Microsoft root certificate. Package: {msiPath}");
         }
 
-        Log?.LogMessage($"Successfully verified Authenticode signature for {msiPath}");
+        log?.LogMessage($"Successfully verified Authenticode signature for {msiPath}");
 #pragma warning restore CA1416
+
+        static WorkloadException CreateVerificationException(int error, string message) =>
+            new($"{message} Error: 0x{error:x8}, {Marshal.GetPInvokeErrorMessage(error)}");
     }
 }

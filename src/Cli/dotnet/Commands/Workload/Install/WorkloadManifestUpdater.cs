@@ -29,7 +29,11 @@ internal partial class WorkloadManifestUpdater
     ///  <see cref="FileBasedInstaller"/>/<see cref="NetSdkMsiInstallerClient"/> installer or, on Windows,
     ///  any elevated MSI IPC).
     /// </summary>
-    private static WorkloadAdvertisingManifestUpdater GetAdvertisingUpdaterInstance(string userProfileDir, string workingDirectory)
+    internal static WorkloadAdvertisingManifestUpdater GetAdvertisingUpdaterInstance(
+        string userProfileDir,
+        string workingDirectory,
+        string tempPackagesDir,
+        Func<string, string> getEnvironmentVariable = null)
     {
         var reporter = new NullReporter();
         var dotnetPath = Path.GetDirectoryName(Environment.ProcessPath);
@@ -37,14 +41,14 @@ internal partial class WorkloadManifestUpdater
         var sdkFeatureBand = new SdkFeatureBand(sdkVersion);
         var workloadManifestProvider = new SdkDirectoryWorkloadManifestProvider(dotnetPath, sdkVersion, userProfileDir, SdkDirectoryWorkloadManifestProvider.GetGlobalJsonPath(workingDirectory));
         var workloadResolver = WorkloadResolver.Create(workloadManifestProvider, dotnetPath, sdkVersion, userProfileDir);
-        var tempPackagesDir = new DirectoryPath(TemporaryDirectory.CreateSubdirectory());
+        var tempPackagesDirectory = new DirectoryPath(tempPackagesDir);
         // NuGet verification uses ShouldVerifySignatures() (respects registry policy and host
         // signing status, but not --skip-sign-check since this is a background operation).
         // MSI verification is intentionally disabled — this updater only downloads advertising
         // manifests, not installable MSIs.
         var verifySignatures = WorkloadUtilities.ShouldVerifySignatures();
         var nugetPackageDownloader = NuGetPackageDownloader.NuGetPackageDownloader.CreateForWorkloads(
-            tempPackagesDir,
+            tempPackagesDirectory,
             verifySignatures,
             reporter: reporter,
             currentWorkingDirectory: workingDirectory);
@@ -67,11 +71,19 @@ internal partial class WorkloadManifestUpdater
         }
         else
         {
-            manifestInstaller = new FileBasedManifestInstaller(nugetPackageDownloader, tempPackagesDir);
+            manifestInstaller = new FileBasedManifestInstaller(nugetPackageDownloader, tempPackagesDirectory);
             workloadRecordRepo = FileBasedWorkloadInstallationRecordRepositoryFactory.Create(dotnetPath, sdkFeatureBand, userProfileDir);
         }
 
-        return new WorkloadAdvertisingManifestUpdater(reporter, workloadResolver, nugetPackageDownloader, userProfileDir, workloadRecordRepo, manifestInstaller, sdkFeatureBand: sdkFeatureBand);
+        return new WorkloadAdvertisingManifestUpdater(
+            reporter,
+            workloadResolver,
+            nugetPackageDownloader,
+            userProfileDir,
+            workloadRecordRepo,
+            manifestInstaller,
+            getEnvironmentVariable: getEnvironmentVariable,
+            sdkFeatureBand: sdkFeatureBand);
     }
 
     public static async Task BackgroundUpdateAdvertisingManifestsAsync(
@@ -81,12 +93,60 @@ internal partial class WorkloadManifestUpdater
     {
         try
         {
-            var advertisingUpdater = GetAdvertisingUpdaterInstance(userProfileDir, workingDirectory ?? Directory.GetCurrentDirectory());
-            await advertisingUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(cancellationToken);
+            workingDirectory ??= Directory.GetCurrentDirectory();
+            var advertisingUpdater = GetAdvertisingUpdaterInstance(userProfileDir, workingDirectory, Path.GetTempPath());
+            await advertisingUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(
+                cancellationToken,
+                (useWorkloadSets, updateCancellationToken) => UpdateAdvertisingManifestsInTemporaryDirectoryAsync(
+                    (tempDirectory, downloadCancellationToken) =>
+                    {
+                        var updateAdvertisingUpdater = GetAdvertisingUpdaterInstance(userProfileDir, workingDirectory, tempDirectory);
+                        return updateAdvertisingUpdater.UpdateAdvertisingManifestsAsync(
+                            downloadCancellationToken,
+                            includePreviews: false,
+                            useWorkloadSets: useWorkloadSets);
+                    },
+                    updateCancellationToken));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Never surface messages on background updates
+        }
+    }
+
+    internal static async Task UpdateAdvertisingManifestsInTemporaryDirectoryAsync(
+        Func<string, CancellationToken, Task> update,
+        CancellationToken cancellationToken)
+    {
+        // The exit handler can be invoked concurrently with completion. It only cancels this
+        // source; the linked source owns the registrations and is disposed by the update.
+        var exitCancellation = new CancellationTokenSource();
+        using var updateCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, exitCancellation.Token);
+        var updateFinished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        EventHandler processExitHandler = (_, _) =>
+        {
+            try
+            {
+                Task.WhenAll(exitCancellation.CancelAsync(), updateFinished.Task).Wait(TimeSpan.FromSeconds(2));
+            }
+            catch (AggregateException)
+            {
+                // Cancellation failures in a background update must not disrupt process exit.
+            }
+        };
+
+        AppDomain.CurrentDomain.ProcessExit += processExitHandler;
+        try
+        {
+            updateCancellation.Token.ThrowIfCancellationRequested();
+            using var tempDirectory = new TemporaryDirectory();
+            await update(tempDirectory.DirectoryPath, updateCancellation.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            // Only the updater deletes the directory, after the download has closed its files.
+            updateFinished.SetResult();
+            AppDomain.CurrentDomain.ProcessExit -= processExitHandler;
         }
     }
 

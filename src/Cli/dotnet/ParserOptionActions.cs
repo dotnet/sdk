@@ -204,7 +204,7 @@ internal class PrintInfoAction(Option<bool> option) : InvocableOptionAction(opti
 #endif
         Reporter.Output.WriteLine();
         Reporter.Output.WriteLine($"{LocalizableStrings.DotnetWorkloadInfoLabel}");
-        new WorkloadInfoHelper(isInteractive: false).ShowWorkloadsInfo(showVersion: false);
+        new WorkloadInfoHelper().ShowWorkloadsInfo(showVersion: false);
 
         return 0;
     }

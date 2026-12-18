@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Runtime.Versioning;
+using Microsoft.DotNet.Cli.Commands.Workload;
 using Microsoft.DotNet.Cli.Commands.Workload.Install;
 using Microsoft.DotNet.Cli.NuGetPackageDownloader;
 using Microsoft.DotNet.InternalAbstractions;
@@ -82,6 +83,40 @@ public class GivenAWindowsMsiManifestInstaller : SdkTest
 
         Assert.AreSame(expectedException, exception);
         Assert.AreEqual(expectedMsiPath, verifiedMsiPath);
+    }
+
+    [TestMethod]
+    public async Task LightweightInstallerRejectsAnUnverifiableMsiWhenVerificationIsEnabled()
+    {
+        string testDirectory = TestAssetsManager.CreateTestDirectory().Path;
+        var featureBand = new SdkFeatureBand("6.0.100");
+        string installerTypeDirectory = Path.Combine(testDirectory, "metadata", "workloads", "6.0.100", "installertype");
+        Directory.CreateDirectory(installerTypeDirectory);
+        File.WriteAllText(Path.Combine(installerTypeDirectory, "msi"), string.Empty);
+
+        var downloader = new Mock<INuGetPackageDownloader>();
+        downloader.Setup(d => d.ExtractPackageAsync(
+                It.IsAny<string>(),
+                It.IsAny<DirectoryPath>(),
+                It.IsAny<CancellationToken>()))
+            .Returns((string _, DirectoryPath targetFolder, CancellationToken _) =>
+            {
+                string dataPath = Path.Combine(targetFolder.Value, "data");
+                Directory.CreateDirectory(dataPath);
+                File.WriteAllText(Path.Combine(dataPath, "msi.json"), """{"Payload":"payload.msi"}""");
+                File.WriteAllText(Path.Combine(dataPath, "payload.msi"), string.Empty);
+                return Task.FromResult<IEnumerable<string>>([]);
+            });
+
+        var installer = WorkloadInstallerFactory.GetWorkloadManifestInstaller(
+            featureBand, downloader.Object, testDirectory, verifyMsiSignature: true, dotnetDir: testDirectory);
+        var exception = await Assert.ThrowsExactlyAsync<WorkloadException>(
+            () => installer.ExtractManifestAsync(
+                "manifest.nupkg",
+                Path.Combine(testDirectory, "target"),
+                TestContext.CancellationToken));
+
+        exception.Message.Should().Contain("Failed to verify Authenticode signature");
     }
 
     // MSIs built with WiX v3 collapse the Program Files directory into the administrative install target.

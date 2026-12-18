@@ -1,6 +1,7 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using FluentAssertions.Extensions;
@@ -9,6 +10,7 @@ using Microsoft.DotNet.Cli.Commands;
 using Microsoft.DotNet.Cli.Commands.Workload.Config;
 using Microsoft.DotNet.Cli.Commands.Workload.Install;
 using Microsoft.DotNet.Cli.NuGetPackageDownloader;
+using Microsoft.DotNet.Cli.TestApp;
 using Microsoft.DotNet.Cli.ToolPackage;
 using Microsoft.Extensions.EnvironmentAbstractions;
 using Microsoft.NET.Sdk.WorkloadManifestReader;
@@ -118,19 +120,73 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
         {
             (var manifestUpdater, var nugetDownloader, var sentinelPath, var configCommand) = GetTestUpdater(
                 packageVersions: [new NuGetVersion("1.0.0")]);
+            bool updateActionInvoked = false;
 
             configCommand.Execute(TestContext.CancellationToken).Should().Be(0);
-            await manifestUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(TestContext.CancellationToken);
+            await manifestUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(
+                TestContext.CancellationToken,
+                (_, _) =>
+                {
+                    updateActionInvoked = true;
+                    return Task.CompletedTask;
+                });
 
             nugetDownloader.GetLatestPackageVersionCallParams.Should().HaveCount(_installedManifests.Length);
             nugetDownloader.DownloadCallParams.Should().BeEmpty();
             File.Exists(sentinelPath).Should().BeTrue();
+            updateActionInvoked.Should().BeFalse();
 
             nugetDownloader.GetLatestPackageVersionCallParams.Clear();
             await manifestUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(TestContext.CancellationToken);
 
             nugetDownloader.GetLatestPackageVersionCallParams.Should().BeEmpty();
             nugetDownloader.DownloadCallParams.Should().BeEmpty();
+        }
+
+        [TestMethod]
+        public async Task BackgroundAdvertisingUpdateClosesActiveDownloadAndRemovesScratchOnProcessExit()
+        {
+            string testDirectory = TestAssetsManager.CreateTestDirectory().Path;
+            string scratchRoot = Directory.CreateDirectory(Path.Combine(testDirectory, "scratch")).FullName;
+            string downloadClosedMarker = Path.Combine(testDirectory, "download-closed");
+            string assemblyPath = typeof(GivenWorkloadManifestUpdater).Assembly.Location;
+            var startInfo = new ProcessStartInfo(SdkTestContext.Current.ToolsetUnderTest.DotNetHostPath)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                ArgumentList =
+                {
+                    "exec",
+                    "--runtimeconfig", Path.ChangeExtension(assemblyPath, ".runtimeconfig.json"),
+                    "--depsfile", Path.ChangeExtension(assemblyPath, ".deps.json"),
+                    typeof(RunApiTestApp).Assembly.Location,
+                    "workload-advertising-exit", downloadClosedMarker,
+                },
+            };
+            startInfo.Environment["TMPDIR"] = scratchRoot;
+            startInfo.Environment["TMP"] = scratchRoot;
+            startInfo.Environment["TEMP"] = scratchRoot;
+            startInfo.Environment["DOTNET_EnableDiagnostics"] = "0";
+
+            var timeout = TimeSpan.FromSeconds(30);
+            using Process child = Process.Start(startInfo)!;
+            try
+            {
+                await child.WaitForExitAsync(TestContext.CancellationToken).WaitAsync(timeout, TestContext.CancellationToken);
+                child.ExitCode.Should().Be(0);
+                File.Exists(downloadClosedMarker).Should().BeTrue();
+                string scratchDirectory = File.ReadAllText(downloadClosedMarker);
+                Path.GetRelativePath(scratchRoot, scratchDirectory).Should().Be(Path.GetFileName(scratchDirectory));
+                Directory.EnumerateFileSystemEntries(scratchRoot).Should().BeEmpty();
+            }
+            finally
+            {
+                if (!child.HasExited)
+                {
+                    child.Kill(entireProcessTree: true);
+                    child.WaitForExit(timeout);
+                }
+            }
         }
 
         [TestMethod]

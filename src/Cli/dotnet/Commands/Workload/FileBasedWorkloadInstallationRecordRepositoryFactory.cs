@@ -11,9 +11,9 @@ namespace Microsoft.DotNet.Cli.Commands.Workload;
 ///  needing the full workload installer.
 ///
 ///  <para>
-///  Shared by <see cref="WorkloadInstallDetector"/>, the CLI_AOT construction path of
-///  <see cref="WorkloadInfoHelper"/>, and the lightweight background advertising-manifest updater,
-///  so the file-based-versus-user-local layout logic is defined in exactly one place.
+///  Shared by <see cref="WorkloadInstallDetector"/>, <see cref="WorkloadInfoHelper"/>, and the
+///  lightweight background advertising-manifest updater, so the file-based-versus-user-local layout
+///  logic is defined in exactly one place.
 ///  </para>
 /// </summary>
 internal static class FileBasedWorkloadInstallationRecordRepositoryFactory
