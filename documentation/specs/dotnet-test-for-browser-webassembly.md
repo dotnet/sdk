@@ -318,8 +318,8 @@ Blazor/UI/component testing, framework-owned startup, WASI hosting, VSTest,
 managed browser debugging and dynamic assembly loading remain outside scope.
 Published-layout execution and alternate runtime modes need separate validation.
 Host unification is discussed separately in
-[dotnet/runtime#122144](https://github.com/dotnet/runtime/issues/122144) and
-[dotnet/aspnetcore#67814](https://github.com/dotnet/aspnetcore/issues/67814);
+[dotnet/runtime#122144](https://github.com/dotnet/runtime/issues/122144) and the
+[dev-server unification discussion draft](browser-webassembly-dev-server-unification.md);
 this design reuses WasmAppHost rather than adding another server.
 
 [sample-project]: https://github.com/dotnet/sdk/blob/5b0e5fbe3af389fc93edc920c9982ea0ac2c20c2/poc/browser-wasm-unit-tests/BrowserWasmTestApp.csproj
