@@ -75,5 +75,61 @@ namespace Microsoft.NET.Sdk.Razor.Tests
             Assert.AreEqual(thumbPrint, FileThumbPrint.Create(generatedAttributeFile));
             new FileInfo(Path.Combine(outputPath, "AppWithP2PReference.dll")).AssemblyShould().HaveAttribute("Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute");
         }
+
+        [TestMethod]
+        public void DesignTimeBuild_AfterBuild_IncludesGeneratedApplicationPartsFileInCompile()
+        {
+            var testAsset = "RazorAppWithP2PReference";
+            var projectDirectory = CreateAspNetSdkTestAsset(testAsset);
+
+            var build = new BuildCommand(projectDirectory, "AppWithP2PReference");
+            build.Execute().Should().Pass();
+
+            string intermediateOutputPath = build.GetIntermediateDirectory(DefaultTfm, "Debug").ToString();
+            string generatedAttributeFile = Path.Combine(intermediateOutputPath, "AppWithP2PReference.MvcApplicationPartsAssemblyInfo.cs");
+            string cacheFile = Path.Combine(intermediateOutputPath, "AppWithP2PReference.MvcApplicationPartsAssemblyInfo.cache");
+            FileThumbPrint generatedAttributeThumbPrint = FileThumbPrint.Create(generatedAttributeFile);
+            FileThumbPrint cacheThumbPrint = FileThumbPrint.Create(cacheFile);
+
+            var designTimeBuild = new GetValuesCommand(Log, Path.Combine(projectDirectory.Path, "AppWithP2PReference"), DefaultTfm, "Compile", GetValuesCommand.ValueType.Item);
+            designTimeBuild.ExecuteWithoutRestore(GetDesignTimeBuildArguments()).Should().Pass();
+
+            designTimeBuild.GetValues().Should().Contain(value => value.EndsWith("AppWithP2PReference.MvcApplicationPartsAssemblyInfo.cs", StringComparison.OrdinalIgnoreCase));
+
+            // A design-time build must not regenerate the attributes or update the up-to-date marker.
+            Assert.AreEqual(generatedAttributeThumbPrint, FileThumbPrint.Create(generatedAttributeFile));
+            Assert.AreEqual(cacheThumbPrint, FileThumbPrint.Create(cacheFile));
+        }
+
+        [TestMethod]
+        public void DesignTimeBuild_BeforeBuild_DoesNotPreventApplicationPartDiscoveryInBuild()
+        {
+            var testAsset = "RazorAppWithP2PReference";
+            var projectDirectory = CreateAspNetSdkTestAsset(testAsset);
+
+            var designTimeBuild = new GetValuesCommand(Log, Path.Combine(projectDirectory.Path, "AppWithP2PReference"), DefaultTfm, "Compile", GetValuesCommand.ValueType.Item);
+            designTimeBuild.Execute(GetDesignTimeBuildArguments()).Should().Pass();
+
+            designTimeBuild.GetValues().Should().NotContain(value => value.EndsWith("AppWithP2PReference.MvcApplicationPartsAssemblyInfo.cs", StringComparison.OrdinalIgnoreCase));
+
+            var build = new BuildCommand(projectDirectory, "AppWithP2PReference");
+            string intermediateOutputPath = build.GetIntermediateDirectory(DefaultTfm, "Debug").ToString();
+            File.Exists(Path.Combine(intermediateOutputPath, "AppWithP2PReference.MvcApplicationPartsAssemblyInfo.cs")).Should().BeFalse();
+            File.Exists(Path.Combine(intermediateOutputPath, "AppWithP2PReference.MvcApplicationPartsAssemblyInfo.cache")).Should().BeFalse();
+
+            build.ExecuteWithoutRestore().Should().Pass();
+
+            string outputPath = build.GetOutputDirectory(DefaultTfm, "Debug").ToString();
+            new FileInfo(Path.Combine(intermediateOutputPath, "AppWithP2PReference.MvcApplicationPartsAssemblyInfo.cs")).Should().Contain("[assembly: Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute(\"ClassLibrary\")]");
+            new FileInfo(Path.Combine(outputPath, "AppWithP2PReference.dll")).AssemblyShould().HaveAttribute("Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute");
+        }
+
+        private static string[] GetDesignTimeBuildArguments() =>
+        [
+            "/p:DesignTimeBuild=true",
+            "/p:SkipCompilerExecution=true",
+            "/p:ProvideCommandLineArgs=true",
+            "/p:BuildProjectReferences=false",
+        ];
     }
 }

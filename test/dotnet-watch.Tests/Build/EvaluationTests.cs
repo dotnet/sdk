@@ -211,6 +211,7 @@ public class EvaluationTests
         [
             new($"Project1/obj/Debug/{ToolsetInfo.CurrentTargetFramework}/{ToolsetInfo.CurrentTargetFrameworkMoniker}.AssemblyAttributes.cs", graphOnly: true),
             new($"Project1/obj/Debug/{ToolsetInfo.CurrentTargetFramework}/Project1.AssemblyInfo.cs", graphOnly: true),
+            new($"Project1/obj/Debug/{ToolsetInfo.CurrentTargetFramework}/Project1.MvcApplicationPartsAssemblyInfo.cs", graphOnly: true),
             new("Project1/Program.cs"),
             new("Project1/Project1.csproj", targetsOnly: true),
             new("Project1/wwwroot/css/app.css", "css/app.css"),
