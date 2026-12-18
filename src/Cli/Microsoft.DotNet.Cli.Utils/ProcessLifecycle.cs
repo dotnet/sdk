@@ -8,7 +8,7 @@ internal static class ProcessLifecycle
     private const int SigIntExitCode = 130;
     private const int SigTermExitCode = 143;
     private static readonly TimeSpan s_defaultSoftCancellationTimeout = TimeSpan.FromMilliseconds(200);
-    private static readonly TimeSpan s_forcefulExitFallbackTimeout = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan s_defaultForcefulExitFallbackTimeout = TimeSpan.FromMilliseconds(500);
     private static readonly object s_lock = new();
     private static readonly CancellationTokenSource s_cancellationTokenSource = new();
     private static readonly CancellationTokenSource s_forcefulCancellationTokenSource = new();
@@ -18,6 +18,7 @@ internal static class ProcessLifecycle
 #endif
     private static Timer? s_forcefulCancellationTimer;
     private static Timer? s_forcefulExitTimer;
+    private static TimeSpan s_forcefulExitFallbackTimeout = s_defaultForcefulExitFallbackTimeout;
     private static int s_initializationCount;
     private static int s_nextTimeoutOverrideId;
     private static int s_forcefulCancellationTimerVersion;
@@ -38,12 +39,13 @@ internal static class ProcessLifecycle
 
     internal static bool IsInitialized => Volatile.Read(ref s_initializationCount) != 0;
 
-    internal static IDisposable Initialize()
+    internal static IDisposable Initialize(TimeSpan? forcefulExitFallbackTimeout = null)
     {
         lock (s_lock)
         {
             if (s_initializationCount++ == 0)
             {
+                s_forcefulExitFallbackTimeout = forcefulExitFallbackTimeout ?? s_defaultForcefulExitFallbackTimeout;
                 Console.CancelKeyPress += HandleCancelKeyPress;
                 AppDomain.CurrentDomain.ProcessExit += HandleProcessExit;
 #if NET

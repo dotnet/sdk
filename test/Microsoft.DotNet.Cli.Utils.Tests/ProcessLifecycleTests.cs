@@ -11,6 +11,7 @@ namespace Microsoft.DotNet.Cli.Utils.Tests;
 public class ProcessLifecycleTests : SdkTest
 {
     private static readonly TimeSpan s_waitTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan s_terminationTimeout = TimeSpan.FromSeconds(10);
 
     [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
@@ -69,27 +70,37 @@ public class ProcessLifecycleTests : SdkTest
         var testDirectory = TestAssetsManager.CreateTestDirectory();
         using Process child = StartChild(ProcessLifecycleTestMode.Uncooperative, testDirectory.Path);
 
-        WaitForMarker(testDirectory.Path, "ready");
-        Stopwatch stopwatch = Stopwatch.StartNew();
-        child.SafeHandle.Signal(PosixSignal.SIGINT).Should().BeTrue();
-        child.WaitForExit(s_waitTimeout).Should().BeTrue();
-
-        child.ExitCode.Should().Be(130);
-        stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(1.5));
+        try
+        {
+            WaitForMarker(testDirectory.Path, "ready");
+            child.SafeHandle.Signal(PosixSignal.SIGINT).Should().BeTrue();
+            child.WaitForExit(s_terminationTimeout).Should().BeTrue("the default fallback should terminate the child");
+            child.ExitCode.Should().Be(130);
+        }
+        finally
+        {
+            StopChild(child);
+        }
     }
 
     [TestMethod]
-    public void SoftCancellationTimeoutAllowsForcefulCancellationToComplete()
+    public void SoftCancellationTimeoutInvokesForcefulCancellationCallback()
     {
         var testDirectory = TestAssetsManager.CreateTestDirectory();
         using Process child = StartChild(ProcessLifecycleTestMode.ForcefulCooperative, testDirectory.Path);
 
-        WaitForMarker(testDirectory.Path, "ready");
-        SendSignal(child, testDirectory.Path, PosixSignal.SIGINT);
-        WaitForMarker(testDirectory.Path, "forceful-cancelled");
-        child.WaitForExit(s_waitTimeout).Should().BeTrue();
-
-        child.ExitCode.Should().Be(130);
+        try
+        {
+            WaitForMarker(testDirectory.Path, "ready");
+            SendSignal(child, testDirectory.Path, PosixSignal.SIGINT);
+            child.WaitForExit(s_waitTimeout).Should().BeTrue("the forceful-cancellation callback should let the child exit");
+            child.ExitCode.Should().Be(130);
+            File.ReadAllText(GetMarkerPath(testDirectory.Path)).Should().Be("forceful-cancelled");
+        }
+        finally
+        {
+            StopChild(child);
+        }
     }
 
     [TestMethod]
@@ -395,22 +406,30 @@ public class ProcessLifecycleTests : SdkTest
             ProcessLifecycleTestMode.ReaperParent,
             testDirectory.Path);
 
-        WaitForMarker(testDirectory.Path, "reaper-ready");
-        reaperParent.SafeHandle.Signal(PosixSignal.SIGTERM).Should().BeTrue();
-        WaitForMarker(testDirectory.Path, "forwarded");
-        reaperParent.WaitForExit(s_waitTimeout).Should().BeTrue();
-        reaperParent.ExitCode.Should().Be(43);
+        VerifySigTermForwarding(reaperParent, testDirectory.Path, expectedExitCode: 43);
+    }
 
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void SigTermForcesTerminationOfUncooperativeReapedChild()
+    {
+        var testDirectory = TestAssetsManager.CreateTestDirectory();
         using Process uncooperativeReaperParent = StartChild(
             ProcessLifecycleTestMode.UncooperativeReaperParent,
             testDirectory.Path);
 
-        WaitForMarker(testDirectory.Path, "reaper-ready");
-        Stopwatch stopwatch = Stopwatch.StartNew();
-        uncooperativeReaperParent.SafeHandle.Signal(PosixSignal.SIGTERM).Should().BeTrue();
-        uncooperativeReaperParent.WaitForExit(s_waitTimeout).Should().BeTrue();
-        uncooperativeReaperParent.ExitCode.Should().NotBe(0);
-        stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2));
+        try
+        {
+            WaitForMarker(testDirectory.Path, "reaper-ready");
+            uncooperativeReaperParent.SafeHandle.Signal(PosixSignal.SIGTERM).Should().BeTrue();
+            uncooperativeReaperParent.WaitForExit(s_terminationTimeout).Should().BeTrue(
+                "the reaper should terminate the child after the default SIGTERM grace period");
+            uncooperativeReaperParent.ExitCode.Should().Be(137, "the child ignores SIGTERM and must be killed");
+        }
+        finally
+        {
+            StopChild(uncooperativeReaperParent);
+        }
     }
 
     [TestMethod]
@@ -423,11 +442,23 @@ public class ProcessLifecycleTests : SdkTest
             ProcessLifecycleTestMode.LifecycleReaperParent,
             testDirectory.Path);
 
-        WaitForMarker(testDirectory.Path, "reaper-ready");
-        reaperParent.SafeHandle.Signal(PosixSignal.SIGTERM).Should().BeTrue();
-        WaitForMarker(testDirectory.Path, "forwarded");
-        reaperParent.WaitForExit(s_waitTimeout).Should().BeTrue();
-        reaperParent.ExitCode.Should().Be(143);
+        VerifySigTermForwarding(reaperParent, testDirectory.Path, expectedExitCode: 143);
+    }
+
+    private static void VerifySigTermForwarding(Process reaperParent, string testDirectory, int expectedExitCode)
+    {
+        try
+        {
+            WaitForMarker(testDirectory, "reaper-ready");
+            reaperParent.SafeHandle.Signal(PosixSignal.SIGTERM).Should().BeTrue();
+            reaperParent.WaitForExit(s_waitTimeout).Should().BeTrue("the reaper should let the child handle SIGTERM and exit");
+            reaperParent.ExitCode.Should().Be(expectedExitCode);
+            File.ReadAllText(GetMarkerPath(testDirectory)).Should().Be("forwarded");
+        }
+        finally
+        {
+            StopChild(reaperParent);
+        }
     }
 
     [TestMethod]

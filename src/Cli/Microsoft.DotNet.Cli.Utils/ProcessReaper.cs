@@ -150,6 +150,7 @@ internal class ProcessReaper : IDisposable
     private sealed class UnixProcessReaper : ProcessReaper
     {
         private readonly PosixSignalRegistration _sigTermRegistration;
+        private readonly TimeSpan _sigTermGracePeriod;
 
         // Coordinates Dispose (typically the main thread) with HandleProcessExit,
         // which is raised on the AppDomain.ProcessExit thread when the CLI itself is
@@ -165,8 +166,9 @@ internal class ProcessReaper : IDisposable
         private bool _shuttingDown;
         private int _sigTermRequested;
 
-        public UnixProcessReaper(Process process) : base(process)
+        public UnixProcessReaper(Process process, TimeSpan sigTermGracePeriod) : base(process)
         {
+            _sigTermGracePeriod = sigTermGracePeriod;
             AppDomain.CurrentDomain.ProcessExit += HandleProcessExit;
             _sigTermRegistration = PosixSignalRegistration.Create(
                 PosixSignal.SIGTERM,
@@ -233,7 +235,7 @@ internal class ProcessReaper : IDisposable
                         // same hard-shutdown signal as the CLI.
                         if (_process.Signal(PosixSignal.SIGTERM) &&
                             forwardSigTermWithGrace &&
-                            !_process.TryWaitForExitStatus(s_forcefulSigTermGracePeriod, out exitStatus))
+                            !_process.TryWaitForExitStatus(_sigTermGracePeriod, out exitStatus))
                         {
                             TerminateProcess();
                         }
@@ -262,12 +264,14 @@ internal class ProcessReaper : IDisposable
 #endif
 
     /// <inheritdoc cref="ProcessReaper(Process)"/>
-    public static ProcessReaper Create(Process process)
+    public static ProcessReaper Create(Process process) => Create(process, sigTermGracePeriod: null);
+
+    internal static ProcessReaper Create(Process process, TimeSpan? sigTermGracePeriod)
     {
 #if TARGET_WINDOWS
         return new WindowsProcessReaper(process);
 #elif NET
-        return new UnixProcessReaper(process);
+        return new UnixProcessReaper(process, sigTermGracePeriod ?? s_forcefulSigTermGracePeriod);
 #else
         // .NET Framework only runs on Windows, so the Unix reaper is never relevant and
         // the CsWin32 based Windows reaper is only compiled for Windows TargetOS builds.
