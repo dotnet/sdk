@@ -217,7 +217,9 @@ internal abstract partial class TestCommandDefinition
             MaxParallelTestModulesOption.Validators.Add(ValidatePositiveInteger);
 
             AffectedTestsEnabled = EnvironmentVariableParser.ParseBool(
+#pragma warning disable SDKCLI0001 // Baseline: the affected-tests feature gate is read during option construction.
                 Environment.GetEnvironmentVariable(EnableAffectedTestsEnvironmentVariable),
+#pragma warning restore SDKCLI0001
                 defaultValue: false);
 
             CollectTestMapOption = new(CollectTestMapOptionName)
