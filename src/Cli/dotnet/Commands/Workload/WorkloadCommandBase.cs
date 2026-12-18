@@ -197,6 +197,10 @@ internal abstract class WorkloadCommandBase<TDefinition> : CommandBase<TDefiniti
 /// the directory, so a command whose own constructor then throws (an unsupported option, a dotnet root the user can't
 /// write to) never reaches <c>Execute</c> to delete it. Those directories are deleted when the process exits instead.
 /// </summary>
+/// <remarks>
+/// This is best effort. <see cref="AppDomain.ProcessExit"/> doesn't run when the process ends abruptly (a crash, a kill,
+/// or a signal the runtime doesn't turn into an orderly shutdown), so a directory can still be left behind then.
+/// </remarks>
 file static class UnfinishedTempDirectories
 {
     private static readonly HashSet<TemporaryDirectory> s_directories = [];

@@ -64,10 +64,13 @@ public class WorkloadCommandBaseTests : SdkTest
     [TestMethod]
     [DataRow("search")]
     [DataRow("repair")]
+    [DataRow("update")]
     public void TempDirectoryIsDeletedWhenTheCommandConstructorThrows(string subcommand)
     {
         // The base constructor creates the temp directory, then the command's own constructor rejects --sdk-version, so
-        // Execute never runs. Run the real CLI with its temp folder redirected to an empty directory to see what's left.        var tempDirectory = TestAssetsManager.CreateTestDirectory(identifier: subcommand).Path;
+        // Execute never runs. Run the real CLI with its temp folder redirected to an empty directory to see what's left.
+        // update covers the deepest chain: InstallingWorkloadCommand rejects the option after the base constructor runs.
+        var tempDirectory = TestAssetsManager.CreateTestDirectory(identifier: subcommand).Path;
 
         new DotnetCommand(Log)
             .WithEnvironmentVariable("TMP", tempDirectory)
