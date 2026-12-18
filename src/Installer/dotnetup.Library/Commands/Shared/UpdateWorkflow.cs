@@ -180,7 +180,8 @@ internal class UpdateWorkflow
         }
 
         // Pass architecture so daily channels can be resolved via DailyChannelResolver.
-        var latestVersion = _channelVersionResolver.GetLatestVersionForChannel(channel, spec.Component, installRoot.Architecture);
+        var latestVersion = _channelVersionResolver.GetLatestVersionForChannel(
+            channel, spec.Component, installRoot.Architecture, out bool usedDailyFallback);
         string displayName = spec.Component.GetDisplayName();
         if (latestVersion is null)
         {
@@ -188,28 +189,31 @@ internal class UpdateWorkflow
                 $"Could not resolve channel '{channel.Name}' to a .NET version for {displayName}.");
         }
 
-        // Check if this version is already installed (in the manifest)
-        var existingInstallation = root.Installations.FirstOrDefault(i =>
-            i.Component == spec.Component && i.Version == latestVersion.ToString());
-        var alreadyInstalled = existingInstallation is not null;
-
-        // If the manifest says it's installed, validate on disk. If missing, remove the stale record.
-        if (alreadyInstalled)
+        // Garbage collection keeps only the newest matching installation, so installing an older release
+        // (e.g. an official preview below an installed daily build) would just be removed again.
+        // Records of newer builds missing on disk are removed so they can't outrank the resolved release.
+        foreach (var installation in InstallSpecResolver.GetMatchingInstallations(spec, channel, root.Installations))
         {
-            InstallationValidator validator = new();
-            if (!validator.Validate(existingInstallation!.ToDotnetInstall(installRoot)))
+            var installedVersion = new ReleaseVersion(installation.Version);
+            if (installedVersion.CompareTo(latestVersion) <= 0)
             {
-                var manifest = new DotnetupSharedManifest(manifestPath);
-                manifest.RemoveInstallation(installRoot, new Installation
-                {
-                    Component = existingInstallation!.Component,
-                    Version = existingInstallation.Version
-                });
-                alreadyInstalled = false;
+                break;
+            }
+
+            if (ExistsOnDiskOrRemoveRecord(installation, installRoot, manifestPath))
+            {
+                latestVersion = installedVersion;
+                break;
             }
         }
 
-        bool updated = InstallVersion(channel, spec, installRoot, latestVersion, alreadyInstalled, progressTarget, manifestPath, verbosity);
+        // Check if this version is already installed (in the manifest)
+        var existingInstallation = root.Installations.FirstOrDefault(i =>
+            i.Component == spec.Component && i.Version == latestVersion.ToString());
+        var alreadyInstalled = existingInstallation is not null
+            && ExistsOnDiskOrRemoveRecord(existingInstallation, installRoot, manifestPath);
+
+        bool updated = InstallVersion(channel, spec, installRoot, latestVersion, usedDailyFallback, alreadyInstalled, progressTarget, manifestPath, verbosity);
 
         // Update global.json if requested and this spec came from a global.json,
         // but only if the latest version is newer than what's already specified.
@@ -259,6 +263,24 @@ internal class UpdateWorkflow
     }
 
     /// <summary>
+    /// Returns whether the installation exists on disk; if not, removes its stale manifest record.
+    /// </summary>
+    private static bool ExistsOnDiskOrRemoveRecord(Installation installation, DotnetInstallRoot installRoot, string? manifestPath)
+    {
+        if (new InstallationValidator().Validate(installation.ToDotnetInstall(installRoot)))
+        {
+            return true;
+        }
+
+        new DotnetupSharedManifest(manifestPath).RemoveInstallation(installRoot, new Installation
+        {
+            Component = installation.Component,
+            Version = installation.Version
+        });
+        return false;
+    }
+
+    /// <summary>
     /// Installs the given version or logs a message if it is already installed.
     /// </summary>
     /// <returns>True if a new version was installed.</returns>
@@ -268,6 +290,7 @@ internal class UpdateWorkflow
         InstallSpec spec,
         DotnetInstallRoot installRoot,
         ReleaseVersion latestVersion,
+        bool usedDailyFallback,
         bool alreadyInstalled,
         IProgressTarget progressTarget,
         string? manifestPath,
@@ -289,9 +312,9 @@ internal class UpdateWorkflow
             spec.Component,
             new InstallRequestOptions { ManifestPath = manifestPath, SkipInstallSpecRecording = true, Verbosity = verbosity });
 
-        var resolvedRequest = new ResolvedInstallRequest(installRequest, latestVersion);
+        var resolvedRequest = new ResolvedInstallRequest(installRequest, latestVersion) { UsedDailyFallback = usedDailyFallback };
 
-        if (UnsignedSourcePolicy.MayDownloadUnsigned(installRequest))
+        if (UnsignedSourcePolicy.MayDownloadUnsigned(resolvedRequest))
         {
             AnsiConsole.MarkupLine(DotnetupTheme.Warning(Microsoft.Dotnet.Installation.Strings.UnsignedBlobFeedWarning.EscapeMarkup()));
         }

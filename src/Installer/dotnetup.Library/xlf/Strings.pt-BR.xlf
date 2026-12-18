@@ -411,6 +411,11 @@ Or open a new terminal.</target>
         <target state="new">The {0} install spec '{1}' does not contain a global.json path.</target>
         <note>{Locked="global.json"} {0}: component display name. {1}: saved version or channel.</note>
       </trans-unit>
+      <trans-unit id="GlobalJsonPrereleaseVersionDisallowsPrereleases">
+        <source>SDK version '{0}' is a prerelease, but allowPrerelease is false. Set allowPrerelease to true or use a stable version.</source>
+        <target state="new">SDK version '{0}' is a prerelease, but allowPrerelease is false. Set allowPrerelease to true or use a stable version.</target>
+        <note />
+      </trans-unit>
       <trans-unit id="HelpConfigCommandsTitle">
         <source>Configuration Commands:</source>
         <target state="new">Configuration Commands:</target>

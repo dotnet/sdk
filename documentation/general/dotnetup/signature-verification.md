@@ -438,10 +438,15 @@ does two things:
    (`⚠ Daily builds are not code-signed. Only the SHA-512 hash is verified.`)
    up-front, before any progress UI is created, so the user sees the integrity
    caveat before the install starts. Predicate
-   (`UnsignedSourcePolicy.MayDownloadUnsigned`) is purely channel-based —
+   (`UnsignedSourcePolicy.MayDownloadUnsigned`) is channel-based —
    a daily channel name (e.g. `daily`, `10.0-daily`) or a fully-specified
    prerelease version (e.g. `10.0.100-preview.4.25216.37`) — so it can be
-   evaluated without any HTTP or manifest probe.
+   evaluated without any HTTP or manifest probe. The one exception is a
+   version channel (e.g. `12.0`) or `global.json` requirement that doesn't
+   set `allowPrerelease: false`: when the release
+   manifest confirms no official release satisfies it, `ChannelVersionResolver`
+   falls back to the same scope's daily build and sets
+   `ResolvedInstallRequest.UsedDailyFallback`, which also triggers the warning.
 2. Honors an IT-managed opt-out that blocks the fallback entirely with a
    `UnsignedDownloadBlockedByPolicy` error (defense-in-depth check inside
   `DotnetDownloader.ResolveBlobFeedEntry`).

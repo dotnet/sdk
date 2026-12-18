@@ -36,6 +36,22 @@ public class GlobalJsonChannelResolverTests
     }
 
     [TestMethod]
+    [DataRow(null, "12.0.1xx")]
+    [DataRow("disable", "12.0.100-alpha.1.26557.102")]
+    [DataRow("latestFeature", "12.0")]
+    public void CreateChannel_PinsExactVersionOnlyWhenRollForwardIsDisabled(string? policy, string expectedName)
+    {
+        var channel = GlobalJsonChannelResolver.CreateChannel(new GlobalJsonContents.SdkSection
+        {
+            Version = "12.0.100-alpha.1.26557.102",
+            RollForward = policy,
+        });
+
+        channel.Name.Should().Be(expectedName);
+        channel.IsFullySpecifiedVersion().Should().Be(policy == "disable");
+    }
+
+    [TestMethod]
     [DataRow("patch", "10.0.103", "10.0.105")]
     [DataRow("patch", "10.0.199", null)]
     [DataRow("feature", "10.0.199", "10.0.301")]
@@ -67,15 +83,7 @@ public class GlobalJsonChannelResolverTests
     }
 
     [TestMethod]
-    public void Resolve_PrereleaseRequestOverridesAllowPrereleaseFalseLikeTheHost()
-    {
-        var channel = ReadChannel("""{"sdk":{"version":"11.0.100-preview.1","allowPrerelease":false}}""");
-
-        Resolve(channel, Installations("11.0.100-preview.1", "11.0.100-preview.2"))!
-            .Version.Should().Be("11.0.100-preview.2");
-    }
-
-    [TestMethod]
+    [DataRow("""{"sdk":{"version":"11.0.100-preview.1","allowPrerelease":false}}""")]
     [DataRow("""{"sdk":{"version":"not-a-version"}}""")]
     [DataRow("""{"sdk":{"version":"10.0.100","rollForward":"not-a-policy"}}""")]
     [DataRow("""{"sdk":{"version":"10.0.100","allowPrerelease":"false"}}""")]

@@ -64,6 +64,11 @@ internal record ResolvedInstallRequest(
     DotnetInstallRequest Request,
     ReleaseVersion ResolvedVersion)
 {
+    /// <summary>
+    /// True when no official release satisfied the channel and <see cref="ResolvedVersion"/> is an unsigned daily build.
+    /// </summary>
+    public bool UsedDailyFallback { get; init; }
+
     /// <summary>The install this request produces.</summary>
     public DotnetInstall ToInstall() => new(Request.InstallRoot, ResolvedVersion, Request.Component);
 }

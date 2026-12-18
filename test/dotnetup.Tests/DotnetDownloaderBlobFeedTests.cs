@@ -595,6 +595,42 @@ public class DotnetDownloaderBlobFeedTests
     }
 
     /// <summary>
+    /// A channel that doesn't disallow prereleases can resolve to a daily build when no official
+    /// release qualifies, so its prerelease manifest miss falls back to the blob feed.
+    /// </summary>
+    [TestMethod]
+    [DataRow(true, "12.0.100-alpha.1.26615.106", true)]
+    [DataRow(null, "12.0.100-alpha.1.26615.106", true)]
+    [DataRow(false, "12.0.100-alpha.1.26615.106", false)]
+    [DataRow(true, "12.0.100", false)]
+    public void ResolveManifestEntry_ChannelWithDailyFallback_FallsBackForPrerelease(
+        bool? allowPrerelease, string resolved, bool expectFallback)
+    {
+        string rid = DotnetupUtilities.GetRuntimeIdentifier(InstallArchitecture.x64);
+        string ext = DotnetupTestUtilities.DefaultArchiveFileExtension;
+        var (downloader, history) = CreateFakeBlobFeed(new()
+        {
+            [$"https://ci.dot.net/public-checksums/Sdk/{resolved}/dotnet-sdk-{resolved}-{rid}{ext}.sha512"] = (HttpStatusCode.OK, new string('d', 128) + "\n"),
+        });
+        var request = BuildRequest("12.0", InstallComponent.SDK) with
+        {
+            Channel = new UpdateChannel("12.0", new ReleaseVersion("12.0.100-alpha.1.26557.102"), allowPrerelease),
+        };
+
+        if (expectFallback)
+        {
+            var (url, _) = InvokeResolveManifestEntry(downloader, request, new ReleaseVersion(resolved));
+            url.Should().Be($"https://ci.dot.net/public/Sdk/{resolved}/dotnet-sdk-{resolved}-{rid}{ext}");
+        }
+        else
+        {
+            Assert.ThrowsExactly<DotnetInstallException>(() => InvokeResolveManifestEntry(downloader, request, new ReleaseVersion(resolved)))
+                .ErrorCode.Should().Be(DotnetInstallErrorCode.VersionNotFound);
+            history.Should().BeEmpty();
+        }
+    }
+
+    /// <summary>
     /// When the product is in the manifest but the specific release is not, the
     /// thrown error must surface as ReleaseNotFound (distinct from VersionNotFound).
     /// </summary>
@@ -1054,6 +1090,19 @@ public class DotnetDownloaderBlobFeedTests
 
         requests.Any(r => UnsignedSourcePolicy.MayDownloadUnsigned(r)).Should().BeFalse(
             "a batch of stable/named-channel requests should not trigger the unsigned-download warning");
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void MayDownloadUnsigned_ResolvedRequest_TrueWhenResolutionUsedDailyFallback(bool usedDailyFallback)
+    {
+        var request = new ResolvedInstallRequest(BuildRequest("12.0", InstallComponent.SDK), new ReleaseVersion("12.0.100-alpha.1.26615.106"))
+        {
+            UsedDailyFallback = usedDailyFallback,
+        };
+
+        UnsignedSourcePolicy.MayDownloadUnsigned(request).Should().Be(usedDailyFallback);
     }
 
     // --- Test helpers ---

@@ -64,4 +64,10 @@ internal static class UnsignedSourcePolicy
             && ReleaseVersion.TryParse(channel.Name, out var parsed)
             && !string.IsNullOrEmpty(parsed.Prerelease);
     }
+
+    /// <summary>
+    /// Like <see cref="MayDownloadUnsigned(DotnetInstallRequest)"/>, but also true when resolution fell back to a daily build.
+    /// </summary>
+    public static bool MayDownloadUnsigned(ResolvedInstallRequest request)
+        => request.UsedDailyFallback || MayDownloadUnsigned(request.Request);
 }

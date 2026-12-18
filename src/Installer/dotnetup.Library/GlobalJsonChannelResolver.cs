@@ -37,16 +37,19 @@ internal static class GlobalJsonChannelResolver
         {
             throw new JsonException(string.Format(CultureInfo.InvariantCulture, Strings.GlobalJsonInvalidRollForward, sdk.RollForward));
         }
-        if (!ReleaseVersion.TryParse(sdk.Version, out _))
+        if (!ReleaseVersion.TryParse(sdk.Version, out var version))
         {
             throw new JsonException(string.Format(CultureInfo.InvariantCulture, Strings.GlobalJsonInvalidSdkVersion, sdk.Version));
+        }
+        if (sdk.AllowPrerelease == false && !string.IsNullOrEmpty(version.Prerelease))
+        {
+            throw new JsonException(string.Format(CultureInfo.InvariantCulture, Strings.GlobalJsonPrereleaseVersionDisallowsPrereleases, sdk.Version));
         }
         return sdk;
     }
 
     /// <summary>
     /// Converts validated SDK settings to the same channel model used by standalone specs.
-    /// A prerelease request permits prereleases even if allowPrerelease is false.
     /// </summary>
     public static UpdateChannel CreateChannel(GlobalJsonContents.SdkSection sdk)
     {
@@ -60,8 +63,7 @@ internal static class GlobalJsonChannelResolver
             // null, patch, and latestPatch all stay within the requested feature band.
             _ => DeriveFeatureBandChannel(version),
         };
-        return new UpdateChannel(name, version,
-            (sdk.AllowPrerelease ?? true) || !string.IsNullOrEmpty(version.Prerelease));
+        return new UpdateChannel(name, version, sdk.AllowPrerelease ?? true);
     }
 
     /// <summary>

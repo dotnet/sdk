@@ -270,7 +270,7 @@ namespace Microsoft.DotNet.Tools.Dotnetup.Tests
             string name, string? minimum, bool previews, string? expected)
         {
             var releaseManifest = new TrackingReleaseManifest();
-            var resolver = new ChannelVersionResolver(releaseManifest, new DailyChannelResolver(releaseManifest));
+            var resolver = CreateResolver(releaseManifest, new StubRedirectHandler(new Dictionary<string, string>()));
             var channel = new UpdateChannel(name, minimum is null ? null : new ReleaseVersion(minimum), previews);
 
             var selected = resolver.GetLatestVersionForChannel(channel, InstallComponent.SDK);
@@ -593,6 +593,107 @@ namespace Microsoft.DotNet.Tools.Dotnetup.Tests
             (version?.ToString()).Should().Be(higherMinimum ? null : "10.0.100-preview.4.25216.37");
         }
 
+        private const string DailySdk12 = "12.0.100-alpha.1.26615.106";
+        private const string PinnedSdk12 = "12.0.100-alpha.1.26557.102";
+
+        [TestMethod]
+        [DataRow("12.0", "12.0", true)]
+        [DataRow("12.0.1xx", "12.0.1xx", true)]
+        [DataRow("12", "12.0", true)]
+        [DataRow("12.0", "12.0", null)]
+        [DataRow("12.0.1xx", "12.0.1xx", null)]
+        [DataRow("12", "12.0", null)]
+        public void GetLatestVersionForChannel_ChannelWithoutRelease_FallsBackToDailyScope(string name, string akaMsScope, bool? allowPrerelease)
+        {
+            var resolver = CreateResolver(new TrackingReleaseManifest(), DailyRedirect(akaMsScope, DailySdk12));
+            var minimum = allowPrerelease is null ? null : new ReleaseVersion(PinnedSdk12);
+
+            var version = resolver.GetLatestVersionForChannel(
+                new UpdateChannel(name, minimum, allowPrerelease), InstallComponent.SDK, InstallArchitecture.x64, out bool usedDailyFallback);
+
+            (version?.ToString()).Should().Be(DailySdk12);
+            usedDailyFallback.Should().BeTrue();
+        }
+
+        [TestMethod]
+        [DataRow("12.0", true, "12.0.100", null)]
+        [DataRow("12.0", true, "12.0.100-alpha.1.30000.1", null)]
+        [DataRow("5.0", true, "5.0.100-preview.1", "5.0.100-preview.7.20366.6")]
+        public void GetLatestVersionForChannel_DailyFallback_OnlyWhenNoReleaseQualifiesAndDailyMeetsMinimum(
+            string name, bool? allowPrerelease, string minimum, string? expected)
+        {
+            var resolver = CreateResolver(new TrackingReleaseManifest(), DailyRedirect(name, DailySdk12));
+
+            var version = resolver.GetLatestVersionForChannel(
+                new UpdateChannel(name, new ReleaseVersion(minimum), allowPrerelease), InstallComponent.SDK, InstallArchitecture.x64, out bool usedDailyFallback);
+
+            (version?.ToString()).Should().Be(expected);
+            usedDailyFallback.Should().BeFalse();
+        }
+
+        [TestMethod]
+        public void GetLatestVersionForChannel_PrereleasesDisallowed_DoesNotQueryDaily()
+        {
+            var handler = DailyRedirect("12.0", DailySdk12);
+            var resolver = CreateResolver(new TrackingReleaseManifest(), handler);
+
+            var version = resolver.GetLatestVersionForChannel(
+                new UpdateChannel("12.0", new ReleaseVersion("12.0.100"), allowPrerelease: false), InstallComponent.SDK, InstallArchitecture.x64, out bool usedDailyFallback);
+
+            version.Should().BeNull();
+            usedDailyFallback.Should().BeFalse();
+            handler.RequestCount.Should().Be(0);
+        }
+
+        [TestMethod]
+        public void GetLatestVersionForChannel_WithoutFallbackReporting_DoesNotFallBackToDaily()
+        {
+            var handler = DailyRedirect("12.0", DailySdk12);
+            var resolver = CreateResolver(new TrackingReleaseManifest(), handler);
+
+            resolver.GetLatestVersionForChannel(new UpdateChannel("12.0"), InstallComponent.SDK, InstallArchitecture.x64).Should().BeNull();
+            handler.RequestCount.Should().Be(0);
+        }
+
+        [TestMethod]
+        public void GetLatestVersionForChannel_ExactDailyVersion_ResolvesWithoutQueryingDaily()
+        {
+            var handler = DailyRedirect("12.0", DailySdk12);
+            var resolver = CreateResolver(new TrackingReleaseManifest(), handler);
+
+            var version = resolver.GetLatestVersionForChannel(
+                new UpdateChannel(PinnedSdk12, new ReleaseVersion(PinnedSdk12), allowPrerelease: true), InstallComponent.SDK, InstallArchitecture.x64, out bool usedDailyFallback);
+
+            (version?.ToString()).Should().Be(PinnedSdk12);
+            usedDailyFallback.Should().BeFalse();
+            handler.RequestCount.Should().Be(0);
+        }
+
+        [TestMethod]
+        public void GetLatestVersionForChannel_ReleaseIndexFailure_DoesNotFallBackToDaily()
+        {
+            var handler = DailyRedirect("12.0", DailySdk12);
+            var resolver = CreateResolver(new ThrowingReleaseManifest(), handler);
+
+            Assert.ThrowsExactly<DotnetInstallException>(() => resolver.GetLatestVersionForChannel(
+                new UpdateChannel("12.0", new ReleaseVersion(PinnedSdk12), allowPrerelease: true), InstallComponent.SDK, InstallArchitecture.x64, out _));
+            handler.RequestCount.Should().Be(0);
+        }
+
+        private static ChannelVersionResolver CreateResolver(ReleaseManifest releaseManifest, StubRedirectHandler handler)
+            => new(releaseManifest, new DailyChannelResolver(releaseManifest, new HttpClient(handler)));
+
+        private static StubRedirectHandler DailyRedirect(string akaMsScope, string version) => new(new Dictionary<string, string>
+        {
+            [$"https://aka.ms/dotnet/{akaMsScope}/daily/dotnet-sdk-"] = $"https://ci.dot.net/public/Sdk/{version}/dotnet-sdk-{version}-win-x64.zip",
+        });
+
+        private sealed class ThrowingReleaseManifest : ReleaseManifest
+        {
+            public override ReadOnlyCollection<ProductRelease>? GetReleases(int major, int minor)
+                => throw new DotnetInstallException(DotnetInstallErrorCode.ManifestFetchFailed, "Failed to fetch release manifest.");
+        }
+
         /// <summary>
         /// Maps URL prefixes to redirect target URLs, emulating the post-redirect state of
         /// HttpClient after aka.ms redirects to the actual blob storage location.
@@ -606,8 +707,11 @@ namespace Microsoft.DotNet.Tools.Dotnetup.Tests
                 _redirectMap = redirectMap;
             }
 
+            public int RequestCount { get; private set; }
+
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
+                RequestCount++;
                 string url = request.RequestUri!.ToString();
 
                 foreach (var (prefix, target) in _redirectMap)
