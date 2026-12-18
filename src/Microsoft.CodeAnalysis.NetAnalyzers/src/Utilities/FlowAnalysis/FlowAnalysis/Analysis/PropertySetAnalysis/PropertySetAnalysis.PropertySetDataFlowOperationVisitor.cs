@@ -116,6 +116,15 @@ namespace Analyzer.Utilities.FlowAnalysis.Analysis.PropertySetAnalysis
                 => GetEmptyAnalysisDataHelper();
             protected override PropertySetAnalysisData GetExitBlockOutputData(PropertySetAnalysisResult analysisResult)
                 => GetClonedAnalysisDataHelper(analysisResult.ExitBlockOutput.Data);
+
+#if DEBUG
+            protected override bool IsEquivalentAnalysisResultSpecific(PropertySetAnalysisResult memoizedResult, PropertySetAnalysisResult newResult)
+                => memoizedResult.HazardousUsages.Count == newResult.HazardousUsages.Count &&
+                    memoizedResult.HazardousUsages.All(entry =>
+                        newResult.HazardousUsages.TryGetValue(entry.Key, out var newUsage) && entry.Value == newUsage) &&
+                    memoizedResult.VisitedLocalFunctions.SetEquals(newResult.VisitedLocalFunctions) &&
+                    memoizedResult.VisitedLambdas.SetEquals(newResult.VisitedLambdas);
+#endif
             protected override void ApplyMissingCurrentAnalysisDataForUnhandledExceptionData(PropertySetAnalysisData dataAtException, ThrownExceptionInfo throwBranchWithExceptionType)
                 => ApplyMissingCurrentAnalysisDataForUnhandledExceptionData(dataAtException, CurrentAnalysisData);
             protected override bool Equals(PropertySetAnalysisData value1, PropertySetAnalysisData value2)

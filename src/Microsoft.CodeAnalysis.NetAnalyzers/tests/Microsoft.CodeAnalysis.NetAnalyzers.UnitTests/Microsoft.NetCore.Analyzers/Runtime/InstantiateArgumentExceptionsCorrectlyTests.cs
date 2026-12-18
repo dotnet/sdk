@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class InstantiateArgumentExceptionsCorrectlyTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task ArgumentException_NoArguments_WarnsAsync()
         {
@@ -28,7 +30,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentException();
                                     }
                                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpNoArgumentsExpectedResult(6, 31, "ArgumentException"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -38,7 +40,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         Throw New System.ArgumentException()
                                     End Sub
                                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicNoArgumentsExpectedResult(4, 31, "ArgumentException"));
         }
 
@@ -54,7 +56,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentNullException("");
                                     }
                                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpIncorrectParameterNameExpectedResult(6, 31, "Test", "", "paramName", "ArgumentNullException"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -64,7 +66,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         Throw New System.ArgumentNullException("")
                                     End Sub
                                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicIncorrectParameterNameExpectedResult(4, 31, "Test", "", "paramName", "ArgumentNullException"));
         }
 
@@ -80,7 +82,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentNullException(" ");
                                     }
                                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpIncorrectParameterNameExpectedResult(6, 31, "Test", " ", "paramName", "ArgumentNullException"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -90,7 +92,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         Throw New System.ArgumentNullException(" ")
                                     End Sub
                                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicIncorrectParameterNameExpectedResult(4, 31, "Test", " ", "paramName", "ArgumentNullException"));
         }
 
@@ -107,7 +109,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentNullException(nameof(v));
                                     }
                                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpIncorrectParameterNameExpectedResult(7, 31, "Test", "v", "paramName", "ArgumentNullException"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -118,7 +120,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         Throw New System.ArgumentNullException(NameOf(v))
                                     End Sub
                                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicIncorrectParameterNameExpectedResult(5, 31, "Test", "v", "paramName", "ArgumentNullException"));
         }
 
@@ -144,7 +146,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                             throw new System.ArgumentException(null, nameof(first));
                                         }
                                     }
-                    """);
+                    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
 
@@ -161,7 +163,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             Throw New System.ArgumentException(Nothing, NameOf(first))
                         End Sub
                     End Class
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -186,7 +188,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                             throw new System.ArgumentException("first is incorrect", nameof(first));
                                         }
                                     }
-                    """);
+                    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
 
@@ -203,7 +205,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             Throw New System.ArgumentException("first is incorrect", NameOf(first))
                         End Sub
                     End Class
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -228,7 +230,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                             throw new System.ArgumentException("first is incorrect", nameof(first));
                                         }
                                     }
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -249,7 +251,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             Throw New System.ArgumentException("first is incorrect", NameOf(first))
                         End Sub
                     End Class
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -275,7 +277,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                             throw new System.ArgumentException(null, nameof(first));
                                         }
                                     }
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -300,7 +302,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                             throw new System.ArgumentException("first is incorrect", nameof(first));
                                         }
                                     }
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -325,7 +327,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                             throw new System.ArgumentException("first is incorrect", nameof(first), null);
                                         }
                                     }
-                    """);
+                    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
 
@@ -342,7 +344,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             Throw New System.ArgumentException("first is incorrect", NameOf(first), Nothing)
                         End Sub
                     End Class
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -357,7 +359,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentNullException();
                                     }
                                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpNoArgumentsExpectedResult(6, 31, "ArgumentNullException"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -367,7 +369,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         Throw New System.ArgumentNullException()
                                     End Sub
                                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicNoArgumentsExpectedResult(4, 31, "ArgumentNullException"));
         }
 
@@ -383,7 +385,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentNullException("first is null");
                                     }
                                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpIncorrectParameterNameExpectedResult(6, 31, "Test", "first is null", "paramName", "ArgumentNullException"));
         }
 
@@ -409,7 +411,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                             throw new System.ArgumentNullException(nameof(first), "first is null");
                                         }
                                     }
-                    """);
+                    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
 
@@ -426,7 +428,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             Throw New System.ArgumentNullException(NameOf(first), "first is null")
                         End Sub
                     End Class
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -441,7 +443,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentOutOfRangeException();
                                     }
                                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpNoArgumentsExpectedResult(6, 31, "ArgumentOutOfRangeException"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -451,7 +453,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         Throw New System.ArgumentOutOfRangeException()
                                     End Sub
                                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicNoArgumentsExpectedResult(4, 31, "ArgumentOutOfRangeException"));
         }
 
@@ -467,7 +469,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentOutOfRangeException("first is out of range");
                                     }
                                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpIncorrectParameterNameExpectedResult(6, 31, "Test", "first is out of range", "paramName", "ArgumentOutOfRangeException"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -477,7 +479,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         Throw New System.ArgumentOutOfRangeException("first is out of range")
                                     End Sub
                                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicIncorrectParameterNameExpectedResult(4, 31, "Test", "first is out of range", "paramName", "ArgumentOutOfRangeException"));
         }
 
@@ -503,7 +505,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                             throw new System.ArgumentOutOfRangeException(nameof(first), "first is out of range");
                                         }
                                     }
-                    """);
+                    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
 
@@ -520,7 +522,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             Throw New System.ArgumentOutOfRangeException(NameOf(first), "first is out of range")
                         End Sub
                     End Class
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -547,7 +549,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                             throw new System.ArgumentOutOfRangeException(nameof(first), val, "first is out of range");
                                         }
                                     }
-                    """);
+                    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
 
@@ -566,7 +568,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             Throw New System.ArgumentOutOfRangeException(NameOf(first), val, "first is out of range")
                         End Sub
                     End Class
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -581,7 +583,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.DuplicateWaitObjectException();
                                     }
                                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpNoArgumentsExpectedResult(6, 31, "DuplicateWaitObjectException"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -591,7 +593,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         Throw New System.DuplicateWaitObjectException()
                                     End Sub
                                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicNoArgumentsExpectedResult(4, 31, "DuplicateWaitObjectException"));
         }
 
@@ -607,7 +609,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.DuplicateWaitObjectException("first is duplicate");
                                     }
                                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpIncorrectParameterNameExpectedResult(6, 31, "Test", "first is duplicate", "parameterName", "DuplicateWaitObjectException"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -617,7 +619,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         Throw New System.DuplicateWaitObjectException("first is duplicate")
                                     End Sub
                                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicIncorrectParameterNameExpectedResult(4, 31, "Test", "first is duplicate", "parameterName", "DuplicateWaitObjectException"));
         }
 
@@ -643,7 +645,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                             throw new System.DuplicateWaitObjectException(nameof(first), "first is duplicate");
                                         }
                                     }
-                    """);
+                    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
 
@@ -660,7 +662,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             Throw New System.DuplicateWaitObjectException(NameOf(first), "first is duplicate")
                         End Sub
                     End Class
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -674,7 +676,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentNullException("Invalid argument");
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -688,7 +690,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentException("Invalid argument", "test");
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -702,7 +704,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentException(paramName, message);
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -716,7 +718,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentException();
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                Public Class [MyClass]
@@ -724,7 +726,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                        Throw New System.ArgumentException()
                                    End Sub
                                End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -738,7 +740,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentException("first is incorrect");
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                Public Class [MyClass]
@@ -746,7 +748,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                        Throw New System.ArgumentException("first is incorrect")
                                    End Sub
                                End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6863, "https://github.com/dotnet/roslyn-analyzers/issues/6863")]
@@ -765,7 +767,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentException("first[0] is incorrect", nameof(first));
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                Public Class [MyClass]
@@ -777,7 +779,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                        Throw New System.ArgumentException("first(0) is incorrect", NameOf(first))
                                    End Sub
                                End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -791,7 +793,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentException("first is incorrect", nameof(TEnum));
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Public Class [MyClass]
@@ -799,7 +801,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         Throw New System.ArgumentException("first is incorrect", NameOf(TEnum))
                                     End Sub
                                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -824,7 +826,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                             throw new System.ArgumentException(null, nameof(TEnum));
                                         }
                                     }
-                    """);
+                    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
 
@@ -841,7 +843,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             Throw New System.ArgumentException(Nothing, NameOf(TEnum))
                         End Sub
                     End Class
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -895,7 +897,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         """) }
                 },
                 MarkupOptions = MarkupOptions.UseFirstDescriptor
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             exception = expectDiagnostic ? """"[|New System.ArgumentNullException("first is null")|]"""" : """"New System.ArgumentNullException("first is null")"""";
 
@@ -921,7 +923,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         """) }
                 },
                 MarkupOptions = MarkupOptions.UseFirstDescriptor
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -956,7 +958,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         """) }
                 },
                 MarkupOptions = MarkupOptions.UseFirstDescriptor
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -970,7 +972,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentException("first is incorrect", "first");
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                Public Class [MyClass]
@@ -978,7 +980,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                        Throw New System.ArgumentException("first is incorrect", "first")
                                    End Sub
                                End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -992,7 +994,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentNullException("first");
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                Public Class [MyClass]
@@ -1000,7 +1002,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                        Throw New System.ArgumentNullException("first")
                                    End Sub
                                End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1019,7 +1021,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentNullException("first[0]");
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                Public Class [MyClass]
@@ -1031,7 +1033,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                        Throw New System.ArgumentNullException("first(0)")
                                    End Sub
                                End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1046,7 +1048,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentNullException("first123");
                                     }
                                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpIncorrectParameterNameExpectedResult(6, 31, "Test", "first123", "paramName", "ArgumentNullException"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1056,7 +1058,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         Throw New System.ArgumentNullException("first123")
                                     End Sub
                                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicIncorrectParameterNameExpectedResult(4, 31, "Test", "first123", "paramName", "ArgumentNullException"));
         }
 
@@ -1072,7 +1074,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentNullException(str);
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1087,7 +1089,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentNullException(nameof(first));
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Public Class [MyClass]
@@ -1095,7 +1097,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         Throw New System.ArgumentNullException(NameOf(first))
                                     End Sub
                                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1109,7 +1111,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentNullException("first", "first is null");
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                Public Class [MyClass]
@@ -1117,7 +1119,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                        Throw New System.ArgumentNullException("first", "first is null")
                                    End Sub
                                End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1131,7 +1133,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentOutOfRangeException("first");
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                Public Class [MyClass]
@@ -1139,7 +1141,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                        Throw New System.ArgumentOutOfRangeException("first")
                                    End Sub
                                End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1153,7 +1155,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.ArgumentOutOfRangeException("first", "first is out of range");
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                Public Class [MyClass]
@@ -1161,7 +1163,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                        Throw New System.DuplicateWaitObjectException("first", "first is out of range")
                                    End Sub
                                End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1175,7 +1177,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.DuplicateWaitObjectException("first");
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                Public Class [MyClass]
@@ -1183,7 +1185,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                        Throw New System.DuplicateWaitObjectException("first")
                                    End Sub
                                End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1197,7 +1199,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.DuplicateWaitObjectException("first", "first is duplicate");
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                Public Class [MyClass]
@@ -1205,7 +1207,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                        Throw New System.DuplicateWaitObjectException("first", "first is duplicate")
                                    End Sub
                                End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1219,7 +1221,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.Text.DecoderFallbackException ();
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                Public Class [MyClass]
@@ -1227,7 +1229,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                        Throw New System.Text.DecoderFallbackException ()
                                    End Sub
                                End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1241,7 +1243,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new System.Text.DecoderFallbackException ("first");
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                Public Class [MyClass]
@@ -1249,7 +1251,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                        Throw New System.Text.DecoderFallbackException ("first")
                                    End Sub
                                End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1824, "https://github.com/dotnet/roslyn-analyzers/issues/1824")]
@@ -1266,7 +1268,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         }
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1824, "https://github.com/dotnet/roslyn-analyzers/issues/1824")]
@@ -1286,7 +1288,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         }
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1824, "https://github.com/dotnet/roslyn-analyzers/issues/1824")]
@@ -1303,7 +1305,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         };
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1561, "https://github.com/dotnet/roslyn-analyzers/issues/1561")]
@@ -1329,7 +1331,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         }
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6580, "https://github.com/dotnet/roslyn-analyzers/issues/6580")]
@@ -1344,7 +1346,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         if (name is null) throw new System.ArgumentNullException("not name", "Must not be null.");
                                     }
                                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpIncorrectParameterNameExpectedResult(6, 49, "Test", "not name", "paramName", "ArgumentNullException"));
         }
 
@@ -1374,7 +1376,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             throw new System.ArgumentException(new System.ArgumentException("x", nameof(second)).Message, nameof(first));
                         }
                     }
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1399,7 +1401,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             Throw New System.ArgumentException(New System.ArgumentException("x", NameOf(second)).Message, NameOf(first))
                         End Sub
                     End Class
-                    """);
+                    """, TestContext.CancellationToken);
         }
         private static DiagnosticResult GetCSharpNoArgumentsExpectedResult(int line, int column, string typeName) =>
 #pragma warning disable RS0030 // Do not use banned APIs

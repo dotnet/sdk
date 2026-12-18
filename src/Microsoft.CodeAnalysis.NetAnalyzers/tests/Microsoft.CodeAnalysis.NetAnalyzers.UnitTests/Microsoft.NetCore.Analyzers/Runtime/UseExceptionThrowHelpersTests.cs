@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class UseExceptionThrowHelpersTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task ArgumentNullExceptionThrowIfNull_DoesntExist_NoDiagnostics()
         {
@@ -69,7 +71,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -351,7 +353,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         }
     }
     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -380,7 +382,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         }
     }
     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -419,7 +421,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -630,7 +632,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         }
     }
     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -686,7 +688,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -910,7 +912,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         }
     }
     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -954,7 +956,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         }
     }
     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1003,7 +1005,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1145,7 +1147,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     """
             };
             test.FixedState.MarkupHandling = CodeAnalysis.Testing.MarkupMode.Allow;
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1357,7 +1359,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             End Sub
         End Class
     End Namespace
-    """);
+    """, TestContext.CancellationToken);
         }
     }
 }

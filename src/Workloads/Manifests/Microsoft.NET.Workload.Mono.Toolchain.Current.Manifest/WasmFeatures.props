@@ -2,6 +2,10 @@
   <PropertyGroup>
     <InvariantTimezone Condition="'$(InvariantTimezone)' == ''">false</InvariantTimezone>
     <InvariantGlobalization Condition="'$(InvariantGlobalization)' == ''">false</InvariantGlobalization>
+    <!-- Browser publish may replace values marked as defaults; see Microsoft.NET.Sdk.WebAssembly Sdk.targets. -->
+    <_WasmEventSourceSupportIsDefault Condition="'$(EventSourceSupport)' == ''">true</_WasmEventSourceSupportIsDefault>
+    <_WasmMetricsSupportIsDefault Condition="'$(MetricsSupport)' == ''">true</_WasmMetricsSupportIsDefault>
+    <_WasmHttpActivityPropagationSupportIsDefault Condition="'$(HttpActivityPropagationSupport)' == ''">true</_WasmHttpActivityPropagationSupportIsDefault>
     <EventSourceSupport Condition="'$(EventSourceSupport)' == ''">false</EventSourceSupport>
     <MetricsSupport Condition="'$(MetricsSupport)' == ''">false</MetricsSupport>
     <UseSizeOptimizedLinq Condition="'$(UseSizeOptimizedLinq)' == ''">true</UseSizeOptimizedLinq>

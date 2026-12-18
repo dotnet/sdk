@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
     [TestClass]
     public class DoNotUseOutAttributeStringPInvokeParametersAnalyzerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task StringByReference_NoDiagnostics_CSAsync()
         {
@@ -33,7 +35,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     private static extern void Method3([Out] out string s); // OK
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(source);
+            await VerifyCS.VerifyAnalyzerAsync(source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -47,7 +49,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     private static extern void Method1([Out] string s);
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(source);
+            await VerifyCS.VerifyAnalyzerAsync(source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -66,7 +68,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                 }
                 """;
             await VerifyCS.VerifyAnalyzerAsync(
-                source,
+                source, TestContext.CancellationToken,
                 CSharpResult(0, "s"),
                 CSharpResult(1, "s2"),
                 CSharpResult(2, "s3"));
@@ -84,7 +86,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(source);
+            await VerifyVB.VerifyAnalyzerAsync(source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -98,7 +100,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                     End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(source);
+            await VerifyVB.VerifyAnalyzerAsync(source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -118,7 +120,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                 End Class
                 """;
             await VerifyVB.VerifyAnalyzerAsync(
-                source,
+                source, TestContext.CancellationToken,
                 BasicResult(0, "s"),
                 BasicResult(1, "s2"),
                 BasicResult(2, "s3"));

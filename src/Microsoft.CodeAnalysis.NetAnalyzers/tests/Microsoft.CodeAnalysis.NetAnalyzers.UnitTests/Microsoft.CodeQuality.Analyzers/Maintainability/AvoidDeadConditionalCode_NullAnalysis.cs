@@ -17,6 +17,8 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     [TestClass]
     public partial class AvoidDeadConditionalCodeTests
     {
+        public TestContext TestContext { get; set; }
+
         private static DiagnosticResult GetCSharpResultAt(int line, int column, string condition, string reason)
 #pragma warning disable RS0030 // Do not use banned APIs
             => VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule)
@@ -45,7 +47,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
 #pragma warning restore RS0030 // Do not use banned APIs
                 .WithArguments(condition, reason);
 
-        private static async Task VerifyCSharpAnalyzerAsync(string source, params DiagnosticResult[] expected)
+        private async Task VerifyCSharpAnalyzerAsync(string source, params DiagnosticResult[] expected)
         {
             var csharpTest = new VerifyCS.Test
             {
@@ -63,10 +65,10 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
 
             csharpTest.ExpectedDiagnostics.AddRange(expected);
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyBasicAnalyzerAsync(string source, params DiagnosticResult[] expected)
+        private async Task VerifyBasicAnalyzerAsync(string source, params DiagnosticResult[] expected)
         {
             var vbTest = new VerifyVB.Test
             {
@@ -84,7 +86,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
 
             vbTest.ExpectedDiagnostics.AddRange(expected);
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
@@ -3527,7 +3529,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
@@ -5783,7 +5785,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 #endif
 
@@ -6660,7 +6662,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         {editorConfigText}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -6688,7 +6690,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         {editorConfigText}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
@@ -7061,7 +7063,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
@@ -7114,7 +7116,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     // /0/Test0.cs(28,17): warning CA1508: 'objPlayers[0][0] is null' is always 'true'. Remove or refactor the condition(s) to avoid dead code.
                     GetCSharpResultAt(28, 17, "objPlayers[0][0] is null", "true"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
@@ -7179,7 +7181,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 );
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var vbTest = new VerifyVB.Test
             {
@@ -7216,7 +7218,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 );
             }
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
@@ -7274,7 +7276,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
@@ -7303,7 +7305,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
@@ -7321,7 +7323,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class C
@@ -7330,7 +7332,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         End If
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
@@ -7348,7 +7350,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         var x = this.m_myValue?.ToString();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class [MyClass](Of T)
@@ -7358,7 +7360,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         Dim x = Me.m_myValue?.ToString()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
@@ -7379,7 +7381,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -7392,7 +7394,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         End If
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
@@ -7424,7 +7426,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -7498,7 +7500,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -7551,7 +7553,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     // /0/Test0.cs(26,27): warning CA1508: 'items3' is always 'null'. Remove or refactor the condition(s) to avoid dead code.
                     GetCSharpResultAt(26, 27, "items3", "null")
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -7609,7 +7611,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -7673,7 +7675,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     // /0/Test0.cs(22,13): warning CA1508: 'identifier.TypePrimitive == PredicateTypePrimitive.F2' is always 'false'. Remove or refactor the condition(s) to avoid dead code.
                     GetCSharpResultAt(22, 13, "identifier.TypePrimitive == PredicateTypePrimitive.F2", "false")
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -7708,7 +7710,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -7750,7 +7752,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -7797,7 +7799,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -7828,7 +7830,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -7858,7 +7860,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -7924,7 +7926,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     GetCSharpResultAt(22, 13, "exception != null", "true"));
             }
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -7981,7 +7983,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             // to perform interprocedural analysis for a delegate passed to Task.Run.
             // Hence the results are identical with interprocedural analysis enabled and disabled.
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -8048,7 +8050,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.PointsToAnalysis)]
@@ -8117,7 +8119,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

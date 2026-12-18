@@ -49,11 +49,22 @@ namespace Microsoft.NET.Publish.Tests
         }
 
         [TestMethod]
-        [Ignore("https://github.com/dotnet/sdk/issues/49900")]
         public void compose_dependencies()
         {
+            ComposeDependencies(_runtimeRid, nameof(compose_dependencies));
+        }
+
+        [TestMethod]
+        [OSCondition(OperatingSystems.Linux)]
+        public void compose_dependencies_portable_linux()
+        {
+            ComposeDependencies("linux-x64", nameof(compose_dependencies_portable_linux));
+        }
+
+        private void ComposeDependencies(string runtimeRid, string identifier)
+        {
             TestAsset simpleDependenciesAsset = TestAssetsManager
-                .CopyTestAsset("TargetManifests")
+                .CopyTestAsset("TargetManifests", identifier: identifier)
                 .WithSource();
 
             var storeCommand = new ComposeStoreCommand(Log, simpleDependenciesAsset.TestRoot, "FluentAssertion.xml");
@@ -62,7 +73,7 @@ namespace Microsoft.NET.Publish.Tests
             var WorkingDir = Path.Combine(simpleDependenciesAsset.TestRoot, "w");
 
             storeCommand
-                .Execute($"/p:RuntimeIdentifier={_runtimeRid}", $"/p:TargetFramework={_tfm}", $"/p:ComposeDir={OutputFolder}", $"/p:ComposeWorkingDir={WorkingDir}", "/p:DoNotDecorateComposeDir=true", "/p:PreserveComposeWorkingDir=true", "/p:CreateProfilingSymbols=false")
+                .Execute($"/p:RuntimeIdentifier={runtimeRid}", $"/p:TargetFramework={_tfm}", $"/p:ComposeDir={OutputFolder}", $"/p:ComposeWorkingDir={WorkingDir}", "/p:DoNotDecorateComposeDir=true", "/p:PreserveComposeWorkingDir=true", "/p:CreateProfilingSymbols=false")
                 .Should()
                 .Pass();
             DirectoryInfo storeDirectory = new(OutputFolder);
@@ -74,13 +85,13 @@ namespace Microsoft.NET.Publish.Tests
                "fluentassertions/4.12.0/lib/netstandard1.3/FluentAssertions.Core.dll",
                "fluentassertions/4.12.0/lib/netstandard1.3/FluentAssertions.dll",
                "fluentassertions.json/4.12.0/lib/netstandard1.3/FluentAssertions.Json.dll"
-               };
+            };
+            AddPlatformSpecificFiles(files_on_disk, runtimeRid);
 
             storeDirectory.Should().OnlyHaveFiles(files_on_disk);
         }
 
         [TestMethod]
-        [Ignore("https://github.com/dotnet/sdk/issues/49900")]
         public void compose_dependencies_noopt()
         {
             TestAsset simpleDependenciesAsset = TestAssetsManager
@@ -118,13 +129,13 @@ namespace Microsoft.NET.Publish.Tests
                "fluentassertions/4.12.0/lib/netstandard1.3/FluentAssertions.Core.dll",
                "fluentassertions/4.12.0/lib/netstandard1.3/FluentAssertions.dll",
                "fluentassertions.json/4.12.0/lib/netstandard1.3/FluentAssertions.Json.dll"
-               };
+            };
+            AddPlatformSpecificFiles(files_on_disk, _runtimeRid);
 
             storeDirectory.Should().OnlyHaveFiles(files_on_disk);
         }
 
         [TestMethod]
-        [Ignore("https://github.com/dotnet/sdk/issues/49900")]
         public void compose_multifile()
         {
             TestAsset simpleDependenciesAsset = TestAssetsManager
@@ -156,7 +167,8 @@ namespace Microsoft.NET.Publish.Tests
                "fluentassertions/4.12.0/lib/netstandard1.3/FluentAssertions.Core.dll",
                "fluentassertions/4.12.0/lib/netstandard1.3/FluentAssertions.dll",
                "fluentassertions.json/4.12.0/lib/netstandard1.3/FluentAssertions.Json.dll",
-               };
+            };
+            AddPlatformSpecificFiles(files_on_disk, _runtimeRid);
 
             storeDirectory.Should().OnlyHaveFiles(files_on_disk);
 
@@ -338,6 +350,21 @@ namespace Microsoft.NET.Publish.Tests
                     "system.configuration.configurationmanager",
                     "system.security.cryptography.protecteddata");
 
+        }
+
+        private static void AddPlatformSpecificFiles(List<string> files, string runtimeRid)
+        {
+            string extension = runtimeRid switch
+            {
+                "ubuntu.14.04-x64" => "so",
+                "osx.10.10-x64" => "dylib",
+                _ => null
+            };
+
+            if (extension is not null)
+            {
+                files.Add($"runtime.{runtimeRid}.runtime.native.system.security.cryptography/1.0.1/runtimes/{runtimeRid}/native/System.Security.Cryptography.Native.{extension}");
+            }
         }
 
         private static HashSet<PackageIdentity> ParseStoreArtifacts(string path)
