@@ -47,6 +47,8 @@ public class StaticWebAssetTests
     [DataRow("file.br", true)]
     [DataRow("file.BR", true)]
     [DataRow("file.Br", true)]
+    [DataRow("file.zst", true)]
+    [DataRow("file.ZST", true)]
     [DataRow("file.zip", false)]
     [DataRow("file.tar.gz", true)]
     [DataRow("file.tar", false)]

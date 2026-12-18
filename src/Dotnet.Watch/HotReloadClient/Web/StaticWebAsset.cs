@@ -48,7 +48,8 @@ internal readonly struct StaticWebAsset(string filePath, string relativeUrl, str
         // The extension is case-insensitive:
         // https://github.com/dotnet/sdk/blob/e62d6a2bd7172fdccd1125bfd5703290ac1b32df/src/StaticWebAssetsSdk/Tasks/Compression/DiscoverPrecompressedAssets.cs#L87
         => filePath.EndsWith(".gz", StringComparison.OrdinalIgnoreCase) ||
-           filePath.EndsWith(".br", StringComparison.OrdinalIgnoreCase);
+           filePath.EndsWith(".br", StringComparison.OrdinalIgnoreCase) ||
+           filePath.EndsWith(".zst", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// The browser tools activation initializer, the browser tools client and its generated

@@ -105,7 +105,7 @@ The only supported token is `fingerprint` (base-36 SHA-256).
 | `AssetRole` | `string` | Relationship to other assets. | `Primary`, `Related`, or `Alternative`. Defaults to `Primary`. |
 | `RelatedAsset` | `string` | Full path to the asset this one is associated with. Forms a chain: an `Alternative` can point to a `Related` asset, which in turn points to a `Primary`. | Required when `AssetRole` is `Related` or `Alternative`. Must reference a valid asset `Identity` in the pipeline. Empty for `Primary`. |
 | `AssetTraitName` | `string` | Name of the trait that distinguishes an alternative (e.g., `Content-Encoding`). | Required when `AssetRole` is `Alternative`. |
-| `AssetTraitValue` | `string` | Value of the distinguishing trait (e.g., `gzip`, `br`). | Required when `AssetRole` is `Alternative`. |
+| `AssetTraitValue` | `string` | Value of the distinguishing trait (e.g., `gzip`, `br`, `zstd`). | Required when `AssetRole` is `Alternative`. |
 
 ### Merge Behavior
 
@@ -370,7 +370,7 @@ Three stages, executed in order:
 - Other extensions hook in via `GenerateComputedBuildStaticWebAssetsDependsOn`
 
 **Stage 3 — Related Assets** (`ResolveBuildRelatedStaticWebAssets`): Create compressed variants, generate endpoints for all assets, produce manifests.
-- Compression: gzip and brotli alternatives with content-negotiation endpoints
+- Compression: gzip, brotli and zstd alternatives with content-negotiation endpoints
 - Endpoint generation: map each asset to one or more URL routes with headers and selectors
 
 ### Publish Pipeline
@@ -468,7 +468,7 @@ The build pipeline is extensible through `GenerateComputedBuildStaticWebAssets` 
 
 ### Compression (`Microsoft.NET.Sdk.StaticWebAssets.Compression.targets`)
 
-Primary assets → gzip and/or brotli compressed variants. Each compressed file becomes an `Alternative` asset with `AssetTraitName=Content-Encoding` and `AssetTraitValue=gzip|br`. Endpoints for compressed variants include `Selectors` for content negotiation and `Vary: Content-Encoding` response headers.
+Primary assets → gzip, brotli and/or zstd compressed variants. Each compressed file becomes an `Alternative` asset with `AssetTraitName=Content-Encoding` and `AssetTraitValue=gzip|br|zstd`. Endpoints for compressed variants include `Selectors` for content negotiation and `Vary: Content-Encoding` response headers.
 
 ### Embedded Assets (`Microsoft.NET.Sdk.StaticWebAssets.EmbeddedAssets.targets`)
 
@@ -563,6 +563,7 @@ StaticWebAssetsPrepareForPublish
 | `ApplyCompressionNegotiation` | `ApplyCompressionNegotiation.cs` | Apply content negotiation |
 | `BrotliCompress` | `Compression/BrotliCompress.cs` | Brotli compression |
 | `GZipCompress` | `Compression/GZipCompress.cs` | Gzip compression |
+| `ZstandardCompress` | `Compression/ZstandardCompress.cs` | Zstandard compression |
 | `DiscoverPrecompressedAssets` | `Compression/DiscoverPrecompressedAssets.cs` | Find pre-compressed assets |
 | `ResolveCompressedAssets` | `Compression/ResolveCompressedAssets.cs` | Resolve compression candidates |
 | `DiscoverDefaultScopedCssItems` | `DiscoverDefaultScopedCssItems.cs` | Discover scoped CSS |
