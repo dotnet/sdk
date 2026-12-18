@@ -183,6 +183,8 @@ internal class ProcessReaper : IDisposable
                 });
         }
 
+        public override bool ForwardsSigTermOnProcessExit => true;
+
         public override void Dispose()
         {
             _sigTermRegistration.Dispose();
@@ -296,6 +298,12 @@ internal class ProcessReaper : IDisposable
     ///  Call to notify the reaper that the process has started.
     /// </summary>
     public virtual void NotifyProcessStarted() { }
+
+    /// <summary>
+    ///  Whether the reaper forwards SIGTERM to the target process, with a grace period before
+    ///  escalating, when the current process exits after receiving SIGTERM.
+    /// </summary>
+    public virtual bool ForwardsSigTermOnProcessExit => false;
 
     public virtual void TerminateProcess()
     {
