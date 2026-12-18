@@ -157,6 +157,41 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
         }
 
         [TestMethod]
+        public async Task GivenAdvertisingManifestUpdateItWritesSentinelBeforeVersionChecksComplete()
+        {
+            (var manifestUpdater, var nugetDownloader, var sentinelPath, var configCommand) = GetTestUpdater(
+                packageVersions: [new NuGetVersion("1.0.0")]);
+
+            configCommand.Execute(TestContext.CancellationToken).Should().Be(0);
+            nugetDownloader.GetLatestPackageVersionCallParams.Clear();
+            var releaseVersionChecks = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            nugetDownloader.DelayGetLatestPackageVersionUntil = releaseVersionChecks.Task;
+
+            var firstCheck = manifestUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(TestContext.CancellationToken);
+            Task secondCheck = Task.CompletedTask;
+            try
+            {
+                firstCheck.IsCompleted.Should().BeFalse();
+                nugetDownloader.GetLatestPackageVersionCallParams.Should().HaveCount(_installedManifests.Length);
+                File.Exists(sentinelPath).Should().BeTrue();
+
+                // A second check within the interval must return without probing; if it probed, it would
+                // wait on the delayed version checks, so assert completion rather than awaiting it here.
+                secondCheck = manifestUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(TestContext.CancellationToken);
+                secondCheck.IsCompleted.Should().BeTrue();
+                nugetDownloader.GetLatestPackageVersionCallParams.Should().HaveCount(_installedManifests.Length);
+            }
+            finally
+            {
+                releaseVersionChecks.SetResult();
+            }
+
+            await firstCheck;
+            await secondCheck;
+            nugetDownloader.DownloadCallParams.Should().BeEmpty();
+        }
+
+        [TestMethod]
         public async Task GivenAdvertisingManifestUpdateItChecksInstalledManifestFeatureBandAsFallback()
         {
             const string installedFeatureBand = "6.0.200";
