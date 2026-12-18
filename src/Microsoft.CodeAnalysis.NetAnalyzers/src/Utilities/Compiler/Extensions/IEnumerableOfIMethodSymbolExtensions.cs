@@ -42,46 +42,61 @@ namespace Analyzer.Utilities.Extensions
              INamedTypeSymbol expectedParameterType,
              bool trailingOnly = false)
         {
-            return methods.Where(candidateMethod =>
+            return methods.Where(candidateMethod => IsMethodOverloadWithDesiredParameterAtLeadingOrTrailing(candidateMethod, selectedOverload, expectedParameterType, trailingOnly));
+        }
+
+        /// <summary>
+        /// Determines whether <paramref name="candidateMethod"/> has the parameters of <paramref name="selectedOverload"/>
+        /// plus a parameter of type <paramref name="expectedParameterType"/> as its first or its last parameter.
+        /// This is the filter that <see cref="GetMethodOverloadsWithDesiredParameterAtLeadingOrTrailing"/> applies.
+        /// </summary>
+        /// <param name="candidateMethod"><see cref="IMethodSymbol"/> to check</param>
+        /// <param name="selectedOverload"><see cref="IMethodSymbol"/> that is currently picked by the user</param>
+        /// <param name="expectedParameterType"><see cref="INamedTypeSymbol"/> type of the leading parameter or the trailing parameter</param>
+        /// <param name="trailingOnly">If the expected parameter should appear at the trailing position of the parameter list of the method overload</param>
+        public static bool IsMethodOverloadWithDesiredParameterAtLeadingOrTrailing(
+             this IMethodSymbol candidateMethod,
+             IMethodSymbol selectedOverload,
+             INamedTypeSymbol expectedParameterType,
+             bool trailingOnly)
+        {
+            if (!System.Collections.Immutable.ImmutableArrayExtensions.HasExactly(candidateMethod.Parameters, selectedOverload.Parameters.Length + 1))
             {
-                if (!System.Collections.Immutable.ImmutableArrayExtensions.HasExactly(candidateMethod.Parameters, selectedOverload.Parameters.Length + 1))
+                return false;
+            }
+
+            // The expected method overload should either have the expectedParameterType parameter as the first argument or as the last argument
+            // Assume expectedParameterType is the last parameter so j, which is the index of the parameter
+            // in candidateMethod to compare against selectedOverload's parameter is set to 0
+            int j = 0;
+
+            if (!trailingOnly && candidateMethod.Parameters.First().Type.Equals(expectedParameterType) && candidateMethod.Parameters[0].RefKind == RefKind.None)
+            {
+                // If expectedParameterType is the first parameter then the parameters to compare in candidateMethod against selectedOverload
+                // is offset by 1
+                j = 1;
+            }
+            else
+            {
+                var lastParameter = candidateMethod.Parameters.Last();
+                if (!lastParameter.Type.Equals(expectedParameterType) || lastParameter.RefKind != RefKind.None)
+                {
+                    // expectedParameterType is neither the first parameter nor the last parameter
+                    return false;
+                }
+            }
+
+            for (int i = 0; i < selectedOverload.Parameters.Length; i++, j++)
+            {
+                if (!selectedOverload.Parameters[i].Type.Equals(candidateMethod.Parameters[j].Type) ||
+                    selectedOverload.Parameters[i].IsParams != candidateMethod.Parameters[j].IsParams ||
+                    selectedOverload.Parameters[i].RefKind != candidateMethod.Parameters[j].RefKind)
                 {
                     return false;
                 }
+            }
 
-                // The expected method overload should either have the expectedParameterType parameter as the first argument or as the last argument
-                // Assume expectedParameterType is the last parameter so j, which is the index of the parameter
-                // in candidateMethod to compare against selectedOverload's parameter is set to 0
-                int j = 0;
-
-                if (!trailingOnly && candidateMethod.Parameters.First().Type.Equals(expectedParameterType) && candidateMethod.Parameters[0].RefKind == RefKind.None)
-                {
-                    // If expectedParameterType is the first parameter then the parameters to compare in candidateMethod against selectedOverload
-                    // is offset by 1
-                    j = 1;
-                }
-                else
-                {
-                    var lastParameter = candidateMethod.Parameters.Last();
-                    if (!lastParameter.Type.Equals(expectedParameterType) || lastParameter.RefKind != RefKind.None)
-                    {
-                        // expectedParameterType is neither the first parameter nor the last parameter
-                        return false;
-                    }
-                }
-
-                for (int i = 0; i < selectedOverload.Parameters.Length; i++, j++)
-                {
-                    if (!selectedOverload.Parameters[i].Type.Equals(candidateMethod.Parameters[j].Type) ||
-                        selectedOverload.Parameters[i].IsParams != candidateMethod.Parameters[j].IsParams ||
-                        selectedOverload.Parameters[i].RefKind != candidateMethod.Parameters[j].RefKind)
-                    {
-                        return false;
-                    }
-                }
-
-                return true;
-            });
+            return true;
         }
 
         /// <summary>
