@@ -40,7 +40,10 @@ the driver already implies them and the combination fails. To regenerate `.xlf` 
   category's range end and extend the range. That file only reflects *merged* work, so
   concurrent branches routinely collide;
   `.agents/skills/add-net-analyzer/scripts/NextDiagnosticId.cs` checks the working
-  tree, local branches, and open PR titles and bodies for you.
+  tree, local branches, and open PR titles and bodies for you. Run it before using the ID
+  in any file, because a working-tree hit stops the script before it checks local branches
+  or open PRs. See [step 2 of `add-net-analyzer`](../../.agents/skills/add-net-analyzer/SKILL.md#2-allocate-the-diagnostic-id)
+  if you need to verify a skipped ID after introducing it.
 - **Release tracking is mandatory (not `PublicAPI.txt`).** Any new, changed, or removed
   diagnostic ID must be recorded in the declaring project's `AnalyzerReleases.Unshipped.md`
   or `RS2000`/`RS2001` fails the build.
