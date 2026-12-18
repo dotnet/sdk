@@ -13,6 +13,8 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
     [TestClass]
     public class AssigningSymbolAndItsMemberInSameStatementTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharpReassignLocalVariableAndReferToItsFieldAsync()
         {
@@ -32,7 +34,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(12, 9, "a", "Field"));
         }
 
@@ -55,7 +57,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(12, 9, "a", "Property"));
         }
 
@@ -78,7 +80,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(12, 9, "a.Property", "Property"));
         }
 
@@ -101,7 +103,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(12, 9, "a.Property", "Property"),
             GetCSharpResultAt(12, 31, "a", "Property"));
         }
@@ -126,7 +128,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(13, 9, "x", "Field"));
         }
 
@@ -150,7 +152,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(13, 9, "x.Property", "Property"));
         }
 
@@ -174,7 +176,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(13, 9, "x.Property", "Property"),
             GetCSharpResultAt(13, 31, "x", "Property"));
         }
@@ -200,7 +202,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(14, 9, "x.Property", "Property"),
             GetCSharpResultAt(14, 31, "x", "Property"));
         }
@@ -222,7 +224,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         a.Property = b = a;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -242,7 +244,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         b.Property.Property = a.Property = b;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -262,7 +264,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         b.Property.Property = a.Property = c;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -284,7 +286,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(12, 9, "b", "Property"));
         }
 
@@ -305,7 +307,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         a.Field = a = b;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -325,7 +327,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         a.Property = a = b;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -340,7 +342,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         b->PtrField = a.PtrField;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -356,7 +358,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         u.Host = u.Path = string.Empty;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)

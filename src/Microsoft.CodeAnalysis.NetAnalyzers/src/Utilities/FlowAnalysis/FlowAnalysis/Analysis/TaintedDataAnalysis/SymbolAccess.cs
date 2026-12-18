@@ -57,9 +57,9 @@ namespace Analyzer.Utilities.FlowAnalysis.Analysis.TaintedDataAnalysis
         protected override bool ComputeEqualsByHashCodeParts(CacheBasedEquatable<SymbolAccess> obj)
         {
             var other = (SymbolAccess)obj;
-            return Location.GetHashCode() == other.Location.GetHashCode()
-                && Symbol.GetHashCode() == other.Symbol.GetHashCode()
-                && AccessingMethod.GetHashCode() == other.AccessingMethod.GetHashCode();
+            return Location.Equals(other.Location)
+                && SymbolEqualityComparer.Default.Equals(Symbol, other.Symbol)
+                && SymbolEqualityComparer.Default.Equals(AccessingMethod, other.AccessingMethod);
         }
     }
 }

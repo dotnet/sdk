@@ -17,6 +17,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class AvoidEmptyInterfacesTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestCSharpEmptyPublicInterfaceAsync()
         {
@@ -25,7 +27,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 public interface I
                 {
                 }
-                """, CreateCSharpResult(2, 18));
+                """, TestContext.CancellationToken, CreateCSharpResult(2, 18));
         }
 
         [TestMethod]
@@ -35,7 +37,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 Public Interface I
                 End Interface
-                """, CreateBasicResult(2, 18));
+                """, TestContext.CancellationToken, CreateBasicResult(2, 18));
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -45,7 +47,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 interface I
                 {
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -54,7 +56,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             await VerifyVB.VerifyAnalyzerAsync("""
                 Interface I
                 End Interface
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -65,7 +67,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     void DoStuff();
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -75,7 +77,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 Public Interface I
                     Function GetStuff() as Integer
                 End Interface
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -88,7 +90,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
 
                 public interface IBase { }
-                """, CreateCSharpResult(2, 18), CreateCSharpResult(6, 18));
+                """, TestContext.CancellationToken, CreateCSharpResult(2, 18), CreateCSharpResult(6, 18));
         }
 
         [TestMethod]
@@ -102,7 +104,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 Public Interface IBase
                 End Interface
-                """, CreateBasicResult(2, 18), CreateBasicResult(6, 18));
+                """, TestContext.CancellationToken, CreateBasicResult(2, 18), CreateBasicResult(6, 18));
         }
 
         [TestMethod]
@@ -117,7 +119,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     void DoStuff();
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -131,7 +133,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 Public Interface IBase
                     Sub DoStuff()
                 End Interface
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -191,7 +193,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     CreateCSharpResult(4, 16 + accessibility.Length),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -251,7 +253,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     CreateBasicResult(3, 16 + accessibility.Length),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -284,7 +286,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -317,7 +319,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -347,7 +349,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 csTest.ExpectedDiagnostics.Add(VerifyCS.Diagnostic().WithSpan("/folder1/Test0.cs", 1, 26, 1, 27).WithSpan("/folder2/Test1.cs", 1, 26, 1, 27));
             }
 
-            await csTest.RunAsync(CancellationToken.None);
+            await csTest.RunAsync(TestContext.CancellationToken);
 
             var vbTest = new VerifyVB.Test
             {
@@ -379,7 +381,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 vbTest.ExpectedDiagnostics.Add(VerifyVB.Diagnostic().WithSpan("/folder1/Test0.vb", 2, 26, 2, 27).WithSpan("/folder2/Test1.vb", 2, 26, 2, 27));
             }
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult CreateCSharpResult(int line, int col)

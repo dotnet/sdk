@@ -116,6 +116,15 @@ namespace Analyzer.Utilities.FlowAnalysis.Analysis.TaintedDataAnalysis
                 return new TaintedDataAnalysisData(analysisResult.ExitBlockOutput.Data);
             }
 
+#if DEBUG
+            protected override bool IsEquivalentAnalysisResultSpecific(TaintedDataAnalysisResult memoizedResult, TaintedDataAnalysisResult newResult)
+                => memoizedResult.TaintedDataSourceSinks.Length == newResult.TaintedDataSourceSinks.Length &&
+                    memoizedResult.TaintedDataSourceSinks.All(sourceSink => newResult.TaintedDataSourceSinks.Any(newSourceSink =>
+                        sourceSink.Sink.Equals(newSourceSink.Sink) &&
+                        sourceSink.SinkKinds.SetEquals(newSourceSink.SinkKinds) &&
+                        sourceSink.SourceOrigins.SetEquals(newSourceSink.SourceOrigins)));
+#endif
+
             protected override void ApplyMissingCurrentAnalysisDataForUnhandledExceptionData(TaintedDataAnalysisData dataAtException, ThrownExceptionInfo throwBranchWithExceptionType)
             {
                 base.ApplyMissingCurrentAnalysisDataForUnhandledExceptionData(dataAtException.CoreAnalysisData, CurrentAnalysisData.CoreAnalysisData, throwBranchWithExceptionType);

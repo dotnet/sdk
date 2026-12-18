@@ -12,6 +12,8 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
     [TestClass]
     public class ImplementGenericMathInterfacesCorrectlyTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task IParsableNotImplementedCorrectly()
         {
@@ -30,7 +32,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IParsable<TSelf>", "TSelf", "MyDate")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IParsable<TSelf>", "TSelf", "MyDate")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -61,7 +63,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("ISpanParsable<TSelf>", "TSelf", "Test")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("ISpanParsable<TSelf>", "TSelf", "Test")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -95,7 +97,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IAdditionOperators<TSelf, TOther, TResult>", "TSelf", "MyTest")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IAdditionOperators<TSelf, TOther, TResult>", "TSelf", "MyTest")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -109,7 +111,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 {
                     public static int AdditiveIdentity => throw new NotImplementedException();
                 }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IAdditiveIdentity<TSelf, TResult>", "TSelf", "Additive")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IAdditiveIdentity<TSelf, TResult>", "TSelf", "Additive")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -120,7 +122,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyNumber : IBinaryFloatingPointIeee754<{|#0:double|}> // The 'IBinaryFloatingPointIeee754<TSelf>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyNumber'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IBinaryFloatingPointIeee754<TSelf>", "TSelf", "IMyNumber")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IBinaryFloatingPointIeee754<TSelf>", "TSelf", "IMyNumber")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -131,7 +133,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyNumber : IBinaryInteger<{|#0:uint|}> // The 'IBinaryInteger<TSelf>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyNumber'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IBinaryInteger<TSelf>", "TSelf", "IMyNumber")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IBinaryInteger<TSelf>", "TSelf", "IMyNumber")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -142,7 +144,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyNumber : IBinaryNumber<{|#0:uint|}> // The 'IBinaryNumber<TSelf>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyNumber'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IBinaryNumber<TSelf>", "TSelf", "IMyNumber")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IBinaryNumber<TSelf>", "TSelf", "IMyNumber")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -187,7 +189,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 class Derived : Base, IComparisonOperators<{|#0:Base|}, int, int> // The 'IComparisonOperators<TSelf, TOther, TResult>' requires the 'TSelf' type parameter to be filled with the derived type 'Derived'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IComparisonOperators<TSelf, TOther, TResult>", "TSelf", "Derived")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IComparisonOperators<TSelf, TOther, TResult>", "TSelf", "Derived")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -222,7 +224,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 class Derived : Base, IBitwiseOperators<Derived, int, int>
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IBitwiseOperators<TSelf, TOther, TResult>", "TSelf", "Base")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IBitwiseOperators<TSelf, TOther, TResult>", "TSelf", "Base")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -242,7 +244,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 class WrongImplementation : Foo<{|#0:int|}> { } // The 'Foo<TMe>' requires the 'TMe' type parameter to be filled with the derived type 'WrongImplementation'
 
                 class CorrectImplementation : Foo<CorrectImplementation> { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("Foo<TMe>", "TMe", "WrongImplementation")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("Foo<TMe>", "TMe", "WrongImplementation")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -253,7 +255,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyInterface : IDivisionOperators<{|#0:int|}, int, int> // The 'IDivisionOperators<TSelf, TOther, TResult>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyInterface'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IDivisionOperators<TSelf, TOther, TResult>", "TSelf", "IMyInterface")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IDivisionOperators<TSelf, TOther, TResult>", "TSelf", "IMyInterface")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -264,7 +266,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyEquality : IEqualityOperators<{|#0:int|}, int, bool> // The 'IEqualityOperators<TSelf, TOther, TResult>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyEquality'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IEqualityOperators<TSelf, TOther, TResult>", "TSelf", "IMyEquality")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IEqualityOperators<TSelf, TOther, TResult>", "TSelf", "IMyEquality")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -275,7 +277,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyExponential : IExponentialFunctions<{|#0:double|}> // The 'IExponentialFunctions<TSelf>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyExponential'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IExponentialFunctions<TSelf>", "TSelf", "IMyExponential")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IExponentialFunctions<TSelf>", "TSelf", "IMyExponential")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -286,7 +288,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyFloat : IFloatingPointIeee754<{|#0:float|}> // The 'IFloatingPointIeee754<TSelf>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyFloat'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IFloatingPointIeee754<TSelf>", "TSelf", "IMyFloat")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IFloatingPointIeee754<TSelf>", "TSelf", "IMyFloat")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -297,7 +299,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyFloat : IFloatingPoint<{|#0:float|}> // The 'IFloatingPoint<TSelf>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyFloat'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IFloatingPoint<TSelf>", "TSelf", "IMyFloat")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IFloatingPoint<TSelf>", "TSelf", "IMyFloat")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -308,7 +310,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyHyperbolic : IHyperbolicFunctions<{|#0:float|}> // The 'IHyperbolicFunctions<TSelf>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyHyperbolic'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IHyperbolicFunctions<TSelf>", "TSelf", "IMyHyperbolic")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IHyperbolicFunctions<TSelf>", "TSelf", "IMyHyperbolic")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -330,7 +332,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 class Wrong : Base2<{|#0:int|}> // The 'Base2<T>' requires the 'T' type parameter to be filled with the derived type 'Wrong'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("Base2<T>", "T", "Wrong")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("Base2<T>", "T", "Wrong")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -341,7 +343,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyLogarithm : ILogarithmicFunctions<{|#0:float|}> // The 'ILogarithmicFunctions<TSelf>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyLogarithm'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("ILogarithmicFunctions<TSelf>", "TSelf", "IMyLogarithm")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("ILogarithmicFunctions<TSelf>", "TSelf", "IMyLogarithm")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -357,7 +359,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                     public static float MinValue => throw new NotImplementedException();
                 }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IMinMaxValue<TSelf>", "TSelf", "MyRecord")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IMinMaxValue<TSelf>", "TSelf", "MyRecord")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -377,7 +379,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("MyRecord<TMe>", "TMe", "WrongRecord")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("MyRecord<TMe>", "TMe", "WrongRecord")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -388,7 +390,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyInterface : IMultiplicativeIdentity<{|#0:int|}, int> // The 'IMultiplicativeIdentity<TSelf, TResult>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyInterface'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IMultiplicativeIdentity<TSelf, TResult>", "TSelf", "IMyInterface")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IMultiplicativeIdentity<TSelf, TResult>", "TSelf", "IMyInterface")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -399,7 +401,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyInterface : IMultiplyOperators<{|#0:int|}, int, int> // The 'IMultiplyOperators<TSelf, TOther, TResult>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyInterface'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IMultiplyOperators<TSelf, TOther, TResult>", "TSelf", "IMyInterface")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IMultiplyOperators<TSelf, TOther, TResult>", "TSelf", "IMyInterface")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -410,7 +412,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyNumber : INumberBase<{|#0:float|}> // The 'INumberBase<TSelf>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyNumber'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("INumberBase<TSelf>", "TSelf", "IMyNumber")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("INumberBase<TSelf>", "TSelf", "IMyNumber")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -421,7 +423,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyNumber : INumber<{|#0:float|}> // The 'INumber<TSelf>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyNumber'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("INumber<TSelf>", "TSelf", "IMyNumber")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("INumber<TSelf>", "TSelf", "IMyNumber")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -432,7 +434,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyPower : IPowerFunctions<{|#0:float|}> // The 'IPowerFunctions<TSelf>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyPower'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IPowerFunctions<TSelf>", "TSelf", "IMyPower")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IPowerFunctions<TSelf>", "TSelf", "IMyPower")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -443,7 +445,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyRoot : IRootFunctions<{|#0:float|}> // The 'IRootFunctions<TSelf>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyRoot'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IRootFunctions<TSelf>", "TSelf", "IMyRoot")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IRootFunctions<TSelf>", "TSelf", "IMyRoot")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -454,7 +456,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyNumber : ISignedNumber<{|#0:float|}> // The 'ISignedNumber<TSelf>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyNumber'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("ISignedNumber<TSelf>", "TSelf", "IMyNumber")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("ISignedNumber<TSelf>", "TSelf", "IMyNumber")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -465,7 +467,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyNumber : ITrigonometricFunctions<{|#0:float|}> // The 'ITrigonometricFunctions<TSelf>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyNumber'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("ITrigonometricFunctions<TSelf>", "TSelf", "IMyNumber")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("ITrigonometricFunctions<TSelf>", "TSelf", "IMyNumber")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -476,7 +478,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyInterface : IShiftOperators<{|#0:int|}, int, int> // The 'IShiftOperators<TSelf, TOther, TResult>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyInterface'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IShiftOperators<TSelf, TOther, TResult>", "TSelf", "IMyInterface")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IShiftOperators<TSelf, TOther, TResult>", "TSelf", "IMyInterface")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -487,7 +489,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyInterface : IUnaryNegationOperators<{|#0:int|}, int> // The 'IUnaryNegationOperators<TSelf, TResult>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyInterface'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IUnaryNegationOperators<TSelf, TResult>", "TSelf", "IMyInterface")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IUnaryNegationOperators<TSelf, TResult>", "TSelf", "IMyInterface")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -498,7 +500,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyInterface : IUnaryPlusOperators<{|#0:int|}, int> // The 'IUnaryPlusOperators<TSelf, TResult>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyInterface'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IUnaryPlusOperators<TSelf, TResult>", "TSelf", "IMyInterface")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IUnaryPlusOperators<TSelf, TResult>", "TSelf", "IMyInterface")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -509,7 +511,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyInterface : ISubtractionOperators<{|#0:int|}, int, int> // The 'ISubtractionOperators<TSelf, TOther, TResult>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyInterface'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("ISubtractionOperators<TSelf, TOther, TResult>", "TSelf", "IMyInterface")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("ISubtractionOperators<TSelf, TOther, TResult>", "TSelf", "IMyInterface")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -520,7 +522,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyNumber : IUnsignedNumber<{|#0:uint|}> // The 'IUnsignedNumber<TSelf>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyNumber'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IUnsignedNumber<TSelf>", "TSelf", "IMyNumber")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IUnsignedNumber<TSelf>", "TSelf", "IMyNumber")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -531,7 +533,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
 
                 interface IMyNumber : IFloatingPointConstants<{|#0:double|}> // The 'IFloatingPointConstants<TSelf>' requires the 'TSelf' type parameter to be filled with the derived type 'IMyNumber'
                 { }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IFloatingPointConstants<TSelf>", "TSelf", "IMyNumber")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IFloatingPointConstants<TSelf>", "TSelf", "IMyNumber")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -552,7 +554,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IParsable<TSelf>", "TSelf", "MyClass<T>")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IParsable<TSelf>", "TSelf", "MyClass<T>")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -572,7 +574,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     public readonly struct MyDate2 : IParsable<MyDate>
                     { }
                 }
-                """).RunAsync(CancellationToken.None);
+                """).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -586,7 +588,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     public interface IMyInterface<TSelf> : IParsable<TSelf> where TSelf : IMyInterface<TSelf>
                     { }
                 }
-                """).RunAsync(CancellationToken.None);
+                """).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -607,7 +609,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """).RunAsync(CancellationToken.None);
+                """).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -685,7 +687,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """).RunAsync(CancellationToken.None);
+                """).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -722,7 +724,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IMyInterface<TMe>", "TMe", "WrongImplementation")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IMyInterface<TMe>", "TMe", "WrongImplementation")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -745,7 +747,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IParsable<TSelf>", "TSelf", "MyDate")).RunAsync(CancellationToken.None);
+                """, VerifyCS.Diagnostic(ImplementGenericMathInterfacesCorrectly.GMIRule).WithLocation(0).WithArguments("IParsable<TSelf>", "TSelf", "MyDate")).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -770,7 +772,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                           IUnaryPlusOperators<[|nint|], nint>,
                           IUnaryNegationOperators<[|ushort|], ushort>
                 { }
-                """).RunAsync(CancellationToken.None);
+                """).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -789,7 +791,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                           IEqualityOperators<[|long|], long, bool>,
                           IIncrementOperators<[|double|]>
                 { }
-                """).RunAsync(CancellationToken.None);
+                """).RunAsync(TestContext.CancellationToken);
         }
 
         private static VerifyCS.Test PopulateTestCs(string sourceCode, params DiagnosticResult[] expected)

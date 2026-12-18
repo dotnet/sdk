@@ -44,10 +44,26 @@ namespace Microsoft.NetCore.Analyzers.Performance
         public sealed override FixAllProvider GetFixAllProvider()
             => SyntaxEditorFixAllProvider.Create<FixState>(_ => new FixState(), ConvertToSearchValuesAsync);
 
-        public sealed override Task RegisterCodeFixesAsync(CodeFixContext context)
+        public sealed override async Task RegisterCodeFixesAsync(CodeFixContext context)
         {
             Document document = context.Document;
-            ImmutableArray<Diagnostic> diagnostics = context.Diagnostics;
+            var root = await document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+            var semanticModel = await document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
+
+            if (root is null || semanticModel is null)
+            {
+                return;
+            }
+
+            var diagnostics = context.Diagnostics.WhereAsArray(diagnostic =>
+                semanticModel.GetOperation(root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true), context.CancellationToken) is { } operation &&
+                GetArgumentOperationAncestorOrSelf(operation) is { } argument &&
+                TryGetCreateArgument(argument, out _, out _, context.CancellationToken));
+
+            if (diagnostics.IsEmpty)
+            {
+                return;
+            }
 
             context.RegisterCodeFix(
                 CodeAction.Create(
@@ -55,8 +71,6 @@ namespace Microsoft.NetCore.Analyzers.Performance
                     cancellationToken => ConvertAllToSearchValuesAsync(document, diagnostics, cancellationToken),
                     equivalenceKey: nameof(UseSearchValuesCodeFixTitle)),
                 diagnostics);
-
-            return Task.CompletedTask;
         }
 
         protected abstract ValueTask<(SyntaxNode TypeDeclaration, INamedTypeSymbol? TypeSymbol, bool IsRealType)> GetTypeSymbolAsync(SemanticModel semanticModel, SyntaxNode node, CancellationToken cancellationToken);
@@ -94,7 +108,8 @@ namespace Microsoft.NetCore.Analyzers.Performance
                 !compilation.TryGetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemBuffersSearchValues1, out INamedTypeSymbol? searchValuesOfT) ||
                 !compilation.TryGetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemMemoryExtensions, out INamedTypeSymbol? memoryExtensions) ||
                 semanticModel.GetOperation(argumentNode, cancellationToken) is not { } argument ||
-                GetArgumentOperationAncestorOrSelf(argument) is not { } argumentOperation)
+                GetArgumentOperationAncestorOrSelf(argument) is not { } argumentOperation ||
+                !TryGetCreateArgument(argumentOperation, out SyntaxNode createArgument, out SyntaxNode? memberToRemove, cancellationToken))
             {
                 return;
             }
@@ -104,7 +119,7 @@ namespace Microsoft.NetCore.Analyzers.Performance
                 parameterType.TypeArguments is [var typeArgument] &&
                 typeArgument.SpecialType == SpecialType.System_Byte;
 
-            SyntaxNode createArgument = CreateSearchValuesCreateArgument(argumentOperation.Syntax, argumentOperation.Value, out SyntaxNode? memberToRemove, cancellationToken);
+            createArgument = SimplifyCreateArgument(semanticModel, createArgument, cancellationToken);
 
             string? removedMemberName = null;
 
@@ -297,12 +312,20 @@ namespace Microsoft.NetCore.Analyzers.Performance
             }
         }
 
-        private SyntaxNode CreateSearchValuesCreateArgument(SyntaxNode originalSyntax, IOperation argument, out SyntaxNode? memberToRemove, CancellationToken cancellationToken)
+        private bool TryGetCreateArgument(IArgumentOperation argument, out SyntaxNode createArgument, out SyntaxNode? memberToRemove, CancellationToken cancellationToken)
         {
-            SyntaxNode createArgument = CreateSearchValuesCreateArgumentCore(originalSyntax, argument, out memberToRemove, cancellationToken);
+            createArgument = CreateSearchValuesCreateArgumentCore(argument.Syntax, argument.Value, out memberToRemove, cancellationToken);
 
+            // Moving an initializer from another document can change its binding, and
+            // this fix only edits the document containing the call.
+            return createArgument.SyntaxTree == argument.Syntax.SyntaxTree &&
+                (memberToRemove is null || memberToRemove.SyntaxTree == argument.Syntax.SyntaxTree);
+        }
+
+        private SyntaxNode SimplifyCreateArgument(SemanticModel semanticModel, SyntaxNode createArgument, CancellationToken cancellationToken)
+        {
             // If the argument is an inline array creation, we can transform it into a string literal expression instead.
-            if (argument.SemanticModel?.GetOperation(createArgument, cancellationToken) is { } newOperation)
+            if (semanticModel.GetOperation(createArgument, cancellationToken) is { } newOperation)
             {
                 if (newOperation is IArgumentOperation argumentOperation)
                 {

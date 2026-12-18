@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class InitializeStaticFieldsInlineTests
     {
+        public TestContext TestContext { get; set; }
+
         #region Unit tests for no analyzer diagnostic
 
         [TestMethod]
@@ -29,14 +31,14 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class Class1
                 	Private Shared ReadOnly field As Integer = 1
                 	Shared Sub New() ' Empty
                 	End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -50,14 +52,14 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Structure Struct1
                 	Private Shared ReadOnly field As Integer = 1
                 	Shared Sub New() ' Empty
                 	End Sub
                 End Structure
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -75,7 +77,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
                     private static void Class1_Method() { throw new System.NotImplementedException(); }
                 }
-                """);
+                """, TestContext.CancellationToken);
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class Class1
                 	Private Shared ReadOnly field As Integer = 1
@@ -88,7 +90,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Throw New System.NotImplementedException()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -104,7 +106,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Property = 1;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class Class1
@@ -121,7 +123,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 		[Property] = 1
                 	End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -141,7 +143,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         field = 0;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class Class1
                 	Private Shared field As Integer = 1
@@ -153,7 +155,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 		field = 0
                 	End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3138, "https://github.com/dotnet/roslyn-analyzers/issues/3138")]
@@ -172,7 +174,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.CancelKeyPress -= (o, e) => s = string.Empty;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -192,7 +194,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             End Sub
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3138, "https://github.com/dotnet/roslyn-analyzers/issues/3138")]
@@ -210,7 +212,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Console.CancelKeyPress += delegate { s = string.Empty; };
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3138, "https://github.com/dotnet/roslyn-analyzers/issues/3138")]
@@ -234,7 +236,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         });
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.Threading.Tasks
@@ -253,7 +255,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                  End Function)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3138, "https://github.com/dotnet/roslyn-analyzers/issues/3138")]
@@ -281,7 +283,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         });
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.Collections.Generic
@@ -302,7 +304,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                                 End Function)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3138, "https://github.com/dotnet/roslyn-analyzers/issues/3138")]
@@ -321,7 +323,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         s2 = string.Empty;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -338,7 +340,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         s2 = string.Empty
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3852, "https://github.com/dotnet/roslyn-analyzers/issues/3852")]
@@ -377,7 +379,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         private static void OnThreadExit(object sender, EventArgs e) {}
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         #endregion
@@ -398,7 +400,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
     GetCA1810CSharpDefaultResultAt(5, 12, "Class1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -411,7 +413,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 	End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
     GetCA1810BasicDefaultResultAt(4, 13, "Class1"));
         }
 
@@ -429,7 +431,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
     GetCA2207CSharpDefaultResultAt(5, 12, "Struct1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -442,7 +444,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 	End Sub
                 End Structure
 
-                """,
+                """, TestContext.CancellationToken,
     GetCA2207BasicDefaultResultAt(4, 13, "Struct1"));
         }
 
@@ -461,7 +463,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
     GetCA1810CSharpDefaultResultAt(5, 12, "Class1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -474,7 +476,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 		field2 = 0
                 	End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
     GetCA1810BasicDefaultResultAt(4, 13, "Class1"));
         }
 
@@ -493,7 +495,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
     GetCA2207CSharpDefaultResultAt(5, 12, "Struct1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -506,7 +508,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 		field2 = 0
                 	End Sub
                 End Structure
-                """,
+                """, TestContext.CancellationToken,
     GetCA2207BasicDefaultResultAt(4, 13, "Struct1"));
         }
 
@@ -530,7 +532,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1810CSharpDefaultResultAt(9, 12, "C"));
         }
 
@@ -563,7 +565,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     GetCA1810CSharpDefaultResultAt(9, 12, "C")
                 },
             }
-            .RunAsync(CancellationToken.None);
+            .RunAsync(TestContext.CancellationToken);
         }
 
         #endregion

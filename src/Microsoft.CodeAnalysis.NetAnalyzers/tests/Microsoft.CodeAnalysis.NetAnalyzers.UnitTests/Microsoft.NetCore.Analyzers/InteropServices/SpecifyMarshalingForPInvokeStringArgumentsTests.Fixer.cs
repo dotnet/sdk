@@ -14,6 +14,8 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
     [TestClass]
     public class SpecifyMarshalingForPInvokeStringArgumentsFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         #region CA2101 Fixer tests 
 
         [TestMethod]
@@ -43,7 +45,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
         [DllImport("user32.dll")]
         private static extern void SomeMethod2([MarshalAs(UnmanagedType.LPWStr)] string s);
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -79,7 +81,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
 
         Private Declare Sub SomeMethod3 Lib "user32.dll" (<MarshalAs(UnmanagedType.LPWStr)> s As String)
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -109,7 +111,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
         private static extern void SomeMethod2(string s);
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -149,7 +151,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
         Private Shared Sub SomeMethod3(s As String)
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -171,7 +173,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
         Private Declare Unicode Sub SomeMethod2 Lib "user32.dll" (s As StringBuilder)
         Private Declare Unicode Function SomeMethod3 Lib "user32.dll" () As String
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         #endregion
