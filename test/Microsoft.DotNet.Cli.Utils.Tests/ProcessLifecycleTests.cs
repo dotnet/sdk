@@ -17,7 +17,7 @@ public class ProcessLifecycleTests : SdkTest
     public void SigTermForcesTerminationWithoutCooperativeCancellation()
     {
         var testDirectory = TestAssetsManager.CreateTestDirectory();
-        using Process child = StartChild("cooperative", testDirectory.Path);
+        using Process child = StartChild(ProcessLifecycleTestMode.Cooperative, testDirectory.Path);
 
         WaitForMarker(testDirectory.Path, "ready");
         child.SafeHandle.Signal(PosixSignal.SIGTERM).Should().BeTrue();
@@ -31,7 +31,7 @@ public class ProcessLifecycleTests : SdkTest
     public void SigIntAllowsCooperativeCancellation()
     {
         var testDirectory = TestAssetsManager.CreateTestDirectory();
-        using Process child = StartChild("cooperative", testDirectory.Path);
+        using Process child = StartChild(ProcessLifecycleTestMode.Cooperative, testDirectory.Path);
 
         try
         {
@@ -67,7 +67,7 @@ public class ProcessLifecycleTests : SdkTest
     public void SigIntForcesTerminationAfterSoftCancellationTimeout()
     {
         var testDirectory = TestAssetsManager.CreateTestDirectory();
-        using Process child = StartChild("uncooperative", testDirectory.Path);
+        using Process child = StartChild(ProcessLifecycleTestMode.Uncooperative, testDirectory.Path);
 
         WaitForMarker(testDirectory.Path, "ready");
         Stopwatch stopwatch = Stopwatch.StartNew();
@@ -82,7 +82,7 @@ public class ProcessLifecycleTests : SdkTest
     public void SoftCancellationTimeoutAllowsForcefulCancellationToComplete()
     {
         var testDirectory = TestAssetsManager.CreateTestDirectory();
-        using Process child = StartChild("forceful-cooperative", testDirectory.Path);
+        using Process child = StartChild(ProcessLifecycleTestMode.ForcefulCooperative, testDirectory.Path);
 
         WaitForMarker(testDirectory.Path, "ready");
         SendSignal(child, testDirectory.Path, PosixSignal.SIGINT);
@@ -97,7 +97,7 @@ public class ProcessLifecycleTests : SdkTest
     public void SoftCancellationTimeoutCanBeOverridden()
     {
         var testDirectory = TestAssetsManager.CreateTestDirectory();
-        using Process child = StartChild("extended-grace", testDirectory.Path);
+        using Process child = StartChild(ProcessLifecycleTestMode.ExtendedGrace, testDirectory.Path);
 
         WaitForMarker(testDirectory.Path, "ready");
         child.SafeHandle.Signal(PosixSignal.SIGINT).Should().BeTrue();
@@ -110,7 +110,7 @@ public class ProcessLifecycleTests : SdkTest
     public void SignalOwningChildExitCodeIsNotReplacedAfterSoftCancellationTimeout()
     {
         var testDirectory = TestAssetsManager.CreateTestDirectory();
-        using Process child = StartChild("signal-owning-child", testDirectory.Path);
+        using Process child = StartChild(ProcessLifecycleTestMode.SignalOwningChild, testDirectory.Path);
         try
         {
             WaitForMarker(testDirectory.Path, "signal-owning-child-ready");
@@ -129,7 +129,7 @@ public class ProcessLifecycleTests : SdkTest
     public void SignalOwningCommandStillCancelsWhenLoggingBeforeAppStart()
     {
         var testDirectory = TestAssetsManager.CreateTestDirectory();
-        using Process child = StartChild("blocked-before-app-start", testDirectory.Path);
+        using Process child = StartChild(ProcessLifecycleTestMode.BlockedBeforeAppStart, testDirectory.Path);
         try
         {
             WaitForMarker(testDirectory.Path, "blocked-before-app-start");
@@ -148,7 +148,7 @@ public class ProcessLifecycleTests : SdkTest
     public void SecondSigIntBypassesSoftCancellationTimeoutOverride()
     {
         var testDirectory = TestAssetsManager.CreateTestDirectory();
-        using Process child = StartChild("extended-grace", testDirectory.Path);
+        using Process child = StartChild(ProcessLifecycleTestMode.ExtendedGrace, testDirectory.Path);
 
         WaitForMarker(testDirectory.Path, "ready");
         child.SafeHandle.Signal(PosixSignal.SIGINT).Should().BeTrue();
@@ -167,7 +167,7 @@ public class ProcessLifecycleTests : SdkTest
     public void SigTermBypassesSoftCancellationTimeoutOverride()
     {
         var testDirectory = TestAssetsManager.CreateTestDirectory();
-        using Process child = StartChild("extended-grace", testDirectory.Path);
+        using Process child = StartChild(ProcessLifecycleTestMode.ExtendedGrace, testDirectory.Path);
 
         WaitForMarker(testDirectory.Path, "ready");
         child.SafeHandle.Signal(PosixSignal.SIGTERM).Should().BeTrue();
@@ -276,7 +276,7 @@ public class ProcessLifecycleTests : SdkTest
         var testDirectory = TestAssetsManager.CreateTestDirectory();
         string msbuildPath = typeof(ProcessLifecycleTestApp).Assembly.Location;
 
-        using Process child = StartChild("msbuild-external", testDirectory.Path, msbuildPath);
+        using Process child = StartChild(ProcessLifecycleTestMode.MSBuildExternal, testDirectory.Path, msbuildPath);
         try
         {
             WaitForMarker(testDirectory.Path, "ready");
@@ -298,7 +298,7 @@ public class ProcessLifecycleTests : SdkTest
     public void MtpLifecycleAllowsCooperativeCleanupAndKillsChildrenOnForcefulCancellation()
     {
         var testDirectory = TestAssetsManager.CreateTestDirectory();
-        using Process child = StartChild("mtp-lifecycle", testDirectory.Path);
+        using Process child = StartChild(ProcessLifecycleTestMode.MtpLifecycle, testDirectory.Path);
         try
         {
             WaitForMarker(testDirectory.Path, "ready");
@@ -335,7 +335,7 @@ public class ProcessLifecycleTests : SdkTest
     public void MtpLifecycleForwardsSigTermToTestApplication()
     {
         var testDirectory = TestAssetsManager.CreateTestDirectory();
-        using Process child = StartChild("mtp-sigterm-lifecycle", testDirectory.Path);
+        using Process child = StartChild(ProcessLifecycleTestMode.MtpSigTermLifecycle, testDirectory.Path);
         try
         {
             WaitForMarker(testDirectory.Path, "ready");
@@ -365,7 +365,7 @@ public class ProcessLifecycleTests : SdkTest
     public void ForwardSigTermSkipsDisposedProcessesAndTerminatesRemainingProcesses()
     {
         var testDirectory = TestAssetsManager.CreateTestDirectory();
-        using Process child = StartChild("signal-child", testDirectory.Path);
+        using Process child = StartChild(ProcessLifecycleTestMode.SignalChild, testDirectory.Path);
         using var disposedProcess = new Process();
         disposedProcess.Dispose();
 
@@ -392,7 +392,7 @@ public class ProcessLifecycleTests : SdkTest
         var testDirectory = TestAssetsManager.CreateTestDirectory();
 
         using Process reaperParent = StartChild(
-            "reaper-parent",
+            ProcessLifecycleTestMode.ReaperParent,
             testDirectory.Path);
 
         WaitForMarker(testDirectory.Path, "reaper-ready");
@@ -402,7 +402,7 @@ public class ProcessLifecycleTests : SdkTest
         reaperParent.ExitCode.Should().Be(43);
 
         using Process uncooperativeReaperParent = StartChild(
-            "uncooperative-reaper-parent",
+            ProcessLifecycleTestMode.UncooperativeReaperParent,
             testDirectory.Path);
 
         WaitForMarker(testDirectory.Path, "reaper-ready");
@@ -420,7 +420,7 @@ public class ProcessLifecycleTests : SdkTest
         var testDirectory = TestAssetsManager.CreateTestDirectory();
 
         using Process reaperParent = StartChild(
-            "lifecycle-reaper-parent",
+            ProcessLifecycleTestMode.LifecycleReaperParent,
             testDirectory.Path);
 
         WaitForMarker(testDirectory.Path, "reaper-ready");
@@ -430,11 +430,35 @@ public class ProcessLifecycleTests : SdkTest
         reaperParent.ExitCode.Should().Be(143);
     }
 
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void LifecycleSigTermIsForwardedToCommandChildBeforeTermination()
+    {
+        var testDirectory = TestAssetsManager.CreateTestDirectory();
+
+        using Process commandParent = StartChild(
+            ProcessLifecycleTestMode.LifecycleCommandParent,
+            testDirectory.Path);
+
+        try
+        {
+            WaitForMarker(testDirectory.Path, "reaper-ready");
+            commandParent.SafeHandle.Signal(PosixSignal.SIGTERM).Should().BeTrue();
+            WaitForMarker(testDirectory.Path, "forwarded");
+            commandParent.WaitForExit(s_waitTimeout).Should().BeTrue();
+            commandParent.ExitCode.Should().Be(143);
+        }
+        finally
+        {
+            StopChild(commandParent);
+        }
+    }
+
     private void VerifyCancellationSignal(PosixSignal signal, int expectedForcedExitCode)
     {
         var testDirectory = TestAssetsManager.CreateTestDirectory();
 
-        using (Process cooperativeChild = StartChild("cooperative", testDirectory.Path))
+        using (Process cooperativeChild = StartChild(ProcessLifecycleTestMode.Cooperative, testDirectory.Path))
         {
             try
             {
@@ -450,7 +474,7 @@ public class ProcessLifecycleTests : SdkTest
             }
         }
 
-        using (Process uncooperativeChild = StartChild("uncooperative", testDirectory.Path))
+        using (Process uncooperativeChild = StartChild(ProcessLifecycleTestMode.Uncooperative, testDirectory.Path))
         {
             try
             {
@@ -469,7 +493,7 @@ public class ProcessLifecycleTests : SdkTest
     private void VerifyRepeatedSignal(PosixSignal signal, int expectedExitCode)
     {
         var testDirectory = TestAssetsManager.CreateTestDirectory();
-        using Process child = StartChild("repeated", testDirectory.Path);
+        using Process child = StartChild(ProcessLifecycleTestMode.Repeated, testDirectory.Path);
         try
         {
             WaitForMarker(testDirectory.Path, "ready");
@@ -487,7 +511,7 @@ public class ProcessLifecycleTests : SdkTest
         }
     }
 
-    private static Process StartChild(string childMode, string testDirectory, params string[] additionalArguments)
+    private static Process StartChild(ProcessLifecycleTestMode childMode, string testDirectory, params string[] additionalArguments)
     {
         string markerPath = GetMarkerPath(testDirectory);
         File.Delete(markerPath);
@@ -520,7 +544,7 @@ public class ProcessLifecycleTests : SdkTest
     }
 
     private static Process CreateChildProcess(
-        string childMode,
+        ProcessLifecycleTestMode childMode,
         string testDirectory,
         params string[] additionalArguments)
     {
@@ -539,7 +563,7 @@ public class ProcessLifecycleTests : SdkTest
         startInfo.ArgumentList.Add("--depsfile");
         startInfo.ArgumentList.Add(Path.ChangeExtension(testAssemblyPath, ".deps.json"));
         startInfo.ArgumentList.Add(helperAssemblyPath);
-        startInfo.ArgumentList.Add(childMode);
+        startInfo.ArgumentList.Add(childMode.ToString());
         startInfo.ArgumentList.Add(markerPath);
         startInfo.ArgumentList.Add(startInfo.FileName);
         startInfo.ArgumentList.Add(helperAssemblyPath);
