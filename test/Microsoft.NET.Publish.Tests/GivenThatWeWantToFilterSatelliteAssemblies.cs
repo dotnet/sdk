@@ -11,7 +11,7 @@ namespace Microsoft.NET.Publish.Tests
         [TestMethod]
         [DataRow(false)]
         [DataRow(true)]
-        public void It_classifies_and_filters_project_reference_satellites(bool noBuild)
+        public void It_classifies_project_reference_satellites_without_filtering_them(bool noBuild)
         {
             var library = new TestProject
             {
@@ -36,9 +36,11 @@ namespace Microsoft.NET.Publish.Tests
                   <ItemGroup>
                     <_LibrarySatellites Include="@(ResolvedFileToPublish->WithMetadataValue('Filename', 'LocalizedLibrary.resources'))" />
                   </ItemGroup>
-                  <Error Condition="'@(_LibrarySatellites->Count())' != '1' Or
-                                    '@(_LibrarySatellites->'%(AssetType)|%(Culture)')' != 'resources|fr'"
-                         Text="Expected just the French reference satellite with resource metadata." />
+                  <Error Condition="'@(_LibrarySatellites->Count())' != '2'"
+                         Text="Expected both reference satellites to be published." />
+                  <Error Condition="'%(_LibrarySatellites.AssetType)' != 'resources' Or
+                                    ('%(_LibrarySatellites.Culture)' != 'fr' And '%(_LibrarySatellites.Culture)' != 'de')"
+                         Text="Expected reference satellites to have resource metadata." />
                 </Target>
                 """)));
 
@@ -52,7 +54,7 @@ namespace Microsoft.NET.Publish.Tests
             publish.Execute($"/p:NoBuild={noBuild}").Should().Pass();
             var output = publish.GetOutputDirectory(app.TargetFrameworks);
             Assert.IsTrue(File.Exists(Path.Combine(output.FullName, "fr", "LocalizedLibrary.resources.dll")));
-            Assert.IsFalse(File.Exists(Path.Combine(output.FullName, "de", "LocalizedLibrary.resources.dll")));
+            Assert.IsTrue(File.Exists(Path.Combine(output.FullName, "de", "LocalizedLibrary.resources.dll")));
         }
 
         [TestMethod]
