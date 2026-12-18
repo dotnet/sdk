@@ -64,15 +64,6 @@
     <RuntimeWorkloadPacksToDownload Include="Microsoft.NET.Runtime.WebAssembly.Templates.net12" />
     <RuntimeWorkloadPacksToDownload Include="Microsoft.NET.Runtime.WebAssembly.Wasi.Sdk" />
     <RuntimeWorkloadPacksToDownload Include="Microsoft.NET.Sdk.WebAssembly.Pack" />
-    <RuntimeWorkloadPacksToDownload Include="Microsoft.NETCore.App.Runtime.android-arm" />
-    <RuntimeWorkloadPacksToDownload Include="Microsoft.NETCore.App.Runtime.android-arm64" />
-    <RuntimeWorkloadPacksToDownload Include="Microsoft.NETCore.App.Runtime.android-x64" />
-    <RuntimeWorkloadPacksToDownload Include="Microsoft.NETCore.App.Runtime.ios-arm64" />
-    <RuntimeWorkloadPacksToDownload Include="Microsoft.NETCore.App.Runtime.iossimulator-arm64" />
-    <RuntimeWorkloadPacksToDownload Include="Microsoft.NETCore.App.Runtime.maccatalyst-arm64" />
-    <RuntimeWorkloadPacksToDownload Include="Microsoft.NETCore.App.Runtime.maccatalyst-x64" />
-    <RuntimeWorkloadPacksToDownload Include="Microsoft.NETCore.App.Runtime.tvos-arm64" />
-    <RuntimeWorkloadPacksToDownload Include="Microsoft.NETCore.App.Runtime.tvossimulator-arm64" />
     <RuntimeWorkloadPacksToDownload Include="Microsoft.NETCore.App.Runtime.browser-wasm" />
     <RuntimeWorkloadPacksToDownload Include="Microsoft.NETCore.App.Runtime.wasi-wasm" />
     <!-- Windows runtime packages don't need MSI wrappers - they're included in the SDK, not installed as workloads -->
@@ -238,30 +229,6 @@
       <_RuntimeComponentResources Include="wasi-experimental"
                                   Title=".NET 12.0 Wasi Experimental"
                                   Description=".NET 12.0 Experimental SDK and tooling for WASI"/>
-      <_RuntimeComponentResources Include="microsoft-net-runtime-android"
-                                  Title=".NET 12.0 Android Build Tools"
-                                  Description="Build tools for Android compilation and native linking."/>
-      <_RuntimeComponentResources Include="microsoft-net-runtime-android-aot"
-                                  Title=".NET 12.0 Android Build Tools (AoT)"
-                                  Description="Build tools for Android ahead-of-time (AoT) compilation and native linking."/>
-      <_RuntimeComponentResources Include="microsoft-net-runtime-ios"
-                                  Title=".NET 12.0 iOS Build Tools"
-                                  Description="Build tools for iOS compilation and native linking."/>
-      <_RuntimeComponentResources Include="microsoft-net-runtime-tvos"
-                                  Title=".NET 12.0 tvOS Build Tools"
-                                  Description="Build tools for tvOS compilation and native linking."/>
-      <_RuntimeComponentResources Include="microsoft-net-runtime-maccatalyst"
-                                  Title=".NET 12.0 Mac Catalyst Build Tools"
-                                  Description="Build tools for Mac Catalyst compilation and native linking."/>
-      <_RuntimeComponentResources Include="runtimes-ios"
-                                  Title=".NET 12.0 iOS Runtimes"
-                                  Description=".NET 12.0 runtime components for iOS execution."/>
-      <_RuntimeComponentResources Include="runtimes-tvos"
-                                  Title=".NET 12.0 tvOS Build Tools"
-                                  Description=".NET 12.0 runtime components for tvOS execution."/>
-      <_RuntimeComponentResources Include="runtimes-maccatalyst"
-                                  Title=".NET 12.0 Mac Catalyst Build Tools"
-                                  Description=".NET 12.0 runtime components for Mac Catalyst execution."/>
 
       <_RuntimeComponentResources Include="microsoft-net-runtime-mono-tooling-net11"
                                   Title=".NET 11.0 Shared Mobile Build Tools"
