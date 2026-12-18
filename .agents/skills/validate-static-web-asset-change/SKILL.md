@@ -26,8 +26,10 @@ Use a glob search to find the exact path if needed.
 
 Run `git diff --name-only` (or `git diff --name-only HEAD` for uncommitted changes) and look at which files under `src/StaticWebAssetsSdk/` have changed:
 
-- **`Tasks/**/*.cs`** — The tasks DLL needs to be patched. Build the tasks project first (`dotnet build` in `src/StaticWebAssetsSdk/Tasks`), then copy the resulting `Microsoft.NET.Sdk.StaticWebAssets.Tasks.dll` to the target SDK's matching location under `Sdks/Microsoft.NET.Sdk.StaticWebAssets/tasks/{tfm}/`.
-- **`Targets/**/*.targets` or `Targets/**/*.props`** — These files also need to be copied. Copy each changed `.targets` or `.props` file to the matching path under `Sdks/Microsoft.NET.Sdk.StaticWebAssets/targets/` in the target SDK.
+- **`Tasks/**/*.cs`** — The tasks DLL needs to be patched.
+  Build the tasks project first (`dotnet build` in `src/StaticWebAssetsSdk/Tasks`), then copy the resulting `Microsoft.NET.Sdk.StaticWebAssets.Tasks.dll` to the target SDK's matching location under `Sdks/Microsoft.NET.Sdk.StaticWebAssets/tasks/{tfm}/`.
+- **`Targets/**/*.targets` or `Targets/**/*.props`** — These files also need to be copied.
+  Copy each changed `.targets` or `.props` file to the matching path under `Sdks/Microsoft.NET.Sdk.StaticWebAssets/targets/` in the target SDK.
 - **`Sdk/**/*.props` or `Sdk/**/*.targets`** — Copy to the matching path under `Sdks/Microsoft.NET.Sdk.StaticWebAssets/Sdk/` in the target SDK.
 
 The target SDK location is:
@@ -37,31 +39,34 @@ The target SDK location is:
 
 ## 3. Setting Up a Test SDK
 
-You need an SDK to test your changes against. Do **not** modify your system-installed SDK.
+You need an SDK to test your changes against.
+Do **not** modify your system-installed SDK.
 
 ### Option A: Use the Repo Redist SDK (Recommended)
 
-For most projects, use the repo's built-in redist SDK. Build it once from the repo root:
+For most projects, use the repo's built-in redist SDK.
+Build it once from the repo root:
 
 ```powershell
 .\build.cmd   # Windows
 ./build.sh    # Linux/macOS
 ```
 
-This produces a full SDK at `artifacts/bin/redist/{Configuration}/dotnet/`. Set `DOTNET_ROOT` and `PATH` to point to it:
+This produces a full SDK at `artifacts/bin/redist/{Configuration}/dotnet/`.
+Set `DOTNET_ROOT` and `PATH` to point to it:
 
 ```
 DOTNET_ROOT={repo}\artifacts\bin\redist\{Configuration}\dotnet
 PATH={repo}\artifacts\bin\redist\{Configuration}\dotnet;{rest-of-PATH}
 ```
 
-After patching the files there (see Section 2), run `dotnet build` / `dotnet publish`
-from an isolated sample with SDK selection pinned as described in Section 4.
+After patching the files there (see Section 2), run `dotnet build` / `dotnet publish` from an isolated sample with SDK selection pinned as described in Section 4.
 Setting `DOTNET_ROOT` and `PATH` alone does not guarantee which SDK is selected.
 
 ### Option B: Download an SDK (Required for Blazor WASM)
 
-The redist SDK does not include workload packs, so **Blazor WebAssembly projects will not work with it**. For WASM scenarios, install a fresh SDK into `artifacts/test-sdk` using the official `dotnet-install` script:
+The redist SDK does not include workload packs, so **Blazor WebAssembly projects will not work with it**.
+For WASM scenarios, install a fresh SDK into `artifacts/test-sdk` using the official `dotnet-install` script:
 
 ```powershell
 # Windows (PowerShell)
@@ -73,7 +78,8 @@ The redist SDK does not include workload packs, so **Blazor WebAssembly projects
 curl -sSL https://dot.net/v1/dotnet-install.sh | bash /dev/stdin --install-dir artifacts/test-sdk --channel 10.0.1xx
 ```
 
-Adjust `--channel` to match the major version you are working on (e.g., `11.0.1xx`). Then patch and point to it:
+Adjust `--channel` to match the major version you are working on (e.g., `11.0.1xx`).
+Then patch and point to it:
 
 ```
 DOTNET_ROOT={repo}\artifacts\test-sdk
@@ -82,7 +88,8 @@ PATH={repo}\artifacts\test-sdk;{rest-of-PATH}
 
 ## 4. Creating an Isolated Test Project
 
-Sample projects created inside or near the repo must be **isolated** from the repo's MSBuild configuration. Without isolation, the project inherits the repo's Arcade SDK, central package management, custom `global.json` SDK resolution, and internal NuGet feeds — all of which will cause build failures.
+Sample projects created inside or near the repo must be **isolated** from the repo's MSBuild configuration.
+Without isolation, the project inherits the repo's Arcade SDK, central package management, custom `global.json` SDK resolution, and internal NuGet feeds — all of which will cause build failures.
 
 Create a folder for your test project and add these sentinel files **before** creating the project itself:
 
@@ -97,7 +104,9 @@ Create a folder for your test project and add these sentinel files **before** cr
 </Project>
 ```
 
-MSBuild walks up the directory tree looking for this file. Placing it here stops the walk so the repo root's version (which imports Arcade SDK, enables central package management, etc.) is never found. `ManagePackageVersionsCentrally` must be explicitly set to `false` because the repo enables it globally.
+MSBuild walks up the directory tree looking for this file.
+Placing it here stops the walk so the repo root's version (which imports Arcade SDK, enables central package management, etc.) is never found.
+`ManagePackageVersionsCentrally` must be explicitly set to `false` because the repo enables it globally.
 
 ### `Directory.Build.targets` (required)
 
@@ -107,16 +116,16 @@ MSBuild walks up the directory tree looking for this file. Placing it here stops
 </Project>
 ```
 
-Same traversal-stopping purpose for `.targets`. The repo root's version adds signing, analyzers, and other infrastructure.
+Same traversal-stopping purpose for `.targets`.
+The repo root's version adds signing, analyzers, and other infrastructure.
 
 ### `global.json` (required for the repo redist)
 
 Invoking the redist `dotnet` executable does not by itself select the redist SDK.
-The repository's `global.json` can redirect SDK resolution to the bootstrap `.dotnet`
-installation, even when the host executable came from the redist.
+The repository's `global.json` can redirect SDK resolution to the bootstrap `.dotnet` installation, even when the host executable came from the redist.
 
-Run the redist host with `--list-sdks` to find its built SDK version. Add a
-`global.json` in the sample directory that explicitly selects that version and installation:
+Run the redist host with `--list-sdks` to find its built SDK version.
+Add a `global.json` in the sample directory that explicitly selects that version and installation:
 
 ```json
 {
@@ -129,8 +138,8 @@ Run the redist host with `--list-sdks` to find its built SDK version. Add a
 }
 ```
 
-Replace both placeholders. From the sample directory, verify `dotnet --version` and
-inspect a build binlog's SDK/task assembly paths before trusting the result.
+Replace both placeholders.
+From the sample directory, verify `dotnet --version` and inspect a build binlog's SDK/task assembly paths before trusting the result.
 
 ### `NuGet.config` (required)
 
@@ -144,7 +153,8 @@ inspect a build binlog's SDK/task assembly paths before trusting the result.
 </configuration>
 ```
 
-The repo's `NuGet.config` references internal Azure DevOps feeds that require authentication. The `<clear />` directive ensures no parent config bleeds through.
+The repo's `NuGet.config` references internal Azure DevOps feeds that require authentication.
+The `<clear />` directive ensures no parent config bleeds through.
 
 ### Then create the project
 

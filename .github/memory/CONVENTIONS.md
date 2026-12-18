@@ -24,6 +24,8 @@ Repository policy:
 
 - Match the style of the existing file and keep changes focused.
 - Do not run repository-wide formatting for a focused change.
+- Format agent-facing Markdown with one sentence per line.
+  `scripts/CheckRepoConventions.cs` enforces the rule for `AGENTS.md` and `.agents/**/*.md`.
 - Prefer file-scoped namespaces for new C# code and remove unused `using` directives.
 - Use `#if NET` for .NET-only code and `#if NETFRAMEWORK` for .NET Framework-only code.
 - Follow the existing file when an area has a deliberate older pattern.

@@ -1,6 +1,8 @@
 # Polyfills for Older TFMs
 
-`DynamicallyAccessedMembersAttribute` shipped in .NET 5. For projects targeting netstandard2.0 or net472, you need a polyfill. The trimmer recognizes the attribute by name, so a local copy works:
+`DynamicallyAccessedMembersAttribute` shipped in .NET 5.
+For projects targeting netstandard2.0 or net472, you need a polyfill.
+The trimmer recognizes the attribute by name, so a local copy works:
 
 ```csharp
 #if !NET

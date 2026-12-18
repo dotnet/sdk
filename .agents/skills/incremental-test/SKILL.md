@@ -11,14 +11,17 @@ description: >-
 ## Prerequisites
 
 - A full build must have been completed at least once (via `build.cmd` or `build.sh`) so that the redist SDK layout exists at `artifacts\bin\redist\Debug\dotnet\sdk\<version>\`.
-- The repo-local `.dotnet` SDK must match the version expected by the test projects. If the runtime or SDK version is out of date (e.g., test build fails with a missing framework error), run `.\restore.cmd` (or `./restore.sh` on macOS/Linux) to download the correct SDK into `.dotnet`.
-- This workflow uses Windows/PowerShell commands and paths. On macOS/Linux, substitute forward slashes and use `cp` instead of `Copy-Item`.
+- The repo-local `.dotnet` SDK must match the version expected by the test projects.
+  If the runtime or SDK version is out of date (e.g., test build fails with a missing framework error), run `.\restore.cmd` (or `./restore.sh` on macOS/Linux) to download the correct SDK into `.dotnet`.
+- This workflow uses Windows/PowerShell commands and paths.
+  On macOS/Linux, substitute forward slashes and use `cp` instead of `Copy-Item`.
 
 ## Workflow
 
 ### Step 1: Identify modified projects
 
-Determine which projects have been modified. Use context from:
+Determine which projects have been modified.
+Use context from:
 - The files you just edited in this session.
 - Or `git status`/`git diff` to find changed `.cs` files and map them to their `.csproj` projects.
 
@@ -66,15 +69,16 @@ Copy-Item artifacts\bin\dotnet\Debug\net10.0\dotnet.dll artifacts\bin\redist\Deb
 ```
 
 **Important notes:**
-- For typical incremental edits, only copy DLLs that are **already present** in the target directory. If your change introduces a new shipped assembly or moves assemblies, you will need a full `build.cmd`/`build.sh` to update the layout correctly.
-- Some projects multi-target (e.g., `net10.0` and `net472`). Always use the `net10.0` output.
+- For typical incremental edits, only copy DLLs that are **already present** in the target directory.
+  If your change introduces a new shipped assembly or moves assemblies, you will need a full `build.cmd`/`build.sh` to update the layout correctly.
+- Some projects multi-target (e.g., `net10.0` and `net472`).
+  Always use the `net10.0` output.
 - If localization resource DLLs were changed (in subdirectories like `cs\`, `de\`, etc.), copy those too.
 
 ### Step 4: Run the tests
 
-Invoke the [`run-tests`](../run-tests/SKILL.md) skill for `test/dotnet.Tests/dotnet.Tests.csproj` with a filter for
-the affected tests. It builds the test project incrementally and retains detailed output,
-a TRX, and a binlog.
+Invoke the [`run-tests`](../run-tests/SKILL.md) skill for `test/dotnet.Tests/dotnet.Tests.csproj` with a filter for the affected tests.
+It builds the test project incrementally and retains detailed output, a TRX, and a binlog.
 
 ## Common project paths
 
