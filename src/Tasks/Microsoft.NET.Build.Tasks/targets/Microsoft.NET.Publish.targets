@@ -608,6 +608,7 @@ Copyright (c) .NET Foundation. All rights reserved.
     -->
   <Target Name="ComputeResolvedFilesToPublishList"
           DependsOnTargets="_ComputeResolvedCopyLocalPublishAssets;
+                            _GenerateRuntimeFilesForNoBuildPublish;
                             _ComputeCopyToPublishDirectoryItems;
                             ComputeRefAssembliesToPublish">
     <ItemGroup>
@@ -618,18 +619,20 @@ Copyright (c) .NET Foundation. All rights reserved.
         <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
       </ResolvedFileToPublish>
 
-      <!-- Copy the deps file if using the build deps file. -->
+      <!-- Copy the deps file if using the build deps file.
+           The deps and runtime config files are copied whenever they differ, because a newer copy in the publish directory
+           can describe a different deployment model, such as one from an earlier publish with a different SelfContained value. -->
       <ResolvedFileToPublish Include="$(ProjectDepsFilePath)"
                              Condition="'$(GenerateDependencyFile)' == 'true' and '$(_UseBuildDependencyFile)' == 'true'">
         <RelativePath>$(ProjectDepsFileName)</RelativePath>
-        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        <CopyToPublishDirectory>IfDifferent</CopyToPublishDirectory>
       </ResolvedFileToPublish>
 
       <!-- Copy the runtime config file. -->
       <ResolvedFileToPublish Include="$(ProjectRuntimeConfigFilePath)"
                              Condition="'$(GenerateRuntimeConfigurationFiles)' == 'true'  and '$(PublishAot)' != 'true'">
         <RelativePath>$(ProjectRuntimeConfigFileName)</RelativePath>
-        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        <CopyToPublishDirectory>IfDifferent</CopyToPublishDirectory>
       </ResolvedFileToPublish>
 
       <!-- Copy the app.config (if any) -->
@@ -1225,6 +1228,55 @@ Copyright (c) .NET Foundation. All rights reserved.
     </PropertyGroup>
 
   </Target>
+
+  <!--
+    ============================================================
+    _ComputeNoBuildPublishSelfContainedMismatch
+
+    A regular build doesn't apply PublishSelfContained, so when publishing with NoBuild, the runtimeconfig.json and
+    deps.json files from the build can describe a different deployment model than the publish (for example,
+    framework-dependent build outputs for a self-contained publish). In that case, generate these files again with
+    the publish's SelfContained value, as a regular publish's build would, instead of reusing the build's.
+    This applies both to the published project and to referenced executables, whose files are copied into the
+    referencing project's publish directory. See https://github.com/dotnet/sdk/issues/57491.
+    ============================================================
+    -->
+  <Target Name="_ComputeNoBuildPublishSelfContainedMismatch">
+    <PropertyGroup Condition="'$(NoBuild)' == 'true' and '$(_SelfContainedForBuild)' != '' and '$(_SelfContainedForBuild)' != '$(SelfContained)'">
+      <_NoBuildPublishSelfContainedDiffersFromBuild>true</_NoBuildPublishSelfContainedDiffersFromBuild>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="_GenerateRuntimeFilesForNoBuildPublish"
+          DependsOnTargets="_PrepareRuntimeFilesForNoBuildPublish;
+                            _GenerateRuntimeFilesForNoBuildPublishCore" />
+
+  <!-- Redirect the runtimeconfig.json and deps.json files, and the runtimeconfig.json input cache, to the intermediate
+       directory so that the build outputs aren't modified. The deps.json file regenerates when SelfContained changes
+       because ResolvePackageAssets includes SelfContained in the assets cache, which is an input of GenerateBuildDependencyFile. -->
+  <Target Name="_PrepareRuntimeFilesForNoBuildPublish"
+          DependsOnTargets="_ComputeNoBuildPublishSelfContainedMismatch">
+    <PropertyGroup Condition="'$(_NoBuildPublishSelfContainedDiffersFromBuild)' == 'true'">
+      <_NoBuildPublishRuntimeFilesDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'publish'))</_NoBuildPublishRuntimeFilesDirectory>
+      <ProjectRuntimeConfigFilePath>$(_NoBuildPublishRuntimeFilesDirectory)$(ProjectRuntimeConfigFileName)</ProjectRuntimeConfigFilePath>
+      <ProjectRuntimeConfigDevFilePath Condition="'$(ProjectRuntimeConfigDevFilePath)' != ''">$(_NoBuildPublishRuntimeFilesDirectory)$([System.IO.Path]::GetFileName('$(ProjectRuntimeConfigDevFilePath)'))</ProjectRuntimeConfigDevFilePath>
+      <_GenerateRuntimeConfigurationPropertyInputsCache>$(_NoBuildPublishRuntimeFilesDirectory)$(MSBuildProjectName).genruntimeconfig.cache</_GenerateRuntimeConfigurationPropertyInputsCache>
+      <ProjectDepsFilePath>$(_NoBuildPublishRuntimeFilesDirectory)$(ProjectDepsFileName)</ProjectDepsFilePath>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="_GenerateRuntimeFilesForNoBuildPublishCore"
+          Condition="'$(_NoBuildPublishSelfContainedDiffersFromBuild)' == 'true'"
+          DependsOnTargets="_ComputeUseBuildDependencyFile;
+                            GenerateBuildRuntimeConfigurationFiles;
+                            _GenerateBuildDependencyFileForNoBuildPublish" />
+
+  <!-- Only needed when publish reuses the build's deps.json file; otherwise, GeneratePublishDependencyFile generates it.
+       A referenced project hasn't resolved its references when its publish items are requested, so resolve them first. -->
+  <Target Name="_GenerateBuildDependencyFileForNoBuildPublish"
+          Condition="'$(_UseBuildDependencyFile)' == 'true'"
+          DependsOnTargets="$(_BeforePublishNoBuildTargets);
+                            GenerateBuildDependencyFile" />
 
   <!--
     ============================================================

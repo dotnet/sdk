@@ -499,26 +499,30 @@ Copyright (c) .NET Foundation. All rights reserved.
 
   </Target>
 
+  <!-- When this project is a referenced executable, its deps.json and runtimeconfig.json files are copied into the referencing project's
+       publish directory. With NoBuild, they're regenerated if the publish's SelfContained value differs from the build's.
+       Copy them whenever they differ, because a newer copy in the publish directory can describe a different deployment model. -->
   <Target Name="AddDepsJsonAndRuntimeConfigToPublishItemsForReferencingProjects"
-          DependsOnTargets="_ComputeUseBuildDependencyFile"
+          DependsOnTargets="_ComputeUseBuildDependencyFile;
+                            _GenerateRuntimeFilesForNoBuildPublish"
           BeforeTargets="GetCopyToPublishDirectoryItems"
           Condition="'$(HasRuntimeOutput)' == 'true'">
 
     <ItemGroup Condition="'$(GenerateDependencyFile)' == 'true'">
       <AllPublishItemsFullPathWithTargetPath Include="$(ProjectDepsFilePath)"
                                       TargetPath="$([System.IO.Path]::GetFileName($(ProjectDepsFilePath)))"
-                                      CopyToPublishDirectory="PreserveNewest"
+                                      CopyToPublishDirectory="IfDifferent"
                                       Condition="'$(_UseBuildDependencyFile)' == 'true'"/>
       <AllPublishItemsFullPathWithTargetPath Include="$(PublishDepsFilePath)"
                                       TargetPath="$([System.IO.Path]::GetFileName($(PublishDepsFilePath)))"
-                                      CopyToPublishDirectory="PreserveNewest"
+                                      CopyToPublishDirectory="IfDifferent"
                                       Condition="'$(PublishDepsFilePath)' != '' and '$(_UseBuildDependencyFile)' != 'true'"/>
     </ItemGroup>
 
     <ItemGroup Condition=" '$(GenerateRuntimeConfigurationFiles)' == 'true'">
       <AllPublishItemsFullPathWithTargetPath Include="$(ProjectRuntimeConfigFilePath)"
                                 TargetPath="$([System.IO.Path]::GetFileName($(ProjectRuntimeConfigFilePath)))"
-                                CopyToPublishDirectory="PreserveNewest" />
+                                CopyToPublishDirectory="IfDifferent" />
 
 
     </ItemGroup>
