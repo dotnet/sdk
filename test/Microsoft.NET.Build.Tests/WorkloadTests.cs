@@ -88,7 +88,7 @@ namespace Microsoft.NET.Build.Tests
             var testProject = new TestProject()
             {
                 Name = "WorkloadTest",
-                TargetFrameworks = $"{ToolsetInfo.CurrentTargetFramework}-android;{ToolsetInfo.CurrentTargetFramework}-ios"
+                TargetFrameworks = $"{ToolsetInfo.CurrentTargetFramework}-missingworkloadtestplatform;{ToolsetInfo.CurrentTargetFramework}"
             };
 
             var testAsset = TestAssetsManager
@@ -99,14 +99,9 @@ namespace Microsoft.NET.Build.Tests
                 .Should()
                 .Fail()
                 .And
-                .HaveStdOutContaining("NETSDK1147");
-
-            //  Until https://github.com/NuGet/Home/issues/10872 is fixed, only one of the errors will be reported when restoring
-            //  Once that is fixed we should add the following checks:
-            //  .And
-            //  .HaveStdOutContaining("ios")
-            //  .And
-            //  .HaveStdOutContaining("android");
+                .HaveStdOutContaining("NETSDK1147")
+                .And
+                .HaveStdOutContaining("microsoft-net-sdk-missingtestworkload");
         }
 
         [TestMethod]
@@ -115,7 +110,7 @@ namespace Microsoft.NET.Build.Tests
             var testProject = new TestProject()
             {
                 Name = "WorkloadTest",
-                TargetFrameworks = $"{ToolsetInfo.CurrentTargetFramework}-android;{ToolsetInfo.CurrentTargetFramework}-ios"
+                TargetFrameworks = $"{ToolsetInfo.CurrentTargetFramework}-missingworkloadtestplatform;{ToolsetInfo.CurrentTargetFramework}"
             };
 
             var testAsset = TestAssetsManager
@@ -128,7 +123,7 @@ namespace Microsoft.NET.Build.Tests
                 .And
                 .HaveStdOutContaining("NETSDK1147")
                 .And
-                .HaveStdOutContaining("android");
+                .HaveStdOutContaining("microsoft-net-sdk-missingtestworkload");
         }
 
         [TestMethod]
