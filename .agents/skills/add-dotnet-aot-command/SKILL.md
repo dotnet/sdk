@@ -30,14 +30,20 @@ Do not hard-code the target framework; the projects and harness discover `$(SdkT
 
 ## Non-negotiable contracts
 
-1. **One CLI, two execution bubbles.** Reuse shared definitions, implementations, helpers, and resources.
+1. **One CLI, two execution bubbles.**
+   Reuse shared definitions, implementations, helpers, and resources.
    Do not create an AOT-only parser or command copy when the managed owner can be linked.
-2. **Eligibility is an allowlist.** Unknown options, ambiguous operands, dynamic parser extensions, and unsupported combinations fall back to managed execution.
-3. **Fallback has a commit point.** Complete every fallback predicate before command output, command telemetry ownership, file/cache mutation, restore, build, or process launch.
+2. **Eligibility is an allowlist.**
+   Unknown options, ambiguous operands, dynamic parser extensions, and unsupported combinations fall back to managed execution.
+3. **Fallback has a commit point.**
+   Complete every fallback predicate before command output, command telemetry ownership, file/cache mutation, restore, build, or process launch.
    Split probing from execution or buffer output if necessary.
-4. **Precedence is behavior.** Preserve ordering among built-ins, external/tool commands, projects, explicit files, positional files, and shorthand forms.
-5. **The native artifact is the test subject.** Managed builds and in-process tests do not replace a clean Native AOT publish, native test run, assembled `dn` run, or platform run.
-6. **Size is part of the change.** Report the native-library delta and largest rooted dependencies for meaningful closure changes.
+4. **Precedence is behavior.**
+   Preserve ordering among built-ins, external/tool commands, projects, explicit files, positional files, and shorthand forms.
+5. **The native artifact is the test subject.**
+   Managed builds and in-process tests do not replace a clean Native AOT publish, native test run, assembled `dn` run, or platform run.
+6. **Size is part of the change.**
+   Report the native-library delta and largest rooted dependencies for meaningful closure changes.
 
 ## How the AOT CLI is assembled
 
@@ -173,22 +179,33 @@ The completion report must name supported/unsupported shapes, commit point, shar
 - **MSBuild XML comments cannot contain `--`** (`MSB4024`) or end with `-`.
 - **`Microsoft.Build` does not flow transitively from `Cli.Utils`** because its reference excludes the runtime asset.
   Keep required direct MSBuild packages and target imports in `AotDependencies.props`.
-- **`DotnetCsproj` is defined for dotnet-aot.** A newly linked file can expose extra conditional code.
+- **`DotnetCsproj` is defined for dotnet-aot.**
+  A newly linked file can expose extra conditional code.
   Inspect that closure and narrow the owning conditional; do not copy a helper merely to avoid tracing it.
-- **Do not pass `-noRestore` with `-getItem`.** The response file already appends it (`MSB1001`).
-- **`dotnet-aot.Tests` uses Microsoft.Testing.Platform.** Invoke the [`run-tests`](../run-tests/SKILL.md) skill for a focused managed iteration and use `run-aot-tests.ps1` for native execution.
-- **Existing tests may assert exclusions.** Search before enabling a command; an intentional `DoesNotContain` can need a carefully justified inversion.
-- **Completion eligibility is cursor-context-sensitive.** Root command and option labels can come from shared definitions.
+- **Do not pass `-noRestore` with `-getItem`.**
+  The response file already appends it (`MSB1001`).
+- **`dotnet-aot.Tests` uses Microsoft.Testing.Platform.**
+  Invoke the [`run-tests`](../run-tests/SKILL.md) skill for a focused managed iteration and use `run-aot-tests.ps1` for native execution.
+- **Existing tests may assert exclusions.**
+  Search before enabling a command; an intentional `DoesNotContain` can need a carefully justified inversion.
+- **Completion eligibility is cursor-context-sensitive.**
+  Root command and option labels can come from shared definitions.
   Once the input selects a command, fall back before producing output so managed parser configuration owns template, project, package, and other command-specific providers.
-- **A Roslyn pragma is not native-publish evidence.** ILC can report the same trim/AOT warning during publish.
+- **A Roslyn pragma is not native-publish evidence.**
+  ILC can report the same trim/AOT warning during publish.
   Use **dotnet-aot-compat**, keep suppression scope narrow, and reference an existing tracking issue for temporary dependency warnings.
   Ask the user before creating a new issue.
-- **A shared Native AOT library is not a standalone AOT app.** On each affected OS, check interaction with native libraries and process-global state already loaded by the host.
-- **Flat layouts can hide SDK-root defects.** Use `-Layout Separated`.
-- **External resources are SDK-root inputs.** A resource-mode test layout must contain the managed owner assemblies and culture directories under the versioned SDK directory.
+- **A shared Native AOT library is not a standalone AOT app.**
+  On each affected OS, check interaction with native libraries and process-global state already loaded by the host.
+- **Flat layouts can hide SDK-root defects.**
+  Use `-Layout Separated`.
+- **External resources are SDK-root inputs.**
+  A resource-mode test layout must contain the managed owner assemblies and culture directories under the versioned SDK directory.
   Copying only `dotnet-aot` and `dotnet.dll` can silently force neutral fallback.
-- **Run real redist checks outside the repository tree.** The repository `global.json` names `.dotnet` as an SDK search path, so invoking a redist muxer from below the checkout can select the bootstrap SDK and invalidate SDK-root and external-resource evidence.
-- **ExternalAll preflight is an eligibility predicate.** Validate every neutral owner and table before provider registration, telemetry, parser construction, or output.
+- **Run real redist checks outside the repository tree.**
+  The repository `global.json` names `.dotnet` as an SDK search path, so invoking a redist muxer from below the checkout can select the bootstrap SDK and invalidate SDK-root and external-resource evidence.
+- **ExternalAll preflight is an eligibility predicate.**
+  Validate every neutral owner and table before provider registration, telemetry, parser construction, or output.
   Localized candidate failures may continue parent fallback; neutral failures must enter managed fallback before the commit point.
 
 ## Reviewer workflow

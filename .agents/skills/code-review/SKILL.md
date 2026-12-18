@@ -47,8 +47,10 @@ git branch --show-current
 If the branches are the same, go to Step 2.
 If not, ask the user which option to use:
 
-- **Check out the branch (recommended).** The review can then read the surrounding code: MSBuild targets, callers, test assets, and related SDK areas.
-- **Use the GitHub diff only.** The working tree does not change, but the review cannot read the surrounding code, so it is less accurate.
+- **Check out the branch (recommended).**
+  The review can then read the surrounding code: MSBuild targets, callers, test assets, and related SDK areas.
+- **Use the GitHub diff only.**
+  The working tree does not change, but the review cannot read the surrounding code, so it is less accurate.
 
 To check out the branch, first look for uncommitted changes:
 
@@ -71,7 +73,8 @@ gh pr checkout <number> --repo dotnet/sdk
 
 ## Step 2: Get the changes
 
-**PR review mode.** Use the `mcp_github_*` tools if the GitHub MCP server is available.
+**PR review mode.**
+Use the `mcp_github_*` tools if the GitHub MCP server is available.
 If not, use the equivalent `gh` commands.
 
 1. PR details: `mcp_github_pull_request_read`, method `get` (title, description, base branch, author).
@@ -81,7 +84,8 @@ If not, use the equivalent `gh` commands.
 4. Existing review comments: method `get_review_comments`.
    Do not repeat these comments.
 
-**Local review mode.** Use `git`:
+**Local review mode.**
+Use `git`:
 
 1. Find which changes to review: unstaged (`git diff`), staged (`git diff --staged`), all uncommitted (`git diff HEAD`), or the branch compared to its base (`git diff <base>...HEAD`).
    If this is not clear, ask the user.

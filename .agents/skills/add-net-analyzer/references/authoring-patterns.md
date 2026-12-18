@@ -41,7 +41,8 @@ public sealed class ExampleAnalyzer : DiagnosticAnalyzer
 
 Non-negotiable bits:
 
-- **No state in analyzer fields.** One analyzer instance is reused across many compilations, so a field written during analysis is a correctness bug, not just a leak — and immutability is not sufficient.
+- **No state in analyzer fields.**
+  One analyzer instance is reused across many compilations, so a field written during analysis is a correctness bug, not just a leak — and immutability is not sufficient.
   A field must hold nothing derived from a compiler API: an `ImmutableArray<INamedTypeSymbol>` is immutable and still roots the compilation it came from.
   Compiler data that is itself constant is fine, such as the `ImmutableArray<SyntaxKind>` of kinds you register for.
   Everything per-compilation is computed in the compilation-start action and reaches the nested callbacks by closure or by a per-compilation state object.
@@ -50,7 +51,8 @@ Non-negotiable bits:
   Never look a type up per-node, and never register the inner action before the bail-out checks.
 - Prefer `IOperation` (`RegisterOperationAction`, `RegisterOperationBlockStartAction`) over syntax actions: it is language-agnostic, so one analyzer covers C# and VB.
   The fixer does not come along for free — it edits syntax, so expect per-language work there even when the analyzer is shared.
-- **Match with a pattern, not a check-then-extract pair.** `if (operation is IInvocationOperation { TargetMethod: { Name: "Slice" } method })` keeps the matched shape and the data you need as one expression; a `Kind` test followed by a cast and a property read is two things that have to stay in sync.
+- **Match with a pattern, not a check-then-extract pair.**
+  `if (operation is IInvocationOperation { TargetMethod: { Name: "Slice" } method })` keeps the matched shape and the data you need as one expression; a `Kind` test followed by a cast and a property read is two things that have to stay in sync.
   Where the shape isn't obvious, one comment giving the source it matches (`// span.Slice(0, n)`) beats a prose description of it.
 - **`RegisterSymbolStartAction` when the rule needs per-symbol state and a decision at symbol end**, in preference to a compilation-end action.
   Symbol-end diagnostics surface live in the IDE; compilation-end ones never do — they appear only in a complete build.
@@ -82,14 +84,17 @@ Unit tests prove the rule fires; they say nothing about how often it is wrong, s
   It is its own localizable string.
 - Build edits with `DocumentEditor` + `SyntaxGenerator` rather than raw `SyntaxFactory` — it keeps a fixer language-agnostic and gives you a single changed document at the end.
   It does **not** move trivia for you: when you replace a node, carry the original's trivia across explicitly (`WithTriviaFrom`), or the user loses their comments.
-- **Parenthesize any expression you substitute into an arbitrary context.** Replacing `And(y, z)` with `y & z` inside `x * …` silently changes the meaning.
+- **Parenthesize any expression you substitute into an arbitrary context.**
+  Replacing `And(y, z)` with `y & z` inside `x * …` silently changes the meaning.
   Add `Simplifier.Annotation` to the parentheses you introduce: the code-fix pipeline runs the simplifier over annotated nodes and drops the ones that turn out to be redundant, so you can parenthesize unconditionally rather than reasoning about precedence at each site.
   Check [In this repo](#in-this-repo) before hand-rolling this — there is a helper that applies the annotation for you.
-- **Preserve semantics where doing so is trivial.** Precedence (see the bullet above), operand and evaluation order, overflow, rounding — if the fix can keep the original meaning without meaningful extra work, it should.
+- **Preserve semantics where doing so is trivial.**
+  Precedence (see the bullet above), operand and evaluation order, overflow, rounding — if the fix can keep the original meaning without meaningful extra work, it should.
   Arithmetic deserves the most care, because a rewrite there changes results silently instead of failing to compile.
   Where preserving it is not trivial the fix may still change semantics, but it must say so — suffix the action with `(may change semantics)`, and offer the semantics-preserving fix alongside it when both readings are reasonable.
   The failure mode is a title that reads as pure cleanup.
-- **Make a reasonable effort to produce valid output.** If the fix can reach a correct form with the information it has, it should; most rewrites have one clear target and should generate valid code for the shapes they handle.
+- **Make a reasonable effort to produce valid output.**
+  If the fix can reach a correct form with the information it has, it should; most rewrites have one clear target and should generate valid code for the shapes they handle.
   That does not mean the fixed document must always compile — the original code may already be broken, or further user edits may still be required, and neither is a reason to decline.
   A fixer that never produces correct code in any shape is probably not worth offering; one that falls short in some edge cases is still valuable.
   The failure mode is withholding a useful fix because it cannot guarantee compilation.
@@ -160,9 +165,11 @@ That means:
 - Real **incorrectness**, but not everywhere.
   Merging happens at the *text* level, through an interval tree of `TextChange`s, so the question is whether the edits conflict as spans — not whether the diagnostics share a parent node.
   What conflicts:
-  - **Nested or overlapping rewrites.** For `Add(x, Add(y, z))` one fix wants `x + Add(y, z)` and the other `Add(x, y + z)`; the spans overlap.
+  - **Nested or overlapping rewrites.**
+    For `Add(x, Add(y, z))` one fix wants `x + Add(y, z)` and the other `Add(x, y + z)`; the spans overlap.
   - **The same node rewritten into two different shapes** — one overload added per pass.
-  - **Two insertions at the same position.** An empty span cannot overlap anything, so these are easy to miss, but the merger rejects them as ambiguous: it cannot know which order you meant.
+  - **Two insertions at the same position.**
+    An empty span cannot overlap anything, so these are easy to miss, but the merger rejects them as ambiguous: it cannot know which order you meant.
     This is the usual reason a fixer that *adds* a member, overload, or argument fixes only one diagnostic per pass.
 
   And the loss is per-fix, not per-edit: one conflicting hunk discards **every** change that fix made to the document.
@@ -229,25 +236,31 @@ public async Task Match_ReportsDiagnostic(string typeName)
 }
 ```
 
-- **Use raw string literals for embedded sources.** Not for the escaping — for the indentation.
+- **Use raw string literals for embedded sources.**
+  Not for the escaping — for the indentation.
   A `@"..."` source has to start at column 0, so it collides with the test method's own indentation and becomes hard to scan.
   The `// lang=C#-test` comment gives the IDE syntax colorization inside the literal.
 - Markup: `[|...|]` when the rule has a single ID; `{|EXAMPLE0001:...|}` when the file exercises more than one ID or you need to be explicit.
   With a single rule, keep the ID out of test *names* too.
   Use `Diagnostic(Rule).WithLocation(...).WithArguments(...)` only when asserting message arguments.
-- **Collapse mechanical permutations into data rows.** When the scaffolding is identical from test to test and only a type or method name varies, N near-identical test methods are noise; the rows *are* the signal, lining the cases up where you can see at a glance which are covered and which are missing.
+- **Collapse mechanical permutations into data rows.**
+  When the scaffolding is identical from test to test and only a type or method name varies, N near-identical test methods are noise; the rows *are* the signal, lining the cases up where you can see at a glance which are covered and which are missing.
   The limit: no logic in the test body driven by the data — only when input and expected output are mechanically transformable.
-- **Split by both behavior and language.** One scenario per test method, and a separate method per language, so a failure says immediately whether the bug is language-specific.
+- **Split by both behavior and language.**
+  One scenario per test method, and a separate method per language, so a failure says immediately whether the bug is language-specific.
   Split a large rule across partial-class files by scenario rather than one enormous file.
 - **Use realistic scenarios** — call APIs that would actually accept the input you're passing.
   A contrived call that couldn't compile in real code is a weak test.
-- **`LanguageVersion` and `ReferenceAssemblies` have defaults you will outgrow.** The harness pins an older C# version than you probably expect, so a test source using newer syntax must set it explicitly.
+- **`LanguageVersion` and `ReferenceAssemblies` have defaults you will outgrow.**
+  The harness pins an older C# version than you probably expect, so a test source using newer syntax must set it explicitly.
   The reference set likewise only carries the framework — add the packages your scenario needs.
 - Cover both languages.
   C# gets full coverage; VB needs at least mainline positive and negative cases, and full coverage if any syntax-specific code exists.
-- **When a fixer exists, write every test as a code-fix test.** A fix test with identical input and expected output asserts "diagnostic but no fix offered" or "no diagnostic"; a differing pair asserts both the diagnostic and the fix output.
+- **When a fixer exists, write every test as a code-fix test.**
+  A fix test with identical input and expected output asserts "diagnostic but no fix offered" or "no diagnostic"; a differing pair asserts both the diagnostic and the fix output.
   Don't split analyzer-only and fixer-only test classes.
-- **Enumerate the contexts where the rewrite is *invalid*, and pin each with a no-fix test.** The harness compiles the fixed output, but that only proves the shapes you thought to write down compile — its strictness is not coverage.
+- **Enumerate the contexts where the rewrite is *invalid*, and pin each with a no-fix test.**
+  The harness compiles the fixed output, but that only proves the shapes you thought to write down compile — its strictness is not coverage.
   Work out what the new form cannot do that the old one could: a conversion the old type had, a ref struct in an expression tree or held across an `await`, an overload that only binds the original type.
   If every fix test happens to use `var` or discard the result, that is the eligibility gap showing rather than a coincidence.
 - **Add trivia tests** — a source with comments and blank lines around the fixed node.
@@ -263,10 +276,13 @@ public async Task Match_ReportsDiagnostic(string typeName)
 Analyzers run on every keystroke in the IDE and on every build, so small savings — allocations especially — add up.
 Beyond the usual (no LINQ or allocating closures on per-node paths, cheapest predicate first, don't re-query the semantic model for something the `IOperation` already carries):
 
-- **Scope every cache to the compilation.** The closure of the `RegisterCompilationStartAction` lambda is the right holder: when the IDE drops a compilation it drops the registered actions with it, and the caches go too.
+- **Scope every cache to the compilation.**
+  The closure of the `RegisterCompilationStartAction` lambda is the right holder: when the IDE drops a compilation it drops the registered actions with it, and the caches go too.
   A cache in a `static` or in an analyzer field outlives the compilation and keeps it alive.
-- **Cache negative results too.** If you look up whether a symbol carries an attribute, cache the "no" as well, or every subsequent hit repeats the lookup.
-- **When the rule is trying to match an invocation to a set of library methods, build the lookup once.** If the rule is trying to find all invocations of a specific set of library methods (or generally all references to a library member), where each member will have a slightly different set of applied rules, build the mapping of member->kind up front.
+- **Cache negative results too.**
+  If you look up whether a symbol carries an attribute, cache the "no" as well, or every subsequent hit repeats the lookup.
+- **When the rule is trying to match an invocation to a set of library methods, build the lookup once.**
+  If the rule is trying to find all invocations of a specific set of library methods (or generally all references to a library member), where each member will have a slightly different set of applied rules, build the mapping of member->kind up front.
   The per-node action is then one dictionary probe rather than N `Contains` calls on every invocation in the compilation.
 - Don't compare symbols by `ToDisplayString()` or `Name`.
   It allocates, and it's wrong for identity — use `SymbolEqualityComparer.Default`.

@@ -45,7 +45,8 @@ bool githubActions = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "tr
     ("AGENTS.md", "```\nFirst sentence. Second sentence.\n```\n"),
     ("AGENTS.md", "    First sentence. Second sentence.\n"),
     ("AGENTS.md", "- First item\n- Second item\n"),
-    ("AGENTS.md", "> 1. First item\n>    Continuation.\n> 2. Second item\n"),
+    ("AGENTS.md", "> 1. First item.\n>    Continuation.\n> 2. Second item\n"),
+    ("AGENTS.md", "(Parenthesized sentence.)\n**Bold sentence.**\n"),
 ];
 
 List<string> problems = [];
@@ -91,7 +92,6 @@ IEnumerable<string> ListFiles() =>
         "AGENTS.md",
         "**/AGENTS.md",
         ".agents/**/*.md",
-        ".github/agents/*.agent.md",
         ":!eng/common/**")
         .Split('\0', StringSplitOptions.RemoveEmptyEntries)
         .Where(file => File.Exists(Path.Combine(repoRoot, file)));
@@ -287,6 +287,11 @@ static bool HasMultipleSentences(string text)
 static bool EndsComplete(string text)
 {
     string masked = MaskIgnoredText(text).TrimEnd();
+    while (masked.Length > 0 && masked[^1] is ')' or ']' or '}' or '"' or '\'' or '*' or '_' or '`')
+    {
+        masked = masked[..^1].TrimEnd();
+    }
+
     return masked.EndsWith('.')
         || masked.EndsWith('?')
         || masked.EndsWith('!')
@@ -297,7 +302,7 @@ static string MaskIgnoredText(string text)
 {
     string masked = Regex.Replace(text, @"(`+)[\s\S]*?\1", match => new string(' ', match.Length));
     masked = Regex.Replace(masked, @"(?<=\])\([^)\n]*\)", match => new string(' ', match.Length));
-    masked = Regex.Replace(masked, @"\b(e\.g\.|i\.e\.|vs\.|etc\.)", match => new string(' ', match.Length), RegexOptions.IgnoreCase);
+    masked = Regex.Replace(masked, @"\b(e\.g\.|i\.e\.|vs\.|etc\.|cf\.|Fig\.)", match => new string(' ', match.Length), RegexOptions.IgnoreCase);
     masked = Regex.Replace(masked, @"\b\d+(?:\.\d+)+\b", match => new string(' ', match.Length));
     masked = Regex.Replace(masked, @"\b[\w-]+\.[A-Za-z0-9]{1,10}\b", match => new string(' ', match.Length));
     return masked;

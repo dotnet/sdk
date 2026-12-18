@@ -38,10 +38,14 @@ Below the project root the folder layout is unchanged, so `src/NetAnalyzers/Core
 
 ## What reliably breaks on a straight copy
 
-- **Tests are MSTest here, xUnit upstream.** The [`migrate-xunit-to-mstest`](../../migrate-xunit-to-mstest/SKILL.md) skill carries the attribute, assertion, and lifecycle mapping — load it rather than re-deriving one.
+- **Tests are MSTest here, xUnit upstream.**
+  The [`migrate-xunit-to-mstest`](../../migrate-xunit-to-mstest/SKILL.md) skill carries the attribute, assertion, and lifecycle mapping — load it rather than re-deriving one.
   Two things it cannot know about this repo: `xunit.TheoryData<...>` maps to the `Test.Utilities.TheoryData<...>` shim (up to 4 type args, already an `IEnumerable<object[]>` for `[DynamicData]`) rather than to a hand-written sequence, and a skipped test cites an issue — `[TestMethod]` + `[Ignore("https://github.com/dotnet/sdk/issues/N")]`.
 
-- **Rule IDs drift.** The ID the upstream PR used is very likely taken now.
+- **Rule IDs drift.**
+  The ID the upstream PR used is very likely taken now.
   Re-allocate with `scripts/NextDiagnosticId.cs` and rename every occurrence — analyzer, `AnalyzerReleases.Unshipped.md`, test markup (`{|CA####:...|}`), and doc comments.
-- **Nullable reference warnings are errors.** Upstream code predating a nullable annotation change will not compile.
-- **`RS0030` (banned `new DiagnosticDescriptor(...)`) did not migrate.** It is a convention here rather than an enforced rule; still use `DiagnosticDescriptorHelper.Create`.
+- **Nullable reference warnings are errors.**
+  Upstream code predating a nullable annotation change will not compile.
+- **`RS0030` (banned `new DiagnosticDescriptor(...)`) did not migrate.**
+  It is a convention here rather than an enforced rule; still use `DiagnosticDescriptorHelper.Create`.
