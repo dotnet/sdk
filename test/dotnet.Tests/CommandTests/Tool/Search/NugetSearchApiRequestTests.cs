@@ -377,6 +377,12 @@ public class NugetSearchApiRequestTests
             List<ManualTimer> due = [];
             lock (_gate)
             {
+                // Fail rather than silently advancing nothing, so a request that ignores this provider cannot fall back to a real timer.
+                if (!_timers.Any(timer => timer.DueAt is not null))
+                {
+                    throw new InvalidOperationException("No timer created by this provider is armed.");
+                }
+
                 _now += delta;
                 foreach (ManualTimer timer in _timers)
                 {
