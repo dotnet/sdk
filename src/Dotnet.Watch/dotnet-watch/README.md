@@ -213,7 +213,11 @@ The method is called on a background thread. When the app restarts after a rude 
 
 The diagnostics are sent in a `ReportDiagnostics` request of the binary protocol, so the named pipe and WebSocket transports support it. The browser receives the same pairs in a `ReportDiagnostics` JSON message, but Blazor WebAssembly apps do not call the handler. The agent and the client must have the same version, because an older agent closes the connection on an unknown request.
 
-**Planned:** an optional `static void ReportUpdateStarted()` method, so that a UI framework can show that Hot Reload is in progress. `dotnet watch` will call it for each batch of file changes, before it compiles them. It needs a new request type.
+A handler type can also declare `static void ReportUpdateStarted()` to show that Hot Reload is in progress.
+`dotnet watch` queues the notification on the first file change, before it collects more changes or compiles them.
+The agent calls the handler on a background thread, before it reports diagnostics or applies updates.
+If the file changes cancel each other out, the agent reports the previous diagnostics again.
+This uses the same binary transports as `ReportDiagnostics` and is not supported on Blazor WebAssembly.
 
 ## Contribution
 

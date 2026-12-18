@@ -89,6 +89,9 @@ internal abstract class HotReloadClient(ILogger logger, ILogger agentLogger) : I
     /// <param name="cancellationToken">Cancellation token. The cancellation should trigger on process terminatation.</param>
     public abstract Task InitialUpdatesAppliedAsync(CancellationToken cancellationToken);
 
+    public virtual Task ReportUpdateStartedAsync(CancellationToken applyOperationCancellationToken)
+        => Task.CompletedTask;
+
     /// <summary>
     /// Queues a notification that invokes <c>ReportDiagnostics</c> metadata update handlers in the target process.
     /// </summary>
