@@ -65,12 +65,13 @@ function InitializeCustomSDKToolset {
 
 function GetTestRuntimeSpecs {
   local runtime_specs=("6.0" "aspnetcore@6.0.36" "7.0" "8.0" "9.0" "10.0")
-  local net110_version
-  net110_version=$(ReadVersionProperty "Net110PackageVersion" "ManualVersions.props")
-  if [[ -z "$net110_version" ]]; then
-    echo "Missing Net110PackageVersion in eng/ManualVersions.props." >&2
+  local net110_patch
+  net110_patch=$(ReadVersionProperty "VersionFeature110" "Versions.props")
+  if [[ -z "$net110_patch" ]]; then
+    echo "Missing VersionFeature110 in eng/Versions.props." >&2
     return 1
   fi
+  local net110_version="11.0.$net110_patch"
   # Generated test apps still target net11 even after the current runtime packs move to net12.
   runtime_specs+=("$net110_version" "aspnetcore@$net110_version")
 
