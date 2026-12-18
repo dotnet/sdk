@@ -52,6 +52,9 @@ Guidance for changes under `test/`.
   - Do not use arbitrary short timeouts, and do not make an assertion weaker so that it
     accepts nondeterministic results
     ([#55618](https://github.com/dotnet/sdk/pull/55618), [#54801](https://github.com/dotnet/sdk/pull/54801)).
+    To test timeout behavior, inject a `TimeProvider` and advance a manual clock while
+    the operation waits on a gate, instead of racing real delays against a real timeout
+    ([#57654](https://github.com/dotnet/sdk/issues/57654)).
   - Give each theory case its own test directory, so that a second local run still
     passes ([#11317](https://github.com/dotnet/sdk/pull/11317), [#16521](https://github.com/dotnet/sdk/pull/16521)).
 - **Audit before raising parallelism.** New MSTest projects are repo-defaulted to `None`
