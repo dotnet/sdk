@@ -115,6 +115,11 @@ first-run setup from modifying the Windows user PATH.
 ### Flag user-visible behavior
 
 Call out intentional user-visible behavior or contract changes in the final handoff.
+User-facing documentation lives in [dotnet/docs](https://github.com/dotnet/docs), so also
+state whether the change needs a dotnet/docs update. Use the
+[`update-docs` skill](.agents/skills/update-docs/SKILL.md#check-user-facing-documentation-dotnetdocs)
+to route it. Recommend labels and dotnet/docs issues in the handoff; do not apply labels or
+file issues unless asked.
 
 ### Do not hand-edit generated files
 
@@ -204,3 +209,5 @@ If the change is genuinely internal and unobservable to users, contributors, or 
 Correct once: when a task fixes a recurring agent failure, also fix its cause in the harness
 (the owning `AGENTS.md`, skill, memory file, test, or analyzer) so the same correction is not
 needed again; `update-docs` lists where each kind of fix belongs.
+
+For AI artifact ownership, change requests, review, and retirement, see [AI artifacts](documentation/project-docs/ai-artifacts.md).
