@@ -81,6 +81,10 @@ Guidance for changes under `test/`.
   3. **`[DoNotParallelize]`** only when the code under test also shares state a lock cannot
      cover (a process-wide static cache, for example) — it defers the whole class to a
      serial tail. Say in a comment why a lock is insufficient.
+- **Diagnose shared-state leaks and hangs.** Set
+  `DOTNET_SDK_TEST_STATE_DIAGNOSTICS=1`; use `TestAmbientState` for intentional process-wide
+  writes. See [test-state-diagnostics.md](../documentation/project-docs/test-state-diagnostics.md)
+  for logged events, checkpoints, deadlines, and the `SdkTestStateDiagnosticsHooks=false` opt-out.
 - **MSTest output is live.** `test/testconfig.json` is copied beside each MSTest
   test executable as `<AssemblyName>.testconfig.json`, so console, trace, and
   `TestContext` output is both captured in the result and shown while the test runs.
