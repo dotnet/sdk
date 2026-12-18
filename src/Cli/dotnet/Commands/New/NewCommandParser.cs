@@ -29,12 +29,8 @@ internal static class NewCommandParser
 
     public static Command ConfigureCommand(NewCommandDefinition definition)
     {
-        definition.ListCommand.FormatOption.Action = new RouteVerboseToStdErrAction<NewListOutputFormat>(
-            definition.ListCommand.FormatOption,
-            NewListOutputFormat.json);
-        definition.LegacyListCommand.FormatOption.Action = new RouteVerboseToStdErrAction<NewListOutputFormat>(
-            definition.LegacyListCommand.FormatOption,
-            NewListOutputFormat.json);
+        definition.ListCommand.FormatOption.RouteVerboseToStdErrWhen(NewListOutputFormat.json);
+        definition.LegacyListCommand.FormatOption.RouteVerboseToStdErrWhen(NewListOutputFormat.json);
 
         return NewCommandFactory.Create(GetEngineHost, definition);
 

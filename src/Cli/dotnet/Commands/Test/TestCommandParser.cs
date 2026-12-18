@@ -26,6 +26,7 @@ internal static class TestCommandParser
 
             case TestCommandDefinition.MicrosoftTestingPlatform mtp:
                 mtp.ArtifactsPathOption.ForwardAsLiteralPathProperty("ArtifactsPath");
+                mtp.ListTestsOption.RouteVerboseToStdErrWhen(TestCommandDefinition.MicrosoftTestingPlatform.ListTestsFormatJson);
                 var impl = new MicrosoftTestingPlatformTestCommand();
                 mtp.SetAction((parseResult, cancellationToken) => impl.Run(parseResult, isHelp: false, cancellationToken));
                 mtp.CustomHelpLayoutProvider = impl;
