@@ -130,6 +130,8 @@ Follow [CONVENTIONS.md](.github/memory/CONVENTIONS.md#dependency-management).
 ## Coding Style
 
 Follow [CONVENTIONS.md](.github/memory/CONVENTIONS.md) and the nearest area `AGENTS.md`.
+Format agent-facing Markdown with one sentence per line.
+Run `./.dotnet/dotnet scripts/CheckRepoConventions.cs` to validate it.
 
 ### Target framework properties
 
