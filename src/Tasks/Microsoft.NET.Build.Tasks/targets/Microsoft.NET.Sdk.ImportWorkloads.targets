@@ -19,7 +19,7 @@ Copyright (c) .NET Foundation. All rights reserved.
 
   <Target Name="GetSuggestedWorkloads"
           Returns="@(SuggestedWorkload)"
-          Condition="@(MissingWorkloadPack) != ''">
+          Condition="@(MissingWorkloadPack) != '' And '@(EolWorkload)' == ''">
     <ShowMissingWorkloads MissingWorkloadPacks="@(MissingWorkloadPack)"
                           NetCoreRoot="$(NetCoreRoot)"
                           NETCoreSdkVersion="$(NETCoreSdkVersion)"
@@ -33,7 +33,7 @@ Copyright (c) .NET Foundation. All rights reserved.
        Visual Studio to collect the workloads from the GetSuggestedWorkloads target -->
   <Target Name="_CheckForMissingWorkload"
         BeforeTargets="_CheckForInvalidConfigurationAndPlatform;_CheckForUnsupportedTargetPlatformIdentifier"
-        Condition="'@(MissingWorkloadPack)' != '' And '$(DesignTimeBuild)' != 'true'">
+        Condition="'@(MissingWorkloadPack)' != '' And '$(DesignTimeBuild)' != 'true' And '@(EolWorkload)' == ''">
 
     <ShowMissingWorkloads MissingWorkloadPacks="@(MissingWorkloadPack)"
                           NetCoreRoot="$(NetCoreRoot)"

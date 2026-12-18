@@ -35,7 +35,11 @@ Copyright (c) .NET Foundation. All rights reserved.
 
   <Target Name="_CheckForEolWorkloads" AfterTargets="_CheckForUnsupportedNETCoreVersion"
           Condition="'@(EolWorkload)' != '' and '$(CheckEolWorkloads)' == 'true'">
-    <NETSdkWarning ResourceName="WorkloadIsEol"
+    <NETSdkError Condition="'%(EolWorkload.IsError)' == 'true'"
+                 ResourceName="WorkloadIsEol"
+                 FormatArguments="%(EolWorkload.Identity);$([MSBuild]::ValueOrDefault('%(EolWorkload.Url)', 'https://aka.ms/dotnet-core-support'))" />
+    <NETSdkWarning Condition="'%(EolWorkload.IsError)' != 'true'"
+                   ResourceName="WorkloadIsEol"
                    FormatArguments="%(EolWorkload.Identity);$([MSBuild]::ValueOrDefault('%(EolWorkload.Url)', 'https://aka.ms/dotnet-core-support'))" />
   </Target>
 </Project>

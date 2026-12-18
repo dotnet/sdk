@@ -123,12 +123,16 @@ Copyright (c) .NET Foundation. All rights reserved.
        Visual Studio to collect the workloads from the GetSuggestedWorkloads target -->
   <Target Name="_CheckForUnsupportedTargetPlatformIdentifier"
           BeforeTargets="_CheckForInvalidConfigurationAndPlatform;RunResolvePackageDependencies;GetFrameworkPaths;GetReferenceAssemblyPaths;CollectPackageReferences"
-          Condition="'$(TargetPlatformIdentifier)' != '' and '$(TargetFrameworkIdentifier)' == '.NETCoreApp' and $([MSBuild]::VersionGreaterThanOrEquals($(TargetFrameworkVersion), 5.0)) And ('$(DesignTimeBuild)' != 'true' Or '@(MissingWorkloadPack)' == '')" >
+          Condition="'$(TargetPlatformIdentifier)' != '' and '$(TargetFrameworkIdentifier)' == '.NETCoreApp' and $([MSBuild]::VersionGreaterThanOrEquals($(TargetFrameworkVersion), 5.0)) And ('$(DesignTimeBuild)' != 'true' Or '@(MissingWorkloadPack)' == '') And ('$(TargetPlatformPackageId)' == '' Or '@(PackageReference->AnyHaveMetadataValue('Identity', '$(TargetPlatformPackageId)'))' != 'true')" >
 
     <PropertyGroup>
       <TargetPlatformSupported Condition="'$(TargetPlatformIdentifier)' == 'Windows'">true</TargetPlatformSupported>
       <UseWorkloadsSpecificError Condition="($(TargetPlatformIdentifier) == 'ios' or $(TargetPlatformIdentifier) == 'tvos' or $(TargetPlatformIdentifier) == 'maccatalyst' or $(TargetPlatformIdentifier) == 'android' or $(TargetPlatformIdentifier.StartsWith('browser'))) and '$(MSBuildEnableWorkloadResolver)' != 'true'">true</UseWorkloadsSpecificError>
     </PropertyGroup>
+
+    <NETSdkError Condition="'$(TargetPlatformSupported)' != 'true' and '$(TargetPlatformPackageId)' != ''"
+                 ResourceName="MissingTargetPlatformPackageReference"
+                 FormatArguments="$(TargetPlatformPackageId);$(TargetFramework)" />
 
     <NETSdkError Condition="'$(TargetPlatformSupported)' != 'true' and '$(UseWorkloadsSpecificError)' != 'true'"
                  ResourceName="UnsupportedTargetPlatformIdentifier"
@@ -289,6 +293,8 @@ Copyright (c) .NET Foundation. All rights reserved.
 
   <!-- Hook for processing after target framework parsing (for example to customize output paths) -->
   <Import Project="$(AfterTargetFrameworkInferenceTargets)" Condition="$(AfterTargetFrameworkInferenceTargets) != ''" />
+  <Import Project="$(MSBuildThisFileDirectory)Microsoft.NET.Sdk.PlatformPackages.targets"
+          Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp' and '$(_TargetFrameworkVersionWithoutV)' != '' and '$(TargetPlatformIdentifier)' == 'android' and '$(_DisablePlatformPackages)' != 'true'" />
 
   <PropertyGroup>
     <ProduceReferenceAssembly Condition="'$(ProduceReferenceAssembly)' == '' and '$(TargetFrameworkIdentifier)' == '.NETCoreApp' and $([MSBuild]::VersionGreaterThanOrEquals($(TargetFrameworkVersion), 5.0)) and ('$(ProduceOnlyReferenceAssembly)' != 'true') and '$(MSBuildProjectExtension)' != '.fsproj'" >true</ProduceReferenceAssembly>

@@ -17,12 +17,6 @@ public class GivenDotnetWorkloadRestore : SdkTest
     [TestMethod]
     public void ProjectsThatDoNotSupportWorkloadsAreNotInspected()
     {
-        if (IsRunningInContainer())
-        {
-            // Skipping test in a Helix container environment due to read-only DOTNET_ROOT, which causes workload restore to fail when writing workload metadata.
-            return;
-        }
-
         var projectPath =
             TestAssetsManager
                 .CopyTestAsset(DcProjAssetName)
@@ -40,12 +34,6 @@ public class GivenDotnetWorkloadRestore : SdkTest
     [TestMethod]
     public void ProjectsThatDoNotSupportWorkloadsAndAreTransitivelyReferencedDoNotBreakTheBuild()
     {
-        if (IsRunningInContainer())
-        {
-            // Skipping test in a Helix container environment due to read-only DOTNET_ROOT, which causes workload restore to fail when writing workload metadata.
-            return;
-        }
-
         var projectPath =
             TestAssetsManager
                 .CopyTestAsset(TransitiveReferenceNoWorkloadsAssetName)
@@ -88,12 +76,6 @@ public class GivenDotnetWorkloadRestore : SdkTest
     [TestMethod]
     public void WorkloadRestoreSupportsSolutionFilterInput()
     {
-        if (IsRunningInContainer())
-        {
-            // Skipping test in a Helix container environment due to read-only DOTNET_ROOT, which causes workload restore to fail when writing workload metadata.
-            return;
-        }
-
         var projectPath =
             TestAssetsManager
                 .CopyTestAsset(SlnfAssetName)
@@ -105,6 +87,27 @@ public class GivenDotnetWorkloadRestore : SdkTest
             .Execute()
             .Should()
             .Pass();
+    }
+
+    [TestMethod]
+    public void WorkloadRestoreDoesNothingForWorkloadFreeAndroidProject()
+    {
+        TestProject testProject = new()
+        {
+            Name = "AndroidApp",
+            TargetFrameworks = $"{ToolsetInfo.CurrentTargetFramework}-android",
+            IsExe = true,
+        };
+
+        TestAsset testAsset = TestAssetsManager.CreateTestProject(testProject);
+
+        var result = new DotnetWorkloadCommand(Log, "restore")
+            .WithWorkingDirectory(Path.Combine(testAsset.Path, testProject.Name))
+            .Execute();
+
+        result.Should().Pass();
+        result.StdOut.Should().NotContain(string.Format(Commands.CliCommandStrings.WorkloadUpdateUpdateSucceeded, string.Empty).Trim());
+        result.StdOut.Should().NotContain(string.Format(Commands.CliCommandStrings.InstallingWorkloads, string.Empty).Trim());
     }
 
     private bool IsRunningInContainer()
