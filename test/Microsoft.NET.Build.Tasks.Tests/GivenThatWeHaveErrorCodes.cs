@@ -42,7 +42,8 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
             1213,
             1214,
             1219,
-            1223
+            1223,
+            1233
         };
 
         //ILLink lives in other repos and violated the _info requirement for no error code
@@ -83,6 +84,10 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
                     }
                 }
             }
+
+            // These codes are assigned on main (#56119) or reserved for main (#57434).
+            // Fill the gap after checking for duplicates so the test also works after forward flow.
+            codes.UnionWith([1245, 1246, 1247, 1248]);
 
             for (int i = 0; i < codes.Count; i++)
             {
