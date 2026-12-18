@@ -5,7 +5,8 @@ description: 'Regenerate Static Web Assets test baselines. USE FOR: fixing "gene
 
 # SWA Baseline Regeneration
 
-Baseline tests compare generated manifests against stored JSON files. When build output legitimately changes, baselines must be regenerated.
+Baseline tests compare generated manifests against stored JSON files.
+When build output legitimately changes, baselines must be regenerated.
 
 ## Error Signature
 
@@ -37,7 +38,8 @@ Baselines use template variables for path portability:
 
 ## How Baselines Work
 
-Baselines are **embedded resources** compiled into the test DLL via `Assembly.GetManifestResourceStream()`. The comparison flow:
+Baselines are **embedded resources** compiled into the test DLL via `Assembly.GetManifestResourceStream()`.
+The comparison flow:
 
 1. Test runs a full MSBuild build/publish against a test asset project
 2. Loads the generated `staticwebassets.build.json` manifest from intermediate output
@@ -76,7 +78,9 @@ Remove-Item Env:\ASPNETCORE_TEST_BASELINES
 
 ## Critical: Why Steps 4 and 5 Are Mandatory
 
-Step 2 writes new `.json` files to disk in `StaticWebAssetsBaselines/`, but they are **embedded resources**. The test DLL must be rebuilt (step 4) before the tests can read the updated baselines. Skipping step 4 means step 5 still compares against the old embedded baselines and will fail.
+Step 2 writes new `.json` files to disk in `StaticWebAssetsBaselines/`, but they are **embedded resources**.
+The test DLL must be rebuilt (step 4) before the tests can read the updated baselines.
+Skipping step 4 means step 5 still compares against the old embedded baselines and will fail.
 
 ## Alternative: Script-Based Regeneration
 

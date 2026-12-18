@@ -1,10 +1,12 @@
 # SWA Test Asset Catalog
 
-Test assets live under `test/TestAssets/TestProjects/`. Use `CreateAspNetSdkTestAsset("AssetName")` to copy one into an isolated temp directory.
+Test assets live under `test/TestAssets/TestProjects/`.
+Use `CreateAspNetSdkTestAsset("AssetName")` to copy one into an isolated temp directory.
 
 ## Choosing an Asset
 
-Pick the simplest asset that has the project shape you need. Prefer reusing an existing asset with runtime modifications over creating a new one.
+Pick the simplest asset that has the project shape you need.
+Prefer reusing an existing asset with runtime modifications over creating a new one.
 
 | Need | Asset |
 |------|-------|
@@ -56,7 +58,8 @@ Pick the simplest asset that has the project shape you need. Prefer reusing an e
 - **wwwroot**: In libraries — `AnotherClassLib/wwwroot/` (css, js), `ClassLibrary/wwwroot/` (js with versioned `.v4.js`)
 - **Used for**: P2P asset resolution (direct + transitive), compression, design-time, deferred asset groups
 - **Test classes**: `DeferredAssetGroupsIntegrationTest`, `StaticWebAssetsCompressionIntegrationTest`, `StaticWebAssetsDesignTimeTest`, `StaticWebAssetsIntegrationTest`
-- **Notes**: Best general-purpose P2P asset. Dynamic modification friendly — add items to `ClassLibrary.csproj` via `WithProjectChanges`.
+- **Notes**: Best general-purpose P2P asset.
+  Dynamic modification friendly — add items to `ClassLibrary.csproj` via `WithProjectChanges`.
 
 ### RazorAppWithPackageAndP2PReference
 - **SDK**: Web (app) + Razor (libraries, some packable)
@@ -64,7 +67,8 @@ Pick the simplest asset that has the project shape you need. Prefer reusing an e
 - **wwwroot**: In all libraries — css and js files
 - **Used for**: Combined P2P + NuGet package asset resolution, pack pipeline, scoped CSS, JS modules, V1 manifest compat
 - **Test classes**: `JsModulesIntegrationTest`, `LegacyStaticWebAssetsV1IntegrationTest`, `ScopedCssIntegrationTests`, `StaticWebAssetsIntegrationTest`
-- **Notes**: Most complex test asset. Requires `IsolatedNuGetPackageFolderAspNetSdkBaselineTest` base class for pack → restore → build tests.
+- **Notes**: Most complex test asset.
+  Requires `IsolatedNuGetPackageFolderAspNetSdkBaselineTest` base class for pack → restore → build tests.
 
 ### RazorComponentAppWithReferenceMultitarget
 - **SDK**: Web (app, single TFM) + Web/Library (lib, dual TFM)
@@ -81,9 +85,11 @@ Pick the simplest asset that has the project shape you need. Prefer reusing an e
 - **SDK**: Razor (lib, packable) + Web (three consumer variants)
 - **Projects**: `IdentityUILib.csproj` (packable), `IdentityUIConsumer.csproj`, `IdentityUIConsumerV4.csproj`, `IdentityUIConsumerV5.csproj`
 - **wwwroot**: `IdentityUILib/wwwroot/` — `V4/css/site.css`, `V4/js/site.js`, `V5/css/site.css`, `V5/js/site.js`
-- **Used for**: `StaticWebAssetGroupDefinition` feature — group selection via `IncludePattern`, `RelativePathPattern`, `ContentRootSuffix`. Has `StaticWebAssets.Groups.targets` for consumer-side group selection.
+- **Used for**: `StaticWebAssetGroupDefinition` feature — group selection via `IncludePattern`, `RelativePathPattern`, `ContentRootSuffix`.
+  Has `StaticWebAssets.Groups.targets` for consumer-side group selection.
 - **Test classes**: `AssetGroupsIntegrationTest`
-- **Notes**: Three consumer projects test default, V4, and V5 group selection. `StaticWebAssetBasePath=Identity`.
+- **Notes**: Three consumer projects test default, V4, and V5 group selection.
+  `StaticWebAssetBasePath=Identity`.
 
 ### FrameworkAssetsSample
 - **SDK**: Razor (lib, packable) + Web (consumer)
@@ -136,7 +142,8 @@ Pick the simplest asset that has the project shape you need. Prefer reusing an e
 - **wwwroot**: `index.html`, `main.js`
 - **Used for**: Advanced endpoint manipulation (`FilterStaticWebAssetEndpoints`, `UpdateStaticWebAssetEndpoints`), preload properties, fingerprinting
 - **Test classes**: `StaticWebAssetsFingerprintingTest`
-- **Notes**: Uses the low-level WebAssembly SDK directly. Has custom MSBuild targets that add preload attributes to endpoints.
+- **Notes**: Uses the low-level WebAssembly SDK directly.
+  Has custom MSBuild targets that add preload attributes to endpoints.
 
 ### RazorComponentAppMultitarget
 - **SDK**: Microsoft.NET.Sdk.Web

@@ -9,8 +9,12 @@ description: 'Author end-to-end Static Web Assets integration tests that exercis
 
 Every SWA integration test follows four steps:
 
-1. **Find a test asset** — search the catalog in [references/test-asset-catalog.md](references/test-asset-catalog.md). Prefer reusing an existing asset over creating a new one. If no asset has the right project shape, pick the closest one and modify it at runtime.
-2. **Copy and modify** — `CreateAspNetSdkTestAsset()` copies the asset to an isolated temp directory. Use `WithProjectChanges()` for csproj modifications and `File.WriteAllText()` for new files (.targets, .js, .css). Each test gets its own copy — changes never affect other tests.
+1. **Find a test asset** — search the catalog in [references/test-asset-catalog.md](references/test-asset-catalog.md).
+   Prefer reusing an existing asset over creating a new one.
+   If no asset has the right project shape, pick the closest one and modify it at runtime.
+2. **Copy and modify** — `CreateAspNetSdkTestAsset()` copies the asset to an isolated temp directory.
+   Use `WithProjectChanges()` for csproj modifications and `File.WriteAllText()` for new files (.targets, .js, .css).
+   Each test gets its own copy — changes never affect other tests.
 3. **Execute the action** — build, publish, or pack the project.
 4. **Assert on the right manifest** — choose the manifest that answers the question you're asking (see Manifest Selection below).
 
@@ -24,11 +28,13 @@ Read `src/StaticWebAssetsSdk/Architecture.md` for the authoritative reference on
 | Build or publish with baseline JSON comparison | `AspNetSdkBaselineTest` |
 | Pack, or pack → restore → build | `IsolatedNuGetPackageFolderAspNetSdkBaselineTest` |
 
-Use `AspNetSdkTest` when you only need to check specific properties on the manifest. Use baseline classes when you need to verify the entire manifest shape matches an expected snapshot.
+Use `AspNetSdkTest` when you only need to check specific properties on the manifest.
+Use baseline classes when you need to verify the entire manifest shape matches an expected snapshot.
 
 ## Dynamic Project Modification
 
-Never modify the source test asset on disk. The test infrastructure copies assets to a temp directory — modify that copy.
+Never modify the source test asset on disk.
+The test infrastructure copies assets to a temp directory — modify that copy.
 
 ### Modify .csproj via XDocument
 
@@ -66,7 +72,8 @@ The `identifier` parameter prevents temp directory collisions when multiple test
 | Endpoints | `staticwebassets.build.endpoints.json` | Only endpoints surviving group filtering | What the app will "see" at runtime. Use to verify endpoint routes, selectors, response headers, and that group exclusion actually removes endpoints. |
 | Publish | `staticwebassets.publish.json` | Assets scoped to publish output | Checking what ships in the published app. |
 
-The build manifest is **unfiltered** — it retains all asset variants so downstream consumers can select at restore time. To verify that a feature *excludes* content, check the **endpoints manifest**, not the build manifest.
+The build manifest is **unfiltered** — it retains all asset variants so downstream consumers can select at restore time.
+To verify that a feature *excludes* content, check the **endpoints manifest**, not the build manifest.
 
 ### How to load each
 
@@ -102,17 +109,22 @@ When a feature adds or modifies assets, verify the full chain — not just one l
 
 ## Test Scope Checklist
 
-Before writing tests, decide which scenarios need coverage. Ask these questions:
+Before writing tests, decide which scenarios need coverage.
+Ask these questions:
 
 - [ ] **Build** — Does the feature affect build-time asset resolution or the build manifest?
 - [ ] **Publish** — Does it change what gets published, publish paths, or the publish manifest?
 - [ ] **Pack** — Does it affect nupkg layout, the generated `.targets`, or the JSON manifest inside the package?
 - [ ] **Pack → Restore → Build** — Does the feature involve cross-package asset flow (e.g., a library consumed via PackageReference)?
 - [ ] **P2P reference** — Does it affect how assets propagate between projects via ProjectReference?
-- [ ] **Incremental build** — Must the feature survive modify-then-rebuild without a clean? (modify file → rebuild → assert manifest updated)
+- [ ] **Incremental build** — Must the feature survive modify-then-rebuild without a clean?
+  (modify file → rebuild → assert manifest updated)
 - [ ] **Group filtering** — Does it involve asset groups, deferred groups, or the FilterStaticWebAssetGroups task?
 
-Not every feature needs all of these. A change to pack layout only needs pack tests. A change to asset resolution during build needs build + possibly P2P tests. Use the checklist to avoid missing a scenario, not to mandate exhaustive coverage.
+Not every feature needs all of these.
+A change to pack layout only needs pack tests.
+A change to asset resolution during build needs build + possibly P2P tests.
+Use the checklist to avoid missing a scenario, not to mandate exhaustive coverage.
 
 ## Integration Test Patterns
 

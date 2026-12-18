@@ -1,7 +1,7 @@
 # File map: CLI command/option changes
 
-Reference tables for the `add-cli-command` skill. All paths are verified against the
-repo layout.
+Reference tables for the `add-cli-command` skill.
+All paths are verified against the repo layout.
 
 ## Add an option — files to touch
 
@@ -29,11 +29,9 @@ repo layout.
 
 ## Native AOT
 
-Static parsing and `--help` reach the AOT CLI via `Definitions` and `CreateCommandForGenericHelp`, and a newly
-registered command runs under AOT through the managed fallback. Commands whose managed `--help` is populated dynamically must be gated out of `CreateCommandForGenericHelp` under `CLI_AOT` and passed to `AotPrintHelpAction` in `NormalizeRootOptions`. To make a command
-execute **in-process** in the Native AOT binary — the `dotnet-aot`/`dn` source closure,
-`AotSourceFiles.props`, `#if CLI_AOT` gating, and the AOT tests — follow the
-**add-dotnet-aot-command** skill, which owns those file details.
+Static parsing and `--help` reach the AOT CLI via `Definitions` and `CreateCommandForGenericHelp`, and a newly registered command runs under AOT through the managed fallback.
+Commands whose managed `--help` is populated dynamically must be gated out of `CreateCommandForGenericHelp` under `CLI_AOT` and passed to `AotPrintHelpAction` in `NormalizeRootOptions`.
+To make a command execute **in-process** in the Native AOT binary — the `dotnet-aot`/`dn` source closure, `AotSourceFiles.props`, `#if CLI_AOT` gating, and the AOT tests — follow the **add-dotnet-aot-command** skill, which owns those file details.
 
 ## The two resx files
 

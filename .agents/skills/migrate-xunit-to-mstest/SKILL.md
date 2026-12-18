@@ -18,7 +18,8 @@ license: MIT
 
 # xUnit -> MSTest Migration
 
-Migrate a .NET test project from xUnit.net (v2 or v3) to MSTest v4. The outcome is a project that:
+Migrate a .NET test project from xUnit.net (v2 or v3) to MSTest v4.
+The outcome is a project that:
 
 - References MSTest v4 packages (or `MSTest.Sdk` 4.x) instead of `xunit*` / `xunit.v3.*`
 - Has every `[Fact]`/`[Theory]` rewritten as `[TestMethod]` and every assertion mapped to the MSTest equivalent
@@ -26,7 +27,8 @@ Migrate a .NET test project from xUnit.net (v2 or v3) to MSTest v4. The outcome 
 - Passes the same set of tests (modulo intentional changes documented below)
 - Preserves the **current test platform** (VSTest stays on VSTest; MTP stays on MTP)
 
-This is a **cross-framework** migration. Do not bundle it with a version upgrade or a platform switch in the same pass -- if both are needed, do this skill first, commit, then run `migrate-mstest-v3-to-v4` (if you stopped on v3) or `migrate-vstest-to-mtp`.
+This is a **cross-framework** migration.
+Do not bundle it with a version upgrade or a platform switch in the same pass -- if both are needed, do this skill first, commit, then run `migrate-mstest-v3-to-v4` (if you stopped on v3) or `migrate-vstest-to-mtp`.
 
 ## When to Use
 
@@ -43,55 +45,78 @@ This is a **cross-framework** migration. Do not bundle it with a version upgrade
 
 ## Response Guidelines
 
-- **Always identify the current xUnit version first.** State whether the project is on xUnit v2 (`xunit` 2.x) or xUnit v3 (`xunit.v3` / `xunit.v3.*`) before recommending changes. This grounds the migration advice -- some breaking-change steps only apply to one version.
-- **Always preserve the current test platform.** If the project runs on VSTest, keep VSTest. If it runs on MTP (e.g., xUnit v3 native MTP, or `<UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>`), keep MTP. Recommend `migrate-vstest-to-mtp` as a separate follow-up only if the user asks for it.
-- **Explicitly communicate every judgement-call decision** before applying it -- otherwise the user cannot tell what changed semantically. In particular:
-  - **Fixture scope changes** (Step 8): state the source scope (class / collection / assembly) and the target scope you chose, plus what gets shared and what gets serialized. A silent widening from collection to assembly is the most common way this migration regresses tests.
+- **Always identify the current xUnit version first.** State whether the project is on xUnit v2 (`xunit` 2.x) or xUnit v3 (`xunit.v3` / `xunit.v3.*`) before recommending changes.
+  This grounds the migration advice -- some breaking-change steps only apply to one version.
+- **Always preserve the current test platform.** If the project runs on VSTest, keep VSTest.
+  If it runs on MTP (e.g., xUnit v3 native MTP, or `<UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>`), keep MTP.
+  Recommend `migrate-vstest-to-mtp` as a separate follow-up only if the user asks for it.
+- **Explicitly communicate every judgement-call decision** before applying it -- otherwise the user cannot tell what changed semantically.
+  In particular:
+  - **Fixture scope changes** (Step 8): state the source scope (class / collection / assembly) and the target scope you chose, plus what gets shared and what gets serialized.
+    A silent widening from collection to assembly is the most common way this migration regresses tests.
   - **Parallelization** (Step 11): state that **MSTest defaults to serial execution** (xUnit parallelizes classes by default), so an explicit `[assembly: Parallelize(...)]` is **required** to match xUnit's behaviour -- omitting it silently halves CI throughput.
   - **`Assert.Throws<T>` -> `Assert.ThrowsExactly<T>`** (Step 6): mention the exact-type-vs-any-derived semantic flip so reviewers know the assertion was deliberately renamed, not just translated.
-- **Specific API mapping questions** (assertions, fixtures, output helper, etc.): jump to the relevant step. Do not run the full workflow.
+- **Specific API mapping questions** (assertions, fixtures, output helper, etc.): jump to the relevant step.
+  Do not run the full workflow.
 - **Full migration requests**: follow the workflow end-to-end.
-- **Focused fix requests** (specific compile error after a partial migration): address only that error using the mapping reference. Do not walk the full workflow.
+- **Focused fix requests** (specific compile error after a partial migration): address only that error using the mapping reference.
+  Do not walk the full workflow.
 - **Code samples**: show concrete before/after using the user's actual type/method names, not generic placeholders.
 
 ## Strategy
 
-The conversion is mechanical for ~80% of code (attributes and simple assertions) and judgement-based for ~20% (collection fixtures, custom data attributes, exact-type-vs-derived exception assertions, parallelization semantics). Always do the mechanical pass first so build errors point you at the judgement areas.
+The conversion is mechanical for ~80% of code (attributes and simple assertions) and judgement-based for ~20% (collection fixtures, custom data attributes, exact-type-vs-derived exception assertions, parallelization semantics).
+Always do the mechanical pass first so build errors point you at the judgement areas.
 
 ## Mapping Reference
 
-For the full attribute/assertion/fixture/lifecycle mapping tables -- including semantic traps (`Assert.Throws<T>` vs `Assert.ThrowsAny<T>`, `IClassFixture` vs `ICollectionFixture` scope), edge cases (`TheoryData<T...>`, `MemberType=`, custom `DataAttribute`, custom `FactAttribute`, `Record.Exception`), and copy-pasteable before/after snippets -- see [`references/mapping-cheatsheet.md`](references/mapping-cheatsheet.md). Load it whenever you need a specific xUnit -> MSTest equivalent.
+For the full attribute/assertion/fixture/lifecycle mapping tables -- including semantic traps (`Assert.Throws<T>` vs `Assert.ThrowsAny<T>`, `IClassFixture` vs `ICollectionFixture` scope), edge cases (`TheoryData<T...>`, `MemberType=`, custom `DataAttribute`, custom `FactAttribute`, `Record.Exception`), and copy-pasteable before/after snippets -- see [`references/mapping-cheatsheet.md`](references/mapping-cheatsheet.md).
+Load it whenever you need a specific xUnit -> MSTest equivalent.
 
-For writing idiomatic MSTest code (modern assertion APIs, lifecycle patterns, data-driven conventions, `Assert.HasCount`/`IsEmpty`/`StartsWith`, etc.), see the `writing-mstest-tests` skill. **Do not re-derive idiomatic MSTest patterns here.** Apply this skill to *convert*; apply `writing-mstest-tests` to *polish*.
+For writing idiomatic MSTest code (modern assertion APIs, lifecycle patterns, data-driven conventions, `Assert.HasCount`/`IsEmpty`/`StartsWith`, etc.), see the `writing-mstest-tests` skill.
+**Do not re-derive idiomatic MSTest patterns here.** Apply this skill to *convert*; apply `writing-mstest-tests` to *polish*.
 
 ## Workflow
 
-> **Commit strategy:** Commit after Step 2 (packages updated, builds broken), after Step 6 (attributes converted, asserts fixed), and after Step 8 (fixtures/lifecycle rewritten, tests pass). Commit before fixing follow-up cleanup so reviewers can bisect.
+> **Commit strategy:** Commit after Step 2 (packages updated, builds broken), after Step 6 (attributes converted, asserts fixed), and after Step 8 (fixtures/lifecycle rewritten, tests pass).
+> Commit before fixing follow-up cleanup so reviewers can bisect.
 
 ### Step 1: Assess the project
 
-1. Locate every test project. Read `.csproj`, `Directory.Build.props`, `Directory.Packages.props`, and `global.json`.
+1. Locate every test project.
+   Read `.csproj`, `Directory.Build.props`, `Directory.Packages.props`, and `global.json`.
 2. Identify the **xUnit version**:
    - `xunit` 2.x (+ `xunit.assert` / `xunit.core` / `xunit.abstractions`) -> **xUnit v2**
    - `xunit.v3` / `xunit.v3.*` -> **xUnit v3**
-3. Identify the **current test platform** (this dictates what to keep, not what to change) by invoking the `platform-detection` skill. The xUnit/MTP matrix is nuanced -- xunit.v3 inside Test Explorer is MTP by default unless opted out, while xunit.v3 inside `dotnet test` depends on the `xunit.v3.mtp-v*` packages -- so do not try to inline a shortcut here. Quick signals to feed into that skill: `xunit.runner.visualstudio` (v2) usually means VSTest; `xunit.v3.mtp-v*` / `xunit.v3.core.mtp-v*` packages or `YTest.MTP.XUnit2` (v2 MTP shim) usually mean MTP. `<UseMicrosoftTestingPlatformRunner>` only affects `dotnet run` and is **not** a reliable VSTest-vs-MTP signal on its own.
+3. Identify the **current test platform** (this dictates what to keep, not what to change) by invoking the `platform-detection` skill.
+   The xUnit/MTP matrix is nuanced -- xunit.v3 inside Test Explorer is MTP by default unless opted out, while xunit.v3 inside `dotnet test` depends on the `xunit.v3.mtp-v*` packages -- so do not try to inline a shortcut here.
+   Quick signals to feed into that skill: `xunit.runner.visualstudio` (v2) usually means VSTest; `xunit.v3.mtp-v*` / `xunit.v3.core.mtp-v*` packages or `YTest.MTP.XUnit2` (v2 MTP shim) usually mean MTP.
+   `<UseMicrosoftTestingPlatformRunner>` only affects `dotnet run` and is **not** a reliable VSTest-vs-MTP signal on its own.
 4. Verify the `TargetFramework` is supported by MSTest v4:
    - **Supported**: `net8.0`, `net9.0`, `net462`+, `netstandard2.0` (test library only), `uap10.0.16299`, `net8.0-windows10.0.18362.0` (WinUI), `net9.0-windows10.0.17763.0` (modern UWP).
-   - **Unsupported**: .NET Core 3.1, `net5.0`-`net7.0`. **STOP** and ask the user to upgrade the TFM first, or migrate to MSTest v3 (then use `migrate-mstest-v3-to-v4` after a TFM bump).
+   - **Unsupported**: .NET Core 3.1, `net5.0`-`net7.0`.
+     **STOP** and ask the user to upgrade the TFM first, or migrate to MSTest v3 (then use `migrate-mstest-v3-to-v4` after a TFM bump).
 5. Inventory high-risk patterns -- scan for these and flag them now so you can plan judgement steps later:
-   - **Parallelization differences (Step 11)** -- xUnit parallelizes test classes by default; MSTest does not. This is the **single most common source of post-migration regressions**: tests that depended on isolation by parallel scheduling, on the lack of it, or on shared static state can pass differently. Decide the target parallelization model now -- do not leave it as the MSTest default by accident.
+   - **Parallelization differences (Step 11)** -- xUnit parallelizes test classes by default; MSTest does not.
+     This is the **single most common source of post-migration regressions**: tests that depended on isolation by parallel scheduling, on the lack of it, or on shared static state can pass differently.
+     Decide the target parallelization model now -- do not leave it as the MSTest default by accident.
    - `ICollectionFixture<T>` / `[CollectionDefinition]` (scope concern -- see Step 8)
    - Custom `DataAttribute` / custom `FactAttribute` / custom `TheoryAttribute` subclasses (manual conversion to `ITestDataSource` / `TestMethodAttribute` -- see Step 5)
    - `Assert.Throws<T>` (xUnit semantics = exact type; maps to `Assert.ThrowsExactly<T>`, **not** `Assert.Throws<T>`)
    - `Record.Exception` / `Record.ExceptionAsync` (manual conversion)
    - `Assert.Raises*` / event assertions (no MSTest equivalent -- manual)
    - xUnit v3: `[assembly: CaptureConsole]` and other v3-only assembly attributes
-6. **Inventory state shared between tests** -- static fields/properties, singletons, file paths, well-known ports, in-memory caches, database connection strings pointing at a single shared DB, environment variables. Whether parallelization is on or off, switching frameworks changes the *order* and *concurrency* in which these are touched. List them now so you can decide in Step 11 whether to enable parallelism, serialize specific classes with `[DoNotParallelize]`, or refactor the shared state.
-7. Run a baseline build + test to record the current pass/fail count for parity check at Step 13. Re-run a second time -- if the xUnit run is **flaky** today, those flakes are almost certainly caused by parallel scheduling and will manifest differently after migration. Flag any flaky tests now.
+6. **Inventory state shared between tests** -- static fields/properties, singletons, file paths, well-known ports, in-memory caches, database connection strings pointing at a single shared DB, environment variables.
+   Whether parallelization is on or off, switching frameworks changes the *order* and *concurrency* in which these are touched.
+   List them now so you can decide in Step 11 whether to enable parallelism, serialize specific classes with `[DoNotParallelize]`, or refactor the shared state.
+7. Run a baseline build + test to record the current pass/fail count for parity check at Step 13.
+   Re-run a second time -- if the xUnit run is **flaky** today, those flakes are almost certainly caused by parallel scheduling and will manifest differently after migration.
+   Flag any flaky tests now.
 
 ### Step 2: Replace packages
 
-> Choose the package option that matches what the project uses today. **When the user says "preserve VSTest" -- or the existing project uses explicit `PackageReference`s -- default to Option A (`MSTest` metapackage).** Reach for Option B (`MSTest.Sdk`) only when the user explicitly asks to modernize the SDK or already uses `MSTest.Sdk` elsewhere in the solution; if you adopt it, you must preserve the platform from Step 1.
+> Choose the package option that matches what the project uses today.
+> **When the user says "preserve VSTest" -- or the existing project uses explicit `PackageReference`s -- default to Option A (`MSTest` metapackage).** Reach for Option B (`MSTest.Sdk`) only when the user explicitly asks to modernize the SDK or already uses `MSTest.Sdk` elsewhere in the solution; if you adopt it, you must preserve the platform from Step 1.
 
 **Remove** every xUnit package reference (from `.csproj`, `Directory.Build.props`, `Directory.Packages.props`):
 
@@ -103,7 +128,8 @@ For writing idiomatic MSTest code (modern assertion APIs, lifecycle patterns, da
 - `YTest.MTP.XUnit2` (xUnit v2 MTP shim)
 - Companion packages: `Xunit.SkippableFact`, `Xunit.Combinatorial`, `Xunit.StaFact` (see Step 10)
 
-**Add** MSTest v4. Two options -- both correct.
+**Add** MSTest v4.
+Two options -- both correct.
 
 **Option A -- `MSTest` metapackage (recommended for incremental migrations):**
 
@@ -115,7 +141,10 @@ For writing idiomatic MSTest code (modern assertion APIs, lifecycle patterns, da
 
 The `MSTest` metapackage pulls in `MSTest.TestFramework`, `MSTest.TestAdapter`, `MSTest.Analyzers`, and `Microsoft.NET.Test.Sdk` -- so VSTest discovery (`vstest.console`, classic `dotnet test`) still works.
 
-> **MTP code-coverage caveat for Option A:** `Microsoft.NET.Test.Sdk` pulls VSTest's `Microsoft.CodeCoverage` transitively. If the project from Step 1 is on **MTP** and uses code coverage, that transitive dependency can interfere with MTP's collector (`Microsoft.Testing.Extensions.CodeCoverage`). Prefer **Option B** (`MSTest.Sdk` without `UseVSTest`) for MTP projects -- the SDK omits `Microsoft.NET.Test.Sdk` and wires the MTP coverage collector instead. If you must stay on Option A for an MTP project, verify coverage works on a representative test run before merging.
+> **MTP code-coverage caveat for Option A:** `Microsoft.NET.Test.Sdk` pulls VSTest's `Microsoft.CodeCoverage` transitively.
+> If the project from Step 1 is on **MTP** and uses code coverage, that transitive dependency can interfere with MTP's collector (`Microsoft.Testing.Extensions.CodeCoverage`).
+> Prefer **Option B** (`MSTest.Sdk` without `UseVSTest`) for MTP projects -- the SDK omits `Microsoft.NET.Test.Sdk` and wires the MTP coverage collector instead.
+> If you must stay on Option A for an MTP project, verify coverage works on a representative test run before merging.
 
 **Option B -- `MSTest.Sdk`:**
 
@@ -128,7 +157,8 @@ The `MSTest` metapackage pulls in `MSTest.TestFramework`, `MSTest.TestAdapter`, 
 </Project>
 ```
 
-`MSTest.Sdk` defaults to **MTP**. To preserve a VSTest project, opt back in with `<UseVSTest>true</UseVSTest>` -- the SDK then pulls in `Microsoft.NET.Test.Sdk` automatically (no extra `PackageReference` needed):
+`MSTest.Sdk` defaults to **MTP**.
+To preserve a VSTest project, opt back in with `<UseVSTest>true</UseVSTest>` -- the SDK then pulls in `Microsoft.NET.Test.Sdk` automatically (no extra `PackageReference` needed):
 
 ```xml
 <PropertyGroup>
@@ -150,29 +180,40 @@ With the pin in `global.json`, the project line simplifies to `<Project Sdk="MST
 
 When switching to `MSTest.Sdk`, also remove now-redundant properties: `<OutputType>Exe</OutputType>`, `<IsPackable>false</IsPackable>`, `<IsTestProject>true</IsTestProject>`, `<EnableMSTestRunner>`.
 
-`MSTest.Sdk` also adds `Microsoft.VisualStudio.TestTools.UnitTesting` as an **implicit global using**. Do **not** add `<Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />` to the project (it's noise) and skip the per-file `using Microsoft.VisualStudio.TestTools.UnitTesting;` in Step 4 -- you only need it for projects on Option A (the `MSTest` metapackage).
+`MSTest.Sdk` also adds `Microsoft.VisualStudio.TestTools.UnitTesting` as an **implicit global using**.
+Do **not** add `<Using Include="Microsoft.VisualStudio.TestTools.UnitTesting" />` to the project (it's noise) and skip the per-file `using Microsoft.VisualStudio.TestTools.UnitTesting;` in Step 4 -- you only need it for projects on Option A (the `MSTest` metapackage).
 
 ### Step 3: Update project configuration
 
-1. **Preserve the runner.** Confirm the platform decision from Step 1 still holds after Step 2. Common mistakes:
-   - Switching to `MSTest.Sdk` without `UseVSTest=true` silently flips a VSTest project to MTP. Add `<UseVSTest>true</UseVSTest>` to the project (the SDK pulls in `Microsoft.NET.Test.Sdk` automatically -- no manual `PackageReference` needed).
-   - `<UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>` only affects the `dotnet run` entry point and is **not** a runner switch in Test Explorer or `dotnet test`. Do not infer the platform from this property in either direction -- defer to the `platform-detection` skill (see Step 1).
-2. Delete `xunit.runner.json` and port any settings you need (parallelization, `[CollectionBehavior]`, `appDomain`) per Step 11's "xunit.runner.json -> MSTest" sub-table. The settings have no direct MSBuild-property mapping.
-3. Remove `using Xunit;` and `using Xunit.Abstractions;` from C# files. For **Option A** (`MSTest` metapackage), add `using Microsoft.VisualStudio.TestTools.UnitTesting;` per file (Step 4 covers this alongside the other rewrites). For **Option B** (`MSTest.Sdk`), skip the per-file using -- the SDK provides it as an implicit global using.
+1. **Preserve the runner.** Confirm the platform decision from Step 1 still holds after Step 2.
+   Common mistakes:
+   - Switching to `MSTest.Sdk` without `UseVSTest=true` silently flips a VSTest project to MTP.
+     Add `<UseVSTest>true</UseVSTest>` to the project (the SDK pulls in `Microsoft.NET.Test.Sdk` automatically -- no manual `PackageReference` needed).
+   - `<UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner>` only affects the `dotnet run` entry point and is **not** a runner switch in Test Explorer or `dotnet test`.
+     Do not infer the platform from this property in either direction -- defer to the `platform-detection` skill (see Step 1).
+2. Delete `xunit.runner.json` and port any settings you need (parallelization, `[CollectionBehavior]`, `appDomain`) per Step 11's "xunit.runner.json -> MSTest" sub-table.
+   The settings have no direct MSBuild-property mapping.
+3. Remove `using Xunit;` and `using Xunit.Abstractions;` from C# files.
+   For **Option A** (`MSTest` metapackage), add `using Microsoft.VisualStudio.TestTools.UnitTesting;` per file (Step 4 covers this alongside the other rewrites).
+   For **Option B** (`MSTest.Sdk`), skip the per-file using -- the SDK provides it as an implicit global using.
 
 ### Step 4: Convert test classes and methods
 
-Apply these rewrites to every C# test file. Class-level first, then method-level.
+Apply these rewrites to every C# test file.
+Class-level first, then method-level.
 
 **Class:**
 
 - Add `[TestClass]` to every class that contained xUnit `[Fact]`/`[Theory]` methods (xUnit had no class-level requirement).
-- **Preserve the original class hierarchy.** xUnit projects often use base/derived test classes (shared setup, helper assertions, generic base fixtures); marking classes `sealed` would break that pattern. Sealing is an optional follow-up handled by `writing-mstest-tests`, not part of the mechanical migration.
-- Replace `using Xunit;` / `using Xunit.Abstractions;` with `using Microsoft.VisualStudio.TestTools.UnitTesting;`. **On Option B (`MSTest.Sdk`), skip adding the MSTest using** -- the SDK provides it as an implicit global using, so just remove the `using Xunit;` / `using Xunit.Abstractions;` lines (Step 2 and Step 3 cover this).
+- **Preserve the original class hierarchy.** xUnit projects often use base/derived test classes (shared setup, helper assertions, generic base fixtures); marking classes `sealed` would break that pattern.
+  Sealing is an optional follow-up handled by `writing-mstest-tests`, not part of the mechanical migration.
+- Replace `using Xunit;` / `using Xunit.Abstractions;` with `using Microsoft.VisualStudio.TestTools.UnitTesting;`.
+  **On Option B (`MSTest.Sdk`), skip adding the MSTest using** -- the SDK provides it as an implicit global using, so just remove the `using Xunit;` / `using Xunit.Abstractions;` lines (Step 2 and Step 3 cover this).
 
 **Methods:**
 
-> **`[Ignore]` and `[Timeout]` are modifiers, not discovery attributes.** Always emit `[TestMethod]` *alongside* them -- a method with `[Ignore]` but no `[TestMethod]` is silently skipped by the test runner (no error, no skip count). Same for `[Timeout]`.
+> **`[Ignore]` and `[Timeout]` are modifiers, not discovery attributes.** Always emit `[TestMethod]` *alongside* them -- a method with `[Ignore]` but no `[TestMethod]` is silently skipped by the test runner (no error, no skip count).
+> Same for `[Timeout]`.
 
 | xUnit | MSTest |
 |---|---|
@@ -184,7 +225,12 @@ Apply these rewrites to every C# test file. Class-level first, then method-level
 | `[Trait("Category", "Unit")]` | `[TestCategory("Unit")]` |
 | `[Trait("Component", "Parser")]` | `[TestProperty("Component", "Parser")]` |
 
-> Both `[TestCategory]` and `[TestProperty]` are filterable at runtime (`--filter "TestCategory=Unit"` / `--filter "Component=Parser"`). `[TestCategory]` targets `Assembly`, `Class`, and `Method`, so an xUnit `[assembly: Trait("Category", ...)]` keeps its assembly scope under MSTest as `[assembly: TestCategory(...)]`. **`[TestProperty]` targets only `Class` and `Method`** — there is no `AttributeTargets.Assembly`, so an assembly-level xUnit trait with an arbitrary key must collapse to `[assembly: TestCategory(...)]` or move to the appropriate class/method attribute. Use `[TestCategory]` for the conventional category trait; use `[TestProperty]` for non-reserved key/value metadata at class/method scope. `Owner` is reserved: use `[Owner]` on test methods instead, moving class-level traits to their methods. For environmental skips (OS-specific, CI-only), MSTest 3.10+'s `[OSCondition]` / `[CICondition]` are usually a better fit than overloading a trait -- see Step 6 / cheatsheet §3.9.
+> Both `[TestCategory]` and `[TestProperty]` are filterable at runtime (`--filter "TestCategory=Unit"` / `--filter "Component=Parser"`).
+> `[TestCategory]` targets `Assembly`, `Class`, and `Method`, so an xUnit `[assembly: Trait("Category", ...)]` keeps its assembly scope under MSTest as `[assembly: TestCategory(...)]`.
+> **`[TestProperty]` targets only `Class` and `Method`** — there is no `AttributeTargets.Assembly`, so an assembly-level xUnit trait with an arbitrary key must collapse to `[assembly: TestCategory(...)]` or move to the appropriate class/method attribute.
+> Use `[TestCategory]` for the conventional category trait; use `[TestProperty]` for non-reserved key/value metadata at class/method scope.
+> `Owner` is reserved: use `[Owner]` on test methods instead, moving class-level traits to their methods.
+> For environmental skips (OS-specific, CI-only), MSTest 3.10+'s `[OSCondition]` / `[CICondition]` are usually a better fit than overloading a trait -- see Step 6 / cheatsheet §3.9.
 
 ### Step 5: Convert data-driven tests
 
@@ -203,7 +249,8 @@ Prefer ValueTuple data sources for new MSTest tests (see `writing-mstest-tests`)
 
 ### Step 6: Convert assertions
 
-Most common cases inline. For the full table including string/collection/type/numeric and event/equivalence assertions, see [`references/mapping-cheatsheet.md`](references/mapping-cheatsheet.md) §3.
+Most common cases inline.
+For the full table including string/collection/type/numeric and event/equivalence assertions, see [`references/mapping-cheatsheet.md`](references/mapping-cheatsheet.md) §3.
 
 | xUnit | MSTest |
 |---|---|
@@ -231,7 +278,8 @@ Most common cases inline. For the full table including string/collection/type/nu
 - xUnit `Assert.Throws<T>` = **exact type match** -> MSTest `Assert.ThrowsExactly<T>`.
 - xUnit `Assert.ThrowsAny<T>` = **derived types also match** -> MSTest `Assert.Throws<T>`.
 
-Reversing these flips the assertion semantics silently. Verify by name, not by visual similarity.
+Reversing these flips the assertion semantics silently.
+Verify by name, not by visual similarity.
 
 **No-equivalent assertions** -- convert manually (see cheatsheet §3.11):
 
@@ -253,7 +301,8 @@ Reversing these flips the assertion semantics silently. Verify by name, not by v
 | `IAsyncLifetime.InitializeAsync` | `[TestInitialize] public async Task InitAsync() { ... }` |
 | `IAsyncLifetime.DisposeAsync` | `[TestCleanup] public async Task CleanupAsync() { ... }` |
 
-> Per `writing-mstest-tests`: prefer the constructor for sync init (it allows `readonly` fields). Use `[TestInitialize]` only for async setup or when you need `TestContext`.
+> Per `writing-mstest-tests`: prefer the constructor for sync init (it allows `readonly` fields).
+> Use `[TestInitialize]` only for async setup or when you need `TestContext`.
 
 ### Step 8: Convert fixtures (high-risk -- read carefully)
 
@@ -291,13 +340,18 @@ public sealed class OrderTests
 
 **`ICollectionFixture<T>` / `[CollectionDefinition]` -- shared by tests in the same collection (judgement call):**
 
-Under xUnit's default collection-parallel mode, classes in the same collection run serially; an `ICollectionFixture<T>` also shares one fixture instance. MSTest does not have a built-in equivalent that preserves both semantics. **Pick one** -- do not silently map to `[AssemblyInitialize]`:
+Under xUnit's default collection-parallel mode, classes in the same collection run serially; an `ICollectionFixture<T>` also shares one fixture instance.
+MSTest does not have a built-in equivalent that preserves both semantics.
+**Pick one** -- do not silently map to `[AssemblyInitialize]`:
 
-- **Few classes, narrow scope**: share one fixture instance through a helper such as static `Lazy<T>`, and arrange cleanup after all member classes finish. When assembly parallelization is enabled, add `[DoNotParallelize]` to each member class; this also prevents overlap with unrelated tests in the assembly.
-- **Many classes, fixture is genuinely assembly-wide** (e.g., process-wide TestServer): hoist to `[AssemblyInitialize]` / `[AssemblyCleanup]` in a dedicated `AssemblySetup` class **and** confirm with the user that widening the scope is acceptable. Initialization alone does not preserve collection serialization; handle that in Step 11.
+- **Few classes, narrow scope**: share one fixture instance through a helper such as static `Lazy<T>`, and arrange cleanup after all member classes finish.
+  When assembly parallelization is enabled, add `[DoNotParallelize]` to each member class; this also prevents overlap with unrelated tests in the assembly.
+- **Many classes, fixture is genuinely assembly-wide** (e.g., process-wide TestServer): hoist to `[AssemblyInitialize]` / `[AssemblyCleanup]` in a dedicated `AssemblySetup` class **and** confirm with the user that widening the scope is acceptable.
+  Initialization alone does not preserve collection serialization; handle that in Step 11.
 - **Custom collection behavior or test-collection-orderer**: stop and flag for manual review.
 
-> **REQUIRED -- communicate the scope decision before applying it.** Identify the member classes, fixture sharing and cleanup, and how serialization is preserved. Explain any wider fixture lifetime or additional serialization.
+> **REQUIRED -- communicate the scope decision before applying it.** Identify the member classes, fixture sharing and cleanup, and how serialization is preserved.
+> Explain any wider fixture lifetime or additional serialization.
 
 ### Step 9: Convert output and TestContext
 
@@ -340,7 +394,8 @@ public TestContext TestContext { get; set; } = null!;
 - `TestContext.Current.AddAttachment(name, path)` -> `_testContext.AddResultFile(path)`
 - `TestContext.Current.TestOutputHelper.WriteLine(...)` -> `_testContext.WriteLine(...)`
 
-> **REQUIRED for CancellationToken:** Add the constructor injection from above (or property injection if pinned to MSTest < 3.6) even if the class only uses `TestContext.Current.CancellationToken` (no `ITestOutputHelper`). Do **NOT** replace `TestContext.Current.CancellationToken` with `CancellationToken.None` or a freshly-constructed `CancellationTokenSource` -- both lose the test-host's cancellation linkage and change behavior under timeouts.
+> **REQUIRED for CancellationToken:** Add the constructor injection from above (or property injection if pinned to MSTest < 3.6) even if the class only uses `TestContext.Current.CancellationToken` (no `ITestOutputHelper`).
+> Do **NOT** replace `TestContext.Current.CancellationToken` with `CancellationToken.None` or a freshly-constructed `CancellationTokenSource` -- both lose the test-host's cancellation linkage and change behavior under timeouts.
 
 ```csharp
 // xUnit v3
@@ -382,9 +437,11 @@ public sealed class MyTests
 
 ### Step 11: Handle parallelization (defaults differ -- read carefully)
 
-> **This is the most common source of post-migration regressions.** xUnit and MSTest have **opposite defaults**. Do not skip this step even if Step 1 said tests passed cleanly.
+> **This is the most common source of post-migration regressions.** xUnit and MSTest have **opposite defaults**.
+> Do not skip this step even if Step 1 said tests passed cleanly.
 
-xUnit parallelizes across test classes by default; MSTest runs serially unless `[assembly: Parallelize]` is present. Neither runs methods within a class in parallel by default.
+xUnit parallelizes across test classes by default; MSTest runs serially unless `[assembly: Parallelize]` is present.
+Neither runs methods within a class in parallel by default.
 
 **Default (Choice A) -- match xUnit's default per-class scheduling:**
 
@@ -397,9 +454,11 @@ Class-level parallelization alone does not preserve serialization between classe
 
 > **REQUIRED -- explicitly tell the user why this attribute is needed.** When applying Choice A, include this sentence (verbatim or near-verbatim) in your final summary:
 >
-> "MSTest defaults to **serial** execution across classes (unlike xUnit, which parallelizes classes by default), so this `[assembly: Parallelize(Workers = 0, Scope = ExecutionScope.ClassLevel)]` is **required** to match the project's previous xUnit parallel-class behaviour. Without it, the suite would still pass but run roughly one-class-at-a-time and CI throughput would drop."
+> "MSTest defaults to **serial** execution across classes (unlike xUnit, which parallelizes classes by default), so this `[assembly: Parallelize(Workers = 0, Scope = ExecutionScope.ClassLevel)]` is **required** to match the project's previous xUnit parallel-class behaviour.
+> Without it, the suite would still pass but run roughly one-class-at-a-time and CI throughput would drop."
 
-Do not use `ExecutionScope.MethodLevel` to match xUnit's default collection scheduling; it is more aggressive. Before choosing a model, read [`references/parallelization.md`](references/parallelization.md) for the default-behaviour table, the serial (B) and selective `[DoNotParallelize]` (C) alternatives, translating `CollectionBehavior`/`[Collection]`/`[CollectionDefinition]` opt-outs, post-migration diagnosis, and `xunit.runner.json` migration.
+Do not use `ExecutionScope.MethodLevel` to match xUnit's default collection scheduling; it is more aggressive.
+Before choosing a model, read [`references/parallelization.md`](references/parallelization.md) for the default-behaviour table, the serial (B) and selective `[DoNotParallelize]` (C) alternatives, translating `CollectionBehavior`/`[Collection]`/`[CollectionDefinition]` opt-outs, post-migration diagnosis, and `xunit.runner.json` migration.
 
 ### Step 12: Convert xUnit assembly attributes
 
@@ -411,7 +470,9 @@ Some xUnit assembly attributes have direct MSTest equivalents at assembly scope;
 
 **Convert (assembly scope NOT preserved):**
 
-- `[assembly: Xunit.Trait("k", "v")]` (non-category key) -> **collapse to** `[assembly: TestCategory("v")]` if the value alone is sufficient as a filter, or move a non-reserved key to every test class as `[TestProperty("k", "v")]`. Reserved keys need their dedicated attribute at a supported scope, such as `[Owner]` on each test method. `TestPropertyAttribute` only targets `Class` and `Method` (no `AttributeTargets.Assembly`) -- `[assembly: TestProperty(...)]` will not compile.
+- `[assembly: Xunit.Trait("k", "v")]` (non-category key) -> **collapse to** `[assembly: TestCategory("v")]` if the value alone is sufficient as a filter, or move a non-reserved key to every test class as `[TestProperty("k", "v")]`.
+  Reserved keys need their dedicated attribute at a supported scope, such as `[Owner]` on each test method.
+  `TestPropertyAttribute` only targets `Class` and `Method` (no `AttributeTargets.Assembly`) -- `[assembly: TestProperty(...)]` will not compile.
 
 **Delete (no MSTest equivalent or now handled elsewhere):**
 
@@ -425,15 +486,23 @@ Custom orderers/test framework hooks must be reimplemented against MSTest's exte
 
 ### Step 13: Build and verify parity
 
-1. `dotnet build` -- must succeed with zero errors. Address remaining errors using the mapping reference.
+1. `dotnet build` -- must succeed with zero errors.
+   Address remaining errors using the mapping reference.
 2. Invoke the [`run-tests`](../run-tests/SKILL.md) skill to test the same project, framework, and filter as the Step 1.7 baseline.
-3. **Compare pass/fail counts** to the baseline from Step 1.7. Investigate any deltas:
-   - **New failures on shared-state tests** -- you enabled parallelization (Choice A/C in Step 11) and tests are now stomping each other. Add `[DoNotParallelize]` to the specific class(es), or fix the shared state.
-   - **Tests previously parallel now serial (wall-clock much longer)** -- you forgot `[assembly: Parallelize]`. See Step 11 Choice A.
-   - **Tests previously flaky now consistently green** -- almost certainly a race condition hidden by MSTest's serial default. Open a follow-up issue; do not declare victory.
-   - Tests now skipped (`[Ignore]`) that used to run via `Assert.SkipWhen`? Convert to runtime `Assert.Inconclusive` if you want them to execute when the condition is false.
-   - Theory cases dropped? Check `[DataRow]` literal types (`1` int vs `1L` long -- MSTest enforces exact match unlike xUnit).
-   - Tests passing but executing 0 assertions? Likely an `Assert.Collection` or `Assert.All` was dropped -- restore manually.
+3. **Compare pass/fail counts** to the baseline from Step 1.7.
+   Investigate any deltas:
+   - **New failures on shared-state tests** -- you enabled parallelization (Choice A/C in Step 11) and tests are now stomping each other.
+     Add `[DoNotParallelize]` to the specific class(es), or fix the shared state.
+   - **Tests previously parallel now serial (wall-clock much longer)** -- you forgot `[assembly: Parallelize]`.
+     See Step 11 Choice A.
+   - **Tests previously flaky now consistently green** -- almost certainly a race condition hidden by MSTest's serial default.
+     Open a follow-up issue; do not declare victory.
+   - Tests now skipped (`[Ignore]`) that used to run via `Assert.SkipWhen`?
+     Convert to runtime `Assert.Inconclusive` if you want them to execute when the condition is false.
+   - Theory cases dropped?
+     Check `[DataRow]` literal types (`1` int vs `1L` long -- MSTest enforces exact match unlike xUnit).
+   - Tests passing but executing 0 assertions?
+     Likely an `Assert.Collection` or `Assert.All` was dropped -- restore manually.
 4. After parity is confirmed, run the test-quality skills (`test-anti-patterns`, `assertion-quality`) to identify follow-up improvements -- e.g., replacing `Assert.IsTrue(x.Count() == 3)` with `Assert.HasCount(3, x)`.
 
 ## Validation
@@ -442,7 +511,8 @@ Custom orderers/test framework hooks must be reimplemented against MSTest's exte
 - [ ] Every test class has `[TestClass]` and every test method has `[TestMethod]`
 - [ ] `using Xunit;` and `using Xunit.Abstractions;` removed
 - [ ] `xunit.runner.json` removed; equivalent config in `.runsettings` / `[assembly: Parallelize]`
-- [ ] **Parallelization is explicit** -- either `[assembly: Parallelize(...)]` is present (Choice A/C, matches xUnit default) or the user accepted the serial default (Choice B). Not left unspecified by accident
+- [ ] **Parallelization is explicit** -- either `[assembly: Parallelize(...)]` is present (Choice A/C, matches xUnit default) or the user accepted the serial default (Choice B).
+  Not left unspecified by accident
 - [ ] Project builds with zero errors
 - [ ] Same number of tests discovered as before migration (-- not silently dropping data rows or skipped tests)
 - [ ] Same pass/fail count as the pre-migration baseline

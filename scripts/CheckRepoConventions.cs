@@ -10,6 +10,13 @@ using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
 
+bool selfTestOnly = args is ["--self-test"];
+if (args.Length != 0 && !selfTestOnly)
+{
+    Console.Error.WriteLine("Usage: dotnet scripts/CheckRepoConventions.cs [-- --self-test]");
+    return 2;
+}
+
 string repoRoot = Git("rev-parse", "--show-toplevel").Trim();
 bool githubActions = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
 
@@ -38,6 +45,7 @@ bool githubActions = Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "tr
     ("AGENTS.md", "```\nFirst sentence. Second sentence.\n```\n"),
     ("AGENTS.md", "    First sentence. Second sentence.\n"),
     ("AGENTS.md", "- First item\n- Second item\n"),
+    ("AGENTS.md", "> 1. First item\n>    Continuation.\n> 2. Second item\n"),
 ];
 
 List<string> problems = [];
@@ -57,7 +65,7 @@ foreach ((string file, string text) in good)
     }
 }
 
-foreach (string file in ListFiles())
+foreach (string file in selfTestOnly ? [] : ListFiles())
 {
     string text = File.ReadAllText(Path.Combine(repoRoot, file));
     foreach (Violation violation in CheckMarkdown(text))
@@ -185,14 +193,15 @@ static IEnumerable<Violation> CheckMarkdown(string text)
         if (quote.Success)
         {
             string prefix = quote.Groups["prefix"].Value;
-            if (blockQuotePrefix != prefix)
+            Match quotedList = Regex.Match(quote.Groups["text"].Value, @"^(?:[-+*]|\d+[.)])\s+(?<text>.*)$");
+            if (blockQuotePrefix != prefix || quotedList.Success)
             {
                 paragraph++;
                 blockQuotePrefix = prefix;
             }
 
             listContentIndent = null;
-            AddProse(prose, index, paragraph, quote.Groups["text"].Value);
+            AddProse(prose, index, paragraph, quotedList.Success ? quotedList.Groups["text"].Value : quote.Groups["text"].Value);
             continue;
         }
 

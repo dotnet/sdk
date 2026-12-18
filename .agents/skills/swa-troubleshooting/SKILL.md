@@ -15,7 +15,9 @@ Expected ... to contain "X" but actual path was "Y"
 ```
 Asset paths, content roots, or other metadata don't match expectations.
 
-**Root cause:** An MSBuild task reads metadata from the wrong source. When the data model changes (e.g., a new manifest format, a new metadata field, a different resolution path), tasks that consume that metadata must be updated to read from the new source. A common case is `ContentRoot` — if a task computes it from a file path instead of reading it from item metadata, the result differs.
+**Root cause:** An MSBuild task reads metadata from the wrong source.
+When the data model changes (e.g., a new manifest format, a new metadata field, a different resolution path), tasks that consume that metadata must be updated to read from the new source.
+A common case is `ContentRoot` — if a task computes it from a file path instead of reading it from item metadata, the result differs.
 
 **Diagnostic approach:**
 1. Find the task that produces the mismatched value (search for the property name in `src/StaticWebAssetsSdk/Tasks/`)
@@ -32,7 +34,9 @@ Assets from package 'X' not found in build output
 ```
 Missing assets, empty item groups, or incomplete resolution.
 
-**Root cause:** MSBuild targets that consume data run before the targets that produce it. The `DependsOnTargets` chain has a gap. This is especially common with targets that use `BeforeTargets` (which triggers them early, potentially before their own dependencies are ready).
+**Root cause:** MSBuild targets that consume data run before the targets that produce it.
+The `DependsOnTargets` chain has a gap.
+This is especially common with targets that use `BeforeTargets` (which triggers them early, potentially before their own dependencies are ready).
 
 **Diagnostic approach:**
 1. Open the binlog (`-bl`) and find the target that should have produced the missing data
@@ -67,9 +71,11 @@ Expected nupkg to contain "build\X" but it was not found
 ```
 or unexpected files present in the nupkg.
 
-**Root cause:** Test assertions don't match what the build actually puts into the nupkg for the test's TFM and configuration. Pack targets use MSBuild conditions to determine nupkg content — if a condition branches on TFM version or feature flags, the test must assert the branch its configuration activates.
+**Root cause:** Test assertions don't match what the build actually puts into the nupkg for the test's TFM and configuration.
+Pack targets use MSBuild conditions to determine nupkg content — if a condition branches on TFM version or feature flags, the test must assert the branch its configuration activates.
 
-**Fix:** Open `Microsoft.NET.Sdk.StaticWebAssets.Pack.targets`, find the condition that fires for the test's TFM, and update the test assertions to match what that branch produces. See the Pack Targets section in `AGENTS.md` for the full procedure.
+**Fix:** Open `Microsoft.NET.Sdk.StaticWebAssets.Pack.targets`, find the condition that fires for the test's TFM, and update the test assertions to match what that branch produces.
+See the Pack Targets section in `AGENTS.md` for the full procedure.
 
 ## Pattern 5: WASM/PWA Manifest Failures
 
@@ -80,7 +86,8 @@ WasmPwaManifestTests ... Expected service-worker-assets.js to contain asset
 
 **Root cause:** The Blazor WASM service worker manifest has specific expectations about asset paths and hashes that change when the underlying SWA system changes (asset discovery, fingerprinting, content hashing).
 
-**Fix location:** `test/Microsoft.NET.Sdk.BlazorWebAssembly.Tests/` — the Blazor WASM SDK test project. When SWA infrastructure changes, these tests often need matching updates.
+**Fix location:** `test/Microsoft.NET.Sdk.BlazorWebAssembly.Tests/` — the Blazor WASM SDK test project.
+When SWA infrastructure changes, these tests often need matching updates.
 
 ## Pattern 6: Test Assertions Expect Stale Metadata Shape
 
@@ -89,7 +96,8 @@ WasmPwaManifestTests ... Expected service-worker-assets.js to contain asset
 Expected asset to have property 'X' with value 'Y'
 ```
 
-**Root cause:** Integration tests assert specific metadata properties or values on resolved static web assets. When the data model changes (new fields, renamed fields, different default values), those assertions become stale.
+**Root cause:** Integration tests assert specific metadata properties or values on resolved static web assets.
+When the data model changes (new fields, renamed fields, different default values), those assertions become stale.
 
 **Diagnostic approach:**
 1. Check what the test expects vs. what the build actually produces (inspect the test output or use `-bl`)
@@ -104,7 +112,8 @@ When facing multiple CI failures, categorize before fixing:
 
 1. **Count unique test classes** — multiple failures in one class likely share a root cause
 2. **Group by error signature** — match against the patterns above
-3. **Check TFM** — does the failing test target the current TFM or an older one? Older-TFM tests exercise backward-compat paths
+3. **Check TFM** — does the failing test target the current TFM or an older one?
+   Older-TFM tests exercise backward-compat paths
 4. **Baseline vs. assertion** — baseline failures need regeneration; assertion failures need code or test changes
 5. **Infrastructure vs. code** — timeouts, network errors, and Helix agent issues are not code problems
 

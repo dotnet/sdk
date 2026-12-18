@@ -41,7 +41,9 @@ Group the user-facing changes into these four major sections:
 
 ### 1. CLI command improvements
 
-Group by the specific `dotnet` command affected (`dotnet run`, `dotnet test`, `dotnet watch`, `dotnet format`, `dotnet build`, etc.). Each command gets its own `###` subsection. Multiple related changes to the same command should be grouped under `####` sub-headings within that command's section.
+Group by the specific `dotnet` command affected (`dotnet run`, `dotnet test`, `dotnet watch`, `dotnet format`, `dotnet build`, etc.).
+Each command gets its own `###` subsection.
+Multiple related changes to the same command should be grouped under `####` sub-headings within that command's section.
 
 ### 2. Code analyzers
 
@@ -55,7 +57,8 @@ List new or changed analyzers in a table format:
 
 ### 3. MSBuild SDK properties and targets
 
-New or changed MSBuild properties, items, or targets that expose new SDK capabilities. Include XML examples showing usage.
+New or changed MSBuild properties, items, or targets that expose new SDK capabilities.
+Include XML examples showing usage.
 
 ### 4. Other changes
 
@@ -82,7 +85,8 @@ Thank you to [@username](https://github.com/username) for this community contrib
 
 ### Community contributors section
 
-At the bottom of the document, add a `## Community contributors` section listing ALL non-member commit authors from the branch diff (not just featured PR authors). To build this list:
+At the bottom of the document, add a `## Community contributors` section listing ALL non-member commit authors from the branch diff (not just featured PR authors).
+To build this list:
 
 1. Run `git log --no-merges --format="%an|%ae" <base>..<head> -- src/` to get all commit authors.
 2. For each unique author, look up their GitHub username (from noreply email or by fetching the commit from GitHub).
@@ -125,4 +129,5 @@ At the bottom of the document, add a `## Community contributors` section listing
 
 ## Output
 
-Create the release notes as a markdown file at `documentation/release-notes/` in the repo. Commit it on a new branch named `dev/<user>/release-notes-<version>`.
+Create the release notes as a markdown file at `documentation/release-notes/` in the repo.
+Commit it on a new branch named `dev/<user>/release-notes-<version>`.

@@ -1,14 +1,18 @@
 # xUnit -> MSTest Mapping Cheatsheet
 
-Comprehensive reference loaded by the `migrate-xunit-to-mstest` skill. Look up specific xUnit constructs and their MSTest v4 equivalents, including edge cases and "no equivalent -- manual" calls.
+Comprehensive reference loaded by the `migrate-xunit-to-mstest` skill.
+Look up specific xUnit constructs and their MSTest v4 equivalents, including edge cases and "no equivalent -- manual" calls.
 
 Target framework throughout: **MSTest v4** (the few v3-only spellings are explicitly marked).
 
 ## Table of contents
 
-- [1. Test discovery (class + method attributes)](#1-test-discovery-class--method-attributes)
-- [2. Data-driven tests](#2-data-driven-tests)
-- [3. Assertions](#3-assertions)
+- [1.
+  Test discovery (class + method attributes)](#1-test-discovery-class--method-attributes)
+- [2.
+  Data-driven tests](#2-data-driven-tests)
+- [3.
+  Assertions](#3-assertions)
   - [3.1 Equality, null, reference](#31-equality-null-reference)
   - [3.2 Boolean](#32-boolean)
   - [3.3 Type checks](#33-type-checks)
@@ -20,13 +24,20 @@ Target framework throughout: **MSTest v4** (the few v3-only spellings are explic
   - [3.9 Skip / inconclusive](#39-skip--inconclusive)
   - [3.10 Fail](#310-fail)
   - [3.11 No-equivalent assertions](#311-no-equivalent-assertions)
-- [4. Fixtures and lifecycle](#4-fixtures-and-lifecycle)
-- [5. Output / TestContext](#5-output--testcontext)
-- [6. Cancellation and timeouts (xUnit v3 specifics)](#6-cancellation-and-timeouts-xunit-v3-specifics)
-- [7. Parallelization](#7-parallelization)
-- [8. Assembly-level attributes](#8-assembly-level-attributes)
-- [9. Packages](#9-packages)
-- [10. Companion / extension libraries](#10-companion--extension-libraries)
+- [4.
+  Fixtures and lifecycle](#4-fixtures-and-lifecycle)
+- [5.
+  Output / TestContext](#5-output--testcontext)
+- [6.
+  Cancellation and timeouts (xUnit v3 specifics)](#6-cancellation-and-timeouts-xunit-v3-specifics)
+- [7.
+  Parallelization](#7-parallelization)
+- [8.
+  Assembly-level attributes](#8-assembly-level-attributes)
+- [9.
+  Packages](#9-packages)
+- [10.
+  Companion / extension libraries](#10-companion--extension-libraries)
 
 ## 1. Test discovery (class + method attributes)
 
@@ -50,9 +61,13 @@ Target framework throughout: **MSTest v4** (the few v3-only spellings are explic
 > - `[TestCategory("Unit")]` -> `--filter "TestCategory=Unit"` on VSTest and the MSTest MTP runner; targets `Assembly`, `Class`, and `Method`
 > - `[TestProperty("Component", "Parser")]` -> `--filter "Component=Parser"` on both runners; targets `Class` and `Method` only (no `AttributeTargets.Assembly`)
 >
-> Use `[TestCategory]` for the conventional category trait; use `[TestProperty]` for non-reserved key/value metadata at class/method scope. `Owner` is reserved: use `[Owner]` on test methods instead, moving class-level traits to their methods. An `[assembly: Trait("Category", ...)]` in xUnit can be migrated to `[assembly: TestCategory(...)]`. An assembly-level `[Trait]` with an arbitrary key cannot map to `[assembly: TestProperty(...)]` -- collapse it to `[assembly: TestCategory(...)]` or move it to the appropriate class/method attribute (see Section 8).
+> Use `[TestCategory]` for the conventional category trait; use `[TestProperty]` for non-reserved key/value metadata at class/method scope.
+> `Owner` is reserved: use `[Owner]` on test methods instead, moving class-level traits to their methods.
+> An `[assembly: Trait("Category", ...)]` in xUnit can be migrated to `[assembly: TestCategory(...)]`.
+> An assembly-level `[Trait]` with an arbitrary key cannot map to `[assembly: TestProperty(...)]` -- collapse it to `[assembly: TestCategory(...)]` or move it to the appropriate class/method attribute (see Section 8).
 >
-> **Conditional skips** (xUnit `[Trait("OS", "Windows")]` patterns that gate execution): MSTest 3.10+ offers dedicated condition attributes -- `[OSCondition]` and `[CICondition]` -- which are usually a better fit than overloading `[TestCategory]` for environmental gating. (There is no `ArchitectureCondition` or `NonParallelizableCondition` attribute in MSTest; for non-parallel intent use `[DoNotParallelize]`, and for architecture gating fall back to `if (RuntimeInformation.OSArchitecture != ...) Assert.Inconclusive(...)`.) See Section 3.9.
+> **Conditional skips** (xUnit `[Trait("OS", "Windows")]` patterns that gate execution): MSTest 3.10+ offers dedicated condition attributes -- `[OSCondition]` and `[CICondition]` -- which are usually a better fit than overloading `[TestCategory]` for environmental gating.
+> (There is no `ArchitectureCondition` or `NonParallelizableCondition` attribute in MSTest; for non-parallel intent use `[DoNotParallelize]`, and for architecture gating fall back to `if (RuntimeInformation.OSArchitecture != ...) Assert.Inconclusive(...)`.) See Section 3.9.
 
 ## 2. Data-driven tests
 
@@ -69,7 +84,9 @@ Target framework throughout: **MSTest v4** (the few v3-only spellings are explic
 | `[ClassData(typeof(MyData))]` where `MyData : TheoryData<...>` | Same approach; convert `TheoryData<...>` to `IEnumerable<object[]>` or ValueTuples |
 | Custom `DataAttribute` subclass | **Manual** -- implement `ITestDataSource` (`GetData` + `GetDisplayName`) |
 
-**Literal-type trap.** MSTest's `[DataRow]` enforces exact type matching against method parameters. xUnit's `[InlineData]` is more permissive. After conversion, audit literals:
+**Literal-type trap.** MSTest's `[DataRow]` enforces exact type matching against method parameters.
+xUnit's `[InlineData]` is more permissive.
+After conversion, audit literals:
 
 | Parameter type | Required literal |
 |---|---|
@@ -114,9 +131,12 @@ Target framework throughout: **MSTest v4** (the few v3-only spellings are explic
 | `Assert.IsNotType<T>(x)` (exact type) | `Assert.IsNotExactInstanceOfType<T>(x);` (MSTest 4.1+) |
 | `Assert.IsAssignableFrom<T>(x)` | `Assert.IsInstanceOfType<T>(x)` -- semantically equivalent (assignable-from check) |
 
-> MSTest 4.1+ adds `Assert.IsExactInstanceOfType<T>(x)` -- the proper equivalent of xUnit's exact-type `Assert.IsType<T>` (returns `T`, single call). On pre-4.1 MSTest, fall back to `var t = Assert.IsInstanceOfType<T>(x); Assert.AreEqual(typeof(T), x.GetType());`. `Assert.IsInstanceOfType<T>(x)` on its own is **assignable-only** (= xUnit `Assert.IsAssignableFrom<T>`); silently mapping `IsType<T>` to it loses exact-type semantics.
+> MSTest 4.1+ adds `Assert.IsExactInstanceOfType<T>(x)` -- the proper equivalent of xUnit's exact-type `Assert.IsType<T>` (returns `T`, single call).
+> On pre-4.1 MSTest, fall back to `var t = Assert.IsInstanceOfType<T>(x); Assert.AreEqual(typeof(T), x.GetType());`.
+> `Assert.IsInstanceOfType<T>(x)` on its own is **assignable-only** (= xUnit `Assert.IsAssignableFrom<T>`); silently mapping `IsType<T>` to it loses exact-type semantics.
 >
-> MSTest v4's `Assert.IsInstanceOfType<T>(x)` returns the typed value (no out param). MSTest v3 uses `Assert.IsInstanceOfType<T>(x, out var typed)`.
+> MSTest v4's `Assert.IsInstanceOfType<T>(x)` returns the typed value (no out param).
+> MSTest v3 uses `Assert.IsInstanceOfType<T>(x, out var typed)`.
 
 ### 3.4 Numeric / comparison
 
@@ -159,7 +179,9 @@ Target framework throughout: **MSTest v4** (the few v3-only spellings are explic
 
 ### 3.7 Exceptions
 
-> **Semantic trap**: xUnit `Assert.Throws<T>` = **exact type**. xUnit `Assert.ThrowsAny<T>` = **derived types also match**. The names invert between the frameworks.
+> **Semantic trap**: xUnit `Assert.Throws<T>` = **exact type**.
+> xUnit `Assert.ThrowsAny<T>` = **derived types also match**.
+> The names invert between the frameworks.
 
 | xUnit | MSTest |
 |---|---|
@@ -178,9 +200,13 @@ Target framework throughout: **MSTest v4** (the few v3-only spellings are explic
 
 ### 3.9 Skip / inconclusive
 
-> xUnit `Assert.Skip*` is **runtime** (decided inside the test body). MSTest `[Ignore]` is **compile-time** (decided at discovery). They are not interchangeable -- mapping `SkipUnless` to `[Ignore]` will permanently exclude the test on machines where it should have run.
+> xUnit `Assert.Skip*` is **runtime** (decided inside the test body).
+> MSTest `[Ignore]` is **compile-time** (decided at discovery).
+> They are not interchangeable -- mapping `SkipUnless` to `[Ignore]` will permanently exclude the test on machines where it should have run.
 >
-> **Prefer MSTest's condition attributes** (`[OSCondition]` and `[CICondition]` -- MSTest 3.10+) over `Assert.Inconclusive` when the condition is OS- or CI-environmental. They are discoverable, reportable per-condition, and do not pollute the test body with skip plumbing. (MSTest does **not** ship an `ArchitectureCondition` or `NonParallelizableCondition` attribute -- for architecture gating fall back to runtime `Assert.Inconclusive`; for "do not run in parallel" use `[DoNotParallelize]`.)
+> **Prefer MSTest's condition attributes** (`[OSCondition]` and `[CICondition]` -- MSTest 3.10+) over `Assert.Inconclusive` when the condition is OS- or CI-environmental.
+> They are discoverable, reportable per-condition, and do not pollute the test body with skip plumbing.
+> (MSTest does **not** ship an `ArchitectureCondition` or `NonParallelizableCondition` attribute -- for architecture gating fall back to runtime `Assert.Inconclusive`; for "do not run in parallel" use `[DoNotParallelize]`.)
 
 | xUnit | MSTest |
 |---|---|
@@ -199,7 +225,8 @@ Target framework throughout: **MSTest v4** (the few v3-only spellings are explic
 
 ### 3.11 No-equivalent assertions
 
-These xUnit assertions have no MSTest equivalent. Convert each manually:
+These xUnit assertions have no MSTest equivalent.
+Convert each manually:
 
 | xUnit | Manual replacement |
 |---|---|
@@ -224,7 +251,8 @@ These xUnit assertions have no MSTest equivalent. Convert each manually:
 | `IAsyncLifetime.InitializeAsync()` | `[TestInitialize] public async Task InitAsync()` |
 | `IAsyncLifetime.DisposeAsync()` | `[TestCleanup] public async Task CleanupAsync()` |
 
-> Per `writing-mstest-tests`: prefer the constructor for sync initialization (it allows `readonly` fields and works correctly with nullability). Use `[TestInitialize]` only for async setup or when `TestContext` is needed but you have not adopted constructor injection.
+> Per `writing-mstest-tests`: prefer the constructor for sync initialization (it allows `readonly` fields and works correctly with nullability).
+> Use `[TestInitialize]` only for async setup or when `TestContext` is needed but you have not adopted constructor injection.
 
 ### Class-level fixtures (shared across tests in one class)
 
@@ -258,7 +286,9 @@ public sealed class OrderTests
 
 ### Cross-class fixtures (`ICollectionFixture<T>` / `[CollectionDefinition]`)
 
-In xUnit's default collection-parallel mode, classes in a collection execute serially. A collection fixture additionally shares one instance across its member classes. MSTest decouples these:
+In xUnit's default collection-parallel mode, classes in a collection execute serially.
+A collection fixture additionally shares one instance across its member classes.
+MSTest decouples these:
 
 - **Sharing** -> `[AssemblyInitialize]` (genuinely assembly-wide) **or** a static `Lazy<T>` shared helper referenced by each class's `[ClassInitialize]`, with cleanup after all member classes finish
 - **Serialization** -> when assembly parallelization is enabled, `[DoNotParallelize]` on each member class
@@ -272,7 +302,8 @@ Map deliberately:
 | Genuinely process-wide singleton (e.g., `WebApplicationFactory` for a TestServer the whole assembly hits) | `[AssemblyInitialize]` + `[AssemblyCleanup]` in a dedicated `AssemblySetup` class -- with the user's explicit acknowledgement that scope widens to the whole assembly |
 | Custom `ITestCollectionOrderer` | **Manual** -- MSTest's `[TestMethodAttribute]` ordering model is different; flag for review |
 
-`[DoNotParallelize]` also prevents member classes from overlapping with unrelated tests in the same assembly. This is more restrictive than an xUnit collection whose `DisableParallelization` is omitted or `false`; disclose the potential throughput change.
+`[DoNotParallelize]` also prevents member classes from overlapping with unrelated tests in the same assembly.
+This is more restrictive than an xUnit collection whose `DisableParallelization` is omitted or `false`; disclose the potential throughput change.
 
 ### Assembly-level fixtures
 
@@ -312,7 +343,8 @@ xUnit v2 has no equivalent of `TestContext.Current.CancellationToken` -- skip th
 | `[Collection("Db")]` on multiple classes (serial within the collection by default) | With assembly parallelization enabled, `[DoNotParallelize]` on each member class; see Section 4 for fixture sharing and the broader serialization |
 | `[CollectionDefinition("Db", DisableParallelization = true)]` | With assembly parallelization enabled, `[DoNotParallelize]` on each member class to prevent overlap with other tests |
 
-> Do not use `ExecutionScope.MethodLevel` to match xUnit's default collection scheduling. MethodLevel parallelizes methods *within* a class, unlike xUnit's default.
+> Do not use `ExecutionScope.MethodLevel` to match xUnit's default collection scheduling.
+> MethodLevel parallelizes methods *within* a class, unlike xUnit's default.
 
 ## 8. Assembly-level attributes
 
