@@ -14,6 +14,9 @@ public interface IProgressReporter : IDisposable
     /// <param name="description">A plain-text label such as "Downloading .NET SDK 11.0.100". Do not include alignment padding or markup.</param>
     /// <param name="maxValue">The initial maximum progress value.</param>
     IProgressTask AddTask(string description, double maxValue);
+
+    IProgressTask AddTask(ProgressDescription description, double maxValue) =>
+        AddTask(description.ToString(), maxValue);
 }
 
 /// <summary>Reports progress independently of how a target renders it.</summary>
@@ -37,6 +40,9 @@ public interface IProgressTask
     /// <param name="description">The final plain-text label, such as "Downloaded .NET SDK 11.0.100", without alignment padding or markup.</param>
     /// <param name="detail">The final plain-text detail, or null for none. Previous progress detail is not retained.</param>
     void Complete(string description, string? detail = null);
+
+    void Complete(ProgressDescription description, string? detail = null) =>
+        Complete(description.ToString(), detail);
 }
 
 public class NullProgressTarget : IProgressTarget

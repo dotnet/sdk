@@ -28,6 +28,15 @@ public sealed class LazyProgressReporter : IProgressReporter
         }
     }
 
+    public IProgressTask AddTask(ProgressDescription description, double maxValue)
+    {
+        lock (_lock)
+        {
+            _inner ??= _target.CreateProgressReporter();
+            return _inner.AddTask(description, maxValue);
+        }
+    }
+
     public void Dispose()
     {
         lock (_lock)

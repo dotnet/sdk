@@ -27,7 +27,7 @@ internal sealed class ExtractorProgressTracker
     /// </summary>
     public (IProgress<DownloadProgress>? Reporter, IProgressTask Task) BeginDownload()
     {
-        string description = ProgressFormatting.FormatProgressDescription(ProgressFormatting.ActionDownloading, _component, _version);
+        var description = ProgressFormatting.CreateProgressDescription(ProgressFormatting.ActionDownloading, _component, _version);
         var task = _reporter.AddTask(description, 100);
         IProgress<DownloadProgress>? reporter = task.WantsIntermediateProgress
             ? new DownloadProgressReporter(task)
@@ -41,7 +41,7 @@ internal sealed class ExtractorProgressTracker
     public void CompleteDownload(IProgressTask downloadTask, string archivePath)
     {
         long archiveBytes = new FileInfo(archivePath).Length;
-        string downloadedDesc = ProgressFormatting.FormatProgressDescription(ProgressFormatting.ActionDownloaded, _component, _version);
+        var downloadedDesc = ProgressFormatting.CreateProgressDescription(ProgressFormatting.ActionDownloaded, _component, _version);
         string detail = $"{ProgressFormatting.FormatMB(archiveBytes)} / {ProgressFormatting.FormatMB(archiveBytes)}";
         downloadTask.Complete(downloadedDesc, detail);
     }
@@ -52,7 +52,7 @@ internal sealed class ExtractorProgressTracker
     /// </summary>
     public IProgressTask BeginExtraction()
     {
-        string description = ProgressFormatting.FormatProgressDescription(ProgressFormatting.ActionInstalling, _component, _version);
+        var description = ProgressFormatting.CreateProgressDescription(ProgressFormatting.ActionInstalling, _component, _version);
         return _reporter.AddTask(description, maxValue: 100);
     }
 
@@ -61,7 +61,7 @@ internal sealed class ExtractorProgressTracker
     /// </summary>
     public void CompleteExtraction(IProgressTask extractionTask)
     {
-        string description = ProgressFormatting.FormatProgressDescription(ProgressFormatting.ActionInstalled, _component, _version);
+        var description = ProgressFormatting.CreateProgressDescription(ProgressFormatting.ActionInstalled, _component, _version);
         extractionTask.Complete(description);
     }
 }

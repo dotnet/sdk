@@ -7,7 +7,7 @@ namespace Microsoft.DotNet.Tools.Bootstrapper;
 
 internal interface IProgressTaskDisplay
 {
-    void SetDisplayDescription(string? description, string? detail, bool isMarkup);
+    void SetDisplayAction(string? action, string? detail, bool isMarkup);
 }
 
 internal sealed class ShimmerProgressTask : IProgressTask, IDisposable
@@ -15,7 +15,6 @@ internal sealed class ShimmerProgressTask : IProgressTask, IDisposable
     private readonly IProgressTask _inner;
     private readonly IProgressTaskDisplay? _display;
     private readonly string? _shimmerWord;
-    private readonly string? _restEscaped;
     private readonly Timer? _shimmerTimer;
     private readonly object _shimmerLock = new();
     private string? _detail;
@@ -23,17 +22,18 @@ internal sealed class ShimmerProgressTask : IProgressTask, IDisposable
     private int _shimmerTick;
     private bool _shimmerStopped;
 
-    public ShimmerProgressTask(IProgressTask inner, string description)
+    public ShimmerProgressTask(IProgressTask inner, string description, string? action = null)
     {
         _inner = inner;
         _display = inner as IProgressTaskDisplay;
 
         string installing = ProgressFormatting.ActionInstalling;
         int spaceIndex = description.IndexOf(' ', StringComparison.Ordinal);
-        if (_display is not null && spaceIndex > 0 && description.StartsWith(installing, StringComparison.Ordinal))
+        bool isInstalling = action is not null
+            || spaceIndex > 0 && description.StartsWith(installing, StringComparison.Ordinal);
+        if (_display is not null && isInstalling)
         {
-            _shimmerWord = description[..spaceIndex];
-            _restEscaped = description[spaceIndex..].EscapeMarkup();
+            _shimmerWord = action ?? description[..spaceIndex];
             _shimmerTimer = new Timer(OnShimmerTick, null, TimeSpan.Zero, TimeSpan.FromMilliseconds(80));
         }
     }
@@ -63,8 +63,7 @@ internal sealed class ShimmerProgressTask : IProgressTask, IDisposable
                 });
             }
 
-            sb.Append(_restEscaped);
-            _display!.SetDisplayDescription(sb.ToString(), _detail, isMarkup: true);
+            _display!.SetDisplayAction(sb.ToString(), _detail, isMarkup: true);
         }
     }
 
@@ -80,7 +79,7 @@ internal sealed class ShimmerProgressTask : IProgressTask, IDisposable
             _shimmerStopped = true;
             _shimmerTimer?.Change(Timeout.Infinite, Timeout.Infinite);
             _shimmerTimer?.Dispose();
-            _display?.SetDisplayDescription(null, _detail, isMarkup: false);
+            _display?.SetDisplayAction(null, _detail, isMarkup: false);
         }
     }
 
@@ -101,6 +100,12 @@ internal sealed class ShimmerProgressTask : IProgressTask, IDisposable
     }
 
     public void Complete(string description, string? detail = null)
+    {
+        StopShimmer();
+        _inner.Complete(description, detail);
+    }
+
+    public void Complete(ProgressDescription description, string? detail = null)
     {
         StopShimmer();
         _inner.Complete(description, detail);
