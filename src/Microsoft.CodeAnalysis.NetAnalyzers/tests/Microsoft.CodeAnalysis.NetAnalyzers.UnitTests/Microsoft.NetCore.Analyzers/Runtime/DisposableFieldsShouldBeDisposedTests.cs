@@ -172,6 +172,34 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             }.RunAsync(TestContext.CancellationToken);
         }
 
+        [TestMethod, WorkItem(57136, "https://github.com/dotnet/sdk/issues/57136")]
+        public async Task NonDisposableFieldAliasingDisposableField_NoDiagnosticAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+
+                sealed class Resource : IDisposable
+                {
+                    public void Dispose() { }
+                }
+
+                sealed class Owner : IDisposable
+                {
+                    private readonly Resource _resource = new Resource();
+                    private object _alias;
+
+                    public void Dispose()
+                    {
+                        _alias = _resource;
+                        ReadAlias();
+                        _resource.Dispose();
+                    }
+
+                    private void ReadAlias() => _ = _alias;
+                }
+                """, TestContext.CancellationToken);
+        }
+
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)
 #pragma warning disable RS0030 // Do not use banned APIs
            => VerifyCS.Diagnostic()
