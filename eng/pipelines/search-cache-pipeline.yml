@@ -23,6 +23,8 @@ parameters:
   default: true
 
 variables:
+- name: DOTNET_CLI_TELEMETRY_SESSIONID
+  value: azdo-$(System.CollectionId)-$(System.TeamProjectId)-$(Build.BuildId)
 # Variables used: DncEngInternalBuildPool
 - template: /eng/common/templates-official/variables/pool-providers.yml
 # EngKeyVault-backed group (dnceng/internal). Provides the secret $(akams-app-id) -- the onboarded

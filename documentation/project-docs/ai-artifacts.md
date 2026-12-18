@@ -8,17 +8,16 @@ get reviewed, are validated, and are deleted when they no longer earn their keep
 ## AI artifact paths
 
 - `AGENTS.md`
-- `.github/memory/`
-- `.agents/skills/**/SKILL.md`
+- `.agents/skills/` (each skill's `SKILL.md` and its reference files and scripts)
 - `.github/agents/*.agent.md`
 - `.github/workflows/*.md`
 - `.github/workflows/shared/*.md`
 - `.github/copilot/settings.json`
 
 Each artifact has one job. Before adding content, find the layer that already owns
-the subject: the [`update-docs` skill](../../.agents/skills/update-docs/SKILL.md)
-describes what belongs in memory, `AGENTS.md`, skills, agents, and contributor
-documentation. Link to the owning artifact instead of copying its content.
+the subject: [Agent documentation](../../AGENTS.md#agent-documentation) in the root
+`AGENTS.md` describes what belongs in the root and area `AGENTS.md` files, skills, and
+contributor documentation. Link to the owning artifact instead of copying its content.
 
 ## Ownership
 
@@ -38,13 +37,15 @@ Get approval from an owner listed in [`CODEOWNERS`](../../CODEOWNERS) for each c
 artifact, plus an area owner for area-specific guidance. Reviewers check that:
 
 - **Claims are grounded.** Important architecture, product, and ownership claims link to
-  primary sources, as required by
-  [Grounding architecture and product claims](../../AGENTS.md#grounding-architecture-and-product-claims).
+  primary sources such as code, project files, design documents, issues, or pull requests.
 - **Content lives in one place.** The change puts content in the owning layer and links
   to existing guidance instead of duplicating it.
 - **Guidance is actionable and scoped.** It states what is specific to this repository,
   not general knowledge an agent already has, and does not conflict with the root
   [guardrails](../../AGENTS.md#guardrails).
+- **Checkable rules are checks, not prose.** If a check can find a violation of a rule,
+  the change adds the check instead of the prose, as described in
+  [Agent documentation](../../AGENTS.md#agent-documentation).
 - **The change was validated** as described in the next section.
 
 ## Validation
@@ -53,15 +54,17 @@ artifact, plus an area owner for area-specific guidance. Reviewers check that:
   [`check-markdown-links` workflow](../../.github/workflows/check-markdown-links.yml)
   checks Markdown files on pull requests, except paths it ignores such as
   `.github/workflows` and `eng/common`. Check links in ignored paths manually.
-- **Skills.** Run `dotnet .agents/skills/ValidateSkill.cs <skill-dir>` and follow the
-  checklist in [`.agents/skills/AGENTS.md`](../../.agents/skills/AGENTS.md).
-- **Memory.** Keep [`INDEX.md`](../../.github/memory/INDEX.md) listing exactly the
-  memory files that exist, and give each file accurate `coverage:` frontmatter.
+- **Repository conventions.** Run `.dotnet/dotnet scripts/CheckRepoConventions.cs`.
+  It checks skill format, paths cited in `AGENTS.md` files, and other conventions, and
+  the [`repo-conventions` workflow](../../.github/workflows/repo-conventions.yml) runs it
+  on every pull request. For skills, also follow
+  [`.agents/skills/AGENTS.md`](../../.agents/skills/AGENTS.md).
 - **Agentic workflows.** Regenerate the `.lock.yml` with `gh aw compile` and commit it
-  with the source change; never hand-edit it. Compile on Linux or macOS
-  ([known issue](../../.github/memory/KNOWN_ISSUES.md#gh-aw-compile-must-run-on-linux-or-macos-never-windows)).
-- **Behavior.** For a new or materially changed skill, agent, or workflow, try it on at
-  least one representative task and summarize the result in the PR description.
+  with the source change; never hand-edit it. Compile on Linux or macOS (for example,
+  WSL).
+- **Behavior.** For a new or materially changed artifact, run at least one
+  representative task with the change and without it, and summarize the difference in
+  the PR description. Keep the change only if agents do the task better with it.
 
 ## Retiring an artifact
 
@@ -69,6 +72,7 @@ Retire an artifact when it:
 
 - describes code, commands, or workflows that no longer exist
 - duplicates or has been superseded by another artifact
+- restates a rule that a check now enforces
 - repeatedly leads agents to wrong results and cannot be corrected
 - has no owner who can confirm that it is still accurate
 - no longer provides value over the base AI model

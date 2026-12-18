@@ -209,7 +209,9 @@ taskkill /F /IM msbuild.exe /T
 
 ## CI workflow telemetry correlation
 
-Set `DOTNET_CLI_TELEMETRY_SESSIONID` in every CI workflow and pipeline entry point.
+Set `DOTNET_CLI_TELEMETRY_SESSIONID` in every CI workflow and pipeline entry point that
+runs `dotnet`, directly or through a repository script such as `build.sh`.
+`scripts/CheckRepoConventions.cs` enforces this.
 Set the variable at the workflow or pipeline scope. You can use job scope in a
 single-job workflow. The CLI uses this value to correlate telemetry from separate
 `dotnet` processes in one run.
