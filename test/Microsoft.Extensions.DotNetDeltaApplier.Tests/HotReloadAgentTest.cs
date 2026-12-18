@@ -157,7 +157,8 @@ namespace Microsoft.DotNet.HotReload.UnitTests
                 $"Warning: Type '{handlerType}' has method 'Void ClearCache()' that does not match the required signature.",
                 $"Warning: Type '{handlerType}' has method 'Void UpdateContent()' that does not match the required signature.",
                 $"Warning: Type '{handlerType}' has method 'Void ReportDiagnostics(System.String[])' that does not match the required signature.",
-                $"Warning: Type '{handlerType}' has method 'Void ReportUpdateStarted(Int32)' that does not match the required signature."
+                $"Warning: Type '{handlerType}' has method 'Void ReportUpdateStarted(Int32)' that does not match the required signature.",
+                $"Warning: Type '{handlerType}' has method 'Void OnInitialized()' that does not match the required signature."
             ],
             log.Select(e => $"{e.severity}: {e.message}"));
 
@@ -197,7 +198,7 @@ namespace Microsoft.DotNet.HotReload.UnitTests
             var log = reporter.GetAndClearLogEntries(ResponseLoggingLevel.WarningsAndErrors);
             var logEntry = Assert.ContainsSingle(log);
             Assert.AreEqual(
-                $"Expected to find a static method 'ClearCache', 'UpdateApplication', 'UpdateContent', 'ReportDiagnostics' or 'ReportUpdateStarted' on type '{handlerType.AssemblyQualifiedName}' but none exists.", logEntry.message);
+                $"Expected to find a static method 'ClearCache', 'UpdateApplication', 'UpdateContent', 'ReportDiagnostics', 'ReportUpdateStarted' or 'OnInitialized' on type '{handlerType.AssemblyQualifiedName}' but none exists.", logEntry.message);
 
             Assert.AreEqual(AgentMessageSeverity.Warning, logEntry.severity);
             Assert.IsEmpty(actions.ClearCacheHandlers);
@@ -243,6 +244,7 @@ namespace Microsoft.DotNet.HotReload.UnitTests
             internal static void UpdateApplication(Type[]? _) { }
             internal static void ReportDiagnostics(string[] _) { }
             internal static void ReportUpdateStarted(int _) { }
+            internal static void OnInitialized() { }
         }
 
         private static class HandlerWithReportDiagnostics
