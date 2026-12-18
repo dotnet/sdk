@@ -12,9 +12,16 @@ This proposal aims to improve this by improving the behavior of the uninstall co
 
 The relationship-based text list layout, full repository-policy resolution,
 last-known requirement fallback, and migration provenance are implemented.
-Matching-spec uninstall and removal of `--source` are also implemented.
-Targeting an installed version without a matching standalone spec and the
-associated spec-removal prompts remain proposed.
+Matching-spec uninstall, physical-version uninstall with a cancel-by-default
+choice, the two noninteractive action options, and removal of `--source` are
+implemented. Physical-only removal collects components while preserving other
+installation records. Failed deletions preserve specs and mark affected
+installation records incomplete for retry or repair.
+
+The uninstall cleanup boundary proposed below is **not yet implemented**.
+Spec removal currently runs full installation collection; it needs to collect
+only newly unreferenced installations, plus any explicitly targeted installation.
+Physical-only removal and component collection need no change to their scope.
 
 ## Proposed behavior
 
@@ -25,16 +32,64 @@ to the same installation.
 
 `dotnetup sdk uninstall` behaves as follows:
 
-- If the argument matches a command-line or migrated install spec, remove it
-  without prompting and run normal garbage collection. If its resolved SDK
-  remains installed, explain why and show the other specs resolving to it.
+- Unless `--keep-install-specs` is specified, if the argument matches a
+  command-line or migrated install spec, remove it
+  without prompting and collect only installations newly unreferenced by that
+  removal. If its resolved SDK remains installed, explain why and show the
+  other specs resolving to it.
   This applies to both channels and exact versions.
-- Otherwise, if the argument names an installed SDK version, ask to remove any
-  specs currently resolving to it before uninstalling it.
+- Otherwise, if the argument names an installed SDK version and specs currently
+  resolve to it, offer three choices: remove only that SDK and keep the specs,
+  remove those specs, or cancel. Removing specs may cause the SDK to be
+  collected. Explain that keeping the specs allows later install or update
+  operations to install the version again.
+  If no specs resolve to the installed version, remove only that SDK without
+  an additional spec-removal decision.
 - If neither matches, report an error.
 
-Normal garbage collection still applies and may remove other installations
-no remaining spec requires.
+The `--remove-install-specs` and `--keep-install-specs` options select the
+corresponding action without prompting. `--keep-install-specs` requires an exact
+installed version and removes only that installation, even if a spec matches.
+Otherwise, spec-first matching applies; see
+[Scripts and cancellation](#scripts-and-cancellation).
+
+Garbage collection has two levels: collecting installation records no remaining
+spec selects, then collecting component directories no remaining installation
+references. Uninstall limits only the first level to changes caused by this
+operation:
+
+- Read current repository requirements before establishing the baseline.
+  An SDK released by an earlier `global.json` edit or deletion is already
+  unreferenced, even if the manifest still contains the old saved requirement.
+- When removing specs, collect an installation only if a spec selected it in
+  that baseline and no remaining spec selects it after the removal.
+- An explicitly targeted installed version can be removed even if it was
+  already unreferenced. Unless `--keep-install-specs` is specified, an argument
+  matching a standalone spec removes that spec, not an independently chosen installation.
+
+Component collection remains unchanged: delete directories no surviving
+installation references, including directories already orphaned before
+uninstall. Every retained installation protects its subcomponents, even if no
+spec currently selects it. Keeping the old installation records is therefore
+sufficient to keep the 8.0 and 9.0 SDKs and their shared files.
+
+Pre-existing unreferenced installations are not implicit uninstall targets.
+This changes only uninstall's installation collection; other commands' behavior
+is unchanged. In particular, update can still run full garbage collection.
+This does not introduce a separate cleanup command.
+
+SDK-only removal skips installation collection: remove just the named
+installation record and leave all specs and other installation records unchanged.
+Then run component collection using the subcomponents recorded for every remaining
+installation, including installations no spec currently selects. Delete
+directories no remaining installation references, including previously orphaned
+directories. Retain shared runtimes, hosts, packs, and other components still
+in use. Do not collect another installation.
+
+Keeping specs does not create an exclusion, pin, or "do not reinstall" record.
+They continue to select the best matching installed SDK, or appear as
+`Not installed` if none remains. A later install or update may install the
+removed version again, or a newer eligible version; see scenario 2.
 
 Repository specs remain independent: matching a channel or version does not
 directly match a `global.json` registration.
@@ -49,13 +104,17 @@ The uninstall scenarios below use sdk installs in the examples, but should also 
 
 ## Scenarios
 
+Affected-spec lists use the same columns, labels, and sorting as `dotnetup list`,
+filtered to the specs relevant to the uninstall. They omit summary counts and
+unrelated installation-only rows.
+
 ### 1. I remove a spec that alone keeps an SDK installed
 
 I ran `dotnetup sdk install 10.0.103`. No other spec needs that SDK.
 
 ```console
 > dotnetup sdk uninstall 10.0.103
-Removed install spec: SDK 10.0.103 (command line).
+Removed install spec: .NET SDK 10.0.103 (Command).
 Uninstalled SDK 10.0.103.
 ```
 
@@ -70,7 +129,7 @@ that channel:
 
 ```console
 > dotnetup sdk uninstall 10.0.1xx
-Removed install spec: SDK 10.0.1xx (migration).
+Removed install spec: .NET SDK 10.0.1xx (Migration).
 Uninstalled SDK 10.0.103.
 ```
 
@@ -85,29 +144,55 @@ I ran `dotnetup sdk install 10.0.1xx`, which installed `10.0.103`. There is no
 saved spec for the exact version. The channel currently selects `10.0.103`;
 this behavior also applies if an older eligible SDK is installed.
 
-The command targets the installed SDK and asks before removing its install spec:
+The command targets the installed SDK and offers a choice about its install spec:
 
 ```console
 > dotnetup sdk uninstall 10.0.103
 .NET SDK 10.0.103 is required by the following install spec:
 
-  .NET SDK 10.0.1xx
+Component  Installed version  Install spec  Source
+---------  -----------------  ------------  -------
+.NET SDK   10.0.103           10.0.1xx      Command
 
-To uninstall .NET SDK 10.0.103, this install spec must be removed.
-Would you like to remove this install spec? [y/N]
+If you keep the install spec, later install or update commands may reinstall this SDK.
+
+Choose an action:
+  Remove the listed install spec
+  Uninstall .NET SDK 10.0.103 without modifying install specs
+> Cancel
 ```
 
 Use singular wording for one spec and plural wording for multiple specs:
-"the following install specs", "these install specs must be removed", and
-"Would you like to remove these install specs? [y/N]".
+"the following install specs", "If you keep the install specs", and
+"remove the listed install specs". The option "without modifying install specs"
+is the same in both cases. Cancel is the default selection.
 
-Accepting removes the SDK and channel spec. Declining changes nothing.
-Unlike a channel that is not registered, an exact installed version is a
-meaningful target even without a matching saved spec.
+Choosing SDK-only removal removes the `10.0.103` installation record, then collects
+unreferenced components, but keeps the `10.0.1xx` spec. No other installation
+is removed. If no other SDK satisfies it, `dotnetup list`
+shows that spec as `Not installed`. Report:
+
+```text
+Uninstalled SDK 10.0.103. Kept its install spec.
+A later install or update may install this SDK again.
+```
+
+`dotnetup sdk update` processes the retained SDK specs, as does `dotnetup update`.
+`dotnetup sdk install` with the same channel, or with no argument in a repository
+whose `global.json` selects it, also resolves the requirement again. These
+operations install the newest eligible SDK, which may be the removed version
+or a newer one. List and garbage collection do not reinstall missing SDKs.
+SDK-only removal does not change `global.json` or any saved requirement.
+
+Choosing spec removal removes the channel spec, then collects only newly
+unreferenced installations, including the SDK, and runs normal component collection.
+Cancel changes nothing. Unlike
+a channel that is not registered, an exact installed version is a meaningful
+target even without a matching saved spec.
 
 ### 3. An SDK is required by a global.json install spec
 
-Use this variation of scenario 2 whenever any spec that must be removed comes
+Use this variation of scenario 2 whenever any spec resolving to the SDK comes
 from a registered `global.json`, whether it is the only spec or one of several.
 Explain that removing a repository spec stops tracking its file without
 modifying the file itself.
@@ -121,29 +206,39 @@ SDK could satisfy some of these specs.
 > dotnetup sdk uninstall 10.0.103
 .NET SDK 10.0.103 is required by the following install specs:
 
-  .NET SDK 10.0.1xx
-  .NET SDK 10.0.100 (rollForward: latestPatch, allowPrerelease: false)
-    From C:\src\app\global.json
-  .NET SDK 10.0.103 (rollForward: disable)
-    From C:\src\tools\global.json
+Component  Installed version  Install spec                                                 Source
+---------  -----------------  -----------------------------------------------------------  ------------------------
+.NET SDK   10.0.103           10.0.100 (rollForward: latestPatch, allowPrerelease: false)  C:\src\app\global.json
+.NET SDK   10.0.103           10.0.103 (rollForward: disable)                              C:\src\tools\global.json
+.NET SDK   10.0.103           10.0.1xx                                                     Command
 
-To uninstall .NET SDK 10.0.103, these install specs must be removed.
-This will stop tracking the listed global.json files, but will not change them.
+If you keep the install specs, later install or update commands may reinstall this SDK.
+Removing the install specs stops tracking the listed global.json files, but does not change them.
 These repositories may no longer build with the installed SDKs.
-Future updates will no longer install SDKs for these specs.
-To install a repository's SDK again, run dotnetup sdk install in that repository.
+If you remove the install specs, future updates will no longer install SDKs for them.
+To register a repository again, run dotnetup sdk install in that repository.
 
-Would you like to remove these install specs? [y/N]
+Choose an action:
+  Remove the listed install specs
+  Uninstall .NET SDK 10.0.103 without modifying install specs
+> Cancel
 ```
 
 Use singular or plural wording for install specs and repository files
 independently: several specs may include only one `global.json` file.
 
-Accepting removes the SDK and the listed specs, including the repository
-registrations. Declining changes nothing. Apply the displayed plan once; do not
-remove one record, refresh stale duplicates, and require the same command again.
+Choosing SDK-only removal keeps all listed specs and repository registrations.
+The files and saved requirements stay unchanged, even if a repository's SDK
+requirement becomes unsatisfied. Later install or update operations can restore
+an eligible SDK as in scenario 2. No other installation is removed.
 
-`dotnetup update` will not restore the removed repository registration.
+Choosing spec removal removes the listed specs, including the repository
+registrations, then collects only newly unreferenced installations, including
+the SDK, and runs normal component collection.
+Cancel changes nothing. Apply the chosen plan once; do not remove one record,
+refresh stale duplicates, and require the same command again.
+
+After spec removal, `dotnetup update` will not restore the removed registration.
 Running `dotnetup sdk install` in that repository registers it again.
 
 ### 4. An older SDK is also installed
@@ -160,41 +255,50 @@ Assume the second command installs `10.0.105`. The exact-version spec pins
 registered repository requiring `10.0.100` with `latestPatch` and no prereleases.
 There is **no exact-version spec for 10.0.105**.
 
-Uninstalling `10.0.105` requires removing the channel and repository specs
-currently selecting it. Do not silently uninstall the SDK because an older
-eligible version is present; ask for confirmation before changing anything:
+Uninstalling `10.0.105` offers the same choice between keeping and removing the
+channel and repository specs currently selecting it. Do not silently choose an
+action because an older eligible version is present:
 
 ```console
 > dotnetup sdk uninstall 10.0.105
 .NET SDK 10.0.105 is required by the following install specs:
 
-  .NET SDK 10.0.1xx
-  .NET SDK 10.0.100 (rollForward: latestPatch, allowPrerelease: false)
-    From C:\src\app\global.json
+Component  Installed version  Install spec                                                 Source
+---------  -----------------  -----------------------------------------------------------  ---------------------
+.NET SDK   10.0.105           10.0.100 (rollForward: latestPatch, allowPrerelease: false)  C:\src\app\global.json
+.NET SDK   10.0.105           10.0.1xx                                                     Command
 
-To uninstall .NET SDK 10.0.105, these install specs must be removed.
-This will stop tracking the listed global.json file, but will not change it.
+If you keep the install specs, later install or update commands may reinstall this SDK.
+Removing the install specs stops tracking the listed global.json file, but does not change it.
 This repository may no longer build with the installed SDKs.
-Future updates will no longer install SDKs for these specs.
-To install the repository's SDK again, run dotnetup sdk install in that repository.
+If you remove the install specs, future updates will no longer install SDKs for them.
+To register the repository again, run dotnetup sdk install in that repository.
 
-Would you like to remove these install specs? [y/N]
+Choose an action:
+  Remove the listed install specs
+  Uninstall .NET SDK 10.0.105 without modifying install specs
+> Cancel
 ```
 
-Accepting removes both listed specs and SDK `10.0.105`. The independent
-`10.0.103` pin and its installation remain unchanged. Declining keeps both
-SDKs and all specs unchanged.
+Choosing SDK-only removal deletes `10.0.105` and leaves all specs and SDK
+`10.0.103` unchanged. The retained channel and repository requirements then
+resolve to the already-installed `10.0.103`, so `dotnetup list` shows that version
+alongside them. A later install or update can install `10.0.105` again, or a
+newer eligible SDK.
 
-Although `10.0.103` could satisfy the channel and repository requirements,
-uninstall does not move those specs onto it. Only specs currently selecting
-the targeted SDK are included in the additional-removal prompt.
+Choosing spec removal removes both listed specs, which causes SDK `10.0.105`
+to be collected, then runs normal component collection. The independent `10.0.103` pin
+and its installation remain unchanged. Only specs currently selecting the
+targeted SDK are offered for removal; the `10.0.103` pin is not one of them.
+Cancel keeps both SDKs and all specs unchanged.
 
-Uninstall is not a rollback operation. Rolling back while retaining a spec
-would need a separate design that can obtain a previous version even when it
-is not already installed and defines what subsequent updates do.
+SDK-only removal can expose an older installed SDK, but is not a persistent
+rollback policy. It neither downloads an older replacement nor prevents later
+operations from restoring the removed SDK.
 
-If `10.0.105` also had its own saved spec, spec-first matching would apply, as in scenario 5:
+If `10.0.105` also had its own saved spec, spec-first matching would apply by default, as in scenario 5:
 remove that spec, then explain that the channel still keeps the newer SDK.
+With `--keep-install-specs`, remove SDK `10.0.105` and retain all specs instead.
 
 ### 5. The argument matches a spec, but other specs keep the SDK
 
@@ -206,11 +310,12 @@ result and show the remaining specs that currently resolve to that SDK:
 
 ```console
 > dotnetup sdk uninstall 10.0.1xx
-Removed install spec: SDK 10.0.1xx (command line).
+Removed install spec: .NET SDK 10.0.1xx (Command).
 .NET SDK 10.0.105 was kept because the following install spec still resolves to it:
 
-  .NET SDK 10.0.100 (rollForward: latestPatch, allowPrerelease: false)
-    From C:\src\app\global.json
+Component  Installed version  Install spec                                                 Source
+---------  -----------------  -----------------------------------------------------------  ---------------------
+.NET SDK   10.0.105           10.0.100 (rollForward: latestPatch, allowPrerelease: false)  C:\src\app\global.json
 
 No SDKs were uninstalled.
 ```
@@ -224,10 +329,12 @@ command-line spec and a channel also selects that SDK:
 
 ```console
 > dotnetup sdk uninstall 10.0.105
-Removed install spec: SDK 10.0.105 (command line).
+Removed install spec: .NET SDK 10.0.105 (Command).
 .NET SDK 10.0.105 was kept because the following install spec still resolves to it:
 
-  .NET SDK 10.0.1xx
+Component  Installed version  Install spec  Source
+---------  -----------------  ------------  -------
+.NET SDK   10.0.105           10.0.1xx      Command
 
 No SDKs were uninstalled.
 ```
@@ -279,7 +386,9 @@ normally. The fallback does not itself make update fail, and
 Garbage collection uses those same saved constraints. Removing a command-line
 spec does not remove an SDK still selected by the repository's last known
 requirement. A temporary read or parse failure therefore does not release the
-repository's SDK for cleanup. If the registration predates saving complete
+repository's SDK for cleanup. Explicit SDK-only removal is different: it can
+remove that SDK while keeping the repository's saved requirement and reporting
+the read error. If the registration predates saving complete
 constraints, report the error and skip cleanup for its installation root rather
 than guessing from the recorded channel alone.
 
@@ -288,8 +397,9 @@ refresh the saved constraints. Deleting the file or removing its SDK version
 still deactivates the registration; those are deliberate changes rather than
 read failures.
 
-`dotnetup list` reflects those changes without deleting SDK files. The next
-cleanup-capable operation can collect SDKs no remaining spec keeps.
+`dotnetup list` reflects those changes without deleting SDK files. A later
+update can collect SDKs no remaining spec keeps. Uninstall does not
+collect them merely because it reconciles these repository changes.
 A changed requirement may appear without a
 satisfying installation until `dotnetup sdk install` is run in the repository.
 
@@ -299,13 +409,37 @@ keeping the repository on disk is a possible future niche operation; it should
 not drive an overloaded uninstall syntax now. A physical-version uninstall
 can still prompt to remove repository registrations as in scenario 3.
 
+#### Uninstall does not also clean up SDKs released by repository changes
+
+SDKs `8.0.404`, `9.0.304`, and `10.0.103` are installed. Two registered
+repositories previously selected the 8.0 and 9.0 SDKs, but their `global.json`
+files now require `11.0.100`, which is not installed yet. No other specs select
+the 8.0 or 9.0 SDK. A command-line spec for `10.0` alone selects `10.0.103`.
+
+```console
+> dotnetup sdk uninstall 10.0
+Removed install spec: .NET SDK 10.0 (Command).
+Uninstalled SDK 10.0.103.
+```
+
+Keep `8.0.404` and `9.0.304` and their component directories. They were already
+unreferenced when uninstall began, not made unreferenced by removing `10.0`.
+`dotnetup list` still shows them as installation-only rows, and shows the
+repository requirements as `Not installed`. Deleting the repositories or
+removing their SDK requirements before uninstall has the same cleanup boundary.
+
+The user can explicitly run `dotnetup sdk uninstall 8.0.404` to remove that
+unreferenced installation without a spec-removal prompt. This still leaves
+`9.0.304` alone. An unrelated spec-only removal whose SDK is already missing
+also leaves both old SDKs alone.
+
 ### 8. The version's files are missing, or it was never installed
 
 If an exact-version spec exists but its SDK files are already missing,
 remove the matching spec without another confirmation. Report:
 
 ```text
-Removed install spec: SDK 10.0.103 (command line).
+Removed install spec: .NET SDK 10.0.103 (Command).
 SDK 10.0.103 was already missing; no SDK files were removed.
 ```
 
@@ -324,6 +458,19 @@ does not necessarily remove every runtime that came in its archive. The overall
 uninstall output still needs refinement; focus on what was removed, SDKs kept
 because of other specs, and any failures rather than routine shared-file handling.
 
+For SDK-only removal, component collection protects every other installation
+record, not just installations selected by current specs. A separately installed
+runtime or another SDK therefore keeps its shared components even if it is
+currently unreferenced by specs. For spec removal, collect only installations
+newly unreferenced by removing the specs, then protect all installations that
+remain. Both actions can collect directories that were already orphaned.
+
+For example, if the SDK being removed shares a runtime with an already
+unreferenced 9.0 installation, keep that runtime for the 9.0 installation.
+If another runtime directory was already orphaned before uninstall, it can be
+collected regardless of whether its version relates to the target. This does
+not remove another recorded SDK or runtime installation.
+
 If a locked file or another error prevents physical removal, return failure
 and distinguish removed files from remaining files. Preserve enough state to
 show an incomplete installation and support retry or repair; do not claim
@@ -340,21 +487,47 @@ not assumed by the examples above.
 
 ## Scripts and cancellation
 
-Spec-first removal behaves the same with or without an interactive terminal:
-remove the matching spec, then report any retained SDK and the specs selecting
-it. Do not expand to other specs. Without an interactive terminal, a
-physical-version uninstall that needs additional removals instead fails without
-mutation and reports the affected specs.
+When uninstalling an installed version that specs resolve to, the interactive
+prompt asks whether to remove those specs, keep them, or cancel. Two mutually
+exclusive options make that choice up front, so scripts never need the prompt:
 
-Automation needs a deliberate way to approve affected-spec removal for a
-physical-version uninstall. The option remains to be designed; it must not
-change matching-spec removal into a physical-version operation.
-No new switch is presented as available in this draft.
+| Option | Action |
+| --- | --- |
+| `--remove-install-specs` | Remove the specs resolving to the named installation, then collect newly unreferenced installations. |
+| `--keep-install-specs` | Require an exact installed version; remove only that installation, even if a spec matches. Leave all specs unchanged. A later install or update may reinstall it. |
 
-In an interactive plan, Cancel changes nothing. File changes while the prompt
-is open require revalidation before applying it. Automatic reconciliation of
-an edited/deleted `global.json` needs no approval, but must not cause an already
-approved plan to remove a different SDK or forget an additional live repository.
+```console
+dotnetup sdk uninstall 10.0.103 --remove-install-specs
+dotnetup sdk uninstall 10.0.103 --keep-install-specs
+```
+
+Both actions then run normal component collection. The options choose an
+action; they are not a general `--yes` or `--force`, so other errors and
+removal failures still fail.
+
+How each case behaves:
+
+| Argument | No option | `--remove-install-specs` | `--keep-install-specs` |
+| --- | --- | --- | --- |
+| Matches a standalone channel spec | Remove that spec only | Same (option is redundant) | Error: requires an exact version |
+| Matches a standalone exact-version spec | Remove that spec only | Same (option is redundant) | Remove only the installation; error if not installed |
+| Names an installed version that specs resolve to | Prompt, Cancel by default; error if not interactive | Remove those specs | Remove only the installation |
+| Names an installed version no spec resolves to | Remove the installation | Same | Same |
+| Matches nothing | Error (scenarios 6 and 8) | Error | Error |
+
+Passing both options or using `--keep-install-specs` with a channel
+is an error. Argument errors and cancellation leave the installation unchanged;
+removal failures can leave a partially removed installation.
+The noninteractive error lists the affected specs and names both
+options. Spec-first removal never expands to other specs selecting the same
+installation. Instead, it reports any retained SDK and the specs that still
+select it.
+
+If files change while the prompt is open, revalidate before applying the
+choice. Repository changes are reconciled automatically, but must not make an
+approved choice remove a different SDK, switch between keeping and removing
+specs, or drop a repository spec that is still live. Recompute the baseline
+from the same fresh read as the removals.
 
 ## Make the relationships visible in dotnetup list
 
@@ -414,7 +587,9 @@ Warning: Cannot read C:\src\tools\global.json: access denied.
   the table, identifying the affected source or component.
 - **Installation-only rows:** When no current spec resolves to a managed SDK
   or separately installed runtime, show `-` under both Install spec and Source.
-  These installations are eligible for garbage collection.
+  These installations are eligible for full garbage collection by update,
+  or for explicit physical-version uninstall. An unrelated uninstall
+  leaves them alone.
 - **Counts:** Count distinct component/version installations, not repeated rows.
   Installation-only rows count toward installation totals, but not spec totals.
 - **Formatting:** Repeat shared version values on each row, avoid group
@@ -422,6 +597,69 @@ Warning: Cannot read C:\src\tools\global.json: access denied.
 
 Preserve the existing JSON format; any additions needed to expose these
 relationships will be designed separately.
+
+## Implementation options for bounded uninstall cleanup
+
+The observable boundary above is required; the implementation approach is not
+settled. In all options, use one coherent snapshot of current repository
+requirements, installations in the selected root and architecture, and recorded
+subcomponent references. Use last-known requirements for unreadable files as in
+scenario 7. Do not derive the baseline from stale saved channels or compare
+against the state before an earlier repository edit.
+
+All options pass the final installation-removal set to the existing component
+planner. It protects subcomponents referenced by every surviving installation
+and collects orphaned directories as usual. No before/after directory comparison
+or restriction to the removed installations' directory paths is needed.
+
+### Option A: compare references before and after the action
+
+Resolve all specs before uninstall, then resolve the remaining specs for the
+proposed state. Installation candidates are those selected before but not after,
+plus any explicitly targeted physical installation. For SDK-only removal, the
+target is the only installation candidate.
+
+This directly expresses the policy and is the preferred starting point.
+Before/after state must be isolated: the current planner refreshes requirements
+and mutates its in-memory manifest, so planning twice against the same objects
+would not provide independent snapshots. Requirements can be evaluated once
+and reused when only spec membership changes; removing a physical installation
+may require selecting replacement installations for retained specs.
+
+### Option B: restrict candidates to the affected specs and target
+
+Start with the installations selected by the specs being removed and any
+explicit physical target. Remove a candidate only if no remaining spec selects
+it, except when physical removal intentionally keeps specs.
+
+This avoids a second full installation-collection plan and can reuse
+uninstall's existing affected-spec resolution. It still needs complete
+remaining-spec matching; filtering only by the requested version or major
+version is insufficient. Verify that every newly unreferenced installation is
+represented in the candidate set rather than assuming the displayed target is
+the only affected record.
+
+### Option C: protect already-unreferenced installations in the general planner
+
+Identify installations already unreferenced under current requirements and
+preserve them while running the normal installation planner for the proposed
+state. An explicitly targeted installation is exempt from that protection.
+
+This could reuse more of the existing collector, but adds an uninstall-specific
+protection policy to a planner also used for full collection. Apply protection
+before component planning: merely subtracting installation removals from a
+finished full-GC plan could still delete shared files belonging to an
+installation that should have been preserved. Keep full collection behavior
+for other callers unchanged.
+
+Whichever approach is chosen, update coverage for unrelated SDKs released by
+changed/deleted repositories, an explicit already-unreferenced target, a
+missing-target spec-only removal, shared components protected by an already
+unreferenced installation, and continued collection of previously orphaned
+directories. In particular, the existing
+`MatchingSpec_CollectsOtherUnreferencedInstallationsWithoutPrompt`
+test encodes the old broad-cleanup policy and must change when implementation
+work begins; it is intentionally unchanged in this design-only revision.
 
 ## Current behavior and supporting issues
 
@@ -431,11 +669,22 @@ already works:
 - [`UninstallWorkflow.Execute`](../../../../src/Installer/dotnetup.Library/Commands/Shared/UninstallWorkflow.cs)
   defines the implemented uninstall behavior.
 - [`GarbageCollector.Collect`](../../../../src/Installer/dotnetup.Library/GarbageCollector.cs)
-  reconciles repository specs and removes unreferenced installations across the root.
+  currently combines installation collection with component collection.
+  Installation collection reconciles repository specs and selects unreferenced
+  installations for removal; component collection deletes directories no retained
+  installation references. SDK-only removal already skips installation collection,
+  and continues to scan for all orphaned directories. Only spec-removal
+  installation collection needs the bounded cleanup proposed above; component
+  collection remains unchanged.
+  [`Installation.Subcomponents`](../../../../src/Installer/dotnetup.Library/DotnetupManifestData.cs)
+  records the component-directory references used for that cleanup.
 - [`InstallWorkflow`](../../../../src/Installer/dotnetup.Library/Commands/Shared/InstallWorkflow.cs)
   resolves installation requests, with
   [`UpdateChannel`](../../../../src/Installer/Microsoft.Dotnet.Installation/Internal/UpdateChannel.cs)
   supplying channel matching.
+- [`UpdateWorkflow`](../../../../src/Installer/dotnetup.Library/Commands/Shared/UpdateWorkflow.cs)
+  processes registered specs and installs their newest eligible versions. Along
+  with install, it can restore a version removed while its specs were retained.
 - [`InstallationListRenderer`](../../../../src/Installer/dotnetup.Library/Commands/List/InstallationListRenderer.cs)
   implements the relationship-based text table. JSON relationship changes remain separate.
   [`InstallSpec` and `Installation`](../../../../src/Installer/dotnetup.Library/DotnetupManifestData.cs)
@@ -446,9 +695,9 @@ already works:
 
 | Issue | Relevance |
 | --- | --- |
-| [dotnet/sdk#56228](https://github.com/dotnet/sdk/issues/56228) | Noah's original proposal separates untracking from physical uninstall and retains unsatisfied specs with an override. This draft instead removes matching specs without prompting and confirms affected-spec removal when targeting an installed version with no matching standalone spec. |
+| [dotnet/sdk#56228](https://github.com/dotnet/sdk/issues/56228) | Noah's original proposal separates untracking from physical uninstall and retains unsatisfied specs with an override. This draft removes matching specs without prompting; targeting an installed version with no matching standalone spec offers SDK-only removal with specs retained or removal of the SDK and its affected specs. |
 | [dotnet/sdk#56225](https://github.com/dotnet/sdk/issues/56225) | Stable repository identity and consolidation of duplicate records. |
 | [dotnet/sdk#56226](https://github.com/dotnet/sdk/issues/56226) | Refresh requirements before matching; avoid repeated identical uninstalls. |
 | [dotnet/sdk#56227](https://github.com/dotnet/sdk/issues/56227) | Preserve minimum versions, roll-forward, and prerelease semantics when determining satisfaction. |
 | [dotnet/sdk#53396](https://github.com/dotnet/sdk/issues/53396) | Prerelease-policy correctness as well as documentation. |
-| [dotnet/sdk#55312](https://github.com/dotnet/sdk/issues/55312) | Example of uninstall triggering collection of another unused SDK. Normal garbage collection is preserved by this proposal. |
+| [dotnet/sdk#55312](https://github.com/dotnet/sdk/issues/55312) | Example of uninstall triggering collection of another unused SDK. This revision preserves pre-existing unreferenced installations during uninstall, while retaining normal orphaned-component collection. |
