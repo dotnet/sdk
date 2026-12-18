@@ -58,7 +58,7 @@ namespace Microsoft.NetCore.Analyzers.Performance
             var diagnostics = context.Diagnostics.WhereAsArray(diagnostic =>
                 semanticModel.GetOperation(root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true), context.CancellationToken) is { } operation &&
                 GetArgumentOperationAncestorOrSelf(operation) is { } argument &&
-                TryGetCreateArgument(argument, out _, out _, context.CancellationToken));
+                TryGetCreateArgument(semanticModel, argument, out _, out _, context.CancellationToken));
 
             if (diagnostics.IsEmpty)
             {
@@ -109,7 +109,7 @@ namespace Microsoft.NetCore.Analyzers.Performance
                 !compilation.TryGetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemMemoryExtensions, out INamedTypeSymbol? memoryExtensions) ||
                 semanticModel.GetOperation(argumentNode, cancellationToken) is not { } argument ||
                 GetArgumentOperationAncestorOrSelf(argument) is not { } argumentOperation ||
-                !TryGetCreateArgument(argumentOperation, out SyntaxNode createArgument, out SyntaxNode? memberToRemove, cancellationToken))
+                !TryGetCreateArgument(semanticModel, argumentOperation, out SyntaxNode createArgument, out SyntaxNode? memberToRemove, cancellationToken))
             {
                 return;
             }
@@ -312,14 +312,21 @@ namespace Microsoft.NetCore.Analyzers.Performance
             }
         }
 
-        private bool TryGetCreateArgument(IArgumentOperation argument, out SyntaxNode createArgument, out SyntaxNode? memberToRemove, CancellationToken cancellationToken)
+        private bool TryGetCreateArgument(SemanticModel semanticModel, IArgumentOperation argument, out SyntaxNode createArgument, out SyntaxNode? memberToRemove, CancellationToken cancellationToken)
         {
             createArgument = CreateSearchValuesCreateArgumentCore(argument.Syntax, argument.Value, out memberToRemove, cancellationToken);
 
             // Moving an initializer from another document can change its binding, and
             // this fix only edits the document containing the call.
-            return createArgument.SyntaxTree == argument.Syntax.SyntaxTree &&
-                (memberToRemove is null || memberToRemove.SyntaxTree == argument.Syntax.SyntaxTree);
+            if (createArgument.SyntaxTree != argument.Syntax.SyntaxTree ||
+                (memberToRemove is not null && memberToRemove.SyntaxTree != argument.Syntax.SyntaxTree))
+            {
+                return false;
+            }
+
+            // A reference such as Values<T>.Items cannot move to a field if T is declared by a method.
+            return !createArgument.DescendantNodesAndSelf().Any(node =>
+                semanticModel.GetSymbolInfo(node, cancellationToken).Symbol is ITypeParameterSymbol { TypeParameterKind: TypeParameterKind.Method });
         }
 
         private SyntaxNode SimplifyCreateArgument(SemanticModel semanticModel, SyntaxNode createArgument, CancellationToken cancellationToken)
