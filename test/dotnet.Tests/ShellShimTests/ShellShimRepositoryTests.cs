@@ -326,7 +326,11 @@ namespace Microsoft.DotNet.ShellShim.Tests
             var executablePath = Path.Combine(executableDirectory, shellCommandName);
             File.WriteAllText(executablePath, "#!/bin/sh\necho Hello World\n");
 
-            var shellShimRepository = GetShellShimRepositoryWithMockMaker(pathToShim);
+            var shellShimRepository = new ShellShimRepository(
+                new DirectoryPath(pathToShim),
+                string.Empty,
+                fileSystem: new CrossDeviceMoveFileSystem(),
+                appHostShellShimMaker: new AppHostShellShimMakerMock());
             var command = new ToolCommand(new ToolCommandName(shellCommandName), "executable", new FilePath(executablePath));
             shellShimRepository.CreateShim(command, TestContext.CancellationToken);
 
@@ -562,6 +566,42 @@ namespace Microsoft.DotNet.ShellShim.Tests
                     new DirectoryPath(pathToShim),
                     string.Empty,
                     appHostShellShimMaker: new AppHostShellShimMakerMock());
+        }
+
+        // Simulates File.Move across devices, which copies the symbolic link's target content and deletes the link.
+        private class CrossDeviceMoveFileSystem : IFileSystem
+        {
+            public IFile File { get; } = new CrossDeviceMoveFile();
+
+            public IDirectory Directory { get; } = new DirectoryWrapper();
+        }
+
+        private class CrossDeviceMoveFile : IFile
+        {
+            private readonly FileWrapper _inner = new();
+
+            public bool Exists(string path) => _inner.Exists(path);
+
+            public string ReadAllText(string path) => _inner.ReadAllText(path);
+
+            public Stream OpenRead(string path) => _inner.OpenRead(path);
+
+            public Stream OpenFile(string path, FileMode fileMode, FileAccess fileAccess, FileShare fileShare, int bufferSize, FileOptions fileOptions)
+                => _inner.OpenFile(path, fileMode, fileAccess, fileShare, bufferSize, fileOptions);
+
+            public void CreateEmptyFile(string path) => _inner.CreateEmptyFile(path);
+
+            public void WriteAllText(string path, string content) => _inner.WriteAllText(path, content);
+
+            public void Move(string source, string destination)
+            {
+                _inner.Copy(source, destination);
+                _inner.Delete(source);
+            }
+
+            public void Copy(string source, string destination) => _inner.Copy(source, destination);
+
+            public void Delete(string path) => _inner.Delete(path);
         }
     }
 }
