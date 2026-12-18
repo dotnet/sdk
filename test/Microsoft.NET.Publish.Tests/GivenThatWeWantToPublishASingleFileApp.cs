@@ -737,6 +737,67 @@ namespace Microsoft.NET.Publish.Tests
         }
 
         [TestMethod]
+        public void It_uses_PublishSelfContained_for_referenced_exe_runtime_files_on_publish_with_no_build()
+        {
+            var referencedProject = new TestProject()
+            {
+                Name = "NoBuildReferencedExe",
+                TargetFrameworks = ToolsetInfo.CurrentTargetFramework,
+                RuntimeIdentifier = RuntimeInformation.RuntimeIdentifier,
+                IsExe = true,
+            };
+            referencedProject.SourceFiles["Program.cs"] = """
+                public class ReferencedExeProgram
+                {
+                    public static void Main() => System.Console.WriteLine("Hello from referenced exe");
+                }
+                """;
+
+            var testProject = new TestProject()
+            {
+                Name = "NoBuildReferencingExe",
+                TargetFrameworks = ToolsetInfo.CurrentTargetFramework,
+                RuntimeIdentifier = RuntimeInformation.RuntimeIdentifier,
+                IsExe = true,
+            };
+            testProject.SourceFiles["Program.cs"] = """System.Console.WriteLine("Hello World");""";
+            testProject.ReferencedProjects.Add(referencedProject);
+            TestAsset testAsset = TestAssetsManager.CreateTestProject(testProject);
+
+            new BuildCommand(testAsset).Execute().Should().Pass();
+
+            var referencedOutputDirectory = new BuildCommand(testAsset, referencedProject.Name).GetOutputDirectory(
+                ToolsetInfo.CurrentTargetFramework,
+                runtimeIdentifier: RuntimeInformation.RuntimeIdentifier);
+            string buildRuntimeConfigPath = Path.Combine(referencedOutputDirectory.FullName, $"{referencedProject.Name}.runtimeconfig.json");
+            string buildRuntimeConfig = File.ReadAllText(buildRuntimeConfigPath);
+            buildRuntimeConfig.Should().Contain("\"framework\"");
+            string buildDepsFilePath = Path.Combine(referencedOutputDirectory.FullName, $"{referencedProject.Name}.deps.json");
+            string buildDepsFile = File.ReadAllText(buildDepsFilePath);
+
+            // A global PublishSelfContained also applies to the referenced project.
+            var publishCommand = new PublishCommand(testAsset);
+            publishCommand.Execute("/p:NoBuild=true", "/p:PublishSelfContained=true").Should().Pass();
+
+            File.ReadAllText(buildRuntimeConfigPath).Should().Be(buildRuntimeConfig);
+            File.ReadAllText(buildDepsFilePath).Should().Be(buildDepsFile);
+
+            var publishDirectory = GetPublishDirectory(publishCommand);
+            File.ReadAllText(Path.Combine(publishDirectory.FullName, $"{referencedProject.Name}.runtimeconfig.json"))
+                .Should().Contain("\"includedFrameworks\"");
+            File.ReadAllText(Path.Combine(publishDirectory.FullName, $"{referencedProject.Name}.deps.json"))
+                .Should().Contain("runtimepack.");
+
+            new RunExeCommand(Log, Path.Combine(publishDirectory.FullName, $"{referencedProject.Name}{Constants.ExeSuffix}"))
+                .WithEnvironmentVariable("DOTNET_ROOT", string.Empty)
+                .WithEnvironmentVariable($"DOTNET_ROOT_{RuntimeInformation.OSArchitecture.ToString().ToUpperInvariant()}", string.Empty)
+                .Execute()
+                .Should()
+                .Pass()
+                .And.HaveStdOutContaining("Hello from referenced exe");
+        }
+
+        [TestMethod]
         [DataRow(true, false)]
         [DataRow(false, false)]
         [DataRow(true, true)]
