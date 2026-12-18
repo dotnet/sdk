@@ -17,6 +17,7 @@ public sealed class GivenDotnetTestReportsTargetFramework : SdkTest
 
         CommandResult result = new DotnetTestCommand(Log, disableNewOutput: false)
             .WithWorkingDirectory(asset.Path)
+            .WithEnvironmentVariable("TF_BUILD", "false")
             .Execute("-c", "Debug", "--no-progress", "--show-test-results", "none");
 
         result.Should().Pass();
@@ -36,6 +37,7 @@ public sealed class GivenDotnetTestReportsTargetFramework : SdkTest
 
         CommandResult result = new DotnetTestCommand(Log, disableNewOutput: false)
             .WithWorkingDirectory(asset.Path)
+            .WithEnvironmentVariable("TF_BUILD", "false")
             .WithEnvironmentVariable("DOTNET_ROLL_FORWARD_TO_PRERELEASE", "1")
             .Execute("-c", "Debug", "--no-progress", "--show-test-results", "none");
 
@@ -62,6 +64,7 @@ public sealed class GivenDotnetTestReportsTargetFramework : SdkTest
 
         CommandResult result = new DotnetTestCommand(Log, disableNewOutput: false)
             .WithWorkingDirectory(asset.Path)
+            .WithEnvironmentVariable("TF_BUILD", "false")
             .Execute("-c", "Debug", "--no-progress", "--show-test-results", "none");
 
         result.Should().Pass();
