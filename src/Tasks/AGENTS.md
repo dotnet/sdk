@@ -95,6 +95,16 @@ breaks localization or silently collides with another PR.
 
 Diagnostics are covered by tests under `test/Microsoft.NET.Build.Tests/`.
 
+## Target incrementality and conditions
+
+- Declare accurate `Inputs` and `Outputs` on file-producing targets for
+  [incremental builds](https://learn.microsoft.com/visualstudio/msbuild/incremental-builds).
+- When an outer target delegates to conditionally enabled inner targets, put
+  pre-dependency `Condition` gates on the outer target (or avoid scheduling it) so
+  `DependsOnTargets` do not run when the feature is disabled. Keep conditions that
+  inspect outputs of `DependsOnTargets` on the inner targets
+  ([#57422](https://github.com/dotnet/sdk/pull/57422)).
+
 ## Versions and properties in targets
 
 - Do not hard-code the current .NET version or TFM in shipping targets. Use
