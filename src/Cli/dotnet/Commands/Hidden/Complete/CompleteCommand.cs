@@ -36,10 +36,7 @@ public class CompleteCommand
 
             var completions = Completions(result);
 
-            foreach (var completion in completions)
-            {
-                reporter.WriteLine(completion.Label);
-            }
+            WriteCompletions(completions, reporter);
         }
         catch (Exception)
         {
@@ -47,6 +44,39 @@ public class CompleteCommand
         }
 
         return 0;
+    }
+
+    internal static void WriteCompletions(IEnumerable<CompletionItem> completions, IReporter reporter)
+    {
+        foreach (var completion in completions)
+        {
+            var label = completion.Label;
+            if (label.AsSpan().IndexOfAny('\r', '\n', '\t') < 0)
+            {
+                reporter.WriteLine(label);
+                continue;
+            }
+
+            var normalized = new StringBuilder(label.Length);
+            for (var index = 0; index < label.Length; index++)
+            {
+                var character = label[index];
+                if (character is '\r' or '\n' or '\t')
+                {
+                    normalized.Append(' ');
+                    if (character == '\r' && index + 1 < label.Length && label[index + 1] == '\n')
+                    {
+                        index++;
+                    }
+                }
+                else
+                {
+                    normalized.Append(character);
+                }
+            }
+
+            reporter.WriteLine(normalized.ToString());
+        }
     }
 
     private static CompletionItem[] Completions(ParseResult complete)

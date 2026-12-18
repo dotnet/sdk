@@ -44,4 +44,11 @@ public class BashShellProviderTests : VerifyMSTest.VerifyBase
             }
         }, TestContext);
     }
+
+    [TestMethod]
+    public async Task DynamicCompletionsGeneration()
+    {
+        var argument = new Argument<string>("target") { IsDynamic = true };
+        await provider.Verify(new("mycommand") { argument }, TestContext);
+    }
 }
