@@ -232,7 +232,9 @@ public class DotnetDownloaderBlobFeedTests
     }
 
     [TestMethod]
-    public void ResolveDotnetupDownload_DownloadsPinnedBuildToExactPathAndRevalidatesCache()
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ResolveDotnetupDownload_DownloadsPinnedBuildToExactPathAndRevalidatesCache(bool adjacentChecksum)
     {
         using var testEnv = DotnetupTestUtilities.CreateTestEnvironment();
         const string content = "verified executable";
@@ -241,7 +243,7 @@ public class DotnetDownloaderBlobFeedTests
         var responses = new Dictionary<string, (HttpStatusCode, string)>
         {
             [DotnetupDailyUrl] = (HttpStatusCode.OK, ""),
-            [DotnetupChecksumUrl] = (HttpStatusCode.OK, hash),
+            [adjacentChecksum ? DotnetupUrl + ".sha512" : DotnetupChecksumUrl] = (HttpStatusCode.OK, hash),
             [DotnetupUrl] = (HttpStatusCode.OK, content),
         };
         var redirects = new Dictionary<string, string> { [DotnetupDailyUrl] = DotnetupUrl };
@@ -257,7 +259,9 @@ public class DotnetDownloaderBlobFeedTests
         downloader.DownloadWithVerification(download, destination).Should().Be(destination);
         downloader.DownloadWithVerification(download, destination).Should().Be(destination);
 
-        history.Should().Equal(DotnetupDailyUrl, DotnetupChecksumUrl, DotnetupUrl);
+        history.Should().Equal(adjacentChecksum
+            ? [DotnetupDailyUrl, DotnetupUrl + ".sha512", DotnetupUrl]
+            : [DotnetupDailyUrl, DotnetupUrl + ".sha512", DotnetupChecksumUrl, DotnetupUrl]);
         File.ReadAllText(destination).Should().Be(content);
         File.Exists(destination + ".exe").Should().BeFalse();
         File.Exists(destination + ".download").Should().BeFalse();
@@ -272,22 +276,25 @@ public class DotnetDownloaderBlobFeedTests
     }
 
     [TestMethod]
-    [DataRow("win-x64", ".exe")]
-    [DataRow("win-arm64", ".exe")]
-    [DataRow("linux-x64", "")]
-    [DataRow("osx-arm64", "")]
-    public void ResolveDotnetupDownload_CarriesRedirectArchiveAndPinsChecksumVersionAndRid(string rid, string extension)
+    [DataRow("win-x64", ".exe", false)]
+    [DataRow("win-x64", ".exe", true)]
+    [DataRow("win-arm64", ".exe", true)]
+    [DataRow("linux-x64", "", true)]
+    [DataRow("osx-arm64", "", true)]
+    public void ResolveDotnetupDownload_CarriesRedirectArchiveAndPinsChecksumVersionAndRid(string rid, string extension, bool adjacentChecksum)
     {
         using var testEnv = DotnetupTestUtilities.CreateTestEnvironment();
-        string url = $"https://archives.example.test/dotnetup/{DotnetupVersion}/dotnetup-{rid}{extension}";
-        string checksumUrl = $"https://ci.dot.net/public-checksums/dotnetup/{DotnetupVersion}/dotnetup-{rid}{extension}.sha512";
+        string url = $"https://builds.dotnet.microsoft.com/dotnetup/{DotnetupVersion}/dotnetup-{rid}{extension}";
+        string checksumUrl = url + ".sha512";
+        string legacyChecksumUrl = $"https://ci.dot.net/public-checksums/dotnetup/{DotnetupVersion}/dotnetup-{rid}{extension}.sha512";
         string dailyUrl = $"https://aka.ms/dotnet/dotnetup/daily/dotnetup-{rid}{extension}";
         string hash = new string('a', 128);
         var history = new List<string>();
         using var handler = new RecordingHandler(new()
         {
             [dailyUrl] = (HttpStatusCode.OK, ""),
-            [checksumUrl] = (HttpStatusCode.OK, $"{hash}  dotnetup-{rid}{extension}\n"),
+            [checksumUrl] = (adjacentChecksum ? HttpStatusCode.OK : HttpStatusCode.NotFound, $"{hash}  dotnetup-{rid}{extension}\n"),
+            [legacyChecksumUrl] = (HttpStatusCode.OK, adjacentChecksum ? new string('b', 128) : hash),
         }, history, new() { [dailyUrl] = url });
         using var http = new HttpClient(handler);
         var downloader = new DotnetDownloader(new ThrowingReleaseManifest(DotnetInstallErrorCode.ManifestFetchFailed), http, testEnv.TempRoot, policy: _policy);
@@ -300,7 +307,9 @@ public class DotnetDownloaderBlobFeedTests
         download.Rid.Should().Be(rid);
         download.IsUnsigned.Should().BeTrue();
         download.IsDotnetup.Should().BeTrue();
-        history.Should().Equal(dailyUrl, checksumUrl);
+        history.Should().Equal(adjacentChecksum
+            ? [dailyUrl, checksumUrl]
+            : [dailyUrl, checksumUrl, legacyChecksumUrl]);
     }
 
     [TestMethod]
@@ -334,20 +343,47 @@ public class DotnetDownloaderBlobFeedTests
         var exception = Assert.ThrowsExactly<DotnetInstallException>(() => downloader.ResolveDotnetupDownload("win-x64"));
 
         exception.ErrorCode.Should().Be(expectedError);
-        history.Should().HaveCount(2);
+        history.Should().Equal(DotnetupDailyUrl, DotnetupUrl + ".sha512", DotnetupChecksumUrl);
         history.Should().NotContain(DotnetupUrl);
     }
 
     [TestMethod]
-    public void ResolveDotnetupDownload_RejectsChecksumRedirectToAnotherVersion()
+    [DataRow(HttpStatusCode.OK, "malformed", DotnetInstallErrorCode.ManifestParseFailed)]
+    [DataRow(HttpStatusCode.Forbidden, "", DotnetInstallErrorCode.NetworkError)]
+    [DataRow(HttpStatusCode.ServiceUnavailable, "", DotnetInstallErrorCode.NetworkError)]
+    public void ResolveDotnetupDownload_DoesNotFallbackForInvalidAdjacentChecksum(HttpStatusCode status, string content, DotnetInstallErrorCode expectedError)
     {
         using var testEnv = DotnetupTestUtilities.CreateTestEnvironment();
-        string metadataUrl = DotnetupChecksumUrl;
+        string checksumUrl = DotnetupUrl + ".sha512";
         var history = new List<string>();
         using var handler = new RecordingHandler(new()
         {
             [DotnetupDailyUrl] = (HttpStatusCode.OK, ""),
+            [checksumUrl] = (status, content),
             [DotnetupChecksumUrl] = (HttpStatusCode.OK, new string('a', 128)),
+        }, history, new() { [DotnetupDailyUrl] = DotnetupUrl });
+        using var http = new HttpClient(handler);
+        var downloader = new DotnetDownloader(new ReleaseManifest(), http, testEnv.TempRoot, policy: _policy);
+
+        var exception = Assert.ThrowsExactly<DotnetInstallException>(() => downloader.ResolveDotnetupDownload("win-x64"));
+
+        exception.ErrorCode.Should().Be(expectedError);
+        history.Should().Equal(DotnetupDailyUrl, checksumUrl);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void ResolveDotnetupDownload_RejectsChecksumRedirectToAnotherVersion(bool adjacentChecksum)
+    {
+        using var testEnv = DotnetupTestUtilities.CreateTestEnvironment();
+        string metadataUrl = adjacentChecksum ? DotnetupUrl + ".sha512" : DotnetupChecksumUrl;
+        var history = new List<string>();
+        using var handler = new RecordingHandler(new()
+        {
+            [DotnetupDailyUrl] = (HttpStatusCode.OK, ""),
+            [DotnetupChecksumUrl] = (HttpStatusCode.OK, new string('b', 128)),
+            [metadataUrl] = (HttpStatusCode.OK, new string('a', 128)),
         }, history, new()
         {
             [DotnetupDailyUrl] = DotnetupUrl,
@@ -359,6 +395,9 @@ public class DotnetDownloaderBlobFeedTests
         var exception = Assert.ThrowsExactly<DotnetInstallException>(() => downloader.ResolveDotnetupDownload("win-x64"));
 
         exception.ErrorCode.Should().Be(DotnetInstallErrorCode.ManifestParseFailed);
+        history.Should().Equal(adjacentChecksum
+            ? [DotnetupDailyUrl, metadataUrl]
+            : [DotnetupDailyUrl, DotnetupUrl + ".sha512", metadataUrl]);
     }
 
     [TestMethod]
