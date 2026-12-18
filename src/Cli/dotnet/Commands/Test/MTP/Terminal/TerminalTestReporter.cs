@@ -147,14 +147,14 @@ internal sealed partial class TerminalTestReporter : IDisposable
         => _isRetry = true;
 
     public void AssemblyRunStarted(string assembly, string? targetFramework, string? architecture, string executionId, string instanceId)
-        => AssemblyRunStarted(assembly, targetFramework, architecture, executionId, instanceId, attemptNumber: null);
+        => AssemblyRunStarted(assembly, targetFramework, architecture, executionId, instanceId, attemptNumber: null, runtimeFramework: null);
 
     public void AssemblyRunStarted(string assembly, string? targetFramework, string? architecture, string executionId, string instanceId, int attemptNumber)
-        => AssemblyRunStarted(assembly, targetFramework, architecture, executionId, instanceId, (int?)attemptNumber);
+        => AssemblyRunStarted(assembly, targetFramework, architecture, executionId, instanceId, attemptNumber, runtimeFramework: null);
 
-    private void AssemblyRunStarted(string assembly, string? targetFramework, string? architecture, string executionId, string instanceId, int? attemptNumber)
+    public void AssemblyRunStarted(string assembly, string? targetFramework, string? architecture, string executionId, string instanceId, int? attemptNumber, string? runtimeFramework)
     {
-        var assemblyRun = GetOrAddAssemblyRun(assembly, targetFramework, architecture, executionId);
+        var assemblyRun = GetOrAddAssemblyRun(assembly, targetFramework, architecture, executionId, runtimeFramework);
         if (attemptNumber.HasValue)
         {
             assemblyRun.NotifyHandshake(instanceId, attemptNumber.Value);
@@ -189,11 +189,11 @@ internal sealed partial class TerminalTestReporter : IDisposable
                 terminal.Append(' ');
                 if (_options.ContextualModuleOutput)
                 {
-                    AppendModuleIdentity(terminal, assembly, targetFramework, architecture);
+                    AppendModuleIdentity(terminal, assembly, targetFramework, architecture, assemblyRun.RuntimeFramework);
                 }
                 else
                 {
-                    AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assembly, targetFramework, architecture);
+                    AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assembly, targetFramework, architecture, assemblyRun.RuntimeFramework);
                 }
 
                 terminal.AppendLine();
@@ -201,7 +201,7 @@ internal sealed partial class TerminalTestReporter : IDisposable
         }
     }
 
-    private TestProgressState GetOrAddAssemblyRun(string assembly, string? targetFramework, string? architecture, string executionId)
+    private TestProgressState GetOrAddAssemblyRun(string assembly, string? targetFramework, string? architecture, string executionId, string? runtimeFramework)
     {
         if (_assemblies.TryGetValue(executionId, out TestProgressState? result))
         {
@@ -216,7 +216,7 @@ internal sealed partial class TerminalTestReporter : IDisposable
             }
 
             IStopwatch sw = CreateStopwatch();
-            result = new TestProgressState(Interlocked.Increment(ref _counter), assembly, targetFramework, architecture, sw, _isDiscovery);
+            result = new TestProgressState(Interlocked.Increment(ref _counter), assembly, targetFramework, architecture, sw, _isDiscovery, runtimeFramework);
             int slotIndex = _terminalWithProgress.AddWorker(result);
             result.SlotIndex = slotIndex;
             _assemblies[executionId] = result;
@@ -374,7 +374,7 @@ internal sealed partial class TerminalTestReporter : IDisposable
             terminal.SetColor(TerminalColor.DarkGray);
             terminal.Append(" - ");
             terminal.ResetColor();
-            AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, testProgressState.Assembly, testProgressState.TargetFramework, testProgressState.Architecture);
+            AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, testProgressState.Assembly, testProgressState.TargetFramework, testProgressState.Architecture, testProgressState.RuntimeFramework);
         }
 
         terminal.AppendLine();
@@ -571,7 +571,7 @@ internal sealed partial class TerminalTestReporter : IDisposable
                 }
 
                 terminal.Append(SingleIndentation);
-                AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assembly.Assembly, assembly.TargetFramework, assembly.Architecture);
+                AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assembly.Assembly, assembly.TargetFramework, assembly.Architecture, assembly.RuntimeFramework);
                 terminal.AppendLine();
                 foreach ((string displayName, int attempts) in flaky)
                 {
@@ -646,7 +646,7 @@ internal sealed partial class TerminalTestReporter : IDisposable
                 }
 
                 terminal.Append(SingleIndentation);
-                AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assembly.Assembly, assembly.TargetFramework, assembly.Architecture);
+                AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assembly.Assembly, assembly.TargetFramework, assembly.Architecture, assembly.RuntimeFramework);
                 terminal.AppendLine();
                 foreach ((string displayName, TimeSpan duration) in slowest)
                 {
@@ -853,7 +853,8 @@ internal sealed partial class TerminalTestReporter : IDisposable
                 expected,
                 actual,
                 standardOutput,
-                errorOutput));
+                errorOutput,
+                asm.RuntimeFramework));
         }
     }
 
@@ -880,7 +881,8 @@ internal sealed partial class TerminalTestReporter : IDisposable
         string? expected,
         string? actual,
         string? standardOutput,
-        string? errorOutput)
+        string? errorOutput,
+        string? runtimeFramework = null)
     {
         TerminalColor color = outcome switch
         {
@@ -900,7 +902,7 @@ internal sealed partial class TerminalTestReporter : IDisposable
 
         if (_options.ContextualModuleOutput)
         {
-            AppendModuleIdentity(terminal, assembly, targetFramework, architecture);
+            AppendModuleIdentity(terminal, assembly, targetFramework, architecture, runtimeFramework);
         }
 
         terminal.SetColor(color);
@@ -933,7 +935,7 @@ internal sealed partial class TerminalTestReporter : IDisposable
             terminal.Append(SingleIndentation);
             terminal.Append(CliCommandStrings.FromFile);
             terminal.Append(' ');
-            AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assembly, targetFramework, architecture);
+            AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assembly, targetFramework, architecture, runtimeFramework);
         }
 
         terminal.AppendLine();
@@ -1049,26 +1051,14 @@ internal sealed partial class TerminalTestReporter : IDisposable
         terminal.ResetColor();
     }
 
-    private static void AppendAssemblyLinkTargetFrameworkAndArchitecture(ITerminal terminal, string assembly, string? targetFramework, string? architecture)
+    private static void AppendAssemblyLinkTargetFrameworkAndArchitecture(ITerminal terminal, string assembly, string? targetFramework, string? architecture, string? runtimeFramework = null)
     {
         terminal.AppendLink(assembly, lineNumber: null);
-        if (targetFramework != null || architecture != null)
+        string displayName = TestFrameworkDisplay.GetDisplayName(targetFramework, architecture, runtimeFramework);
+        if (displayName.Length > 0)
         {
             terminal.Append(" (");
-            if (targetFramework != null)
-            {
-                terminal.Append(targetFramework);
-                if (architecture != null)
-                {
-                    terminal.Append('|');
-                }
-            }
-
-            if (architecture != null)
-            {
-                terminal.Append(architecture);
-            }
-
+            terminal.Append(displayName);
             terminal.Append(')');
         }
     }
@@ -1184,7 +1174,7 @@ internal sealed partial class TerminalTestReporter : IDisposable
         {
             if (_options.ContextualModuleOutput)
             {
-                AppendModuleIdentity(terminal, assemblyRun.Assembly, assemblyRun.TargetFramework, assemblyRun.Architecture);
+                AppendModuleIdentity(terminal, assemblyRun.Assembly, assemblyRun.TargetFramework, assemblyRun.Architecture, assemblyRun.RuntimeFramework);
             }
 
             AppendExecutableSummary(terminal, exitCode, outputData, errorData);
@@ -1304,11 +1294,11 @@ internal sealed partial class TerminalTestReporter : IDisposable
 
         if (_options.ContextualModuleOutput)
         {
-            AppendModuleIdentity(terminal, assemblyRun.Assembly, assemblyRun.TargetFramework, assemblyRun.Architecture);
+            AppendModuleIdentity(terminal, assemblyRun.Assembly, assemblyRun.TargetFramework, assemblyRun.Architecture, assemblyRun.RuntimeFramework);
         }
         else
         {
-            AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assemblyRun.Assembly, assemblyRun.TargetFramework, assemblyRun.Architecture);
+            AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assemblyRun.Assembly, assemblyRun.TargetFramework, assemblyRun.Architecture, assemblyRun.RuntimeFramework);
             terminal.Append(' ');
         }
 
@@ -1411,7 +1401,8 @@ internal sealed partial class TerminalTestReporter : IDisposable
         string? architecture,
         string text,
         TerminalColor? color = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? runtimeFramework = null)
     {
         if (!_options.ContextualModuleOutput)
         {
@@ -1439,7 +1430,7 @@ internal sealed partial class TerminalTestReporter : IDisposable
                 }
                 else if (!command)
                 {
-                    AppendModuleIdentity(terminal, assembly, targetFramework, architecture);
+                    AppendModuleIdentity(terminal, assembly, targetFramework, architecture, runtimeFramework);
                     if (color is { } lineColor)
                     {
                         terminal.SetColor(lineColor);
@@ -1468,35 +1459,24 @@ internal sealed partial class TerminalTestReporter : IDisposable
         }, cancellationToken);
     }
 
-    private void AppendModuleIdentity(ITerminal terminal, string assembly, string? targetFramework, string? architecture)
-        => AppendModuleIdentity(terminal, assembly, targetFramework, architecture, _options.ModuleDisplayName);
+    private void AppendModuleIdentity(ITerminal terminal, string assembly, string? targetFramework, string? architecture, string? runtimeFramework = null)
+        => AppendModuleIdentity(terminal, assembly, targetFramework, architecture, _options.ModuleDisplayName, runtimeFramework);
 
     internal static void AppendModuleIdentity(
         ITerminal terminal,
         string assembly,
         string? targetFramework,
         string? architecture,
-        Func<string, string?, string>? displayName)
+        Func<string, string?, string>? displayName,
+        string? runtimeFramework = null)
     {
         string name = displayName?.Invoke(assembly, targetFramework) ?? Path.GetFileNameWithoutExtension(assembly);
         var identity = new StringBuilder("[");
         identity.Append(name);
-        if (!string.IsNullOrWhiteSpace(targetFramework) || !string.IsNullOrWhiteSpace(architecture))
+        string frameworkIdentity = TestFrameworkDisplay.GetDisplayName(targetFramework, architecture, runtimeFramework);
+        if (frameworkIdentity.Length > 0)
         {
-            identity.Append(' ');
-            if (!string.IsNullOrWhiteSpace(targetFramework))
-            {
-                identity.Append(targetFramework);
-                if (!string.IsNullOrWhiteSpace(architecture))
-                {
-                    identity.Append('|');
-                }
-            }
-
-            if (!string.IsNullOrWhiteSpace(architecture))
-            {
-                identity.Append(architecture);
-            }
+            identity.Append(' ').Append(frameworkIdentity);
         }
 
         identity.Append(']');
@@ -1616,7 +1596,7 @@ internal sealed partial class TerminalTestReporter : IDisposable
             List<DiscoveredTestInfo> discoveredTestNames = assembly.DiscoveredTestNames;
             terminal.Append(string.Format(CultureInfo.CurrentCulture, CliCommandStrings.DiscoveredTestsInAssembly, discoveredTestNames.Count));
             terminal.Append(" - ");
-            AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assembly.Assembly, assembly.TargetFramework, assembly.Architecture);
+            AppendAssemblyLinkTargetFrameworkAndArchitecture(terminal, assembly.Assembly, assembly.TargetFramework, assembly.Architecture, assembly.RuntimeFramework);
             terminal.AppendLine();
             foreach (DiscoveredTestInfo test in discoveredTestNames)
             {
