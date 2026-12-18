@@ -49,6 +49,20 @@ For servicing changes to other repos like MSBuild and NuGet, we recommend gettin
 
 Once your bug is ready for approval (has sign-off and the template details in the description), you can come to tactics for live approval or send email to the tactics alias. If you get tactics approval offline from the .NET QB, remove the `servicing-consider` label, add the `servicing-approved` label, set the milestone to match the runtime release this ships with, and merge if the branch is open.
 
+## Keeping SDK release notes current
+
+Starting with SDK 11.0.200, keep one [changelog per SDK version](../../docs/release%20notes/sdk/11/README.md).
+Cover notable user-visible features, fixes, and compatibility changes. Skip routine internal refactoring and test-only changes.
+
+- **PR authors:** Describe the user impact, including any action users must take. Link related issues and the original PR for a backport.
+- **Release maintainers:** Review the daily workflow's draft PR for the version. Correct missing or inaccurate entries before merging it.
+  Update the existing draft PR rather than opening a competing one.
+- **At release:** Verify the changelog against the final SDK tag. Record the actual release date and mark the changelog as released.
+  The workflow proposes updates but does not merge or finalize them.
+
+Follow the [entry and attribution guidance](../../docs/release%20notes/sdk/11/README.md#entries-and-attribution).
+Link relevant issues and PRs and thank the contributors. Do not disclose non-public changes in the public changelog.
+
 ## External contributions
 External contributions are encouraged and welcome. There are so many teams working in this repo that it can be hard to track. Contributors looking to learn more about how to contribute should check out the [Developer Guide](https://github.com/dotnet/sdk/blob/main/documentation/project-docs/developer-guide.md).
 
