@@ -46,7 +46,11 @@ public static partial class ProgramStatusTestApp
 
         // System.CommandLine passes the command a token linked to the lifecycle token.
         using var invocation = CancellationTokenSource.CreateLinkedTokenSource(ProcessLifecycle.CancellationToken);
-        var programStatus = new ProgramStatusReporter(report => File.AppendAllText(GetReportsPath(directory), report + "\n"));
+        // Reopening the file for every report can fail or stall on a busy Windows agent (for example while a
+        // scanner holds it), and a forced exit drops a final report that misses its deadline. Keep one handle
+        // open, flush every report, and give the final report enough time to be written under load.
+        var reports = new StreamWriter(new FileStream(GetReportsPath(directory), FileMode.Append, FileAccess.Write, FileShare.ReadWrite)) { AutoFlush = true };
+        var programStatus = new ProgramStatusReporter(report => reports.Write(report + "\n"), shutdownReportTimeout: TimeSpan.FromSeconds(10));
 
         if (mode == SignalDuringRun)
         {

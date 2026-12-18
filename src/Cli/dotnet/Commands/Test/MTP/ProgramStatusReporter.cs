@@ -30,6 +30,7 @@ internal sealed class ProgramStatusReporter
     private const int MaxProgress = 99;
 
     private readonly Action<string>? _write;
+    private readonly TimeSpan _shutdownReportTimeout;
     private readonly Lock _writeLock = new();
     private int _state = NotStarted;
     private int _userCancelled;
@@ -37,7 +38,11 @@ internal sealed class ProgramStatusReporter
     private int? _lastProgress;
     private bool _progressEnded;
 
-    internal ProgramStatusReporter(Action<string>? write) => _write = write;
+    internal ProgramStatusReporter(Action<string>? write, TimeSpan? shutdownReportTimeout = null)
+    {
+        _write = write;
+        _shutdownReportTimeout = shutdownReportTimeout ?? ShutdownReportTimeout;
+    }
 
     public static ProgramStatusReporter Disabled => new(write: null);
 
@@ -175,7 +180,7 @@ internal sealed class ProgramStatusReporter
     /// <summary>
     /// Reports the final state on a path that terminates the process: a forced exit or a process-exit handler.
     /// The report is best effort and bounded: it runs on a background thread that is abandoned after
-    /// <see cref="ShutdownReportTimeout"/>, so a console lock held by another writer or a blocked terminal write cannot
+    /// <see cref="ShutdownReportTimeout"/> by default, so a console lock held by another writer or a blocked terminal write cannot
     /// keep the process alive. Only the first such report waits.
     /// </summary>
     public void ReportCompletedBeforeExit(int exitCode, bool userCancelled)
@@ -200,9 +205,9 @@ internal sealed class ProgramStatusReporter
                 Name = "dotnet test program status",
             };
             reporter.Start();
-            if (!reporter.Join(ShutdownReportTimeout))
+            if (!reporter.Join(_shutdownReportTimeout))
             {
-                Logger.LogTrace($"Abandoned the final program status: the terminal did not accept it within {ShutdownReportTimeout.TotalMilliseconds} ms.");
+                Logger.LogTrace($"Abandoned the final program status: the terminal did not accept it within {_shutdownReportTimeout.TotalMilliseconds} ms.");
             }
         }
         catch (Exception ex)

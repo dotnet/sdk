@@ -357,6 +357,8 @@ public class ProgramStatusReporterTests : SdkTest
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
+        string traceFile = Path.Combine(directory, "trace.log");
+        startInfo.Environment[CliConstants.TestTraceLoggingEnvVar] = traceFile;
         startInfo.ArgumentList.Add("exec");
         startInfo.ArgumentList.Add("--runtimeconfig");
         startInfo.ArgumentList.Add(Path.ChangeExtension(assemblyPath, ".runtimeconfig.json"));
@@ -396,7 +398,8 @@ public class ProgramStatusReporterTests : SdkTest
             }
         }
 
-        string output = $"stdout: {standardOutput.GetAwaiter().GetResult()}{Environment.NewLine}stderr: {standardError.GetAwaiter().GetResult()}";
+        string trace = File.Exists(traceFile) ? File.ReadAllText(traceFile) : "<none>";
+        string output = $"stdout: {standardOutput.GetAwaiter().GetResult()}{Environment.NewLine}stderr: {standardError.GetAwaiter().GetResult()}{Environment.NewLine}trace: {trace}";
         child.ExitCode.Should().Be(expectedExitCode, "{0}", output);
         string[] reports = File.ReadAllLines(ProgramStatusTestApp.GetReportsPath(directory));
         reports.Should().Equal(
