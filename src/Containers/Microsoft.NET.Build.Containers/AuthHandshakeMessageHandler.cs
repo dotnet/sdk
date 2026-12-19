@@ -589,14 +589,15 @@ internal sealed partial class AuthHandshakeMessageHandler : DelegatingHandler
                 request.Headers.Authorization = authHeader;
                 continue;
             }
-            catch (HttpRequestException e) when (e.InnerException is IOException ioe && ioe.InnerException is SocketException se)
+            catch (HttpRequestException e) when (IsRetryableRequestException(e))
             {
                 requestExceptions ??= new();
                 requestExceptions.Add(e);
 
                 retryCount += 1;
-                _logger.LogInformation("Encountered a HttpRequestException {error} with message \"{message}\". Pausing before retry.", e.HttpRequestError, se.Message);
-                _logger.LogTrace("Exception details: {ex}", se);
+                Exception retryException = e.GetBaseException();
+                _logger.LogInformation("Encountered a HttpRequestException {error} with message \"{message}\". Pausing before retry.", e.HttpRequestError, retryException.Message);
+                _logger.LogTrace("Exception details: {ex}", e);
                 await _delay(TimeSpan.FromSeconds(1.0 * Math.Pow(2, retryCount)), cancellationToken).ConfigureAwait(false);
 
                 // retry
@@ -606,6 +607,11 @@ internal sealed partial class AuthHandshakeMessageHandler : DelegatingHandler
 
         throw new ApplicationException(Resource.GetString(nameof(Strings.TooManyRetries)), new AggregateException(requestExceptions!));
     }
+
+    private static bool IsRetryableRequestException(HttpRequestException exception) =>
+        exception.HttpRequestError is HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError
+        || exception.InnerException is SocketException
+        || exception.InnerException is IOException { InnerException: SocketException };
 
     [GeneratedRegex("(?<key>\\w+)=\"(?<value>[^\"]*)\"(?:,|$)")]
     private static partial Regex BearerParameterSplitter();
