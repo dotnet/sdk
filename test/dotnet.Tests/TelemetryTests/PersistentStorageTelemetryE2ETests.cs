@@ -85,12 +85,13 @@ public class PersistentStorageTelemetryE2ETests : SdkTest
 
     // A successful local exit gives trace persistence only 100 ms (TelemetryClient.LocalTracePersistenceTimeoutMilliseconds)
     // so that telemetry doesn't delay exit. A slow machine, especially a managed run that must JIT the exporter, can exit
-    // before the blob is finalized, losing that invocation's telemetry. Retry a bounded number of times with the same
-    // session ID, stopping at the first persisted blob; a CLI that never persists to the storage directory still fails.
+    // before the blob is finalized, losing that invocation's telemetry. The storage directory is exclusive to this test, so
+    // any blob in it was persisted by these invocations. Retry a bounded number of times only while nothing is persisted;
+    // callers then assert the session ID, so telemetry persisted with a missing or wrong session ID still fails.
     private void PersistTelemetry(string testDir, string storageDir, string sessionId, bool managed)
     {
         const int maxPersistAttempts = 5;
-        for (int attempt = 0; attempt < maxPersistAttempts && !HasPersistedTelemetry(storageDir, sessionId); attempt++)
+        for (int attempt = 0; attempt < maxPersistAttempts && PersistedTelemetryFiles(storageDir).Length == 0; attempt++)
         {
             CreateCommand(testDir, storageDir, sessionId, managed).Execute().Should().Pass();
         }
@@ -136,9 +137,6 @@ public class PersistentStorageTelemetryE2ETests : SdkTest
         Directory.GetFiles(storageDir, "*", SearchOption.AllDirectories)
             .Where(path => path.EndsWith(".blob", StringComparison.Ordinal) || path.EndsWith(".lock", StringComparison.Ordinal))
             .ToArray();
-
-    private static bool HasPersistedTelemetry(string storageDir, string sessionId) =>
-        PersistedTelemetryFiles(storageDir).Any(path => File.ReadAllText(path).Contains(sessionId, StringComparison.Ordinal));
 
     private static string? FindPersistedTelemetry(string storageDir, string sessionId) =>
         PersistedTelemetryFiles(storageDir).SingleOrDefault(path => File.ReadAllText(path).Contains(sessionId, StringComparison.Ordinal));
