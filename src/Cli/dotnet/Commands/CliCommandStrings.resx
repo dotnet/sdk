@@ -1969,6 +1969,9 @@ Your project targets multiple frameworks. Specify which framework to run using '
     <value>... output truncated, {0} lines omitted ...</value>
     <comment>{0} is the number of output lines that were omitted from the summary.</comment>
   </data>
+  <data name="TestApplicationOutputStreamTimeout" xml:space="preserve">
+    <value>Test application output stream did not close within five seconds; further output was omitted.</value>
+  </data>
   <data name="StatusColumnHeader" xml:space="preserve">
     <value>Status</value>
   </data>
@@ -2660,6 +2663,14 @@ Proceed?</value>
   </data>
   <data name="TestCommandUseProject" xml:space="preserve">
     <value>Specifying a project for 'dotnet test' should be via '--project'.</value>
+  </data>
+  <data name="TestCommandDeviceSelectionFailed" xml:space="preserve">
+    <value>Device selection failed for project '{0}'.</value>
+    <comment>{0} is the project file path.</comment>
+  </data>
+  <data name="TestCommandDeviceSelectionFailedForTargetFramework" xml:space="preserve">
+    <value>Device selection failed for project '{0}' (target framework '{1}').</value>
+    <comment>{0} is the project file path and {1} is the target framework.</comment>
   </data>
   <data name="TestCommandUseTestModules" xml:space="preserve">
     <value>Specifying dlls or executables for 'dotnet test' should be via '--test-modules'.</value>

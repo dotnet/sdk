@@ -60,7 +60,7 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             Directory.CreateDirectory(workloadsRecordPath);
             File.Create(Path.Combine(workloadsRecordPath, "xamarin-android-build")).Close();
 
-            installer.GarbageCollect(getResolver);
+            installer.GarbageCollect(getResolver, TestContext.CancellationToken);
 
             foreach (var pack in packsToCollect)
             {
@@ -99,7 +99,7 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
                 }
             }
 
-            installer.GarbageCollect(getResolver);
+            installer.GarbageCollect(getResolver, TestContext.CancellationToken);
 
             Directory.EnumerateFileSystemEntries(installedPacksPath)
                 .Should()
@@ -153,7 +153,7 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             }
 
             //  ACT: garbage collect
-            installer.GarbageCollect(getResolver);
+            installer.GarbageCollect(getResolver, TestContext.CancellationToken);
 
             //  ASSERT
 
@@ -178,6 +178,32 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
                 PackShouldExist(pack, true);
                 PackRecord(pack, "6.0.300").Should().Exist();
             }
+        }
+
+        [TestMethod]
+        public void GarbageCollectContinuesWhenManifestDirectoryIsMissing()
+        {
+            const string currentFeatureBand = "11.0.200";
+            const string legacyFeatureBand = "11.0.200-preview.26568";
+
+            CreateMockManifest("testmanifest", "2.0.0", currentFeatureBand, sourceManifestName: "Sample2_v2.json");
+            CreateMockManifest("testmanifest", "3.0.0", currentFeatureBand, sourceManifestName: "Sample2_v3.json");
+            CreateMockManifest("testmanifest", "1.0.0", legacyFeatureBand);
+
+            CreateManifestRecord("testmanifest", "1.0.0", legacyFeatureBand, legacyFeatureBand);
+            CreateManifestRecord("testmanifest", "2.0.0", currentFeatureBand, currentFeatureBand);
+            CreateManifestRecord("testmanifest", "3.0.0", currentFeatureBand, currentFeatureBand);
+
+            new DirectoryInfo(Path.Combine(_dotnetRoot, "sdk-manifests", currentFeatureBand, "testmanifest", "1.0.0")).Should().NotExist();
+
+            var (installer, getResolver) = GetTestInstaller(currentFeatureBand);
+            installer.GarbageCollect(getResolver, TestContext.CancellationToken);
+            installer.GarbageCollect(getResolver, TestContext.CancellationToken);
+
+            ManifestRecord("testmanifest", "2.0.0", currentFeatureBand, currentFeatureBand).Should().NotExist();
+            ManifestRecord("testmanifest", "3.0.0", currentFeatureBand, currentFeatureBand).Should().Exist();
+            new FileInfo(Path.Combine(_dotnetRoot, "sdk-manifests", currentFeatureBand, "testmanifest", "2.0.0", "WorkloadManifest.json")).Should().NotExist();
+            new FileInfo(Path.Combine(_dotnetRoot, "sdk-manifests", currentFeatureBand, "testmanifest", "3.0.0", "WorkloadManifest.json")).Should().Exist();
         }
 
         [TestMethod]
@@ -233,7 +259,7 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             }
 
             //  ACT: garbage collect
-            installer.GarbageCollect(getResolver);
+            installer.GarbageCollect(getResolver, TestContext.CancellationToken);
 
             //  ASSERT
 

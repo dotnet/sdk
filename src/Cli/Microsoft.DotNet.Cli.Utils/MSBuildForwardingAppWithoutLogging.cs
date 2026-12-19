@@ -54,11 +54,6 @@ internal sealed class MSBuildForwardingAppWithoutLogging
     private ForwardingAppImplementation? _forwardingApp;
 
     /// <summary>
-    /// A test-only hook for the MSBuildExtensionsPath, which is a key location that MSBuild logic is read from by the MSBuild Common Targets.
-    /// </summary>
-    internal static string? MSBuildExtensionsPathTestHook = null;
-
-    /// <summary>
     /// Structure describing the parsed and forwarded MSBuild arguments for this command.
     /// </summary>
     private MSBuildArgs _msbuildArgs;
@@ -75,9 +70,9 @@ internal sealed class MSBuildForwardingAppWithoutLogging
 
     /// <summary>
     /// The set of environment variables that must be set on the MSBuild process (or the current
-    /// process when executing in-proc) for the build to behave correctly.
+    /// process when executing in-proc), including required settings and SDK defaults.
     /// </summary>
-    private readonly Dictionary<string, string?> _msbuildRequiredEnvironmentVariables = GetMSBuildRequiredEnvironmentVariables();
+    private readonly Dictionary<string, string?> _msbuildEnvironmentVariables = GetMSBuildRequiredEnvironmentVariables();
 
     private readonly List<string> _msbuildRequiredParameters = ["-maxcpucount", $"--verbosity:{DefaultVerbosity}"];
 
@@ -99,13 +94,7 @@ internal sealed class MSBuildForwardingAppWithoutLogging
 
         MSBuildPath = msbuildPath ?? defaultMSBuildPath;
 
-        // The MSBuild server is enabled by default. Set MSBUILDUSESERVER based on DOTNET_CLI_USE_MSBUILD_SERVER,
-        // unless the user has already set MSBUILDUSESERVER themselves - in which case we leave their value untouched.
-        // An empty value is treated as unset.
-        if (string.IsNullOrEmpty(Env.GetEnvironmentVariable("MSBUILDUSESERVER")))
-        {
-            EnvironmentVariable("MSBUILDUSESERVER", UseMSBuildServer ? "1" : "0");
-        }
+        AddMSBuildDefaultEnvironmentVariables(_msbuildEnvironmentVariables);
 
         // If DOTNET_CLI_RUN_MSBUILD_OUTOFPROC is set, the caller requires it (e.g. the AOT CLI, which
         // cannot host MSBuild in-process), or we're asked to execute a non-default binary, call MSBuild out-of-proc.
@@ -120,7 +109,7 @@ internal sealed class MSBuildForwardingAppWithoutLogging
         _forwardingApp = new ForwardingAppImplementation(
             MSBuildPath,
             GetAllArguments(),
-            environmentVariables: _msbuildRequiredEnvironmentVariables);
+            environmentVariables: _msbuildEnvironmentVariables);
     }
 
     public ProcessStartInfo GetProcessStartInfo()
@@ -162,7 +151,7 @@ internal sealed class MSBuildForwardingAppWithoutLogging
         }
         else
         {
-            _msbuildRequiredEnvironmentVariables.Add(name, value);
+            _msbuildEnvironmentVariables.Add(name, value);
         }
 
         if (value == string.Empty || value == "\0")
@@ -173,24 +162,47 @@ internal sealed class MSBuildForwardingAppWithoutLogging
             InitializeForOutOfProcForwarding();
 
             // Disable MSBUILDUSESERVER if any env vars are null as those are not properly transferred to build nodes
-            _msbuildRequiredEnvironmentVariables["MSBUILDUSESERVER"] = "0";
+            _msbuildEnvironmentVariables["MSBUILDUSESERVER"] = "0";
         }
     }
 
     /// <summary>
     /// Run the MSBuild arguments that have been previously specified.
     /// </summary>
-    public int Execute()
+    public int Execute(CancellationToken cancellationToken) => Execute(workingDirectory: null, cancellationToken);
+
+    /// <inheritdoc cref="Execute(CancellationToken)"/>
+    /// <param name="workingDirectory">
+    /// When specified, run out-of-process in this directory without changing the caller's directory.
+    /// </param>
+    public int Execute(string? workingDirectory, CancellationToken cancellationToken)
+        => Execute(workingDirectory, suspendSoftCancellationTimeout: true, cancellationToken);
+
+    internal int Execute(
+        string? workingDirectory,
+        bool suspendSoftCancellationTimeout,
+        CancellationToken cancellationToken)
     {
+        if (workingDirectory is not null && _forwardingApp is null)
+        {
+            InitializeForOutOfProcForwarding();
+        }
+
         if (_forwardingApp != null)
         {
-            return GetProcessStartInfo().Execute();
+            ProcessStartInfo startInfo = GetProcessStartInfo();
+            if (workingDirectory is not null)
+            {
+                startInfo.WorkingDirectory = workingDirectory;
+            }
+
+            return startInfo.Execute(suspendSoftCancellationTimeout, cancellationToken);
         }
         else
         {
             if (RuntimeFeature.IsDynamicCodeSupported)
             {
-                return ExecuteInProc(GetAllArguments());
+                return ExecuteInProc(GetAllArguments(), cancellationToken);
             }
             else
             {
@@ -205,15 +217,20 @@ internal sealed class MSBuildForwardingAppWithoutLogging
     /// After execution, the original environment variables are restored for any remaining cleanup work the dotnet CLI needs to perform.
     /// </summary>
     [RequiresDynamicCode("Calls MSBuildApp.Main, which is not AOT-safe")]
-    public int ExecuteInProc(string[] arguments)
+    public int ExecuteInProc(string[] arguments, CancellationToken cancellationToken)
     {
-        using var _ = SetEnvironmentVariables(_msbuildRequiredEnvironmentVariables);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        using var _ = SetEnvironmentVariables(_msbuildEnvironmentVariables);
+        using CancellationTokenRegistration cancellationRegistration = cancellationToken.Register(
+            static () => Build.Execution.BuildManager.DefaultBuildManager.CancelAllSubmissions());
+
         try
         {
             // Execute MSBuild in the current process by calling its Main method.
             return Build.CommandLine.MSBuildApp.Main(arguments);
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // MSBuild, like all well-behaved CLI tools, handles all exceptions. In the unlikely case
             // that something still escapes, we print the exception and fail the call. Non-localized
@@ -246,6 +263,26 @@ internal sealed class MSBuildForwardingAppWithoutLogging
         }
 
         return SetEnvironmentVariables(environmentVariables);
+    }
+
+    private static void AddMSBuildDefaultEnvironmentVariables(Dictionary<string, string?> environmentVariables)
+    {
+        // The MSBuild server is enabled by default. Set MSBUILDUSESERVER based on DOTNET_CLI_USE_MSBUILD_SERVER,
+        // unless the user has already set MSBUILDUSESERVER themselves - in which case we leave their value untouched.
+        // An empty value is treated as unset.
+        string? useServer = Env.GetEnvironmentVariable("MSBUILDUSESERVER");
+        if (string.IsNullOrEmpty(useServer))
+        {
+            useServer = UseMSBuildServer ? "1" : "0";
+            environmentVariables["MSBUILDUSESERVER"] = useServer;
+        }
+
+        // Enable MSBuild multi-threaded mode by default unless the user has set MSBUILDENABLEMULTITHREADED.
+        // Use the environment variable rather than a switch so response files and command-line switches can override the default.
+        if (string.IsNullOrEmpty(Env.GetEnvironmentVariable("MSBUILDENABLEMULTITHREADED")))
+        {
+            environmentVariables["MSBUILDENABLEMULTITHREADED"] = "1";
+        }
     }
 
     private static IDisposable SetEnvironmentVariables(IEnumerable<KeyValuePair<string, string?>> environmentVariables)
@@ -325,10 +362,9 @@ internal sealed class MSBuildForwardingAppWithoutLogging
 
     /// <summary>
     /// Gets the required environment variables for MSBuild.
-    /// The Common Targets require specific environment variables to be set in order to function correctly:
+    /// MSBuild discovers SDK locations from its toolset unless the caller supplies explicit overrides.
+    /// Do not publish SDK-location defaults in the environment: nested CLI invocations can select a different SDK.
     /// <list type="bullet">
-    /// <item><term>MSBuildExtensionsPath</term><description>The path to the 'MSBuild extensions' - where the Common Targets themselves will be loaded from. Also where SDK Resolvers will be loaded from.</description></item>
-    /// <item><term>MSBuildSDKsPath</term><description>The path to the 'MSBuild SDKs' - where the SDKs will be loaded from by the default resolver. </description></item>
     /// <item><term>DOTNET_HOST_PATH</term><description>The path to the .NET SDK host - used to execute .NET applications by targets in the Common Targets that need to run managed .NET binaries that are not shipped with apphosts.</description></item>
     /// </list>
     /// </summary>
@@ -336,8 +372,6 @@ internal sealed class MSBuildForwardingAppWithoutLogging
     {
         return new()
         {
-            { "MSBuildExtensionsPath", MSBuildExtensionsPathTestHook ?? Environment.GetEnvironmentVariable("MSBuildExtensionsPath") ?? SdkPaths.SdkDirectory },
-            { "MSBuildSDKsPath", GetMSBuildSDKsPath() },
             { "DOTNET_HOST_PATH", GetDotnetPath() },
         };
     }

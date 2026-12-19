@@ -26,6 +26,16 @@ internal sealed class TerminalTestReporterOptions
     public bool ShowAssemblyStartAndComplete { get; init; }
 
     /// <summary>
+    /// Gets a value indicating whether output should identify each module for parallel Azure Pipelines runs.
+    /// </summary>
+    public bool ContextualModuleOutput { get; init; }
+
+    /// <summary>
+    /// Gets an optional selector that maps an assembly path and target framework to a display name.
+    /// </summary>
+    public Func<string, string?, string>? ModuleDisplayName { get; init; }
+
+    /// <summary>
     /// Gets minimum amount of tests to run.
     /// </summary>
     public int MinimumExpectedTests { get; init; }
@@ -69,6 +79,20 @@ internal sealed class TerminalTestReporterOptions
     /// <c>--show-flaky-tests off</c>. Has no effect on a run where nothing was retried.
     /// </summary>
     public bool ShowFlakyTests { get; init; } = true;
+
+    /// <summary>
+    /// Gets the tracker that receives the optional logical progress snapshots of the test hosts. It is created only for
+    /// a real test run when the terminal or the program status shows progress, and is what makes the SDK advertise
+    /// the capability to test hosts.
+    /// </summary>
+    internal TestProgressTracker? ProgressTracker { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="ProgressTracker"/> is consumed only by the live cursor renderer. The
+    /// reporter then drops the tracker unless it actually renders live ANSI progress; otherwise it also feeds the
+    /// program status and is kept.
+    /// </summary>
+    internal bool ProgressTrackerRequiresLiveRenderer { get; init; }
 
     /// <summary>
     /// Gets a value indicating whether the run-summary verdict and its counts are rendered. Upstream

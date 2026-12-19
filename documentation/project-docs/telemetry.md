@@ -5,6 +5,7 @@
 - [.NET SDK Telemetry Documentation](#net-sdk-telemetry-documentation)
   - [Table of Contents](#table-of-contents)
   - [How to Control Telemetry](#how-to-control-telemetry)
+    - [MTP test-host trace context](#mtp-test-host-trace-context)
   - [Common Properties Collected](#common-properties-collected)
   - [Telemetry Events](#telemetry-events)
     - [Core CLI Events](#core-cli-events)
@@ -73,6 +74,19 @@ In addition to the default Application Insights exporter, the SDK can also expor
   and of course the overall OTel SDK disablement flag OTEL_SDK_DISABLED must not be `true`
 
 When the OTLP exporter is enabled, all standard OpenTelemetry OTLP environment variables (endpoint, protocol, headers, timeout, etc.) are honored by the OpenTelemetry SDK's `OtlpExporterOptions` to configure the export destination.
+
+### MTP test-host trace context
+
+When `dotnet test` has an active W3C activity, the [MTP launcher](../../src/Cli/dotnet/Commands/Test/MTP/TestApplication.cs)
+passes that activity's `TRACEPARENT` and, when present, its `TRACESTATE` to spawned
+Microsoft.Testing.Platform processes.
+Test hosts with MTP OpenTelemetry instrumentation can therefore nest beneath the CLI
+invocation, rather than starting a separate trace or becoming its sibling under an incoming
+parent. Like MTP, the CLI trims surrounding whitespace from incoming `TRACEPARENT` and
+`TRACESTATE` environment variables. A `TRACEPARENT` supplied by a launch profile or
+`--environment` takes precedence; in that case the launcher does not inject either CLI
+header. An explicit `TRACESTATE` is also honored. When no CLI context is injected,
+normal environment inheritance applies.
 
 ### Telemetry Delivery
 
@@ -173,6 +187,49 @@ Every telemetry event automatically includes these common properties:
 | **Libc Release** | Libc release information | Libc release version |
 | **Libc Version** | Libc version information | Libc version number |
 | **SessionId** | Unique session identifier | GUID or CI-specific correlation identifier |
+
+### Microsoft-internal user classification
+
+When telemetry is enabled, the CLI asynchronously determines whether the current user is
+internal to Microsoft and enriches trace activities with these tags:
+
+| Tag | Description |
+| --- | --- |
+| `dotnet.cli.is_microsoft_internal` | `true` when a probe finds Microsoft-internal evidence. It is `false` when detection completes without that evidence. |
+| `dotnet.cli.microsoft_internal_source` | The probe that found the evidence. Emitted only for a positive result. |
+| `dotnet.cli.microsoft_internal_alias` | A normalized local account alias when local identity evidence supplies one. Emitted only for a positive result outside CI. |
+| `dotnet.cli.microsoft_internal_domain` | A normalized corporate domain when local identity evidence supplies one. Emitted only for a positive result outside CI. |
+
+The detector first uses local OS and account evidence. Outside CI, it can also use
+existing GitHub CLI, Copilot CLI, or GitHub-token environment credentials to ask GitHub
+whether the authenticated account is a member of the `microsoft` organization. Tokens
+are sent only to GitHub's API for that check; they are not cached or added to telemetry.
+GitHub logins are not used as telemetry aliases. GitHub identity probes are skipped in
+CI, and alias and domain tags are suppressed in CI.
+
+The implementation of this classification is isolated in the AOT-compatible
+[`Microsoft.DotNet.Cli.InternalMicrosoft`](../../src/Cli/Microsoft.DotNet.Cli.InternalMicrosoft)
+library. It does not reference OpenTelemetry or emit telemetry. Each detection mechanism
+implements
+[`IInternalMicrosoftDetectionProvider`](../../src/Cli/Microsoft.DotNet.Cli.InternalMicrosoft/Internal/InternalMicrosoftDetectionProvider.cs).
+The detector filters providers by platform and CI support, groups them into ordered
+stages, and owns orchestration, deadlines, result selection, and caching.
+
+The CLI telemetry adapter maps the classification result to tags on normal CLI
+activities. It does not emit separate detector-health activities.
+
+Results are cached for six hours under
+`~/.dotnet/internal-microsoft/detector.json` (relative to the configured .NET user
+profile). The cache contains the classification, source, CI mode, and timestamp. Outside
+CI, it can also contain an optional local alias and domain. The cache never contains
+credentials. Failed or timed-out detection is not cached. Probe execution, diagnostics,
+and shutdown waiting are bounded. Detection begins after telemetry-provider construction,
+is not synchronously awaited during startup, and cannot indefinitely delay command
+completion. See
+[`InternalMicrosoftDetector`](../../src/Cli/Microsoft.DotNet.Cli.InternalMicrosoft/InternalMicrosoftDetector.cs)
+and
+[`InternalMicrosoftTelemetry`](../../src/Cli/dotnet/Telemetry/InternalMicrosoft/InternalMicrosoftTelemetry.cs)
+for the separate detection and telemetry integration layers.
 
 ## Telemetry Events
 

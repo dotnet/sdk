@@ -53,6 +53,27 @@ public sealed class HttpTestHostGatewayTests
     }
 
     [TestMethod]
+    public async Task Post_TestProgressSnapshot_IsDispatchedWithEveryFieldOverTheSameSerializerSetAsNamedPipes()
+    {
+        TestProgressSnapshot? received = null;
+        using var gateway = new HttpTestHostGateway(
+            request =>
+            {
+                received = Assert.IsInstanceOfType<TestProgressSnapshot>(request);
+                return Task.FromResult<IResponse>(VoidResponse.CachedInstance);
+            },
+            TestContext.CancellationToken,
+            BrowserOrigin);
+        var snapshot = new TestProgressSnapshot("exec-1", "inst-1", "session-1", CompletedUnits: 3, TotalUnits: 7, IsPlanSealed: true);
+
+        using HttpResponseMessage response = await SendAsync(gateway, snapshot, gateway.Token);
+
+        Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+        Assert.AreEqual(snapshot, received);
+        Assert.IsInstanceOfType<VoidResponse>(Deserialize(await response.Content.ReadAsByteArrayAsync(TestContext.CancellationToken)));
+    }
+
+    [TestMethod]
     public async Task Post_InvalidToken_IsRejectedBeforeDispatch()
     {
         bool dispatched = false;

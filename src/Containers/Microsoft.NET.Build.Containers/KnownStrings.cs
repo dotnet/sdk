@@ -9,6 +9,7 @@ internal static class KnownStrings
     {
         public static readonly string ContainerBaseImage = nameof(ContainerBaseImage);
         public static readonly string ContainerFamily = nameof(ContainerFamily);
+        public static readonly string ContainerUseNightlyBaseImages = nameof(ContainerUseNightlyBaseImages);
         public static readonly string _ContainerBaseImageTag = nameof(_ContainerBaseImageTag);
         public static readonly string ContainerRegistry = nameof(ContainerRegistry);
         /// <summary>Note that this is deprecated in favor of <see cref="ContainerRepository"/></summary>

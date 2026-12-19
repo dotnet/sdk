@@ -17,8 +17,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             _commandOutput = commandOutput;
         }
 
-        public bool Verify(FilePath nupkgToVerify, out string commandOutput)
+        public bool Verify(FilePath nupkgToVerify, CancellationToken cancellationToken, out string commandOutput, string? currentWorkingDirectory)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             commandOutput = _commandOutput;
             return _verifyResult;
         }

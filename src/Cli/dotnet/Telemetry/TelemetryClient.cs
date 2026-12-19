@@ -3,6 +3,7 @@
 
 using System.Collections.Frozen;
 using System.Diagnostics;
+using Microsoft.DotNet.Cli.InternalMicrosoft;
 using Microsoft.DotNet.Cli.Utils;
 using Microsoft.DotNet.Configurer;
 
@@ -29,6 +30,7 @@ public class TelemetryClient : ITelemetryClient
     private static readonly TracerProviderBuilder s_tracerProviderBuilder;
     private static TracerProvider? s_tracerProvider;
     private static readonly List<Activity> s_activities = [];
+    private static readonly InternalMicrosoftTelemetry s_internalMicrosoftTelemetry = new();
     private static int s_providerShutdownRegistered;
 
 #if MICROSOFT_ENABLE_TELEMETRY_AZURE_MONITOR
@@ -116,6 +118,7 @@ public class TelemetryClient : ITelemetryClient
         s_tracerProviderBuilder = Sdk.CreateTracerProviderBuilder()
             .ConfigureResource(r => { r.AddService("dotnet-cli", serviceVersion: Product.Version); })
             .AddSource(Activities.Source.Name)
+            .AddProcessor(new InternalMicrosoftTelemetryProcessor(s_internalMicrosoftTelemetry))
             .SetSampler(new AlwaysOnSampler());
 
         if (s_enableOtlpExporter)
@@ -186,6 +189,13 @@ public class TelemetryClient : ITelemetryClient
             s_tracerProvider ??= s_tracerProviderBuilder.Build();
         }
 
+        s_internalMicrosoftTelemetry.Start(
+            () => InternalMicrosoftDetector.CreateDefault(
+                Path.Join(CliFolderPathCalculator.DotnetUserProfileFolderPath, "internal-microsoft", "detector.json"),
+                s_isCIEnvironment,
+                Product.Version),
+            CancellationToken.None);
+
         var initialSessionId = !string.IsNullOrEmpty(sessionId)
             ? sessionId
             : environmentProvider.GetEnvironmentVariable(EnvironmentVariableNames.DOTNET_CLI_TELEMETRY_SESSIONID);
@@ -196,8 +206,8 @@ public class TelemetryClient : ITelemetryClient
 
     /// <summary>
     /// Derives the parent activity context. Checks runtime properties first (set by the AOT
-    /// bridge via <c>hostfxr_set_runtime_property_value</c>), then falls back to the
-    /// <c>TRACEPARENT</c> / <c>TRACESTATE</c> environment variables.
+    /// bridge via <c>hostfxr_set_runtime_property_value</c>). If no runtime parent is set,
+    /// takes both <c>TRACEPARENT</c> and <c>TRACESTATE</c> from the environment.
     /// </summary>
     internal static ActivityContext? GetParentActivityContext()
     {
@@ -205,11 +215,14 @@ public class TelemetryClient : ITelemetryClient
         // falls back to the managed CLI so that the managed spans become children of the
         // AOT-side main activity.
         var traceParent = AppContext.GetData(Activities.TRACEPARENT) as string;
+        // A runtime parent may intentionally have no state. Do not mix it with environment state.
+        var traceState = AppContext.GetData(Activities.TRACESTATE) as string;
 
-        // Fall back to environment variables for external callers.
+        // Fall back to the environment for external callers, trimming both values as MTP does.
         if (string.IsNullOrEmpty(traceParent))
         {
-            traceParent = Env.GetEnvironmentVariable(Activities.TRACEPARENT);
+            traceParent = Env.GetEnvironmentVariable(Activities.TRACEPARENT)?.Trim();
+            traceState = Env.GetEnvironmentVariable(Activities.TRACESTATE)?.Trim();
         }
 
         if (string.IsNullOrEmpty(traceParent))
@@ -218,12 +231,6 @@ public class TelemetryClient : ITelemetryClient
         }
 
         var carrierMap = new Dictionary<string, IEnumerable<string>?> { { "traceparent", [traceParent] } };
-
-        var traceState = AppContext.GetData(Activities.TRACESTATE) as string;
-        if (string.IsNullOrEmpty(traceState))
-        {
-            traceState = Env.GetEnvironmentVariable(Activities.TRACESTATE);
-        }
 
         if (!string.IsNullOrEmpty(traceState))
         {
@@ -364,6 +371,9 @@ public class TelemetryClient : ITelemetryClient
     {
         _trackEventTask?.GetAwaiter().GetResult();
     }
+
+    internal static void WaitForInternalMicrosoftDetection() =>
+        s_internalMicrosoftTelemetry.WaitForCompletion();
 
     private static void TrackEventTask(string eventName, IDictionary<string, string?>? properties)
     {
