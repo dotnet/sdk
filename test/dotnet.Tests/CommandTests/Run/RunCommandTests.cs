@@ -6,6 +6,7 @@ using Microsoft.DotNet.Cli.Commands.Run;
 using Microsoft.DotNet.Cli.MSBuild.Tests;
 using Microsoft.DotNet.Cli.Utils;
 using Microsoft.DotNet.ProjectTools;
+using Moq;
 
 namespace Microsoft.DotNet.Cli.Run.Tests;
 
@@ -19,7 +20,8 @@ public sealed class RunCommandTests : SdkTest
     private static RunCommand CreateRunCommand(
         string projectPath,
         bool noLaunchProfileArguments = false,
-        string[]? applicationArgs = null)
+        string[]? applicationArgs = null,
+        IEnvironmentProvider? environmentProvider = null)
         => new(
             noBuild: true,
             projectFileFullPath: projectPath,
@@ -35,7 +37,8 @@ public sealed class RunCommandTests : SdkTest
             msbuildArgs: MSBuildArgs.FromOtherArgs([]),
             applicationArgs: applicationArgs ?? [],
             readCodeFromStdin: false,
-            environmentVariables: new Dictionary<string, string>());
+            environmentVariables: new Dictionary<string, string>(),
+            environmentProvider: environmentProvider ?? new EnvironmentProvider());
 
     [TestMethod]
     public void VirtualProjectBuildRejectsCancellationBeforeStarting()
@@ -416,5 +419,73 @@ public sealed class RunCommandTests : SdkTest
             logger: null);
 
         Assert.AreEqual(expectedArguments, command.StartInfo.Arguments);
+    }
+
+    [TestMethod]
+    [DataRow(null, true)]
+    [DataRow("", true)]
+    [DataRow("inherited", false)]
+    public void Project_DotNetRootUsesEnvironmentProvider(string? inheritedValue, bool expectedToSet)
+    {
+        string rootVariableName = Environment.Is64BitProcess ? "DOTNET_ROOT" : "DOTNET_ROOT(x86)";
+        var environmentProvider = new Mock<IEnvironmentProvider>(MockBehavior.Strict);
+        environmentProvider
+            .Setup(provider => provider.GetEnvironmentVariable(rootVariableName))
+            .Returns(inheritedValue);
+        string projectPath = Path.Combine(TestAssetsManager.CreateTestDirectory().Path, "myproj.csproj");
+        var runCommand = CreateRunCommand(projectPath, environmentProvider: environmentProvider.Object);
+        var runProperties = new RunProperties(
+            Command: "executable",
+            Arguments: null,
+            WorkingDirectory: Path.GetDirectoryName(projectPath)!,
+            RuntimeIdentifier: string.Empty,
+            DefaultAppHostRuntimeIdentifier: string.Empty,
+            TargetFrameworkVersion: "v5.0");
+
+        var command = runCommand.GetTargetCommand(
+            launchSettings: null,
+            projectFactory: null,
+            cachedRunProperties: runProperties,
+            runPropertiesFromEvaluation: false,
+            logger: null);
+
+        if (expectedToSet)
+        {
+            Assert.AreEqual(
+                Path.GetDirectoryName(new Muxer().MuxerPath),
+                command.CustomEnvironmentVariables![rootVariableName]);
+        }
+        else
+        {
+            Assert.IsFalse(command.CustomEnvironmentVariables?.ContainsKey(rootVariableName) ?? false);
+        }
+
+        environmentProvider.Verify(
+            provider => provider.GetEnvironmentVariable(rootVariableName),
+            Times.Once);
+    }
+
+    [TestMethod]
+    public void Project_DotNetRootDoesNothingWhenNoVariableApplies()
+    {
+        var environmentProvider = new Mock<IEnvironmentProvider>(MockBehavior.Strict);
+        string projectPath = Path.Combine(TestAssetsManager.CreateTestDirectory().Path, "myproj.csproj");
+        var runCommand = CreateRunCommand(projectPath, environmentProvider: environmentProvider.Object);
+        var runProperties = new RunProperties(
+            Command: "executable",
+            Arguments: null,
+            WorkingDirectory: Path.GetDirectoryName(projectPath)!,
+            RuntimeIdentifier: "os-wasm",
+            DefaultAppHostRuntimeIdentifier: "os-wasm",
+            TargetFrameworkVersion: "v5.0");
+
+        var command = runCommand.GetTargetCommand(
+            launchSettings: null,
+            projectFactory: null,
+            cachedRunProperties: runProperties,
+            runPropertiesFromEvaluation: false,
+            logger: null);
+
+        Assert.IsTrue(command.CustomEnvironmentVariables is null or { Count: 0 });
     }
 }
