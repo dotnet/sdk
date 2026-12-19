@@ -581,6 +581,7 @@ namespace Analyzer.Utilities.Extensions
                 },
 #endif
                 IConstantPatternOperation constantPattern => constantPattern.Value.Type,
+                IRelationalPatternOperation relationalPattern => relationalPattern.Value.Type,
 
                 _ => null,
             };

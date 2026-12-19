@@ -1577,10 +1577,17 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
                         case OperationKind.DiscardPattern:
                         case OperationKind.RecursivePattern:
+                        case OperationKind.RelationalPattern:
                             // For the true branch, set the pattern operation value to NotNull.
                             if (FlowBranchConditionKind == ControlFlowConditionKind.WhenTrue)
                             {
                                 predicateValueKind = SetValueForIsNullComparisonOperator(isPatternOperation.Value, equals: false, targetAnalysisData: targetAnalysisData);
+
+                                // A null value never matches, but a non-null value can still fail the rest of the pattern.
+                                if (predicateValueKind == PredicateValueKind.AlwaysTrue && CanFailOnNonNullValue(isPatternOperation.Pattern))
+                                {
+                                    predicateValueKind = PredicateValueKind.Unknown;
+                                }
                             }
 
                             break;
@@ -1597,15 +1604,6 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                             {
                                 predicateValueKind = SetValueForEqualsOrNotEqualsComparisonOperator(isPatternOperation.Value, negatedConstantPattern.Value,
                                     equals: FlowBranchConditionKind == ControlFlowConditionKind.WhenFalse, isReferenceEquality: false, targetAnalysisData: targetAnalysisData);
-                            }
-
-                            break;
-
-                        case OperationKind.RelationalPattern:
-                            // For the true branch, set the pattern operation value to NotNull.
-                            if (FlowBranchConditionKind == ControlFlowConditionKind.WhenTrue)
-                            {
-                                predicateValueKind = SetValueForIsNullComparisonOperator(isPatternOperation.Value, equals: false, targetAnalysisData: targetAnalysisData);
                             }
 
                             break;
@@ -1780,6 +1778,25 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 }
 
                 return false;
+            }
+
+            static bool CanFailOnNonNullValue(IPatternOperation pattern)
+            {
+                switch (pattern)
+                {
+                    case IRelationalPatternOperation:
+                        return true;
+
+                    case IRecursivePatternOperation recursivePattern:
+                        // "c is { }" is only a null check, unlike "c is { SomeProperty: 0 }", "c is (0, 0)" or "c is D { }".
+                        var inputType = recursivePattern.InputType.GetNullableValueTypeUnderlyingType() ?? recursivePattern.InputType;
+                        return !recursivePattern.PropertySubpatterns.IsEmpty ||
+                            !recursivePattern.DeconstructionSubpatterns.IsEmpty ||
+                            !inputType.DerivesFrom(recursivePattern.MatchedType);
+
+                    default:
+                        return false;
+                }
             }
 
             bool IsNotNullWhenFalse(IOperation operation)

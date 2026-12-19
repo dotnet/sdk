@@ -7853,5 +7853,164 @@ namespace Ca1508FalsePositive
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
             }.RunAsync(CancellationToken.None);
         }
+
+        [TestMethod, WorkItem(57382, "https://github.com/dotnet/sdk/issues/57382")]
+        public async Task PropertyPatternInCatchFilter_NoDiagnosticAsync()
+        {
+            await new VerifyCS.Test
+            {
+                TestCode = """
+                    using System;
+
+                    public sealed class SampleException : Exception
+                    {
+                        public string Field { get; set; }
+                        public string Code { get; set; }
+                    }
+
+                    public static class Test
+                    {
+                        public static int M(Action action)
+                        {
+                            try
+                            {
+                                action();
+                            }
+                            catch (SampleException e) when (e is { Field: "item", Code: "missing" })
+                            {
+                                return 1;
+                            }
+                            catch (SampleException)
+                            {
+                                return 2;
+                            }
+
+                            return 0;
+                        }
+                    }
+                    """,
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(57382, "https://github.com/dotnet/sdk/issues/57382")]
+        [DataRow("string", "{ Length: 0 }")]
+        [DataRow("object", "string { }")]
+        [DataRow("object", "string { Length: 0 }")]
+        [DataRow("object", "> 5")]
+        [DataRow("int?", "> 5")]
+        [DataRow("Point", "(0, 0)")]
+        public async Task PatternThatCanFailOnNonNullValue_NoDiagnosticAsync(string type, string pattern)
+        {
+            await new VerifyCS.Test
+            {
+                TestCode = $$"""
+                    public sealed class Point
+                    {
+                        public void Deconstruct(out int x, out int y) => x = y = 1;
+                    }
+
+                    public static class Test
+                    {
+                        public static int M({{type}} value)
+                        {
+                            if (value == null)
+                            {
+                                return 0;
+                            }
+
+                            return !(value is {{pattern}}) ? 1 : 2;
+                        }
+                    }
+                    """,
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(57382, "https://github.com/dotnet/sdk/issues/57382")]
+        [DataRow("string", "{ }")]
+        [DataRow("string", "object { }")]
+        [DataRow("int?", "{ }")]
+        public async Task EmptyPropertyPatternOnNonNullValue_DiagnosticAsync(string type, string pattern)
+        {
+            await new VerifyCS.Test
+            {
+                TestCode = $$"""
+                    public static class Test
+                    {
+                        public static int M({{type}} value)
+                        {
+                            if (value == null)
+                            {
+                                return 0;
+                            }
+
+                            return !(value is {{pattern}}) ? 1 : 2;
+                        }
+                    }
+                    """,
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
+                ExpectedDiagnostics =
+                {
+                    GetCSharpResultAt(10, 18, $"value is {pattern}", "true")
+                }
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(57382, "https://github.com/dotnet/sdk/issues/57382")]
+        [DataRow("string", "{ Length: 0 }")]
+        [DataRow("object", "> 5")]
+        public async Task PatternOnNullValue_DiagnosticAsync(string type, string pattern)
+        {
+            await new VerifyCS.Test
+            {
+                TestCode = $$"""
+                    public static class Test
+                    {
+                        public static int M({{type}} value)
+                        {
+                            if (value != null)
+                            {
+                                return 0;
+                            }
+
+                            return !(value is {{pattern}}) ? 1 : 2;
+                        }
+                    }
+                    """,
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
+                ExpectedDiagnostics =
+                {
+                    GetCSharpResultAt(10, 18, $"value is {pattern}", "false")
+                }
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(57382, "https://github.com/dotnet/sdk/issues/57382")]
+        public async Task PropertyPattern_ValueIsNonNullOnTrueBranch_DiagnosticAsync()
+        {
+            await new VerifyCS.Test
+            {
+                TestCode = """
+                    public static class Test
+                    {
+                        public static int M(string value)
+                        {
+                            if (value is { Length: 0 })
+                            {
+                                return value == null ? 1 : 2;
+                            }
+
+                            return 0;
+                        }
+                    }
+                    """,
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
+                ExpectedDiagnostics =
+                {
+                    GetCSharpResultAt(7, 20, "value == null", "false")
+                }
+            }.RunAsync(CancellationToken.None);
+        }
     }
 }
