@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class AvoidOutParametersTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task SimpleCases_DiagnosticAsync()
         {
@@ -42,7 +44,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         s1 = null;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.Runtime.InteropServices
@@ -65,7 +67,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         s1 = Nothing
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -102,7 +104,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """) },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -127,7 +129,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """) },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -166,7 +168,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """) },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             if (accessibility.Equals("internal", System.StringComparison.Ordinal))
             {
@@ -196,7 +198,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """) },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -217,7 +219,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         s2 = null;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.Runtime.InteropServices
@@ -233,7 +235,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         s2 = Nothing
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -253,7 +255,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         s2 = null;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.Runtime.InteropServices
@@ -268,7 +270,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         s2 = Nothing
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -281,14 +283,14 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class C
                     Public Sub M(ByRef s1 As String)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -326,7 +328,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         return true;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.Collections.Generic
@@ -355,7 +357,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return True
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -381,7 +383,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         return true;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.Runtime.InteropServices
@@ -401,7 +403,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return True
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -416,7 +418,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         lname = null;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -435,7 +437,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         name = p.Name;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -449,7 +451,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         fname = null;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -517,7 +519,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         dotnet_code_quality.CA1021.api_surface = all
                         """) },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             var vbSource = """
                 Imports System.Runtime.InteropServices
@@ -572,7 +574,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         dotnet_code_quality.CA1021.api_surface = all
                         """) },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -616,7 +618,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         dotnet_code_quality.CA1021.api_surface = all
                         """) },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

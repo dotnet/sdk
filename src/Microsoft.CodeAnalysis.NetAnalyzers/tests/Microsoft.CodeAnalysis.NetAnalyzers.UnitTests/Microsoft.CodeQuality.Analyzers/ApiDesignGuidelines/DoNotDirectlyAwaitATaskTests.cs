@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class DoNotDirectlyAwaitATaskTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         [WorkItem(1962, "https://github.com/dotnet/roslyn-analyzers/issues/1962")]
         [DataRow("Task")]
@@ -55,7 +57,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 FixedState = { Sources = { fixedCode(configureAwait: false) } },
                 CodeActionIndex = 0,
                 CodeActionEquivalenceKey = nameof(MicrosoftCodeQualityAnalyzersResources.AppendConfigureAwaitFalse),
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyCS.Test
             {
@@ -63,7 +65,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 FixedState = { Sources = { fixedCode(configureAwait: true) } },
                 CodeActionIndex = 1,
                 CodeActionEquivalenceKey = nameof(MicrosoftCodeQualityAnalyzersResources.AppendConfigureAwaitTrue),
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -93,7 +95,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(code, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(code, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4888, "https://github.com/dotnet/roslyn-analyzers/issues/4888")]
@@ -171,7 +173,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     """,
                 LanguageVersion = LanguageVersion.CSharp8,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4888, "https://github.com/dotnet/roslyn-analyzers/issues/4888")]
@@ -264,7 +266,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     """,
                 LanguageVersion = LanguageVersion.CSharp10,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4888, "https://github.com/dotnet/roslyn-analyzers/issues/4888")]
@@ -350,7 +352,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     """,
                 LanguageVersion = LanguageVersion.CSharp10,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4888, "https://github.com/dotnet/roslyn-analyzers/issues/4888")]
@@ -440,7 +442,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     """,
                 LanguageVersion = LanguageVersion.CSharp10,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4888, "https://github.com/dotnet/sdk/issues/4888")]
@@ -469,7 +471,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     """,
                 LanguageVersion = LanguageVersion.CSharp13,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net80
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4888, "https://github.com/dotnet/sdk/issues/4888")]
@@ -496,7 +498,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     """,
                 LanguageVersion = LanguageVersion.CSharp13,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net80
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(53461, "https://github.com/dotnet/sdk/issues/53461")]
@@ -524,7 +526,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(53461, "https://github.com/dotnet/sdk/issues/53461")]
@@ -550,7 +552,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -588,7 +590,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 FixedState = { Sources = { fixedCode(configureAwait: false) } },
                 CodeActionIndex = 0,
                 CodeActionEquivalenceKey = nameof(MicrosoftCodeQualityAnalyzersResources.AppendConfigureAwaitFalse),
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -596,7 +598,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 FixedState = { Sources = { fixedCode(configureAwait: true) } },
                 CodeActionIndex = 1,
                 CodeActionEquivalenceKey = nameof(MicrosoftCodeQualityAnalyzersResources.AppendConfigureAwaitTrue),
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -623,7 +625,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Function
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(code, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(code, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -678,7 +680,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(code, code);
+            await VerifyCS.VerifyCodeFixAsync(code, code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -731,7 +733,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(code, code);
+            await VerifyVB.VerifyCodeFixAsync(code, code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -781,7 +783,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(code, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(code, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -826,7 +828,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 End Class
                 """;
 
-            await VerifyVB.VerifyCodeFixAsync(code, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(code, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -865,7 +867,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(code, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(code, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -902,7 +904,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 End Class
                 """;
 
-            await VerifyVB.VerifyCodeFixAsync(code, fixedCode);
+            await VerifyVB.VerifyCodeFixAsync(code, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1953, "https://github.com/dotnet/roslyn-analyzers/issues/1953")]
@@ -943,7 +945,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(code, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(code, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1953, "https://github.com/dotnet/roslyn-analyzers/issues/1953")]
@@ -980,7 +982,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1953, "https://github.com/dotnet/roslyn-analyzers/issues/1953")]
@@ -1039,7 +1041,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     Sources = { fixedCode },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1953, "https://github.com/dotnet/roslyn-analyzers/issues/1953")]
@@ -1083,7 +1085,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 csharpTest.ExpectedDiagnostics.Add(VerifyCS.Diagnostic().WithLocation(0));
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2393, "https://github.com/dotnet/roslyn-analyzers/issues/2393")]
@@ -1120,7 +1122,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(code, fixedCode);
+            await VerifyCS.VerifyCodeFixAsync(code, fixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod, CombinatorialData]
@@ -1158,7 +1160,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, CombinatorialData]
@@ -1209,7 +1211,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.CSharp10
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6652, "https://github.com/dotnet/roslyn-analyzers/issues/6652")]
@@ -1256,7 +1258,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.CSharp10
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, CombinatorialData]
@@ -1308,7 +1310,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.CSharp10
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, CombinatorialData]
@@ -1356,7 +1358,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.CSharp10
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6652, "https://github.com/dotnet/roslyn-analyzers/issues/6652")]
@@ -1397,7 +1399,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.CSharp10
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6652, "https://github.com/dotnet/roslyn-analyzers/issues/6652")]
@@ -1438,7 +1440,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.CSharp10
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6652, "https://github.com/dotnet/roslyn-analyzers/issues/6652")]
@@ -1467,7 +1469,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.CSharp13
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, CombinatorialData]
@@ -1497,7 +1499,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.CSharp13
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(53461, "https://github.com/dotnet/sdk/issues/53461")]
@@ -1525,7 +1527,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, CombinatorialData]
@@ -1554,7 +1556,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, CombinatorialData]
@@ -1578,7 +1580,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

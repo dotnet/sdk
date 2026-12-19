@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
     [TestClass]
     public class UseLiteralsWhereAppropriateFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharp_CodeFixForEmptyStringAsync()
         {
@@ -34,7 +36,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         public /*leading*/ const /*intermediate*/  /*trailing*/ string f1 = "";
                     }
 
-                    """);
+                    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
 
@@ -50,7 +52,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
         Public Const f1 As String = ""
     End Class
 
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -74,7 +76,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         const /*intermediate*/  /*trailing*/ string f1 = "Nothing";
                     }
 
-                    """);
+                    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
 
@@ -92,7 +94,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
         Const f1 As String = "Nothing"
     End Class
 
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -118,7 +120,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         readonly /*intermediate*/ static /*trailing*/ string f3, f4 = "Message is shown only for f4";
                     }
 
-                    """);
+                    """, TestContext.CancellationToken);
             await VerifyVB.VerifyCodeFixAsync("""
 
                 Class C
@@ -133,7 +135,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
         Shared ReadOnly f3 As String, f4 As String = "Message is shown only for f4"
     End Class
 
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -157,7 +159,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         const int f7 = 8 + f6;
                     }
 
-                    """);
+                    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
 
@@ -175,7 +177,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
         Friend Const f7 As Integer = 8 + f6
     End Class
 
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -191,7 +193,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     private static readonly string fooBar = $"{foo}bar";
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(csharpCode, csharpCode);
+            await VerifyCS.VerifyCodeFixAsync(csharpCode, csharpCode, TestContext.CancellationToken);
 
             // Not supported in VB.
             var vbCode = """
@@ -200,7 +202,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     Private Shared ReadOnly fooBar As String = $"{foo}bar"
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(vbCode, vbCode);
+            await VerifyVB.VerifyCodeFixAsync(vbCode, vbCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -228,7 +230,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         internal const int f2 = 2;
                     }
 
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -254,7 +256,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         Friend Const f2 As Integer = 2
                     End Class
 
-                    """);
+                    """, TestContext.CancellationToken);
         }
     }
 }

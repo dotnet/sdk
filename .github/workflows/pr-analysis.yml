@@ -1,20 +1,46 @@
 name: PR Analysis
 on:
-  # Uses pull_request (not pull_request_target): this check only reads labels from the event
-  # payload and needs no secrets or write token. GitHub blocks pull_request_target on public
+  # Uses pull_request (not pull_request_target): this check only reads labels from the API
+  # and needs no secrets or write token. GitHub blocks pull_request_target on public
   # repositories by default: https://gh.io/securely-using-pull_request_target
+  # Because the workflow runs from the PR merge commit, every release branch needs this same
+  # pull_request version of the file; a branch still on pull_request_target never reports the
+  # required allowed-labels check.
+  # zizmor: ignore[concurrency-limits] -- cancelling overlapping runs can leave the required check cancelled; every run reads the current labels
   pull_request:
-    types: [opened, synchronize, labeled, unlabeled, ready_for_review]
+    types: [opened, reopened, synchronize, labeled, unlabeled, ready_for_review]
 permissions:
-  contents: read
-  pull-requests: read
+  pull-requests: read # Read the PR's current labels.
 env:
   DOTNET_CLI_TELEMETRY_SESSIONID: gha-${{ github.repository_id }}-${{ github.run_id }}-${{ github.run_attempt }}
 
 jobs:
   allowed-labels:
+    name: allowed-labels
     runs-on: ubuntu-latest
     steps:
+      # Labels are read from the API rather than the event payload: a re-run reuses the original
+      # payload, and label changes made with GITHUB_TOKEN don't trigger new runs, so the payload
+      # can be stale. Re-running this job always evaluates the PR's current labels.
       - name: Return error if blocking labels are present in PR
-        run: echo "Labels on this PR prevent it from being merged. Please contact the repo owners for more information." && exit 1
-        if: ${{ contains(github.event.pull_request.labels.*.name, 'Branch Lockdown') || contains(github.event.pull_request.labels.*.name, 'DO NOT MERGE') || contains(github.event.pull_request.labels.*.name, 'Servicing-consider') || contains(github.event.pull_request.labels.*.name, 'Servicing-more-info') || contains(github.event.pull_request.labels.*.name, 'Servicing-rejected') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BLOCKING_LABELS: |
+            Branch Lockdown
+            DO NOT MERGE
+            Servicing-consider
+            Servicing-more-info
+            Servicing-rejected
+        run: |
+          set -euo pipefail
+          labels=$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq '.labels[].name')
+          echo "Current labels:"
+          echo "${labels:-<none>}"
+          found=$(grep -Fixf <(printf '%s\n' "$BLOCKING_LABELS" | sed '/^$/d') <<< "$labels" || true)
+          if [ -n "$found" ]; then
+            echo "::error::Labels on this PR prevent it from being merged: $(paste -sd, - <<< "$found" | sed 's/,/, /g'). Please contact the repo owners for more information."
+            exit 1
+          fi
+          echo "No blocking labels found."

@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class AvoidUnsealedAttributeTests
     {
+        public TestContext TestContext { get; set; }
+
         #region Diagnostic Tests
 
         [TestMethod]
@@ -35,7 +37,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(6, 18),
             GetCSharpResultAt(10, 19));
         }
@@ -56,7 +58,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -72,7 +74,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         public abstract void F();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -92,7 +94,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Class
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(4, 14),
             GetBasicResultAt(9, 19));
         }
@@ -112,7 +114,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Inherits Attribute
                     End Class
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -129,7 +131,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         MustOverride Sub F()
                     End Class
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion

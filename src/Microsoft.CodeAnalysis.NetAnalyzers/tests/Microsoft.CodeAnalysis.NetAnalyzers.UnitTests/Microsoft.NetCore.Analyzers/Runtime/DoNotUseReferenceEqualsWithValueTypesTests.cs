@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class DoNotUseReferenceEqualsWithValueTypesTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task ReferenceTypesAreOKAsync()
         {
@@ -32,7 +34,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -44,7 +46,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -64,7 +66,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpMethodResultAt(10, 36, "System.IntPtr"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -78,7 +80,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetVisualBasicMethodResultAt(7, 36, "System.IntPtr"));
         }
 
@@ -99,7 +101,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpMethodResultAt(10, 49, "int"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -113,7 +115,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetVisualBasicMethodResultAt(7, 49, "Integer"));
         }
 
@@ -133,7 +135,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -145,7 +147,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -165,7 +167,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -177,7 +179,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -198,7 +200,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpMethodResultAt(11, 36, "T"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -212,7 +214,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetVisualBasicMethodResultAt(7, 36, "T"));
         }
 
@@ -237,7 +239,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpMethodResultAt(13, 17, "TLeft"),
                 GetCSharpMethodResultAt(14, 17, "TRight"));
 
@@ -252,7 +254,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetVisualBasicMethodResultAt(7, 36, "TLeft"),
                 GetVisualBasicMethodResultAt(7, 42, "TRight"));
         }
@@ -274,7 +276,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpMethodResultAt(10, 36, "System.IntPtr"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -288,7 +290,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetVisualBasicMethodResultAt(7, 36, "System.IntPtr"));
         }
 
@@ -309,7 +311,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpMethodResultAt(10, 49, "int"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -323,7 +325,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetVisualBasicMethodResultAt(7, 52, "Integer"));
         }
 
@@ -351,7 +353,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -368,7 +370,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -392,7 +394,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -409,7 +411,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Class
                     End Namespace
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -435,7 +437,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                     """,
                 ExpectedDiagnostics = { GetCSharpComparerResultAt(11, 62, "System.IntPtr") },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -454,7 +456,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Namespace
                     """,
                 ExpectedDiagnostics = { GetVisualBasicComparerResultAt(8, 62, "System.IntPtr") },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -480,7 +482,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                     """,
                 ExpectedDiagnostics = { GetCSharpComparerResultAt(11, 68, "int") },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -499,7 +501,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Namespace
                     """,
                 ExpectedDiagnostics = { GetVisualBasicComparerResultAt(8, 68, "Integer") },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -523,7 +525,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -540,7 +542,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Class
                     End Namespace
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -565,7 +567,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -582,7 +584,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Class
                     End Namespace
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -609,7 +611,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                     """,
                 ExpectedDiagnostics = { GetCSharpComparerResultAt(12, 62, "T") },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -628,7 +630,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Namespace
                     """,
                 ExpectedDiagnostics = { GetVisualBasicComparerResultAt(8, 62, "T") },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -662,7 +664,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     GetCSharpComparerResultAt(14, 17, "TLeft"),
                     GetCSharpComparerResultAt(15, 17, "TRight"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -685,7 +687,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     GetVisualBasicComparerResultAt(8, 62, "TLeft"),
                     GetVisualBasicComparerResultAt(8, 68, "TRight"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -711,7 +713,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                     """,
                 ExpectedDiagnostics = { GetCSharpComparerResultAt(11, 62, "System.IntPtr") },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -730,7 +732,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Namespace
                     """,
                 ExpectedDiagnostics = { GetVisualBasicComparerResultAt(8, 62, "System.IntPtr") },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -756,7 +758,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                     """,
                 ExpectedDiagnostics = { GetCSharpComparerResultAt(11, 68, "int") },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -775,7 +777,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Namespace
                     """,
                 ExpectedDiagnostics = { GetVisualBasicComparerResultAt(8, 71, "Integer") },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -807,7 +809,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -829,7 +831,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Class
                     End Namespace
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -857,7 +859,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -878,7 +880,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Class
                     End Namespace
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private DiagnosticResult GetCSharpMethodResultAt(int line, int column, string typeName)

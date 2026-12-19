@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class ApprovedCipherModeTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestECBModeAsync()
         {
@@ -30,7 +32,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.Mode  = CipherMode.ECB;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 22, "ECB"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -43,7 +45,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         encripter.Mode = CipherMode.ECB
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(7, 26, "ECB"));
         }
 
@@ -62,7 +64,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.Mode  = CipherMode.OFB;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 22, "OFB"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -75,7 +77,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         encripter.Mode = CipherMode.OFB
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(7, 26, "OFB"));
         }
 
@@ -94,7 +96,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.Mode  = CipherMode.CFB;;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 22, "CFB"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -107,7 +109,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         encripter.Mode = CipherMode.CFB
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(7, 26, "CFB"));
         }
 
@@ -125,7 +127,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.Mode  = CipherMode.CBC;
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -137,7 +139,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         encripter.Mode = CipherMode.CBC
                     End Sub
                 End Module
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -155,7 +157,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rijn.Mode  = CipherMode.CTS;
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -167,7 +169,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         encripter.Mode = CipherMode.CTS
                     End Sub
                 End Module
-                """
+                """, TestContext.CancellationToken
             );
         }
 
