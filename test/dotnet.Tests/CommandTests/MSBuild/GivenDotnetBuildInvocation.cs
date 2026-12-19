@@ -125,13 +125,23 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
         }
 
         [TestMethod]
+        [DoNotParallelize]
         [DynamicData(nameof(TelemetryCommonPropertiesTests.LLMTelemetryTestCases), typeof(TelemetryCommonPropertiesTests))]
         public void WhenLLMIsDetectedTLLiveUpdateIsDisabled(Dictionary<string, string>? llmEnvVarsToSet, string? expectedLLMName)
         {
             CommandDirectoryContext.PerformActionWithBasePath(WorkingDirectory, () =>
             {
+                var savedEnvVars = TelemetryCommonPropertiesTests._allLLMEnvVars
+                    .Select(v => (v, Environment.GetEnvironmentVariable(v)))
+                    .Where(t => t.Item2 != null)
+                    .ToArray();
                 try
                 {
+                    foreach (var (key, _) in savedEnvVars)
+                    {
+                        Environment.SetEnvironmentVariable(key, null);
+                    }
+
                     // Set environment variables to simulate LLM environment
                     if (llmEnvVarsToSet is not null)
                     {
@@ -161,6 +171,10 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
                         {
                             Environment.SetEnvironmentVariable(key, null);
                         }
+                    }
+                    foreach (var (key, value) in savedEnvVars)
+                    {
+                        Environment.SetEnvironmentVariable(key, value);
                     }
                 }
             });

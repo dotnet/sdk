@@ -6,6 +6,7 @@ using System.Xml.Linq;
 using Microsoft.DotNet.Cli.Commands;
 using Microsoft.DotNet.Cli.Commands.Test;
 using Microsoft.DotNet.Cli.Utils;
+using Microsoft.DotNet.Tests.TelemetryTests;
 using CommandResult = Microsoft.DotNet.Cli.Utils.CommandResult;
 using ExitCodes = Microsoft.NET.TestFramework.ExitCode;
 
@@ -440,6 +441,46 @@ namespace Microsoft.DotNet.Cli.Test.Tests
             }
 
             result.ExitCode.Should().Be(ExitCodes.Success);
+        }
+
+        [TestMethod]
+        [DataRow(null, null, false)]
+        [DataRow("COPILOT_CLI", "1", true)]
+        [DataRow("COPILOT_AGENT", "1", true)]
+        [DataRow("AI_AGENT", "github_copilot_vscode_agent", true)]
+        [DataRow("AI_AGENT", "github_copilot_app_agent", true)]
+        [DataRow("AI_AGENT", "some_other_agent", false)]
+        [DataRow("COPILOT_AGENT", "", false)]
+        public void CopilotEnvironmentsDisableAnsiOutput(string? variable, string? value, bool expectedNoAnsi)
+        {
+            TestAsset testInstance = TestAssetsManager.CopyTestAsset("TestProjectWithTests", Guid.NewGuid().ToString())
+                .WithSource();
+
+            var command = new DotnetTestCommand(Log, disableNewOutput: false)
+                .WithWorkingDirectory(testInstance.Path);
+
+            foreach (var name in TelemetryCommonPropertiesTests._allLLMEnvVars)
+            {
+                command.WithEnvironmentVariable(name, "");
+            }
+
+            // CI mode emits simple ANSI even when output is redirected, unless an agent is detected.
+            command.WithEnvironmentVariable("GITHUB_ACTIONS", "true");
+            if (variable is not null && value is not null)
+            {
+                command.WithEnvironmentVariable(variable, value);
+            }
+
+            CommandResult result = command.Execute();
+            result.ExitCode.Should().Be(ExitCodes.Success);
+            if (expectedNoAnsi)
+            {
+                result.StdOut.Should().NotContain("\x1b[");
+            }
+            else
+            {
+                result.StdOut.Should().Contain("\x1b[");
+            }
         }
 
         [TestMethod, CombinatorialData]

@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using Microsoft.DotNet.Cli.Utils;
+using System.Runtime.Versioning;
 
 namespace Microsoft.DotNet.Cli.Commands.Test;
 
@@ -170,9 +171,14 @@ internal static class VSTestArtifactsDirectory
                 VSTestTrace.SafeWriteTrace(() => $"Could not create artifacts directory '{path}': \n{ex}");
                 RemoveRejectedDirectory(path, created);
 
+                // The catch above must fire regardless of attempt number: filtering it to attempt <
+                // MaxCreateAttempts would let an exception on the last attempt skip both the cleanup above and
+                // the wrapped exception below, leaving a just-created directory behind and surfacing the raw
+                // underlying exception instead.
                 if (attempt == MaxCreateAttempts)
                 {
-                    throw new IOException($"Could not create a private artifacts directory for the test run under '{Path.GetDirectoryName(path)}'.", ex);
+                    throw new IOException(
+                        $"Could not create a private artifacts directory for the test run under '{Path.GetDirectoryName(path)}'.", ex);
                 }
 
                 continue;
@@ -182,7 +188,8 @@ internal static class VSTestArtifactsDirectory
 
             if (attempt == MaxCreateAttempts)
             {
-                throw new IOException($"Could not create a private artifacts directory for the test run under '{Path.GetDirectoryName(path)}'.");
+                throw new IOException(
+                    $"Could not create a private artifacts directory for the test run under '{Path.GetDirectoryName(path)}'.");
             }
         }
     }
@@ -212,23 +219,7 @@ internal static class VSTestArtifactsDirectory
         }
         else if (OperatingSystem.IsWindows())
         {
-            // The base directory is not always per-user: a process running as a service account, for example,
-            // resolves local application data under C:\Windows\ServiceProfiles, and an overridden base directory
-            // could be anything. The ACL is therefore hardened explicitly, the Windows counterpart of the
-            // owner-only mode above.
-            DirectorySecurity security = NewOwnerOnlySecurity();
-
-            // DirectoryInfo.Create(DirectorySecurity) carries the security descriptor in the same Win32
-            // CreateDirectory call that creates the directory, so - for a directory that does not already exist -
-            // the ACL is in place before the directory is reachable under its name, just as the mkdir(2) call
-            // above carries the mode. If the directory already existed, this leaves whatever ACL it already had.
-            new DirectoryInfo(path).Create(security);
-
-            // Unconditionally reapplying the same ACL is what catches that pre-existing-directory case. For a
-            // directory this process does not own and has no access rule on, SetAccessControl fails with
-            // UnauthorizedAccessException - the Windows counterpart of UnixFileMode failing to chmod a foreign
-            // directory above - and the caller retries under a different name.
-            new DirectoryInfo(path).SetAccessControl(security);
+            CreateWindowsDirectory(path);
         }
         else
         {
@@ -243,11 +234,36 @@ internal static class VSTestArtifactsDirectory
     }
 
     /// <summary>
+    /// Creates the directory with a hardened, owner-only ACL. The base directory is not always per-user: a
+    /// process running as a service account, for example, resolves local application data under
+    /// C:\Windows\ServiceProfiles, and an overridden base directory could be anything.
+    /// </summary>
+    [SupportedOSPlatform("windows")]
+    private static void CreateWindowsDirectory(string path)
+    {
+        DirectorySecurity security = NewOwnerOnlySecurity();
+
+        // DirectoryInfo.Create(DirectorySecurity) carries the security descriptor in the same Win32
+        // CreateDirectory call that creates the directory, so for a directory that does not already exist the
+        // ACL is in place before the directory is reachable under its name, just as the mkdir(2) call for
+        // Linux above carries the mode. If the directory already existed, this leaves whatever ACL it already
+        // had.
+        new DirectoryInfo(path).Create(security);
+
+        // Unconditionally reapplying the same ACL is what catches that pre-existing-directory case. For a
+        // directory this process does not own and has no access rule on, SetAccessControl fails with
+        // UnauthorizedAccessException - the Windows counterpart of UnixFileMode failing to chmod a foreign
+        // directory above - and the caller retries under a different name.
+        new DirectoryInfo(path).SetAccessControl(security);
+    }
+
+    /// <summary>
     /// Full control for the current user, and no access for anyone else - the Windows counterpart of
     /// <see cref="OwnerOnlyMode"/>. Administrators and SYSTEM are not granted an explicit rule either: like root
     /// on Linux, they can still reach the directory by taking ownership, so omitting them only changes what is
     /// recorded in the ACL, not who can ultimately get in.
     /// </summary>
+    [SupportedOSPlatform("windows")]
     private static DirectorySecurity NewOwnerOnlySecurity()
     {
         var security = new DirectorySecurity();
@@ -266,9 +282,10 @@ internal static class VSTestArtifactsDirectory
     }
 
     /// <summary>
-    /// The current user's SID, computed once per process. <see cref="WindowsIdentity.GetCurrent"/> is only valid
-    /// on Windows; nothing reaches this accessor from any other platform's code path.
+    /// The current user's SID, computed once per process. <see cref="WindowsIdentity.GetCurrent"/> is only
+    /// valid on Windows; nothing reaches this accessor from any other platform's code path.
     /// </summary>
+    [SupportedOSPlatform("windows")]
     private static SecurityIdentifier CurrentUserSid =>
         s_currentUserSid ??= WindowsIdentity.GetCurrent().User
             ?? throw new IOException("Could not determine the current user's security identifier.");
@@ -312,12 +329,14 @@ internal static class VSTestArtifactsDirectory
     /// <see cref="DirectoryInfo.UnixFileMode"/> against <see cref="OwnerOnlyMode"/> above.
     /// </summary>
     /// <remarks>
-    /// <see cref="CreateDirectory"/> unconditionally reapplies <see cref="NewOwnerOnlySecurity"/> to the directory
-    /// right before this runs, so on the success path this only confirms the operating system actually persisted
-    /// what was asked - the Windows counterpart of the umask widen-back above - rather than acting as the primary
-    /// gate against a foreign directory. <paramref name="directory"/> is exposed as a seam for tests, which
-    /// construct a wrongly-shaped rule directly rather than through that self-correcting path.
+    /// <see cref="CreateDirectory"/> unconditionally reapplies <see cref="NewOwnerOnlySecurity"/> to the
+    /// directory right before this runs, so on the success path this only confirms the operating system
+    /// actually persisted what was asked - the Windows counterpart of the umask widen-back above - rather than
+    /// acting as the primary gate against a foreign directory. <paramref name="directory"/> is exposed as a
+    /// seam for tests, which construct a wrongly-shaped rule directly rather than through that self-correcting
+    /// path.
     /// </remarks>
+    [SupportedOSPlatform("windows")]
     internal /*internal for testing*/ static bool HasOwnerOnlyAcl(DirectoryInfo directory)
     {
         DirectorySecurity security = directory.GetAccessControl(AccessControlSections.Access);
@@ -326,7 +345,8 @@ internal static class VSTestArtifactsDirectory
             return false;
         }
 
-        AuthorizationRuleCollection rules = security.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier));
+        AuthorizationRuleCollection rules =
+            security.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier));
 
         // InheritanceFlags and PropagationFlags are checked alongside identity, rights and type so that a rule
         // shaped like ours but, for example, carrying PropagationFlags.InheritOnly - which would apply only to
