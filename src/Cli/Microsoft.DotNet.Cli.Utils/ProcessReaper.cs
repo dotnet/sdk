@@ -323,9 +323,10 @@ internal class ProcessReaper : IDisposable
         Console.CancelKeyPress -= HandleCancelKeyPress;
     }
 
-    internal static void ForwardSigTermAndTerminate(IEnumerable<Process> processes)
+    internal static void ForwardSigTermAndTerminate(IEnumerable<Process> processes, TimeSpan? sigTermGracePeriod = null)
     {
 #if !TARGET_WINDOWS && NET
+        TimeSpan gracePeriod = sigTermGracePeriod ?? s_forcefulSigTermGracePeriod;
         var activeProcesses = new List<Process>();
         foreach (Process process in processes)
         {
@@ -364,7 +365,7 @@ internal class ProcessReaper : IDisposable
         {
             if (signaledProcesses.Contains(process))
             {
-                TimeSpan remaining = s_forcefulSigTermGracePeriod - stopwatch.Elapsed;
+                TimeSpan remaining = gracePeriod - stopwatch.Elapsed;
                 if (remaining > TimeSpan.Zero)
                 {
                     try

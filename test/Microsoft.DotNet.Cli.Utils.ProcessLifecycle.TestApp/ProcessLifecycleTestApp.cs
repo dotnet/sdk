@@ -95,12 +95,14 @@ public static partial class ProcessLifecycleTestApp
             }) { IsBackground = true }.Start();
         }
 
-        using IDisposable processLifecycle = ProcessLifecycle.Initialize(
-            forcefulExitFallbackTimeout: childMode == ProcessLifecycleTestMode.ForcefulCooperative
-                ? s_signalObservationGracePeriod
-                : null);
+        using IDisposable processLifecycle = ProcessLifecycle.Initialize();
+        using IDisposable? forcefulExitFallbackTimeout = childMode == ProcessLifecycleTestMode.ForcefulCooperative
+            ? ProcessLifecycle.OverrideForcefulExitFallbackTimeout(s_signalObservationGracePeriod)
+            : null;
         CancellationToken cancellationToken = ProcessLifecycle.CancellationToken;
-        if (childMode is ProcessLifecycleTestMode.MtpLifecycle or ProcessLifecycleTestMode.MtpSigTermLifecycle)
+        if (childMode is ProcessLifecycleTestMode.MtpLifecycle
+            or ProcessLifecycleTestMode.MtpSigTermLifecycle
+            or ProcessLifecycleTestMode.MtpUncooperativeSigTermLifecycle)
         {
             using IDisposable cancellationTimeout =
                 ProcessLifecycle.OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan);
@@ -108,12 +110,18 @@ public static partial class ProcessLifecycleTestApp
                 onFirstCtrlC: () => WriteMarker(markerPath, "signal-cancelled"),
                 subscribeToConsole: false,
                 cooperativeCancellationToken: cancellationToken,
-                forcefulCancellationToken: ProcessLifecycle.ForcefulCancellationToken);
+                forcefulCancellationToken: ProcessLifecycle.ForcefulCancellationToken,
+                sigTermGracePeriod: childMode == ProcessLifecycleTestMode.MtpSigTermLifecycle
+                    ? s_signalObservationGracePeriod
+                    : null);
             using Process testApplication = CreateChildProcess(
                 args,
-                childMode == ProcessLifecycleTestMode.MtpSigTermLifecycle
-                    ? ProcessLifecycleTestMode.SignalChild
-                    : ProcessLifecycleTestMode.IgnoringCancellationChild);
+                childMode switch
+                {
+                    ProcessLifecycleTestMode.MtpSigTermLifecycle => ProcessLifecycleTestMode.SignalChild,
+                    ProcessLifecycleTestMode.MtpUncooperativeSigTermLifecycle => ProcessLifecycleTestMode.IgnoringSignalChild,
+                    _ => ProcessLifecycleTestMode.IgnoringCancellationChild,
+                });
             if (ctrlC.StartAndRegister(() =>
             {
                 testApplication.Start();
@@ -273,7 +281,7 @@ public static partial class ProcessLifecycleTestApp
         using Process signalChild = CreateChildProcess(args, ProcessLifecycleTestMode.DelayedSignalChild);
         try
         {
-            return new Command(signalChild).Execute(
+            return new Command(signalChild) { SigTermGracePeriod = s_signalObservationGracePeriod }.Execute(
                 _ =>
                 {
                     WaitForMarker(markerPath, "grandchild-ready");

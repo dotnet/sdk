@@ -7,18 +7,19 @@ internal static class ProcessLifecycle
 {
     private const int SigIntExitCode = 130;
     private const int SigTermExitCode = 143;
+    private const long MaxTimerTimeoutMilliseconds = 0xFFFFFFFE;
     private static readonly TimeSpan s_defaultSoftCancellationTimeout = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan s_defaultForcefulExitFallbackTimeout = TimeSpan.FromMilliseconds(500);
     private static readonly object s_lock = new();
     private static readonly CancellationTokenSource s_cancellationTokenSource = new();
     private static readonly CancellationTokenSource s_forcefulCancellationTokenSource = new();
     private static readonly Dictionary<int, TimeSpan> s_softCancellationTimeoutOverrides = [];
+    private static readonly Dictionary<int, TimeSpan> s_forcefulExitFallbackTimeoutOverrides = [];
 #if NET
     private static PosixSignalRegistration? s_sigTermRegistration;
 #endif
     private static Timer? s_forcefulCancellationTimer;
     private static Timer? s_forcefulExitTimer;
-    private static TimeSpan s_forcefulExitFallbackTimeout = s_defaultForcefulExitFallbackTimeout;
     private static int s_initializationCount;
     private static int s_nextTimeoutOverrideId;
     private static int s_forcefulCancellationTimerVersion;
@@ -39,13 +40,12 @@ internal static class ProcessLifecycle
 
     internal static bool IsInitialized => Volatile.Read(ref s_initializationCount) != 0;
 
-    internal static IDisposable Initialize(TimeSpan? forcefulExitFallbackTimeout = null)
+    internal static IDisposable Initialize()
     {
         lock (s_lock)
         {
             if (s_initializationCount++ == 0)
             {
-                s_forcefulExitFallbackTimeout = forcefulExitFallbackTimeout ?? s_defaultForcefulExitFallbackTimeout;
                 Console.CancelKeyPress += HandleCancelKeyPress;
                 AppDomain.CurrentDomain.ProcessExit += HandleProcessExit;
 #if NET
@@ -69,7 +69,25 @@ internal static class ProcessLifecycle
             int id = ++s_nextTimeoutOverrideId;
             s_softCancellationTimeoutOverrides.Add(id, timeout);
             ScheduleForcefulCancellation_NoLock();
-            return new SoftCancellationTimeoutOverride(id);
+            return new CancellationTimeoutOverride(s_softCancellationTimeoutOverrides, id, ScheduleForcefulCancellation_NoLock);
+        }
+    }
+
+    // Like the soft-cancellation override, concurrent scopes can only extend the default.
+    // The fallback timer takes the effective timeout when it is armed.
+    internal static IDisposable OverrideForcefulExitFallbackTimeout(TimeSpan timeout)
+    {
+        if ((timeout < TimeSpan.Zero && timeout != Timeout.InfiniteTimeSpan) ||
+            timeout.TotalMilliseconds > MaxTimerTimeoutMilliseconds)
+        {
+            throw new ArgumentOutOfRangeException(nameof(timeout));
+        }
+
+        lock (s_lock)
+        {
+            int id = ++s_nextTimeoutOverrideId;
+            s_forcefulExitFallbackTimeoutOverrides.Add(id, timeout);
+            return new CancellationTimeoutOverride(s_forcefulExitFallbackTimeoutOverrides, id);
         }
     }
 
@@ -215,21 +233,7 @@ internal static class ProcessLifecycle
             return;
         }
 
-        TimeSpan timeout = s_defaultSoftCancellationTimeout;
-        foreach (TimeSpan timeoutOverride in s_softCancellationTimeoutOverrides.Values)
-        {
-            if (timeoutOverride == Timeout.InfiniteTimeSpan)
-            {
-                timeout = Timeout.InfiniteTimeSpan;
-                break;
-            }
-
-            if (timeoutOverride > timeout)
-            {
-                timeout = timeoutOverride;
-            }
-        }
-
+        TimeSpan timeout = GetEffectiveTimeout_NoLock(s_defaultSoftCancellationTimeout, s_softCancellationTimeoutOverrides);
         CancelForcefulCancellationTimer_NoLock();
         if (timeout != Timeout.InfiniteTimeSpan)
         {
@@ -240,6 +244,24 @@ internal static class ProcessLifecycle
                 timeout,
                 Timeout.InfiniteTimeSpan);
         }
+    }
+
+    private static TimeSpan GetEffectiveTimeout_NoLock(TimeSpan timeout, Dictionary<int, TimeSpan> overrides)
+    {
+        foreach (TimeSpan timeoutOverride in overrides.Values)
+        {
+            if (timeoutOverride == Timeout.InfiniteTimeSpan)
+            {
+                return Timeout.InfiniteTimeSpan;
+            }
+
+            if (timeoutOverride > timeout)
+            {
+                timeout = timeoutOverride;
+            }
+        }
+
+        return timeout;
     }
 
     private static void ForceAfterSoftCancellationTimeout(int version)
@@ -261,7 +283,7 @@ internal static class ProcessLifecycle
             s_forcefulExitTimer = new Timer(
                 static state => Environment.Exit((int)state!),
                 exitCode,
-                s_forcefulExitFallbackTimeout,
+                GetEffectiveTimeout_NoLock(s_defaultForcefulExitFallbackTimeout, s_forcefulExitFallbackTimeoutOverrides),
                 Timeout.InfiniteTimeSpan);
         }
 
@@ -308,7 +330,7 @@ internal static class ProcessLifecycle
         }
     }
 
-    private sealed class SoftCancellationTimeoutOverride(int id) : IDisposable
+    private sealed class CancellationTimeoutOverride(Dictionary<int, TimeSpan> overrides, int id, Action? onRemoved = null) : IDisposable
     {
         private int _disposed;
 
@@ -321,8 +343,8 @@ internal static class ProcessLifecycle
 
             lock (s_lock)
             {
-                s_softCancellationTimeoutOverrides.Remove(id);
-                ScheduleForcefulCancellation_NoLock();
+                overrides.Remove(id);
+                onRemoved?.Invoke();
             }
         }
     }

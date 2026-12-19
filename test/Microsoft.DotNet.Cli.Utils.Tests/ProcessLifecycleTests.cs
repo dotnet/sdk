@@ -104,6 +104,15 @@ public class ProcessLifecycleTests : SdkTest
     }
 
     [TestMethod]
+    [DataRow(-2L)]
+    [DataRow(4294967295L)]
+    public void ForcefulExitFallbackOverrideRejectsInvalidTimerTimeout(long milliseconds)
+    {
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+            () => ProcessLifecycle.OverrideForcefulExitFallbackTimeout(TimeSpan.FromMilliseconds(milliseconds)));
+    }
+
+    [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
     public void SoftCancellationTimeoutCanBeOverridden()
     {
@@ -353,13 +362,11 @@ public class ProcessLifecycleTests : SdkTest
             int testApplicationProcessId =
                 int.Parse(File.ReadAllText(GetMarkerPath(testDirectory.Path) + ".pid"));
 
-            Stopwatch stopwatch = Stopwatch.StartNew();
             child.SafeHandle.Signal(PosixSignal.SIGTERM).Should().BeTrue();
-            WaitForMarker(testDirectory.Path, "forwarded");
             child.WaitForExit(s_waitTimeout).Should().BeTrue();
 
             child.ExitCode.Should().Be(143);
-            stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2));
+            File.ReadAllText(GetMarkerPath(testDirectory.Path)).Should().Be("forwarded");
             SpinWait.SpinUntil(
                     () => HasProcessExited(testApplicationProcessId),
                     TimeSpan.FromSeconds(10))
@@ -384,11 +391,38 @@ public class ProcessLifecycleTests : SdkTest
         {
             WaitForMarker(testDirectory.Path, "grandchild-ready");
 
-            ProcessReaper.ForwardSigTermAndTerminate([disposedProcess, child]);
+            ProcessReaper.ForwardSigTermAndTerminate([disposedProcess, child], sigTermGracePeriod: s_waitTimeout);
 
-            WaitForMarker(testDirectory.Path, "forwarded");
             child.WaitForExit(s_waitTimeout).Should().BeTrue();
             child.ExitCode.Should().Be(43);
+            File.ReadAllText(GetMarkerPath(testDirectory.Path)).Should().Be("forwarded");
+        }
+        finally
+        {
+            StopChild(child);
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void MtpLifecycleKillsUncooperativeTestApplicationAfterDefaultSigTermGracePeriod()
+    {
+        var testDirectory = TestAssetsManager.CreateTestDirectory();
+        using Process child = StartChild(ProcessLifecycleTestMode.MtpUncooperativeSigTermLifecycle, testDirectory.Path);
+
+        try
+        {
+            WaitForMarker(testDirectory.Path, "ready");
+            int testApplicationProcessId =
+                int.Parse(File.ReadAllText(GetMarkerPath(testDirectory.Path) + ".pid"));
+
+            child.SafeHandle.Signal(PosixSignal.SIGTERM).Should().BeTrue();
+            child.WaitForExit(s_terminationTimeout).Should().BeTrue();
+            child.ExitCode.Should().Be(143);
+            SpinWait.SpinUntil(
+                    () => HasProcessExited(testApplicationProcessId),
+                    s_terminationTimeout)
+                .Should().BeTrue("the test application ignores SIGTERM and must be killed");
         }
         finally
         {
@@ -471,18 +505,7 @@ public class ProcessLifecycleTests : SdkTest
             ProcessLifecycleTestMode.LifecycleCommandParent,
             testDirectory.Path);
 
-        try
-        {
-            WaitForMarker(testDirectory.Path, "reaper-ready");
-            commandParent.SafeHandle.Signal(PosixSignal.SIGTERM).Should().BeTrue();
-            WaitForMarker(testDirectory.Path, "forwarded");
-            commandParent.WaitForExit(s_waitTimeout).Should().BeTrue();
-            commandParent.ExitCode.Should().Be(143);
-        }
-        finally
-        {
-            StopChild(commandParent);
-        }
+        VerifySigTermForwarding(commandParent, testDirectory.Path, expectedExitCode: 143);
     }
 
     private void VerifyCancellationSignal(PosixSignal signal, int expectedForcedExitCode)
