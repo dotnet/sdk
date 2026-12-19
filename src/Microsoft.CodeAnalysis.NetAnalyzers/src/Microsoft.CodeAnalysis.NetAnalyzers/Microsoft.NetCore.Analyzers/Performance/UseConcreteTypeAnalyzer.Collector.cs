@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using Analyzer.Utilities.Extensions;
 using Analyzer.Utilities.PooledObjects;
@@ -34,6 +33,7 @@ namespace Microsoft.NetCore.Analyzers.Performance
             public ConcurrentDictionary<IMethodSymbol, bool> MethodsAssignedToDelegate { get; } = new(SymbolEqualityComparer.Default);
 
             public INamedTypeSymbol? Void { get; private set; }
+            private INamedTypeSymbol? Unknown { get; set; }
             private Func<ISymbol, bool>? _checkVisibility;
 
             private Collector()
@@ -57,6 +57,7 @@ namespace Microsoft.NetCore.Analyzers.Performance
                 MethodsAssignedToDelegate.Clear();
 
                 Void = null;
+                Unknown = null;
                 _checkVisibility = null;
 
                 static void DrainDictionary<T, U>(ConcurrentDictionary<T, PooledConcurrentSet<U>> d)
@@ -71,10 +72,11 @@ namespace Microsoft.NetCore.Analyzers.Performance
                 }
             }
 
-            public static Collector GetInstance(INamedTypeSymbol voidType, Func<ISymbol, bool> visibilityChecker)
+            public static Collector GetInstance(INamedTypeSymbol voidType, INamedTypeSymbol unknownType, Func<ISymbol, bool> visibilityChecker)
             {
                 var c = _pool.Allocate();
                 c.Void = voidType;
+                c.Unknown = unknownType;
                 c._checkVisibility = visibilityChecker;
                 return c;
             }
@@ -271,42 +273,40 @@ namespace Microsoft.NetCore.Analyzers.Performance
             /// </summary>
             public void HandleDeconstructionAssignment(IDeconstructionAssignmentOperation op)
             {
-                var tupleTypes = GetValueTypes(op.Value);
-                foreach (var tupleType in tupleTypes.OfType<INamedTypeSymbol>())
+                // Deconstruction is bound to the converted type, not to the underlying operand.
+                RecordDeconstructionAssignment(op.Target, op.Value.Type ?? Unknown!);
+            }
+
+            private void RecordDeconstructionAssignment(IOperation target, ITypeSymbol valueType)
+            {
+                if (target is IDeclarationExpressionOperation declaration)
                 {
-                    for (int i = 0; i < tupleType.TypeArguments.Length; i++)
+                    RecordDeconstructionAssignment(declaration.Expression, valueType);
+                }
+                else if (target is ITupleOperation tuple)
+                {
+                    var elements = valueType is INamedTypeSymbol { IsTupleType: true } tupleType
+                        ? tupleType.TupleElements
+                        : default;
+
+                    // Custom Deconstruct outputs need not match generic type arguments.
+                    bool hasTupleValues = !elements.IsDefault && elements.Length == tuple.Elements.Length;
+                    for (int i = 0; i < tuple.Elements.Length; i++)
                     {
-                        var valueType = tupleType.TypeArguments[i];
-                        if (valueType != null)
-                        {
-                            switch (op.Target.Kind)
-                            {
-                                case OperationKind.Tuple:
-                                    {
-                                        var tupleOp = (ITupleOperation)op.Target;
-                                        if (CanUpgrade(tupleOp.Elements[i]))
-                                        {
-                                            RecordAssignment(tupleOp.Elements[i], valueType);
-                                        }
-
-                                        break;
-                                    }
-
-                                case OperationKind.DeclarationExpression:
-                                    {
-                                        var declOp = (IDeclarationExpressionOperation)op.Target;
-                                        if (declOp.Expression is ITupleOperation tupleOp)
-                                        {
-                                            if (CanUpgrade(tupleOp.Elements[i]))
-                                            {
-                                                RecordAssignment(tupleOp.Elements[i], valueType);
-                                            }
-                                        }
-
-                                        break;
-                                    }
-                            }
-                        }
+                        var elementType = hasTupleValues ? elements[i].Type : Unknown!;
+                        RecordDeconstructionAssignment(tuple.Elements[i], elementType);
+                    }
+                }
+                else if (CanUpgrade(target))
+                {
+                    if (target is IParameterReferenceOperation parameter)
+                    {
+                        // A reassignment cannot establish the type received from callers.
+                        RecordAssignment(parameter.Parameter, Unknown!);
+                    }
+                    else
+                    {
+                        RecordAssignment(target, valueType);
                     }
                 }
             }
