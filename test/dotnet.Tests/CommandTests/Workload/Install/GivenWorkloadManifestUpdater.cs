@@ -195,6 +195,21 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
         }
 
         [TestMethod]
+        public void BackgroundUpdateIsDueOnlyWhenEnabledAndTheSentinelIntervalHasPassed()
+        {
+            var userProfileDir = TestAssetsManager.CreateTestDirectory().Path;
+            var featureBand = new SdkFeatureBand("6.0.100");
+            Func<string, string?> noEnvironmentVariables = _ => null;
+            Func<string, string?> disabled = envVar => envVar.Equals(EnvironmentVariableNames.WORKLOAD_UPDATE_NOTIFY_DISABLE) ? "true" : null;
+
+            WorkloadAdvertisingManifestUpdater.BackgroundUpdateIsDue(userProfileDir, featureBand, noEnvironmentVariables).Should().BeTrue();
+            WorkloadAdvertisingManifestUpdater.BackgroundUpdateIsDue(userProfileDir, featureBand, disabled).Should().BeFalse();
+
+            File.WriteAllText(Path.Combine(userProfileDir, _manifestSentinelFileName + featureBand), string.Empty);
+            WorkloadAdvertisingManifestUpdater.BackgroundUpdateIsDue(userProfileDir, featureBand, noEnvironmentVariables).Should().BeFalse();
+        }
+
+        [TestMethod]
         public void GivenWorkloadManifestUpdateItCanCalculateUpdates()
         {
             var testDir = TestAssetsManager.CreateTestDirectory().Path;
