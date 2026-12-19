@@ -17,6 +17,7 @@ using Microsoft.CodeAnalysis.Simplification;
 using Microsoft.DotNet.ApiSymbolExtensions;
 using Microsoft.DotNet.ApiSymbolExtensions.Logging;
 using Microsoft.DotNet.GenAPI.SyntaxRewriter;
+using MetadataReader = System.Reflection.Metadata.MetadataReader;
 
 namespace Microsoft.DotNet.GenAPI;
 
@@ -60,7 +61,26 @@ public sealed class CSharpAssemblyDocumentGenerator
         Project project = _adhocWorkspace.AddProject(ProjectInfo.Create(
             ProjectId.CreateNewId(), VersionStamp.Create(), assemblySymbol.Name, assemblySymbol.Name, LanguageNames.CSharp,
             compilationOptions: _compilationOptions));
-        project = project.AddMetadataReferences(_options.MetadataReferences ?? _options.Loader.MetadataReferences);
+        IEnumerable<MetadataReference> metadataReferences = _options.MetadataReferences ?? _options.Loader.MetadataReferences;
+
+        // A core library such as System.Runtime must not reference itself while the simplifier runs;
+        // Roslyn otherwise overflows the stack (https://github.com/dotnet/sdk/issues/54778).
+        //
+        // The loader's references include the input assembly, so every type exists in both generated
+        // source and metadata. In a core library, string literals bind to the metadata System.String,
+        // while generated declarations use the source System.String. When the simplifier reduces
+        // [IndexerName("Chars")] on System.String, Roslyn searches source System.String for a
+        // user-defined conversion from the metadata string literal. That member lookup inspects the
+        // indexer's name, which binds [IndexerName("Chars")] again in an infinite loop.
+        //
+        // Non-core assemblies keep the self-reference. If a symbol filter excludes a type that other
+        // public APIs still use, the simplifier needs the metadata definition to shorten its name.
+        if (IsCoreLibrary(assemblySymbol))
+        {
+            metadataReferences = ExcludeReferencesToAssembly(metadataReferences, assemblySymbol.Name);
+        }
+
+        project = project.AddMetadataReferences(metadataReferences);
 
         IEnumerable<INamespaceSymbol> namespaceSymbols = EnumerateNamespaces(assemblySymbol).Where(_options.SymbolFilter.Include);
 
@@ -108,6 +128,29 @@ public sealed class CSharpAssemblyDocumentGenerator
         }
 
         return document;
+    }
+
+    private static bool IsCoreLibrary(IAssemblySymbol assemblySymbol) =>
+        SymbolEqualityComparer.Default.Equals(assemblySymbol.GetTypeByMetadataName("System.Object")?.ContainingAssembly, assemblySymbol);
+
+    private static IEnumerable<MetadataReference> ExcludeReferencesToAssembly(IEnumerable<MetadataReference> references, string assemblyName) =>
+        references.Where(reference => !string.Equals(GetAssemblyName(reference), assemblyName, StringComparison.OrdinalIgnoreCase));
+
+    private static string? GetAssemblyName(MetadataReference reference)
+    {
+        if (reference is CompilationReference compilationReference)
+        {
+            return compilationReference.Compilation.AssemblyName;
+        }
+
+        if (reference is PortableExecutableReference peReference &&
+            peReference.GetMetadata() is AssemblyMetadata assemblyMetadata)
+        {
+            MetadataReader reader = assemblyMetadata.GetModules()[0].GetMetadataReader();
+            return reader.IsAssembly ? reader.GetString(reader.GetAssemblyDefinition().Name) : null;
+        }
+
+        return null;
     }
 
     private IEnumerable<SyntaxNode> Visit(INamespaceSymbol namespaceSymbol)
