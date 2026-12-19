@@ -60,7 +60,10 @@ namespace Microsoft.TemplateEngine.Edge.Installers.NuGet
                 throw new ArgumentException($"{nameof(downloadPath)} cannot be null or empty", nameof(downloadPath));
             }
 
-            IEnumerable<PackageSource> packagesSources = LoadNuGetSources(identifier, additionalSources?.ToArray() ?? []);
+            IEnumerable<PackageSource> packagesSources = LoadNuGetSources(
+                identifier,
+                additionalSources?.ToArray() ?? [],
+                rejectAdditionalSourcesWithMapping: true);
 
             if (!force)
             {
@@ -301,7 +304,11 @@ namespace Microsoft.TemplateEngine.Edge.Installers.NuGet
             return (package.Identity.Version.ToNormalizedString(), isLatestVersion, package);
         }
 
-        internal IEnumerable<PackageSource> LoadNuGetSources(string packageIdentifier, IEnumerable<string> additionalSources, ISettings? settings = null)
+        internal IEnumerable<PackageSource> LoadNuGetSources(
+            string packageIdentifier,
+            IEnumerable<string> additionalSources,
+            ISettings? settings = null,
+            bool rejectAdditionalSourcesWithMapping = false)
         {
             IReadOnlyList<PackageSource> defaultSources;
             string currentDirectory = string.Empty;
@@ -345,6 +352,13 @@ namespace Microsoft.TemplateEngine.Edge.Installers.NuGet
 
             IReadOnlyList<PackageSource> enabledSources = defaultSources;
             PackageSourceMapping packageSourceMapping = PackageSourceMapping.GetPackageSourceMapping(settings);
+            if (rejectAdditionalSourcesWithMapping && packageSourceMapping.IsEnabled && additionalSources.Any())
+            {
+                throw new InvalidNuGetSourceException(
+                    LocalizableStrings.NuGetInstaller_Error_CannotUseAddSourceWithSourceMapping,
+                    packageSourceMappingConflict: true);
+            }
+
             if (packageSourceMapping.IsEnabled)
             {
                 var mappedSourceNames = new HashSet<string>(
