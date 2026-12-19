@@ -60,6 +60,30 @@ namespace CompatTests
                      CompatDifference.CreateWithDefaultMetadata(DiagnosticIds.CannotChangeParameterName, "", DifferenceType.Changed, "M:CompatTests.First.#ctor(System.Int32,System.String)$1")
                  }
             },
+            // Overloads that differ only by ref kind
+            {
+                 @"
+namespace CompatTests
+{
+  public class First {
+    public void F(int a) {}
+    public void F(in int a) {}
+  }
+}
+",
+                 @"
+namespace CompatTests
+{
+  public class First {
+    public void F(int b) {}
+    public void F(in int a) {}
+  }
+}
+",
+                 new CompatDifference[] {
+                     CompatDifference.CreateWithDefaultMetadata(DiagnosticIds.CannotChangeParameterName, "", DifferenceType.Changed, "M:CompatTests.First.F(System.Int32)$0")
+                 }
+            },
             // Property
             {
                  @"
