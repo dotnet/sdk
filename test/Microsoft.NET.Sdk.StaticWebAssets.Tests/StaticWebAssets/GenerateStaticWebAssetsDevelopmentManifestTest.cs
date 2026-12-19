@@ -11,6 +11,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Microsoft.AspNetCore.StaticWebAssets.Tasks;
 using Microsoft.Build.Framework;
 using Moq;
+using System.Text.Json;
 using static Microsoft.AspNetCore.StaticWebAssets.Tasks.GenerateStaticWebAssetsDevelopmentManifest;
 
 namespace Microsoft.NET.Sdk.StaticWebAssets.Tests
@@ -441,6 +442,87 @@ namespace Microsoft.NET.Sdk.StaticWebAssets.Tests
 
             // Assert
             manifest.Should().BeEquivalentTo(expectedManifest);
+        }
+
+        [TestMethod]
+        [DataRow(StaticWebAsset.SourceTypes.Discovered, true)]
+        [DataRow(StaticWebAsset.SourceTypes.Computed, false)]
+        public void ComputeDevelopmentManifest_ServesLinkedDiscoveredAssetsFromSourceLocation(string sourceType, bool servedFromSource)
+        {
+            var task = new GenerateStaticWebAssetsDevelopmentManifest()
+            {
+                BuildEngine = new Mock<IBuildEngine>().Object,
+                Source = "CurrentProjectId"
+            };
+
+            var sourceDirectory = Path.Combine(Environment.CurrentDirectory, $"linked-{sourceType}-{Guid.NewGuid():N}");
+            var linkedFile = Path.Combine(sourceDirectory, "appsettings.shared.json");
+            var contentRoot = Path.Combine(Environment.CurrentDirectory, "wwwroot");
+            var expectedManifest = servedFromSource
+                ? CreateExpectedManifest(
+                    CreateIntermediateNode(("config", CreateIntermediateNode(("appsettings.json", CreateMatchNode(0, "appsettings.shared.json"))))),
+                    sourceDirectory)
+                : CreateExpectedManifest(
+                    CreateIntermediateNode(("config", CreateIntermediateNode(("appsettings.json", CreateMatchNode(0, "config/appsettings.json"))))),
+                    contentRoot);
+
+            try
+            {
+                Directory.CreateDirectory(sourceDirectory);
+                File.WriteAllText(linkedFile, "{}");
+                var assets = new[] { CreateAsset(linkedFile, "config/appsettings.json", sourceType: sourceType, contentRoot: contentRoot) };
+
+                var manifest = task.ComputeDevelopmentManifest(assets, []);
+
+                manifest.Should().BeEquivalentTo(expectedManifest);
+            }
+            finally
+            {
+                File.Delete(linkedFile);
+                Directory.Delete(sourceDirectory);
+            }
+        }
+
+        [TestMethod]
+        public void Execute_RegeneratesLegacyManifestWhenBuildManifestIsUnchanged()
+        {
+            var directory = Directory.CreateTempSubdirectory();
+            try
+            {
+                var linkedFile = Path.Combine(directory.FullName, "shared.txt");
+                var contentRoot = Path.Combine(directory.FullName, "wwwroot");
+                File.WriteAllText(linkedFile, "linked content");
+                var asset = CreateAsset(linkedFile, "linked.txt", contentRoot: contentRoot);
+                var task = new GenerateStaticWebAssetsDevelopmentManifest
+                {
+                    BuildEngine = new Mock<IBuildEngine>().Object,
+                    Source = asset.SourceId,
+                    Assets = [asset.ToTaskItem()],
+                    DiscoveryPatterns = [],
+                    ManifestPath = Path.Combine(directory.FullName, "staticwebassets.development.json"),
+                    CacheFilePath = Path.Combine(directory.FullName, "staticwebassets.build.json"),
+                };
+
+                var legacyManifest = CreateExpectedManifest(
+                    CreateIntermediateNode(("linked.txt", CreateMatchNode(0, "linked.txt"))),
+                    contentRoot);
+                File.WriteAllText(task.CacheFilePath, "{}");
+                File.SetLastWriteTimeUtc(task.CacheFilePath, DateTime.UtcNow.AddMinutes(-1));
+                File.WriteAllText(task.ManifestPath, JsonSerializer.Serialize(legacyManifest));
+                var buildManifestTimestamp = File.GetLastWriteTimeUtc(task.CacheFilePath);
+                File.GetLastWriteTimeUtc(task.ManifestPath).Should().BeAfter(buildManifestTimestamp);
+
+                task.Execute().Should().BeTrue();
+
+                var manifest = JsonSerializer.Deserialize<StaticWebAssetsDevelopmentManifest>(File.ReadAllText(task.ManifestPath));
+                var match = manifest.Root.Children["linked.txt"].Asset;
+                File.ReadAllText(Path.Combine(manifest.ContentRoots[match.ContentRootIndex], match.SubPath)).Should().Be("linked content");
+                File.GetLastWriteTimeUtc(task.CacheFilePath).Should().Be(buildManifestTimestamp);
+            }
+            finally
+            {
+                directory.Delete(recursive: true);
+            }
         }
 
         [TestMethod]
