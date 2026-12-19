@@ -24,6 +24,7 @@ internal static class ProcessLifecycle
     private static int s_cancellationRequested;
     private static int s_forcefulCancellationRequested;
     private static int s_signalExitCode;
+    private static bool s_signalExitStarted;
     private static bool s_softCancellationHandledByChildProcess;
 
     public static CancellationToken CancellationToken => s_cancellationTokenSource.Token;
@@ -160,6 +161,13 @@ internal static class ProcessLifecycle
         bool exitImmediately = false;
         lock (s_lock)
         {
+            if (terminateProcess)
+            {
+                // Set before canceling the forceful token so observers that react to it see that
+                // this handler owns process exit.
+                s_signalExitStarted = true;
+            }
+
             if (s_forcefulCancellationRequested != 0)
             {
                 if (terminateProcess)
@@ -257,7 +265,7 @@ internal static class ProcessLifecycle
             CancelForcefulCancellationTimer_NoLock();
             // Give forceful-token observers a bounded chance to terminate and reap child processes.
             s_forcefulExitTimer = new Timer(
-                static state => Environment.Exit((int)state!),
+                static state => ExitAfterForcefulCancellationTimeout((int)state!),
                 exitCode,
                 s_forcefulExitFallbackTimeout,
                 Timeout.InfiniteTimeSpan);
@@ -269,8 +277,29 @@ internal static class ProcessLifecycle
         }
         catch (AggregateException)
         {
+            lock (s_lock)
+            {
+                s_signalExitStarted = true;
+            }
+
             Environment.Exit(exitCode);
         }
+    }
+
+    private static void ExitAfterForcefulCancellationTimeout(int exitCode)
+    {
+        lock (s_lock)
+        {
+            // The command already finished and its result is being returned to the host.
+            if (s_initializationCount == 0)
+            {
+                return;
+            }
+
+            s_signalExitStarted = true;
+        }
+
+        Environment.Exit(exitCode);
     }
 
     private static void CancelForcefulCancellationTimer_NoLock()
@@ -291,9 +320,11 @@ internal static class ProcessLifecycle
                 return;
             }
 
+            bool signalExitStarted;
             lock (s_lock)
             {
-                if (--s_initializationCount == 0)
+                signalExitStarted = s_signalExitStarted;
+                if (--s_initializationCount == 0 && !signalExitStarted)
                 {
                     Console.CancelKeyPress -= HandleCancelKeyPress;
                     AppDomain.CurrentDomain.ProcessExit -= HandleProcessExit;
@@ -301,7 +332,18 @@ internal static class ProcessLifecycle
                     s_sigTermRegistration?.Dispose();
                     s_sigTermRegistration = null;
 #endif
+                    s_forcefulExitTimer?.Dispose();
+                    s_forcefulExitTimer = null;
                 }
+            }
+
+            if (signalExitStarted)
+            {
+                // A signal handler is running Environment.Exit with the signal-derived exit code.
+                // Returning to the host would start a competing process exit that can report a
+                // different status, such as a child's 137 after shutdown cleanup killed it. The
+                // handlers stay registered so a repeated signal still exits immediately.
+                Thread.Sleep(Timeout.Infinite);
             }
         }
     }

@@ -454,6 +454,75 @@ public class ProcessLifecycleTests : SdkTest
         }
     }
 
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void CommandReportsCancellationWhenForcefulShutdownKillsItsChild()
+    {
+        var testDirectory = TestAssetsManager.CreateTestDirectory();
+        using Process commandParent = StartChild(
+            ProcessLifecycleTestMode.ForcefullyKilledCommandParent,
+            testDirectory.Path);
+
+        try
+        {
+            WaitForMarker(testDirectory.Path, "ready");
+            commandParent.SafeHandle.Signal(PosixSignal.SIGINT).Should().BeTrue();
+            WaitForMarker(testDirectory.Path, "signal-cancelled");
+            commandParent.SafeHandle.Signal(PosixSignal.SIGINT).Should().BeTrue();
+            commandParent.WaitForExit(s_waitTimeout).Should().BeTrue();
+
+            File.ReadAllText(GetMarkerPath(testDirectory.Path)).Should().Be("command-canceled");
+            commandParent.ExitCode.Should().Be(130);
+        }
+        finally
+        {
+            StopChild(commandParent);
+        }
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void SignalExitCodeIsNotReplacedByAResultReturnedDuringShutdown()
+    {
+        var testDirectory = TestAssetsManager.CreateTestDirectory();
+        using Process child = StartChild(ProcessLifecycleTestMode.ReturnsDuringSignalExit, testDirectory.Path);
+
+        try
+        {
+            WaitForMarker(testDirectory.Path, "ready");
+            child.SafeHandle.Signal(PosixSignal.SIGTERM).Should().BeTrue();
+            child.WaitForExit(s_waitTimeout).Should().BeTrue();
+
+            File.ReadAllText(GetMarkerPath(testDirectory.Path)).Should().Be("returning");
+            child.ExitCode.Should().Be(143);
+        }
+        finally
+        {
+            StopChild(child);
+        }
+    }
+
+    [TestMethod]
+    public void ForcefulExitFallbackDoesNotReplaceAResultReturnedAfterLifecycleDisposal()
+    {
+        var testDirectory = TestAssetsManager.CreateTestDirectory();
+        using Process child = StartChild(ProcessLifecycleTestMode.ReturnsAfterForcefulTimeout, testDirectory.Path);
+
+        try
+        {
+            WaitForMarker(testDirectory.Path, "ready");
+            SendSignal(child, testDirectory.Path, PosixSignal.SIGINT);
+            child.WaitForExit(s_waitTimeout).Should().BeTrue();
+
+            File.ReadAllText(GetMarkerPath(testDirectory.Path)).Should().Be("returning");
+            child.ExitCode.Should().Be(42);
+        }
+        finally
+        {
+            StopChild(child);
+        }
+    }
+
     private void VerifyCancellationSignal(PosixSignal signal, int expectedForcedExitCode)
     {
         var testDirectory = TestAssetsManager.CreateTestDirectory();

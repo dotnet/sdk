@@ -27,4 +27,7 @@ public enum ProcessLifecycleTestMode
     MtpLifecycle,
     MtpSigTermLifecycle,
     MSBuildExternal,
+    ForcefullyKilledCommandParent,
+    ReturnsDuringSignalExit,
+    ReturnsAfterForcefulTimeout,
 }
