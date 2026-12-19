@@ -26,10 +26,12 @@ internal static partial class FileLockOwnerFinder
 
         try
         {
+#if TARGET_WINDOWS
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
                 return TryGetWindowsFileLockOwner(filePath);
             }
+#endif
 #if NET
             if (OperatingSystem.IsLinux())
             {

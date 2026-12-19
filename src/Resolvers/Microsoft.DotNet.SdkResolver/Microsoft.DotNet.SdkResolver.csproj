@@ -11,6 +11,12 @@
     <PublishWindowsPdb Condition="'$(TargetFramework)' == 'net472' and
                                  '$(OS)' == 'Windows_NT' and
                                  '$(DotNetBuildSourceOnly)' != 'true'">true</PublishWindowsPdb>
+
+    <!--
+      Mark as Native AOT compatible. This will enable relevant analyzers.
+      https://learn.microsoft.com/dotnet/core/deploying/native-aot/#aot-compatibility-analyzers
+    -->
+    <IsAotCompatible Condition="'$(TargetFramework)' != 'net472'">true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>

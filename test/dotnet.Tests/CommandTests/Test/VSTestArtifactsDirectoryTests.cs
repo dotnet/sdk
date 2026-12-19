@@ -1,34 +1,35 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using Microsoft.DotNet.Cli.Commands.Test;
+using Microsoft.DotNet.Cli.Telemetry;
+using System.Runtime.Versioning;
 using System.Security.AccessControl;
 using System.Security.Principal;
-using System.Runtime.Versioning;
-using Microsoft.DotNet.Cli.Commands.Test;
 using TestCommand = Microsoft.DotNet.Cli.Commands.Test.TestCommand;
 
 namespace Microsoft.DotNet.Cli.Test.Tests
 {
-    // The artifacts directory is process-wide state shared with every in-process VSTestForwardingApp and
-    // TestCommand, so these tests must not run in parallel with the other tests that create them.
-    [Collection(TestConstants.UsesStaticTelemetryState)]
-    public class VSTestArtifactsDirectoryTests : IDisposable
+    [TestClass]
+    [DoNotParallelize]
+    public class VSTestArtifactsDirectoryTests
     {
-        private const UnixFileMode OwnerOnlyMode =
-            UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+        private const UnixFileMode OwnerOnlyMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
 
         /// <summary>
         /// Set only when the default base directory cannot be resolved - on Windows when there is no local application data folder, on Linux when this agent has no <c>/run/user/&lt;uid&gt;</c> - common for hosted CI agents and
         /// containers without a systemd-logind session. <see cref="VSTestArtifactsDirectory.GetBaseDirectory"/>
-        /// deliberately throws rather than falling back to the shared system temporary directory there, so the
-        /// general-purpose tests in this class need a working override to get a base directory at all.
+        /// deliberately throws rather than falling back to the shared system temporary directory there (see
+        /// <see cref="ItUsesTheRuntimeDirectoryOnLinuxOrThrowsWithAnOverrideHintWhenUnavailable"/>), so the
+        /// general-purpose tests below - which are not themselves about that contract - need a working override
+        /// to get a base directory at all.
         /// </summary>
-        private readonly string? _baseDirectoryOverride;
+        private static string? s_classLevelBaseDirectoryOverride;
 
-        public VSTestArtifactsDirectoryTests()
+        [ClassInitialize]
+        public static void ClassInit(TestContext context)
         {
-            Telemetry.Telemetry.DisableForTests();
-            VSTestArtifactsDirectory.Delete();
+            TelemetryClient.DisabledForTests = true;
 
             if (OperatingSystem.IsLinux() || OperatingSystem.IsWindows())
             {
@@ -38,64 +39,79 @@ namespace Microsoft.DotNet.Cli.Test.Tests
                 }
                 catch (Exception ex) when (ex is IOException or Microsoft.DotNet.Cli.Utils.GracefulException)
                 {
-                    _baseDirectoryOverride = Path.Combine(Path.GetTempPath(), "vstest-artifacts-tests-" + Guid.NewGuid());
-                    Directory.CreateDirectory(_baseDirectoryOverride);
-                    Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, _baseDirectoryOverride);
+                    s_classLevelBaseDirectoryOverride = Path.Combine(Path.GetTempPath(), "vstest-artifacts-tests-" + Guid.NewGuid());
+                    Directory.CreateDirectory(s_classLevelBaseDirectoryOverride);
+                    Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, s_classLevelBaseDirectoryOverride);
                 }
             }
         }
 
-        public void Dispose()
+        [ClassCleanup]
+        public static void ClassCleanup()
         {
-            VSTestArtifactsDirectory.Delete();
-
-            if (_baseDirectoryOverride is not null)
+            if (s_classLevelBaseDirectoryOverride is not null)
             {
                 Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, null);
-                Directory.Delete(_baseDirectoryOverride, recursive: true);
+                Directory.Delete(s_classLevelBaseDirectoryOverride, recursive: true);
             }
         }
 
-        [Fact]
-        public void ItCreatesAndReusesAGuidNamedDirectory()
-        {
-            string? first = VSTestArtifactsDirectory.GetOrCreate();
-            string? second = VSTestArtifactsDirectory.GetOrCreate();
+        [TestCleanup]
+        public void Cleanup() => VSTestArtifactsDirectory.Delete();
 
-            Directory.Exists(first).Should().BeTrue();
-            Path.GetDirectoryName(first).Should().Be(Path.TrimEndingDirectorySeparator(VSTestArtifactsDirectory.GetBaseDirectory()));
-            Guid.TryParse(Path.GetFileName(first), out _).Should().BeTrue();
-            second.Should().Be(first);
-            VSTestArtifactsDirectory.Current.Should().Be(first);
+        [TestInitialize]
+        public void Initialize() => VSTestArtifactsDirectory.Delete();
+
+        [TestMethod]
+        public void ItCreatesAGuidNamedDirectoryUnderThePlatformSpecificPrivateBaseDirectory()
+        {
+            string path = VSTestArtifactsDirectory.GetOrCreate()!;
+
+            Directory.Exists(path).Should().BeTrue();
+            Path.GetDirectoryName(path).Should().Be(Path.TrimEndingDirectorySeparator(VSTestArtifactsDirectory.GetBaseDirectory()));
+            Guid.TryParse(Path.GetFileName(path), out _).Should().BeTrue("the directory name should be a random GUID");
         }
 
-        [Fact]
+        [TestMethod]
         public void ItHonorsTheBaseDirectoryOverride()
         {
+            string? previousOverride = Environment.GetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName);
             string overrideDirectory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
-            Directory.CreateDirectory(overrideDirectory);
 
             try
             {
+                Directory.CreateDirectory(overrideDirectory);
                 Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, overrideDirectory);
 
                 VSTestArtifactsDirectory.GetBaseDirectory().Should().Be(overrideDirectory);
 
-                string? created = VSTestArtifactsDirectory.GetOrCreate();
+                string candidatePath = Path.GetFullPath(VSTestArtifactsDirectory.NewCandidatePath());
+                Path.GetDirectoryName(candidatePath).Should().Be(Path.TrimEndingDirectorySeparator(overrideDirectory));
 
-                Directory.Exists(created).Should().BeTrue();
-                Path.GetDirectoryName(created).Should().Be(Path.TrimEndingDirectorySeparator(overrideDirectory));
+                // Exercises the real path end to end - creation, permission hardening and propagation to
+                // vstest.console - not just the base-directory computation above.
+                VSTestArtifactsDirectory.Delete();
+                string createdPath = VSTestArtifactsDirectory.GetOrCreate()!;
+
+                Directory.Exists(createdPath).Should().BeTrue();
+                Path.GetDirectoryName(createdPath).Should().Be(Path.TrimEndingDirectorySeparator(overrideDirectory));
+
+                var environment = new VSTestForwardingApp([]).GetProcessStartInfo().Environment;
+                environment[VSTestArtifactsDirectory.EnvironmentVariableName].Should().Be(createdPath);
             }
             finally
             {
-                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, _baseDirectoryOverride);
+                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, previousOverride);
+                VSTestArtifactsDirectory.Delete();
                 Directory.Delete(overrideDirectory, recursive: true);
             }
         }
 
-        [Fact]
+        [TestMethod]
         public void ItTreatsAWhitespaceOnlyBaseDirectoryOverrideAsUnset()
         {
+            string? previousOverride = Environment.GetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName);
+
             try
             {
                 Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, null);
@@ -117,7 +133,7 @@ namespace Microsoft.DotNet.Cli.Test.Tests
             }
             finally
             {
-                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, _baseDirectoryOverride);
+                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, previousOverride);
             }
 
             // The platform default may be unavailable: /run/user/<uid> on Linux CI or Local AppData on Windows.
@@ -136,14 +152,17 @@ namespace Microsoft.DotNet.Cli.Test.Tests
             }
         }
 
-        [PlatformSpecificFact(TestPlatforms.Linux)]
-        public void ItUsesTheRuntimeDirectoryOnLinuxOrThrowsWithAnOverrideHint()
+        [TestMethod]
+        [OSCondition(OperatingSystems.Linux)]
+        public void ItUsesTheRuntimeDirectoryOnLinuxOrThrowsWithAnOverrideHintWhenUnavailable()
         {
             // There is deliberately no fallback to the system temporary directory on Linux: that would silently
             // defeat the point of this class. Not every Linux CI agent runs within a login session that has
             // /run/user/<uid>, so this asserts whichever of the two contracts applies to this agent - bypassing
-            // the constructor's own override, which exists only so the general-purpose tests above do not depend
-            // on which of those two contracts applies.
+            // ClassInit's own override, which exists only so the general-purpose tests above do not depend on
+            // which of those two contracts applies.
+            string? previousOverride = Environment.GetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName);
+
             try
             {
                 Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, null);
@@ -155,17 +174,21 @@ namespace Microsoft.DotNet.Cli.Test.Tests
             }
             catch (IOException ex)
             {
-                ex.Message.Should().Contain(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName);
+                ex.Message.Should().Contain(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName,
+                    "the error should point the user at the override rather than leaving them stuck");
             }
             finally
             {
-                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, _baseDirectoryOverride);
+                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, previousOverride);
             }
         }
 
-        [PlatformSpecificFact(TestPlatforms.Windows)]
+        [TestMethod]
+        [OSCondition(OperatingSystems.Windows)]
         public void ItUsesLocalApplicationDataOnWindows()
         {
+            string? previousOverride = Environment.GetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName);
+
             try
             {
                 Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, null);
@@ -175,29 +198,30 @@ namespace Microsoft.DotNet.Cli.Test.Tests
             }
             finally
             {
-                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, _baseDirectoryOverride);
+                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, previousOverride);
             }
         }
 
-        [Theory]
-        [InlineData(null)]
-        [InlineData("")]
-        public void ItFailsTheRunWithAnOverrideHintWhenLocalApplicationDataCannotBeResolved(string? localApplicationData)
+        [TestMethod]
+        public void ItFailsTheRunWithAnOverrideHintWhenLocalApplicationDataCannotBeResolved()
         {
-            Action resolve = () => VSTestArtifactsDirectory.ResolveWindowsBaseDirectory(localApplicationData);
+            foreach (string? localApplicationData in new string?[] { null, string.Empty })
+            {
+                Action resolve = () => VSTestArtifactsDirectory.ResolveWindowsBaseDirectory(localApplicationData);
 
-            resolve.Should().Throw<Microsoft.DotNet.Cli.Utils.GracefulException>()
-                .WithMessage($"*{VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName}*");
+                resolve.Should().Throw<Microsoft.DotNet.Cli.Utils.GracefulException>()
+                    .WithMessage($"*{VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName}*");
+            }
         }
 
-        [Fact]
+        [TestMethod]
         public void ItUsesAResolvedLocalApplicationDataAsIs()
         {
             VSTestArtifactsDirectory.ResolveWindowsBaseDirectory(@"C:\Users\someone\AppData\Local")
                 .Should().Be(@"C:\Users\someone\AppData\Local");
         }
 
-        [Fact]
+        [TestMethod]
         public void ItDoesNotSwallowAFailureToProduceABaseDirectory()
         {
             Action create = () => VSTestArtifactsDirectory.Create(
@@ -206,9 +230,22 @@ namespace Microsoft.DotNet.Cli.Test.Tests
             create.Should().Throw<Microsoft.DotNet.Cli.Utils.GracefulException>().WithMessage("no base directory");
         }
 
-        [PlatformSpecificFact(TestPlatforms.OSX)]
-        public void ItUsesTheDarwinUserTemporaryDirectoryOnMacOSInsteadOfTmpdir()
+        [TestMethod]
+        [OSCondition(OperatingSystems.OSX)]
+        public void ItUsesTheDarwinUserTemporaryDirectoryOnMacOS()
         {
+            string baseDirectory = VSTestArtifactsDirectory.GetBaseDirectory();
+
+            baseDirectory.Should().StartWith("/var/folders/");
+        }
+
+        [TestMethod]
+        [OSCondition(OperatingSystems.OSX)]
+        public void ItDoesNotUseTmpdirOnMacOS()
+        {
+            // Proves GetBaseDirectory actually calls confstr rather than having silently fallen back to
+            // Path.GetTempPath - which would also start with /var/folders/ in the common case, making the
+            // previous test alone insufficient to catch that regression.
             string? previousTmpDir = Environment.GetEnvironmentVariable("TMPDIR");
             string distinctTmpDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
 
@@ -217,10 +254,7 @@ namespace Microsoft.DotNet.Cli.Test.Tests
                 Directory.CreateDirectory(distinctTmpDir);
                 Environment.SetEnvironmentVariable("TMPDIR", distinctTmpDir);
 
-                string baseDirectory = VSTestArtifactsDirectory.GetBaseDirectory();
-
-                baseDirectory.Should().StartWith("/var/folders/");
-                baseDirectory.Should().NotBe(distinctTmpDir);
+                VSTestArtifactsDirectory.GetBaseDirectory().Should().NotBe(distinctTmpDir);
             }
             finally
             {
@@ -229,31 +263,39 @@ namespace Microsoft.DotNet.Cli.Test.Tests
             }
         }
 
-        [PlatformSpecificFact(TestPlatforms.Linux)]
-        public void ItCreatesTheDirectoryWithOwnerOnlyPermissionsOnLinux()
+        [TestMethod]
+        public void ItCreatesTheDirectoryEmptyAndNotAsASymbolicLink()
         {
-            string? path = VSTestArtifactsDirectory.GetOrCreate();
+            var directory = new DirectoryInfo(VSTestArtifactsDirectory.GetOrCreate()!);
 
-            new DirectoryInfo(path!).UnixFileMode.Should().Be(OwnerOnlyMode);
+            directory.LinkTarget.Should().BeNull();
+            directory.EnumerateFileSystemInfos().Should().BeEmpty();
         }
 
-        [PlatformSpecificFact(TestPlatforms.Windows)]
+        [TestMethod]
+        [OSCondition(OperatingSystems.Linux)]
+        public void ItCreatesTheDirectoryAccessibleOnlyToTheCurrentUserOnLinux()
+        {
+            new DirectoryInfo(VSTestArtifactsDirectory.GetOrCreate()!).UnixFileMode.Should().Be(OwnerOnlyMode);
+        }
+
+        [TestMethod]
+        [OSCondition(OperatingSystems.Windows)]
         [SupportedOSPlatform("windows")]
         public void ItCreatesTheDirectoryAccessibleOnlyToTheCurrentUserOnWindows()
         {
-            string? path = VSTestArtifactsDirectory.GetOrCreate();
-
-            DirectorySecurity security = new DirectoryInfo(path!).GetAccessControl(AccessControlSections.Access);
+            var security = new DirectoryInfo(VSTestArtifactsDirectory.GetOrCreate()!).GetAccessControl(AccessControlSections.Access);
             var rules = security.GetAccessRules(includeExplicit: true, includeInherited: true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>();
 
-            security.AreAccessRulesProtected.Should().BeTrue();
+            security.AreAccessRulesProtected.Should().BeTrue("inherited rules - for example from a shared system temporary directory - must not apply");
             rules.Should().ContainSingle().Which.Should().Match<FileSystemAccessRule>(rule =>
                 rule.AccessControlType == AccessControlType.Allow
                 && rule.IdentityReference == WindowsIdentity.GetCurrent().User
                 && (rule.FileSystemRights & FileSystemRights.FullControl) == FileSystemRights.FullControl);
         }
 
-        [PlatformSpecificFact(TestPlatforms.Windows)]
+        [TestMethod]
+        [OSCondition(OperatingSystems.Windows)]
         [SupportedOSPlatform("windows")]
         public void ItDoesNotAcceptARuleWithTheWrongPropagationFlags()
         {
@@ -299,7 +341,7 @@ namespace Microsoft.DotNet.Cli.Test.Tests
             }
         }
 
-        [Fact]
+        [TestMethod]
         public void ItGivesUpWithAClearErrorWhenEveryAttemptThrows()
         {
             // A regular file, not a directory: creating anything underneath it throws on every attempt, on both
@@ -324,7 +366,76 @@ namespace Microsoft.DotNet.Cli.Test.Tests
             }
         }
 
-        [Fact]
+        [TestMethod]
+        public void ItCreatesTheDirectoryOnlyOncePerInvocation()
+        {
+            string first = VSTestArtifactsDirectory.GetOrCreate()!;
+            string second = VSTestArtifactsDirectory.GetOrCreate()!;
+
+            second.Should().Be(first);
+            VSTestArtifactsDirectory.Current.Should().Be(first);
+        }
+
+        [TestMethod]
+        public void ItAlwaysProducesAnAbsolutePath()
+        {
+            Path.IsPathRooted(VSTestArtifactsDirectory.NewCandidatePath()).Should().BeTrue();
+        }
+
+        [TestMethod]
+        public void ItProducesAnAbsolutePathEvenWhenTheBaseDirectoryOverrideIsRelative()
+        {
+            // vstest.console ignores a relative value, and the collecting and post-processing processes would
+            // resolve it against different working directories anyway.
+            string? previousOverride = Environment.GetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName);
+
+            try
+            {
+                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, "relative-base-dir");
+
+                string path = VSTestArtifactsDirectory.NewCandidatePath();
+
+                Path.IsPathRooted(path).Should().BeTrue($"'{path}' should have been made absolute");
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, previousOverride);
+            }
+        }
+
+        [TestMethod]
+        public void ItRunsWithoutAnArtifactsDirectoryWhenItCannotBeCreated()
+        {
+            // A read-only or full base directory, or a file system that cannot represent the requested
+            // ownership, must not fail the test run: vstest.console then chooses the location itself and only
+            // the post-processing the SDK would have driven is lost.
+            string? previousOverride = Environment.GetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName);
+            string? inherited = Environment.GetEnvironmentVariable(VSTestArtifactsDirectory.EnvironmentVariableName);
+            string blocker = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+
+            try
+            {
+                // A file, not a directory, so nothing can be created beneath it.
+                File.WriteAllText(blocker, string.Empty);
+                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, Path.Combine(blocker, "unusable"));
+                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.EnvironmentVariableName, null);
+                VSTestArtifactsDirectory.Delete();
+
+                VSTestArtifactsDirectory.GetOrCreate().Should().BeNull();
+
+                var environment = new VSTestForwardingApp([]).GetProcessStartInfo().Environment;
+                environment.Should().NotContainKey(VSTestArtifactsDirectory.EnvironmentVariableName);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, previousOverride);
+                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.EnvironmentVariableName, inherited);
+                VSTestArtifactsDirectory.Delete();
+                File.Delete(blocker);
+            }
+        }
+
+        [TestMethod]
         public void ItPassesTheSameDirectoryToDirectAndMSBuildVSTestInvocations()
         {
             string? path = VSTestArtifactsDirectory.GetOrCreate();
@@ -339,7 +450,7 @@ namespace Microsoft.DotNet.Cli.Test.Tests
             msbuildEnvironment[VSTestArtifactsDirectory.EnvironmentVariableName].Should().Be(path);
         }
 
-        [Fact]
+        [TestMethod]
         public void ItDoesNotCreateAnArtifactsDirectoryForHelp()
         {
             // ProcessStartInfo.Environment starts from this process' environment, which inherits the variable when
@@ -363,7 +474,7 @@ namespace Microsoft.DotNet.Cli.Test.Tests
             }
         }
 
-        [Fact]
+        [TestMethod]
         public void ItRejectsAnOccupiedCandidateAndDoesNotDeleteIt()
         {
             string occupied = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
@@ -392,7 +503,7 @@ namespace Microsoft.DotNet.Cli.Test.Tests
             }
         }
 
-        [Fact]
+        [TestMethod]
         public void ItOnlyDiscoversSessionsInsideThePrivateArtifactsDirectory()
         {
             string correlationId = $"{Environment.ProcessId}_{Guid.NewGuid()}";
@@ -418,17 +529,86 @@ namespace Microsoft.DotNet.Cli.Test.Tests
             }
         }
 
-        [Fact]
+        [TestMethod]
+        public void ItPassesTheDirectoryToVSTestConsole()
+        {
+            string path = VSTestArtifactsDirectory.GetOrCreate()!;
+
+            var environment = new VSTestForwardingApp([]).GetProcessStartInfo().Environment;
+
+            environment.Should().ContainKey(VSTestArtifactsDirectory.EnvironmentVariableName);
+            environment[VSTestArtifactsDirectory.EnvironmentVariableName].Should().Be(path);
+        }
+
+        [TestMethod]
+        public void ItPassesTheSameDirectoryToEveryVSTestConsole()
+        {
+            // The post-processing run has to resolve the same session subdirectory the collecting run wrote.
+            string first = new VSTestForwardingApp([]).GetProcessStartInfo().Environment[VSTestArtifactsDirectory.EnvironmentVariableName]!;
+            string second = new VSTestForwardingApp([]).GetProcessStartInfo().Environment[VSTestArtifactsDirectory.EnvironmentVariableName]!;
+
+            first.Should().NotBeNullOrEmpty();
+            second.Should().Be(first);
+        }
+
+        [TestMethod]
+        public void ItDoesNotCreateAnArtifactsDirectoryForTheHelpForwardingPath()
+        {
+            string? inherited = Environment.GetEnvironmentVariable(VSTestArtifactsDirectory.EnvironmentVariableName);
+            try
+            {
+                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.EnvironmentVariableName, null);
+                VSTestArtifactsDirectory.Delete();
+                var environment = new VSTestForwardingApp(["--help"], useArtifactsDirectory: false).GetProcessStartInfo().Environment;
+                environment.Should().NotContainKey(VSTestArtifactsDirectory.EnvironmentVariableName);
+                VSTestArtifactsDirectory.Current.Should().BeNull("forwarding --help must not create a directory");
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.EnvironmentVariableName, inherited);
+            }
+        }
+
+        [TestMethod]
+        public void ItDoesNotOverrideTheTemporaryDirectoryOfVSTestConsole()
+        {
+            // The whole point of using a dedicated variable is that nothing else changes: TMPDIR in particular
+            // still resolves the runtime diagnostics socket and everything else that goes through
+            // Path.GetTempPath().
+            var environment = new VSTestForwardingApp([]).GetProcessStartInfo().Environment;
+
+            foreach (string name in new[] { "TMPDIR", "TMP", "TEMP" })
+            {
+                environment.TryGetValue(name, out string? value);
+                value.Should().Be(Environment.GetEnvironmentVariable(name), $"'{name}' should be left untouched");
+            }
+        }
+
+        [TestMethod]
+        public void ItFlowsTheDirectoryThroughMSBuildWhenVSTestConsoleIsStartedByTheVSTestTask()
+        {
+            string path = VSTestArtifactsDirectory.GetOrCreate()!;
+
+            var environment = CreateMSBuildTestCommand().GetProcessStartInfo().Environment;
+
+            environment.Should().ContainKey(VSTestArtifactsDirectory.EnvironmentVariableName);
+            environment[VSTestArtifactsDirectory.EnvironmentVariableName].Should().Be(path);
+        }
+
+        [TestMethod]
         public void ItDeletesTheDirectoryAndItsContents()
         {
-            string? path = VSTestArtifactsDirectory.GetOrCreate();
-            Directory.CreateDirectory(Path.Combine(path!, "session"));
-            File.WriteAllText(Path.Combine(path!, "session", "executionComplete.json"), "{}");
+            string path = VSTestArtifactsDirectory.GetOrCreate()!;
+            Directory.CreateDirectory(Path.Combine(path, "session"));
+            File.WriteAllText(Path.Combine(path, "session", "executionComplete.json"), "{}");
 
             VSTestArtifactsDirectory.Delete();
 
             Directory.Exists(path).Should().BeFalse();
             VSTestArtifactsDirectory.Current.Should().BeNull();
         }
+
+        private static TestCommand CreateMSBuildTestCommand() =>
+            TestCommand.FromArgs(["--disable-build-servers"], "<testSessionCorrelationId>", "<msbuildpath>");
     }
 }

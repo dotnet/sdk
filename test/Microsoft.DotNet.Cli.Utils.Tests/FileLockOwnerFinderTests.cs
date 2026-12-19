@@ -5,12 +5,13 @@ using Microsoft.DotNet.Cli.Utils;
 
 namespace Microsoft.DotNet.Cli.Utils.Tests;
 
-public class FileLockOwnerFinderTests(ITestOutputHelper log) : SdkTest(log)
+[TestClass]
+public class FileLockOwnerFinderTests : SdkTest
 {
-    [Fact]
+    [TestMethod]
     public void GivenALockedFileItFindsTheOwningProcessWhenSupported()
     {
-        string filePath = Path.Combine(_testAssetsManager.CreateTestDirectory().Path, "lock");
+        string filePath = Path.Combine(TestAssetsManager.CreateTestDirectory().Path, "lock");
         using var fileLock = new FileStream(
             filePath,
             FileMode.OpenOrCreate,
@@ -31,10 +32,11 @@ public class FileLockOwnerFinderTests(ITestOutputHelper log) : SdkTest(log)
         }
     }
 
-    [LinuxOnlyFact]
+    [TestMethod]
+    [OSCondition(OperatingSystems.Linux)]
     public void GivenAProcessWithAnUnrelatedLockAndTheTargetOpenItDoesNotReportThatProcess()
     {
-        string directory = _testAssetsManager.CreateTestDirectory().Path;
+        string directory = TestAssetsManager.CreateTestDirectory().Path;
         string targetPath = Path.Combine(directory, "target");
         string unrelatedPath = Path.Combine(directory, "unrelated");
         using var target = new FileStream(
@@ -51,10 +53,10 @@ public class FileLockOwnerFinderTests(ITestOutputHelper log) : SdkTest(log)
         FileLockOwnerFinder.TryGetFileLockOwner(targetPath).Should().BeNull();
     }
 
-    [Fact]
+    [TestMethod]
     public void GivenAnUnknownFileItDoesNotReportAnOwner()
     {
-        string filePath = Path.Combine(_testAssetsManager.CreateTestDirectory().Path, "missing");
+        string filePath = Path.Combine(TestAssetsManager.CreateTestDirectory().Path, "missing");
 
         FileLockOwnerFinder.TryGetFileLockOwner(filePath).Should().BeNull();
     }

@@ -1,5 +1,5 @@
-﻿// Copyright (c) .NET Foundation and contributors. All rights reserved.
-// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+﻿// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
 
 using Microsoft.DotNet.Cli.Extensions;
 using Microsoft.DotNet.Cli.NuGetPackageDownloader;
@@ -87,12 +87,15 @@ internal class ToolPackageDownloader : ToolPackageDownloaderBase
 
             try
             {
+                var _downloadActivity = Activities.Source.StartActivity("download-tool");
+                _downloadActivity?.DisplayName = $"Downloading tool {packageId}@{packageVersion}";
                 string packagePath = nugetPackageDownloader.DownloadPackageAsync(
                     packageId,
                     packageVersion,
                     packageSourceLocation,
                     includeUnlisted: includeUnlisted,
                     downloadFolder: new DirectoryPath(packagesRootPath)).ConfigureAwait(false).GetAwaiter().GetResult();
+                _downloadActivity?.Stop();
 
                 string packageHash;
                 string contentHash;
@@ -116,7 +119,9 @@ internal class ToolPackageDownloader : ToolPackageDownloaderBase
                     Reporter.Output.WriteLine($"Extracting package {packageId}@{packageVersion} to {packagePath}");
                 }
 
+                var _extractActivity = Activities.Source.StartActivity("extract-tool");
                 nugetPackageDownloader.ExtractPackageAsync(packagePath, new DirectoryPath(packageDirectory)).ConfigureAwait(false).GetAwaiter().GetResult();
+                _extractActivity?.Stop();
 
                 // NuGet readers treat these files as completion markers, so publish them only after extraction succeeds.
                 PublishPackageHash(hashPath, packageHash);

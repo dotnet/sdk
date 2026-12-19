@@ -6,9 +6,10 @@ using Microsoft.DotNet.Build.Tasks;
 
 namespace Microsoft.CoreSdkTasks.Tests;
 
+[TestClass]
 public class TarGzFileCreateFromDirectoryTests
 {
-    [Fact]
+    [TestMethod]
     public void ItPreservesTheDefaultTarArguments()
     {
         var task = new TarGzFileCreateFromDirectory
@@ -20,7 +21,7 @@ public class TarGzFileCreateFromDirectoryTests
         GetCommandLine(task).Should().StartWith("-czf archive.tar.gz ");
     }
 
-    [Fact]
+    [TestMethod]
     public void ItNormalizesOwnershipForSourceBuild()
     {
         var task = new TarGzFileCreateFromDirectory

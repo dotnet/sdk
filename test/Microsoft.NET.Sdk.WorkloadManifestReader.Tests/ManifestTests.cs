@@ -2,60 +2,56 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Globalization;
+using Microsoft.NET.TestFramework;
 using Microsoft.NET.Sdk.WorkloadManifestReader;
 
 namespace ManifestReaderTests
 {
+    [TestClass]
     public class ManifestTests : SdkTest
     {
         private const string fakeRootPath = "fakeRootPath";
         private readonly string ManifestPath;
         private readonly string SampleProjectPath;
 
-        public ManifestTests(ITestOutputHelper log) : base(log)
+        public ManifestTests()
         {
-            SampleProjectPath = _testAssetsManager.GetAndValidateTestProjectDirectory("SampleManifest");
+            SampleProjectPath = TestAssetsManager.GetAndValidateTestProjectDirectory("SampleManifest");
             ManifestPath = GetSampleManifestPath("Sample.json");
         }
 
         string GetSampleManifestPath(string name) => Path.Combine(SampleProjectPath, name);
 
-        [Theory]
-        [InlineData("../escape")]
-        [InlineData(".")]
-        [InlineData("..")]
-        [InlineData("")]
-        [InlineData(" ")]
+        [TestMethod]
+        [DataRow("../escape")]
+        [DataRow(".")]
+        [DataRow("..")]
+        [DataRow("")]
+        [DataRow(" ")]
+        [DataRow(null)]
         public void PathBasedIdsRejectInvalidComponents(string id)
         {
-            Assert.Throws<ArgumentException>(() => new ManifestId(id));
-            Assert.Throws<ArgumentException>(() => new WorkloadId(id));
-            Assert.Throws<ArgumentException>(() => new WorkloadPackId(id));
+            Assert.ThrowsExactly<ArgumentException>(() => new ManifestId(id));
+            Assert.ThrowsExactly<ArgumentException>(() => new WorkloadId(id));
+            Assert.ThrowsExactly<ArgumentException>(() => new WorkloadPackId(id));
         }
 
-        [Fact]
-        public void PathBasedIdsRejectNullComponents()
-        {
-            Assert.Throws<ArgumentException>(() => new ManifestId(null!));
-            Assert.Throws<ArgumentException>(() => new WorkloadId(null!));
-            Assert.Throws<ArgumentException>(() => new WorkloadPackId(null!));
-        }
-
-        [PlatformSpecificTheory(TestPlatforms.Windows)]
-        [InlineData(@"..\escape")]
-        [InlineData(@"C:\escape")]
-        [InlineData("C:relative")]
-        [InlineData("invalid:name")]
-        [InlineData("trailingdot.")]
-        [InlineData("trailingspace ")]
+        [TestMethod]
+        [OSCondition(OperatingSystems.Windows)]
+        [DataRow(@"..\escape")]
+        [DataRow(@"C:\escape")]
+        [DataRow("C:relative")]
+        [DataRow("invalid:name")]
+        [DataRow("trailingdot.")]
+        [DataRow("trailingspace ")]
         public void PathBasedIdsRejectWindowsInvalidComponents(string id)
         {
-            Assert.Throws<ArgumentException>(() => new ManifestId(id));
-            Assert.Throws<ArgumentException>(() => new WorkloadId(id));
-            Assert.Throws<ArgumentException>(() => new WorkloadPackId(id));
+            Assert.ThrowsExactly<ArgumentException>(() => new ManifestId(id));
+            Assert.ThrowsExactly<ArgumentException>(() => new WorkloadId(id));
+            Assert.ThrowsExactly<ArgumentException>(() => new WorkloadPackId(id));
         }
 
-        [Fact]
+        [TestMethod]
         public void InvalidWorkloadIdInManifestThrowsManifestFormatException()
         {
             const string manifest = """
@@ -70,15 +66,15 @@ namespace ManifestReaderTests
                 """;
             using MemoryStream manifestStream = new(System.Text.Encoding.UTF8.GetBytes(manifest));
 
-            var exception = Assert.Throws<WorkloadManifestFormatException>(
+            var exception = Assert.ThrowsExactly<WorkloadManifestFormatException>(
                 () => WorkloadManifestReader.ReadWorkloadManifest("Invalid", manifestStream, "invalid.json"));
 
-            Assert.IsType<ArgumentException>(exception.InnerException);
-            exception.Message.Should().Contain("valid path component");
-            exception.Message.Should().Contain("at offset");
+            Assert.IsInstanceOfType<ArgumentException>(exception.InnerException);
+            Assert.Contains("valid path component", exception.Message);
+            Assert.Contains("at offset", exception.Message);
         }
 
-        [Fact]
+        [TestMethod]
         public void ItCanDeserialize()
         {
             using (FileStream fsSource = new(ManifestPath, FileMode.Open, FileAccess.Read))
@@ -94,7 +90,7 @@ namespace ManifestReaderTests
             }
         }
 
-        [Fact]
+        [TestMethod]
         public void AliasedPackPath()
         {
             var manifestProvider = new FakeManifestProvider(ManifestPath);
@@ -110,7 +106,7 @@ namespace ManifestReaderTests
             buildToolsPack.Path.Should().Be(Path.Combine(fakeRootPath, "packs", "Xamarin.Android.BuildTools.Win64Host", "8.4.7"));
         }
 
-        [Fact]
+        [TestMethod]
         public void UnresolvedAliasedPackPath()
         {
             var manifestProvider = new FakeManifestProvider(ManifestPath);
@@ -123,25 +119,25 @@ namespace ManifestReaderTests
             buildToolsPack.Should().BeNull();
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenMultiplePackRoots_ItUsesTheFirstInstallableIfThePackDoesntExist()
         {
             TestMultiplePackRoots(false, false);
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenMultiplePackRoots_ItUsesTheFirstOneIfBothExist()
         {
             TestMultiplePackRoots(true, true);
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenMultiplePackRoots_ItUsesTheFirstOneIfOnlyItExists()
         {
             TestMultiplePackRoots(false, true);
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenMultiplePackRoots_ItUsesTheSecondOneIfOnlyItExists()
         {
             TestMultiplePackRoots(true, false);
@@ -149,7 +145,7 @@ namespace ManifestReaderTests
 
         void TestMultiplePackRoots(bool defaultExists, bool additionalExists)
         {
-            var testDirectory = _testAssetsManager.CreateTestDirectory(identifier: defaultExists.ToString() + "_" + additionalExists.ToString()).Path;
+            var testDirectory = TestAssetsManager.CreateTestDirectory(identifier: defaultExists.ToString() + "_" + additionalExists.ToString()).Path;
             var dotnetRoot = Path.Combine(testDirectory, "dotnet");
             Directory.CreateDirectory(dotnetRoot);
             var additionalRoot = Path.Combine(testDirectory, "additionalPackRoot");
@@ -178,10 +174,10 @@ namespace ManifestReaderTests
             pack!.Path.Should().Be(expectedPath);
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenNonExistentPackRoot_ItIgnoresIt()
         {
-            var testDirectory = _testAssetsManager.CreateTestDirectory().Path;
+            var testDirectory = TestAssetsManager.CreateTestDirectory().Path;
             var dotnetRoot = Path.Combine(testDirectory, "dotnet");
             Directory.CreateDirectory(dotnetRoot);
             var additionalRoot = Path.Combine(testDirectory, "additionalPackRoot");
@@ -198,7 +194,7 @@ namespace ManifestReaderTests
             pack!.Path.Should().Be(defaultPackPath);
         }
 
-        [Fact]
+        [TestMethod]
         public void ItChecksDependencies()
         {
             static string MakeManifest(string version, params (string id, string version)[] dependsOn)
@@ -239,7 +235,7 @@ namespace ManifestReaderTests
 
             var missingManifestResolver = WorkloadResolver.CreateForTests(missingManifestProvider, fakeRootPath);
 
-            var missingManifestEx = Assert.Throws<WorkloadManifestCompositionException>(() => missingManifestResolver.GetAvailableWorkloads().ToList());
+            var missingManifestEx = Assert.ThrowsExactly<WorkloadManifestCompositionException>(() => missingManifestResolver.GetAvailableWorkloads().ToList());
             Assert.StartsWith("Did not find workload manifest dependency 'BBB' required by manifest 'AAA'", missingManifestEx.Message);
 
             var inconsistentManifestProvider = new InMemoryFakeManifestProvider
@@ -251,21 +247,21 @@ namespace ManifestReaderTests
             };
 
             var inconsistentManifestResolver = WorkloadResolver.CreateForTests(inconsistentManifestProvider, fakeRootPath);
-            var inconsistentManifestEx = Assert.Throws<WorkloadManifestCompositionException>(() => inconsistentManifestResolver.GetAvailableWorkloads().ToList());
+            var inconsistentManifestEx = Assert.ThrowsExactly<WorkloadManifestCompositionException>(() => inconsistentManifestResolver.GetAvailableWorkloads().ToList());
             Assert.StartsWith("Workload manifest dependency 'DDD' version '30.0.0' is lower than version '39.0.0' required by manifest 'BBB'", inconsistentManifestEx.Message);
         }
 
-        [Fact]
+        [TestMethod]
         public void WillNotLoadManifestWithNullAlias()
         {
             var manifestPath = GetSampleManifestPath("NullAliasError.json");
             using FileStream fsSource = new(manifestPath, FileMode.Open, FileAccess.Read);
 
-            var ex = Assert.Throws<WorkloadManifestFormatException>(() => WorkloadManifestReader.ReadWorkloadManifest("NullAliasError", fsSource, manifestPath));
+            var ex = Assert.ThrowsExactly<WorkloadManifestFormatException>(() => WorkloadManifestReader.ReadWorkloadManifest("NullAliasError", fsSource, manifestPath));
             Assert.Contains("Expected string value at offset", ex.Message);
         }
 
-        [Fact]
+        [TestMethod]
         public void ItCanFindLocalizationCatalog()
         {
             string expected = MakePathNative("manifests/My.Manifest/localize/WorkloadManifest.pt-BR.json");
@@ -276,10 +272,10 @@ namespace ManifestReaderTests
                     s => true
                 );
 
-            Assert.Equal(expected, locPath);
+            Assert.AreEqual(expected, locPath);
         }
 
-        [Fact]
+        [TestMethod]
         public void ItCanFindParentCultureLocalizationCatalog()
         {
             string expected = MakePathNative("manifests/My.Manifest/localize/WorkloadManifest.pt.json");
@@ -290,12 +286,12 @@ namespace ManifestReaderTests
                     s => s == expected
                 );
 
-            Assert.Equal(expected, locPath);
+            Assert.AreEqual(expected, locPath);
         }
 
         static string MakePathNative(string path) => path.Replace('/', Path.DirectorySeparatorChar);
 
-        [Fact]
+        [TestMethod]
         public void ItCanLocalizeDescriptions()
         {
             var manifest = GetSampleManifestPath("Sample.json");
@@ -308,10 +304,10 @@ namespace ManifestReaderTests
             var workloads = resolver.GetAvailableWorkloads().ToList();
 
             var xamAndroid = workloads.FirstOrDefault(w => w.Id == "xamarin-android");
-            Assert.Equal("Localized description for xamarin-android", xamAndroid?.Description);
+            Assert.AreEqual("Localized description for xamarin-android", xamAndroid?.Description);
 
             var xamAndroidBuild = workloads.FirstOrDefault(w => w.Id == "xamarin-android-build");
-            Assert.Equal("Localized description for xamarin-android-build", xamAndroidBuild?.Description);
+            Assert.AreEqual("Localized description for xamarin-android-build", xamAndroidBuild?.Description);
         }
     }
 }

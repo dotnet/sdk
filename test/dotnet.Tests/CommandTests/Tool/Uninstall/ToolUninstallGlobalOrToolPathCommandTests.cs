@@ -18,8 +18,11 @@ using Parser = Microsoft.DotNet.Cli.Parser;
 
 namespace Microsoft.DotNet.Tests.Commands.Tool
 {
+    [TestClass]
     public class ToolUninstallGlobalOrToolPathCommandTests
     {
+        public TestContext TestContext { get; set; }
+
         private readonly BufferedReporter _reporter;
         private readonly IFileSystem _fileSystem;
         private readonly EnvironmentPathInstructionMock _environmentPathInstructionMock;
@@ -39,7 +42,7 @@ namespace Microsoft.DotNet.Tests.Commands.Tool
             _environmentPathInstructionMock = new EnvironmentPathInstructionMock(_reporter, _shimsDirectory);
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenANonExistentPackageItErrors()
         {
             var packageId = "does.not.exist";
@@ -54,7 +57,7 @@ namespace Microsoft.DotNet.Tests.Commands.Tool
                 .Be(string.Format(CliCommandStrings.ToolUninstallToolNotInstalled, packageId));
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenAPackageItUninstalls()
         {
             CreateInstallCommand($"-g {PackageId} --verbosity minimal").Execute().Should().Be(0);
@@ -96,7 +99,7 @@ namespace Microsoft.DotNet.Tests.Commands.Tool
             _fileSystem.File.Exists(shimPath).Should().BeFalse();
         }
 
-        [Fact]
+        [TestMethod]
         public async Task GivenUninstallInProgressAnotherInstallWaitsBeforeReinstalling()
         {
             CreateInstallCommand($"-g {PackageId} --verbosity minimal").Execute().Should().Be(0);
@@ -115,15 +118,15 @@ namespace Microsoft.DotNet.Tests.Commands.Tool
                     appHostShellShimMaker: new AppHostShellShimMakerMock(_fileSystem)),
                 new BufferedReporter());
 
-            Task<int> uninstall = Task.Run(uninstallCommand.Execute, CancellationToken.None);
+            Task<int> uninstall = Task.Run(uninstallCommand.Execute, TestContext.CancellationToken);
             await blockingUninstaller.UninstallStarted;
             Task<int> reinstall = Task.Run(
                 () => CreateInstallCommand($"-g {PackageId} --verbosity minimal").Execute(),
-                CancellationToken.None);
+                TestContext.CancellationToken);
 
             Task firstCompleted = await Task.WhenAny(
                 reinstall,
-                Task.Delay(TimeSpan.FromMilliseconds(250), CancellationToken.None));
+                Task.Delay(TimeSpan.FromMilliseconds(250), TestContext.CancellationToken));
             blockingUninstaller.Continue();
 
             (await uninstall).Should().Be(0);
@@ -142,7 +145,7 @@ namespace Microsoft.DotNet.Tests.Commands.Tool
             _fileSystem.File.Exists(shimPath).Should().BeTrue();
         }
 
-        [Fact]
+        [TestMethod]
         public async Task GivenPackageMutationInProgressUninstallWaitsBeforeReadingInstalledState()
         {
             CreateInstallCommand($"-g {PackageId} --verbosity minimal").Execute().Should().Be(0);
@@ -152,17 +155,17 @@ namespace Microsoft.DotNet.Tests.Commands.Tool
             FileStream mutationLock = ToolPackageDownloaderBase.AcquireToolPackageMutationLock(
                 store.Root,
                 package.Id,
-                cancellationToken: CancellationToken.None);
+                cancellationToken: TestContext.CancellationToken);
             new ToolPackageUninstallerMock(_fileSystem, store).Uninstall(package.PackageDirectory);
 
             try
             {
                 Task<int> uninstall = Task.Run(
                     () => CreateUninstallCommand($"-g {PackageId}").Execute(),
-                    CancellationToken.None);
+                    TestContext.CancellationToken);
                 Task firstCompleted = await Task.WhenAny(
                     uninstall,
-                    Task.Delay(TimeSpan.FromMilliseconds(250), CancellationToken.None));
+                    Task.Delay(TimeSpan.FromMilliseconds(250), TestContext.CancellationToken));
 
                 firstCompleted.Should().NotBe(
                     uninstall,
@@ -180,7 +183,7 @@ namespace Microsoft.DotNet.Tests.Commands.Tool
             }
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenAPackageWhenCallFromUninstallRedirectCommandItUninstalls()
         {
             CreateInstallCommand($"-g {PackageId}  --verbosity minimal").Execute().Should().Be(0);
@@ -250,7 +253,7 @@ namespace Microsoft.DotNet.Tests.Commands.Tool
             _fileSystem.File.Exists(shimPath).Should().BeFalse();
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenAFailureToUninstallItLeavesItInstalled()
         {
             CreateInstallCommand($"-g {PackageId} --verbosity minimal").Execute().Should().Be(0);
@@ -293,7 +296,7 @@ namespace Microsoft.DotNet.Tests.Commands.Tool
             _fileSystem.File.Exists(shimPath).Should().BeTrue();
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenAnInvalidToolPathItThrowsException()
         {
             var toolPath = "tool-path-does-not-exist";

@@ -1,16 +1,17 @@
-// Copyright (c) .NET Foundation and contributors. All rights reserved.
-// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.DotNet.Cli.Extensions;
 using Microsoft.DotNet.Cli.NuGetPackageDownloader;
 using Microsoft.DotNet.Cli.Utils;
 using Microsoft.Extensions.EnvironmentAbstractions;
-using Newtonsoft.Json.Linq;
 using NuGet.Configuration;
 using NuGet.Packaging;
 using NuGet.Packaging.Core;
@@ -24,6 +25,7 @@ internal abstract class ToolPackageDownloaderBase : IToolPackageDownloader
     private static readonly TimeSpan s_lockInitialWaitTimeout = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan s_lockRetryDelay = TimeSpan.FromMilliseconds(10);
     private static readonly TimeSpan s_lockWaitTimeout = TimeSpan.FromMinutes(5);
+    private static readonly JsonSerializerOptions s_writeIndentedOptions = new() { WriteIndented = true };
     private const int WindowsSharingViolationHResult = unchecked((int)0x80070020);
     private const int WindowsLockViolationHResult = unchecked((int)0x80070021);
     private const int LinuxWouldBlockError = 11;
@@ -65,7 +67,7 @@ internal abstract class ToolPackageDownloaderBase : IToolPackageDownloader
         _currentWorkingDirectory = currentWorkingDirectory;
 
         _localToolAssetDir = new DirectoryPath(_fileSystem.Directory.CreateTemporarySubdirectory());
-        _runtimeJsonPath = runtimeJsonPathForTests ?? Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!, "RuntimeIdentifierGraph.json");
+        _runtimeJsonPath = runtimeJsonPathForTests ?? Path.Combine(AppContext.BaseDirectory!, "PortableRuntimeIdentifierGraph.json");
     }
 
     protected abstract INuGetPackageDownloader CreateNuGetPackageDownloader(
@@ -201,8 +203,10 @@ internal abstract class ToolPackageDownloaderBase : IToolPackageDownloader
                 //  Create parent directory in global tool store, for example dotnet\tools\.store\powershell
                 _fileSystem.Directory.CreateDirectory(toolStoreTargetDirectory.GetParentPath().Value);
 
+                var _moveContentActivity = Activities.Source.StartActivity("move-global-tool-content");
                 //  Move tool files from stage to final location
                 FileAccessRetrier.RetryOnMoveAccessFailure(() => _fileSystem.Directory.Move(_globalToolStageDir.Value, toolStoreTargetDirectory.Value));
+                _moveContentActivity?.Dispose();
 
                 rollbackDirectory = toolStoreTargetDirectory.Value;
 
@@ -572,6 +576,37 @@ internal abstract class ToolPackageDownloaderBase : IToolPackageDownloader
 
     }
 
+    public bool TryGetBestDownloadedTool(
+        PackageId packageId,
+        VersionRange versionRange,
+        string? targetFramework,
+        VerbosityOptions verbosity,
+        [NotNullWhen(true)] out IToolPackage? toolPackage)
+    {
+        string packageRootDirectory = Path.Combine(_localToolDownloadDir.Value, packageId.ToString());
+        if (!_fileSystem.Directory.Exists(packageRootDirectory))
+        {
+            toolPackage = null;
+            return false;
+        }
+
+        IEnumerable<NuGetVersion> installedVersions = _fileSystem.Directory
+            .EnumerateDirectories(packageRootDirectory)
+            .Select(Path.GetFileName)
+            .Select(version => NuGetVersion.TryParse(version, out NuGetVersion? parsedVersion) ? parsedVersion : null)
+            .Where(version => version is not null && IsPackageInstalled(packageId, version, _localToolDownloadDir.Value))
+            .Cast<NuGetVersion>();
+
+        NuGetVersion? bestVersion = versionRange.FindBestMatch(installedVersions);
+        if (bestVersion is null)
+        {
+            toolPackage = null;
+            return false;
+        }
+
+        return TryGetDownloadedTool(packageId, bestVersion, targetFramework, verbosity, out toolPackage);
+    }
+
     private PackageId? ResolveRidSpecificPackage(PackageId packageId,
         NuGetVersion packageVersion,
         DirectoryPath packageDownloadDir,
@@ -621,6 +656,7 @@ internal abstract class ToolPackageDownloaderBase : IToolPackageDownloader
         ToolPackageInstance toolPackageInstance
         )
     {
+        using var _updateRuntimeConfigActivity = Activities.Source.StartActivity("update-runtimeconfig");
         var runtimeConfigFilePath = Path.ChangeExtension(toolPackageInstance.Command.Executable.Value, ".runtimeconfig.json");
 
         // Update the runtimeconfig.json file
@@ -628,31 +664,28 @@ internal abstract class ToolPackageDownloaderBase : IToolPackageDownloader
         {
             string existingJson = _fileSystem.File.ReadAllText(runtimeConfigFilePath);
 
-            var jsonObject = JObject.Parse(existingJson);
-            if (jsonObject["runtimeOptions"] is JObject runtimeOptions)
+            var jsonObject = JsonNode.Parse(existingJson)!.AsObject();
+            if (jsonObject["runtimeOptions"] is JsonObject runtimeOptions)
             {
                 runtimeOptions["rollForward"] = "Major";
-                string updateJson = jsonObject.ToString();
+                string updateJson = jsonObject.ToJsonString(s_writeIndentedOptions);
                 _fileSystem.File.WriteAllText(runtimeConfigFilePath, updateJson);
             }
         }
     }
 
-    public virtual (NuGetVersion version, PackageSource source) GetNuGetVersion(
+    public async Task<(NuGetVersion version, PackageSource source)> GetNuGetVersionAsync(
         PackageLocation packageLocation,
         PackageId packageId,
         VerbosityOptions verbosity,
         VersionRange? versionRange = null,
-        RestoreActionConfig? restoreActionConfig = null)
+        RestoreActionConfig? restoreActionConfig = null,
+        CancellationToken cancellationToken = default)
     {
-        if (versionRange == null)
-        {
-            var versionString = "*";
-            versionRange = VersionRange.Parse(versionString);
-        }
+        versionRange ??= VersionRange.Parse("*");
 
         var nugetPackageDownloader = CreateNuGetPackageDownloader(
-            false,
+            verifySignatures: false,
             verbosity,
             restoreActionConfig);
 
@@ -663,6 +696,12 @@ internal abstract class ToolPackageDownloaderBase : IToolPackageDownloader
             additionalSourceFeeds: packageLocation.AdditionalFeeds,
             basePath: _currentWorkingDirectory);
 
-        return nugetPackageDownloader.GetBestPackageVersionAndSourceAsync(packageId, versionRange, packageSourceLocation).GetAwaiter().GetResult();
+        return await nugetPackageDownloader
+            .GetBestPackageVersionAndSourceAsync(
+                packageId,
+                versionRange,
+                packageSourceLocation,
+                cancellationToken)
+            .ConfigureAwait(false);
     }
 }

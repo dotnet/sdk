@@ -38,12 +38,21 @@ namespace Microsoft.DotNet.PackageInstall.Tests
         public void Dispose() => Environment.SetEnvironmentVariable(_PATH_VAR_NAME, _originalPath);
     }
 
-    [Collection(nameof(TestToolBuilderCollection))]
-    public class ToolPackageDownloaderTests : SdkTest, IClassFixture<DotnetEnvironmentTestFixture>
+    [TestClass]
+    public class ToolPackageDownloaderTests : SdkTest
     {
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        private static DotnetEnvironmentTestFixture _envFixture;
+        private static readonly TestToolBuilder ToolBuilder = TestToolBuilder.SharedInstance.Value;
+
+        [ClassInitialize]
+        public static void ClassInitialize(TestContext _) => _envFixture = new DotnetEnvironmentTestFixture();
+
+        [ClassCleanup]
+        public static void ClassCleanup() => _envFixture?.Dispose();
+
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         public void GivenNugetConfigInstallSucceeds(bool testMockBehaviorIsInSync)
         {
             var (store, storeQuery, downloader, uninstaller, reporter, fileSystem, testDir) = Setup(
@@ -64,9 +73,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             uninstaller.Uninstall(package.PackageDirectory);
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         public void GivenNugetConfigInstallSucceedsInTransaction(bool testMockBehaviorIsInSync)
         {
             var (store, storeQuery, downloader, uninstaller, reporter, fileSystem, testDir) = Setup(
@@ -94,9 +103,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             uninstaller.Uninstall(package.PackageDirectory);
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         public void GivenNugetConfigInstallCreatesAnAssetFile(bool testMockBehaviorIsInSync)
         {
             var (store, storeQuery, downloader, uninstaller, reporter, fileSystem, testDir) = Setup(
@@ -132,9 +141,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             uninstaller.Uninstall(package.PackageDirectory);
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         public void GivenAConfigFileRootDirectoryPackageInstallSucceedsViaFindingNugetConfigInParentDir(
             bool testMockBehaviorIsInSync)
         {
@@ -159,31 +168,32 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             uninstaller.Uninstall(package.PackageDirectory);
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void GivenAllButNoPackageVersionItReturnLatestStableVersion(bool testMockBehaviorIsInSync)
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public async Task GivenAllButNoPackageVersionItReturnLatestStableVersion(bool testMockBehaviorIsInSync)
         {
             var (store, storeQuery, downloader, uninstaller, reporter, fileSystem, testDir) = Setup(
                 useMock: testMockBehaviorIsInSync,
                 includeLocalFeedInNugetConfig: true);
 
-            var package = downloader.GetNuGetVersion(
+            var package = (await downloader.GetNuGetVersionAsync(
                 new PackageLocation(nugetConfig: testDir.WithFile("NuGet.config")),
                 packageId: TestPackageId,
-                verbosity: TestVerbosity).version;
+                verbosity: TestVerbosity,
+                cancellationToken: TestContext.CancellationToken)).version;
 
             package.OriginalVersion.Should().Be(TestPackageVersion);
         }
 
-        [Theory]
-        [InlineData(false, "1.0.0-rc*", TestPackageVersion)]
-        [InlineData(true, "1.0.0-rc*", TestPackageVersion)]
-        [InlineData(false, "1.*", TestPackageVersion)]
-        [InlineData(true, "1.*", TestPackageVersion)]
-        [InlineData(false, TestPackageVersion, TestPackageVersion)]
-        [InlineData(true, TestPackageVersion, TestPackageVersion)]
-        public void GivenASpecificVersionGetCorrectVersion(bool testMockBehaviorIsInSync, string requestedVersion, string expectedVersion)
+        [TestMethod]
+        [DataRow(false, "1.0.0-rc*", TestPackageVersion)]
+        [DataRow(true, "1.0.0-rc*", TestPackageVersion)]
+        [DataRow(false, "1.*", TestPackageVersion)]
+        [DataRow(true, "1.*", TestPackageVersion)]
+        [DataRow(false, TestPackageVersion, TestPackageVersion)]
+        [DataRow(true, TestPackageVersion, TestPackageVersion)]
+        public async Task GivenASpecificVersionGetCorrectVersion(bool testMockBehaviorIsInSync, string requestedVersion, string expectedVersion)
         {
 
             var emptySource = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
@@ -193,18 +203,19 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                 useMock: testMockBehaviorIsInSync,
                 includeLocalFeedInNugetConfig: true);
 
-            var package = downloader.GetNuGetVersion(new PackageLocation(nugetConfig: testDir.WithFile("NuGet.config"),
+            var package = (await downloader.GetNuGetVersionAsync(new PackageLocation(nugetConfig: testDir.WithFile("NuGet.config"),
                     additionalFeeds: new[] { emptySource }),
                 packageId: TestPackageId,
                 verbosity: TestVerbosity,
-                versionRange: VersionRange.Parse(requestedVersion)).version;
+                versionRange: VersionRange.Parse(requestedVersion),
+                cancellationToken: TestContext.CancellationToken)).version;
 
             package.OriginalVersion.Should().Be(expectedVersion);
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         public void GivenAllButNoPackageVersionItCanInstallThePackage(bool testMockBehaviorIsInSync)
         {
             var (store, storeQuery, downloader, uninstaller, reporter, fileSystem, testDir) = Setup(
@@ -224,9 +235,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             uninstaller.Uninstall(package.PackageDirectory);
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         public void GivenAllButNoTargetFrameworkItCanDownloadThePackage(bool testMockBehaviorIsInSync)
         {
             var (store, storeQuery, downloader, uninstaller, reporter, fileSystem, testDir) = Setup(
@@ -245,9 +256,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             uninstaller.Uninstall(package.PackageDirectory);
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         public void GivenASourceInstallSucceeds(bool testMockBehaviorIsInSync)
         {
             var source = GetTestLocalFeedPath();
@@ -269,9 +280,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             uninstaller.Uninstall(package.PackageDirectory);
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         public void GivenARelativeSourcePathInstallSucceeds(bool testMockBehaviorIsInSync)
         {
             //  CI seems to be getting an old version of the global.tool.console.demo package which targets .NET Core 2.1.  This may fix that
@@ -303,9 +314,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             uninstaller.Uninstall(package.PackageDirectory);
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         public void GivenAUriSourceInstallSucceeds(bool testMockBehaviorIsInSync)
         {
             //  CI seems to be getting an old version of the global.tool.console.demo package which targets .NET Core 2.1.  This may fix that
@@ -330,9 +341,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             uninstaller.Uninstall(package.PackageDirectory);
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         public void GivenAEmptySourceAndNugetConfigInstallSucceeds(bool testMockBehaviorIsInSync)
         {
             var emptySource = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
@@ -356,9 +367,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             uninstaller.Uninstall(package.PackageDirectory);
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         public void GivenFailureAfterRestoreInstallWillRollback(bool testMockBehaviorIsInSync)
         {
             var source = GetTestLocalFeedPath();
@@ -393,9 +404,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             AssertInstallRollBack(fileSystem, store);
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         public void GivenSecondInstallInATransactionTheFirstInstallShouldRollback(bool testMockBehaviorIsInSync)
         {
             var source = GetTestLocalFeedPath();
@@ -442,9 +453,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             AssertInstallRollBack(fileSystem, store);
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         public void GivenFailureAfterInstallingLocalToolThePublishedPackageIsNotRolledBack(bool testMockBehaviorIsInSync)
         {
             var source = GetTestLocalFeedPath();
@@ -508,9 +519,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             fileSystem.Directory.Delete(localToolVersionDir, true);
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         public void GivenSecondInstallOfLocalToolItShouldNotThrowException(bool testMockBehaviorIsInSync)
         {
             var source = GetTestLocalFeedPath();
@@ -547,9 +558,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             a();
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         public void GivenSecondInstallWithoutATransactionTheFirstShouldNotRollback(bool testMockBehaviorIsInSync)
         {
             new RunExeCommand(Log, "dotnet", "nuget", "locals", "all", "--list")
@@ -603,9 +614,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                 .BeEmpty();
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         public void GivenAnInstalledPackageUninstallRemovesThePackage(bool testMockBehaviorIsInSync)
         {
             var source = GetTestLocalFeedPath();
@@ -630,9 +641,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             storeQuery.EnumeratePackages().Should().BeEmpty();
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         public void GivenAnInstalledPackageUninstallRollsbackWhenTransactionFails(bool testMockBehaviorIsInSync)
         {
             var source = GetTestLocalFeedPath();
@@ -666,9 +677,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             AssertPackageInstall(reporter, fileSystem, package, store, storeQuery);
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         public void GivenAnInstalledPackageUninstallRemovesThePackageWhenTransactionCommits(
             bool testMockBehaviorIsInSync)
         {
@@ -699,9 +710,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             storeQuery.EnumeratePackages().Should().BeEmpty();
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         public void GivenAPackageNameWithDifferentCaseItCanInstallThePackage(bool testMockBehaviorIsInSync)
         {
             var (store, storeQuery, downloader, uninstaller, reporter, fileSystem, testDir) = Setup(
@@ -720,7 +731,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             uninstaller.Uninstall(package.PackageDirectory);
         }
 
-        [Fact]
+        [TestMethod]
         public async Task GivenConcurrentInstallationsOnlyOneInstallsThePackage()
         {
             var source = GetTestLocalFeedPath();
@@ -738,7 +749,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                         targetFramework: _testTargetframework,
                         isGlobalTool: true,
                         verifySignatures: false),
-                    CancellationToken.None))
+                    TestContext.CancellationToken))
                 .ToArray();
 
             string expectedConflict = string.Format(
@@ -763,11 +774,11 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             uninstaller.Uninstall(package.PackageDirectory);
         }
 
-        [Fact]
+        [TestMethod]
         public async Task GivenPackageExtractionInProgressThePackageIsNotReportedAsInstalled()
         {
             string source = GetTestLocalFeedPath();
-            var root = _testAssetsManager.CreateTestDirectory();
+            var root = TestAssetsManager.CreateTestDirectory();
             var packagesRoot = new DirectoryPath(Path.Combine(root.Path, "packages"));
             var store = new ToolPackageStoreAndQuery(new DirectoryPath(Path.Combine(root.Path, "tools")));
             using var downloader = new TestableToolPackageDownloader(
@@ -787,7 +798,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                     packagesRoot.Value,
                     packageVersion,
                     packageSourceLocation),
-                CancellationToken.None);
+                TestContext.CancellationToken);
 
             try
             {
@@ -808,11 +819,11 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             downloader.IsInstalled(TestPackageId, packageVersion, packagesRoot.Value).Should().BeTrue();
         }
 
-        [Fact]
+        [TestMethod]
         public async Task GivenPackageHashPublicationInProgressThePackageIsNotReportedAsInstalled()
         {
             string source = GetTestLocalFeedPath();
-            var root = _testAssetsManager.CreateTestDirectory();
+            var root = TestAssetsManager.CreateTestDirectory();
             var packagesRoot = new DirectoryPath(Path.Combine(root.Path, "packages"));
             var store = new ToolPackageStoreAndQuery(new DirectoryPath(Path.Combine(root.Path, "tools")));
             using var downloader = new TestableToolPackageDownloader(
@@ -832,7 +843,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                     packagesRoot.Value,
                     packageVersion,
                     packageSourceLocation),
-                CancellationToken.None);
+                TestContext.CancellationToken);
 
             try
             {
@@ -869,13 +880,13 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             NupkgMetadataFileFormat.Read(metadataPath).ContentHash.Should().Be(expectedContentHash);
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         public async Task GivenMetadataPublicationFailsItPreservesThePackageForAnotherInstall(bool metadataPublished)
         {
             string source = GetTestLocalFeedPath();
-            var root = _testAssetsManager.CreateTestDirectory(identifier: metadataPublished.ToString());
+            var root = TestAssetsManager.CreateTestDirectory(identifier: metadataPublished.ToString());
             var packagesRoot = new DirectoryPath(Path.Combine(root.Path, "packages"));
             string runtimeJsonPath = Path.Combine(
                 SdkTestContext.Current.ToolsetUnderTest.SdkFolderUnderTest,
@@ -890,7 +901,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             Action failPublication = () =>
             {
                 metadataPublicationReached.SetResult();
-                continuePublication.Wait();
+                continuePublication.Wait(TestContext.CancellationToken);
                 throw new IOException("Simulated metadata publication failure.");
             };
             using var downloader = new TestableToolPackageDownloader(
@@ -907,21 +918,21 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             Task<NuGetVersion> download = Task.Run(() =>
             {
                 using FileStream installLock = ToolPackageDownloaderBase.AcquireToolInstallLock(
-                    packagesRoot, TestPackageId, packageVersion);
+                    packagesRoot, TestPackageId, packageVersion, cancellationToken: TestContext.CancellationToken);
                 return downloader.DownloadAndExtract(
                     TestPackageId,
                     downloader.CreatePackageDownloader(),
                     packagesRoot.Value,
                     packageVersion,
                     packageSourceLocation);
-            });
+            }, TestContext.CancellationToken);
 
             Task<IToolPackage> reuse;
             string publishedHash;
             try
             {
                 Task firstCompleted = await Task.WhenAny(metadataPublicationReached.Task, download)
-                    .WaitAsync(TimeSpan.FromSeconds(30));
+                    .WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
                 firstCompleted.Should().Be(metadataPublicationReached.Task);
                 publishedHash = File.ReadAllText(hashPath);
                 File.Exists(metadataPath).Should().Be(metadataPublished);
@@ -930,15 +941,15 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                     packageVersion,
                     packagesRoot,
                     packageSourceLocation,
-                    _testTargetframework));
+                    _testTargetframework), TestContext.CancellationToken);
                 if (metadataPublished)
                 {
-                    IToolPackage acceptedPackage = await reuse.WaitAsync(TimeSpan.FromSeconds(30));
+                    IToolPackage acceptedPackage = await reuse.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
                     File.Exists(acceptedPackage.Command.Executable.Value).Should().BeTrue();
                 }
                 else
                 {
-                    (await Task.WhenAny(reuse, Task.Delay(TimeSpan.FromMilliseconds(250))))
+                    (await Task.WhenAny(reuse, Task.Delay(TimeSpan.FromMilliseconds(250), TestContext.CancellationToken)))
                         .Should().NotBe(reuse, "NuGet must wait for the writer before it can repair the missing metadata");
                 }
             }
@@ -950,7 +961,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             Func<Task> awaitDownload = async () => await download;
             await awaitDownload.Should().ThrowAsync<IOException>()
                 .WithMessage("Simulated metadata publication failure.");
-            IToolPackage reusedPackage = await reuse.WaitAsync(TimeSpan.FromSeconds(30));
+            IToolPackage reusedPackage = await reuse.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
             File.Exists(reusedPackage.Command.Executable.Value).Should().BeTrue(
                 "metadata publication failure must not delete a package accepted by another install");
             File.ReadAllText(hashPath).Should().Be(publishedHash);
@@ -973,11 +984,11 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                 reader.GetContentHash(CancellationToken.None, () => publishedHash));
         }
 
-        [Fact]
+        [TestMethod]
         public async Task GivenNuGetsPackageLockToolInstallationWaitsForTheCanonicalWriter()
         {
             string source = GetTestLocalFeedPath();
-            var root = _testAssetsManager.CreateTestDirectory();
+            var root = TestAssetsManager.CreateTestDirectory();
             var packagesRoot = new DirectoryPath(Path.Combine(root.Path, "packages"));
             var store = new ToolPackageStoreAndQuery(new DirectoryPath(Path.Combine(root.Path, "tools")));
             using var downloader = new TestableToolPackageDownloader(
@@ -1000,9 +1011,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                     () =>
                     {
                         nugetLockAcquired.SetResult();
-                        releaseNuGetLock.Wait(CancellationToken.None);
+                        releaseNuGetLock.Wait(TestContext.CancellationToken);
                     }),
-                CancellationToken.None);
+                TestContext.CancellationToken);
             await nugetLockAcquired.Task;
 
             Task<NuGetVersion> download = Task.Run(
@@ -1012,11 +1023,11 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                     packagesRoot.Value,
                     packageVersion,
                     packageSourceLocation),
-                CancellationToken.None);
+                TestContext.CancellationToken);
 
             Task firstCompleted = await Task.WhenAny(
                 blockingDownloader.ExtractionStarted,
-                Task.Delay(TimeSpan.FromMilliseconds(250), CancellationToken.None));
+                Task.Delay(TimeSpan.FromMilliseconds(250), TestContext.CancellationToken));
             releaseNuGetLock.Set();
             await canonicalWriter;
             blockingDownloader.ContinueExtraction();
@@ -1029,10 +1040,10 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                 "NuGet's canonical completion marker prevents a later writer from clearing the published package");
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenADownloadedPackageWithAnotherIdentityItIsRejectedBeforeExtraction()
         {
-            var root = _testAssetsManager.CreateTestDirectory();
+            var root = TestAssetsManager.CreateTestDirectory();
             var packagesRoot = new DirectoryPath(Path.Combine(root.Path, "packages"));
             var store = new ToolPackageStoreAndQuery(new DirectoryPath(Path.Combine(root.Path, "tools")));
             using var downloader = new TestableToolPackageDownloader(
@@ -1081,11 +1092,11 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                 "the archive identity must never select a destination outside the requested lock");
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenACompleteCachedLocalToolInstallationDoesNotCreateALockFile()
         {
             string source = GetTestLocalFeedPath();
-            var root = _testAssetsManager.CreateTestDirectory();
+            var root = TestAssetsManager.CreateTestDirectory();
             string packagesRoot = Path.Combine(root.Path, "packages");
             var nugetConfigPath = new FilePath(Path.Combine(root.Path, "NuGet.config"));
             var fileSystem = new FileSystemWrapper();
@@ -1144,11 +1155,11 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                 "reusing a complete package must not require write access to the shared package root");
         }
 
-        [Fact]
+        [TestMethod]
         public async Task GivenOneLocalInstallFailsAfterPublicationAnotherInstallCanKeepUsingThePackage()
         {
             string source = GetTestLocalFeedPath();
-            var root = _testAssetsManager.CreateTestDirectory();
+            var root = TestAssetsManager.CreateTestDirectory();
             string packagesRoot = Path.Combine(root.Path, "packages");
             var nugetConfigPath = new FilePath(Path.Combine(root.Path, "NuGet.config"));
             var fileSystem = new FileSystemWrapper();
@@ -1176,7 +1187,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                     _testTargetframework,
                     isGlobalTool: false,
                     verifySignatures: false),
-                CancellationToken.None);
+                TestContext.CancellationToken);
 
             Task firstCompleted = await Task.WhenAny(failingDownloader.AssetCreationStarted, failingInstall);
             firstCompleted.Should().Be(
@@ -1207,10 +1218,10 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                 "a later failure must not remove a shared package that another install already reused");
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenAStaleLockFileInstallationCanAcquireTheLock()
         {
-            DirectoryPath root = new(_testAssetsManager.CreateTestDirectory().Path);
+            DirectoryPath root = new(TestAssetsManager.CreateTestDirectory().Path);
             NuGetVersion version = NuGetVersion.Parse(TestPackageVersion);
             string lockFilePath = ToolPackageDownloaderBase.GetToolInstallLockFilePath(root, TestPackageId, version);
             Directory.CreateDirectory(Path.GetDirectoryName(lockFilePath)!);
@@ -1222,21 +1233,21 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                 version,
                 initialWaitTimeout: TimeSpan.Zero,
                 waitTimeout: TimeSpan.FromSeconds(1),
-                cancellationToken: CancellationToken.None);
+                cancellationToken: TestContext.CancellationToken);
 
             installLock.Should().NotBeNull();
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenAContendedLockInstallationTimesOut()
         {
-            DirectoryPath root = new(_testAssetsManager.CreateTestDirectory().Path);
+            DirectoryPath root = new(TestAssetsManager.CreateTestDirectory().Path);
             NuGetVersion version = NuGetVersion.Parse(TestPackageVersion);
             using FileStream heldLock = ToolPackageDownloaderBase.AcquireToolInstallLock(
                 root,
                 TestPackageId,
                 version,
-                cancellationToken: CancellationToken.None);
+                cancellationToken: TestContext.CancellationToken);
             var reporter = new BufferedReporter();
             Action acquire = () =>
             {
@@ -1247,7 +1258,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                     initialWaitTimeout: TimeSpan.Zero,
                     waitTimeout: TimeSpan.FromMilliseconds(50),
                     errorReporter: reporter,
-                    cancellationToken: CancellationToken.None);
+                    cancellationToken: TestContext.CancellationToken);
             };
 
             acquire.Should().Throw<ToolPackageException>()
@@ -1269,16 +1280,16 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             }
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenAContendedLockInstallationCanBeCanceled()
         {
-            DirectoryPath root = new(_testAssetsManager.CreateTestDirectory().Path);
+            DirectoryPath root = new(TestAssetsManager.CreateTestDirectory().Path);
             NuGetVersion version = NuGetVersion.Parse(TestPackageVersion);
             using FileStream heldLock = ToolPackageDownloaderBase.AcquireToolInstallLock(
                 root,
                 TestPackageId,
                 version,
-                cancellationToken: CancellationToken.None);
+                cancellationToken: TestContext.CancellationToken);
             using var cancellationTokenSource = new CancellationTokenSource();
             var reporter = new CancelingReporter(cancellationTokenSource);
             Action acquire = () =>
@@ -1296,13 +1307,13 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             reporter.Lines.Should().ContainSingle();
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenARootWithNonAsciiCharacterInstallSucceeds()
         {
             var surrogate = char.ConvertFromUtf32(int.Parse("2A601", NumberStyles.HexNumber));
             string nonAscii = "ab Ṱ̺̺̕o 田中さん åä," + surrogate;
 
-            var root = _testAssetsManager.CreateTestDirectory(testName: nonAscii, identifier: "root");
+            var root = TestAssetsManager.CreateTestDirectory(testName: nonAscii, identifier: "root");
             var reporter = new BufferedReporter();
             var fileSystem = new FileSystemWrapper();
             var store = new ToolPackageStoreAndQuery(new DirectoryPath(root.Path));
@@ -1332,9 +1343,9 @@ namespace Microsoft.DotNet.PackageInstall.Tests
         }
 
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
         // repro https://github.com/dotnet/cli/issues/9409
         public void GivenAComplexVersionRangeInstallSucceeds(bool testMockBehaviorIsInSync)
         {
@@ -1359,9 +1370,10 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             uninstaller.Uninstall(package.PackageDirectory);
         }
 
-        [UnixOnlyTheory]
-        [InlineData(false)]
-        [InlineData(true)]
+        [TestMethod]
+        [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+        [DataRow(false)]
+        [DataRow(true)]
         // repro https://github.com/dotnet/cli/issues/10101
         public void GivenAPackageWithCasingAndenUSPOSIXInstallSucceeds(bool testMockBehaviorIsInSync)
         {
@@ -1457,7 +1469,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
                 [CallerMemberName] string callingMethod = "",
                 string identiifer = null)
         {
-            var root = new DirectoryPath(_testAssetsManager.CreateTestDirectory(callingMethod, identifier: useMock.ToString() + identiifer).Path);
+            var root = new DirectoryPath(TestAssetsManager.CreateTestDirectory(callingMethod, identifier: useMock.ToString() + identiifer).Path);
             var reporter = new BufferedReporter();
 
             IFileSystem fileSystem;
@@ -1550,7 +1562,7 @@ namespace Microsoft.DotNet.PackageInstall.Tests
         private static readonly IEnumerable<NuGetFramework> TestFrameworks = new NuGetFramework[] { NuGetFramework.Parse(ToolPackageDownloaderMock2.DefaultTargetFramework) };
         private static readonly VerbosityOptions TestVerbosity = new VerbosityOptions();
 
-        private readonly TestToolBuilder ToolBuilder;
+        public ToolPackageDownloaderTests() { }
 
         private sealed class TestableToolPackageDownloader : ToolPackageDownloader, IDisposable
         {
@@ -1772,11 +1784,13 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             public Task<(NuGetVersion version, PackageSource source)> GetBestPackageVersionAndSourceAsync(
                 PackageId packageId,
                 VersionRange versionRange,
-                PackageSourceLocation packageSourceLocation = null) =>
+                PackageSourceLocation packageSourceLocation = null,
+                CancellationToken cancellationToken = default) =>
                 _inner.GetBestPackageVersionAndSourceAsync(
                     packageId,
                     versionRange,
-                    packageSourceLocation);
+                    packageSourceLocation,
+                    cancellationToken);
 
             public void Dispose() => _continueExtraction.Dispose();
         }
@@ -1830,13 +1844,72 @@ namespace Microsoft.DotNet.PackageInstall.Tests
             public Task<(NuGetVersion version, PackageSource source)> GetBestPackageVersionAndSourceAsync(
                 PackageId packageId,
                 VersionRange versionRange,
-                PackageSourceLocation packageSourceLocation = null) =>
+                PackageSourceLocation packageSourceLocation = null,
+                CancellationToken cancellationToken = default) =>
                 throw new NotSupportedException();
         }
 
-        public ToolPackageDownloaderTests(ITestOutputHelper log, TestToolBuilder toolBuilder) : base(log)
+        [TestMethod]
+        public void GivenAToolWithHigherFrameworkItShowsAppropriateErrorMessage()
         {
-            ToolBuilder = toolBuilder;
+            // Create a mock tool package with net99.0 framework to simulate a tool requiring a higher .NET version
+            var testDir = TestAssetsManager.CreateTestDirectory();
+            var fileSystem = new FileSystemWrapper();
+            var packageId = new PackageId("test.tool.higher.framework");
+            var packageVersion = new NuGetVersion("1.0.0");
+            var packageRoot = new DirectoryPath(testDir.Path).WithSubDirectories(".store", packageId.ToString(), packageVersion.ToNormalizedString());
+
+            // Create the package directory structure with net99.0 framework
+            var toolsPath = Path.Combine(packageRoot.Value, "tools", "net99.0", "any");
+            fileSystem.Directory.CreateDirectory(toolsPath);
+
+            // Create DotnetToolSettings.xml
+            var settingsContent = @"<?xml version=""1.0"" encoding=""utf-8""?>
+<DotNetCliTool Version=""1"">
+  <Commands>
+    <Command Name=""test-tool"" EntryPoint=""test.dll"" Runner=""dotnet"" />
+  </Commands>
+</DotNetCliTool>";
+            fileSystem.File.WriteAllText(Path.Combine(toolsPath, "DotnetToolSettings.xml"), settingsContent);
+
+            // Create a dummy assembly file
+            fileSystem.File.WriteAllText(Path.Combine(toolsPath, "test.dll"), "dummy");
+
+            // Create an empty asset file (simulating NuGet restore with no compatible frameworks)
+            var assetFilePath = Path.Combine(packageRoot.Value, "project.assets.json");
+            var currentFramework = $"net{Environment.Version.Major}.{Environment.Version.Minor}";
+            var assetFileContents = $$"""
+                {
+                  "version": 3,
+                  "targets": {
+                    "{{currentFramework}}/{{RuntimeInformation.RuntimeIdentifier}}": {
+                      "{{packageId}}/{{packageVersion}}": {
+                        "type": "package",
+                        "tools": {
+                        }
+                      }
+                    }
+                  },
+                  "libraries": {},
+                  "projectFileDependencyGroups": {}
+                }
+                """;
+            fileSystem.File.WriteAllText(assetFilePath, assetFileContents);
+
+            // Try to create a ToolPackageInstance, which should throw an informative error
+            Action action = () =>
+            {
+                _ = new ToolPackageInstance(
+                    packageId,
+                    packageVersion,
+                    new DirectoryPath(testDir.Path).WithSubDirectories(".store"),
+                    packageRoot,
+                    fileSystem);
+            };
+
+            action.Should().Throw<GracefulException>()
+                .WithMessage("*requires a higher version of .NET*")
+                .WithMessage("*.NET 99*");
         }
     }
 }

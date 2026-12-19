@@ -17,19 +17,21 @@ using Microsoft.DotNet.Cli.Commands;
 
 namespace Microsoft.DotNet.Cli.Workload.Install.Tests
 {
+    [TestClass]
     public class GivenDotnetWorkloadInstall : SdkTest
     {
         private readonly BufferedReporter _reporter;
         private readonly string _manifestPath;
 
-        public GivenDotnetWorkloadInstall(ITestOutputHelper log) : base(log)
+        public GivenDotnetWorkloadInstall()
         {
             _reporter = new BufferedReporter();
-            _manifestPath = Path.Combine(_testAssetsManager.GetAndValidateTestProjectDirectory("SampleManifest"), "Sample.json");
+            _manifestPath = Path.Combine(TestAssetsManager.GetAndValidateTestProjectDirectory("SampleManifest"), "Sample.json");
         }
 
         // These two tests hit an IOException when run in helix on non-windows
-        [WindowsOnlyFact]
+        [TestMethod]
+        [OSCondition(OperatingSystems.Windows)]
         public void GivenWorkloadInstallItErrorsOnFakeWorkloadName()
         {
             var command = new DotnetCommand(Log);
@@ -43,15 +45,15 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
                 .HaveStdErrContaining(string.Format(CliCommandStrings.WorkloadNotRecognized, "fake"));
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenWorkloadInstallItGracefullyErrorsOnInvalidWorkloadName()
         {
             const string invalidWorkloadId = "../fake";
-            var testDirectory = _testAssetsManager.CreateTestDirectory().Path;
+            var testDirectory = TestAssetsManager.CreateTestDirectory().Path;
             var dotnetRoot = Path.Combine(testDirectory, "dotnet");
             var workloadResolver = WorkloadResolver.CreateForTests(new MockManifestProvider(new[] { _manifestPath }), dotnetRoot);
             var workloadResolverFactory = new MockWorkloadResolverFactory(dotnetRoot, "6.0.100", workloadResolver);
-            var parseResult = Parser.Parse(new string[] { "dotnet", "workload", "install", invalidWorkloadId, "--skip-manifest-update" });
+            var parseResult = Parser.Parse(["dotnet", "workload", "install", invalidWorkloadId, "--skip-manifest-update"]);
             var command = new WorkloadInstallCommand(
                 parseResult,
                 reporter: _reporter,
@@ -61,11 +63,11 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
                 workloadManifestUpdater: new MockWorkloadManifestUpdater(),
                 tempDirPath: testDirectory);
 
-            var exceptionThrown = Assert.Throws<GracefulException>(() => command.Execute());
+            var exceptionThrown = Assert.ThrowsExactly<GracefulException>(() => command.Execute());
             exceptionThrown.Message.Should().Be(string.Format(CliCommandStrings.WorkloadNotRecognized, invalidWorkloadId));
         }
 
-        [Fact(Skip = "https://github.com/dotnet/sdk/issues/26624")]
+        [TestMethod]
         public void ItErrorUsingSkipManifestAndRollback()
         {
             var command = new DotnetCommand(Log);
@@ -76,15 +78,15 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
                 .Should()
                 .Fail()
                 .And
-                .HaveStdErrContaining(string.Format(CliCommandStrings.CannotCombineSkipManifestAndRollback, "skip-manifest-update", "from-rollback-file"));
+                .HaveStdErrContaining(string.Format(CliCommandStrings.CannotCombineSkipManifestAndRollback, "--skip-manifest-update", "--from-rollback-file"));
         }
 
 
-        [Theory]
-        [InlineData(true, "6.0.100")]
-        [InlineData(true, "6.0.101")]
-        [InlineData(true, "6.0.102-preview1")]
-        [InlineData(false, "6.0.100")]
+        [TestMethod]
+        [DataRow(true, "6.0.100")]
+        [DataRow(true, "6.0.101")]
+        [DataRow(true, "6.0.102-preview1")]
+        [DataRow(false, "6.0.100")]
         public void GivenWorkloadInstallItCanInstallPacks(bool userLocal, string sdkVersion)
         {
             var mockWorkloadIds = new WorkloadId[] { new WorkloadId("xamarin-android") };
@@ -101,18 +103,18 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             installer.InstalledPacks.Where(pack => pack.Id.ToString().Contains("Android")).Count().Should().Be(8);
         }
 
-        [Theory]
-        [InlineData(true, "6.0.100")]
-        [InlineData(true, "6.0.101")]
-        [InlineData(true, "6.0.102-preview1")]
-        [InlineData(false, "6.0.100")]
+        [TestMethod]
+        [DataRow(true, "6.0.100")]
+        [DataRow(true, "6.0.101")]
+        [DataRow(true, "6.0.102-preview1")]
+        [DataRow(false, "6.0.100")]
         public void GivenWorkloadInstallItCanRollBackPackInstallation(bool userLocal, string sdkVersion)
         {
             var mockWorkloadIds = new WorkloadId[] { new WorkloadId("xamarin-android"), new WorkloadId("xamarin-android-build") };
             var parseResult = Parser.Parse(new string[] { "dotnet", "workload", "install", "xamarin-android", "xamarin-android-build", "--skip-manifest-update" });
             (_, var installManager, var installer, var workloadResolver, _, _, _) = GetTestInstallers(parseResult, userLocal, sdkVersion, failingWorkload: "xamarin-android-build", installedFeatureBand: sdkVersion);
 
-            var exceptionThrown = Assert.Throws<GracefulException>(() => installManager.Execute());
+            var exceptionThrown = Assert.ThrowsExactly<GracefulException>(() => installManager.Execute());
             exceptionThrown.Message.Should().Contain("Failing workload: xamarin-android-build");
 
             var expectedPacks = mockWorkloadIds
@@ -124,11 +126,11 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             installer.InstallationRecordRepository.WorkloadInstallRecord.Should().BeEmpty();
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenWorkloadInstallOnFailingRollbackItDisplaysTopLevelError()
         {
             var mockWorkloadIds = new WorkloadId[] { new WorkloadId("xamarin-android"), new WorkloadId("xamarin-android-build") };
-            var testDirectory = _testAssetsManager.CreateTestDirectory().Path;
+            var testDirectory = TestAssetsManager.CreateTestDirectory().Path;
             var dotnetRoot = Path.Combine(testDirectory, "dotnet");
             var installer = new MockPackWorkloadInstaller(failingWorkload: "xamarin-android-build", failingRollback: true);
             var workloadResolver = WorkloadResolver.CreateForTests(new MockManifestProvider(new[] { _manifestPath }), dotnetRoot);
@@ -137,16 +139,16 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
 
             var installManager = new WorkloadInstallCommand(parseResult, reporter: _reporter, workloadResolverFactory, workloadInstaller: installer);
 
-            var exceptionThrown = Assert.Throws<GracefulException>(() => installManager.Execute());
+            var exceptionThrown = Assert.ThrowsExactly<GracefulException>(() => installManager.Execute());
             exceptionThrown.Message.Should().Contain("Failing workload: xamarin-android-build");
             string.Join(" ", _reporter.Lines).Should().Contain("Rollback failure");
         }
 
-        [Theory]
-        [InlineData(true, "6.0.100")]
-        [InlineData(true, "6.0.101")]
-        [InlineData(true, "6.0.102-preview1")]
-        [InlineData(false, "6.0.100")]
+        [TestMethod]
+        [DataRow(true, "6.0.100")]
+        [DataRow(true, "6.0.101")]
+        [DataRow(true, "6.0.102-preview1")]
+        [DataRow(false, "6.0.100")]
         public void GivenWorkloadInstallItCanUpdateAdvertisingManifests(bool userLocal, string sdkVersion)
         {
             var parseResult = Parser.Parse(new string[] { "dotnet", "workload", "install", "xamarin-android" });
@@ -161,12 +163,12 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             manifestUpdater.UpdateAdvertisingManifestsCallCount.Should().Be(1);
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenWorkloadInstallItWarnsOnGarbageCollectionFailure()
         {
             _reporter.Clear();
             var mockWorkloadIds = new WorkloadId[] { new WorkloadId("xamarin-android"), new WorkloadId("xamarin-android-build") };
-            var testDirectory = _testAssetsManager.CreateTestDirectory().Path;
+            var testDirectory = TestAssetsManager.CreateTestDirectory().Path;
             var dotnetRoot = Path.Combine(testDirectory, "dotnet");
             var installer = new MockPackWorkloadInstaller(failingGarbageCollection: true);
             var workloadResolver = WorkloadResolver.CreateForTests(new MockManifestProvider(new[] { _manifestPath }), dotnetRoot);
@@ -180,7 +182,7 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             string.Join(" ", _reporter.Lines).Should().Contain("Failing garbage collection");
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenInfoOptionWorkloadBaseCommandAcceptsThatOption()
         {
             var command = new DotnetCommand(Log);
@@ -192,14 +194,14 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             commandResult.Should().Pass();
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenNoWorkloadsInstalledInfoOptionRemarksOnThat()
         {
             // We can't easily mock the end to end process of installing a workload and testing --info on it so we are adding that to the manual testing document.
             // However, we can test a setup where no workloads are installed and --info is provided.
 
             _reporter.Clear();
-            var testDirectory = _testAssetsManager.CreateTestDirectory().Path;
+            var testDirectory = TestAssetsManager.CreateTestDirectory().Path;
             var dotnetRoot = Path.Combine(testDirectory, "dotnet");
             var workloadResolver = WorkloadResolver.CreateForTests(new MockManifestProvider(new[] { _manifestPath }), dotnetRoot);
 
@@ -208,7 +210,7 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             _reporter.Lines.Should().Contain("There are no installed workloads to display.");
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenBadOptionWorkloadBaseInformsRequiredCommandWasNotProvided()
         {
             _reporter.Clear();
@@ -223,11 +225,11 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
                 .HaveStdErrContaining("'--infoz'"); // we should complain about the bad option not being recognized
         }
 
-        [Theory]
-        [InlineData(true, "6.0.100")]
-        [InlineData(true, "6.0.101")]
-        [InlineData(true, "6.0.102-preview1")]
-        [InlineData(false, "6.0.100")]
+        [TestMethod]
+        [DataRow(true, "6.0.100")]
+        [DataRow(true, "6.0.101")]
+        [DataRow(true, "6.0.102-preview1")]
+        [DataRow(false, "6.0.100")]
         public void GivenWorkloadInstallItCanUpdateInstalledManifests(bool userLocal, string sdkVersion)
         {
             var parseResult =
@@ -251,11 +253,11 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             installer.InstalledManifests[0].offlineCache.Should().Be(null);
         }
 
-        [Theory]
-        [InlineData(true, "6.0.100")]
-        [InlineData(true, "6.0.101")]
-        [InlineData(true, "6.0.102-preview1")]
-        [InlineData(false, "6.0.100")]
+        [TestMethod]
+        [DataRow(true, "6.0.100")]
+        [DataRow(true, "6.0.101")]
+        [DataRow(true, "6.0.102-preview1")]
+        [DataRow(false, "6.0.100")]
         public void GivenWorkloadInstallFromCacheItInstallsCachedManifest(bool userLocal, string sdkVersion)
         {
             var featureBand = new SdkFeatureBand(sdkVersion);
@@ -264,7 +266,7 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
                     {
                         new(new ManifestVersionUpdate(new ManifestId("mock-manifest"), new ManifestVersion("2.0.0"), featureBand.ToString()), null)
                     };
-            var cachePath = Path.Combine(_testAssetsManager.CreateTestDirectory(identifier: AppendForUserLocal("mockCache_", userLocal) + sdkVersion).Path,
+            var cachePath = Path.Combine(TestAssetsManager.CreateTestDirectory(identifier: AppendForUserLocal("mockCache_", userLocal) + sdkVersion).Path,
                 "mockCachePath");
             var parseResult = Parser.Parse(new string[]
             {
@@ -282,14 +284,14 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             installer.InstalledManifests[0].offlineCache.Should().Be(new DirectoryPath(cachePath));
         }
 
-        [Theory]
-        [InlineData(true, "6.0.100")]
-        [InlineData(true, "6.0.101")]
-        [InlineData(true, "6.0.102-preview1")]
-        [InlineData(false, "6.0.100")]
+        [TestMethod]
+        [DataRow(true, "6.0.100")]
+        [DataRow(true, "6.0.101")]
+        [DataRow(true, "6.0.102-preview1")]
+        [DataRow(false, "6.0.100")]
         public void GivenWorkloadInstallItCanDownloadToOfflineCache(bool userLocal, string sdkVersion)
         {
-            var cachePath = Path.Combine(_testAssetsManager.CreateTestDirectory(identifier: AppendForUserLocal("mockCache_", userLocal) + sdkVersion).Path, "mockCachePath");
+            var cachePath = Path.Combine(TestAssetsManager.CreateTestDirectory(identifier: AppendForUserLocal("mockCache_", userLocal) + sdkVersion).Path, "mockCachePath");
             var parseResult = Parser.Parse(new string[] { "dotnet", "workload", "install", "xamarin-android", "--download-to-cache", cachePath });
             (_, var installManager, _, _, var manifestUpdater, var packageDownloader, _) = GetTestInstallers(parseResult, userLocal, sdkVersion, tempDirManifestPath: _manifestPath, installedFeatureBand: sdkVersion);
 
@@ -305,11 +307,11 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             }
         }
 
-        [Theory]
-        [InlineData(true, "6.0.100")]
-        [InlineData(true, "6.0.101")]
-        [InlineData(true, "6.0.102-preview1")]
-        [InlineData(false, "6.0.100")]
+        [TestMethod]
+        [DataRow(true, "6.0.100")]
+        [DataRow(true, "6.0.101")]
+        [DataRow(true, "6.0.102-preview1")]
+        [DataRow(false, "6.0.100")]
         public void GivenWorkloadInstallItCanInstallFromOfflineCache(bool userLocal, string sdkVersion)
         {
             var mockWorkloadIds = new WorkloadId[] { new WorkloadId("xamarin-android") };
@@ -327,11 +329,11 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             nugetDownloader.DownloadCallParams.Count().Should().Be(0);
         }
 
-        [Theory]
-        [InlineData(true, "6.0.100")]
-        [InlineData(true, "6.0.101")]
-        [InlineData(true, "6.0.102-preview1")]
-        [InlineData(false, "6.0.100")]
+        [TestMethod]
+        [DataRow(true, "6.0.100")]
+        [DataRow(true, "6.0.101")]
+        [DataRow(true, "6.0.102-preview1")]
+        [DataRow(false, "6.0.100")]
         public void GivenWorkloadInstallItPrintsDownloadUrls(bool userLocal, string sdkVersion)
         {
             var parseResult = Parser.Parse(new string[] { "dotnet", "workload", "install", "xamarin-android", "--print-download-link-only" });
@@ -343,12 +345,12 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             string.Join(" ", _reporter.Lines).Should().Contain("http://mock-url/mock-manifest-package.1.0.5.nupkg");
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenWorkloadInstallItErrorsOnUnsupportedPlatform()
         {
             var mockWorkloadId = "unsupported";
-            var manifestPath = Path.Combine(_testAssetsManager.GetAndValidateTestProjectDirectory("SampleManifest"), "UnsupportedPlatform.json");
-            var testDirectory = _testAssetsManager.CreateTestDirectory().Path;
+            var manifestPath = Path.Combine(TestAssetsManager.GetAndValidateTestProjectDirectory("SampleManifest"), "UnsupportedPlatform.json");
+            var testDirectory = TestAssetsManager.CreateTestDirectory().Path;
             var dotnetRoot = Path.Combine(testDirectory, "dotnet");
             var installer = new MockPackWorkloadInstaller();
             var workloadResolver = WorkloadResolver.CreateForTests(new MockManifestProvider(new[] { manifestPath }), dotnetRoot);
@@ -360,20 +362,20 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             var command = new WorkloadInstallCommand(parseResult, reporter: _reporter, workloadResolverFactory, workloadInstaller: installer,
                 nugetPackageDownloader: nugetDownloader, workloadManifestUpdater: manifestUpdater);
 
-            var exceptionThrown = Assert.Throws<GracefulException>(() => command.Execute());
+            var exceptionThrown = Assert.ThrowsExactly<GracefulException>(() => command.Execute());
             exceptionThrown.Message.Should().Be(String.Format(CliCommandStrings.WorkloadInstallationFailed, String.Format(CliCommandStrings.WorkloadNotSupportedOnPlatform, mockWorkloadId)));
         }
 
-        [Theory]
-        [InlineData(true)]
-        [InlineData(false)]
+        [TestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
         public void GivenWorkloadInstallItDoesNotRemoveOldInstallsOnRollback(bool userLocal)
         {
-            var testDirectory = _testAssetsManager.CreateTestDirectory(identifier: userLocal ? "userlocal" : "default").Path;
+            var testDirectory = TestAssetsManager.CreateTestDirectory(identifier: userLocal ? "userlocal" : "default").Path;
             var dotnetRoot = Path.Combine(testDirectory, "dotnet");
             var userProfileDir = Path.Combine(testDirectory, "user-profile");
             var tmpDir = Path.Combine(testDirectory, "tmp");
-            var manifestPath = Path.Combine(_testAssetsManager.GetAndValidateTestProjectDirectory("SampleManifest"), "MockWorkloadsSample.json");
+            var manifestPath = Path.Combine(TestAssetsManager.GetAndValidateTestProjectDirectory("SampleManifest"), "MockWorkloadsSample.json");
             var workloadResolver = WorkloadResolver.CreateForTests(new MockManifestProvider(new[] { manifestPath }), dotnetRoot, userLocal, userProfileDir);
             var nugetDownloader = new FailingNuGetPackageDownloader(tmpDir);
             var manifestUpdater = new MockWorkloadManifestUpdater();
@@ -398,7 +400,7 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             installParseResult = Parser.Parse(new string[] { "dotnet", "workload", "install", installingWorkload });
             installCommand = new WorkloadInstallCommand(installParseResult, reporter: _reporter, workloadResolverFactory, nugetPackageDownloader: nugetDownloader,
                 workloadManifestUpdater: manifestUpdater, tempDirPath: testDirectory);
-            var exceptionThrown = Assert.Throws<GracefulException>(() => installCommand.Execute());
+            var exceptionThrown = Assert.ThrowsExactly<GracefulException>(() => installCommand.Execute());
             exceptionThrown.Message.Should().Contain("Test Failure");
 
             // Existing installation is still present
@@ -413,14 +415,14 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             installPacks.Count().Should().Be(3);
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenWorkloadInstallItTreatsPreviewsAsSeparateFeatureBands()
         {
-            var testDirectory = _testAssetsManager.CreateTestDirectory().Path;
+            var testDirectory = TestAssetsManager.CreateTestDirectory().Path;
             var dotnetRoot = Path.Combine(testDirectory, "dotnet");
             var userProfileDir = Path.Combine(testDirectory, "user-profile");
             var tmpDir = Path.Combine(testDirectory, "tmp");
-            var manifestPath = Path.Combine(_testAssetsManager.GetAndValidateTestProjectDirectory("SampleManifest"), "MockWorkloadsSample.json");
+            var manifestPath = Path.Combine(TestAssetsManager.GetAndValidateTestProjectDirectory("SampleManifest"), "MockWorkloadsSample.json");
 
             var manifestUpdater = new MockWorkloadManifestUpdater();
             var prev7SdkFeatureVersion = "6.0.100-preview.7.21379.14";
@@ -490,7 +492,7 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
                 string installedFeatureBand = null)
         {
             _reporter.Clear();
-            var testDirectory = _testAssetsManager.CreateTestDirectory(testName: testName, identifier: (userLocal ? "userlocal" : "default") + sdkVersion).Path;
+            var testDirectory = TestAssetsManager.CreateTestDirectory(testName: testName, identifier: (userLocal ? "userlocal" : "default") + sdkVersion).Path;
             var dotnetRoot = Path.Combine(testDirectory, "dotnet");
             var userProfileDir = Path.Combine(testDirectory, "user-profile");
             var workloadResolver = WorkloadResolver.CreateForTests(new MockManifestProvider(new[] { _manifestPath }), dotnetRoot);
@@ -518,15 +520,15 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             return (testDirectory, installManager, installer, workloadResolver, manifestUpdater, nugetDownloader, workloadResolverFactory);
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenWorkloadInstallItErrorsOnInvalidWorkloadRollbackFile()
         {
             _reporter.Clear();
-            var testDirectory = _testAssetsManager.CreateTestDirectory().Path;
+            var testDirectory = TestAssetsManager.CreateTestDirectory().Path;
             var dotnetRoot = Path.Combine(testDirectory, "dotnet");
             var userProfileDir = Path.Combine(testDirectory, "user-profile");
             var tmpDir = Path.Combine(testDirectory, "tmp");
-            var manifestPath = Path.Combine(_testAssetsManager.GetAndValidateTestProjectDirectory("SampleManifest"), "MockWorkloadsSample.json");
+            var manifestPath = Path.Combine(TestAssetsManager.GetAndValidateTestProjectDirectory("SampleManifest"), "MockWorkloadsSample.json");
             var workloadResolver = WorkloadResolver.CreateForTests(new MockManifestProvider(new[] { manifestPath }), dotnetRoot);
             var sdkFeatureVersion = "6.0.100";
             var workload = "mock-1";
@@ -539,20 +541,20 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             var installCommand = new WorkloadInstallCommand(installParseResult, reporter: _reporter, workloadResolverFactory, nugetPackageDownloader: new MockNuGetPackageDownloader(tmpDir),
                 tempDirPath: testDirectory);
 
-            var ex = Assert.Throws<GracefulException>(() => installCommand.Execute());
+            var ex = Assert.ThrowsExactly<GracefulException>(() => installCommand.Execute());
             ex.Message.Should().StartWith("Workload installation failed:");
             string.Join(" ", _reporter.Lines).Should().Contain("Workload installation failed.");
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenWorkloadInstallItWarnsWhenManifestFromRollbackFileIsntInstalled()
         {
             _reporter.Clear();
-            var testDirectory = _testAssetsManager.CreateTestDirectory().Path;
+            var testDirectory = TestAssetsManager.CreateTestDirectory().Path;
             var dotnetRoot = Path.Combine(testDirectory, "dotnet");
             var userProfileDir = Path.Combine(testDirectory, "user-profile");
             var tmpDir = Path.Combine(testDirectory, "tmp");
-            var manifestPath = Path.Combine(_testAssetsManager.GetAndValidateTestProjectDirectory("SampleManifest"), "MockWorkloadsSample.json");
+            var manifestPath = Path.Combine(TestAssetsManager.GetAndValidateTestProjectDirectory("SampleManifest"), "MockWorkloadsSample.json");
             var workloadResolver = WorkloadResolver.CreateForTests(new MockManifestProvider(new[] { manifestPath }), dotnetRoot);
             var sdkFeatureVersion = "6.0.100";
             var workload = "mock-1";
@@ -569,14 +571,14 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             string.Join(" ", _reporter.Lines).Should().Contain("Invalid rollback definition. The manifest IDs in rollback definition");
         }
 
-        [Fact]
+        [TestMethod]
         public void GivenWorkloadInstallItWarnsWhenTheWorkloadIsAlreadyInstalled()
         {
-            var testDirectory = _testAssetsManager.CreateTestDirectory().Path;
+            var testDirectory = TestAssetsManager.CreateTestDirectory().Path;
             var dotnetRoot = Path.Combine(testDirectory, "dotnet");
             var userProfileDir = Path.Combine(testDirectory, "user-profile");
             var tmpDir = Path.Combine(testDirectory, "tmp");
-            var manifestPath = Path.Combine(_testAssetsManager.GetAndValidateTestProjectDirectory("SampleManifest"), "MockWorkloadsSample.json");
+            var manifestPath = Path.Combine(TestAssetsManager.GetAndValidateTestProjectDirectory("SampleManifest"), "MockWorkloadsSample.json");
             var workloadResolver = WorkloadResolver.CreateForTests(new MockManifestProvider(new[] { manifestPath }), dotnetRoot, false, userProfileDir);
             var manifestUpdater = new MockWorkloadManifestUpdater();
             var sdkFeatureVersion = "6.0.100";
@@ -606,7 +608,8 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             Directory.GetFiles(installRecordPath).Count().Should().Be(2);
         }
 
-        [Fact(Skip = "https://github.com/dotnet/sdk/issues/25175")]
+        [TestMethod]
+        [Ignore("https://github.com/dotnet/sdk/issues/25175")]
         public void HideManifestUpdateCheckWhenVerbosityIsQuiet()
         {
             var command = new DotnetCommand(Log);
@@ -621,9 +624,10 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
         }
 
 
-        [Theory(Skip = "https://github.com/dotnet/sdk/issues/25175")]
-        [InlineData("--verbosity:minimal")]
-        [InlineData("--verbosity:normal")]
+        [TestMethod]
+        [Ignore("https://github.com/dotnet/sdk/issues/25175")]
+        [DataRow("--verbosity:minimal")]
+        [DataRow("--verbosity:normal")]
         public void HideManifestUpdatesWhenVerbosityIsMinimalOrNormal(string verbosityFlag)
         {
             var command = new DotnetCommand(Log);
@@ -637,9 +641,10 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
                 .NotHaveStdOutContaining(CliCommandStrings.AdManifestUpdated);
         }
 
-        [Theory(Skip = "https://github.com/dotnet/sdk/issues/25175")]
-        [InlineData("--verbosity:detailed")]
-        [InlineData("--verbosity:diagnostic")]
+        [TestMethod]
+        [Ignore("https://github.com/dotnet/sdk/issues/25175")]
+        [DataRow("--verbosity:detailed")]
+        [DataRow("--verbosity:diagnostic")]
         public void ShowManifestUpdatesWhenVerbosityIsDetailedOrDiagnostic(string verbosityFlag)
         {
             string sdkFeatureBand = "6.0.300";

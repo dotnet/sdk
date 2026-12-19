@@ -1,4 +1,4 @@
-﻿// Licensed to the .NET Foundation under one or more agreements.
+// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Collections.Immutable;
@@ -8,9 +8,10 @@ using System.Text.RegularExpressions;
 
 namespace Microsoft.DotNet.Cli.New.IntegrationTests
 {
+    [TestClass]
     public class DotnetNewTestTemplatesTests : BaseIntegrationTest
     {
-        private readonly ITestOutputHelper _log;
+        private ITestOutputHelper _log => Log;
 
         private static readonly ImmutableArray<string> SupportedTargetFrameworks =
         [
@@ -30,9 +31,10 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
             ("nunit-playwright", new[] { Languages.CSharp }, false, false),
         ];
 
-        public DotnetNewTestTemplatesTests(ITestOutputHelper log) : base(log)
+        private static readonly string PackagesJsonPath = Path.Combine(SdkTestContext.Current.TestPackages, "cgmanifest.json");
+
+        public DotnetNewTestTemplatesTests()
         {
-            _log = log;
         }
 
         public static class Languages
@@ -46,6 +48,12 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
 
         private class NullTestOutputHelper : ITestOutputHelper
         {
+            public string Output => string.Empty;
+
+            public void Write(string message) { }
+
+            public void Write(string format, params object[] args) { }
+
             public void WriteLine(string message) { }
 
             public void WriteLine(string format, params object[] args) { }
@@ -76,8 +84,8 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
                 .Pass();
         }
 
-        [Theory]
-        [MemberData(nameof(GetTemplateItemsToTest))]
+        [TestMethod]
+        [DynamicData(nameof(GetTemplateItemsToTest))]
         public void ItemTemplate_CanBeInstalledAndTestArePassing(string targetFramework, string projectTemplate, string itemTemplate, string language)
         {
             string testProjectName = GenerateTestProjectName();
@@ -130,8 +138,278 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
 
         }
 
-        [Theory]
-        [MemberData(nameof(GetTemplateProjectsToTest))]
+        [TestMethod]
+        [DynamicData(nameof(GetTemplateItemsToTest))]
+        public void ItemTemplate_WithNameAndNoOutput_DoesNotCreateUnwantedFolder(string targetFramework, string projectTemplate, string itemTemplate, string language)
+        {
+            // Regression test for https://github.com/dotnet/sdk/issues/49760:
+            // `dotnet new <item-template> -n <name>` from within a project directory
+            // must create `<name>.<ext>` in that directory, not `<name>/<name>.<ext>`.
+            string testProjectName = GenerateTestProjectName();
+            string outputDirectory = CreateTemporaryFolder(folderName: "Home");
+            string workingDirectory = CreateTemporaryFolder();
+
+            // Create a test project so the item template's project-capability constraints are satisfied.
+            string projectArgs = $"{projectTemplate} -n {testProjectName} -f {targetFramework} -lang {language} -o {outputDirectory}";
+            new DotnetNewCommand(_log, projectArgs)
+                .WithCustomHive(outputDirectory).WithRawArguments()
+                .WithWorkingDirectory(workingDirectory)
+                .Execute()
+                .Should()
+                .Pass();
+
+            const string itemName = "MyItem";
+
+            // Run the item template with `-n` but *without* `-o`, with the working directory set to the project directory.
+            // This is the exact scenario described in the linked issue.
+            new DotnetNewCommand(_log, $"{itemTemplate} -n {itemName} -lang {language}")
+                .WithCustomHive(outputDirectory).WithRawArguments()
+                .WithWorkingDirectory(outputDirectory)
+                .Execute()
+                .Should()
+                .Pass();
+
+            string extension = language switch
+            {
+                Languages.FSharp => "fs",
+                Languages.VisualBasic => "vb",
+                _ => "cs",
+            };
+
+            File.Exists(Path.Combine(outputDirectory, $"{itemName}.{extension}")).Should().BeTrue(
+                $"item template '{itemTemplate}' should create '{itemName}.{extension}' in the working directory");
+            Directory.Exists(Path.Combine(outputDirectory, itemName)).Should().BeFalse(
+                $"item template '{itemTemplate}' should not create an unwanted '{itemName}' folder");
+
+            DeleteDirectoryWithRetry(outputDirectory);
+            DeleteDirectoryWithRetry(workingDirectory);
+        }
+
+        [TestMethod]
+        [DataRow("mstest", Languages.CSharp, false)]
+        [DataRow("mstest", Languages.CSharp, true)]
+        [DataRow("mstest", Languages.FSharp, false)]
+        [DataRow("mstest", Languages.FSharp, true)]
+        [DataRow("mstest", Languages.VisualBasic, false)]
+        [DataRow("mstest", Languages.VisualBasic, true)]
+        [DataRow("mstest-playwright", Languages.CSharp, false)]
+        [DataRow("mstest-playwright", Languages.CSharp, true)]
+        [DataRow("nunit", Languages.CSharp, false)]
+        [DataRow("nunit", Languages.FSharp, false)]
+        [DataRow("nunit", Languages.VisualBasic, false)]
+        [DataRow("xunit", Languages.CSharp, false)]
+        [DataRow("xunit", Languages.FSharp, false)]
+        [DataRow("xunit", Languages.VisualBasic, false)]
+        public void ProjectTemplate_MtpRunnerDoesNotOverwriteExistingRunner(string projectTemplate, string language, bool useMSTestSdk)
+        {
+            string repositoryDirectory = CreateTemporaryFolder();
+            string outputDirectory = Path.Combine(repositoryDirectory, "tests", "NewTests");
+            string home = CreateTemporaryFolder(folderName: "Home");
+            string globalJsonPath = Path.Combine(repositoryDirectory, "global.json");
+            const string originalGlobalJson = """
+                {
+                  // Preserve the repository's existing runner and unrelated settings.
+                  "test": { "runner": "VSTest" },
+                  "unrelated": { "value": "keep" },
+                }
+                """;
+            File.WriteAllText(globalJsonPath, originalGlobalJson);
+
+            List<string> args =
+            [
+                projectTemplate, "-n", "NewTests", "-lang", language, "-o", outputDirectory,
+                "--test-runner", "Microsoft.Testing.Platform", "--no-restore"
+            ];
+            if (useMSTestSdk)
+            {
+                args.Add("--sdk");
+            }
+
+            if (projectTemplate == "xunit")
+            {
+                args.AddRange(["--xunit-version", "v3"]);
+            }
+
+            var result = new DotnetNewCommand(_log, args.ToArray())
+                .WithCustomHive(home)
+                .WithWorkingDirectory(repositoryDirectory)
+                .Execute();
+
+            File.ReadAllText(globalJsonPath).Should().Be(originalGlobalJson);
+            Directory.GetFiles(outputDirectory, "*.*proj").Should().ContainSingle();
+            File.Exists(Path.Combine(outputDirectory, "global.json")).Should().BeFalse();
+            result.Should().Pass()
+                .And.HaveStdErrContaining("test:runner")
+                .And.HaveStdErrContaining("already has a different value")
+                .And.NotHaveStdOutContaining("Successfully modified global.json.");
+
+            DeleteDirectoryWithRetry(repositoryDirectory);
+            DeleteDirectoryWithRetry(home);
+        }
+
+        [TestMethod]
+        [DataRow(null, "Microsoft.Testing.Platform")]
+        [DataRow("{}", "Microsoft.Testing.Platform")]
+        [DataRow("""{"test":{}}""", "Microsoft.Testing.Platform")]
+        [DataRow("""{"test":{"runner":"Microsoft.Testing.Platform"}}""", "Microsoft.Testing.Platform")]
+        [DataRow("""{"test":{"runner":"microsoft.testing.platform"}}""", "microsoft.testing.platform")]
+        [DataRow("""{"test":{"runner":"mIcRoSoFt.TeStInG.PlAtFoRm"}}""", "mIcRoSoFt.TeStInG.PlAtFoRm")]
+        public void ProjectTemplate_MtpRunnerCreatesOrUpdatesCompatibleGlobalJson(string? originalGlobalJson, string expectedRunner)
+        {
+            string repositoryDirectory = CreateTemporaryFolder();
+            Directory.CreateDirectory(Path.Combine(repositoryDirectory, ".git"));
+            string outputDirectory = Path.Combine(repositoryDirectory, "NewTests");
+            string home = CreateTemporaryFolder(folderName: "Home");
+            string globalJsonPath = Path.Combine(repositoryDirectory, "global.json");
+            if (originalGlobalJson is not null)
+            {
+                File.WriteAllText(globalJsonPath, originalGlobalJson);
+            }
+
+            new DotnetNewCommand(_log, "mstest", "-n", "NewTests", "-o", outputDirectory,
+                "--test-runner", "Microsoft.Testing.Platform", "--no-restore")
+                .WithCustomHive(home)
+                .WithWorkingDirectory(repositoryDirectory)
+                .Execute()
+                .Should().Pass()
+                .And.NotHaveStdErr();
+
+            using JsonDocument globalJson = JsonDocument.Parse(File.ReadAllText(globalJsonPath));
+            globalJson.RootElement.GetProperty("test").GetProperty("runner").GetString()
+                .Should().Be(expectedRunner);
+            File.Exists(Path.Combine(outputDirectory, "global.json")).Should().BeFalse();
+
+            DeleteDirectoryWithRetry(repositoryDirectory);
+            DeleteDirectoryWithRetry(home);
+        }
+
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void ProjectTemplate_DefaultRunnerRemainsVSTest(bool useMSTestSdk)
+        {
+            string repositoryDirectory = CreateTemporaryFolder();
+            string projectDirectory = Path.Combine(repositoryDirectory, "NewTests");
+            string home = CreateTemporaryFolder(folderName: "Home");
+            string globalJsonPath = Path.Combine(repositoryDirectory, "global.json");
+            File.WriteAllText(globalJsonPath, "{}");
+            string[] sdkArgs = useMSTestSdk ? ["--sdk"] : [];
+
+            new DotnetNewCommand(_log, ["mstest", "-n", "NewTests", "-o", projectDirectory,
+                "-f", ToolsetInfo.CurrentTargetFramework, "--no-restore", .. sdkArgs])
+                .WithCustomHive(home)
+                .WithWorkingDirectory(repositoryDirectory)
+                .Execute()
+                .Should().Pass()
+                .And.NotHaveStdErr();
+
+            File.ReadAllText(globalJsonPath).Should().Be("{}");
+            File.Exists(Path.Combine(projectDirectory, "global.json")).Should().BeFalse();
+            new DotnetTestCommand(_log, false)
+                .WithWorkingDirectory(repositoryDirectory)
+                .WithEnvironmentVariable("DOTNET_TEST_RUNNER", string.Empty)
+                .Execute(projectDirectory)
+                .Should().Pass()
+                .And.HaveStdOutMatching(@"Passed:\s*1");
+
+            DeleteDirectoryWithRetry(repositoryDirectory);
+            DeleteDirectoryWithRetry(home);
+        }
+
+        [TestMethod]
+        [DataRow("VSTest", false)]
+        [DataRow("VSTest", true)]
+        [DataRow("Microsoft.Testing.Platform", false)]
+        [DataRow("Microsoft.Testing.Platform", true)]
+        [DataRow("microsoft.testing.platform", false)]
+        [DataRow("mIcRoSoFt.TeStInG.PlAtFoRm", true)]
+        public void MtpProjectCreation_PreservesExistingTestProjects(string testRunner, bool useMSTestSdk)
+        {
+            string repositoryDirectory = CreateTemporaryFolder();
+            string existingProjectDirectory = Path.Combine(repositoryDirectory, "ExistingTests");
+            string newProjectDirectory = Path.Combine(repositoryDirectory, "NewTests");
+            string home = CreateTemporaryFolder(folderName: "Home");
+            string globalJsonPath = Path.Combine(repositoryDirectory, "global.json");
+            string originalGlobalJson = $$"""
+                {
+                  "test": {
+                    "runner": "{{testRunner}}"
+                  }
+                }
+                """;
+            File.WriteAllText(globalJsonPath, originalGlobalJson);
+            string[] sdkArgs = useMSTestSdk ? ["--sdk"] : [];
+            string templateRunner = testRunner.Equals("Microsoft.Testing.Platform", StringComparison.OrdinalIgnoreCase)
+                ? "Microsoft.Testing.Platform"
+                : testRunner;
+
+            new DotnetNewCommand(_log, ["mstest", "-n", "ExistingTests", "-o", existingProjectDirectory,
+                "-f", ToolsetInfo.CurrentTargetFramework, "--test-runner", templateRunner, "--no-restore", .. sdkArgs])
+                .WithCustomHive(home)
+                .WithWorkingDirectory(repositoryDirectory)
+                .Execute()
+                .Should().Pass();
+
+            string[] testArgs = testRunner == "VSTest"
+                ? [existingProjectDirectory]
+                : ["--project", existingProjectDirectory];
+            new DotnetTestCommand(_log, false)
+                .WithWorkingDirectory(repositoryDirectory)
+                .WithEnvironmentVariable("DOTNET_TEST_RUNNER", string.Empty)
+                .Execute(testArgs)
+                .Should().Pass();
+
+            if (testRunner == "VSTest")
+            {
+                File.WriteAllText(globalJsonPath, originalGlobalJson.Replace("VSTest", "Microsoft.Testing.Platform"));
+                new DotnetTestCommand(_log, false)
+                    .WithWorkingDirectory(repositoryDirectory)
+                    .WithEnvironmentVariable("DOTNET_TEST_RUNNER", string.Empty)
+                    .Execute("--project", existingProjectDirectory, "--no-restore")
+                    .Should().Fail()
+                    .And.HaveStdErrContaining("All projects must use that test runner.");
+                File.WriteAllText(globalJsonPath, originalGlobalJson);
+            }
+
+            var creationResult = new DotnetNewCommand(_log, ["mstest", "-n", "NewTests", "-o", newProjectDirectory,
+                "-f", ToolsetInfo.CurrentTargetFramework, "--test-runner", "Microsoft.Testing.Platform", "--no-restore", .. sdkArgs])
+                .WithCustomHive(home)
+                .WithWorkingDirectory(repositoryDirectory)
+                .Execute();
+            creationResult.Should().Pass();
+            using JsonDocument updatedGlobalJson = JsonDocument.Parse(File.ReadAllText(globalJsonPath));
+            updatedGlobalJson.RootElement.GetProperty("test").GetProperty("runner").GetString()
+                .Should().Be(testRunner);
+
+            if (testRunner == "VSTest")
+            {
+                File.ReadAllText(globalJsonPath).Should().Be(originalGlobalJson);
+                creationResult.Should().HaveStdErrContaining("already has a different value");
+            }
+            else
+            {
+                creationResult.Should().NotHaveStdErr();
+                new DotnetTestCommand(_log, false)
+                    .WithWorkingDirectory(repositoryDirectory)
+                    .WithEnvironmentVariable("DOTNET_TEST_RUNNER", string.Empty)
+                    .Execute("--project", newProjectDirectory)
+                    .Should().Pass()
+                    .And.HaveStdOutContaining("succeeded: 1");
+            }
+
+            var existingProjectResult = new DotnetTestCommand(_log, false)
+                .WithWorkingDirectory(repositoryDirectory)
+                .WithEnvironmentVariable("DOTNET_TEST_RUNNER", string.Empty)
+                .Execute(testArgs);
+            existingProjectResult.Should().Pass();
+            existingProjectResult.StdOut.Should().MatchRegex(testRunner == "VSTest" ? @"Passed:\s*1" : "succeeded: 1");
+
+            DeleteDirectoryWithRetry(repositoryDirectory);
+            DeleteDirectoryWithRetry(home);
+        }
+
+        [TestMethod]
+        [DynamicData(nameof(GetTemplateProjectsToTest))]
         public void ProjectTemplate_CanBeInstalledAndTestsArePassing(string targetFramework, string projectTemplate, string language, bool runDotnetTest)
         {
             string testProjectName = GenerateTestProjectName();
@@ -166,8 +444,8 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
             DeleteDirectoryWithRetry(workingDirectory);
         }
 
-        [Theory]
-        [MemberData(nameof(GetMSTestAndPlaywrightCoverageAndRunnerCombinations))]
+        [TestMethod]
+        [DynamicData(nameof(GetMSTestAndPlaywrightCoverageAndRunnerCombinations))]
         public void MSTestAndPlaywrightProjectTemplate_WithCoverageToolAndTestRunner_CanBeInstalledAndTestsArePassing(
             string projectTemplate,
             string targetFramework,
@@ -220,6 +498,113 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
             DeleteDirectoryWithRetry(workingDirectory);
         }
 
+        [TestMethod]
+        [DynamicData(nameof(GetXUnitV3TestRunnerCombinations))]
+        public void XUnitV3ProjectTemplate_WithTestRunner_CanBeInstalledAndTestsArePassing(
+            string targetFramework,
+            string language,
+            string testRunner)
+        {
+            string testProjectName = GenerateTestProjectName();
+            string outputDirectory = CreateTemporaryFolder(folderName: "Home");
+
+            // Prevent the global.json post action from walking up the directory parents up to our own solution root, which would affect other tests.
+            Directory.CreateDirectory(Path.Combine(outputDirectory, ".git"));
+
+            string workingDirectory = CreateTemporaryFolder();
+
+            // Create new test project: dotnet new xunit -n <testProjectName> -f <targetFramework> -lang <language> --xunit-version v3 --test-runner <testRunner>
+            string args = $"xunit -n {testProjectName} -f {targetFramework} -lang {language} -o {outputDirectory} --xunit-version v3 --test-runner {testRunner}";
+            new DotnetNewCommand(_log, args)
+                .WithCustomHive(outputDirectory).WithRawArguments()
+                .WithWorkingDirectory(workingDirectory)
+                .Execute()
+                .Should()
+                .Pass();
+
+            var isMTP = testRunner == "Microsoft.Testing.Platform";
+            if (isMTP)
+            {
+                File.Exists(Path.Combine(outputDirectory, "global.json")).Should().BeTrue();
+            }
+            else
+            {
+                File.Exists(Path.Combine(outputDirectory, "global.json")).Should().BeFalse();
+            }
+
+            var result = new DotnetTestCommand(_log, false)
+                .WithWorkingDirectory(outputDirectory)
+#pragma warning disable SA1010 // Opening square brackets should be spaced correctly - false positive. Current formatting is good.
+                .Execute(isMTP ? ["--project", outputDirectory] : [outputDirectory]);
+#pragma warning restore SA1010 // Opening square brackets should be spaced correctly
+
+            result.Should().Pass();
+
+            if (isMTP)
+            {
+                result.StdOut.Should().MatchRegex("succeeded: 1");
+            }
+            else
+            {
+                result.StdOut.Should().Contain("Passed!");
+                result.StdOut.Should().MatchRegex(@"Passed:\s*1");
+            }
+
+            // After executing dotnet new and before cleaning up
+            RecordPackages(outputDirectory);
+
+            DeleteDirectoryWithRetry(outputDirectory);
+            DeleteDirectoryWithRetry(workingDirectory);
+        }
+
+        [TestMethod]
+        [DynamicData(nameof(GetNUnitTestRunnerCombinations))]
+        public void NUnitProjectTemplate_WithTestRunner_CanBeInstalledAndTestsArePassing(
+            string targetFramework,
+            string language,
+            string testRunner)
+        {
+            string testProjectName = GenerateTestProjectName();
+            string outputDirectory = CreateTemporaryFolder(folderName: "Home");
+
+            // Prevent the global.json post action from walking up the directory parents up to our own solution root, which would affect other tests.
+            Directory.CreateDirectory(Path.Combine(outputDirectory, ".git"));
+
+            string workingDirectory = CreateTemporaryFolder();
+
+            // Create new test project: dotnet new nunit -n <testProjectName> -f <targetFramework> -lang <language> --test-runner <testRunner>
+            string args = $"nunit -n {testProjectName} -f {targetFramework} -lang {language} -o {outputDirectory} --test-runner {testRunner}";
+            new DotnetNewCommand(_log, args)
+                .WithCustomHive(outputDirectory).WithRawArguments()
+                .WithWorkingDirectory(workingDirectory)
+                .Execute()
+                .Should()
+                .Pass();
+
+            var isMTP = testRunner == "Microsoft.Testing.Platform";
+            if (isMTP)
+            {
+                File.Exists(Path.Combine(outputDirectory, "global.json")).Should().BeTrue();
+            }
+
+            var result = new DotnetTestCommand(_log, false)
+                .WithWorkingDirectory(outputDirectory)
+#pragma warning disable SA1010 // Opening square brackets should be spaced correctly - false positive. Current formatting is good.
+                .Execute(isMTP ? ["--project", outputDirectory] : [outputDirectory]);
+#pragma warning restore SA1010 // Opening square brackets should be spaced correctly
+
+            result.Should().Pass();
+
+            result.StdOut.Should().Contain("Passed!");
+            result.StdOut.Should().MatchRegex(isMTP ? "succeeded: 1" : @"Passed:\s*1");
+
+            // After executing dotnet new and before cleaning up
+            RecordPackages(outputDirectory);
+
+            DeleteDirectoryWithRetry(outputDirectory);
+            DeleteDirectoryWithRetry(workingDirectory);
+        }
+
         private void AddItemToFsproj(string itemName, string outputDirectory, string projectName)
         {
             var fsproj = Path.Combine(outputDirectory, $"{projectName}.fsproj");
@@ -230,7 +615,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         }
 
         /// <summary>
-        /// Retries Directory.Delete to handle transient file locks after dotnet test exits.
+        /// Retries Directory.Delete to handle transient file locks (e.g. testhost.exe not yet released after dotnet test exits).
         /// </summary>
         private static void DeleteDirectoryWithRetry(string path, int maxRetries = 10)
         {
@@ -241,11 +626,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
                     Directory.Delete(path, true);
                     return;
                 }
-                catch (UnauthorizedAccessException) when (i < maxRetries - 1)
-                {
-                    Thread.Sleep(100 * (i + 1));
-                }
-                catch (IOException) when (i < maxRetries - 1)
+                catch (Exception ex) when ((ex is UnauthorizedAccessException or IOException) && i < maxRetries - 1)
                 {
                     Thread.Sleep(100 * (i + 1));
                 }
@@ -254,10 +635,6 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
 
         private void RecordPackages(string projectDirectory)
         {
-            string packagesJsonPath = Path.Combine(
-                SdkTestContext.Current.TestPackages ?? throw new InvalidOperationException("TestPackages should never be null."),
-                "cgmanifest.json");
-
             // Get all project files with a single directory search, then filter to specific types
             var projectFiles = Directory.GetFiles(projectDirectory, "*.*proj")
                 .Where(file => file.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) ||
@@ -267,11 +644,11 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
             // Load existing component detection manifest or create new one
             ComponentDetectionManifest manifest;
 
-            if (File.Exists(packagesJsonPath))
+            if (File.Exists(PackagesJsonPath))
             {
                 try
                 {
-                    string jsonContent = File.ReadAllText(packagesJsonPath);
+                    string jsonContent = File.ReadAllText(PackagesJsonPath);
                     manifest = JsonSerializer.Deserialize<ComponentDetectionManifest>(jsonContent) ??
                         CreateNewManifest();
                 }
@@ -349,19 +726,19 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
             if (updatedManifest)
             {
                 // Ensure directory exists
-                if (Path.GetDirectoryName(packagesJsonPath) is string directoryPath)
+                if (Path.GetDirectoryName(PackagesJsonPath) is string directoryPath)
                 {
                     Directory.CreateDirectory(directoryPath);
                 }
                 else
                 {
-                    _log.WriteLine($"Warning: Could not determine directory path for '{packagesJsonPath}'.");
+                    _log.WriteLine($"Warning: Could not determine directory path for '{PackagesJsonPath}'.");
                     return;
                 }
 
                 // Write updated manifest
                 File.WriteAllText(
-                    packagesJsonPath,
+                    PackagesJsonPath,
                     JsonSerializer.Serialize(manifest, new JsonSerializerOptions
                     {
                         WriteIndented = true,
@@ -475,6 +852,36 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
                     foreach (var testRunner in testRunners)
                     {
                         yield return new object[] { "mstest-playwright", targetFramework, Languages.CSharp, coverageTool, testRunner, false };
+                    }
+                }
+            }
+        }
+
+        public static IEnumerable<object[]> GetXUnitV3TestRunnerCombinations()
+        {
+            var testRunners = new[] { "VSTest", "Microsoft.Testing.Platform" };
+            foreach (var targetFramework in SupportedTargetFrameworks)
+            {
+                foreach (var language in Languages.All)
+                {
+                    foreach (var testRunner in testRunners)
+                    {
+                        yield return new object[] { targetFramework, language, testRunner };
+                    }
+                }
+            }
+        }
+
+        public static IEnumerable<object[]> GetNUnitTestRunnerCombinations()
+        {
+            var testRunners = new[] { "VSTest", "Microsoft.Testing.Platform" };
+            foreach (var targetFramework in SupportedTargetFrameworks)
+            {
+                foreach (var language in Languages.All)
+                {
+                    foreach (var testRunner in testRunners)
+                    {
+                        yield return new object[] { targetFramework, language, testRunner };
                     }
                 }
             }
