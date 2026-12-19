@@ -157,8 +157,9 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
                 msbuildPath: "<msbuildpath>",
                 services: TestCommandServices.CreateNonLLM());
 
-            command.GetArgumentTokensToMSBuild().Should()
-                .ContainInOrder("-consoleloggerparameters:Summary", consoleLoggerParameters);
+            var commandArgs = command.GetArgumentTokensToMSBuild();
+            commandArgs.Should().ContainSingle("-consoleloggerparameters:Summary");
+            commandArgs.Should().ContainInOrder("-consoleloggerparameters:Summary", consoleLoggerParameters);
         }
 
         [TestMethod]
