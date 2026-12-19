@@ -29,4 +29,5 @@ public enum ProcessLifecycleTestMode
     MSBuildExternal,
     ForcefullyKilledCommandParent,
     ReturnsDuringSignalExit,
+    ReturnsAfterForcefulTimeout,
 }

@@ -104,6 +104,11 @@ public static partial class ProcessLifecycleTestApp
             }) { IsBackground = true }.Start();
         }
 
+        if (childMode == ProcessLifecycleTestMode.ReturnsAfterForcefulTimeout)
+        {
+            return ReturnAfterForcefulTimeout(markerPath);
+        }
+
         using IDisposable processLifecycle = ProcessLifecycle.Initialize();
         CancellationToken cancellationToken = ProcessLifecycle.CancellationToken;
         if (childMode is ProcessLifecycleTestMode.MtpLifecycle or ProcessLifecycleTestMode.MtpSigTermLifecycle)
@@ -341,6 +346,21 @@ public static partial class ProcessLifecycleTestApp
 
         WriteMarker(markerPath, "ready");
         WaitForMarker(markerPath, "exiting");
+        WriteMarker(markerPath, "returning");
+        return 42;
+    }
+
+    private static int ReturnAfterForcefulTimeout(string markerPath)
+    {
+        IDisposable lifecycle = ProcessLifecycle.Initialize();
+        WriteMarker(markerPath, "ready");
+
+        // The first signal's soft-cancellation deadline requests forceful cancellation and arms the exit fallback.
+        ProcessLifecycle.ForcefulCancellationToken.WaitHandle.WaitOne();
+        lifecycle.Dispose();
+
+        // Outlive the fallback so it would replace this result if disposal left it armed.
+        Thread.Sleep(TimeSpan.FromMilliseconds(1500));
         WriteMarker(markerPath, "returning");
         return 42;
     }

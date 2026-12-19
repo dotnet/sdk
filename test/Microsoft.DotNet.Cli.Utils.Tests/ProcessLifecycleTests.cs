@@ -502,6 +502,27 @@ public class ProcessLifecycleTests : SdkTest
         }
     }
 
+    [TestMethod]
+    public void ForcefulExitFallbackDoesNotReplaceAResultReturnedAfterLifecycleDisposal()
+    {
+        var testDirectory = TestAssetsManager.CreateTestDirectory();
+        using Process child = StartChild(ProcessLifecycleTestMode.ReturnsAfterForcefulTimeout, testDirectory.Path);
+
+        try
+        {
+            WaitForMarker(testDirectory.Path, "ready");
+            SendSignal(child, testDirectory.Path, PosixSignal.SIGINT);
+            child.WaitForExit(s_waitTimeout).Should().BeTrue();
+
+            File.ReadAllText(GetMarkerPath(testDirectory.Path)).Should().Be("returning");
+            child.ExitCode.Should().Be(42);
+        }
+        finally
+        {
+            StopChild(child);
+        }
+    }
+
     private void VerifyCancellationSignal(PosixSignal signal, int expectedForcedExitCode)
     {
         var testDirectory = TestAssetsManager.CreateTestDirectory();
