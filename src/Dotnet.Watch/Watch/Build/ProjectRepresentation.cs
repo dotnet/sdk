@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.Build.Execution;
 using Microsoft.DotNet.FileBasedPrograms;
 using Microsoft.DotNet.ProjectTools;
 
@@ -35,6 +36,11 @@ internal readonly record struct ProjectRepresentation(string ProjectGraphPath, s
         => string.Equals(Path.GetExtension(projectOrEntryPointFilePath), ".csproj", StringComparison.OrdinalIgnoreCase)
             ? new(projectPath: projectOrEntryPointFilePath, entryPointFilePath: null)
             : new(projectPath: null, entryPointFilePath: projectOrEntryPointFilePath);
+
+    public static ProjectRepresentation FromProjectInstance(ProjectInstance project)
+        => project.GetPropertyValue(PropertyNames.EntryPointFilePath) is { Length: > 0 } entryPointFilePath
+            ? new(projectPath: null, entryPointFilePath)
+            : new(projectPath: project.FullPath, entryPointFilePath: null);
 
     public ProjectRepresentation WithProjectGraphPath(string projectGraphPath)
         => new(projectGraphPath, PhysicalPath, EntryPointFilePath);

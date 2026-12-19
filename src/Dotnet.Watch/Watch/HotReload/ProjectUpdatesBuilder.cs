@@ -25,14 +25,14 @@ internal sealed partial class ProjectUpdatesBuilder
     private readonly List<ProjectId> _previousProjectUpdatesToDiscard = [];
     private readonly List<HotReloadService.Update> _managedCodeUpdates = [];
     private readonly Dictionary<RunningProject, List<StaticWebAsset>> _staticAssetUpdates = [];
-    private readonly List<string> _projectsToRebuild = [];
+    private readonly List<ProjectRepresentation> _projectsToRebuild = [];
     private readonly List<string> _projectsToRedeploy = [];
     private readonly List<RunningProject> _projectsToRestart = [];
 
     public IReadOnlyList<ProjectId> PreviousProjectUpdatesToDiscard => _previousProjectUpdatesToDiscard;
     public IReadOnlyList<HotReloadService.Update> ManagedCodeUpdates => _managedCodeUpdates;
     public IReadOnlyDictionary<RunningProject, List<StaticWebAsset>> StaticAssetUpdates => _staticAssetUpdates;
-    public IReadOnlyList<string> ProjectsToRebuild => _projectsToRebuild;
+    public IReadOnlyList<ProjectRepresentation> ProjectsToRebuild => _projectsToRebuild;
     public IReadOnlyList<string> ProjectsToRedeploy => _projectsToRedeploy;
     public IReadOnlyList<RunningProject> ProjectsToRestart => _projectsToRestart;
 
@@ -288,7 +288,7 @@ internal sealed partial class ProjectUpdatesBuilder
 
         _previousProjectUpdatesToDiscard.AddRange(updates.ProjectsToRebuild);
         _managedCodeUpdates.AddRange(updates.ProjectUpdates);
-        _projectsToRebuild.AddRange(updates.ProjectsToRebuild.Select(GetRequiredProjectFilePath));
+        _projectsToRebuild.AddRange(updates.ProjectsToRebuild.Select(GetRequiredProjectRepresentation));
         _projectsToRedeploy.AddRange(updates.ProjectsToRedeploy.Select(GetRequiredProjectFilePath));
 
         // Terminate all tracked processes that need to be restarted,
@@ -296,6 +296,9 @@ internal sealed partial class ProjectUpdatesBuilder
         _projectsToRestart.AddRange(
             updates.ProjectsToRestart.SelectMany(e => RunningProjects.TryGetValue(GetRequiredProjectFilePath(e.Key), out var array) ? array : []));
     }
+
+    private ProjectRepresentation GetRequiredProjectRepresentation(ProjectId projectId)
+        => ProjectRepresentation.FromProjectInstance(GetProjectInstance(Solution.GetProject(projectId) ?? throw new InvalidOperationException()));
 
     private string GetRequiredProjectFilePath(ProjectId projectId)
         => (Solution.GetProject(projectId) ?? throw new InvalidOperationException()).FilePath ?? throw new InvalidOperationException();

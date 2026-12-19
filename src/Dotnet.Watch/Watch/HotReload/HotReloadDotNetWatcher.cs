@@ -293,12 +293,14 @@ internal sealed class HotReloadDotNetWatcher
 
                     if (updatesBuilder.ProjectsToRebuild is not [])
                     {
+                        var projectsToRebuild = updatesBuilder.ProjectsToRebuild.Distinct().ToImmutableArray();
+
                         while (true)
                         {
                             iterationCancellationToken.ThrowIfCancellationRequested();
 
                             var result = await BuildProjectsAsync(
-                                [.. updatesBuilder.ProjectsToRebuild.Select(ProjectRepresentation.FromProjectOrEntryPointFilePath)],
+                                projectsToRebuild,
                                 fileWatcher,
                                 mainProjectOptions,
                                 frameworkSelector: null,
@@ -319,9 +321,9 @@ internal sealed class HotReloadDotNetWatcher
 
                         // Changes made since last snapshot of the accumulator shouldn't be included in next Hot Reload update.
                         // Apply them to the workspace.
-                        _ = await CaptureChangedFilesSnapshot(updatesBuilder.ProjectsToRebuild);
+                        _ = await CaptureChangedFilesSnapshot(projectsToRebuild);
 
-                        _context.Logger.Log(MessageDescriptor.ProjectsRebuilt, updatesBuilder.ProjectsToRebuild.Count);
+                        _context.Logger.Log(MessageDescriptor.ProjectsRebuilt, projectsToRebuild.Length);
                     }
 
                     // Deploy dependencies after rebuilding and before restarting.
@@ -339,7 +341,7 @@ internal sealed class HotReloadDotNetWatcher
                         await runningProjectsManager.RestartPeripheralProjectsAsync(updatesBuilder.ProjectsToRestart, shutdownCancellationToken);
                     }
 
-                    async Task<ImmutableArray<ChangedFile>> CaptureChangedFilesSnapshot(IReadOnlyList<string> rebuiltProjects)
+                    async Task<ImmutableArray<ChangedFile>> CaptureChangedFilesSnapshot(IReadOnlyList<ProjectRepresentation> rebuiltProjects)
                     {
                         var changedPaths = Interlocked.Exchange(ref changedFilesAccumulator, []);
                         if (changedPaths is [])
@@ -436,7 +438,7 @@ internal sealed class HotReloadDotNetWatcher
                             // Filter changed files down to those contained in projects being rebuilt.
                             // File changes that affect projects that are not being rebuilt will stay in the accumulator
                             // and be included in the next Hot Reload change set.
-                            var rebuiltProjectPaths = rebuiltProjects.ToHashSet();
+                            var rebuiltProjectPaths = rebuiltProjects.Select(static p => p.ProjectGraphPath).ToHashSet(PathUtilities.OSSpecificPathComparer);
 
                             var newAccumulator = ImmutableList<ChangedPath>.Empty;
                             var newChangedFiles = new List<ChangedFile>();

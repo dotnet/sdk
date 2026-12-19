@@ -112,6 +112,106 @@ public class ProjectGraphFactoryTests
             graph.Graph.ProjectNodesTopologicallySorted.Select(p => p.ProjectInstance.FullPath));
     }
 
+    /// <summary>
+    /// <see href="https://github.com/dotnet/sdk/issues/57565"/>
+    /// </summary>
+    [TestMethod]
+    public async Task VirtualProject_RestoreAndDesignTimeBuild()
+    {
+        var dir = TestAssetManager.CreateTestDirectory().Path;
+
+        var libFilePath = Path.Combine(dir, "Lib.cs");
+        File.WriteAllText(libFilePath, """
+            #:property OutputType=Library
+            public static class Lib
+            {
+                public static string GetMessage() => "Hello";
+            }
+            """);
+
+        var entryPointFilePath = Path.Combine(dir, "App.cs");
+        File.WriteAllText(entryPointFilePath, """
+            #:ref Lib.cs
+            Console.WriteLine(Lib.GetMessage());
+            """);
+
+        var projectRepr = new ProjectRepresentation(projectPath: null, entryPointFilePath);
+        var environmentOptions = TestOptions.GetEnvironmentOptions();
+        var factory = new ProjectGraphFactory(
+            [projectRepr],
+            EvaluationResult.GetGlobalBuildProperties([]),
+            _testLogger,
+            TestOptions.GlobalOptions,
+            environmentOptions);
+
+        var graph = factory.TryLoadProjectGraph(projectGraphRequired: true, virtualProjectTargetFramework: null, TestContext.CancellationToken);
+        Assert.IsNotNull(graph);
+
+        var evaluationResult = await EvaluationResult.TryCreateAsync(
+            graph,
+            _testLogger,
+            TestOptions.GlobalOptions,
+            environmentOptions,
+            mainProjectTargetFramework: null,
+            restore: true,
+            TestContext.CancellationToken);
+
+        Assert.IsNotNull(evaluationResult);
+        Assert.IsTrue(evaluationResult.Files.ContainsKey(entryPointFilePath));
+        Assert.IsTrue(evaluationResult.Files.ContainsKey(libFilePath));
+    }
+
+    /// <summary>
+    /// <see href="https://github.com/dotnet/sdk/issues/57565"/>
+    /// </summary>
+    [TestMethod, CombinatorialData]
+    public async Task VirtualProject_EvaluationFailure_ReportsEntryPointPath(bool failRestore)
+    {
+        var dir = TestAssetManager.CreateTestDirectory(identifier: failRestore.ToString()).Path;
+
+        var beforeTarget = failRestore ? "Restore" : "CompileDesignTime;CoreCompile";
+        File.WriteAllText(Path.Combine(dir, "Directory.Build.targets"), $"""
+            <Project>
+              <Target Name="FailTarget" BeforeTargets="{beforeTarget}">
+                <Error Text="Simulated failure" />
+              </Target>
+            </Project>
+            """);
+
+        var entryPointFilePath = Path.Combine(dir, "App.cs");
+        File.WriteAllText(entryPointFilePath, """
+            Console.WriteLine(1);
+            """);
+
+        var projectRepr = new ProjectRepresentation(projectPath: null, entryPointFilePath);
+        var environmentOptions = TestOptions.GetEnvironmentOptions();
+        var factory = new ProjectGraphFactory(
+            [projectRepr],
+            EvaluationResult.GetGlobalBuildProperties([]),
+            _testLogger,
+            TestOptions.GlobalOptions,
+            environmentOptions);
+
+        var graph = factory.TryLoadProjectGraph(projectGraphRequired: true, virtualProjectTargetFramework: null, TestContext.CancellationToken);
+        Assert.IsNotNull(graph);
+
+        var evaluationResult = await EvaluationResult.TryCreateAsync(
+            graph,
+            _testLogger,
+            TestOptions.GlobalOptions,
+            environmentOptions,
+            mainProjectTargetFramework: null,
+            restore: failRestore,
+            TestContext.CancellationToken);
+
+        Assert.IsNull(evaluationResult);
+
+        var expectedMessage = failRestore
+            ? $"[Error] Failed to restore project '{entryPointFilePath}'."
+            : $"[Error] Failed to build project '{entryPointFilePath}'.";
+        Assert.Contains(expectedMessage, _testLogger.GetAndClearMessages());
+    }
+
     [TestMethod]
     public void ProjectsWithGlobalProperties()
     {
