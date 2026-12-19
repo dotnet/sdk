@@ -41,7 +41,7 @@ public static class BuildCommand
                 NoCache = true,
             },
             createPhysicalCommand: (msbuildArgs, msbuildPath) => new RestoringCommand(
-                msbuildArgs: msbuildArgs.CloneWithAdditionalArgs("-consoleloggerparameters:Summary"),
+                msbuildArgs: msbuildArgs.CloneWithExplicitArgs(["-consoleloggerparameters:Summary", .. msbuildArgs.OtherMSBuildArgs]),
                 noRestore: noRestore,
                 msbuildPath: msbuildPath,
                 userProfileDir: null,
