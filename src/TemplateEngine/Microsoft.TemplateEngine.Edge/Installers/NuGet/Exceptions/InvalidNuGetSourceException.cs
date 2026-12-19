@@ -7,6 +7,12 @@ namespace Microsoft.TemplateEngine.Edge.Installers.NuGet
     {
         public InvalidNuGetSourceException(string message) : base(message) { }
 
+        public InvalidNuGetSourceException(string message, bool packageSourceMappingConflict)
+            : base(message)
+        {
+            PackageSourceMappingConflict = packageSourceMappingConflict;
+        }
+
         public InvalidNuGetSourceException(string message, IEnumerable<string> sources)
             : base(message + ", attempted sources: " + string.Join(", ", sources) + ".")
         {
@@ -22,5 +28,7 @@ namespace Microsoft.TemplateEngine.Edge.Installers.NuGet
         }
 
         public IEnumerable<string>? SourcesList { get; private set; }
+
+        public bool PackageSourceMappingConflict { get; }
     }
 }
