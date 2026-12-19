@@ -13299,5 +13299,64 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 LanguageVersion = CSharpLanguageVersion.CSharp9,
             }.RunAsync(TestContext.CancellationToken);
         }
+
+        [TestMethod]
+        public async Task ExceptionPathFromCallee_UsesCalleeStateAtThrow_DiagnosticAsync()
+        {
+            // The exception path out of StoreAndMaybeThrow must carry the callee's state at the throw, where 'a' has
+            // already escaped into a field, not the caller's state at the call. The remaining "may not be disposed"
+            // comes from the exception that the invocation itself may throw before the callee runs.
+            await new VerifyCS.Test
+            {
+                TestState =
+                {
+                    Sources =
+                    {
+                        """
+                        using System;
+
+                        class A : IDisposable
+                        {
+                            public void Dispose() { }
+                        }
+
+                        class Test
+                        {
+                            private static A s_field;
+
+                            void M1(bool flag)
+                            {
+                                var a = new A();
+                                try
+                                {
+                                    StoreAndMaybeThrow(a, flag);
+                                }
+                                catch (Exception)
+                                {
+                                }
+                            }
+
+                            static void StoreAndMaybeThrow(A a, bool flag)
+                            {
+                                s_field = a;
+                                if (flag)
+                                    throw new InvalidOperationException();
+                            }
+                        }
+                        """
+                    },
+                    AnalyzerConfigFiles = { ("/.editorconfig", """
+                        root = true
+
+                        [*]
+                        dotnet_code_quality.dispose_analysis_kind = AllPaths
+                        """) },
+                    ExpectedDiagnostics =
+                    {
+                        GetCSharpMayBeNotDisposedResultAt(14, 17, "new A()"),
+                    },
+                },
+            }.RunAsync(CancellationToken.None);
+        }
     }
 }
