@@ -148,6 +148,21 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
         }
 
         [TestMethod]
+        [DataRow("-clp:NoSummary")]
+        [DataRow("--consoleLoggerParameters:NoSummary")]
+        public void ConsoleLoggerParametersOverrideBuildDefault(string consoleLoggerParameters)
+        {
+            var command = (RestoringCommand)BuildCommand.FromArgs(
+                [consoleLoggerParameters],
+                msbuildPath: "<msbuildpath>",
+                services: TestCommandServices.CreateNonLLM());
+
+            var commandArgs = command.GetArgumentTokensToMSBuild();
+            commandArgs.Should().ContainSingle(arg => arg == "-consoleloggerparameters:Summary");
+            commandArgs.Should().ContainInOrder("-consoleloggerparameters:Summary", consoleLoggerParameters);
+        }
+
+        [TestMethod]
         [DataRow("--property")]
         [DataRow("-property")]
         [DataRow("/property")]
