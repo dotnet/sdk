@@ -82,25 +82,19 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.DisposeAnalysis
                     base.HandlePossibleThrowingOperation(creation);
                 }
 
-                defaultValue = DisposeAbstractValue.NotDisposable;
-                var instanceType = creation.Type;
-
-                if (!IsDisposable(instanceType) ||
-                    !IsCurrentBlockReachable())
+                if (!CanTrackDisposableInstance(creation.Type))
                 {
-                    return defaultValue;
-                }
-
-                // Handle special cases where we don't want to track the type although we know
-                // it is disposable (user option, special types...)
-                if (DataFlowAnalysisContext.IsDisposableTypeNotRequiringToBeDisposed(instanceType))
-                {
-                    return defaultValue;
+                    return DisposeAbstractValue.NotDisposable;
                 }
 
                 SetAbstractValue(instanceLocation, DisposeAbstractValue.NotDisposed);
                 return DisposeAbstractValue.NotDisposed;
             }
+
+            private bool CanTrackDisposableInstance(ITypeSymbol? type)
+                => IsDisposable(type) &&
+                    IsCurrentBlockReachable() &&
+                    !DataFlowAnalysisContext.IsDisposableTypeNotRequiringToBeDisposed(type);
 
             private void HandleDisposingOperation(IOperation disposingOperation, IOperation? disposedInstance)
             {
@@ -420,10 +414,12 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.DisposeAnalysis
                         {
                             if (!_trackedInstanceFieldLocations.TryGetValue(operation.Field, out _))
                             {
-                                // First field reference on any control flow path.
-                                // Create a default instance to represent the object referenced by the field at start of the method and
-                                // check if the instance has NotDisposed state, indicating it is a disposable field that must be tracked.
-                                if (HandleInstanceCreation(operation, pointsToAbstractValue, defaultValue: DisposeAbstractValue.NotDisposable) == DisposeAbstractValue.NotDisposed)
+                                // Preserve the caller's state for an existing location. The field type
+                                // must still be eligible for tracking because a field can alias that location.
+                                var shouldTrackField = CurrentAnalysisData.ContainsKey(location)
+                                    ? CanTrackDisposableInstance(operation.Type)
+                                    : HandleInstanceCreation(operation, pointsToAbstractValue, defaultValue: DisposeAbstractValue.NotDisposable) == DisposeAbstractValue.NotDisposed;
+                                if (shouldTrackField)
                                 {
                                     _trackedInstanceFieldLocations.Add(operation.Field, pointsToAbstractValue);
                                 }
