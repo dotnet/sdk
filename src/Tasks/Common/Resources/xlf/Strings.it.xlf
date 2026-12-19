@@ -861,6 +861,11 @@ The following are names of parameters or literal values and should not be transl
         <target state="translated">NETSDK1129: la destinazione 'Publish' non è supportata senza specificare un framework di destinazione. Il progetto corrente è destinato a più framework ed è necessario specificare uno dei framework seguenti per la pubblicazione: {0}</target>
         <note>{StrBegins="NETSDK1129: "}</note>
       </trans-unit>
+      <trans-unit id="ReadyToRunAuxiliaryModulesRequireComposite">
+        <source>NETSDK1248: ReadyToRun auxiliary modules are enabled, but composite mode is not enabled. ReadyToRun auxiliary modules require composite compilation.</source>
+        <target state="new">NETSDK1248: ReadyToRun auxiliary modules are enabled, but composite mode is not enabled. ReadyToRun auxiliary modules require composite compilation.</target>
+        <note>{StrBegins="NETSDK1248: "}</note>
+      </trans-unit>
       <trans-unit id="ReadyToRunCompilationFailed">
         <source>NETSDK1096: Optimizing assemblies for performance failed. You can either exclude the failing assemblies from being optimized, or set the PublishReadyToRun property to false.</source>
         <target state="translated">NETSDK1096: l'ottimizzazione degli assembly per le prestazioni non è riuscita. È possibile escludere gli assembly in errore dall'ottimizzazione oppure impostare la proprietà PublishReadyToRun su false.</target>
