@@ -5,6 +5,7 @@ extern alias MSTestFramework;
 
 using System.IO.Pipes;
 using System.Text.Json;
+using System.Xml.Linq;
 
 namespace Microsoft.DotNet.Watch.UnitTests;
 
@@ -81,6 +82,36 @@ public class AspireLauncherIntegrationTests : MSTestFramework::Microsoft.NET.Tes
 
         await host.WaitUntilOutputContains(MessageDescriptor.WaitingForChanges);
         await host.WaitUntilOutputContains("Started");
+    }
+
+    /// <summary>
+    /// Verifies the resource's framework option selects the target framework the server launches for a multi-targeted project.
+    /// </summary>
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.OSX)] // https://github.com/dotnet/sdk/issues/53061
+    public async Task ResourceFramework()
+    {
+        var testAsset = TestAssets.CopyTestAsset("WatchHotReloadAppMultiTfm")
+            .WithSource()
+            .WithProjectChanges(project => project.Root!.Add(XElement.Parse("""
+                <Target Name="ReportTargetFramework" AfterTargets="ComputeRunArguments">
+                  <PropertyGroup>
+                    <RunArguments>$(RunArguments) $(TargetFramework)</RunArguments>
+                  </PropertyGroup>
+                </Target>
+                """)));
+
+        var tfm = ToolsetInfo.CurrentTargetFramework;
+        var projectPath = Path.Combine(testAsset.Path, "WatchHotReloadAppMultiTfm.csproj");
+        var serverPipe = $"SERVER_{Guid.NewGuid():N}";
+
+        await using var server = CreateServerApp(serverPipe);
+        await using var resource = CreateResourceApp(serverPipe);
+
+        server.Start(testAsset, ["--resource", projectPath]);
+        resource.Start(testAsset, ["--entrypoint", projectPath, "--framework", tfm]);
+
+        await resource.WaitUntilOutputContains($"Arguments = {tfm}");
     }
 
     [TestMethod]
