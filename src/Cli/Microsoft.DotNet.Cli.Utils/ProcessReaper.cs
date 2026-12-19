@@ -222,20 +222,39 @@ internal class ProcessReaper : IDisposable
                         ProcessLifecycle.IsSigTermRequested ||
                         Volatile.Read(ref _sigTermRequested) != 0;
 
+                    // The child shares this process's output, so the diagnostic names it. It is
+                    // written last, so a blocked console write can't delay the signal, the wait
+                    // or the kill.
+                    int processId = _process.Id;
+                    string diagnostic;
+
                     if (ProcessLifecycle.IsForcefulCancellationRequested &&
                         !ProcessLifecycle.IsSigTermRequested)
                     {
                         TerminateProcess();
+                        diagnostic = $"Killed child process {processId} and its descendants because forceful cancellation was requested.";
                     }
                     else
                     {
                         // Forward SIGTERM before escalating so the child observes the
                         // same hard-shutdown signal as the CLI.
-                        if (_process.Signal(PosixSignal.SIGTERM) &&
-                            forwardSigTermWithGrace &&
-                            !_process.TryWaitForExitStatus(s_forcefulSigTermGracePeriod, out exitStatus))
+                        Stopwatch stopwatch = Stopwatch.StartNew();
+                        if (!_process.Signal(PosixSignal.SIGTERM))
+                        {
+                            diagnostic = $"Child process {processId} exited before SIGTERM could be forwarded to it.";
+                        }
+                        else if (!forwardSigTermWithGrace)
+                        {
+                            diagnostic = $"Forwarded SIGTERM to child process {processId}.";
+                        }
+                        else if (_process.TryWaitForExitStatus(s_forcefulSigTermGracePeriod, out exitStatus))
+                        {
+                            diagnostic = $"Forwarded SIGTERM to child process {processId}, which exited after {stopwatch.ElapsedMilliseconds} ms.";
+                        }
+                        else
                         {
                             TerminateProcess();
+                            diagnostic = $"Forwarded SIGTERM to child process {processId}, which did not exit within {s_forcefulSigTermGracePeriod.TotalMilliseconds} ms. Killed it and its descendants.";
                         }
                     }
 
@@ -245,6 +264,8 @@ internal class ProcessReaper : IDisposable
                     {
                         Environment.ExitCode = exitStatus.ExitCode;
                     }
+
+                    Reporter.Verbose.WriteLine(diagnostic);
                 }
                 catch (InvalidOperationException)
                 {
