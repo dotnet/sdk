@@ -80,6 +80,7 @@ public class RewriteCss : Task
     {
         var cssParser = new DefaultParserFactory().CreateParser();
         var stylesheet = cssParser.Parse(sourceFile.Text, insertComments: false);
+        var nestedSelectors = NestedRuleScanner.FindSelectors(sourceFile.Text, out var topLevelSelectors);
 
         var resultBuilder = new StringBuilder();
         var previousInsertionPosition = 0;
@@ -88,9 +89,29 @@ public class RewriteCss : Task
         var ensureNoImportsVisitor = new EnsureNoImports(filePath, sourceFile, stylesheet, foundErrors);
         ensureNoImportsVisitor.Visit();
 
-        var scopeInsertionPositionsVisitor = new FindScopeInsertionEdits(stylesheet);
+        var scopeInsertionPositionsVisitor = new FindScopeInsertionEdits(stylesheet, topLevelSelectors);
         scopeInsertionPositionsVisitor.Visit();
-        foreach (var edit in scopeInsertionPositionsVisitor.Edits)
+        var edits = scopeInsertionPositionsVisitor.Edits;
+        var insideDeepByRule = new Dictionary<int, bool>();
+
+        foreach (var (start, end, parent) in nestedSelectors)
+        {
+            if (!insideDeepByRule.TryGetValue(parent.Start, out var insideDeep))
+            {
+                insideDeep = AllSelectorsHaveDeepCombinator(ParseSelectors(cssParser, sourceFile.Text, parent.Start, parent.End));
+                insideDeepByRule[parent.Start] = insideDeep;
+            }
+
+            var selectors = ParseSelectors(cssParser, sourceFile.Text, start, end);
+            foreach (var selector in selectors)
+            {
+                FindScopeInsertionEdits.AddSelectorEdits(selector, edits, offset: start, isNested: true, insideDeep: insideDeep);
+            }
+
+            insideDeepByRule[start] = insideDeep || AllSelectorsHaveDeepCombinator(selectors);
+        }
+
+        foreach (var edit in edits.OrderBy(edit => edit.Position))
         {
 #if NET9_0_OR_GREATER
             resultBuilder.Append(sourceFile.Text.AsSpan(previousInsertionPosition, edit.Position - previousInsertionPosition));
@@ -125,6 +146,18 @@ public class RewriteCss : Task
         return resultBuilder.ToString();
     }
 
+    private static List<Selector> ParseSelectors(ICssParser cssParser, string text, int start, int end)
+    {
+        var selectorText = text.Substring(start, end - start);
+        return cssParser.Parse(selectorText + "{}", insertComments: false)
+            .Children.OfType<RuleSet>()
+            .SelectMany(rule => rule.Selectors)
+            .ToList();
+    }
+
+    private static bool AllSelectorsHaveDeepCombinator(List<Selector> selectors)
+        => selectors.Count > 0 && selectors.All(selector => FindScopeInsertionEdits.FindDeepCombinator(selector) != null);
+
     private static bool TryFindKeyframesIdentifier(AtDirective atDirective, out ParseItem identifier)
     {
         var keyword = atDirective.Keyword;
@@ -148,8 +181,12 @@ public class RewriteCss : Task
 
         private readonly HashSet<string> _keyframeIdentifiers;
 
-        public FindScopeInsertionEdits(ComplexItem root) : base(root)
+        private readonly List<(int Start, int End)> _topLevelSelectors;
+
+        public FindScopeInsertionEdits(ComplexItem root, List<(int Start, int End)> topLevelSelectors) : base(root)
         {
+            _topLevelSelectors = topLevelSelectors;
+
             // Before we start, we need to know the full set of keyframe names declared in this document
             var keyframesIdentifiersVisitor = new FindKeyframesIdentifiersVisitor(root);
             keyframesIdentifiersVisitor.Visit();
@@ -159,6 +196,15 @@ public class RewriteCss : Task
         }
 
         protected override void VisitSelector(Selector selector)
+            => AddSelectorEdits(selector, Edits, offset: 0, isNested: false, _topLevelSelectors);
+
+        public static void AddSelectorEdits(
+            Selector selector,
+            List<CssEdit> edits,
+            int offset,
+            bool isNested,
+            List<(int Start, int End)> topLevelSelectors = null,
+            bool insideDeep = false)
         {
             // For a ruleset like ".first child, .second { ... }", we'll see two selectors:
             //   ".first child," containing two simple selectors: ".first" and "child"
@@ -168,26 +214,36 @@ public class RewriteCss : Task
             // If there's a deep combinator among the sequence of simple selectors, we consider that to signal
             // the end of the set of simple selectors for us to look at, plus we strip it out
             var allSimpleSelectors = selector.Children.OfType<SimpleSelector>();
-            var firstDeepCombinator = allSimpleSelectors.FirstOrDefault(s => s_deepCombinatorRegex.IsMatch(s.Text));
+            var firstDeepCombinator = FindDeepCombinator(selector);
 
             var lastSimpleSelector = allSimpleSelectors.TakeWhile(s => s != firstDeepCombinator).LastOrDefault();
-            if (lastSimpleSelector != null)
+
+            // Under a ::deep ancestor the rule must also match inside child components, so it gets no scope.
+            if (lastSimpleSelector != null && !insideDeep)
             {
-                Edits.Add(new InsertSelectorScopeEdit { Position = FindPositionToInsertInSelector(lastSimpleSelector) });
+                var position = FindPositionToInsertInSelector(lastSimpleSelector);
+                if (!(isNested && lastSimpleSelector.Children.OfType<TokenItem>().Any(token => token.TokenType == CssTokenType.Ampersand))
+                    && ShouldAddEdit(position))
+                {
+                    edits.Add(new InsertSelectorScopeEdit { Position = offset + position });
+                }
             }
-            else if (firstDeepCombinator != null)
+            else if (firstDeepCombinator != null && !isNested && ShouldAddEdit(firstDeepCombinator.Start))
             {
-                // For a leading deep combinator, we want to insert the scope attribute at the start
-                // Otherwise the result would be a CSS rule that isn't scoped at all
-                Edits.Add(new InsertSelectorScopeEdit { Position = firstDeepCombinator.Start });
+                edits.Add(new InsertSelectorScopeEdit { Position = offset + firstDeepCombinator.Start });
             }
 
-            // Also remove the deep combinator if we matched one
-            if (firstDeepCombinator != null)
+            if (firstDeepCombinator != null && ShouldAddEdit(firstDeepCombinator.Start))
             {
-                Edits.Add(new DeleteContentEdit { Position = firstDeepCombinator.Start, DeleteLength = DeepCombinatorText.Length });
+                edits.Add(new DeleteContentEdit { Position = offset + firstDeepCombinator.Start, DeleteLength = DeepCombinatorText.Length });
             }
+
+            bool ShouldAddEdit(int position)
+                => topLevelSelectors is null || NestedRuleScanner.ContainsPosition(topLevelSelectors, position);
         }
+
+        public static SimpleSelector FindDeepCombinator(Selector selector)
+            => selector.Children.OfType<SimpleSelector>().FirstOrDefault(s => s_deepCombinatorRegex.IsMatch(s.Text));
 
         private static int FindPositionToInsertInSelector(SimpleSelector lastSimpleSelector)
         {

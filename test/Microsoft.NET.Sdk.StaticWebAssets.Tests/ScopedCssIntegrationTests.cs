@@ -110,6 +110,9 @@ namespace Microsoft.NET.Sdk.StaticWebAssets.Tests
         {
             var testAsset = "RazorComponentApp";
             var projectDirectory = CreateAspNetSdkTestAsset(testAsset);
+            File.AppendAllText(
+                Path.Combine(projectDirectory.Path, "Components", "Pages", "Counter.razor.css"),
+                "\n.parent { .child { color: red; } }\n");
 
             var build = CreateBuildCommand(projectDirectory);
             ExecuteCommand(build).Should().Pass();
@@ -118,7 +121,8 @@ namespace Microsoft.NET.Sdk.StaticWebAssets.Tests
 
             new FileInfo(Path.Combine(intermediateOutputPath, "scopedcss", "Components", "Pages", "Counter.razor.rz.scp.css")).Should().Exist();
             new FileInfo(Path.Combine(intermediateOutputPath, "scopedcss", "Components", "Pages", "Index.razor.rz.scp.css")).Should().Exist();
-            new FileInfo(Path.Combine(intermediateOutputPath, "scopedcss", "bundle", "ComponentApp.styles.css")).Should().Exist();
+            var bundle = File.ReadAllText(Path.Combine(intermediateOutputPath, "scopedcss", "bundle", "ComponentApp.styles.css"));
+            bundle.Should().MatchRegex(@"\.parent\[(?<scope>b-[a-z0-9]+)\] \{ \.child\[\k<scope>\] \{ color: red; \} \}");
             new FileInfo(Path.Combine(intermediateOutputPath, "scopedcss", "projectbundle", "ComponentApp.bundle.scp.css")).Should().Exist();
             new FileInfo(Path.Combine(intermediateOutputPath, "scopedcss", "Components", "Pages", "FetchData.razor.rz.scp.css")).Should().NotExist();
         }
