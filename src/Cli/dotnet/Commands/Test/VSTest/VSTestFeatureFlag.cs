@@ -36,6 +36,7 @@ internal class FeatureFlag
     // such as combining code coverage files into one file.
     public const string DISABLE_ARTIFACTS_POSTPROCESSING = VSTEST_ + nameof(DISABLE_ARTIFACTS_POSTPROCESSING);
 
-    // Read by vstest.console; listed here to keep the feature flag names in sync.
+    // Disables the verification vstest.console performs on the directory the SDK passes in
+    // VSTEST_ARTIFACTS_DIRECTORY. Read by vstest.console only; listed here to keep the names in sync.
     public const string DISABLE_ARTIFACTS_DIRECTORY_VERIFICATION = VSTEST_ + nameof(DISABLE_ARTIFACTS_DIRECTORY_VERIFICATION);
 }

@@ -96,8 +96,6 @@ namespace Microsoft.DotNet.Cli.Test.Tests
         [Fact]
         public void ItTreatsAWhitespaceOnlyBaseDirectoryOverrideAsUnset()
         {
-            string? previousOverride = Environment.GetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName);
-
             try
             {
                 Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, null);
@@ -119,7 +117,7 @@ namespace Microsoft.DotNet.Cli.Test.Tests
             }
             finally
             {
-                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, previousOverride);
+                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, _baseDirectoryOverride);
             }
 
             // The platform default may be unavailable: /run/user/<uid> on Linux CI or Local AppData on Windows.
@@ -344,9 +342,9 @@ namespace Microsoft.DotNet.Cli.Test.Tests
         [Fact]
         public void ItDoesNotCreateAnArtifactsDirectoryForHelp()
         {
-            // When this test itself runs under `dotnet test` from an SDK with this feature, the testhost inherits
-            // the outer run's artifacts directory variable, and the child environment would inherit it in turn.
-            string? inheritedArtifactsDirectory = Environment.GetEnvironmentVariable(VSTestArtifactsDirectory.EnvironmentVariableName);
+            // ProcessStartInfo.Environment starts from this process' environment, which inherits the variable when
+            // the tests themselves run under `dotnet test` (as on Helix); only what the forwarding app adds is under test.
+            string? inherited = Environment.GetEnvironmentVariable(VSTestArtifactsDirectory.EnvironmentVariableName);
 
             try
             {
@@ -361,7 +359,7 @@ namespace Microsoft.DotNet.Cli.Test.Tests
             }
             finally
             {
-                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.EnvironmentVariableName, inheritedArtifactsDirectory);
+                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.EnvironmentVariableName, inherited);
             }
         }
 
