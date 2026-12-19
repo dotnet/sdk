@@ -13,6 +13,9 @@ namespace Microsoft.DotNet.Cli.Utils.TestApp;
 
 public static partial class ProcessLifecycleTestApp
 {
+    // Let the test runner time out before fallback termination can preempt an observation.
+    private static readonly TimeSpan s_signalObservationGracePeriod = TimeSpan.FromMinutes(1);
+
     public static int Main(string[] args)
     {
         if (Environment.GetEnvironmentVariable("PROCESS_LIFECYCLE_TEST_FAKE_MSBUILD") == "1")
@@ -93,8 +96,13 @@ public static partial class ProcessLifecycleTestApp
         }
 
         using IDisposable processLifecycle = ProcessLifecycle.Initialize();
+        using IDisposable? forcefulExitFallbackTimeout = childMode == ProcessLifecycleTestMode.ForcefulCooperative
+            ? ProcessLifecycle.OverrideForcefulExitFallbackTimeout(s_signalObservationGracePeriod)
+            : null;
         CancellationToken cancellationToken = ProcessLifecycle.CancellationToken;
-        if (childMode is ProcessLifecycleTestMode.MtpLifecycle or ProcessLifecycleTestMode.MtpSigTermLifecycle)
+        if (childMode is ProcessLifecycleTestMode.MtpLifecycle
+            or ProcessLifecycleTestMode.MtpSigTermLifecycle
+            or ProcessLifecycleTestMode.MtpUncooperativeSigTermLifecycle)
         {
             using IDisposable cancellationTimeout =
                 ProcessLifecycle.OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan);
@@ -102,12 +110,18 @@ public static partial class ProcessLifecycleTestApp
                 onFirstCtrlC: () => WriteMarker(markerPath, "signal-cancelled"),
                 subscribeToConsole: false,
                 cooperativeCancellationToken: cancellationToken,
-                forcefulCancellationToken: ProcessLifecycle.ForcefulCancellationToken);
+                forcefulCancellationToken: ProcessLifecycle.ForcefulCancellationToken,
+                sigTermGracePeriod: childMode == ProcessLifecycleTestMode.MtpSigTermLifecycle
+                    ? s_signalObservationGracePeriod
+                    : null);
             using Process testApplication = CreateChildProcess(
                 args,
-                childMode == ProcessLifecycleTestMode.MtpSigTermLifecycle
-                    ? ProcessLifecycleTestMode.SignalChild
-                    : ProcessLifecycleTestMode.IgnoringCancellationChild);
+                childMode switch
+                {
+                    ProcessLifecycleTestMode.MtpSigTermLifecycle => ProcessLifecycleTestMode.SignalChild,
+                    ProcessLifecycleTestMode.MtpUncooperativeSigTermLifecycle => ProcessLifecycleTestMode.IgnoringSignalChild,
+                    _ => ProcessLifecycleTestMode.IgnoringCancellationChild,
+                });
             if (ctrlC.StartAndRegister(() =>
             {
                 testApplication.Start();
@@ -148,6 +162,17 @@ public static partial class ProcessLifecycleTestApp
             ? ProcessLifecycle.OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan)
             : null;
 
+        using ManualResetEventSlim? forcefulCancellationObserved =
+            childMode == ProcessLifecycleTestMode.ForcefulCooperative ? new() : null;
+        using CancellationTokenRegistration forcefulRegistration =
+            forcefulCancellationObserved is not null
+                ? ProcessLifecycle.ForcefulCancellationToken.Register(() =>
+                {
+                    WriteMarker(markerPath, "forceful-cancelled");
+                    forcefulCancellationObserved.Set();
+                })
+                : default;
+
         if (childMode is not (ProcessLifecycleTestMode.SignalOwningChild or ProcessLifecycleTestMode.BlockedBeforeAppStart))
         {
             WriteMarker(markerPath, "ready");
@@ -165,10 +190,9 @@ public static partial class ProcessLifecycleTestApp
             Thread.Sleep(Timeout.Infinite);
         }
 
-        if (childMode == ProcessLifecycleTestMode.ForcefulCooperative)
+        if (forcefulCancellationObserved is not null)
         {
-            ProcessLifecycle.ForcefulCancellationToken.WaitHandle.WaitOne();
-            WriteMarker(markerPath, "forceful-cancelled");
+            forcefulCancellationObserved.Wait();
             return GetSignalExitCode(cancellationToken);
         }
 
@@ -237,12 +261,13 @@ public static partial class ProcessLifecycleTestApp
 
     private static void RunReaperParent(string[] args, string markerPath, ProcessLifecycleTestMode childMode)
     {
+        bool observesSigTerm = childMode is ProcessLifecycleTestMode.ReaperParent or ProcessLifecycleTestMode.LifecycleReaperParent;
         using Process signalChild = CreateChildProcess(
             args,
-            childMode is ProcessLifecycleTestMode.ReaperParent or ProcessLifecycleTestMode.LifecycleReaperParent
-                ? ProcessLifecycleTestMode.SignalChild
-                : ProcessLifecycleTestMode.IgnoringSignalChild);
-        using ProcessReaper reaper = ProcessReaper.Create(signalChild);
+            observesSigTerm ? ProcessLifecycleTestMode.SignalChild : ProcessLifecycleTestMode.IgnoringSignalChild);
+        using ProcessReaper reaper = ProcessReaper.Create(
+            signalChild,
+            sigTermGracePeriod: observesSigTerm ? s_signalObservationGracePeriod : null);
 
         signalChild.Start();
         reaper.NotifyProcessStarted();
@@ -256,7 +281,7 @@ public static partial class ProcessLifecycleTestApp
         using Process signalChild = CreateChildProcess(args, ProcessLifecycleTestMode.DelayedSignalChild);
         try
         {
-            return new Command(signalChild).Execute(
+            return new Command(signalChild) { SigTermGracePeriod = s_signalObservationGracePeriod }.Execute(
                 _ =>
                 {
                     WaitForMarker(markerPath, "grandchild-ready");
