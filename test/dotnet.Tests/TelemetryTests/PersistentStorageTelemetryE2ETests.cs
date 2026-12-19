@@ -34,8 +34,7 @@ public class PersistentStorageTelemetryE2ETests : SdkTest
         Directory.CreateDirectory(storageDir);
 
         string sessionId = Guid.NewGuid().ToString();
-        var command = CreateCommand(testDir, storageDir, sessionId, managed);
-        command.Execute().Should().Pass();
+        PersistTelemetry(testDir, storageDir, sessionId, managed);
         AssertPersistedTelemetry(storageDir, sessionId);
     }
 
@@ -53,7 +52,7 @@ public class PersistentStorageTelemetryE2ETests : SdkTest
         Directory.CreateDirectory(storageDir);
 
         string writerSessionId = Guid.NewGuid().ToString();
-        CreateCommand(testDir, storageDir, writerSessionId, writerIsManaged).Execute().Should().Pass();
+        PersistTelemetry(testDir, storageDir, writerSessionId, writerIsManaged);
         FindPersistedTelemetry(storageDir, writerSessionId).Should().NotBeNull();
 
         // The writer's shutdown drain can lease its own blob before the process exits. Expire those leases as if the
@@ -82,6 +81,19 @@ public class PersistentStorageTelemetryE2ETests : SdkTest
 
         writerBlob.Should().NotBeNull("the writer's telemetry should remain persisted after the failed upload")
             .And.EndWith(".lock", "the other entry point should have leased the blob to upload it");
+    }
+
+    // A successful local exit gives trace persistence only 100 ms (TelemetryClient.LocalTracePersistenceTimeoutMilliseconds)
+    // so that telemetry doesn't delay exit. A slow machine, especially a managed run that must JIT the exporter, can exit
+    // before the blob is finalized, losing that invocation's telemetry. Retry a bounded number of times with the same
+    // session ID, stopping at the first persisted blob; a CLI that never persists to the storage directory still fails.
+    private void PersistTelemetry(string testDir, string storageDir, string sessionId, bool managed)
+    {
+        const int maxPersistAttempts = 5;
+        for (int attempt = 0; attempt < maxPersistAttempts && !HasPersistedTelemetry(storageDir, sessionId); attempt++)
+        {
+            CreateCommand(testDir, storageDir, sessionId, managed).Execute().Should().Pass();
+        }
     }
 
     private TestCommand CreateCommand(string testDir, string storageDir, string sessionId, bool managed, params string[] args)
@@ -124,6 +136,9 @@ public class PersistentStorageTelemetryE2ETests : SdkTest
         Directory.GetFiles(storageDir, "*", SearchOption.AllDirectories)
             .Where(path => path.EndsWith(".blob", StringComparison.Ordinal) || path.EndsWith(".lock", StringComparison.Ordinal))
             .ToArray();
+
+    private static bool HasPersistedTelemetry(string storageDir, string sessionId) =>
+        PersistedTelemetryFiles(storageDir).Any(path => File.ReadAllText(path).Contains(sessionId, StringComparison.Ordinal));
 
     private static string? FindPersistedTelemetry(string storageDir, string sessionId) =>
         PersistedTelemetryFiles(storageDir).SingleOrDefault(path => File.ReadAllText(path).Contains(sessionId, StringComparison.Ordinal));
