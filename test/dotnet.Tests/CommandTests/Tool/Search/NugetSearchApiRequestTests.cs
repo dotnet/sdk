@@ -153,47 +153,82 @@ public class NugetSearchApiRequestTests
     [DataRow(true)]
     public async Task GetResultReportsDiscoveryAndSearchTimeoutsAsRetriable(bool duringSearch)
     {
+        TimeSpan timeout = TimeSpan.FromSeconds(3);
+        var timeProvider = new ManualTimeProvider();
+        TaskCompletionSource phaseStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var resource = new CapturingPackageSearchResource([])
         {
-            BeforeSearch = token => Task.Delay(Timeout.InfiniteTimeSpan, token),
+            BeforeSearch = token =>
+            {
+                phaseStarted.SetResult();
+                return Task.Delay(Timeout.InfiniteTimeSpan, token);
+            },
         };
         var request = new NugetToolSearchApiRequest(
             async (_, token) =>
             {
                 if (!duringSearch)
                 {
+                    phaseStarted.SetResult();
                     await Task.Delay(Timeout.InfiniteTimeSpan, token);
                 }
 
                 return resource;
             },
-            TimeSpan.FromMilliseconds(50));
+            timeout,
+            timeProvider);
 
-        Func<Task> action = () => request.GetResult(new NugetSearchApiParameter("sample"), Source, TestContext.CancellationToken);
+        Task action = request.GetResult(new NugetSearchApiParameter("sample"), Source, TestContext.CancellationToken);
+        await phaseStarted.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+        timeProvider.Advance(timeout);
 
-        (await action.Should().ThrowAsync<NugetSearchApiRequestException>())
+        (await FluentActions.Awaiting(() => action.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken))
+            .Should().ThrowAsync<NugetSearchApiRequestException>())
             .WithMessage($"*Retry*{Source.Source}*");
     }
 
     [TestMethod]
     public async Task GetResultStartsQueryTimeoutAfterEndpointDiscovery()
     {
-        TimeSpan delay = TimeSpan.FromMilliseconds(1600);
+        TimeSpan timeout = TimeSpan.FromSeconds(3);
+        TimeSpan phaseDuration = TimeSpan.FromSeconds(2);
+        var timeProvider = new ManualTimeProvider();
+        TaskCompletionSource discoveryStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource discoveryCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource searchStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource searchCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var resource = new CapturingPackageSearchResource([])
         {
-            BeforeSearch = token => Task.Delay(delay, token),
+            BeforeSearch = async token =>
+            {
+                searchStarted.SetResult();
+                await searchCompleted.Task.WaitAsync(token);
+            },
         };
         var request = new NugetToolSearchApiRequest(
             async (_, token) =>
             {
-                await Task.Delay(delay, token);
+                discoveryStarted.SetResult();
+                await discoveryCompleted.Task.WaitAsync(token);
                 return resource;
             },
-            TimeSpan.FromSeconds(3));
+            timeout,
+            timeProvider);
+
+        Task<IReadOnlyCollection<SearchResultPackage>> action =
+            request.GetResult(new NugetSearchApiParameter("sample"), Source, TestContext.CancellationToken);
+
+        await discoveryStarted.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+        timeProvider.Advance(phaseDuration);
+        discoveryCompleted.SetResult();
+
+        // The combined phase duration exceeds the timeout, so this fails if both phases share one budget.
+        await searchStarted.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
+        timeProvider.Advance(phaseDuration);
+        searchCompleted.SetResult();
 
         IReadOnlyCollection<SearchResultPackage> result =
-            await request.GetResult(new NugetSearchApiParameter("sample"), Source, TestContext.CancellationToken);
-
+            await action.WaitAsync(TimeSpan.FromSeconds(30), TestContext.CancellationToken);
         result.Should().BeEmpty();
     }
 
@@ -317,6 +352,85 @@ public class NugetSearchApiRequestTests
             ILogger log,
             CancellationToken cancellationToken)
             => throw new InvalidOperationException("Search should not be called.");
+    }
+
+    private sealed class ManualTimeProvider : TimeProvider
+    {
+        private readonly object _gate = new();
+        private readonly List<ManualTimer> _timers = [];
+        private TimeSpan _now;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = new ManualTimer(this, callback, state);
+            lock (_gate)
+            {
+                _timers.Add(timer);
+            }
+
+            timer.Change(dueTime, period);
+            return timer;
+        }
+
+        public void Advance(TimeSpan delta)
+        {
+            List<ManualTimer> due = [];
+            lock (_gate)
+            {
+                // Fail rather than silently advancing nothing, so a request that ignores this provider cannot fall back to a real timer.
+                if (!_timers.Any(timer => timer.DueAt is not null))
+                {
+                    throw new InvalidOperationException("No timer created by this provider is armed.");
+                }
+
+                _now += delta;
+                foreach (ManualTimer timer in _timers)
+                {
+                    if (timer.DueAt is TimeSpan dueAt && dueAt <= _now)
+                    {
+                        timer.DueAt = null;
+                        due.Add(timer);
+                    }
+                }
+            }
+
+            foreach (ManualTimer timer in due)
+            {
+                timer.Fire();
+            }
+        }
+
+        private sealed class ManualTimer(ManualTimeProvider owner, TimerCallback callback, object? state) : ITimer
+        {
+            public TimeSpan? DueAt { get; set; }
+
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                lock (owner._gate)
+                {
+                    DueAt = dueTime == Timeout.InfiniteTimeSpan ? null : owner._now + dueTime;
+                }
+
+                return true;
+            }
+
+            public void Fire() => callback(state);
+
+            public void Dispose()
+            {
+                lock (owner._gate)
+                {
+                    DueAt = null;
+                    owner._timers.Remove(this);
+                }
+            }
+
+            public ValueTask DisposeAsync()
+            {
+                Dispose();
+                return ValueTask.CompletedTask;
+            }
+        }
     }
 
     private sealed class TestV3SearchServer : IAsyncDisposable
