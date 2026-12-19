@@ -82,7 +82,12 @@ public class WorkloadCommandBaseTests : SdkTest
             .And
             .HaveStdErrContaining(CliCommandStrings.SdkVersionOptionNotSupported);
 
-        Directory.GetDirectories(tempDirectory).Should().BeEmpty();
+        // On macOS the runtime keeps named mutex lock files and shared memory under $TMPDIR/.dotnet. That folder belongs
+        // to the runtime, not to the workload command, so it isn't a leak.
+        Directory.GetDirectories(tempDirectory)
+            .Where(_ => Path.GetFileName(_) != ".dotnet")
+            .Should()
+            .BeEmpty();
     }
 
     /// <summary>
