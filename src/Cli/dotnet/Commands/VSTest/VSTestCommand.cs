@@ -41,6 +41,10 @@ public class VSTestCommand
         // throws or is interrupted deliberately leaves the artifacts on disk for diagnosis.
         VSTestArtifactsDirectory.Delete();
 
+        // Reached only when the invocation completed, whether the tests passed or failed. An invocation that
+        // throws or is interrupted deliberately leaves the artifacts on disk for diagnosis.
+        VSTestArtifactsDirectory.Delete();
+
         return exitCode;
     }
 
