@@ -4,6 +4,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Text.Encodings.Web;
+using System.Threading.Channels;
 using Microsoft.Build.Execution;
 using Microsoft.CodeAnalysis;
 using Microsoft.DotNet.HotReload;
@@ -211,6 +212,8 @@ internal sealed class HotReloadDotNetWatcher
                 }
 
                 var changedFilesAccumulator = ImmutableList<ChangedPath>.Empty;
+                // The accumulator holds the changes, so one pending signal is enough.
+                var fileChangeSignal = Channel.CreateBounded<bool>(1);
 
                 void FileChangedCallback(ChangedPath change)
                 {
@@ -218,6 +221,7 @@ internal sealed class HotReloadDotNetWatcher
                     {
                         _context.Logger.LogDebug("File change: {Kind} '{Path}'.", change.Kind, change.Path);
                         ImmutableInterlocked.Update(ref changedFilesAccumulator, changedPaths => changedPaths.Add(change));
+                        fileChangeSignal.Writer.TryWrite(true);
                     }
                 }
 
@@ -233,23 +237,37 @@ internal sealed class HotReloadDotNetWatcher
                 // Hot Reload loop
                 while (!iterationCancellationToken.IsCancellationRequested)
                 {
-                    ImmutableArray<ChangedFile> changedFiles;
-                    do
+                    while (Volatile.Read(ref changedFilesAccumulator).IsEmpty)
                     {
-                        // Use timeout to batch file changes. If the process doesn't exit within the given timespan we'll check
-                        // for accumulated file changes. If there are any we attempt Hot Reload. Otherwise we come back here to wait again.
-                        await Task.Delay(50, iterationCancellationToken);
-
-                        // If the changes include addition/deletion wait a little bit more for possible matching deletion/addition.
-                        // This eliminates reevaluations caused by teared add + delete of a temp file or a move of a file.
-                        if (changedFilesAccumulator.Any(change => change.Kind is ChangeKind.Add or ChangeKind.Delete))
-                        {
-                            await Task.Delay(150, iterationCancellationToken);
-                        }
-
-                        changedFiles = await CaptureChangedFilesSnapshot(rebuiltProjects: []);
+                        await fileChangeSignal.Reader.ReadAsync(iterationCancellationToken);
                     }
-                    while (changedFiles is []);
+
+                    iterationCancellationToken.ThrowIfCancellationRequested();
+                    var notifiedProjects = runningProjectsManager.CurrentRunningProjects;
+                    // Wait for the notifications to be queued, not for the agents to handle them.
+                    await notifiedProjects.ForEachValueAsync(
+                        (project, _) => project.Clients.ReportUpdateStartedAsync(project.Process.ExitedCancellationToken),
+                        iterationCancellationToken);
+
+                    // Batch changes that follow the first file event.
+                    await Task.Delay(50, iterationCancellationToken);
+
+                    // Give matching additions and deletions time to arrive, so temp files don't trigger re-evaluation.
+                    if (changedFilesAccumulator.Any(change => change.Kind is ChangeKind.Add or ChangeKind.Delete))
+                    {
+                        await Task.Delay(150, iterationCancellationToken);
+                    }
+
+                    var changedFiles = await CaptureChangedFilesSnapshot(rebuiltProjects: []);
+                    if (changedFiles.IsEmpty)
+                    {
+                        iterationCancellationToken.ThrowIfCancellationRequested();
+                        // The start notification was already queued, but the changes cancelled out
+                        // (for example, an editor created and then deleted a temp file).
+                        // Repeat the last diagnostics so the app stops showing progress.
+                        await notifiedProjects.ForEachValueAsync((project, _) => project.RepeatDiagnosticsAsync(), iterationCancellationToken);
+                        continue;
+                    }
 
                     var updatesBuilder = new ProjectUpdatesBuilder()
                     {
