@@ -1,7 +1,9 @@
 ﻿// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Testing;
 using Test.Utilities;
 using VerifyCS = Test.Utilities.CSharpCodeFixVerifier<
@@ -834,6 +836,81 @@ Public Class F
     Public Sub M(s As String)
     End Sub
 End Class");
+        }
+
+        [TestMethod, WorkItem(57624, "https://github.com/dotnet/sdk/issues/57624")]
+        public async Task CA1307_LocalFunction_MemberWithSameNameHasStringComparisonOverload_NoDiagnosticAsync()
+        {
+            // The members of the containing type are not overloads of the local function:
+            // M("", StringComparison.Ordinal) would not compile (CS1501).
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+
+                public class C
+                {
+                    public void DoSomething()
+                    {
+                        M("");
+
+                        void M(string s) { }
+                    }
+
+                    public void M(int i) { }
+                    public void M(string s, StringComparison c) { }
+                }
+                """);
+        }
+
+        [TestMethod, WorkItem(57624, "https://github.com/dotnet/sdk/issues/57624")]
+        public async Task CA1307_StaticLocalFunction_StaticMemberWithSameNameHasStringComparisonOverload_NoDiagnosticAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = LanguageVersion.CSharp8,
+                TestCode = """
+                using System;
+
+                public static class C
+                {
+                    public static void DoSomething()
+                    {
+                        M("");
+
+                        static void M(string s) { }
+                    }
+
+                    public static void M(int i) { }
+                    public static void M(string s, StringComparison c) { }
+                }
+                """,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(57624, "https://github.com/dotnet/sdk/issues/57624")]
+        public async Task CA1307_MethodCalledFromLocalFunction_DiagnosticAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+
+                public class C
+                {
+                    public void DoSomething()
+                    {
+                        Local();
+
+                        void Local()
+                        {
+                            M("");
+                        }
+                    }
+
+                    public void M(string s) { }
+                    public void M(string s, StringComparison c) { }
+                }
+                """,
+                GetCA1307CSharpResultsAt(11, 13, "C.M(string)",
+                    "C.DoSomething()",
+                    "C.M(string, System.StringComparison)"));
         }
 
         private static DiagnosticResult GetCA1307CSharpResultsAt(int line, int column, string arg1, string arg2, string arg3) =>
