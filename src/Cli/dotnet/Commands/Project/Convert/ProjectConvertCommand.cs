@@ -49,6 +49,7 @@ internal sealed class ProjectConvertCommand : CommandBase<ProjectConvertCommandD
             throw new GracefulException(CliCommandStrings.InvalidFilePath, file);
         }
 
+        string sourceDirectory = Path.GetDirectoryName(file)!;
         string targetDirectory = DetermineOutputDirectory(file);
 
         // Create a project instance for evaluation.
@@ -73,7 +74,7 @@ internal sealed class ProjectConvertCommand : CommandBase<ProjectConvertCommandD
         if (hasRefs)
         {
             var usedFolderNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { entryPointName };
-            await ValidateRefTargetDirectoriesAsync(evaluatedDirectives, Path.GetDirectoryName(file)!,
+            await ValidateRefTargetDirectoriesAsync(evaluatedDirectives, sourceDirectory,
                 new HashSet<string>(StringComparer.OrdinalIgnoreCase), usedFolderNames);
         }
 
@@ -82,7 +83,7 @@ internal sealed class ProjectConvertCommand : CommandBase<ProjectConvertCommandD
         // Convert referenced files (#:ref directives) into library projects.
         var convertedRefFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var refIncludeItems = new List<IncludedItem>();
-        await ConvertReferencedFilesAsync(evaluatedDirectives, Path.GetDirectoryName(file)!);
+        await ConvertReferencedFilesAsync(evaluatedDirectives, sourceDirectory);
 
         // Handle deletion of source files if requested.
         bool shouldDelete = _deleteSource || TryAskForDeleteSource();
@@ -228,6 +229,15 @@ internal sealed class ProjectConvertCommand : CommandBase<ProjectConvertCommandD
 
         void DeleteFile(string path)
         {
+            // Do not delete files outside the app's source directory. `#:include` and
+            // `#:ref` directives can name paths outside the app directory (for example,
+            // via `..` or a directory symlink); those files may be copied into the
+            // converted project, but they are not ours to delete.
+            if (!IsPathWithinDirectory(sourceDirectory, path))
+            {
+                return;
+            }
+
             if (_dryRun)
             {
                 Reporter.Output.WriteLine(CliCommandStrings.ProjectConvertWouldDeleteSourceFile, path);
@@ -688,6 +698,63 @@ internal sealed class ProjectConvertCommand : CommandBase<ProjectConvertCommandD
         }
 
         return targetDirectory;
+    }
+
+    private static bool IsPathWithinDirectory(string directory, string path)
+    {
+        string? resolvedDirectory = ResolveDirectorySymbolicLinks(directory);
+        string fullPath = Path.GetFullPath(path);
+        string? resolvedPathDirectory = ResolveDirectorySymbolicLinks(Path.GetDirectoryName(fullPath)!);
+        if (resolvedDirectory is null || resolvedPathDirectory is null)
+        {
+            return false;
+        }
+
+        string resolvedPath = Path.Combine(resolvedPathDirectory, Path.GetFileName(fullPath));
+        string relativePath = Path.GetRelativePath(resolvedDirectory, resolvedPath);
+        return relativePath != ".."
+            && !relativePath.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+            && !Path.IsPathRooted(relativePath);
+    }
+
+    private static string? ResolveDirectorySymbolicLinks(string directory)
+    {
+        string fullPath = Path.GetFullPath(directory);
+        string? root = Path.GetPathRoot(fullPath);
+        if (string.IsNullOrEmpty(root))
+        {
+            return fullPath;
+        }
+
+        string current = root;
+        string[] segments = fullPath[root.Length..].Split(
+            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+            StringSplitOptions.RemoveEmptyEntries);
+        try
+        {
+            foreach (string segment in segments)
+            {
+                current = Path.Combine(current, segment);
+                if (Directory.Exists(current))
+                {
+                    var directoryInfo = new DirectoryInfo(current);
+                    if (directoryInfo.LinkTarget is not null)
+                    {
+                        current = directoryInfo.ResolveLinkTarget(returnFinalTarget: true)?.FullName ?? current;
+                    }
+                }
+            }
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+
+        return current;
     }
 
     private bool TryAskForDeleteSource()

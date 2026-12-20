@@ -4389,6 +4389,67 @@ public sealed class DotnetProjectConvertTests : SdkTest
     }
 
     [TestMethod]
+    public void DeleteSource_WithIncludeDirective_OutsideSourceDirectory_NotDeleted()
+    {
+        var testInstance = TestAssetsManager.CreateTestDirectory();
+        var appDirectory = Path.Join(testInstance.Path, "app");
+        var outsideDirectory = Path.Join(testInstance.Path, "outside");
+        Directory.CreateDirectory(appDirectory);
+        Directory.CreateDirectory(outsideDirectory);
+
+        File.WriteAllText(Path.Join(appDirectory, "Program.cs"), """
+            #:include Util.cs
+            #:include ../outside/Outside.cs
+            Console.WriteLine("Test");
+            """);
+        File.WriteAllText(Path.Join(appDirectory, "Util.cs"), "class Util { }");
+        File.WriteAllText(Path.Join(outsideDirectory, "Outside.cs"), "class Outside { }");
+
+        new DotnetCommand(Log, "project", "convert", "Program.cs", "--delete-source")
+            .WithWorkingDirectory(appDirectory)
+            .Execute()
+            .Should().Pass();
+
+        // The app's own source files are deleted, but the included file outside the
+        // source directory is copied without being deleted.
+        File.Exists(Path.Join(appDirectory, "Program.cs")).Should().BeFalse();
+        File.Exists(Path.Join(appDirectory, "Util.cs")).Should().BeFalse();
+        File.Exists(Path.Join(outsideDirectory, "Outside.cs")).Should().BeTrue();
+        File.Exists(Path.Join(appDirectory, "Program", "Program.cs")).Should().BeTrue();
+        File.Exists(Path.Join(appDirectory, "Program", "Util.cs")).Should().BeTrue();
+        File.Exists(Path.Join(appDirectory, "Program", "Outside.cs")).Should().BeTrue();
+    }
+
+    [TestMethod]
+    public void DeleteSource_WithIncludeDirectiveThroughSymlinkedDirectory_NotDeleted()
+    {
+        var testInstance = TestAssetsManager.CreateTestDirectory();
+        var appDirectory = Path.Join(testInstance.Path, "app");
+        var outsideDirectory = Path.Join(testInstance.Path, "outside");
+        Directory.CreateDirectory(appDirectory);
+        Directory.CreateDirectory(outsideDirectory);
+        Directory.CreateSymbolicLink(Path.Join(appDirectory, "link"), outsideDirectory);
+
+        File.WriteAllText(Path.Join(appDirectory, "Program.cs"), """
+            #:include link/Outside.cs
+            Console.WriteLine("Test");
+            """);
+        File.WriteAllText(Path.Join(outsideDirectory, "Outside.cs"), "class Outside { }");
+
+        new DotnetCommand(Log, "project", "convert", "Program.cs", "--delete-source")
+            .WithWorkingDirectory(appDirectory)
+            .Execute()
+            .Should().Pass();
+
+        // A symlinked directory inside the source tree must not make the target
+        // outside the source tree deletable.
+        File.Exists(Path.Join(appDirectory, "Program.cs")).Should().BeFalse();
+        File.Exists(Path.Join(outsideDirectory, "Outside.cs")).Should().BeTrue();
+        File.Exists(Path.Join(appDirectory, "Program", "Program.cs")).Should().BeTrue();
+        File.Exists(Path.Join(appDirectory, "Program", "link", "Outside.cs")).Should().BeTrue();
+    }
+
+    [TestMethod]
     public void DeleteSource_WithIncludeDirective_NotDeleted()
     {
         var testInstance = TestAssetsManager.CreateTestDirectory();
