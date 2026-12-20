@@ -73,9 +73,9 @@ internal sealed partial class ProjectUpdatesBuilder
         ReportCompilationDiagnostics(DiagnosticSeverity.Warning);
         ReportRudeEdits();
 
-        // report or clear diagnostics in the app
+        var diagnostics = diagnosticsToDisplayInApp.ToImmutableArray();
         await RunningProjects.ForEachValueAsync(
-            (project, cancellationToken) => project.Clients.ReportDiagnosticsAsync([.. diagnosticsToDisplayInApp], project.Process.ExitedCancellationToken, cancellationToken),
+            (project, cancellationToken) => project.ReportDiagnosticsAsync(diagnostics, cancellationToken),
             cancellationToken);
 
         void ReportCompilationDiagnostics(DiagnosticSeverity severity)

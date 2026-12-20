@@ -39,7 +39,8 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
         IReadOnlyList<UpdateHandler<MetadataUpdateAction>> clearCacheHandlers,
         IReadOnlyList<UpdateHandler<MetadataUpdateAction>> updateApplicationHandlers,
         IReadOnlyList<UpdateHandler<ContentUpdateAction>> updateContentHandlers,
-        IReadOnlyList<UpdateHandler<DiagnosticsAction>> reportDiagnosticsHandlers)
+        IReadOnlyList<UpdateHandler<DiagnosticsAction>> reportDiagnosticsHandlers,
+        IReadOnlyList<UpdateHandler<Action>> reportUpdateStartedHandlers)
     {
         public void MetadataUpdated(AgentReporter reporter, Type[] updatedTypes)
         {
@@ -76,6 +77,22 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
             }
         }
 
+        public void ReportUpdateStarted(AgentReporter reporter)
+        {
+            foreach (var handler in reportUpdateStartedHandlers)
+            {
+                handler.ReportInvocation(reporter);
+                try
+                {
+                    handler.Action();
+                }
+                catch (Exception e)
+                {
+                    ReportHandlerException(reporter, handler.Method, e);
+                }
+            }
+        }
+
         /// <summary>
         /// For testing.
         /// </summary>
@@ -101,6 +118,7 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
     private const string UpdateApplicationHandlerName = "UpdateApplication";
     private const string UpdateContentHandlerName = "UpdateContent";
     private const string ReportDiagnosticsHandlerName = "ReportDiagnostics";
+    private const string ReportUpdateStartedHandlerName = "ReportUpdateStarted";
     private const BindingFlags HandlerMethodBindingFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
 
     private static readonly Type[] s_contentUpdateSignature = [typeof(string), typeof(bool), typeof(string), typeof(byte[])];
@@ -117,8 +135,7 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
 
     private RegisteredActions GetActions()
     {
-        // Defer discovering metadata updata handlers until after hot reload deltas have been applied.
-        // This should give enough opportunity for AppDomain.GetAssemblies() to be sufficiently populated.
+        // Discover handlers on first use and refresh the cache when new assemblies load.
         var actions = _actions;
         if (actions == null)
         {
@@ -180,6 +197,20 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
         }
     }
 
+    internal void ReportUpdateStarted()
+    {
+        try
+        {
+            reporter.Report("Invoking update started handlers.", AgentMessageSeverity.Verbose);
+
+            GetActions().ReportUpdateStarted(reporter);
+        }
+        catch (Exception e)
+        {
+            reporter.Report(e.ToString(), AgentMessageSeverity.Warning);
+        }
+    }
+
     private IEnumerable<Type> GetHandlerTypes()
     {
         // We need to execute MetadataUpdateHandlers in a well-defined order. For v1, the strategy that is used is to topologically
@@ -225,6 +256,7 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
         var applicationUpdateHandlers = new List<UpdateHandler<MetadataUpdateAction>>();
         var contentUpdateHandlers = new List<UpdateHandler<ContentUpdateAction>>();
         var reportDiagnosticsHandlers = new List<UpdateHandler<DiagnosticsAction>>();
+        var reportUpdateStartedHandlers = new List<UpdateHandler<Action>>();
 
         foreach (var handlerType in handlerTypes)
         {
@@ -254,15 +286,21 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
                 methodFound = true;
             }
 
+            if (GetHandlerMethod(handlerType, ReportUpdateStartedHandlerName, Type.EmptyTypes) is MethodInfo reportUpdateStarted)
+            {
+                reportUpdateStartedHandlers.Add(new(reportUpdateStarted.CreateDelegate<Action>(), reportUpdateStarted));
+                methodFound = true;
+            }
+
             if (!methodFound)
             {
                 reporter.Report(
-                    $"Expected to find a static method '{ClearCacheHandlerName}', '{UpdateApplicationHandlerName}', '{UpdateContentHandlerName}' or '{ReportDiagnosticsHandlerName}' on type '{handlerType.AssemblyQualifiedName}' but none exists.",
+                    $"Expected to find a static method '{ClearCacheHandlerName}', '{UpdateApplicationHandlerName}', '{UpdateContentHandlerName}', '{ReportDiagnosticsHandlerName}' or '{ReportUpdateStartedHandlerName}' on type '{handlerType.AssemblyQualifiedName}' but none exists.",
                     AgentMessageSeverity.Warning);
             }
         }
 
-        return new RegisteredActions(clearCacheHandlers, applicationUpdateHandlers, contentUpdateHandlers, reportDiagnosticsHandlers);
+        return new RegisteredActions(clearCacheHandlers, applicationUpdateHandlers, contentUpdateHandlers, reportDiagnosticsHandlers, reportUpdateStartedHandlers);
 
         UpdateHandler<MetadataUpdateAction> CreateMetadataUpdateAction(MethodInfo method)
         {
@@ -275,7 +313,7 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
                 }
                 catch (Exception e)
                 {
-                    ReportException(e, method);
+                    ReportHandlerException(reporter, method, e);
                 }
             }, method);
         }
@@ -291,13 +329,10 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
                 }
                 catch (Exception e)
                 {
-                    ReportException(e, method);
+                    ReportHandlerException(reporter, method, e);
                 }
             }, method);
         }
-
-        void ReportException(Exception e, MethodInfo method)
-            => reporter.Report($"Exception from '{GetHandlerDisplayString(method)}': {e}", AgentMessageSeverity.Warning);
 
         UpdateHandler<DiagnosticsAction> CreateDiagnosticsAction(MethodInfo method)
         {
@@ -310,15 +345,16 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
                 }
                 catch (Exception e)
                 {
-                    ReportException(e, method);
+                    ReportHandlerException(reporter, method, e);
                 }
             }, method);
         }
 
         MethodInfo? GetHandlerMethod(Type handlerType, string name, Type[] signature)
         {
-            if (handlerType.GetMethod(name, HandlerMethodBindingFlags, binder: null, signature, modifiers: null) is MethodInfo method &&
-                method.ReturnType == typeof(void))
+            if (handlerType.GetMethod(name, genericParameterCount: 0, HandlerMethodBindingFlags, binder: null, signature, modifiers: null) is MethodInfo method &&
+                method.ReturnType == typeof(void) &&
+                !method.ContainsGenericParameters)
             {
                 return method;
             }
@@ -339,6 +375,9 @@ internal sealed class MetadataUpdateHandlerInvoker(AgentReporter reporter)
             }
         }
     }
+
+    private static void ReportHandlerException(AgentReporter reporter, MethodInfo method, Exception e)
+        => reporter.Report($"Exception from '{GetHandlerDisplayString(method)}': {e}", AgentMessageSeverity.Warning);
 
     private static string GetHandlerDisplayString(MethodInfo method)
         => $"{method.DeclaringType!.FullName}.{method.Name}";
