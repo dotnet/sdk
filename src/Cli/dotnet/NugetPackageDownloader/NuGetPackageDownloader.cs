@@ -359,6 +359,7 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
             if (workloadUnixFilePermissions != default)
             {
                 var permissionList = FileList.Deserialize(workloadUnixFilePermissions);
+                string targetDirectoryPrefix = Path.GetFullPath(targetFolder.Value) + Path.DirectorySeparatorChar;
                 foreach (var fileAndPermission in permissionList.File)
                 {
                     string fullPath = Path.GetFullPath(Path.Combine(targetFolder.Value, fileAndPermission.Path));
@@ -366,7 +367,7 @@ internal class NuGetPackageDownloader : INuGetPackageDownloader
                     // Because packages are assumed fully trusted, this check exists to prevent improperly authored packages
                     // from accidentally modifying files they may not have intended to modify. It is not intended to police
                     // the set of capabilities available to the package.
-                    if (!fullPath.StartsWith(Path.GetFullPath(targetFolder.Value) + Path.DirectorySeparatorChar))
+                    if (!fullPath.StartsWith(targetDirectoryPrefix, StringComparison.Ordinal))
                     {
                         throw new GracefulException(string.Format(CliStrings.ResolvedPathEscapesTargetDirectory, fullPath, targetFolder.Value));
                     }
