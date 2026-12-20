@@ -43,6 +43,8 @@ namespace Microsoft.DotNet.Cli.MSBuild.Tests
         [DataRow(new string[] { "--locked-mode" }, new string[] { "--property:RestoreLockedMode=true" })]
         [DataRow(new string[] { "--force-evaluate" }, new string[] { "--property:RestoreForceEvaluate=true" })]
         [DataRow(new string[] { "--lock-file-path", "<lockFilePath>" }, new string[] { "--property:NuGetLockFilePath=<lockFilePath>" })]
+        [DataRow(new string[] { "--lock-file-path", "lock;file" }, new string[] { "--property:NuGetLockFilePath=lock%3bfile" })]
+        [DataRow(new string[] { "--lock-file-path", "lock,file$(Configuration)" }, new string[] { "--property:NuGetLockFilePath=lock%2Cfile%24%28Configuration%29" })]
         [DataRow(new string[] { "--disable-build-servers" }, new string[] { "--property:UseRazorBuildServer=false", "--property:UseSharedCompilation=false", "/nodeReuse:false" })]
         public void MsbuildInvocationIsCorrect(string[] args, string[] expectedAdditionalArgs)
         {

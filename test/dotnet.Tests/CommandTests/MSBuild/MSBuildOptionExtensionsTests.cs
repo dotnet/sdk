@@ -143,6 +143,18 @@ public class MSBuildOptionExtensionsTests : SdkTest
     }
 
     [TestMethod]
+    public void LiteralPropertyEscapesValueWithoutNormalizingItAsAPath()
+    {
+        CommandDirectoryContext.PerformActionWithBasePath(TestPathUtilities.FormatAbsolutePath("base"), () =>
+        {
+            var lockFilePathOption = new Option<string>("--lock-file-path").ForwardAsLiteralProperty("NuGetLockFilePath");
+            var command = new Command("restore") { lockFilePathOption };
+            command.Parse(["--lock-file-path", "lock;CustomBeforeMicrosoftCommonTargets=relative.props"]).OptionValuesToBeForwarded()
+                .Should().BeEquivalentTo([$"--property:NuGetLockFilePath=lock%3bCustomBeforeMicrosoftCommonTargets=relative.props"]);
+        });
+    }
+
+    [TestMethod]
     [DataRow("A=one%3Btwo", new string[] { "--property:A=one%3Btwo" })]
     [DataRow("A=$(Configuration)", new string[] { "--property:A=$(Configuration)" })]
     [DataRow("A=\"one;two\"", new string[] { "--property:A=\"one;two\"" })]
