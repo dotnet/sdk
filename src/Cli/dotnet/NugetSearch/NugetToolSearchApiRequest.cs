@@ -19,6 +19,7 @@ internal sealed class NugetToolSearchApiRequest : INugetToolSearchApiRequest
 
     private readonly Func<PackageSource, CancellationToken, Task<PackageSearchResource?>> _getPackageSearchResource;
     private readonly TimeSpan _requestTimeout;
+    private readonly TimeProvider _timeProvider;
 
     public NugetToolSearchApiRequest()
         : this(GetPackageSearchResource)
@@ -27,10 +28,12 @@ internal sealed class NugetToolSearchApiRequest : INugetToolSearchApiRequest
 
     internal NugetToolSearchApiRequest(
         Func<PackageSource, CancellationToken, Task<PackageSearchResource?>> getPackageSearchResource,
-        TimeSpan? requestTimeout = null)
+        TimeSpan? requestTimeout = null,
+        TimeProvider? timeProvider = null)
     {
         _getPackageSearchResource = getPackageSearchResource;
         _requestTimeout = requestTimeout ?? RequestTimeout;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     public async Task<IReadOnlyCollection<SearchResultPackage>> GetResult(
@@ -41,13 +44,14 @@ internal sealed class NugetToolSearchApiRequest : INugetToolSearchApiRequest
         ArgumentNullException.ThrowIfNull(nugetSearchApiParameter);
         ArgumentNullException.ThrowIfNull(source);
 
-        using var timeoutCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeoutCancellation.CancelAfter(_requestTimeout);
+        // Endpoint discovery and the search query each get their own timeout budget.
+        using var timeoutCancellation = new CancellationTokenSource(_requestTimeout, _timeProvider);
+        using var requestCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutCancellation.Token);
 
         try
         {
-            PackageSearchResource? searchResource = await _getPackageSearchResource(source, timeoutCancellation.Token).ConfigureAwait(false);
-            timeoutCancellation.Token.ThrowIfCancellationRequested();
+            PackageSearchResource? searchResource = await _getPackageSearchResource(source, requestCancellation.Token).ConfigureAwait(false);
+            requestCancellation.Token.ThrowIfCancellationRequested();
             timeoutCancellation.CancelAfter(_requestTimeout);
             if (searchResource is null)
             {
@@ -72,14 +76,14 @@ internal sealed class NugetToolSearchApiRequest : INugetToolSearchApiRequest
                 nugetSearchApiParameter.Skip ?? 0,
                 nugetSearchApiParameter.Take ?? 20,
                 NullLogger.Instance,
-                timeoutCancellation.Token).ConfigureAwait(false);
+                requestCancellation.Token).ConfigureAwait(false);
 
-            timeoutCancellation.Token.ThrowIfCancellationRequested();
+            requestCancellation.Token.ThrowIfCancellationRequested();
             var results = new List<SearchResultPackage>();
             foreach (IPackageSearchMetadata packageMetadata in metadata)
             {
                 IEnumerable<VersionInfo> versions = nugetSearchApiParameter.IncludeVersions
-                    ? await packageMetadata.GetVersionsAsync().WaitAsync(timeoutCancellation.Token).ConfigureAwait(false)
+                    ? await packageMetadata.GetVersionsAsync().WaitAsync(requestCancellation.Token).ConfigureAwait(false)
                     : [];
                 results.Add(new SearchResultPackage(
                     new PackageId(packageMetadata.Identity.Id),
@@ -95,7 +99,7 @@ internal sealed class NugetToolSearchApiRequest : INugetToolSearchApiRequest
                         version.DownloadCount ?? 0)).ToArray()));
             }
 
-            timeoutCancellation.Token.ThrowIfCancellationRequested();
+            requestCancellation.Token.ThrowIfCancellationRequested();
             return results;
         }
         catch (Exception ex) when (ex is HttpRequestException
