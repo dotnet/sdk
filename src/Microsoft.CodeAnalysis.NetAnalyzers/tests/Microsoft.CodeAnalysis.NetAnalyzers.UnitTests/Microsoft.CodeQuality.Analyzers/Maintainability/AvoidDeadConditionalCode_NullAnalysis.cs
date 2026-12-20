@@ -7900,6 +7900,11 @@ namespace Ca1508FalsePositive
         [DataRow("object", "> 5")]
         [DataRow("int?", "> 5")]
         [DataRow("Point", "(0, 0)")]
+        [DataRow("string", "not null and { Length: 0 }")]
+        [DataRow("string", "not null and \"a\"")]
+        [DataRow("object", "not null and string")]
+        [DataRow("object", "not null and not string")]
+        [DataRow("int?", "not null and > 5")]
         public async Task PatternThatCanFailOnNonNullValue_NoDiagnosticAsync(string type, string pattern)
         {
             await new VerifyCS.Test
@@ -7931,7 +7936,12 @@ namespace Ca1508FalsePositive
         [DataRow("string", "{ }")]
         [DataRow("string", "object { }")]
         [DataRow("int?", "{ }")]
-        public async Task EmptyPropertyPatternOnNonNullValue_DiagnosticAsync(string type, string pattern)
+        [DataRow("System.IDisposable", "object { }")]
+        [DataRow("string[]", "object[] { }")]
+        [DataRow("System.Collections.Generic.IEnumerable<string>", "System.Collections.Generic.IEnumerable<object> { }")]
+        [DataRow("string", "not null and { }")]
+        [DataRow("string", "not null and object { }")]
+        public async Task PatternThatMatchesAnyNonNullValue_DiagnosticAsync(string type, string pattern)
         {
             await new VerifyCS.Test
             {
@@ -7960,6 +7970,7 @@ namespace Ca1508FalsePositive
         [TestMethod, WorkItem(57382, "https://github.com/dotnet/sdk/issues/57382")]
         [DataRow("string", "{ Length: 0 }")]
         [DataRow("object", "> 5")]
+        [DataRow("string", "not null and { Length: 0 }")]
         public async Task PatternOnNullValue_DiagnosticAsync(string type, string pattern)
         {
             await new VerifyCS.Test
@@ -7982,6 +7993,45 @@ namespace Ca1508FalsePositive
                 ExpectedDiagnostics =
                 {
                     GetCSharpResultAt(10, 18, $"value is {pattern}", "false")
+                }
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(57382, "https://github.com/dotnet/sdk/issues/57382")]
+        [DataRow("\"\"")]
+        [DataRow("{ Length: 0 }")]
+        public async Task NullOrOtherPattern_DiagnosticOnlyForNullValueAsync(string pattern)
+        {
+            await new VerifyCS.Test
+            {
+                TestCode = $$"""
+                    public static class Test
+                    {
+                        public static int M1(string value)
+                        {
+                            if (value == null)
+                            {
+                                return 0;
+                            }
+
+                            return value is null or {{pattern}} ? 1 : 2;
+                        }
+
+                        public static int M2(string value)
+                        {
+                            if (value != null)
+                            {
+                                return 0;
+                            }
+
+                            return value is null or {{pattern}} ? 1 : 2;
+                        }
+                    }
+                    """,
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
+                ExpectedDiagnostics =
+                {
+                    GetCSharpResultAt(20, 16, $"value is null or {pattern}", "true")
                 }
             }.RunAsync(CancellationToken.None);
         }
