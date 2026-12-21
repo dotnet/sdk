@@ -21,13 +21,13 @@ namespace Microsoft.TemplateEngine.Cli
     {
         private readonly IEngineEnvironmentSettings _environmentSettings;
         private readonly ICliTemplateEngineHost _cliTemplateEngineHost;
-        private readonly Func<string> _inputGetter;
+        private readonly Func<string?> _inputGetter;
         private readonly TemplateCreator _templateCreator;
         private readonly PostActionDispatcher _postActionDispatcher;
 
         internal TemplateInvoker(
             IEngineEnvironmentSettings environment,
-            Func<string> inputGetter)
+            Func<string?> inputGetter)
         {
             _environmentSettings = environment;
             _cliTemplateEngineHost = _environmentSettings.Host as ICliTemplateEngineHost ?? throw new ArgumentException($"The hosts other than {nameof(ICliTemplateEngineHost)} are not supported.");

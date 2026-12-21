@@ -163,7 +163,7 @@ namespace Microsoft.TemplateEngine.Cli.Commands
         {
             using var templateInvocationActivity = Activities.Source.StartActivity("invoke-template");
             TemplateCommandArgs args = new(this, _instantiateCommand, parseResult);
-            TemplateInvoker invoker = new(_environmentSettings, () => Console.ReadLine() ?? string.Empty);
+            TemplateInvoker invoker = new(_environmentSettings, Console.ReadLine);
             TemplatePackageCoordinator packageCoordinator = new(_environmentSettings, _templatePackageManager);
             using TemplateConstraintManager constraintManager = new(_environmentSettings);
             TemplatePackageDisplay templatePackageDisplay = new(Reporter.Output, Reporter.Error);
