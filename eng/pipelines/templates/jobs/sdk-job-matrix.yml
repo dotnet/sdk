@@ -4,6 +4,12 @@ parameters:
   locBranch: ''
   runTests: true
   timeoutInMinutes: ''
+  # When true (public PR builds in .vsts-pr.yml), secondary legs are tiered:
+  # - prTier: ciOnly legs are omitted on PRs and run on CI only.
+  # - prTier: crossArchAot / aot / fullFramework legs depend on the EvaluateChanges job
+  #   and run on PRs only when relevant paths change (or ForceAllPrJobs=true).
+  # Non-PR CI builds and internal/SDL pipelines keep enablePrTiering: false and run the full matrix.
+  enablePrTiering: false
   additionalWindowsJobParameterSets: []
   ### WINDOWS ###
   windowsJobParameterSets:
@@ -11,8 +17,10 @@ parameters:
     runNativeAotCliTests: true
   - categoryName: AOT
     runAoTTests: true
+    prTier: aot
   - categoryName: FullFramework
     testFullMSBuild: true
+    prTier: fullFramework
   # dotnet-aot is built with NativeAOT, which can cross-compile win-x64 -> win-arm64 (the MSVC arm64
   # linker and the RID-specific ILCompiler package handle the cross-link; no sysroot is required).
   # This leg BUILDS on the win-x64 pool with /p:CrossBuild=true and produces the dotnet-aot .dll plus
@@ -25,6 +33,7 @@ parameters:
     runtimeIdentifier: win-arm64
     osProperties: /p:CrossBuild=true
     runTests: false
+    prTier: crossArchAot
   ### LINUX ###
   linuxJobParameterSets:
   - osProperties: $(linuxOsglibcProperties)
@@ -35,6 +44,7 @@ parameters:
   - categoryName: AOT
     runAoTTests: true
     osProperties: $(linuxOsglibcProperties)
+    prTier: aot
   - categoryName: ContainerBased
     container: azureLinux30Amd64
     helixTargetContainer: $(helixTargetContainerPrefix)ubuntu-24.04-helix-amd64
@@ -46,6 +56,7 @@ parameters:
     osProperties: $(linuxOsglibcProperties)
     # Don't run the tests on arm64. Only perform the build itself.
     runTests: false
+    prTier: ciOnly
   # dotnet-aot is built with NativeAOT, which can cross-compile for linux-arm64 from an x64 host
   # given a cross toolchain and target sysroot. This leg therefore runs on the regular x64 Linux
   # pool inside the azurelinux cross-arm64 prereq container (which provides clang + the
@@ -58,6 +69,7 @@ parameters:
     runtimeIdentifier: linux-arm64
     osProperties: $(linuxOsglibcProperties) /p:CrossBuild=true
     runTests: false
+    prTier: crossArchAot
   ### MACOS ###
   macOSJobParameterSets:
   - targetArchitecture: arm64
@@ -72,6 +84,7 @@ parameters:
     runAoTTests: true
     targetArchitecture: arm64
     runtimeIdentifier: osx-arm64
+    prTier: aot
 
 jobs:
 ### ONELOCBUILD ###
@@ -89,7 +102,7 @@ jobs:
 # defines, then insert jobParameters. This avoids duplicate-key conflicts for any override (e.g. runTests).
 - ${{ if eq(parameters.pool.os, 'windows') }}:
   - ${{ each jobParameters in parameters.windowsJobParameterSets }}:
-    - ${{ if not(jobParameters.disableJob) }}:
+    - ${{ if and(not(jobParameters.disableJob), not(and(eq(parameters.enablePrTiering, true), eq(jobParameters.prTier, 'ciOnly')))) }}:
       - template: /eng/pipelines/templates/jobs/sdk-build.yml
         parameters:
           ${{ each param in parameters }}:
@@ -97,6 +110,15 @@ jobs:
               ${{ param.key }}: ${{ param.value }}
           ${{ insert }}: ${{ jobParameters }}
           platformName: Windows
+          ${{ if and(eq(parameters.enablePrTiering, true), eq(jobParameters.prTier, 'crossArchAot')) }}:
+            dependsOn: EvaluateChanges
+            condition: and(succeeded(), eq(dependencies.EvaluateChanges.outputs['Evaluate.RunCrossArchAot'], 'true'))
+          ${{ elseif and(eq(parameters.enablePrTiering, true), eq(jobParameters.prTier, 'aot')) }}:
+            dependsOn: EvaluateChanges
+            condition: and(succeeded(), eq(dependencies.EvaluateChanges.outputs['Evaluate.RunAot'], 'true'))
+          ${{ elseif and(eq(parameters.enablePrTiering, true), eq(jobParameters.prTier, 'fullFramework')) }}:
+            dependsOn: EvaluateChanges
+            condition: and(succeeded(), eq(dependencies.EvaluateChanges.outputs['Evaluate.RunFullFramework'], 'true'))
   - ${{ each jobParameters in parameters.additionalWindowsJobParameterSets }}:
     - ${{ if not(jobParameters.disableJob) }}:
       - template: /eng/pipelines/templates/jobs/sdk-build.yml
@@ -108,7 +130,7 @@ jobs:
           platformName: Windows
 - ${{ if eq(parameters.pool.os, 'linux') }}:
   - ${{ each jobParameters in parameters.linuxJobParameterSets }}:
-    - ${{ if not(jobParameters.disableJob) }}:
+    - ${{ if and(not(jobParameters.disableJob), not(and(eq(parameters.enablePrTiering, true), eq(jobParameters.prTier, 'ciOnly')))) }}:
       - template: /eng/pipelines/templates/jobs/sdk-build.yml
         parameters:
           ${{ each param in parameters }}:
@@ -116,9 +138,18 @@ jobs:
               ${{ param.key }}: ${{ param.value }}
           ${{ insert }}: ${{ jobParameters }}
           platformName: Linux
+          ${{ if and(eq(parameters.enablePrTiering, true), eq(jobParameters.prTier, 'crossArchAot')) }}:
+            dependsOn: EvaluateChanges
+            condition: and(succeeded(), eq(dependencies.EvaluateChanges.outputs['Evaluate.RunCrossArchAot'], 'true'))
+          ${{ elseif and(eq(parameters.enablePrTiering, true), eq(jobParameters.prTier, 'aot')) }}:
+            dependsOn: EvaluateChanges
+            condition: and(succeeded(), eq(dependencies.EvaluateChanges.outputs['Evaluate.RunAot'], 'true'))
+          ${{ elseif and(eq(parameters.enablePrTiering, true), eq(jobParameters.prTier, 'fullFramework')) }}:
+            dependsOn: EvaluateChanges
+            condition: and(succeeded(), eq(dependencies.EvaluateChanges.outputs['Evaluate.RunFullFramework'], 'true'))
 - ${{ if eq(parameters.pool.os, 'macOS') }}:
   - ${{ each jobParameters in parameters.macOSJobParameterSets }}:
-    - ${{ if not(jobParameters.disableJob) }}:
+    - ${{ if and(not(jobParameters.disableJob), not(and(eq(parameters.enablePrTiering, true), eq(jobParameters.prTier, 'ciOnly')))) }}:
       - template: /eng/pipelines/templates/jobs/sdk-build.yml
         parameters:
           ${{ each param in parameters }}:
@@ -126,3 +157,12 @@ jobs:
               ${{ param.key }}: ${{ param.value }}
           ${{ insert }}: ${{ jobParameters }}
           platformName: Mac
+          ${{ if and(eq(parameters.enablePrTiering, true), eq(jobParameters.prTier, 'crossArchAot')) }}:
+            dependsOn: EvaluateChanges
+            condition: and(succeeded(), eq(dependencies.EvaluateChanges.outputs['Evaluate.RunCrossArchAot'], 'true'))
+          ${{ elseif and(eq(parameters.enablePrTiering, true), eq(jobParameters.prTier, 'aot')) }}:
+            dependsOn: EvaluateChanges
+            condition: and(succeeded(), eq(dependencies.EvaluateChanges.outputs['Evaluate.RunAot'], 'true'))
+          ${{ elseif and(eq(parameters.enablePrTiering, true), eq(jobParameters.prTier, 'fullFramework')) }}:
+            dependsOn: EvaluateChanges
+            condition: and(succeeded(), eq(dependencies.EvaluateChanges.outputs['Evaluate.RunFullFramework'], 'true'))
