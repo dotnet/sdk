@@ -108,7 +108,7 @@ internal static class WorkloadCommandParser
 
         public override int Invoke(ParseResult parseResult)
         {
-            new WorkloadInfoHelper(isInteractive: false).ShowWorkloadsInfo();
+            new WorkloadInfoHelper().ShowWorkloadsInfo();
             Reporter.Output.WriteLine(string.Empty);
             return 0;
         }

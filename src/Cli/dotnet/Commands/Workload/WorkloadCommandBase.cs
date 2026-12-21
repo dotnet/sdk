@@ -18,6 +18,8 @@ namespace Microsoft.DotNet.Cli.Commands.Workload;
 internal abstract class WorkloadCommandBase<TDefinition> : CommandBase<TDefinition>
     where TDefinition : WorkloadCommandDefinitionBase
 {
+    private readonly TemporaryDirectory? _temporaryDirectory;
+
     protected static WorkloadId ParseWorkloadId(string workloadId)
     {
         try
@@ -106,11 +108,13 @@ internal abstract class WorkloadCommandBase<TDefinition> : CommandBase<TDefiniti
     /// <param name="tempDirPath">The directory to use for volatile output. If no value is specified, the commandline
     /// option is used if present, otherwise the default temp directory used.</param>
     /// <param name="nugetPackageDownloader">The package downloader to use for acquiring NuGet packages.</param>
+    /// <param name="disposeTemporaryDirectoryOnExecute">Whether to retain ownership of the default temporary directory for cleanup after execution or if construction fails.</param>
     public WorkloadCommandBase(
         ParseResult parseResult,
         IReporter? reporter = null,
         string? tempDirPath = null,
-        INuGetPackageDownloader? nugetPackageDownloader = null) : base(parseResult)
+        INuGetPackageDownloader? nugetPackageDownloader = null,
+        bool disposeTemporaryDirectoryOnExecute = false) : base(parseResult)
     {
         var skipSignCheck = Definition.SkipSignCheckOption != null && parseResult.GetValue(Definition.SkipSignCheckOption);
 
@@ -124,28 +128,44 @@ internal abstract class WorkloadCommandBase<TDefinition> : CommandBase<TDefiniti
 
         Reporter = reporter ?? Utils.Reporter.Output;
 
-        TempDirectoryPath = !string.IsNullOrWhiteSpace(tempDirPath)
+        string? configuredTempDirectory = !string.IsNullOrWhiteSpace(tempDirPath)
             ? tempDirPath
             : Definition.TempDirOption != null && !string.IsNullOrWhiteSpace(parseResult.GetValue(Definition.TempDirOption))
-                ? parseResult.GetValue(Definition.TempDirOption)!
-                : TemporaryDirectory.CreateSubdirectory();
+                ? parseResult.GetValue(Definition.TempDirOption)
+                : null;
 
-        TempPackagesDirectory = new DirectoryPath(Path.Combine(TempDirectoryPath, "dotnet-sdk-advertising-temp"));
-
-        if (nugetPackageDownloader is not null)
+        if (configuredTempDirectory is not null)
         {
-            IsPackageDownloaderProvided = true;
-            PackageDownloader = nugetPackageDownloader;
+            TempDirectoryPath = configuredTempDirectory;
+        }
+        else if (disposeTemporaryDirectoryOnExecute)
+        {
+            _temporaryDirectory = new TemporaryDirectory();
+            TempDirectoryPath = _temporaryDirectory.DirectoryPath;
         }
         else
         {
-            IsPackageDownloaderProvided = false;
-            PackageDownloader = NuGetPackageDownloader.NuGetPackageDownloader.CreateForWorkloads(
+            TempDirectoryPath = TemporaryDirectory.CreateSubdirectory();
+        }
+
+        try
+        {
+            TempPackagesDirectory = new DirectoryPath(Path.Combine(TempDirectoryPath, "dotnet-sdk-advertising-temp"));
+            IsPackageDownloaderProvided = nugetPackageDownloader is not null;
+            PackageDownloader = nugetPackageDownloader ?? NuGetPackageDownloader.NuGetPackageDownloader.CreateForWorkloads(
                 TempPackagesDirectory,
                 VerifySignatures,
                 nugetLogger,
                 Reporter,
                 RestoreActionConfiguration);
         }
+        catch
+        {
+            DisposeTemporaryDirectory();
+            throw;
+        }
     }
+
+    protected void DisposeTemporaryDirectory()
+        => _temporaryDirectory?.Dispose();
 }

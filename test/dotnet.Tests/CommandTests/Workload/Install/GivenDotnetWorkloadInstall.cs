@@ -215,7 +215,7 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
             var dotnetRoot = Path.Combine(testDirectory, "dotnet");
             var workloadResolver = WorkloadResolver.CreateForTests(new MockManifestProvider(new[] { _manifestPath }), dotnetRoot);
 
-            var workloadInfoHelper = new WorkloadInfoHelper(isInteractive: false, workloadResolver: workloadResolver);
+            var workloadInfoHelper = new WorkloadInfoHelper(workloadResolver: workloadResolver);
             workloadInfoHelper.ShowWorkloadsInfo(reporter: _reporter);
             _reporter.Lines.Should().Contain("There are no installed workloads to display.");
         }

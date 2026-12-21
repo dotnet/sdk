@@ -38,36 +38,58 @@ internal sealed class WorkloadListCommand : WorkloadCommandBase<WorkloadListComm
         INuGetPackageDownloader nugetPackageDownloader = null,
         IWorkloadManifestUpdater workloadManifestUpdater = null,
         IWorkloadResolver workloadResolver = null
-    ) : base(parseResult, reporter, tempDirPath, nugetPackageDownloader)
+    ) : base(parseResult, reporter, tempDirPath, nugetPackageDownloader, disposeTemporaryDirectoryOnExecute: true)
     {
-        _machineReadableOption = parseResult.GetValue(Definition.MachineReadableOption);
-        IsInteractive = parseResult.GetValue(Definition.RestoreOptions.InteractiveOption);
+        try
+        {
+            _machineReadableOption = parseResult.GetValue(Definition.MachineReadableOption);
+            IsInteractive = parseResult.GetValue(Definition.RestoreOptions.InteractiveOption);
 
-        var resolvedReporter = _machineReadableOption ? NullReporter.Instance : Reporter;
-        _workloadListHelper = new WorkloadInfoHelper(
-            IsInteractive,
-            Verbosity,
-            parseResult.GetValue(Definition.VersionOption) ?? null,
-            VerifySignatures,
-            resolvedReporter,
-            workloadRecordRepo,
-            currentSdkVersion,
-            dotnetDir,
-            userProfileDir,
-            workloadResolver
-        );
+            var resolvedReporter = _machineReadableOption ? NullReporter.Instance : Reporter;
+            _workloadListHelper = new WorkloadInfoHelper(
+                targetSdkVersion: parseResult.GetValue(Definition.VersionOption),
+                workloadRecordRepo: workloadRecordRepo,
+                currentSdkVersion: currentSdkVersion,
+                dotnetDir: dotnetDir,
+                userProfileDir: userProfileDir,
+                workloadResolver: workloadResolver
+            );
 
-        _includePreviews = parseResult.GetValue(Definition.IncludePreviewsOption);
-        string userProfileDir1 = userProfileDir ?? CliFolderPathCalculator.DotnetUserProfileFolderPath;
+            _includePreviews = parseResult.GetValue(Definition.IncludePreviewsOption);
+            string userProfileDir1 = userProfileDir ?? CliFolderPathCalculator.DotnetUserProfileFolderPath;
 
-        var packageSourceLocation = parseResult.ToPackageSourceLocation(Definition.ConfigOption, Definition.SourceOption);
+            var packageSourceLocation = parseResult.ToPackageSourceLocation(Definition.ConfigOption, Definition.SourceOption);
 
-        _workloadManifestUpdater = workloadManifestUpdater ?? new WorkloadManifestUpdater(resolvedReporter,
-            _workloadListHelper.WorkloadResolver, PackageDownloader, userProfileDir1, _workloadListHelper.WorkloadRecordRepo, _workloadListHelper.Installer,
-            packageSourceLocation, displayManifestUpdates: Verbosity.IsDiagnostic());
+            _workloadManifestUpdater = workloadManifestUpdater ?? new WorkloadManifestUpdater(resolvedReporter,
+                _workloadListHelper.WorkloadResolver, PackageDownloader, userProfileDir1, _workloadListHelper.WorkloadRecordRepo,
+                WorkloadInstallerFactory.GetWorkloadManifestInstaller(
+                    _workloadListHelper._currentSdkFeatureBand,
+                    PackageDownloader,
+                    TempDirectoryPath,
+                    VerifySignatures,
+                    _workloadListHelper.DotnetPath),
+                packageSourceLocation, displayManifestUpdates: Verbosity.IsDiagnostic());
+        }
+        catch
+        {
+            DisposeTemporaryDirectory();
+            throw;
+        }
     }
 
     public override int Execute(CancellationToken cancellationToken)
+    {
+        try
+        {
+            return ExecuteCore(cancellationToken);
+        }
+        finally
+        {
+            DisposeTemporaryDirectory();
+        }
+    }
+
+    private int ExecuteCore(CancellationToken cancellationToken)
     {
         IEnumerable<WorkloadId> installedList = _workloadListHelper.InstalledSdkWorkloadIds;
 
