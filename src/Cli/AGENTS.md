@@ -45,10 +45,6 @@ wrap the lifecycle token before it reaches a command action, so process terminat
 use lifecycle initialization state rather than token identity to distinguish lifecycle
 cancellation from standalone library callers. On Unix, forward SIGTERM to the child
 before bounded forceful termination.
-A forceful signal that calls `Environment.Exit` owns the process exit code. Shutdown
-cleanup can kill a child while `Command` is waiting for it, so `Command` reports
-cancellation rather than that child's status (for example 137 after SIGKILL), and the
-last `ProcessLifecycle` scope must not return to the host while that exit is running.
 `ProcessReaper.cs` owns child-process signal forwarding and cleanup; do not add a
 competing command-line termination handler for those signals. In particular, `Command`
 must not kill the child when SIGTERM triggers forceful cancellation; it keeps waiting so
