@@ -77,6 +77,67 @@
       <RunAlways>CI</RunAlways>
     </ConditionalTestScope>
 
+    <ConditionalTestScope Include="DotnetWatch">
+      <Mechanism>project</Mechanism>
+      <TestProjects>
+        test/dotnet-watch.Tests/dotnet-watch.Tests.csproj;
+        test/Microsoft.AspNetCore.Watch.BrowserRefresh.Tests/Microsoft.AspNetCore.Watch.BrowserRefresh.Tests.csproj;
+        test/Microsoft.DotNet.HotReload.Client.Tests/Microsoft.DotNet.HotReload.Client.Tests.csproj;
+        test/Microsoft.DotNet.HotReload.Watch.Aspire.Tests/Microsoft.DotNet.HotReload.Watch.Aspire.Tests.csproj;
+        test/Microsoft.Extensions.DotNetDeltaApplier.Tests/Microsoft.Extensions.DotNetDeltaApplier.Tests.csproj;
+        test/Microsoft.WebTools.AspireService.Tests/Microsoft.WebTools.AspireService.Tests.csproj
+      </TestProjects>
+      <TriggerPaths>
+        src/Cli/dotnet/CommandFactory/CommandFactoryUsingResolver.cs;
+        src/Cli/dotnet/Commands/Run/**;
+        src/Cli/Microsoft.DotNet.Cli.CommandLine/**;
+        src/Cli/Microsoft.DotNet.Cli.CoreUtils/**;
+        src/Cli/Microsoft.DotNet.Cli.Definitions/**;
+        src/Cli/Microsoft.DotNet.Cli.Resources.Generator/**;
+        src/Cli/Microsoft.DotNet.FileBasedPrograms/**;
+        src/Common/FileBasedProgramDefaults.cs;
+        src/Common/HotReloadKeyPair.cs;
+        src/Dotnet.Watch/**;
+        src/Layout/redist/redist.csproj;
+        src/Layout/redist/targets/Crossgen.targets;
+        src/Layout/redist/targets/GenerateLayout.targets;
+        src/Microsoft.DotNet.ProjectTools/**;
+        src/RazorSdk/**;
+        src/Resolvers/Microsoft.DotNet.NativeWrapper/Constants.cs;
+        src/Resolvers/Microsoft.DotNet.NativeWrapper/EnvironmentProvider.cs;
+        src/StaticWebAssetsSdk/**;
+        src/System.CommandLine.StaticCompletions/**;
+        src/Tasks/Microsoft.NET.Build.Tasks/EnsureHotReloadWebSocketKey.cs;
+        src/Tasks/Microsoft.NET.Build.Tasks/GenerateRuntimeConfigurationFiles.cs;
+        src/Tasks/Microsoft.NET.Build.Tasks/targets/Microsoft.NET.Sdk.CSharp.targets;
+        src/Tasks/Microsoft.NET.Build.Tasks/targets/Microsoft.NET.Sdk.targets;
+        src/Tasks/Microsoft.NET.Build.Tasks/targets/Microsoft.NET.Sdk.VisualBasic.targets;
+        src/WasmSdk/**;
+        src/WebSdk/Web/Targets/**;
+        test/dotnet-watch-test-browser/**;
+        test/dotnet-watch.Tests/**;
+        test/Microsoft.AspNetCore.Watch.BrowserRefresh.Tests/**;
+        test/Microsoft.DotNet.HotReload.Client.Tests/**;
+        test/Microsoft.DotNet.HotReload.Test.Utilities/**;
+        test/Microsoft.DotNet.HotReload.Watch.Aspire.Tests/**;
+        test/Microsoft.DotNet.Test.MSTest.Utilities/**;
+        test/Microsoft.Extensions.DotNetDeltaApplier.Tests/**;
+        test/Microsoft.NET.Build.Tasks.Tests/Mocks/MockBuildEngine.cs;
+        test/Microsoft.NET.Build.Tasks.Tests/Mocks/MockTaskItem.cs;
+        test/Microsoft.WebTools.AspireService.Tests/**;
+        test/TestAssets/TestProjects/DotnetRunDevices/**;
+        test/TestAssets/TestProjects/DotnetRunDevicesWorkload/**;
+        test/TestAssets/TestProjects/FSharpTestAppSimple/**;
+        test/TestAssets/TestProjects/ProjectReferences_Graph/**;
+        test/TestAssets/TestProjects/ProjectsWithGlobalProperties/**;
+        test/TestAssets/TestProjects/Watch*/**;
+        test/TestAssets/TestProjects/WinExeApp/**;
+        test/TestAssets/TestProjects/XunitCore/**;
+        test/TestAssets/TestProjects/XunitMulti/**
+      </TriggerPaths>
+      <RunAlways>CI</RunAlways>
+    </ConditionalTestScope>
+
     <ConditionalTestScope Include="ILLink">
       <Mechanism>project</Mechanism>
       <TestProjects>test/Microsoft.NET.ILLink.Tests/Microsoft.NET.ILLink.Tests.csproj</TestProjects>
