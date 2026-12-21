@@ -83,11 +83,14 @@ stages:
       helixTargetQueue: azurelinux.4.amd64.open
 
   ############### MACOS ###############
+  # macOS jobs use the dnceng-managed AcesShared pool (Apple silicon) instead of Microsoft-hosted
+  # macOS agents, which frequently lose their connection mid-job (https://github.com/dotnet/dnceng/issues/1886).
+  # This matches the VMR (https://github.com/dotnet/dotnet/pull/11692).
   - template: /eng/pipelines/templates/jobs/sdk-job-matrix.yml
     parameters:
       pool:
-        name: Azure Pipelines
-        vmImage: macOS-latest
+        name: AcesShared
+        demands: ImageOverride -equals ACES_VM_SharedPool_Tahoe
         os: macOS
       helixTargetQueue: osx.15.arm64.open
   ### x64 (CI only) ###
@@ -95,8 +98,8 @@ stages:
     - template: /eng/pipelines/templates/jobs/sdk-job-matrix.yml
       parameters:
         pool:
-          name: Azure Pipelines
-          vmImage: macOS-latest
+          name: AcesShared
+          demands: ImageOverride -equals ACES_VM_SharedPool_Tahoe
           os: macOS
         helixTargetQueue: osx.15.amd64.open
         macOSJobParameterSets:
