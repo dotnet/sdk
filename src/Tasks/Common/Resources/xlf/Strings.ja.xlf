@@ -673,7 +673,7 @@ The following are names of parameters or literal values and should not be transl
       </trans-unit>
       <trans-unit id="Net11NotCompatibleWithVS1811">
         <source>NETSDK1249: Targeting .NET 11.0 or higher in Visual Studio 2026 18.11 or earlier is not supported. Update to Visual Studio 2026 18.12 or later.</source>
-        <target state="new">NETSDK1249: Targeting .NET 11.0 or higher in Visual Studio 2026 18.11 or earlier is not supported. Update to Visual Studio 2026 18.12 or later.</target>
+        <target state="translated">NETSDK1249: Visual Studio 2026 18.11 以前の .NET 11.0 以上をターゲットにすることはサポートされていません。Visual Studio 2026 18.12 以降に更新します。</target>
         <note>{StrBegins="NETSDK1249: "}</note>
       </trans-unit>
       <trans-unit id="NoAppHostAvailable">
