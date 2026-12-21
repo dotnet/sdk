@@ -251,8 +251,8 @@ jobs:
       # Publishes test/dotnet-aot.Tests as a NativeAOT binary and runs it on the build agent.
       # NativeAOT binaries must run on the same architecture they are built for, so the scripts
       # auto-detect the agent's host RID (via .dotnet/dotnet --info) rather than using the build's
-      # target RID. On cross-architecture legs (e.g. the macOS leg cross-builds osx-arm64 on an
-      # x64 host) this runs the tests for the host architecture. Runs after the Helix queue step
+      # target RID. On cross-architecture legs (e.g. the internal macOS legs cross-build osx-arm64
+      # on an x64 host) this runs the tests for the host architecture. Runs after the Helix queue step
       # so it never prevents the broader Helix test submission.
       - ${{ if eq(parameters.runNativeAotCliTests, true) }}:
         - ${{ if eq(parameters.pool.os, 'windows') }}:
