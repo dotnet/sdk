@@ -323,6 +323,25 @@ public class TerminalTestReporterTests
     }
 
     [TestMethod]
+    public void TestExecutionCompleted_WithUnknownExitCode_PrintsDescription()
+    {
+        var console = new CapturingConsole();
+        using var reporter = new TerminalTestReporter(console, new TerminalTestReporterOptions
+        {
+            AnsiMode = AnsiMode.SimpleAnsi,
+            ShowProgress = false,
+        });
+
+        reporter.TestExecutionStarted(DateTimeOffset.UtcNow, workerCount: 1, isDiscovery: false, isHelp: false, isRetry: false);
+        reporter.TestExecutionCompleted(DateTimeOffset.UtcNow, exitCode: 47);
+
+        if (!SdkTestContext.IsLocalized())
+        {
+            StripAnsi(console.GetOutput()).Should().Contain("Test run completed with non-success exit code: 47. The exit code is not recognized.");
+        }
+    }
+
+    [TestMethod]
     public void TestExecutionCompleted_WithMixedOutcomes_ColorizesSkippedCount()
     {
         var capturingConsole = new CapturingConsole();

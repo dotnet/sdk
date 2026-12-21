@@ -13,6 +13,7 @@ namespace Microsoft.DotNet.Cli.Test.Tests
     /// directory actually reaches the process that writes the artifacts.
     /// </summary>
     [TestClass]
+    [DoNotParallelize]
     public class GivenDotnetTestRunsVSTestWithAPrivateArtifactsDirectory : SdkTest
     {
         private const string TestAppName = "VSTestForwardDotnetRootEnvironmentVariables";

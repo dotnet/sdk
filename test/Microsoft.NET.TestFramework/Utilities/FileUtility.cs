@@ -22,7 +22,7 @@ public static class FileUtility
             }
             catch (IOException) when (File.Exists(destination))
             {
-                log.WriteLine($"⚠️ Destination already exists, skipping copy: '{destination}' (source: '{source}')");
+                log.WriteLine($"Warning: Destination already exists, skipping copy: '{destination}' (source: '{source}')");
                 return;
             }
             catch (IOException) when (attempt < maxRetries)
@@ -31,7 +31,7 @@ public static class FileUtility
             }
             catch (IOException ex)
             {
-                log.WriteLine($"⚠️ Failed to copy '{source}' after {maxRetries} attempts: {ex.Message}");
+                log.WriteLine($"Warning: Failed to copy '{source}' after {maxRetries} attempts: {ex.Message}");
             }
         }
     }

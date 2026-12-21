@@ -11,6 +11,7 @@ using TestCommand = Microsoft.DotNet.Cli.Commands.Test.TestCommand;
 namespace Microsoft.DotNet.Cli.Test.Tests
 {
     [TestClass]
+    [DoNotParallelize]
     public class VSTestArtifactsDirectoryTests
     {
         private const UnixFileMode OwnerOnlyMode = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
@@ -56,7 +57,10 @@ namespace Microsoft.DotNet.Cli.Test.Tests
         }
 
         [TestCleanup]
-        public void Cleanup() => VSTestArtifactsDirectory.GetOrCreate();
+        public void Cleanup() => VSTestArtifactsDirectory.Delete();
+
+        [TestInitialize]
+        public void Initialize() => VSTestArtifactsDirectory.Delete();
 
         [TestMethod]
         public void ItCreatesAGuidNamedDirectoryUnderThePlatformSpecificPrivateBaseDirectory()
@@ -291,6 +295,78 @@ namespace Microsoft.DotNet.Cli.Test.Tests
         }
 
         [TestMethod]
+        [OSCondition(OperatingSystems.Windows)]
+        [SupportedOSPlatform("windows")]
+        public void ItDoesNotAcceptARuleWithTheWrongPropagationFlags()
+        {
+            // Shaped like the rule VSTestArtifactsDirectory creates on Windows - same identity, rights and type -
+            // except for PropagationFlags.InheritOnly, which would apply the rule only to children and grant the
+            // current user no access to the directory itself.
+            //
+            // CreateDirectory unconditionally reapplies the correct ACL to any directory it touches, which would
+            // silently correct this before verification ever saw it, so the wrongly-shaped rule is applied
+            // directly here rather than through VSTestArtifactsDirectory.Create.
+            string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+            Directory.CreateDirectory(path);
+
+            try
+            {
+                var security = new DirectorySecurity();
+                security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+                security.AddAccessRule(new FileSystemAccessRule(
+                    WindowsIdentity.GetCurrent().User!,
+                    FileSystemRights.FullControl,
+                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                    PropagationFlags.InheritOnly,
+                    AccessControlType.Allow));
+                new DirectoryInfo(path).SetAccessControl(security);
+
+                VSTestArtifactsDirectory.HasOwnerOnlyAcl(new DirectoryInfo(path)).Should().BeFalse();
+            }
+            finally
+            {
+                // The InheritOnly ACE above denies the owner delete access to the directory itself; restore a
+                // normal, non-InheritOnly rule before cleaning up.
+                var cleanupSecurity = new DirectorySecurity();
+                cleanupSecurity.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+                cleanupSecurity.AddAccessRule(new FileSystemAccessRule(
+                    WindowsIdentity.GetCurrent().User!,
+                    FileSystemRights.FullControl,
+                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                    PropagationFlags.None,
+                    AccessControlType.Allow));
+                new DirectoryInfo(path).SetAccessControl(cleanupSecurity);
+
+                Directory.Delete(path, recursive: true);
+            }
+        }
+
+        [TestMethod]
+        public void ItGivesUpWithAClearErrorWhenEveryAttemptThrows()
+        {
+            // A regular file, not a directory: creating anything underneath it throws on every attempt, on both
+            // platforms, which is what exercises the last attempt specifically - the one case where the retry
+            // loop's own catch clause previously did not fire, leaving a just-created directory behind and the
+            // raw underlying exception in place of this wrapped one.
+            string blocker = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+            File.WriteAllText(blocker, string.Empty);
+            string underBlocker = Path.Combine(blocker, "sub");
+
+            try
+            {
+                Action create = () => VSTestArtifactsDirectory.Create(() => underBlocker);
+
+                create.Should().Throw<IOException>()
+                    .WithMessage("*artifacts directory*")
+                    .Which.InnerException.Should().NotBeNull();
+            }
+            finally
+            {
+                File.Delete(blocker);
+            }
+        }
+
+        [TestMethod]
         public void ItCreatesTheDirectoryOnlyOncePerInvocation()
         {
             string first = VSTestArtifactsDirectory.GetOrCreate()!;
@@ -334,6 +410,7 @@ namespace Microsoft.DotNet.Cli.Test.Tests
             // ownership, must not fail the test run: vstest.console then chooses the location itself and only
             // the post-processing the SDK would have driven is lost.
             string? previousOverride = Environment.GetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName);
+            string? inherited = Environment.GetEnvironmentVariable(VSTestArtifactsDirectory.EnvironmentVariableName);
             string blocker = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
 
             try
@@ -341,6 +418,7 @@ namespace Microsoft.DotNet.Cli.Test.Tests
                 // A file, not a directory, so nothing can be created beneath it.
                 File.WriteAllText(blocker, string.Empty);
                 Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, Path.Combine(blocker, "unusable"));
+                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.EnvironmentVariableName, null);
                 VSTestArtifactsDirectory.Delete();
 
                 VSTestArtifactsDirectory.GetOrCreate().Should().BeNull();
@@ -351,8 +429,103 @@ namespace Microsoft.DotNet.Cli.Test.Tests
             finally
             {
                 Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.BaseDirectoryEnvironmentVariableName, previousOverride);
+                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.EnvironmentVariableName, inherited);
                 VSTestArtifactsDirectory.Delete();
                 File.Delete(blocker);
+            }
+        }
+
+        [TestMethod]
+        public void ItPassesTheSameDirectoryToDirectAndMSBuildVSTestInvocations()
+        {
+            string? path = VSTestArtifactsDirectory.GetOrCreate();
+
+            var directEnvironment = new VSTestForwardingApp(Array.Empty<string>())
+                .GetProcessStartInfo().Environment;
+            var msbuildEnvironment = TestCommand
+                .FromArgs(["--disable-build-servers"], "<testSessionCorrelationId>", "<msbuildpath>")
+                .GetProcessStartInfo().Environment;
+
+            directEnvironment[VSTestArtifactsDirectory.EnvironmentVariableName].Should().Be(path);
+            msbuildEnvironment[VSTestArtifactsDirectory.EnvironmentVariableName].Should().Be(path);
+        }
+
+        [TestMethod]
+        public void ItDoesNotCreateAnArtifactsDirectoryForHelp()
+        {
+            // ProcessStartInfo.Environment starts from this process' environment, which inherits the variable when
+            // the tests themselves run under `dotnet test` (as on Helix); only what the forwarding app adds is under test.
+            string? inherited = Environment.GetEnvironmentVariable(VSTestArtifactsDirectory.EnvironmentVariableName);
+
+            try
+            {
+                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.EnvironmentVariableName, null);
+
+                var environment = new VSTestForwardingApp(
+                    new[] { "--help" },
+                    useArtifactsDirectory: false).GetProcessStartInfo().Environment;
+
+                environment.Should().NotContainKey(VSTestArtifactsDirectory.EnvironmentVariableName);
+                VSTestArtifactsDirectory.Current.Should().BeNull();
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.EnvironmentVariableName, inherited);
+            }
+        }
+
+        [TestMethod]
+        public void ItRejectsAnOccupiedCandidateAndDoesNotDeleteIt()
+        {
+            string occupied = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+            Directory.CreateDirectory(occupied);
+            File.WriteAllText(Path.Combine(occupied, "foreign.txt"), "not ours");
+
+            try
+            {
+                int candidates = 0;
+                string path = VSTestArtifactsDirectory.Create(() =>
+                {
+                    candidates++;
+                    return candidates == 1
+                        ? occupied
+                        : Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+                });
+
+                candidates.Should().Be(2);
+                path.Should().NotBe(occupied);
+                Directory.Exists(occupied).Should().BeTrue();
+                Directory.Delete(path);
+            }
+            finally
+            {
+                Directory.Delete(occupied, recursive: true);
+            }
+        }
+
+        [TestMethod]
+        public void ItOnlyDiscoversSessionsInsideThePrivateArtifactsDirectory()
+        {
+            string correlationId = $"{Environment.ProcessId}_{Guid.NewGuid()}";
+            string systemTempCandidate = Path.Combine(Path.GetTempPath(), correlationId);
+            Directory.CreateDirectory(systemTempCandidate);
+
+            try
+            {
+                TestCommand.TryFindArtifactDirectory(correlationId, out string? artifactDirectory)
+                    .Should().BeFalse();
+                artifactDirectory.Should().BeNull();
+
+                string expected = Path.Combine(VSTestArtifactsDirectory.GetOrCreate()!, correlationId);
+                Directory.CreateDirectory(expected);
+
+                TestCommand.TryFindArtifactDirectory(correlationId, out artifactDirectory)
+                    .Should().BeTrue();
+                artifactDirectory.Should().Be(expected);
+            }
+            finally
+            {
+                Directory.Delete(systemTempCandidate, recursive: true);
             }
         }
 
@@ -381,12 +554,19 @@ namespace Microsoft.DotNet.Cli.Test.Tests
         [TestMethod]
         public void ItDoesNotCreateAnArtifactsDirectoryForTheHelpForwardingPath()
         {
-            VSTestArtifactsDirectory.Delete();
-
-            var environment = new VSTestForwardingApp(["--help"], useArtifactsDirectory: false).GetProcessStartInfo().Environment;
-
-            environment.Should().NotContainKey(VSTestArtifactsDirectory.EnvironmentVariableName);
-            VSTestArtifactsDirectory.Current.Should().BeNull("forwarding --help must not create a directory");
+            string? inherited = Environment.GetEnvironmentVariable(VSTestArtifactsDirectory.EnvironmentVariableName);
+            try
+            {
+                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.EnvironmentVariableName, null);
+                VSTestArtifactsDirectory.Delete();
+                var environment = new VSTestForwardingApp(["--help"], useArtifactsDirectory: false).GetProcessStartInfo().Environment;
+                environment.Should().NotContainKey(VSTestArtifactsDirectory.EnvironmentVariableName);
+                VSTestArtifactsDirectory.Current.Should().BeNull("forwarding --help must not create a directory");
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(VSTestArtifactsDirectory.EnvironmentVariableName, inherited);
+            }
         }
 
         [TestMethod]

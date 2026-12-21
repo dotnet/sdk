@@ -292,6 +292,12 @@ namespace Microsoft.DotNet.Tests
         [DataRow(@"..\..\evil")]
         [DataRow(@"good\evil")]
         [DataRow("good/evil")]
+        [DataRow(".")]
+        [DataRow("..")]
+        [DataRow("C:")]
+        [DataRow("invalid:name")]
+        [DataRow("trailingdot.")]
+        [DataRow("trailingspace ")]
         [DataRow("")]
         [DataRow(null)]
         public void ValidatePathComponent_ShouldRejectInvalidInput(string input)

@@ -8,6 +8,7 @@ using Microsoft.DotNet.Configurer;
 namespace Microsoft.DotNet.Tests.TelemetryTests;
 
 [TestClass]
+[DoNotParallelize]
 public class TelemetryCommonPropertiesTests : SdkTest
 {
     public TelemetryCommonPropertiesTests()
@@ -217,7 +218,7 @@ public class TelemetryCommonPropertiesTests : SdkTest
     // All environment variables checked by LLMEnvironmentDetectorForTelemetry.
     // Tests must clear these before each run so that ambient env vars (e.g. when
     // tests execute inside the Copilot CLI desktop app) don't pollute results.
-    private static readonly string[] _allLLMEnvVars = [
+    internal static readonly string[] _allLLMEnvVars = [
         "CLAUDE_CODE_IS_COWORK", "CLAUDECODE", "CLAUDE_CODE", "CLAUDE_CODE_ENTRYPOINT",
         "CURSOR_EDITOR", "CURSOR_AI", "CURSOR_TRACE_ID", "CURSOR_AGENT",
         "GEMINI_CLI",
@@ -266,6 +267,7 @@ public class TelemetryCommonPropertiesTests : SdkTest
                 }
             }
             new LLMEnvironmentDetectorForTelemetry().GetLLMEnvironment().Should().Be(expected);
+            new LLMEnvironmentDetectorForTelemetry().IsLLMEnvironment().Should().Be(expected is not null);
         }
         finally
         {
@@ -321,6 +323,15 @@ public class TelemetryCommonPropertiesTests : SdkTest
         // GitHub Copilot agent mode in VS Code
         new object[] { new Dictionary<string, string> { { "COPILOT_AGENT", "1" } }, "copilot-vscode" },
         new object[] { new Dictionary<string, string> { { "AI_AGENT", "github_copilot_vscode_agent" } }, "copilot-vscode" },
+        new object[] { new Dictionary<string, string> { { "COPILOT_CLI", "0" } }, "copilot-cli" },
+        new object[] { new Dictionary<string, string> { { "COPILOT_AGENT", "false" } }, "copilot-vscode" },
+        new object[] { new Dictionary<string, string> { { "COPILOT_CLI", "" }, { "COPILOT_AGENT", "" }, { "AI_AGENT", "" } }, null! },
+        new object[] { new Dictionary<string, string> { { "AI_AGENT", "some_other_agent" } }, null! },
+        new object[] { new Dictionary<string, string> { { "COPILOT_CLI", "1" }, { "GH_COPILOT_WORKING_DIRECTORY", "/repo" } }, "copilot-cli" },
+        new object[] { new Dictionary<string, string> { { "COPILOT_AGENT", "1" }, { "AI_AGENT", "github_copilot_vscode_agent" } }, "copilot-vscode" },
+        new object[] { new Dictionary<string, string> { { "COPILOT_CLI", "1" }, { "COPILOT_AGENT", "1" } }, "copilot-cli, copilot-vscode" },
+        new object[] { new Dictionary<string, string> { { "COPILOT_AGENT", "1" }, { "AI_AGENT", "github_copilot_app_agent" } }, "copilot-app, copilot-vscode" },
+        new object[] { new Dictionary<string, string> { { "COPILOT_CLI", "1" }, { "COPILOT_AGENT", "1" }, { "AI_AGENT", "github_copilot_app_agent" } }, "copilot-cli, copilot-app, copilot-vscode" },
         new object[] { new Dictionary<string, string> { { "CODEX_CLI", "1" } }, "codex" },
         new object[] { new Dictionary<string, string> { { "CODEX_SANDBOX", "1" } }, "codex" },
         new object[] { new Dictionary<string, string> { { "CODEX_CI", "1" } }, "codex" },
