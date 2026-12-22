@@ -37,10 +37,19 @@ namespace Microsoft.DotNet.Watch.UnitTests
         public DebugTestOutputLogger Logger { get; }
 
         private readonly Task _processExitAwaiter;
+        private readonly string _diagnosticsDirectory;
+        private string? _lockedFile;
+        private Task? _lockedFileDiagnostics;
 
-        public AwaitableProcess(ProcessStartInfo processStartInfo, DebugTestOutputLogger logger)
+        /// <param name="diagnosticsDirectory">
+        /// Directory whose processes are reported when the process stalls. Defaults to the working directory.
+        /// </param>
+        public AwaitableProcess(ProcessStartInfo processStartInfo, DebugTestOutputLogger logger, string? diagnosticsDirectory = null)
         {
             Logger = logger;
+            _diagnosticsDirectory = diagnosticsDirectory is { Length: > 0 } ? diagnosticsDirectory
+                : processStartInfo.WorkingDirectory is { Length: > 0 } workingDirectory ? workingDirectory
+                : Environment.CurrentDirectory;
 
             if (!processStartInfo.UseShellExecute && !RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
@@ -150,6 +159,8 @@ namespace Microsoft.DotNet.Watch.UnitTests
             {
                 if (timeoutCancellation.Token.IsCancellationRequested)
                 {
+                    await Task.Run(() => LogDiagnostics("Output wait reached its deadline", probeLockedFile: true));
+
                     Assert.Fail(s_helixDeadline is { } deadline
                         ? $"Output not found before {deadline:O}, {HelixDeadlineFraction:P0} of the Helix work item timeout after the test process started"
                         : $"Output not found within {s_localTimeout}");
@@ -187,7 +198,27 @@ namespace Microsoft.DotNet.Watch.UnitTests
 
             Logger.WriteLine(line);
 
+            // Capture the machine state while the file is still locked, because the build fails once its retries are
+            // exhausted and the owner may be gone by the time the test fails.
+            if (WatchDiagnostics.TryGetLockedFilePath(line) is { } lockedFile &&
+                Interlocked.CompareExchange(ref _lockedFile, lockedFile, null) == null)
+            {
+                _lockedFileDiagnostics = Task.Run(() => LogDiagnostics($"Output reports a locked file: {lockedFile}", probeLockedFile: false));
+            }
+
             Assert.IsTrue(_outputChannel.Writer.TryWrite(line));
+        }
+
+        private void LogDiagnostics(string reason, bool probeLockedFile)
+        {
+            try
+            {
+                Logger.WriteLine(WatchDiagnostics.Capture(reason, _diagnosticsDirectory, _lockedFile, probeLockedFile, Id));
+            }
+            catch (Exception e)
+            {
+                Logger.WriteLine($"Failed to capture diagnostics ({reason}): {e.Message}");
+            }
         }
 
         public async ValueTask DisposeAsync()
@@ -198,6 +229,12 @@ namespace Microsoft.DotNet.Watch.UnitTests
 
             Process.ErrorDataReceived -= OnData;
             Process.OutputDataReceived -= OnData;
+
+            // Let in-flight diagnostics describe the processes before they are killed below.
+            if (_lockedFileDiagnostics is { } diagnostics)
+            {
+                await diagnostics;
+            }
 
             // Close stdin before killing the process to unblock any pending stdin reads
             // (e.g. PhysicalConsole.ListenToStandardInputAsync on Linux where stdin reads
