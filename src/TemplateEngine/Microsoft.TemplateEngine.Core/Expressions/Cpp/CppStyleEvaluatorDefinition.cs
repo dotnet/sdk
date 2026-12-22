@@ -279,7 +279,7 @@ namespace Microsoft.TemplateEngine.Core.Expressions.Cpp
             return op is Operator.And or Operator.Or or Operator.Xor or Operator.Not;
         }
 
-        private static void CombineExpressionOperator(ref Scope current, Stack<Scope> parents)
+        private static void CombineExpressionOperator(ref Scope current, Stack<(Scope Scope, bool IsGroup)> parents)
         {
             if (current.Operator == Operator.None)
             {
@@ -296,7 +296,7 @@ namespace Microsoft.TemplateEngine.Core.Expressions.Cpp
                 };
 
                 leftScope.Right = tmp2;
-                parents.Push(leftScope);
+                parents.Push((leftScope, false));
                 current = tmp2;
                 return;
             }
@@ -311,10 +311,20 @@ namespace Microsoft.TemplateEngine.Core.Expressions.Cpp
             {
                 tmp.Value = current.Right!;
                 current.Right = tmp;
-                parents.Push(current);
+                parents.Push((current, false));
             }
 
             current = tmp;
+        }
+
+        private static void PopCompletedScopes(ref Scope current, Stack<(Scope Scope, bool IsGroup)> parents)
+        {
+            while (parents.Count > 0
+                && !parents.Peek().IsGroup
+                && current.TargetPlacement == Scope.NextPlacement.None)
+            {
+                current = parents.Pop().Scope;
+            }
         }
 
         private static bool EvaluateCondition(IReadOnlyList<TokenRef> tokens, IReadOnlyList<Func<object>> values)
@@ -383,7 +393,7 @@ namespace Microsoft.TemplateEngine.Core.Expressions.Cpp
 
             Scope root = new Scope();
             Scope current = root;
-            Stack<Scope> parents = new Stack<Scope>();
+            Stack<(Scope Scope, bool IsGroup)> parents = new Stack<(Scope Scope, bool IsGroup)>();
 
             for (i = 0; i < outputTokens.Count; ++i)
             {
@@ -397,18 +407,14 @@ namespace Microsoft.TemplateEngine.Core.Expressions.Cpp
                             };
 
                             current.Value = nextScope;
-                            parents.Push(current);
+                            parents.Push((current, false));
                             current = nextScope;
                             current.Operator = Operator.Not;
                             break;
                         }
                     case TokenFamily.Literal:
                         current.Value = InferTypeAndConvertLiteral(outputTokens[i].Literal!)!;
-
-                        while (parents.Count > 0 && current.TargetPlacement == Scope.NextPlacement.None)
-                        {
-                            current = parents.Pop();
-                        }
+                        PopCompletedScopes(ref current, parents);
                         break;
                     case TokenFamily.And:
                         if (current.Operator != Operator.None)
@@ -433,13 +439,12 @@ namespace Microsoft.TemplateEngine.Core.Expressions.Cpp
                         current.Operator = Operator.BitwiseOr;
                         break;
                     case TokenFamily.CloseBrace:
-                        //If the grouping is valid, the grouping has already been closed
-                        //  due to argument fulfillment, do nothing.
-                        // -- OR --
-                        //This is a grouping around a unary operator
-                        if (parents.Count > 0 && current.TargetPlacement == Scope.NextPlacement.Right)
+                        if (parents.Count > 0 && parents.Peek().IsGroup)
                         {
-                            current = parents.Pop();
+                            Scope groupedExpression = current;
+                            current = parents.Pop().Scope;
+                            current.Value = groupedExpression;
+                            PopCompletedScopes(ref current, parents);
                         }
                         break;
                     case TokenFamily.EqualTo:
@@ -473,10 +478,8 @@ namespace Microsoft.TemplateEngine.Core.Expressions.Cpp
                         break;
                     case TokenFamily.OpenBrace:
                         {
-                            Scope nextScope = new Scope();
-                            current.Value = nextScope;
-                            parents.Push(current);
-                            current = nextScope;
+                            parents.Push((current, true));
+                            current = new Scope();
                             break;
                         }
                     case TokenFamily.Or:
@@ -511,11 +514,7 @@ namespace Microsoft.TemplateEngine.Core.Expressions.Cpp
                         break;
                     default:
                         current.Value = ResolveToken(outputTokens[i], values);
-
-                        while (parents.Count > 0 && current.TargetPlacement == Scope.NextPlacement.None)
-                        {
-                            current = parents.Pop();
-                        }
+                        PopCompletedScopes(ref current, parents);
 
                         break;
                 }
