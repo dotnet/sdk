@@ -326,7 +326,7 @@
       <Net120AppHostRids Include="@(Net110AppHostRids);openharmony-arm64;openharmony-x64" />
       <Net120AppHostRids Remove="android-x86;linux-bionic-x86" />
 
-      <Net120RuntimePackRids Include="@(Net110RuntimePackRids);openharmony-arm64;openharmony-x64" />
+      <Net120RuntimePackRids Include="@(Net110RuntimePackRids);browser-wasm-threads;openharmony-arm64;openharmony-x64" />
       <Net120RuntimePackRids Remove="iossimulator-x64;tvossimulator-x64;android-x86;linux-bionic-x86" />
 
       <NetCoreAppHostRids Include="@(Net120AppHostRids)" />
