@@ -6910,6 +6910,31 @@ class C
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
         [TestMethod]
+        public async Task RecursiveLocalFunction_SecondRecursiveCallEndsRecursion_OutArgumentIsKnownAsync()
+        {
+            // The recursion ends in the third activation, which is within the default maximum call chain length.
+            await VerifyCSharpAnalyzerAsync("""
+                class C
+                {
+                    static bool Check()
+                    {
+                        void Assign(object first, object second, out int value)
+                        {
+                            value = 3;
+                            if (first != null)
+                                Assign(second, null, out value);
+                        }
+
+                        Assign(new object(), new object(), out int x);
+                        return x == 3;
+                    }
+                }
+                """,
+            GetCSharpResultAt(13, 16, "x == 3", "true"));
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
+        [TestMethod]
         public async Task MutuallyRecursiveLocalFunctions_NullArgumentEndsRecursion_OutArgumentIsKnownAsync()
         {
             await VerifyCSharpAnalyzerAsync("""

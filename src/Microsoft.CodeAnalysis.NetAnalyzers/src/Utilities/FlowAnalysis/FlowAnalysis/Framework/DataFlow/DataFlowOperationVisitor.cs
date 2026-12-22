@@ -2212,6 +2212,42 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             return count;
         }
 
+        /// <summary>
+        /// Indicates if the control flow graph being analyzed has no loops and at most one lambda, local function or delegate
+        /// invocation. Recursion through such a method is a single chain of calls, so analyzing it up to the maximum call chain
+        /// length costs one analysis per level.
+        /// </summary>
+        private bool HasAtMostOneLambdaOrLocalFunctionCallAndNoLoops()
+        {
+            var hasInvocation = false;
+            foreach (var block in DataFlowAnalysisContext.ControlFlowGraph.Blocks)
+            {
+                if (IsBackEdge(block, block.FallThroughSuccessor) || IsBackEdge(block, block.ConditionalSuccessor))
+                {
+                    return false;
+                }
+
+                foreach (var operation in block.DescendantOperations())
+                {
+                    if (operation is IInvocationOperation invocation &&
+                        invocation.TargetMethod.IsLambdaOrLocalFunctionOrDelegate())
+                    {
+                        if (hasInvocation)
+                        {
+                            return false;
+                        }
+
+                        hasInvocation = true;
+                    }
+                }
+            }
+
+            return true;
+
+            static bool IsBackEdge(BasicBlock source, ControlFlowBranch? branch)
+                => branch?.Destination is { } destination && destination.Ordinal <= source.Ordinal;
+        }
+
         private TAbstractAnalysisValue PerformInterproceduralAnalysis(
             Func<ControlFlowGraph?> getCfg,
             IMethodSymbol invokedMethod,
@@ -2258,7 +2294,11 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             // enclosing loop, which makes the cost grow exponentially with the number of recursive call sites.
             // One recursive call is still analyzed: it often runs with a more precise argument state, e.g. a null argument
             // that makes the recursive branch infeasible, so its effects on out/ref arguments and the return value are kept.
-            if (isLambdaOrLocalFunction && CountActiveInvocations(invokedMethod, currentMethodsBeingAnalyzed) > 1)
+            // For the same reason, deeper calls are analyzed up to the maximum call chain length when the caller cannot
+            // multiply them, i.e. when this is its only such call and it has no loops.
+            if (isLambdaOrLocalFunction &&
+                CountActiveInvocations(invokedMethod, currentMethodsBeingAnalyzed) > 1 &&
+                !HasAtMostOneLambdaOrLocalFunctionCallAndNoLoops())
             {
                 return ResetAnalysisDataAndReturnDefaultValue();
             }
