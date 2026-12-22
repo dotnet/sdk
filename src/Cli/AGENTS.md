@@ -40,11 +40,15 @@ the automatic deadline, but the override must never suppress an explicit forcefu
 Child processes observe cooperative signals directly and are killed only when forceful
 cancellation is requested. While a lifecycle-managed external process is running,
 `Command` suspends the automatic soft-cancellation deadline so the child can finish
-gracefully; a second Ctrl+C or SIGTERM still forces termination. System.CommandLine may
-wrap the lifecycle token before it reaches a command action, so process termination must
-use lifecycle initialization state rather than token identity to distinguish lifecycle
-cancellation from standalone library callers. On Unix, forward SIGTERM to the child
-before bounded forceful termination.
+gracefully; a second Ctrl+C or SIGTERM still forces termination. Use
+[`ExecuteSignalOwningChildProcess`](Microsoft.DotNet.Cli.Utils/Command.cs) only for the
+final launch of a child that owns cooperative shutdown, such as a tool or the bundled
+watcher. It preserves the child's exit code by keeping the automatic deadline disarmed
+after the child exits; preparation, restore, and unrelated external launchers keep their
+existing cancellation behavior. System.CommandLine may wrap the lifecycle token before
+it reaches a command action, so process termination must use lifecycle initialization
+state rather than token identity to distinguish lifecycle cancellation from standalone
+library callers. On Unix, forward SIGTERM to the child before bounded forceful termination.
 `ProcessReaper.cs` owns child-process signal forwarding and cleanup; do not add a
 competing command-line termination handler for those signals. In particular, `Command`
 must not kill the child when SIGTERM triggers forceful cancellation; it keeps waiting so
