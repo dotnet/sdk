@@ -246,7 +246,7 @@ namespace Microsoft.DotNet.Watch.UnitTests
 
             var processStartInfo = GetProcessStartInfo(workingDirectory ?? projectDirectory, testOutputPath, arguments, testFlags);
 
-            _process = new AwaitableProcess(processStartInfo, Logger);
+            _process = new AwaitableProcess(processStartInfo, Logger, diagnosticsDirectory: asset.Path);
 
             Logger.Log($"Process {Process.Id} started: '{processStartInfo.FileName} {processStartInfo.Arguments}'", testPath, testLine);
 
