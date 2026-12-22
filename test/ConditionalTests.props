@@ -77,6 +77,55 @@
       <RunAlways>CI</RunAlways>
     </ConditionalTestScope>
 
+    <ConditionalTestScope Include="DotnetNew">
+      <Mechanism>project</Mechanism>
+      <TestProjects>
+        test/dotnet-new.IntegrationTests/dotnet-new.IntegrationTests.csproj;
+        test/Microsoft.TemplateEngine.Cli.UnitTests/Microsoft.TemplateEngine.Cli.UnitTests.csproj
+      </TestProjects>
+      <TriggerPaths>
+        documentation/TemplateEngine/Samples/**;
+        src/Cli/dotnet/CliStrings.resx;
+        src/Cli/dotnet/Commands/CliCommandStrings.resx;
+        src/Cli/dotnet/Commands/Hidden/Add/**;
+        src/Cli/dotnet/Commands/Hidden/Complete/**;
+        src/Cli/dotnet/Commands/New/**;
+        src/Cli/dotnet/Commands/Package/Add/**;
+        src/Cli/dotnet/Commands/Reference/Add/**;
+        src/Cli/dotnet/Commands/Restore/**;
+        src/Cli/dotnet/Commands/Solution/**;
+        src/Cli/dotnet/Commands/Workload/**;
+        src/Cli/dotnet/Commands/xlf/**;
+        src/Cli/dotnet/Parser.cs;
+        src/Cli/dotnet/ParserOptionActions.cs;
+        src/Cli/dotnet/Program.cs;
+        src/Cli/dotnet/xlf/**;
+        src/Cli/Microsoft.DotNet.Cli.CommandLine/**;
+        src/Cli/Microsoft.DotNet.Cli.CoreUtils/**;
+        src/Cli/Microsoft.DotNet.Cli.Definitions/CommandDefinitionStrings.resx;
+        src/Cli/Microsoft.DotNet.Cli.Definitions/Commands/DotNetCommandDefinition.cs;
+        src/Cli/Microsoft.DotNet.Cli.Definitions/Commands/New/**;
+        src/Cli/Microsoft.DotNet.Cli.Definitions/Common/**;
+        src/Cli/Microsoft.DotNet.Cli.Definitions/Help/**;
+        src/Cli/Microsoft.DotNet.Cli.Definitions/Utilities/**;
+        src/Cli/Microsoft.DotNet.Cli.Definitions/xlf/**;
+        src/Cli/Microsoft.DotNet.Cli.Utils/**;
+        src/Cli/Microsoft.DotNet.Configurer/**;
+        src/Cli/Microsoft.TemplateEngine.Cli/**;
+        src/Layout/Directory.Build.props;
+        src/Layout/redist/targets/BundledTemplates.targets;
+        src/Microsoft.DotNet.TemplateLocator/**;
+        src/TemplateEngine/**;
+        template_feed/**;
+        test/dotnet-new.IntegrationTests/**;
+        test/Microsoft.TemplateEngine.Cli.UnitTests/**;
+        test/TemplateEngine/Microsoft.TemplateEngine.Mocks/**;
+        test/TemplateEngine/Microsoft.TemplateEngine.TestHelper/**;
+        test/TestAssets/TestPackages/dotnet-new/**
+      </TriggerPaths>
+      <RunAlways>CI</RunAlways>
+    </ConditionalTestScope>
+
     <ConditionalTestScope Include="ILLink">
       <Mechanism>project</Mechanism>
       <TestProjects>test/Microsoft.NET.ILLink.Tests/Microsoft.NET.ILLink.Tests.csproj</TestProjects>
