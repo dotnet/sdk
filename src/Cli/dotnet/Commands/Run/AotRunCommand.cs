@@ -148,6 +148,16 @@ internal static class AotRunCommand
                 validatedRunProperties?.Arguments,
                 applicationArguments);
             command = launchInfo.Command;
+            if (RunProperties.IsBareMuxerCommand(command))
+            {
+                // Match managed 'dotnet run': launch the current muxer rather than whichever 'dotnet' is on PATH.
+                if (string.IsNullOrEmpty(NativeEntryPoint.DotnetRoot))
+                {
+                    throw CreateManagedFallbackException("the dotnet root could not be determined");
+                }
+
+                command = Path.Combine(NativeEntryPoint.DotnetRoot, Muxer.MuxerName + Constants.ExeSuffix);
+            }
             commandArguments = CommonRunHelpers.CombineRunArguments(
                 validatedRunProperties?.Arguments,
                 applicationArguments,
