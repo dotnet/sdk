@@ -88,6 +88,9 @@ public class AwaitableProcessTests : SdkTest
 
         Assert.AreEqual(@"C:\t\App\bin\Debug\net9.0\App.exe", WatchDiagnostics.TryGetLockedFilePath(line));
         Assert.IsNull(WatchDiagnostics.TryGetLockedFilePath("dotnet watch 🔨 Build succeeded"));
+
+        Assert.IsTrue(WatchDiagnostics.IsForcedTermination("dotnet watch ⌚ [WatchHotReloadApp (net9.0)] Terminating process 2776 (Kill)."));
+        Assert.IsFalse(WatchDiagnostics.IsForcedTermination("dotnet watch ⌚ [WatchHotReloadApp (net9.0)] Terminating process 2776 (Ctrl+Break)."));
     }
 
     [TestMethod]

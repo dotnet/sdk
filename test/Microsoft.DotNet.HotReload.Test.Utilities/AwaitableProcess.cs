@@ -38,8 +38,9 @@ namespace Microsoft.DotNet.Watch.UnitTests
 
         private readonly Task _processExitAwaiter;
         private readonly string _diagnosticsDirectory;
+        private readonly List<Task> _pendingDiagnostics = [];
         private string? _lockedFile;
-        private Task? _lockedFileDiagnostics;
+        private int _forcedTerminationReported;
 
         /// <param name="diagnosticsDirectory">
         /// Directory whose processes are reported when the process stalls. Defaults to the working directory.
@@ -203,10 +204,23 @@ namespace Microsoft.DotNet.Watch.UnitTests
             if (WatchDiagnostics.TryGetLockedFilePath(line) is { } lockedFile &&
                 Interlocked.CompareExchange(ref _lockedFile, lockedFile, null) == null)
             {
-                _lockedFileDiagnostics = Task.Run(() => LogDiagnostics($"Output reports a locked file: {lockedFile}", probeLockedFile: false));
+                StartDiagnostics($"Output reports a locked file: {lockedFile}");
+            }
+            else if (WatchDiagnostics.IsForcedTermination(line) &&
+                Interlocked.Exchange(ref _forcedTerminationReported, 1) == 0)
+            {
+                StartDiagnostics($"Forced termination: {line}");
             }
 
             Assert.IsTrue(_outputChannel.Writer.TryWrite(line));
+        }
+
+        private void StartDiagnostics(string reason)
+        {
+            lock (_pendingDiagnostics)
+            {
+                _pendingDiagnostics.Add(Task.Run(() => LogDiagnostics(reason, probeLockedFile: false)));
+            }
         }
 
         private void LogDiagnostics(string reason, bool probeLockedFile)
@@ -231,10 +245,13 @@ namespace Microsoft.DotNet.Watch.UnitTests
             Process.OutputDataReceived -= OnData;
 
             // Let in-flight diagnostics describe the processes before they are killed below.
-            if (_lockedFileDiagnostics is { } diagnostics)
+            Task[] pendingDiagnostics;
+            lock (_pendingDiagnostics)
             {
-                await diagnostics;
+                pendingDiagnostics = [.. _pendingDiagnostics];
             }
+
+            await Task.WhenAll(pendingDiagnostics);
 
             // Close stdin before killing the process to unblock any pending stdin reads
             // (e.g. PhysicalConsole.ListenToStandardInputAsync on Linux where stdin reads

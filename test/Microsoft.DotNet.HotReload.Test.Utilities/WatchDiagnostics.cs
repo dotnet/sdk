@@ -71,6 +71,16 @@ internal static partial class WatchDiagnostics
     [GeneratedRegex(@"The process cannot access the file '(?<path>[^']+)' because it is being used by another process")]
     private static partial Regex LockedFilePattern();
 
+    [GeneratedRegex(@"Terminating process \d+ \(Kill\)")]
+    private static partial Regex ForcedTerminationPattern();
+
+    /// <summary>
+    /// Returns true if <paramref name="line"/> reports that dotnet watch force-killed a process because it did not exit
+    /// gracefully, which is when a half-started application or a lingering file lock is observable.
+    /// </summary>
+    public static bool IsForcedTermination(string line)
+        => ForcedTerminationPattern().IsMatch(line);
+
     /// <summary>
     /// Returns the path of the file that <paramref name="line"/> reports as locked by another process, such as an
     /// MSBuild copy failure (MSB3026, MSB3027, MSB3021).

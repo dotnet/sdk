@@ -214,7 +214,8 @@ Reload).
   would outlive the work item.
 - **Stall diagnostics are logged, never asserted.** Watch test logs carry UTC timestamps. On Windows,
   `AwaitableProcess` logs a [`WatchDiagnostics`](../../test/Microsoft.DotNet.HotReload.Test.Utilities/WatchDiagnostics.cs)
-  snapshot when output first reports a file locked by another process and when a wait reaches its deadline:
+  snapshot when output first reports a file locked by another process, when `dotnet watch` first force-kills a
+  process, and when a wait reaches its deadline:
   the watched process tree and the test directory's processes, Restart Manager lock owners, Defender settings,
   and filter drivers (elevation only). Use them before attributing a hang to `dotnet watch`; a `System (4)` owner
   is a kernel-mode handle, not a process that a kill can release.
