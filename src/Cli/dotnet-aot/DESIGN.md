@@ -326,9 +326,9 @@ versioned SDK directory is resolved and before telemetry, first-run work,
 parser construction, or output:
 
 - `Embedded` uses the platform `ResourceManager`: reference satellites are
-  marked as resources and filtered by `SatelliteResourceLanguages` before ILC
-  sees them. The bootstrap build imports the same publish target until the
-  bootstrap SDK ships it.
+  marked as resources before ILC sees them. Like build, publish does not filter
+  reference satellites by `SatelliteResourceLanguages`. The bootstrap build
+  imports the same publish target until the bootstrap SDK ships it.
 - `ExternalLocalized` reads culture satellites as PE data without loading or
   executing them. Missing, malformed, unreadable, unsupported, or
   identity-mismatched localized candidates continue through the parent chain
