@@ -1417,6 +1417,38 @@ There";
         }
 
         [TestMethod]
+        [DataRow("MULTITENANT == true && (ADMIN == true || SALES == true)", false, false, true, false)]
+        [DataRow("MULTITENANT == true || (ADMIN == true && SALES == true)", true, false, false, true)]
+        public void VerifyParenthesizedGroupAfterLogicalOperator(
+            string condition,
+            bool multitenant,
+            bool admin,
+            bool sales,
+            bool includeValue)
+        {
+            string value = $@"Hello
+    #if ({condition})
+value
+    #endif
+There";
+            string expected = includeValue
+                ? @"Hello
+value
+There"
+                : @"Hello
+There";
+
+            VariableCollection vc = new VariableCollection
+            {
+                ["MULTITENANT"] = multitenant,
+                ["ADMIN"] = admin,
+                ["SALES"] = sales
+            };
+            IProcessor processor = SetupCStyleNoCommentsProcessor(vc);
+            RunAndVerify(value, expected, processor, 28);
+        }
+
+        [TestMethod]
         public void VerifyIfElseEndifConditionUsesNull()
         {
             string value = @"Hello
