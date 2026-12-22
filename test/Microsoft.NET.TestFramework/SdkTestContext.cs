@@ -359,11 +359,6 @@ namespace Microsoft.NET.TestFramework
                     "MSBuildSDKsPath",
                     Path.Combine(testContext.ToolsetUnderTest.SdksPath));
 
-#if NETCOREAPP
-                MSBuildForwardingAppWithoutLogging.MSBuildExtensionsPathTestHook =
-                    testContext.ToolsetUnderTest.SdkFolderUnderTest;
-#endif
-
                 Volatile.Write(ref _current, testContext);
             }
             finally
