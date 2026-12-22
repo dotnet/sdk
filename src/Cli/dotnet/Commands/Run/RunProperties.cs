@@ -19,6 +19,9 @@ namespace Microsoft.DotNet.Cli.Commands.Run;
 /// <param name="RuntimeIdentifier">The selected runtime identifier.</param>
 /// <param name="DefaultAppHostRuntimeIdentifier">The default apphost runtime identifier.</param>
 /// <param name="TargetFrameworkVersion">The target framework version used for runtime-root selection.</param>
+/// <param name="IsDefaultDotnetHostCommand">
+/// Whether <paramref name="Command"/> is the bare <c>dotnet</c> default supplied by the SDK targets rather than a value set by the project.
+/// </param>
 [method: JsonConstructor]
 internal sealed record RunProperties(
     string Command,
@@ -26,8 +29,13 @@ internal sealed record RunProperties(
     string? WorkingDirectory,
     string RuntimeIdentifier,
     string DefaultAppHostRuntimeIdentifier,
-    string TargetFrameworkVersion)
+    string TargetFrameworkVersion,
+    bool IsDefaultDotnetHostCommand = false)
 {
+    /// <summary>
+    /// The MSBuild property the SDK targets set when they supply the default bare <c>dotnet</c> <c>RunCommand</c>.
+    /// </summary>
+    internal const string IsDefaultDotnetHostCommandPropertyName = "_RunCommandIsDefaultDotnetHost";
     /// <summary>
     /// Initializes launch properties without runtime-root selection metadata.
     /// </summary>
@@ -54,7 +62,8 @@ internal sealed record RunProperties(
             WorkingDirectory: project.GetPropertyValue("RunWorkingDirectory"),
             RuntimeIdentifier: project.GetPropertyValue("RuntimeIdentifier"),
             DefaultAppHostRuntimeIdentifier: project.GetPropertyValue("DefaultAppHostRuntimeIdentifier"),
-            TargetFrameworkVersion: project.GetPropertyValue("TargetFrameworkVersion"));
+            TargetFrameworkVersion: project.GetPropertyValue("TargetFrameworkVersion"),
+            IsDefaultDotnetHostCommand: string.Equals(project.GetPropertyValue(IsDefaultDotnetHostCommandPropertyName), "true", StringComparison.OrdinalIgnoreCase));
 
         if (string.IsNullOrEmpty(result.Command))
         {
@@ -90,13 +99,14 @@ internal sealed record RunProperties(
     /// command name <c>dotnet</c> because MSBuild evaluation cannot know which host is running it
     /// (https://github.com/dotnet/sdk/issues/20). Launching that name relies on process search-path probing,
     /// which can select a different installation or architecture than the current muxer.
-    /// Rooted or relative paths are left untouched.
+    /// Only that SDK default (<see cref="IsDefaultDotnetHostCommand"/>) is replaced; a <c>RunCommand</c> set by the
+    /// project, including an explicit <c>dotnet</c>, is left untouched.
     /// </remarks>
     /// <param name="getMuxerPath">Returns the current muxer path, or <see langword="null"/> when it is unknown.</param>
-    /// <returns>A copy using the current muxer, or this instance when the command is not the bare default.</returns>
+    /// <returns>A copy using the current muxer, or this instance when the command is not the SDK default.</returns>
     internal RunProperties WithCurrentMuxer(Func<string?> getMuxerPath)
     {
-        if (!IsBareMuxerCommand(Command))
+        if (!UsesDefaultDotnetHost)
         {
             return this;
         }
@@ -108,8 +118,17 @@ internal sealed record RunProperties(
     /// <summary>
     /// Replaces the SDK's default bare <c>dotnet</c> run command with <see cref="Muxer.MuxerPath"/>.
     /// </summary>
-    /// <returns>A copy using the current muxer, or this instance when the command is not the bare default.</returns>
+    /// <returns>A copy using the current muxer, or this instance when the command is not the SDK default.</returns>
     internal RunProperties WithCurrentMuxer() => WithCurrentMuxer(TryGetCurrentMuxerPath);
+
+    /// <summary>
+    /// Gets whether <see cref="Command"/> is still the SDK's default bare <c>dotnet</c> host name.
+    /// </summary>
+    /// <remarks>
+    /// The command is checked as well as <see cref="IsDefaultDotnetHostCommand"/> because a target such as
+    /// <c>ComputeRunArguments</c> may replace the default after evaluation.
+    /// </remarks>
+    internal bool UsesDefaultDotnetHost => IsDefaultDotnetHostCommand && IsBareMuxerCommand(Command);
 
     /// <summary>
     /// Determines whether a run command is the bare <c>dotnet</c> host name rather than a path.
