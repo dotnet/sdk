@@ -41,14 +41,14 @@ namespace Microsoft.TemplateEngine.Cli
     internal class PostActionDispatcher
     {
         private readonly IEngineEnvironmentSettings _environment;
-        private readonly Func<string> _inputGetter;
+        private readonly Func<string?> _inputGetter;
 
         /// <summary>
         /// Creates the instance.
         /// </summary>
         /// <param name="environment">template engine environment settings.</param>
         /// <param name="inputGetter">the predicate to get user input whether to run the post action.</param>
-        internal PostActionDispatcher(IEngineEnvironmentSettings environment, Func<string> inputGetter)
+        internal PostActionDispatcher(IEngineEnvironmentSettings environment, Func<string?> inputGetter)
         {
             _environment = environment ?? throw new ArgumentNullException(nameof(environment));
             _inputGetter = inputGetter ?? throw new ArgumentNullException(nameof(inputGetter));
@@ -192,7 +192,12 @@ namespace Microsoft.TemplateEngine.Cli
 
             do
             {
-                string input = _inputGetter();
+                string? input = _inputGetter();
+
+                if (input is null)
+                {
+                    return false;
+                }
 
                 if (input.Equals(YesAnswer, StringComparison.OrdinalIgnoreCase))
                 {
