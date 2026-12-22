@@ -142,6 +142,13 @@ public class Command(Process? process, bool trimTrailingNewlines = false, IDicti
                         if (!(ProcessLifecycle.IsSigTermRequested && reaper.ForwardsSigTermOnProcessExit))
                         {
                             TerminateProcess(reaper, _process);
+
+                            // Log after killing, so a blocked console write can't delay the kill.
+                            if (_logProcess)
+                            {
+                                Reporter.Verbose.WriteLine($"Killed child process {_process.Id} because cancellation was requested.");
+                            }
+
                             break;
                         }
                     }
