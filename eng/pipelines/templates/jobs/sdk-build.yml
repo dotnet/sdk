@@ -254,6 +254,7 @@ jobs:
       # target RID. On cross-architecture legs (e.g. the internal macOS legs cross-build osx-arm64
       # on an x64 host) this runs the tests for the host architecture. Runs after the Helix queue step
       # so it never prevents the broader Helix test submission.
+      # Conditionally gated on the DotnetAot scope in test/ConditionalTests.props (always runs on CI).
       - ${{ if eq(parameters.runNativeAotCliTests, true) }}:
         - ${{ if eq(parameters.pool.os, 'windows') }}:
           - powershell: |
@@ -262,6 +263,7 @@ jobs:
                 -Trx `
                 -ResultsDirectory $(Build.SourcesDirectory)/artifacts/TestResults/$(buildConfiguration)
             displayName: 🟣 Run NativeAOT CLI Tests
+            condition: and(succeeded(), not(contains(format('|{0}|', replace(variables['SkippedTestScopes'], ';', '|')), '|DotnetAot|')), ne(variables['SkippedTestScopes'], '__all__'))
         - ${{ else }}:
           - script: |
               chmod +x test/dotnet-aot.Tests/run-aot-tests.sh
@@ -270,6 +272,7 @@ jobs:
                 --trx \
                 --results-directory $(Build.SourcesDirectory)/artifacts/TestResults/$(buildConfiguration)
             displayName: 🟣 Run NativeAOT CLI Tests
+            condition: and(succeeded(), not(contains(format('|{0}|', replace(variables['SkippedTestScopes'], ';', '|')), '|DotnetAot|')), ne(variables['SkippedTestScopes'], '__all__'))
             # The CLI's --cli-schema rendering evaluates a shell-completion default that requires
             # SHELL to be set; the bare AzDO script task does not export it, so set it explicitly.
             env:
@@ -284,7 +287,7 @@ jobs:
             buildPlatform: ${{ parameters.targetArchitecture }}
             buildConfiguration: $(buildConfiguration)
           continueOnError: true
-          condition: always()
+          condition: and(succeededOrFailed(), not(contains(format('|{0}|', replace(variables['SkippedTestScopes'], ';', '|')), '|DotnetAot|')), ne(variables['SkippedTestScopes'], '__all__'))
 
     ############### POST ###############
     - task: CopyFiles@2
