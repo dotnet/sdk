@@ -121,12 +121,13 @@
         src/Common/CompileOptions.cs;
         src/Common/EnvironmentVariableNames.cs;
         src/Common/HotReloadKeyPair.cs;
+        src/Common/NuGetUtils.NuGet.cs;
         src/Common/VSHostObject.cs;
         src/Layout/redist/redist.csproj;
         src/Layout/redist/targets/GenerateLayout.targets;
         src/RazorSdk/**;
         src/StaticWebAssetsSdk/**;
-        src/Tasks/Common/TaskEnvironmentExtensions.cs;
+        src/Tasks/Common/**;
         src/Tasks/Microsoft.NET.Build.Tasks/**;
         src/WebSdk/**;
         test/Microsoft.NET.Sdk.Razor.Tests/**;
@@ -169,12 +170,13 @@
         src/Common/CompileOptions.cs;
         src/Common/EnvironmentVariableNames.cs;
         src/Common/HotReloadKeyPair.cs;
+        src/Common/NuGetUtils.NuGet.cs;
         src/Common/VSHostObject.cs;
         src/Layout/redist/redist.csproj;
         src/Layout/redist/targets/GenerateLayout.targets;
         src/RazorSdk/**;
         src/StaticWebAssetsSdk/**;
-        src/Tasks/Common/TaskEnvironmentExtensions.cs;
+        src/Tasks/Common/**;
         src/Tasks/Microsoft.NET.Build.Tasks/**;
         src/WasmSdk/**;
         src/WebSdk/**;
@@ -223,16 +225,19 @@
       <TriggerPaths>
         src/Cli/dotnet/Commands/Build/**;
         src/Cli/dotnet/Commands/Publish/**;
+        src/Cli/Microsoft.DotNet.Cli.Definitions/Commands/Build/**;
+        src/Cli/Microsoft.DotNet.Cli.Definitions/Commands/Publish/**;
         src/Common/CliFolderPathCalculatorCore.cs;
         src/Common/CompileOptions.cs;
         src/Common/EnvironmentVariableNames.cs;
         src/Common/HotReloadKeyPair.cs;
+        src/Common/NuGetUtils.NuGet.cs;
         src/Common/VSHostObject.cs;
         src/Layout/redist/redist.csproj;
         src/Layout/redist/targets/GenerateLayout.targets;
         src/RazorSdk/**;
         src/StaticWebAssetsSdk/**;
-        src/Tasks/Common/TaskEnvironmentExtensions.cs;
+        src/Tasks/Common/**;
         src/Tasks/Microsoft.NET.Build.Tasks/**;
         src/WebSdk/**;
         test/Microsoft.NET.Sdk.Web.Tests/**
