@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.DotNet.Helix.Sdk">
+<Project Sdk="Microsoft.DotNet.Helix.Sdk" InitialTargets="RemoveSkippedConditionalTestProjects;_SkipTestsWhenAllTestProjectsSkipped">
 
   <PropertyGroup>
     <HelixType>test/product/</HelixType>
@@ -147,8 +147,22 @@
 
   <Import Project="test-runner\TestRunner.targets" />
 
+  <!-- When conditional test filtering removes every project in @(SDKCustomTestProject) (for example,
+       on AOT legs when BlazorWebAssembly is skipped), skip building payloads and submitting a Helix job
+       rather than failing SendHelixJob with zero work items. -->
+  <Target Name="_SkipTestsWhenAllTestProjectsSkipped"
+          Condition="'$(SkippedTestScopes)' != '' and '@(SDKCustomTestProject)' == ''">
+    <PropertyGroup>
+      <TestDependsOn>_ReportAllTestProjectsSkipped</TestDependsOn>
+    </PropertyGroup>
+  </Target>
+
+  <Target Name="_ReportAllTestProjectsSkipped">
+    <Message Importance="high" Text="All test projects were skipped by conditional test filtering (SkippedTestScopes: $(SkippedTestScopes)). Skipping Helix job submission." />
+  </Target>
+
   <!-- need to be a target in order to have IsPosixShell available -->
-  <Target Name="CopyHelixFiles" AfterTargets="Publish">
+  <Target Name="CopyHelixFiles" AfterTargets="Publish" Condition="'@(SDKCustomTestProject)' != ''">
 
     <PropertyGroup>
       <HelixPayloadOnHost>$(RepoRoot)artifacts\tmp\Helixpayload</HelixPayloadOnHost>
@@ -272,7 +286,7 @@
     <Copy SourceFiles="@(TemplateSampleFiles)" DestinationFiles="@(TemplateSampleFiles->'$(HelixPayloadOnHost)\TestExecutionDirectoryFiles\TemplateSamples\%(RecursiveDir)%(Filename)%(Extension)')" />
   </Target>
 
-  <Target Name="AppendHelixPreCommand" BeforeTargets="CoreTest" DependsOnTargets="CopyHelixFiles">
+  <Target Name="AppendHelixPreCommand" BeforeTargets="CoreTest" DependsOnTargets="CopyHelixFiles" Condition="'@(SDKCustomTestProject)' != ''">
     <PropertyGroup>
       <HelixPreCommands Condition="!$(IsPosixShell)">call %HELIX_CORRELATION_PAYLOAD%\t\SetupHelixEnvironment.cmd $(TestFullMSBuild);$(HelixPreCommands)</HelixPreCommands>
       <HelixPreCommands Condition="$(IsPosixShell)">. $HELIX_CORRELATION_PAYLOAD/t/SetupHelixEnvironment.sh;$(HelixPreCommands)</HelixPreCommands>
