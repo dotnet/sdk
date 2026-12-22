@@ -147,9 +147,20 @@ public class Command(Process? process, bool trimTrailingNewlines = false, IDicti
                     }
                 }
 
-                if (cancellationWon)
+                // Forceful lifecycle cancellation can kill the child (for example, from the reaper's
+                // process-exit handler) while WaitForExit is blocked. The wait then succeeds with the
+                // status that cleanup caused, such as 137 after SIGKILL, which must not be reported
+                // as the command's result.
+                bool lifecycleTerminationRequested =
+                    processTerminationToken == ProcessLifecycle.ForcefulCancellationToken &&
+                    processTerminationToken.IsCancellationRequested;
+                if (cancellationWon || lifecycleTerminationRequested)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
+                    if (lifecycleTerminationRequested)
+                    {
+                        throw new OperationCanceledException(processTerminationToken);
+                    }
                 }
             }
 
