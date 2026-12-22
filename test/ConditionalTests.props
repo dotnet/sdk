@@ -65,6 +65,42 @@
       <RunAlways>CI</RunAlways>
     </ConditionalTestScope>
 
+    <ConditionalTestScope Include="DotnetAot">
+      <Mechanism>project</Mechanism>
+      <TestProjects>test/dotnet-aot.Tests/dotnet-aot.Tests.csproj</TestProjects>
+      <TriggerPaths>
+        eng/common/native/**;
+        src/Cli/dn/**;
+        src/Cli/dotnet/**;
+        src/Cli/dotnet-aot/**;
+        src/Cli/Microsoft.DotNet.Cli.CommandLine/**;
+        src/Cli/Microsoft.DotNet.Cli.CoreUtils/**;
+        src/Cli/Microsoft.DotNet.Cli.Definitions/**;
+        src/Cli/Microsoft.DotNet.Cli.InternalMicrosoft/**;
+        src/Cli/Microsoft.DotNet.Cli.Resources.Generator/**;
+        src/Cli/Microsoft.DotNet.Cli.Utils/**;
+        src/Cli/Microsoft.DotNet.Configurer/**;
+        src/Cli/Microsoft.DotNet.FileBasedPrograms/**;
+        src/Cli/Microsoft.DotNet.InternalAbstractions/**;
+        src/Cli/MSBuildRuntimeReference.targets;
+        src/Common/**;
+        src/Layout/**;
+        src/Microsoft.DotNet.ProjectTools/**;
+        src/Microsoft.Win32.Msi/**;
+        src/Resolvers/**;
+        src/System.CommandLine.StaticCompletions/**;
+        src/Tasks/Microsoft.NET.Build.Tasks/sdk/**;
+        src/Tasks/Microsoft.NET.Build.Tasks/targets/**;
+        test/dotnet-aot.Tests/**;
+        test/dotnet.Tests/CommandTests/Help/HelpRenderingTests.cs;
+        test/dotnet.Tests/CommandTests/Test/CapturingConsole.cs;
+        test/dotnet.Tests/CommandTests/Test/CoverageSummaryMessagesSerializerTests.cs;
+        test/dotnet.Tests/CommandTests/Test/CoverageSummaryTests.cs;
+        test/TestAssets/TestProjects/AotManagedFallback/**
+      </TriggerPaths>
+      <RunAlways>CI</RunAlways>
+    </ConditionalTestScope>
+
     <ConditionalTestScope Include="DotnetFormat">
       <Mechanism>project</Mechanism>
       <TestProjects>test/dotnet-format.*/**/*.csproj</TestProjects>
