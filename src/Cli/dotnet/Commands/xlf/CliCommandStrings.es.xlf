@@ -4530,6 +4530,11 @@ Para mostrar un valor, especifique la opción de línea de comandos correspondie
         <target state="translated">Busque las cargas de trabajo disponibles o las versiones de las cargas de trabajo.</target>
         <note />
       </trans-unit>
+      <trans-unit id="WorkloadSetClientImpersonationFailed">
+        <source>Unable to access workload set tracking entries using the requesting client's identity.</source>
+        <target state="new">Unable to access workload set tracking entries using the requesting client's identity.</target>
+        <note />
+      </trans-unit>
       <trans-unit id="WorkloadSetFromGlobalJsonInstalled">
         <source>Using workload version {0}, which was specified in the global.json file at {1}.</source>
         <target state="translated">Utilizando la versión {0} de carga de trabajo, que se especificó en el archivo global.json en {1}.</target>
@@ -4539,6 +4544,11 @@ Para mostrar un valor, especifique la opción de línea de comandos correspondie
         <source>Workload version {0}, which was specified in {1}, was not found. Run "dotnet workload restore" to install this workload version.</source>
         <target state="translated">No se encontró la versión de carga de trabajo {0}, que se especificó en {1}. Ejecuta "dotnet workload restore" para instalar esta versión de carga de trabajo.</target>
         <note>{Locked="dotnet workload restore"}</note>
+      </trans-unit>
+      <trans-unit id="WorkloadSetGlobalJsonPathNotLocal">
+        <source>The workload set file '{0}' contains an unsupported global.json path: '{1}'. Only fully qualified paths on a local drive are supported. UNC, WebDAV, device, relative, and network drive paths, and symbolic links or junctions that point to them, are not allowed. Remove the entry from '{0}' and try again.</source>
+        <target state="new">The workload set file '{0}' contains an unsupported global.json path: '{1}'. Only fully qualified paths on a local drive are supported. UNC, WebDAV, device, relative, and network drive paths, and symbolic links or junctions that point to them, are not allowed. Remove the entry from '{0}' and try again.</target>
+        <note>{0} is the path to the globaljsonworkloadsets.json file. {1} is the global.json path stored in that file. {Locked="global.json"}{Locked="UNC"}{Locked="WebDAV"}</note>
       </trans-unit>
       <trans-unit id="WorkloadSetVersionInPackageVersionFormat">
         <source>'{0}' is not a valid workload set version. The workload set version should have '0' as the minor component (for example, '10.0.105' or '10.0.103.1'). Did you mean '{1}'?{2}</source>
