@@ -16,6 +16,7 @@ Documents Index
 
 - [Developer Guide](project-docs/developer-guide.md)
 - [How to file issues](project-docs/issue-filing-guide.md)
+- [Test flakiness and test-debt review (June-December 2026)](project-docs/test-flakiness-2026-12.md)
 
 ## Troubleshooting and issues reporting
 
