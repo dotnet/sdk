@@ -156,7 +156,7 @@ internal sealed class MSBuildForwardingAppWithoutLogging
         }
         else
         {
-            _msbuildEnvironmentVariables.Add(name, value);
+            _msbuildEnvironmentVariables[name] = value;
         }
 
         if (value == string.Empty || value == "\0")
