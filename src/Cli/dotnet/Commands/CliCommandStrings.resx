@@ -2643,6 +2643,10 @@ To display a value, specify the corresponding command-line option without provid
   <data name="ToolExecuteCommandDescription" xml:space="preserve">
     <value>Executes a tool from source without permanently installing it.</value>
   </data>
+  <data name="ToolExecuteFeedUnreachableUsingCachedVersion" xml:space="preserve">
+    <value>Could not connect to any of the configured NuGet feeds within {0} ms, so the cached version of {1} ({2}) will be used. To wait longer for the feeds, set the {3} environment variable to a larger timeout in milliseconds.</value>
+    <comment>{0} is a number of milliseconds, {1} is a package ID, {2} is a package version, {3} is an environment variable name.</comment>
+  </data>
   <data name="ToolDownloadConfirmationPrompt" xml:space="preserve">
     <value>Tool package {0}@{1} will be downloaded from source {2}.
 Proceed?</value>

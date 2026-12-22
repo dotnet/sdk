@@ -3734,6 +3734,11 @@ Vorgang fortsetzen?</target>
         <target state="translated">Führt ein Tool aus der Quelle aus, ohne es dauerhaft zu installieren.</target>
         <note />
       </trans-unit>
+      <trans-unit id="ToolExecuteFeedUnreachableUsingCachedVersion">
+        <source>Could not connect to any of the configured NuGet feeds within {0} ms, so the cached version of {1} ({2}) will be used. To wait longer for the feeds, set the {3} environment variable to a larger timeout in milliseconds.</source>
+        <target state="new">Could not connect to any of the configured NuGet feeds within {0} ms, so the cached version of {1} ({2}) will be used. To wait longer for the feeds, set the {3} environment variable to a larger timeout in milliseconds.</target>
+        <note>{0} is a number of milliseconds, {1} is a package ID, {2} is a package version, {3} is an environment variable name.</note>
+      </trans-unit>
       <trans-unit id="ToolInstallAddSourceOptionDescription">
         <source>Add an additional NuGet package source to use during installation.</source>
         <target state="translated">Hiermit wird eine weitere NuGet-Paketquelle zur Verwendung während der Installation hinzugefügt.</target>
