@@ -40,6 +40,8 @@ variables:
 - template: /eng/common/templates/variables/pool-providers.yml
 - name: DOTNET_CLI_TELEMETRY_SESSIONID
   value: azdo-$(System.CollectionId)-$(System.TeamProjectId)-$(Build.BuildId)
+- name: ForceAllPrJobs
+  value: false
 
 resources:
   containers:
@@ -64,6 +66,36 @@ stages:
     parameters:
       useFullyQualifiedTestName: true
 
+  ############### EVALUATE PR CHANGES ###############
+  # Evaluates changed files on PR builds to determine whether secondary legs (AOT, cross-arch AOT,
+  # FullFramework) need to run. Primary legs (Windows x64, Linux x64, Mac arm64) and Monitor Helix
+  # Jobs do not depend on this job and start immediately. Non-PR CI builds skip this job and run
+  # the full matrix unconditionally.
+  - ${{ if eq(variables['Build.Reason'], 'PullRequest') }}:
+    - job: EvaluateChanges
+      displayName: Evaluate PR Changes
+      timeoutInMinutes: 15
+      variables:
+      - name: skipComponentGovernanceDetection
+        value: true
+      - name: Codeql.SkipTaskAutoInjection
+        value: true
+      pool:
+        name: $(DncEngPublicBuildPool)
+        demands: ImageOverride -equals build.azurelinux.3.amd64.open
+        os: linux
+      steps:
+      - checkout: self
+        fetchDepth: 2
+        fetchTags: false
+      - bash: bash eng/pipelines/scripts/evaluate-pr-jobs.sh
+        name: Evaluate
+        displayName: 🟣 Evaluate PR Job Matrix
+        env:
+          TARGET_BRANCH: $(System.PullRequest.TargetBranch)
+          BUILD_REASON: $(Build.Reason)
+          FORCE_ALL_PR_JOBS: $(ForceAllPrJobs)
+
   ############### WINDOWS ###############
   - template: /eng/pipelines/templates/jobs/sdk-job-matrix.yml@self
     parameters:
@@ -72,6 +104,7 @@ stages:
         demands: ImageOverride -equals windows.vs2026.amd64.open
         os: windows
       helixTargetQueue: windows.amd64.vs2026.pre.scout.open
+      enablePrTiering: ${{ eq(variables['Build.Reason'], 'PullRequest') }}
 
   ############### LINUX ###############
   - template: /eng/pipelines/templates/jobs/sdk-job-matrix.yml
@@ -81,6 +114,7 @@ stages:
         demands: ImageOverride -equals build.azurelinux.3.amd64.open
         os: linux
       helixTargetQueue: azurelinux.4.amd64.open
+      enablePrTiering: ${{ eq(variables['Build.Reason'], 'PullRequest') }}
 
   ############### MACOS ###############
   # macOS jobs use the dnceng-managed AcesShared pool (Apple silicon) instead of Microsoft-hosted
@@ -93,6 +127,7 @@ stages:
         demands: ImageOverride -equals ACES_VM_SharedPool_Tahoe
         os: macOS
       helixTargetQueue: osx.15.arm64.open
+      enablePrTiering: ${{ eq(variables['Build.Reason'], 'PullRequest') }}
   ### x64 (CI only) ###
   - ${{ if ne(variables['Build.Reason'], 'PullRequest') }}:
     - template: /eng/pipelines/templates/jobs/sdk-job-matrix.yml
