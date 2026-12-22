@@ -45,6 +45,11 @@
 
     <!-- Filter out .NET Framework only test projects and add them manually. -->
     <SDKCustomTestProject Remove="Microsoft.DotNet.MSBuildSdkResolver.Tests\Microsoft.DotNet.MSBuildSdkResolver.Tests.csproj" />
+
+    <!-- EndToEnd.Installer.Tests only inspects archive/installer file links (tar/ar/rpm2cpio/pkgutil)
+         and never invokes MSBuild, so running it again on the TestFullMSBuild leg adds redundant
+         archive upload and Helix compute with no additional coverage. -->
+    <SDKCustomTestProject Remove="EndToEnd.Installer.Tests\EndToEnd.Installer.Tests.csproj" Condition="'$(TestFullMSBuild)' == 'true'" />
   </ItemGroup>
 
   <!-- Run the compatibility-tooling integration tests under desktop MSBuild whenever the
@@ -92,6 +97,10 @@
     <BaseMethodLimit Condition="'$(BaseMethodLimit)' == ''">32</BaseMethodLimit>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <HelixInstallerArchives>$(RepoRoot)artifacts\tmp\HelixInstallerArchives</HelixInstallerArchives>
+  </PropertyGroup>
+
   <!-- Consolidate Helix shards for assemblies with very short test durations.
        MethodLimitMultiplier increases the methods-per-shard threshold, producing
        fewer (but larger) work items and reducing per-item overhead on Helix queues. -->
@@ -128,13 +137,13 @@
       <NodeRequiredTestClass>Microsoft.NET.Sdk.StaticWebAssets.Tests.TypeScriptIntegrationTest</NodeRequiredTestClass>
       <NodeVersion>22.22.3</NodeVersion>
     </SDKCustomTestProject>
-    <!-- EndToEnd.Tests needs installer archives which are excluded from the shared
+    <!-- EndToEnd.Installer.Tests needs installer archives which are excluded from the shared
          correlation payload to reduce download/unpack overhead for all other work items.
          AdditionalPayloadDir: directory whose files are included in the per-item payload.
          AdditionalPayloadDestination: relative path under the correlation payload root
          where files are copied at runtime so the test's expected paths resolve correctly. -->
-    <SDKCustomTestProject Update="EndToEnd.Tests\EndToEnd.Tests.csproj">
-      <AdditionalPayloadDir>$(RepoRoot)artifacts\tmp\HelixInstallerArchives</AdditionalPayloadDir>
+    <SDKCustomTestProject Update="EndToEnd.Installer.Tests\EndToEnd.Installer.Tests.csproj">
+      <AdditionalPayloadDir>$(HelixInstallerArchives)</AdditionalPayloadDir>
       <AdditionalPayloadDestination>d/.nuget</AdditionalPayloadDestination>
     </SDKCustomTestProject>
   </ItemGroup>
@@ -148,13 +157,13 @@
   <Import Project="test-runner\TestRunner.targets" />
 
   <!-- need to be a target in order to have IsPosixShell available -->
-  <Target Name="CopyHelixFiles" AfterTargets="Publish">
+  <Target Name="CopyHelixFiles" AfterTargets="Publish" DependsOnTargets="RemoveSkippedConditionalTestProjects">
 
     <PropertyGroup>
       <HelixPayloadOnHost>$(RepoRoot)artifacts\tmp\Helixpayload</HelixPayloadOnHost>
       <HelixNuGetPayload>$(RepoRoot)artifacts\tmp\HelixNuGetPayload</HelixNuGetPayload>
-      <HelixInstallerArchives>$(RepoRoot)artifacts\tmp\HelixInstallerArchives</HelixInstallerArchives>
       <HelixNuGetConfig>$(RepoRoot)artifacts\tmp\HelixNuGetConfig\NuGet.config</HelixNuGetConfig>
+      <_NeedsInstallerArchives Condition="'@(SDKCustomTestProject->WithMetadataValue('AdditionalPayloadDir', '$(HelixInstallerArchives)'))' != ''">true</_NeedsInstallerArchives>
     </PropertyGroup>
 
     <ItemGroup>
@@ -242,19 +251,20 @@
         DestinationFile="$(HelixNuGetConfig)" />
 
     <!-- Stage nupkgs (excluding installer archives) for the shared correlation payload.
-         This avoids downloading large SDK archives on every work item. -->
+         This avoids downloading large SDK archives on every work item.
+         Only stage archive formats actually verified by EndToEnd.Installer.Tests (.tar.gz, .rpm, .deb, .pkg),
+         and skip copying altogether when no scheduled test project requests HelixInstallerArchives. -->
     <ItemGroup>
       <_ShippingNuGetPackages Include="$(RepoRoot)artifacts\packages\$(Configuration)\Shipping\**\*.nupkg" />
-      <_InstallerArchives Include="$(RepoRoot)artifacts\packages\$(Configuration)\Shipping\**\*.zip;
-                                   $(RepoRoot)artifacts\packages\$(Configuration)\Shipping\**\*.tar.gz;
+      <_InstallerArchives Condition="'$(_NeedsInstallerArchives)' == 'true'"
+                          Include="$(RepoRoot)artifacts\packages\$(Configuration)\Shipping\**\*.tar.gz;
                                    $(RepoRoot)artifacts\packages\$(Configuration)\Shipping\**\*.rpm;
                                    $(RepoRoot)artifacts\packages\$(Configuration)\Shipping\**\*.deb;
-                                   $(RepoRoot)artifacts\packages\$(Configuration)\Shipping\**\*.exe;
                                    $(RepoRoot)artifacts\packages\$(Configuration)\Shipping\**\*.pkg" />
     </ItemGroup>
 
     <Copy SourceFiles="@(_ShippingNuGetPackages)" DestinationFiles="@(_ShippingNuGetPackages->'$(HelixNuGetPayload)\%(RecursiveDir)%(Filename)%(Extension)')" />
-    <Copy SourceFiles="@(_InstallerArchives)" DestinationFiles="@(_InstallerArchives->'$(HelixInstallerArchives)\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy Condition="'$(_NeedsInstallerArchives)' == 'true'" SourceFiles="@(_InstallerArchives)" DestinationFiles="@(_InstallerArchives->'$(HelixInstallerArchives)\%(RecursiveDir)%(Filename)%(Extension)')" />
 
     <Copy SourceFiles="@(Engfolder)" DestinationFiles="@(Engfolder->'$(HelixPayloadOnHost)\eng\%(RecursiveDir)%(Filename)%(Extension)')" />
     <Copy SourceFiles="@(GlobalJson)" DestinationFiles="@(GlobalJson->'$(HelixPayloadOnHost)\%(RecursiveDir)%(Filename)%(Extension)')" />
