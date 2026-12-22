@@ -25,6 +25,9 @@ internal static class SolutionCommandParser
         command.AddCommand.SetAction((parseResult, cancellationToken) => new SolutionAddCommand(parseResult).Execute(cancellationToken));
 #endif
         command.ListCommand.SetAction((parseResult, cancellationToken) => new SolutionListCommand(parseResult).Execute(cancellationToken));
+#if !CLI_AOT
+        command.ListCommand.FormatOption.RouteVerboseToStdErrWhenJson();
+#endif
         command.MigrateCommand.SetAction((parseResult, cancellationToken) => new SolutionMigrateCommand(parseResult).Execute(cancellationToken));
         command.RemoveCommand.SetAction((parseResult, cancellationToken) => new SolutionRemoveCommand(parseResult).Execute(cancellationToken));
     }
