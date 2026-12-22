@@ -10,7 +10,7 @@ namespace Microsoft.DotNet.Cli.TestApp;
 
 public static class RunApiTestApp
 {
-    public static async Task<int> Main()
+    public static async Task<int> RunAsync()
     {
         using CancellationTokenSource cancellation = new();
         Task<int> execution = new RunApiCommand(Parser.Parse(["run-api"])).ExecuteAsync(cancellation.Token);
