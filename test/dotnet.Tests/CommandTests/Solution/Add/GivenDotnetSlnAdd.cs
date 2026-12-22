@@ -1198,6 +1198,63 @@ Options:
         }
 
         [TestMethod]
+        [DataRow(".sln")]
+        [DataRow(".slnx")]
+        public async Task WhenReferencedProjectIsAlreadyInASolutionFolderItIsSkippedSilently(string solutionExtension)
+        {
+            var projectDirectory = TestAssetsManager
+                .CopyTestAsset("TestAppWithSlnAndSolutionFolders", identifier: solutionExtension)
+                .WithSource()
+                .Path;
+
+            // Lib is already in /src/. Its physical path would otherwise create an extra /src/src/ folder.
+            var solutionPath = Path.Combine(projectDirectory, $"Nested{solutionExtension}");
+            var referencedProject = Path.Combine("src", "src", "Lib", "Lib.csproj");
+            var projectToAdd = Path.Combine("src", "App", "App.csproj");
+            var serializer = SolutionSerializers.GetSerializerByMoniker(solutionPath);
+            var initial = new SolutionModel();
+            initial.AddProject(referencedProject, ProjectTypeGuids.CSharpProjectTypeGuid, initial.AddFolder("/src/"));
+            await serializer.SaveAsync(solutionPath, initial, CancellationToken.None);
+
+            var cmd = new DotnetCommand(Log)
+                .WithWorkingDirectory(projectDirectory)
+                .Execute("sln", solutionPath, "add", projectToAdd);
+            cmd.Should().Pass();
+            cmd.StdOut.Should().Be(string.Format(CliStrings.ProjectAddedToTheSolution, projectToAdd));
+            cmd.StdErr.Should().BeEmpty();
+
+            var solution = await serializer.OpenAsync(solutionPath, CancellationToken.None);
+            solution.SolutionFolders.Should().ContainSingle();
+            solution.SolutionProjects.Should().HaveCount(2);
+            solution.FindProject(referencedProject).Parent.Path.Should().Be("/src/");
+            solution.FindProject(projectToAdd).Parent.Path.Should().Be("/src/");
+        }
+
+        [TestMethod]
+        [DataRow(".sln")]
+        [DataRow(".slnx")]
+        public async Task WhenExplicitlyAddingAProjectAlreadyInASolutionFolderItReportsTheDuplicate(string solutionExtension)
+        {
+            var projectDirectory = TestAssetsManager
+                .CopyTestAsset("TestAppWithSlnAndSolutionFolders", identifier: solutionExtension)
+                .WithSource()
+                .Path;
+            var solutionPath = Path.Combine(projectDirectory, $"App{solutionExtension}");
+            var projectToAdd = Path.Combine("src", "App", "App.csproj");
+
+            var cmd = new DotnetCommand(Log)
+                .WithWorkingDirectory(projectDirectory)
+                .Execute("sln", solutionPath, "add", projectToAdd, "--solution-folder", "src/Unused");
+            cmd.Should().Pass();
+            cmd.StdOut.Should().Be(string.Format(CliStrings.SolutionAlreadyContainsProject, solutionPath, projectToAdd));
+
+            var serializer = SolutionSerializers.GetSerializerByMoniker(solutionPath);
+            var solution = await serializer.OpenAsync(solutionPath, CancellationToken.None);
+            solution.SolutionFolders.Should().ContainSingle();
+            solution.SolutionProjects.Should().ContainSingle().Which.Parent.Path.Should().Be("/src/");
+        }
+
+        [TestMethod]
         [DataRow("sln", ".sln", "--include-references=true")]
         [DataRow("solution", ".sln", "--include-references=true")]
         [DataRow("sln", ".slnx", "--include-references=true")]
