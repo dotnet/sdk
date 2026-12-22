@@ -135,7 +135,9 @@ while IFS= read -r file; do
     case "${file}" in
       src/Cli/dotnet-aot/*|\
       src/Cli/dn/*|\
-      eng/common/native/*)
+      eng/common/native/*|\
+      eng/restore-toolset.ps1|\
+      eng/restore-toolset.sh)
         run_cross_arch_aot="true"
         cross_arch_reason="matched '${file}'"
         if [ "${run_aot}" != "true" ]; then
@@ -206,7 +208,12 @@ while IFS= read -r file; do
       test/Microsoft.NET.Pack.Tests/*|\
       test/Microsoft.NET.Clean.Tests/*|\
       test/Microsoft.NET.Rebuild.Tests/*|\
-      test/Microsoft.NET.Restore.Tests/*)
+      test/Microsoft.NET.Restore.Tests/*|\
+      test/Microsoft.NET.Sdk.Web.Tests/*|\
+      test/Microsoft.NET.Sdk.Razor.Tests/*|\
+      test/Microsoft.NET.Sdk.Razor.Tool.Tests/*|\
+      test/Microsoft.NET.Sdk.StaticWebAssets.Tests/*|\
+      test/Microsoft.NET.Sdk.BlazorWebAssembly.Tests/*)
         run_full_framework="true"
         full_framework_reason="matched '${file}'"
         ;;
