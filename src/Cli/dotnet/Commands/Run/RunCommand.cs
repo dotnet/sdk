@@ -73,6 +73,7 @@ public class RunCommand
     public IReadOnlyDictionary<string, string> EnvironmentVariables { get; }
 
     private bool ShouldBuild => !NoBuild;
+    private readonly IEnvironmentProvider _environmentProvider;
 
     public string? LaunchProfile { get; }
     public bool NoLaunchProfile { get; }
@@ -120,7 +121,8 @@ public class RunCommand
         MSBuildArgs msbuildArgs,
         string[] applicationArgs,
         bool readCodeFromStdin,
-        IReadOnlyDictionary<string, string> environmentVariables)
+        IReadOnlyDictionary<string, string> environmentVariables,
+        IEnvironmentProvider environmentProvider)
     {
         Debug.Assert(projectFileFullPath is null ^ entryPointFileFullPath is null);
         Debug.Assert(!readCodeFromStdin || entryPointFileFullPath is not null);
@@ -140,6 +142,7 @@ public class RunCommand
         NoCache = noCache;
         MSBuildArgs = SetupSilentBuildArgs(msbuildArgs);
         EnvironmentVariables = environmentVariables;
+        _environmentProvider = environmentProvider;
     }
 
     public int Execute(CancellationToken cancellationToken)
@@ -712,7 +715,7 @@ public class RunCommand
             }
         }
 
-        static ProcessCommand CreateCommandFromRunProperties(RunProperties runProperties)
+        ProcessCommand CreateCommandFromRunProperties(RunProperties runProperties)
         {
             CommandSpec commandSpec = new(runProperties.Command, runProperties.Arguments);
 
@@ -728,19 +731,19 @@ public class RunCommand
             return command;
         }
 
-        static void SetRootVariableName(ICommand command, string runtimeIdentifier, string defaultAppHostRuntimeIdentifier, string targetFrameworkVersion)
+        void SetRootVariableName(ICommand command, string runtimeIdentifier, string defaultAppHostRuntimeIdentifier, string targetFrameworkVersion)
         {
             var rootVariableName = EnvironmentVariableNames.TryGetDotNetRootVariableName(
                 runtimeIdentifier,
                 defaultAppHostRuntimeIdentifier,
                 targetFrameworkVersion);
-            if (rootVariableName != null && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(rootVariableName)))
+            if (rootVariableName != null && string.IsNullOrEmpty(_environmentProvider.GetEnvironmentVariable(rootVariableName)))
             {
                 command.EnvironmentVariable(rootVariableName, Path.GetDirectoryName(new Muxer().MuxerPath));
             }
         }
 
-        static ProcessCommand CreateCommandForCscBuiltProgram(string entryPointFileFullPath, string[] args)
+        ProcessCommand CreateCommandForCscBuiltProgram(string entryPointFileFullPath, string[] args)
         {
             var artifactsPath = VirtualProjectBuilder.GetArtifactsPath(entryPointFileFullPath);
             var exePath = FileBasedAppRunPlan.GetCscBuiltProgramLaunchArtifacts(entryPointFileFullPath, artifactsPath).AppHost;
@@ -897,13 +900,13 @@ public class RunCommand
         }
     }
 
-    public static RunCommand FromArgs(string[] args)
+    public static RunCommand FromArgs(string[] args, IEnvironmentProvider? environmentProvider = null)
     {
         var parseResult = Parser.Parse(["dotnet", "run", .. args]);
-        return FromParseResult(parseResult);
+        return FromParseResult(parseResult, environmentProvider);
     }
 
-    public static RunCommand FromParseResult(ParseResult parseResult)
+    public static RunCommand FromParseResult(ParseResult parseResult, IEnvironmentProvider? environmentProvider = null)
     {
         var definition = (RunCommandDefinition)parseResult.CommandResult.Command;
 
@@ -1039,7 +1042,8 @@ public class RunCommand
             msbuildArgs: msbuildArgs,
             applicationArgs: args,
             readCodeFromStdin: readCodeFromStdin,
-            environmentVariables: parseResult.GetValue(definition.EnvOption) ?? ImmutableDictionary<string, string>.Empty
+            environmentVariables: parseResult.GetValue(definition.EnvOption) ?? ImmutableDictionary<string, string>.Empty,
+            environmentProvider: environmentProvider ?? new EnvironmentProvider()
         );
 
         return command;
