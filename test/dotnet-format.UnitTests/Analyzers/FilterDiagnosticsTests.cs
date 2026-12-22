@@ -63,6 +63,70 @@ namespace Microsoft.CodeAnalysis.Tools.Tests.Analyzers
         }
 
         [TestMethod]
+        public async Task TestFilterWarning_IncludesAnalyzerWhenLaterFileQualifies()
+        {
+            var (workspace, solution) = await GetSolutionAsync(
+                [("First.cs", SourceText.From("")), ("Second.cs", SourceText.From(""))],
+                [],
+                [],
+                """
+                root = true
+                [*.cs]
+                dotnet_diagnostic.DiagnosticAnalyzerId.severity = suggestion
+
+                [Second.cs]
+                dotnet_diagnostic.DiagnosticAnalyzerId.severity = warning
+                """);
+            using var _ = workspace;
+            var project = solution.Projects.Single();
+            var projectAnalyzersAndFixers = await GetProjectAnalyzersAndFixersAsync(solution);
+            var formattablePaths = project.Documents.Select(document => document.FilePath).ToImmutableHashSet();
+
+            var result = await AnalyzerFormatter.FilterAnalyzersAsync(
+                solution,
+                projectAnalyzersAndFixers,
+                formattablePaths,
+                DiagnosticSeverity.Warning,
+                ImmutableHashSet<string>.Empty,
+                ImmutableHashSet<string>.Empty,
+                CancellationToken.None);
+
+            Assert.ContainsSingle(result[project.Id]);
+        }
+
+        [TestMethod]
+        public async Task TestFilterWarning_ExcludesAnalyzerWhenOnlyOutOfScopeFileQualifies()
+        {
+            var (workspace, solution) = await GetSolutionAsync(
+                [("Included.cs", SourceText.From("")), ("Excluded.cs", SourceText.From(""))],
+                [],
+                [],
+                """
+                root = true
+                [*.cs]
+                dotnet_diagnostic.DiagnosticAnalyzerId.severity = suggestion
+
+                [Excluded.cs]
+                dotnet_diagnostic.DiagnosticAnalyzerId.severity = warning
+                """);
+            using var _ = workspace;
+            var project = solution.Projects.Single();
+            var projectAnalyzersAndFixers = await GetProjectAnalyzersAndFixersAsync(solution);
+            var formattablePaths = ImmutableHashSet.Create(project.Documents.Single(document => document.Name == "Included.cs").FilePath);
+
+            var result = await AnalyzerFormatter.FilterAnalyzersAsync(
+                solution,
+                projectAnalyzersAndFixers,
+                formattablePaths,
+                DiagnosticSeverity.Warning,
+                ImmutableHashSet<string>.Empty,
+                ImmutableHashSet<string>.Empty,
+                CancellationToken.None);
+
+            Assert.IsEmpty(result[project.Id]);
+        }
+
+        [TestMethod]
         public async Task TestFilterDiagnostics_NotInDiagnosticsList()
         {
             var (_, solution) = await GetSolutionAsync();
