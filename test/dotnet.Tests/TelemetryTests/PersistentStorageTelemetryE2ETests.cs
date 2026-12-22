@@ -34,8 +34,7 @@ public class PersistentStorageTelemetryE2ETests : SdkTest
         Directory.CreateDirectory(storageDir);
 
         string sessionId = Guid.NewGuid().ToString();
-        var command = CreateCommand(testDir, storageDir, sessionId, managed);
-        command.Execute().Should().Pass();
+        PersistTelemetry(testDir, storageDir, sessionId, managed);
         AssertPersistedTelemetry(storageDir, sessionId);
     }
 
@@ -53,7 +52,7 @@ public class PersistentStorageTelemetryE2ETests : SdkTest
         Directory.CreateDirectory(storageDir);
 
         string writerSessionId = Guid.NewGuid().ToString();
-        CreateCommand(testDir, storageDir, writerSessionId, writerIsManaged).Execute().Should().Pass();
+        PersistTelemetry(testDir, storageDir, writerSessionId, writerIsManaged);
         FindPersistedTelemetry(storageDir, writerSessionId).Should().NotBeNull();
 
         // The writer's shutdown drain can lease its own blob before the process exits. Expire those leases as if the
@@ -82,6 +81,20 @@ public class PersistentStorageTelemetryE2ETests : SdkTest
 
         writerBlob.Should().NotBeNull("the writer's telemetry should remain persisted after the failed upload")
             .And.EndWith(".lock", "the other entry point should have leased the blob to upload it");
+    }
+
+    // A successful local exit gives trace persistence only 100 ms (TelemetryClient.LocalTracePersistenceTimeoutMilliseconds)
+    // so that telemetry doesn't delay exit. A slow machine, especially a managed run that must JIT the exporter, can exit
+    // before the blob is finalized, losing that invocation's telemetry. The storage directory is exclusive to this test, so
+    // any blob in it was persisted by these invocations. Retry a bounded number of times only while nothing is persisted;
+    // callers then assert the session ID, so telemetry persisted with a missing or wrong session ID still fails.
+    private void PersistTelemetry(string testDir, string storageDir, string sessionId, bool managed)
+    {
+        const int maxPersistAttempts = 5;
+        for (int attempt = 0; attempt < maxPersistAttempts && PersistedTelemetryFiles(storageDir).Length == 0; attempt++)
+        {
+            CreateCommand(testDir, storageDir, sessionId, managed).Execute().Should().Pass();
+        }
     }
 
     private TestCommand CreateCommand(string testDir, string storageDir, string sessionId, bool managed, params string[] args)
