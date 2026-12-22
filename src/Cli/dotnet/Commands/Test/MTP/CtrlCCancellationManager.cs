@@ -33,6 +33,7 @@ internal sealed class CtrlCCancellationManager : IDisposable
     private readonly CancellationTokenSource _cancellationTokenSource = new();
     private readonly Action _onFirstCtrlC;
     private readonly Action<int> _exitAction;
+    private readonly TimeSpan? _sigTermGracePeriod;
     private readonly Lock _processesLock = new();
     private readonly HashSet<Process> _processes = [];
     private readonly bool _subscribedToConsole;
@@ -46,10 +47,12 @@ internal sealed class CtrlCCancellationManager : IDisposable
         Action<int>? exitAction = null,
         bool subscribeToConsole = true,
         CancellationToken cooperativeCancellationToken = default,
-        CancellationToken forcefulCancellationToken = default)
+        CancellationToken forcefulCancellationToken = default,
+        TimeSpan? sigTermGracePeriod = null)
     {
         _onFirstCtrlC = onFirstCtrlC ?? throw new ArgumentNullException(nameof(onFirstCtrlC));
         _exitAction = exitAction ?? Environment.Exit;
+        _sigTermGracePeriod = sigTermGracePeriod;
 
         if (subscribeToConsole)
         {
@@ -190,11 +193,11 @@ internal sealed class CtrlCCancellationManager : IDisposable
         return true;
     }
 
-    private static void TerminateProcesses(IReadOnlyCollection<Process> processes, bool forwardSigTerm)
+    private void TerminateProcesses(IReadOnlyCollection<Process> processes, bool forwardSigTerm)
     {
         if (forwardSigTerm)
         {
-            ProcessReaper.ForwardSigTermAndTerminate(processes);
+            ProcessReaper.ForwardSigTermAndTerminate(processes, _sigTermGracePeriod);
             return;
         }
 
