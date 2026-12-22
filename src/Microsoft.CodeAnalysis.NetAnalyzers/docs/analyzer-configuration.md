@@ -30,6 +30,12 @@ Create an `.editorconfig` file containing the options in the directory covering 
 
 Configuration is discovered implicitly from the project directory and its ancestors. The older `AdditionalFiles` based approach was removed in `Microsoft.CodeAnalysis.NetAnalyzers` v5.0.4; convert any remaining usage to an `.editorconfig` or a `.globalconfig`.
 
+## MSBuild analysis mode overrides
+
+A category-specific mode replaces the project's analysis mode for rules in that category.
+For example, `<AnalysisMode>All</AnalysisMode>` and `<AnalysisModePerformance>Default</AnalysisMode>` use the default mode for Performance rules and `All` for other categories.
+Explicit rule settings in `.editorconfig` still take precedence over the generated configuration.
+
 ## Supported .editorconfig options
 
 This section documents the list of supported `.editorconfig` key-value options for CA rules.

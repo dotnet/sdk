@@ -469,6 +469,52 @@ namespace Microsoft.NET.Build.Tests
             File.Exists(expectedAnalyzerConfigFile).Should().BeTrue();
         }
 
+        [TestMethod]
+        [RequiresMSBuildVersion("17.12.0")]
+        [DataRow("latest", "All", "", true)]
+        [DataRow("latest", "All", "Default", false)]
+        [DataRow("latest-all", "", "Default", false)]
+        public void It_overrides_the_analysis_mode_for_one_category(
+            string analysisLevel, string analysisMode, string performanceMode, bool expectPerformanceWarning)
+        {
+            var testProject = new TestProject
+            {
+                Name = "CategoryAnalysisMode",
+                TargetFrameworks = ToolsetInfo.CurrentTargetFramework,
+                SourceFiles =
+                {
+                    ["Sample.cs"] = """
+                        public static class Sample
+                        {
+                            public static bool Contains(string text) => text.Contains("o", System.StringComparison.Ordinal);
+
+                            public static int Parse(string text) => int.Parse(text);
+                        }
+                        """
+                },
+                AdditionalProperties =
+                {
+                    ["AnalysisLevel"] = analysisLevel,
+                    ["AnalysisMode"] = analysisMode,
+                    ["AnalysisModePerformance"] = performanceMode,
+                    ["CodeAnalysisTreatWarningsAsErrors"] = "false",
+                },
+            };
+
+            var asset = TestAssetsManager.CreateTestProject(testProject, identifier: $"{analysisLevel}-{analysisMode}-{performanceMode}");
+            var result = new BuildCommand(asset).Execute();
+
+            result.Should().Pass().And.HaveStdOutContaining("warning CA1305:");
+            if (expectPerformanceWarning)
+            {
+                result.Should().HaveStdOutContaining("warning CA1847:");
+            }
+            else
+            {
+                result.Should().NotHaveStdOutContaining("CA1847:");
+            }
+        }
+
         [DataRow("none", "false", new string[] { })]
         [DataRow("none", "true", new string[] { })]
         [DataRow("default", "false", new string[] { "CA2200" })]
