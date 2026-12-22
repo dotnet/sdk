@@ -1590,6 +1590,25 @@ namespace Microsoft.DotNet.Cli.Test.Tests
         }
 
         [TestMethod]
+        public void RunMTPProjectWithUseAppHostFalse_UsesCurrentMuxer()
+        {
+            TestAsset testInstance = TestAssetsManager.CopyTestAsset("TestProjectMTPWithUseAppHostFalse", Guid.NewGuid().ToString())
+                .WithSource();
+            string tracePath = Path.Combine(testInstance.Path, "trace.log");
+
+            CommandResult result = new DotnetTestCommand(Log, disableNewOutput: false)
+                .WithWorkingDirectory(testInstance.Path)
+                .WithEnvironmentVariable("DOTNET_CLI_TEST_TRACEFILE", tracePath)
+                .Execute();
+
+            result.ExitCode.Should().Be(ExitCodes.Success);
+
+            // RunCommand defaults to a bare 'dotnet' when UseAppHost is false; 'dotnet test' must
+            // launch the muxer running it rather than resolving 'dotnet' from the process search path.
+            File.ReadAllText(tracePath).Should().Contain($"RunCommand: {SdkTestContext.Current.ToolsetUnderTest.DotNetHostPath}{Environment.NewLine}");
+        }
+
+        [TestMethod]
         [DataRow("3", ExitCodes.Success)]
         [DataRow("5", ExitCodes.Success)]
         [DataRow("7", ExitCodes.Success)]

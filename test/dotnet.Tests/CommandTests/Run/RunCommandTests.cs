@@ -417,4 +417,42 @@ public sealed class RunCommandTests : SdkTest
 
         Assert.AreEqual(expectedArguments, command.StartInfo.Arguments);
     }
+
+    [TestMethod]
+    public void Project_CachedBareDotnetRunCommandUsesCurrentMuxer()
+    {
+        string root = TestAssetsManager.CreateTestDirectory().Path;
+        var runCommand = CreateRunCommand(Path.Combine(root, "myproj.csproj"));
+
+        var command = runCommand.GetTargetCommand(
+            launchSettings: null,
+            projectFactory: null,
+            cachedRunProperties: new RunProperties("dotnet", "exec \"app.dll\"", root),
+            runPropertiesFromEvaluation: false,
+            logger: null);
+
+        Assert.AreEqual(new Muxer().MuxerPath, command.StartInfo.FileName);
+        Assert.AreEqual("exec \"app.dll\"", command.StartInfo.Arguments);
+    }
+
+    [TestMethod]
+    [DataRow("dotnet", true)]
+    [DataRow("./dotnet", false)]
+    [DataRow("custom-host", false)]
+    [DataRow("", false)]
+    public void RunProperties_WithCurrentMuxerReplacesOnlyBareDotnet(string command, bool expectReplaced)
+    {
+        string muxerPath = Path.Combine(TestAssetsManager.CreateTestDirectory().Path, "dotnet");
+        string rootedCommand = Path.Combine(Path.GetTempPath(), "dotnet");
+
+        Assert.AreEqual(expectReplaced ? muxerPath : command, new RunProperties(command, "exec app.dll", null).WithCurrentMuxer(() => muxerPath).Command);
+        Assert.AreEqual(rootedCommand, new RunProperties(rootedCommand, "exec app.dll", null).WithCurrentMuxer(() => muxerPath).Command);
+        Assert.AreEqual(command, new RunProperties(command, "exec app.dll", null).WithCurrentMuxer(() => null).Command);
+    }
+
+    [TestMethod]
+    [DataRow("dotnet.exe")]
+    [DataRow("DOTNET")]
+    public void RunProperties_IsBareMuxerCommandMatchesWindowsHostNames(string command)
+        => Assert.AreEqual(OperatingSystem.IsWindows(), RunProperties.IsBareMuxerCommand(command));
 }

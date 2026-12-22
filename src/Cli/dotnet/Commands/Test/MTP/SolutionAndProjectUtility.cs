@@ -837,7 +837,7 @@ internal static class SolutionAndProjectUtility
             runtimeEnvironmentVariables = hasRuntimeEnvironmentVariableSupport
                 ? EnvironmentVariablesToMSBuild.ReadFromItems(project)
                 : environmentVariables;
-            return RunProperties.FromProject(project);
+            return RunProperties.FromProject(project).WithCurrentMuxer();
         }
     }
 
