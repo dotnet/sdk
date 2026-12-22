@@ -28,11 +28,20 @@
       <_CurrentScope>%(ConditionalTestScope.Identity)</_CurrentScope>
       <_CurrentTestProjects>%(ConditionalTestScope.TestProjects)</_CurrentTestProjects>
       <_CurrentMechanism>%(ConditionalTestScope.Mechanism)</_CurrentMechanism>
-      <_ShouldSkip Condition="'$(_CurrentMechanism)' == 'project' and ('$(_NormalizedSkippedScopes)' == '__all__' or $([System.String]::Concat(';','$(_NormalizedSkippedScopes)',';').Contains(';$(_CurrentScope);')))">true</_ShouldSkip>
-      <_ShouldSkip Condition="'$(_ShouldSkip)' != 'true'">false</_ShouldSkip>
-      <!-- Prepend $(RepoRoot) to each semicolon-separated relative path for glob resolution.
+      <_CurrentAppliesTo>%(ConditionalTestScope.AppliesTo)</_CurrentAppliesTo>
+      <_CurrentAppliesTo>$(_CurrentAppliesTo.Trim())</_CurrentAppliesTo>
+      <!-- Reset per-batch properties unconditionally because MSBuild preserves target-scoped
+           properties across batch iterations. -->
+      <_AppliesToCurrentRun>false</_AppliesToCurrentRun>
+      <_AppliesToCurrentRun Condition="'$(_CurrentAppliesTo)' == '' or '$(_CurrentAppliesTo)' == 'All'">true</_AppliesToCurrentRun>
+      <_AppliesToCurrentRun Condition="'$(_CurrentAppliesTo)' == 'FullFramework' and '$(TestFullMSBuild)' == 'true'">true</_AppliesToCurrentRun>
+      <_ShouldSkip>false</_ShouldSkip>
+      <_ShouldSkip Condition="'$(_AppliesToCurrentRun)' == 'true' and '$(_CurrentMechanism)' == 'project' and ('$(_NormalizedSkippedScopes)' == '__all__' or $([System.String]::Concat(';','$(_NormalizedSkippedScopes)',';').Contains(';$(_CurrentScope);')))">true</_ShouldSkip>
+      <!-- Trim leading/trailing whitespace and whitespace around ';' before prepending $(RepoRoot)
+           so multi-line <TestProjects> elements resolve cleanly for both literal paths and globs.
            Replace() escapes semicolons internally, so Unescape restores them for item splitting. -->
-      <_AbsoluteTestProjects Condition="'$(_ShouldSkip)' == 'true'">$(RepoRoot)$(_CurrentTestProjects.Replace(';',';$(RepoRoot)'))</_AbsoluteTestProjects>
+      <_NormalizedTestProjects Condition="'$(_ShouldSkip)' == 'true'">$([System.Text.RegularExpressions.Regex]::Replace('$(_CurrentTestProjects.Trim())', '\s*;\s*', ';'))</_NormalizedTestProjects>
+      <_AbsoluteTestProjects Condition="'$(_ShouldSkip)' == 'true'">$(RepoRoot)$(_NormalizedTestProjects.Replace(';',';$(RepoRoot)'))</_AbsoluteTestProjects>
       <_AbsoluteTestProjects Condition="'$(_ShouldSkip)' == 'true'">$([MSBuild]::Unescape('$(_AbsoluteTestProjects)'))</_AbsoluteTestProjects>
     </PropertyGroup>
     <ItemGroup Condition="'$(_ShouldSkip)' == 'true'">
@@ -40,7 +49,7 @@
     </ItemGroup>
   </Target>
 
-  <Target Name="RemoveSkippedConditionalTestProjects" BeforeTargets="CreateSDKCustomTestWorkItems" DependsOnTargets="_CollectSkippedTestProjects" Condition="'$(SkippedTestScopes)' != ''">
+  <Target Name="RemoveSkippedConditionalTestProjects" BeforeTargets="RestoreSDKCustomTestProjects;BuildSDKCustomTestProjects;CreateSDKCustomTestWorkItems" DependsOnTargets="_CollectSkippedTestProjects" Condition="'$(SkippedTestScopes)' != ''">
     <ItemGroup>
       <!-- MatchOnMetadata="FullPath" with PathLike ensures removal works regardless of whether
            the SDKCustomTestProject identity is a relative or absolute path, using OS-appropriate
