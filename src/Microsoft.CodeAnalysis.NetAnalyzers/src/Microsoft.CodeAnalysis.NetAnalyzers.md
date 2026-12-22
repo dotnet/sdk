@@ -1956,6 +1956,18 @@ If an array field is readonly and the array is never modified, the compiler can 
 |CodeFix|True|
 ---
 
+## [CA1884](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1884): Use span-based 'Split' instead of 'string.Split' when a count is specified
+
+When a maximum number of substrings is passed to 'string.Split', the span-based 'MemoryExtensions.Split' and 'MemoryExtensions.SplitAny' methods can write the ranges of the substrings into a caller-provided 'Span\<Range>', such as one created with 'stackalloc', which avoids allocating the result array and every substring.
+
+|Item|Value|
+|-|-|
+|Category|Performance|
+|Enabled|True|
+|Severity|Info|
+|CodeFix|False|
+---
+
 ## [CA2000](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2000): Dispose objects before losing scope
 
 If a disposable object is not explicitly disposed before all references to it are out of scope, the object will be disposed at some indeterminate time when the garbage collector runs the finalizer of the object. Because an exceptional event might occur that will prevent the finalizer of the object from running, the object should be explicitly disposed instead.
