@@ -78,6 +78,14 @@ public static class CommandFactoryUsingResolver
     }
 
 #nullable enable
+    internal static int ExecuteExternalCommand(string commandName, CommandSpec? commandSpec, CancellationToken cancellationToken)
+    {
+        Command command = CreateOrThrow(commandName, commandSpec);
+        return commandSpec?.OwnsConsoleSignals == true
+            ? command.ExecuteSignalOwningChildProcess(cancellationToken).ExitCode
+            : command.Execute(cancellationToken).ExitCode;
+    }
+
     public static Command CreateOrThrow(string commandName, CommandSpec? commandSpec)
     {
         if (commandSpec == null)

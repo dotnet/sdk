@@ -60,20 +60,27 @@ public class DotnetToolsCommandResolver : ICommandResolver
 
         var executableName = OperatingSystem.IsWindows() ? $"{arguments.CommandName}.exe" : arguments.CommandName;
         var executable = toolDirectory.GetFiles(executableName).FirstOrDefault();
+        CommandSpec commandSpec;
         if (executable is not null)
         {
-            return ToolCommandSpecCreator.CreateToolCommandSpec(
+            commandSpec = ToolCommandSpecCreator.CreateToolCommandSpec(
                 arguments.CommandName,
                 executable.FullName,
                 "executable",
                 allowRollForward: false,
                 arguments.CommandArguments ?? []);
         }
+        else
+        {
+            var dll = toolDirectory.GetFiles($"{arguments.CommandName}.dll")[0];
 
-        var dll = toolDirectory.GetFiles($"{arguments.CommandName}.dll")[0];
-
-        return MuxerCommandSpecMaker.CreatePackageCommandSpecUsingMuxer(
+            commandSpec = MuxerCommandSpecMaker.CreatePackageCommandSpecUsingMuxer(
                 dll.FullName,
                 arguments.CommandArguments ?? []);
+        }
+
+        // Only the bundled watcher is known to own graceful shutdown of its session.
+        commandSpec.OwnsConsoleSignals = string.Equals(arguments.CommandName, "dotnet-watch", StringComparison.OrdinalIgnoreCase);
+        return commandSpec;
     }
 }
