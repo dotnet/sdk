@@ -27,10 +27,6 @@ Reload).
   [`ProcessUtilities`](Watch/Utilities/ProcessUtilities.cs) requires a positive process-group ID.
   [Windows does not deliver Ctrl+C to a specified process group](https://learn.microsoft.com/windows/console/generateconsolectrlevent),
   even when the native call reports success. Never broadcast a console signal to group zero.
-  If graceful termination times out,
-  [`ProcessRunner`](Watch/Process/ProcessRunner.cs) must force-kill the entire process
-  tree: killing only `dotnet run` can orphan its application and leave build outputs
-  locked on restart.
 - **Shared source via `.projitems`.** Several folders share code through
   `*.projitems` imported into multiple projects (not NuGet packages). Before
   refactoring shared files, check every importer.
@@ -208,3 +204,11 @@ Reload).
   don't switch to method-level; these are heavy process-spawning tests and it causes
   Helix timeouts.
 - `InProcTestWatcher` runs the watcher in-process with a mocked process launcher.
+- **Do not add short timeouts to output waits.** [`AwaitableProcess`](../../test/Microsoft.DotNet.HotReload.Test.Utilities/AwaitableProcess.cs)
+  allows each wait 10 minutes locally. On Helix, every wait fails at one deadline: 75% of
+  `HELIX_WORK_ITEM_TIMEOUT` after the test process starts. That deadline precedes the
+  80% no-progress hang dump requested by
+  [`CreateHelixTestWorkItems`](../../test/HelixTasks/CreateHelixTestWorkItems.cs) and the
+  work-item kill. The hung test therefore fails by name, and the rest of the run still reports results.
+  Do not measure the timeout from the start of each wait: a wait that starts late
+  would outlive the work item.

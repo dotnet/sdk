@@ -320,7 +320,7 @@ internal class ProcessRunner(TimeSpan processCleanupTimeout)
         {
             try
             {
-                process.Kill(entireProcessTree: true);
+                process.Kill();
             }
             catch (Exception e)
             {
