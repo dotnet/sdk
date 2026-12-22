@@ -1,0 +1,17 @@
+<Project Sdk="MSTest.Sdk">
+  <PropertyGroup>
+    <TargetFramework>$(SdkTargetFramework)</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <!-- Each test owns its compiler/workspace; none mutates process state. -->
+    <MSTestParallelizeScope>MethodLevel</MSTestParallelizeScope>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.Common" VersionOverride="$(MicrosoftCodeAnalysisVersionForNetAnalyzers)" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" VersionOverride="$(MicrosoftCodeAnalysisVersionForNetAnalyzers)" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.Common" VersionOverride="$(MicrosoftCodeAnalysisVersionForNetAnalyzers)" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" VersionOverride="$(MicrosoftCodeAnalysisVersionForNetAnalyzers)" />
+    <PackageReference Include="System.Composition.Hosting" />
+    <ProjectReference Include="..\..\src\Cli\Microsoft.DotNet.Cli.Analyzers\Microsoft.DotNet.Cli.Analyzers.csproj" />
+    <ProjectReference Include="..\..\src\Cli\Microsoft.DotNet.Cli.Analyzers.CodeFixes\Microsoft.DotNet.Cli.Analyzers.CodeFixes.csproj" />
+  </ItemGroup>
+</Project>
