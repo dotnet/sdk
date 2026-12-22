@@ -63,15 +63,15 @@ parameters:
   - targetArchitecture: arm64
     runtimeIdentifier: osx-arm64
     runNativeAotCliTests: true
-  # dotnet-aot is built with NativeAOT, which can cross-compile osx-x64 -> osx-arm64 (clang/link on
-  # macOS are multi-target and need no extra sysroot). This leg BUILDS on the x64 macOS pool with
-  # /p:CrossBuild=true; because AOT tests are dispatched to Helix, the *.AoT.Tests still run on the
-  # osx.15.arm64 Helix queue, so there is no macOS AOT test-coverage loss.
+  # The public pipeline builds macOS on Apple silicon (AcesShared), so this leg builds dotnet-aot
+  # natively. The internal pipelines still build on x64 hosted macOS agents, where NativeAOT
+  # cross-compiles osx-x64 -> osx-arm64 (clang/link on macOS are multi-target and need no extra
+  # sysroot); src/Layout detects the cross-arch build and passes CrossBuild=true to the dotnet-aot
+  # publish. Either way, the *.AoT.Tests are dispatched to the osx.15.arm64 Helix queue.
   - categoryName: AOT
     runAoTTests: true
     targetArchitecture: arm64
     runtimeIdentifier: osx-arm64
-    osProperties: /p:CrossBuild=true
 
 jobs:
 ### ONELOCBUILD ###
