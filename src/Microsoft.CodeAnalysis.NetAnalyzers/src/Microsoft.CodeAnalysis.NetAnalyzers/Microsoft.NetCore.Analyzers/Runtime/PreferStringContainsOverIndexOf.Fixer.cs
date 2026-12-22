@@ -56,12 +56,34 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
             if (GetSpanIndexOfComparison(semanticModel, expression, cancellationToken) is (SyntaxNode spanComparison, IInvocationOperation spanIndexOfOperation, bool negateSpanComparison))
             {
+                string containsMethodName = PreferStringContainsOverIndexOfAnalyzer.GetContainsMethodName(spanIndexOfOperation.TargetMethod.Name);
+
+                // A static call such as 'global::System.MemoryExtensions.IndexOf(span, x)' stays static, because
+                // 'span.Contains(x)' only binds where 'using System' is in scope. Only the method name changes.
+                if (spanIndexOfOperation.Instance is null && !spanIndexOfOperation.Arguments[0].IsImplicit)
+                {
+                    SyntaxNode invocation = spanIndexOfOperation.Syntax;
+                    int argumentsStart = spanIndexOfOperation.Arguments.Where(argument => argument.ArgumentKind != ArgumentKind.DefaultValue).Min(argument => argument.Syntax.SpanStart);
+                    SyntaxToken methodName = invocation.DescendantTokens().Last(token => token.Span.End <= argumentsStart && token.ValueText == spanIndexOfOperation.TargetMethod.Name);
+                    int methodNameOffset = methodName.SpanStart - invocation.SpanStart;
+
+                    editor.TrackNode(invocation);
+                    editor.ReplaceNode(spanComparison, (currentNode, generator) =>
+                    {
+                        SyntaxNode currentInvocation = currentNode.GetCurrentNode(invocation) ?? invocation;
+                        SyntaxToken currentMethodName = currentInvocation.FindToken(currentInvocation.SpanStart + methodNameOffset);
+                        SyntaxNode containsInvocation = currentInvocation.ReplaceToken(currentMethodName, generator.IdentifierName(containsMethodName).GetFirstToken().WithTriviaFrom(currentMethodName));
+                        SyntaxNode newCondition = negateSpanComparison ? generator.LogicalNotExpression(containsInvocation) : containsInvocation;
+                        return newCondition.WithTriviaFrom(currentNode);
+                    });
+                    return;
+                }
+
                 // C# passes the receiver as the first argument, VB as the instance of the reduced extension method.
                 var arguments = spanIndexOfOperation.Arguments.Where(argument => argument.ArgumentKind != ArgumentKind.DefaultValue);
                 ImmutableArray<SyntaxNode> spanIndexOfArguments = spanIndexOfOperation.Instance is { } spanInstance
                     ? arguments.Select(argument => argument.Syntax).Prepend(spanInstance.Syntax).ToImmutableArray()
                     : arguments.Select((argument, index) => index == 0 ? argument.Value.Syntax : argument.Syntax).ToImmutableArray();
-                string containsMethodName = PreferStringContainsOverIndexOfAnalyzer.GetContainsMethodName(spanIndexOfOperation.TargetMethod.Name);
 
                 foreach (SyntaxNode node in spanIndexOfArguments)
                 {

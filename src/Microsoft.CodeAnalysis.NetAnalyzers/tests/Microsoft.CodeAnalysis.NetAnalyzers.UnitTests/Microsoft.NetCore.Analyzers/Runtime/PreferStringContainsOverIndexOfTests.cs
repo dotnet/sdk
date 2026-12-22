@@ -905,6 +905,8 @@ namespace TestNamespace
         [DataRow(" != ", "3")]
         [DataRow(" > ", "2")]
         [DataRow(" >= ", "2")]
+        [DataRow(" == ", "-2")]
+        [DataRow(" != ", "-2")]
         public async Task TestNonSupportedOperationKindAsync(string operatorKind, string right)
         {
             string csInput = @"
@@ -1234,6 +1236,121 @@ End Class
             await testOrdinal_vb.RunAsync(CancellationToken.None);
         }
 
+        [TestMethod]
+        public async Task SpanIndexOfStaticCallWithoutUsingSystem_KeepsQualificationAsync()
+        {
+            const string template = """
+                class TestClass
+                {
+                    bool TestMethod(System.ReadOnlySpan<char> span) => {0};
+                }
+                """;
+
+            await new VerifyCS.Test
+            {
+                TestCode = template.Replace("{0}", "{|CA2249:global::System.MemoryExtensions.IndexOf(span, 'a') >= 0|}"),
+                FixedCode = template.Replace("{0}", "global::System.MemoryExtensions.Contains(span, 'a')"),
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        public async Task SpanIndexOfStaticCallNested_FixAllRewritesBothAsync()
+        {
+            const string template = """
+                using System;
+
+                class TestClass
+                {
+                    bool TestMethod(ReadOnlySpan<char> span) => {0};
+                }
+                """;
+
+            await new VerifyCS.Test
+            {
+                TestCode = template.Replace("{0}", "{|CA2249:MemoryExtensions.IndexOf(span, {|CA2249:MemoryExtensions.IndexOf(span, 'a') >= 0|} ? 'b' : 'c') >= 0|}"),
+                FixedCode = template.Replace("{0}", "MemoryExtensions.Contains(span, MemoryExtensions.Contains(span, 'a') ? 'b' : 'c')"),
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        [DataRow("string str", "str.IndexOf('a')")]
+        [DataRow("ReadOnlySpan<char> str", "str.IndexOf('a')")]
+        public async Task IndexOfStoredInLocal_ConstantOnTheLeftAsync(string parameter, string indexOf)
+        {
+            string template = """
+                using System;
+
+                class TestClass
+                {
+                    void TestMethod(
+                """ + parameter + """
+                )
+                    {
+                        int index = {0};
+                        if ({1})
+                        {
+                        }
+                    }
+                }
+                """;
+
+            // True both when there is no match and when the match is at index 0.
+            await new VerifyCS.Test
+            {
+                TestCode = template.Replace("{0}", indexOf).Replace("{1}", "0 >= index"),
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            }.RunAsync(CancellationToken.None);
+
+            await new VerifyCS.Test
+            {
+                TestCode = template.Replace("{0}", "{|CA2249:" + indexOf + "|}").Replace("{1}", "-1 == index"),
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        public async Task IndexOfStoredInLocal_ConstantOnTheLeftVBAsync()
+        {
+            const string template = """
+                Class TestClass
+                    Sub TestMethod(str As String)
+                        Dim index As Integer = {0}
+                        If {1} Then
+                        End If
+                    End Sub
+                End Class
+                """;
+
+            await new VerifyVB.Test
+            {
+                TestCode = template.Replace("{0}", "str.IndexOf(\"a\"c)").Replace("{1}", "0 >= index"),
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            }.RunAsync(CancellationToken.None);
+
+            await new VerifyVB.Test
+            {
+                TestCode = template.Replace("{0}", "{|CA2249:str.IndexOf(\"a\"c)|}").Replace("{1}", "-1 = index"),
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        public async Task StringIndexOfWithConstantOnTheLeft_NoDiagnosticAsync()
+        {
+            await new VerifyCS.Test
+            {
+                TestCode = """
+                    class TestClass
+                    {
+                        bool TestMethod(string str) => 0 >= str.IndexOf('a');
+                    }
+                    """,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            }.RunAsync(CancellationToken.None);
+        }
+
         #region Helpers
 
         private string ToBasicOperator(string op)
@@ -1319,7 +1436,10 @@ End Namespace";
         [DataRow("span.IndexOf(\"ab\", System.StringComparison.OrdinalIgnoreCase) >= 0", "span.Contains(\"ab\", System.StringComparison.OrdinalIgnoreCase)")]
         [DataRow("str.AsSpan().IndexOf('a') >= 0", "str.AsSpan().Contains('a')")]
         [DataRow("ints.IndexOf(5) < 0", "!ints.Contains(5)")]
-        [DataRow("MemoryExtensions.IndexOf(span, 'a') >= 0", "span.Contains('a')")]
+        [DataRow("MemoryExtensions.IndexOf(span, 'a') >= 0", "MemoryExtensions.Contains(span, 'a')")]
+        [DataRow("MemoryExtensions.IndexOf(value: 'a', span: span) < 0", "!MemoryExtensions.Contains(value: 'a', span: span)")]
+        [DataRow("MemoryExtensions.IndexOf<int>(ints, 5) >= 0", "MemoryExtensions.Contains<int>(ints, 5)")]
+        [DataRow("MemoryExtensions.IndexOf(span, 'a') is < 0", "!MemoryExtensions.Contains(span, 'a')")]
         [DataRow("span.IndexOf(value: 'a') >= 0", "span.Contains(value: 'a')")]
         public async Task SpanIndexOfComparedWithZero_OffersContainsAsync(string condition, string fixedCondition)
         {
@@ -1352,6 +1472,8 @@ End Namespace";
         [DataRow("str.AsSpan().IndexOf(\"a\"c) < 0", "Not str.AsSpan().Contains(\"a\"c)")]
         [DataRow("str.AsSpan().IndexOf(\"a\"c) = -1", "Not str.AsSpan().Contains(\"a\"c)")]
         [DataRow("str.AsSpan().IndexOfAny(\"a\"c, \"b\"c) >= 0", "str.AsSpan().ContainsAny(\"a\"c, \"b\"c)")]
+        [DataRow("MemoryExtensions.IndexOf(str.AsSpan(), \"a\"c) >= 0", "MemoryExtensions.Contains(str.AsSpan(), \"a\"c)")]
+        [DataRow("MemoryExtensions.IndexOf(str.AsSpan(), \"a\"c) = -1", "Not MemoryExtensions.Contains(str.AsSpan(), \"a\"c)")]
         public async Task SpanIndexOfComparedWithZero_OffersContainsVBAsync(string condition, string fixedCondition)
         {
             const string template = """
@@ -1378,6 +1500,8 @@ End Namespace";
         [DataRow("span.IndexOf('a') >= 1")]
         [DataRow("span.IndexOf('a') <= 0")]
         [DataRow("span.IndexOf('a') is > 0")]
+        [DataRow("span.IndexOf('a') == -2")]
+        [DataRow("span.IndexOf('a') != -2")]
         [DataRow("span.LastIndexOf('a') >= 0")]
         [DataRow("span.IndexOfAnyInRange('a', 'z') >= 0")]
         [DataRow("span.IndexOf(\"ab\".AsSpan()) >= 0")]
@@ -1427,7 +1551,7 @@ End Namespace";
             await new VerifyCS.Test
             {
                 TestCode = source,
-                FixedCode = source.Replace("{|CA2249:IndexOf(span, value) >= 0|}", "span.Contains(value)"),
+                FixedCode = source.Replace("{|CA2249:IndexOf(span, value) >= 0|}", "Contains(span, value)"),
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
             }.RunAsync(CancellationToken.None);
         }

@@ -199,9 +199,11 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                         var operatorKind = binaryOperation.OperatorKind;
                         if (otherOperand.ConstantValue.HasValue && otherOperand.ConstantValue.Value is int intValue)
                         {
-                            if ((operatorKind == BinaryOperatorKind.Equals && intValue < 0) ||
-                                (operatorKind == BinaryOperatorKind.GreaterThanOrEqual && intValue == 0) ||
-                                (operatorKind == BinaryOperatorKind.NotEquals && intValue < 0))
+                            // IndexOf returns -1, and no other negative value, when there is no match. '0 >= index' is
+                            // also true for a match at index 0, so the index has to be on the left of '>='.
+                            if ((operatorKind == BinaryOperatorKind.Equals && intValue == -1) ||
+                                (operatorKind == BinaryOperatorKind.GreaterThanOrEqual && intValue == 0 && otherOperand == binaryOperation.RightOperand) ||
+                                (operatorKind == BinaryOperatorKind.NotEquals && intValue == -1))
                             {
                                 // This is the only case we are targeting in this analyzer
                                 return true;
