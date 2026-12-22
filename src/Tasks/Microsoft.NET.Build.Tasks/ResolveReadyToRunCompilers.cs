@@ -216,6 +216,7 @@ namespace Microsoft.NET.Build.Tasks
             // may only have the full target rid and not an OS-only rid for non-portable target rids
             // added by our source-build partners.
             var runtimeGraph = new RuntimeGraphCache(this).GetRuntimeGraph(RuntimeGraphPath);
+            // Keep in sync with Helpers.ValidOS in src/coreclr/tools/Common/CommandLineHelpers.cs.
             string portablePlatform = NuGetUtils.GetBestMatchingRid(
                     runtimeGraph,
                     _targetRuntimeIdentifier,
