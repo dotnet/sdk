@@ -9,10 +9,18 @@
     <EnableAzurePipelinesReporter Condition="'$(BUILD_BUILDNUMBER)' != ''">true</EnableAzurePipelinesReporter>
 
     <!-- Helix SDK specifies the default run name to be: $(TestRunNamePrefix)$(_CurrentTargetQueue)$(TestRunNameSuffix) -->
-    <TestRunNamePrefix Condition="'$(AGENT_JOBNAME)' != ''">$(AGENT_JOBNAME) run on </TestRunNamePrefix>
+    <_TestCategoryLabel Condition="'$(TestFullMSBuild)' == 'true' and !$([System.String]::Copy('$(AGENT_JOBNAME)').EndsWith('FullFramework'))"> FullFramework</_TestCategoryLabel>
+    <_TestCategoryLabel Condition="'$(RunAoTTests)' == 'true' and !$([System.String]::Copy('$(AGENT_JOBNAME)').EndsWith('AOT'))"> AOT</_TestCategoryLabel>
+    <TestRunNamePrefix Condition="'$(AGENT_JOBNAME)' != ''">$(AGENT_JOBNAME)$(_TestCategoryLabel) run on </TestRunNamePrefix>
     <TestRunNameSuffix Condition="'$(SYSTEM_JOBATTEMPT)' != ''"> (attempt $(SYSTEM_JOBATTEMPT))</TestRunNameSuffix>
     <TestWorkItemTimeout>01:00:00</TestWorkItemTimeout>
   </PropertyGroup>
+
+  <!-- Stamp a stable logical job name so HelixJobMonitor treats multiple Helix jobs submitted from
+       the same Azure DevOps build job (e.g. regular, FullFramework, AOT) as independent streams. -->
+  <ItemGroup Condition="'$(EnableHelixJobMonitor)' == 'true' and '$(AGENT_JOBNAME)' != ''">
+    <HelixProperties Include="jobName" Value="$(AGENT_JOBNAME)$(_TestCategoryLabel)" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Remove="AwesomeAssertions" />
@@ -155,9 +163,11 @@
       <HelixNuGetPayload>$(RepoRoot)artifacts\tmp\HelixNuGetPayload</HelixNuGetPayload>
       <HelixInstallerArchives>$(RepoRoot)artifacts\tmp\HelixInstallerArchives</HelixInstallerArchives>
       <HelixNuGetConfig>$(RepoRoot)artifacts\tmp\HelixNuGetConfig\NuGet.config</HelixNuGetConfig>
+      <_ShouldStageHelixPayload>true</_ShouldStageHelixPayload>
+      <_ShouldStageHelixPayload Condition="'$(ReuseHelixPayload)' == 'true' and Exists('$(HelixNuGetConfig)') and Exists('$(HelixPayloadOnHost)') and Exists('$(HelixNuGetPayload)')">false</_ShouldStageHelixPayload>
     </PropertyGroup>
 
-    <ItemGroup>
+    <ItemGroup Condition="'$(_ShouldStageHelixPayload)' == 'true'">
       <BuiltSdks Include="$(RepoRoot)artifacts\bin\$(Configuration)\Sdks\**\*.*" />
 
       <!-- All the following files are just to get full framework msbuild while avoid to duplicated arcade logic by copying
@@ -238,12 +248,13 @@
     </ItemGroup>
 
     <PrepareHelixNuGetConfig
+        Condition="'$(_ShouldStageHelixPayload)' == 'true'"
         SourceFile="$(TestLayoutDir)NuGet.config"
         DestinationFile="$(HelixNuGetConfig)" />
 
     <!-- Stage nupkgs (excluding installer archives) for the shared correlation payload.
          This avoids downloading large SDK archives on every work item. -->
-    <ItemGroup>
+    <ItemGroup Condition="'$(_ShouldStageHelixPayload)' == 'true'">
       <_ShippingNuGetPackages Include="$(RepoRoot)artifacts\packages\$(Configuration)\Shipping\**\*.nupkg" />
       <_InstallerArchives Include="$(RepoRoot)artifacts\packages\$(Configuration)\Shipping\**\*.zip;
                                    $(RepoRoot)artifacts\packages\$(Configuration)\Shipping\**\*.tar.gz;
@@ -253,23 +264,23 @@
                                    $(RepoRoot)artifacts\packages\$(Configuration)\Shipping\**\*.pkg" />
     </ItemGroup>
 
-    <Copy SourceFiles="@(_ShippingNuGetPackages)" DestinationFiles="@(_ShippingNuGetPackages->'$(HelixNuGetPayload)\%(RecursiveDir)%(Filename)%(Extension)')" />
-    <Copy SourceFiles="@(_InstallerArchives)" DestinationFiles="@(_InstallerArchives->'$(HelixInstallerArchives)\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy Condition="'$(_ShouldStageHelixPayload)' == 'true'" SkipUnchangedFiles="true" SourceFiles="@(_ShippingNuGetPackages)" DestinationFiles="@(_ShippingNuGetPackages->'$(HelixNuGetPayload)\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy Condition="'$(_ShouldStageHelixPayload)' == 'true'" SkipUnchangedFiles="true" SourceFiles="@(_InstallerArchives)" DestinationFiles="@(_InstallerArchives->'$(HelixInstallerArchives)\%(RecursiveDir)%(Filename)%(Extension)')" />
 
-    <Copy SourceFiles="@(Engfolder)" DestinationFiles="@(Engfolder->'$(HelixPayloadOnHost)\eng\%(RecursiveDir)%(Filename)%(Extension)')" />
-    <Copy SourceFiles="@(GlobalJson)" DestinationFiles="@(GlobalJson->'$(HelixPayloadOnHost)\%(RecursiveDir)%(Filename)%(Extension)')" />
-    <Copy SourceFiles="@(DotToolsFolder)" DestinationFiles="@(DotToolsFolder->'$(HelixPayloadOnHost)\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy Condition="'$(_ShouldStageHelixPayload)' == 'true'" SkipUnchangedFiles="true" SourceFiles="@(Engfolder)" DestinationFiles="@(Engfolder->'$(HelixPayloadOnHost)\eng\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy Condition="'$(_ShouldStageHelixPayload)' == 'true'" SkipUnchangedFiles="true" SourceFiles="@(GlobalJson)" DestinationFiles="@(GlobalJson->'$(HelixPayloadOnHost)\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy Condition="'$(_ShouldStageHelixPayload)' == 'true'" SkipUnchangedFiles="true" SourceFiles="@(DotToolsFolder)" DestinationFiles="@(DotToolsFolder->'$(HelixPayloadOnHost)\%(RecursiveDir)%(Filename)%(Extension)')" />
 
-    <Copy SourceFiles="@(FilesInHelixRoot)" DestinationFiles="@(FilesInHelixRoot->'$(HelixPayloadOnHost)\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy Condition="'$(_ShouldStageHelixPayload)' == 'true'" SkipUnchangedFiles="true" SourceFiles="@(FilesInHelixRoot)" DestinationFiles="@(FilesInHelixRoot->'$(HelixPayloadOnHost)\%(RecursiveDir)%(Filename)%(Extension)')" />
 
-    <Copy SourceFiles="@(TestExecutionDirectoryFiles)" DestinationFiles="@(TestExecutionDirectoryFiles->'$(HelixPayloadOnHost)\TestExecutionDirectoryFiles\%(RecursiveDir)%(DestinationFolder)%(Filename)%(Extension)')" />
-    <Copy SourceFiles="@(DotnetCliHome)" DestinationFiles="@(DotnetCliHome->'$(HelixPayloadOnHost)\TestExecutionDirectoryFiles\.dotnet\%(RecursiveDir)%(Filename)%(Extension)')" />
-    <Copy SourceFiles="@(Testpackages)" DestinationFiles="@(Testpackages->'$(HelixPayloadOnHost)\TestExecutionDirectoryFiles\Testpackages\%(RecursiveDir)%(Filename)%(Extension)')" />
-    <Copy SourceFiles="@(ContainerFiles)" DestinationFiles="@(ContainerFiles->'$(HelixPayloadOnHost)\TestExecutionDirectoryFiles\Container\%(RecursiveDir)%(Filename)%(Extension)')" />
-    <Copy SourceFiles="@(LockFiles)" DestinationFiles="@(LockFiles->'$(HelixPayloadOnHost)\TestExecutionDirectoryFiles\LockFiles\%(RecursiveDir)%(Filename)%(Extension)')" />
-    <Copy SourceFiles="@(AssetFiles)" DestinationFiles="@(AssetFiles->'$(HelixPayloadOnHost)\TestExecutionDirectoryFiles\TestAssets\%(RecursiveDir)%(Filename)%(Extension)')" />
-    <Copy SourceFiles="@(TemplateFeedFiles)" DestinationFiles="@(TemplateFeedFiles->'$(HelixPayloadOnHost)\TestExecutionDirectoryFiles\template_feed\%(RecursiveDir)%(Filename)%(Extension)')" />
-    <Copy SourceFiles="@(TemplateSampleFiles)" DestinationFiles="@(TemplateSampleFiles->'$(HelixPayloadOnHost)\TestExecutionDirectoryFiles\TemplateSamples\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy Condition="'$(_ShouldStageHelixPayload)' == 'true'" SkipUnchangedFiles="true" SourceFiles="@(TestExecutionDirectoryFiles)" DestinationFiles="@(TestExecutionDirectoryFiles->'$(HelixPayloadOnHost)\TestExecutionDirectoryFiles\%(RecursiveDir)%(DestinationFolder)%(Filename)%(Extension)')" />
+    <Copy Condition="'$(_ShouldStageHelixPayload)' == 'true'" SkipUnchangedFiles="true" SourceFiles="@(DotnetCliHome)" DestinationFiles="@(DotnetCliHome->'$(HelixPayloadOnHost)\TestExecutionDirectoryFiles\.dotnet\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy Condition="'$(_ShouldStageHelixPayload)' == 'true'" SkipUnchangedFiles="true" SourceFiles="@(Testpackages)" DestinationFiles="@(Testpackages->'$(HelixPayloadOnHost)\TestExecutionDirectoryFiles\Testpackages\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy Condition="'$(_ShouldStageHelixPayload)' == 'true'" SkipUnchangedFiles="true" SourceFiles="@(ContainerFiles)" DestinationFiles="@(ContainerFiles->'$(HelixPayloadOnHost)\TestExecutionDirectoryFiles\Container\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy Condition="'$(_ShouldStageHelixPayload)' == 'true'" SkipUnchangedFiles="true" SourceFiles="@(LockFiles)" DestinationFiles="@(LockFiles->'$(HelixPayloadOnHost)\TestExecutionDirectoryFiles\LockFiles\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy Condition="'$(_ShouldStageHelixPayload)' == 'true'" SkipUnchangedFiles="true" SourceFiles="@(AssetFiles)" DestinationFiles="@(AssetFiles->'$(HelixPayloadOnHost)\TestExecutionDirectoryFiles\TestAssets\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy Condition="'$(_ShouldStageHelixPayload)' == 'true'" SkipUnchangedFiles="true" SourceFiles="@(TemplateFeedFiles)" DestinationFiles="@(TemplateFeedFiles->'$(HelixPayloadOnHost)\TestExecutionDirectoryFiles\template_feed\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Copy Condition="'$(_ShouldStageHelixPayload)' == 'true'" SkipUnchangedFiles="true" SourceFiles="@(TemplateSampleFiles)" DestinationFiles="@(TemplateSampleFiles->'$(HelixPayloadOnHost)\TestExecutionDirectoryFiles\TemplateSamples\%(RecursiveDir)%(Filename)%(Extension)')" />
   </Target>
 
   <Target Name="AppendHelixPreCommand" BeforeTargets="CoreTest" DependsOnTargets="CopyHelixFiles">
@@ -294,7 +305,7 @@
     </PropertyGroup>
 
     <TarGzFileCreateFromDirectory
-        Condition=" '$([MSBuild]::IsOSPlatform(`Windows`))' == 'false' "
+        Condition=" '$([MSBuild]::IsOSPlatform(`Windows`))' == 'false' and !('$(ReuseHelixPayload)' == 'true' and Exists('$(HelixStage0Targz)')) "
         SourceDirectory="$(TestHostDotNetRoot)"
         DestinationArchive="$(HelixStage0Targz)"
         OverwriteDestination="true" />
