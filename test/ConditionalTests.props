@@ -110,6 +110,114 @@
       <RunAlways>CI</RunAlways>
     </ConditionalTestScope>
 
+    <ConditionalTestScope Include="PublishTasks">
+      <Mechanism>project</Mechanism>
+      <TestProjects>test/Microsoft.NET.Sdk.Publish.Tasks.Tests/Microsoft.NET.Sdk.Publish.Tasks.Tests.csproj</TestProjects>
+      <TriggerPaths>
+        src/Common/CompileOptions.cs;
+        src/Common/EnvironmentVariableNames.cs;
+        src/Common/VSHostObject.cs;
+        src/WebSdk/CopyPackageLayout.targets;
+        src/WebSdk/Package.props;
+        src/WebSdk/Publish/**;
+        test/Microsoft.NET.Sdk.Publish.Tasks.Tests/**
+      </TriggerPaths>
+      <RunAlways>CI</RunAlways>
+    </ConditionalTestScope>
+
+    <ConditionalTestScope Include="Razor">
+      <Mechanism>project</Mechanism>
+      <TestProjects>test/Microsoft.NET.Sdk.Razor.Tests/Microsoft.NET.Sdk.Razor.Tests.csproj</TestProjects>
+      <TriggerPaths>
+        src/Common/CliFolderPathCalculatorCore.cs;
+        src/Common/CompileOptions.cs;
+        src/Common/EnvironmentVariableNames.cs;
+        src/Common/HotReloadKeyPair.cs;
+        src/Common/NuGetUtils.NuGet.cs;
+        src/Common/VSHostObject.cs;
+        src/Layout/redist/redist.csproj;
+        src/Layout/redist/targets/GenerateLayout.targets;
+        src/RazorSdk/**;
+        src/StaticWebAssetsSdk/**;
+        src/Tasks/Common/**;
+        src/Tasks/Microsoft.NET.Build.Tasks/**;
+        src/WebSdk/**;
+        test/Microsoft.NET.Sdk.Razor.Tests/**;
+        test/TestAssets/TestProjects/RazorAppWithP2PReference/**;
+        test/TestAssets/TestProjects/Razorblazor31/**;
+        test/TestAssets/TestProjects/RazorClassLibrary/**;
+        test/TestAssets/TestProjects/RazorComponentApp/**;
+        test/TestAssets/TestProjects/RazorComponentLibrary/**;
+        test/TestAssets/TestProjects/RazorMvcWithComponents/**;
+        test/TestAssets/TestProjects/RazorSimpleMvc/**;
+        test/TestAssets/TestProjects/RazorSimpleMvc21/**;
+        test/TestAssets/TestProjects/RazorSimpleMvc21NetFx/**;
+        test/TestAssets/TestProjects/RazorSimpleMvc22/**;
+        test/TestAssets/TestProjects/RazorSimpleMvc31/**;
+        test/TestAssets/TestProjects/RazorSimpleMvc50/**;
+        test/TestAssets/WasmOverride/**
+      </TriggerPaths>
+      <RunAlways>CI</RunAlways>
+    </ConditionalTestScope>
+
+    <ConditionalTestScope Include="RazorTool">
+      <Mechanism>project</Mechanism>
+      <TestProjects>test/Microsoft.NET.Sdk.Razor.Tool.Tests/Microsoft.NET.Sdk.Razor.Tool.Tests.csproj</TestProjects>
+      <TriggerPaths>
+        src/Common/CliFolderPathCalculatorCore.cs;
+        src/RazorSdk/Tool/**;
+        test/Microsoft.NET.Sdk.Razor.Tool.Tests/**
+      </TriggerPaths>
+      <RunAlways>CI</RunAlways>
+    </ConditionalTestScope>
+
+    <ConditionalTestScope Include="StaticWebAssets">
+      <Mechanism>project</Mechanism>
+      <TestProjects>test/Microsoft.NET.Sdk.StaticWebAssets.Tests/Microsoft.NET.Sdk.StaticWebAssets.Tests.csproj</TestProjects>
+      <TriggerPaths>
+        build/InstallNode.ps1;
+        build/installnode.sh;
+        src/BlazorWasmSdk/**;
+        src/Common/CliFolderPathCalculatorCore.cs;
+        src/Common/CompileOptions.cs;
+        src/Common/EnvironmentVariableNames.cs;
+        src/Common/HotReloadKeyPair.cs;
+        src/Common/NuGetUtils.NuGet.cs;
+        src/Common/VSHostObject.cs;
+        src/Layout/redist/redist.csproj;
+        src/Layout/redist/targets/GenerateLayout.targets;
+        src/RazorSdk/**;
+        src/StaticWebAssetsSdk/**;
+        src/Tasks/Common/**;
+        src/Tasks/Microsoft.NET.Build.Tasks/**;
+        src/WasmSdk/**;
+        src/WebSdk/**;
+        test/Microsoft.NET.Sdk.StaticWebAssets.Tests/**;
+        test/TestAssets/TestPackages/PackageLibraryDirectDependency/**;
+        test/TestAssets/TestPackages/PackageLibraryNoStaticAssets/**;
+        test/TestAssets/TestPackages/PackageLibraryTransitiveDependency/**;
+        test/TestAssets/TestProjects/AssetGroupsSample/**;
+        test/TestAssets/TestProjects/BlazorHosted/**;
+        test/TestAssets/TestProjects/BlazorWasmMinimal/**;
+        test/TestAssets/TestProjects/BlazorWasmWithLibrary/**;
+        test/TestAssets/TestProjects/FrameworkAssetsSample/**;
+        test/TestAssets/TestProjects/GroupedFrameworkAssetsSample/**;
+        test/TestAssets/TestProjects/RazorAppWithP2PReference/**;
+        test/TestAssets/TestProjects/RazorAppWithPackageAndP2PReference/**;
+        test/TestAssets/TestProjects/RazorClassLibrary/**;
+        test/TestAssets/TestProjects/RazorComponentApp/**;
+        test/TestAssets/TestProjects/RazorComponentAppMultitarget/**;
+        test/TestAssets/TestProjects/RazorComponentAppWithReferenceMultitarget/**;
+        test/TestAssets/TestProjects/RazorComponentLibrary/**;
+        test/TestAssets/TestProjects/RazorMvcWithComponents/**;
+        test/TestAssets/TestProjects/RazorSimpleMvc/**;
+        test/TestAssets/TestProjects/TaskEnvironmentPaths/**;
+        test/TestAssets/TestProjects/VanillaWasm/**;
+        test/TestAssets/WasmOverride/**
+      </TriggerPaths>
+      <RunAlways>CI</RunAlways>
+    </ConditionalTestScope>
+
     <ConditionalTestScope Include="TemplateEngine">
       <Mechanism>project</Mechanism>
       <TestProjects>test/TemplateEngine/**/*.csproj</TestProjects>
@@ -119,6 +227,32 @@
         template_feed/Microsoft.TemplateEngine.Authoring.Templates/**;
         test/TemplateEngine/**;
         test/TestAssets/TestPackages/TemplateEngine/**
+      </TriggerPaths>
+      <RunAlways>CI</RunAlways>
+    </ConditionalTestScope>
+
+    <ConditionalTestScope Include="WebSdk">
+      <Mechanism>project</Mechanism>
+      <TestProjects>test/Microsoft.NET.Sdk.Web.Tests/Microsoft.NET.Sdk.Web.Tests.csproj</TestProjects>
+      <TriggerPaths>
+        src/Cli/dotnet/Commands/Build/**;
+        src/Cli/dotnet/Commands/Publish/**;
+        src/Cli/Microsoft.DotNet.Cli.Definitions/Commands/Build/**;
+        src/Cli/Microsoft.DotNet.Cli.Definitions/Commands/Publish/**;
+        src/Common/CliFolderPathCalculatorCore.cs;
+        src/Common/CompileOptions.cs;
+        src/Common/EnvironmentVariableNames.cs;
+        src/Common/HotReloadKeyPair.cs;
+        src/Common/NuGetUtils.NuGet.cs;
+        src/Common/VSHostObject.cs;
+        src/Layout/redist/redist.csproj;
+        src/Layout/redist/targets/GenerateLayout.targets;
+        src/RazorSdk/**;
+        src/StaticWebAssetsSdk/**;
+        src/Tasks/Common/**;
+        src/Tasks/Microsoft.NET.Build.Tasks/**;
+        src/WebSdk/**;
+        test/Microsoft.NET.Sdk.Web.Tests/**
       </TriggerPaths>
       <RunAlways>CI</RunAlways>
     </ConditionalTestScope>
