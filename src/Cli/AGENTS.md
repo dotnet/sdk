@@ -40,13 +40,19 @@ the automatic deadline, but the override must never suppress an explicit forcefu
 Child processes observe cooperative signals directly and are killed only when forceful
 cancellation is requested. While a lifecycle-managed external process is running,
 `Command` suspends the automatic soft-cancellation deadline so the child can finish
-gracefully; a second Ctrl+C or SIGTERM still forces termination. System.CommandLine may
-wrap the lifecycle token before it reaches a command action, so process termination must
-use lifecycle initialization state rather than token identity to distinguish lifecycle
-cancellation from standalone library callers. On Unix, forward SIGTERM to the child
-before bounded forceful termination.
+gracefully; a second Ctrl+C or SIGTERM still forces termination. Use
+[`ExecuteSignalOwningChildProcess`](Microsoft.DotNet.Cli.Utils/Command.cs) only for the
+final launch of a child that owns cooperative shutdown, such as a tool or the bundled
+watcher. It preserves the child's exit code by keeping the automatic deadline disarmed
+after the child exits; preparation, restore, and unrelated external launchers keep their
+existing cancellation behavior. System.CommandLine may wrap the lifecycle token before
+it reaches a command action, so process termination must use lifecycle initialization
+state rather than token identity to distinguish lifecycle cancellation from standalone
+library callers. On Unix, forward SIGTERM to the child before bounded forceful termination.
 `ProcessReaper.cs` owns child-process signal forwarding and cleanup; do not add a
-competing command-line termination handler for those signals. MSBuild operations use a
+competing command-line termination handler for those signals. In particular, `Command`
+must not kill the child when SIGTERM triggers forceful cancellation; it keeps waiting so
+the reaper's process-exit handler can forward SIGTERM before escalating. MSBuild operations use a
 two-second soft-cancellation override so submissions and loggers, including binary
 loggers, can finish cancellation cleanup; a second Ctrl+C or SIGTERM still bypasses it.
 MTP test execution suspends the automatic deadline while running test applications so
@@ -251,3 +257,26 @@ baseline bump.
 - With `DOTNET_CLI_TEST_TRACEFILE` set, every received snapshot is traced as
   `TestProgressSnapshot: ...`, and ignored ones add an `Ignoring test progress snapshot ...` line
   with the reason; use it to confirm what a producer actually sent.
+
+## MTP module identity
+
+Keep the assembly target framework separate from its executing runtime.
+[`TestApplicationHandler`](dotnet/Commands/Test/MTP/TestApplicationHandler.cs) prefers
+the evaluated project's `TargetFramework`, then optional handshake `TargetFramework`
+metadata (field 21). Missing target metadata stays unknown; never infer it from the
+runtime or output directory. Handshake `Framework` (field 2) remains runtime information,
+and `Architecture` identifies the executing process, not the assembly's AnyCPU setting.
+
+The shared
+[`TestFrameworkDisplay`](dotnet/Commands/Test/MTP/Terminal/TestFrameworkDisplay.cs)
+keeps matching runs compact (`net481|x64`) and labels a differing runtime separately
+(`net472|x64, runtime: net481`). Ignore modern .NET servicing patches and target platform
+suffixes only for comparison; preserve the full target in output and distinguish
+`net48` from `net481`. Unknown targets use an explicit runtime annotation, not a
+runtime-derived target. Keep start, results, completion, summaries and progress consistent,
+and omit secondary runtime information before primary identity in narrow cursor frames.
+
+[`ArtifactPostProcessingManager`](dotnet/Commands/Test/MTP/ArtifactPostProcessingManager.cs)
+can learn capabilities from a controller before the target is known. Fill only a missing
+target when later handshake metadata arrives, even if capabilities are not repeated;
+preserve an already known target.

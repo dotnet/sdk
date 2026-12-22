@@ -51,7 +51,6 @@ internal sealed class ToolRunCommand : CommandBase<ToolRunCommandDefinition>
             throw new GracefulException([string.Format(CliCommandStrings.CannotFindCommandName, toolCommandName)], isUserError: false);
         }
 
-        var result = CommandFactoryUsingResolver.Create(commandSpec).Execute(cancellationToken);
-        return result.ExitCode;
+        return CommandFactoryUsingResolver.Create(commandSpec).ExecuteSignalOwningChildProcess(cancellationToken).ExitCode;
     }
 }
