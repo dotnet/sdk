@@ -71,7 +71,7 @@ public class SdkAppHostLayoutTests : SdkTest
 
         string[] inputFiles = Directory.GetFiles(Path.Combine(project.Root, "obj", "incremental-layout"), "*.inputs");
         Dictionary<string, DateTime> inputTimestamps = inputFiles.ToDictionary(path => path, File.GetLastWriteTimeUtc);
-        File.WriteAllText(project.Template, "updated template at the same path");
+        project.WriteInput(project.Template, "updated template at the same path");
         project.Build();
         Dictionary<string, string> updatedTemplateContents = project.ReadHosts();
         foreach (string host in Hosts)
@@ -86,7 +86,7 @@ public class SdkAppHostLayoutTests : SdkTest
         project.Build();
         project.ReadHosts().Should().Equal(updatedTemplateContents);
 
-        File.WriteAllText(project.AssemblyPath("MSBuild"), "updated MSBuild.dll");
+        project.WriteInput(project.AssemblyPath("MSBuild"), "updated MSBuild.dll");
         project.Build();
         Dictionary<string, string> updatedAssembly = project.ReadHosts();
         updatedAssembly["MSBuild"].Should().NotBe(updatedTemplateContents["MSBuild"]);
@@ -96,7 +96,7 @@ public class SdkAppHostLayoutTests : SdkTest
             updatedAssembly[host].Should().Be(updatedTemplateContents[host]);
         }
 
-        File.WriteAllText(project.AssemblyPath("csc"), "updated csc.dll");
+        project.WriteInput(project.AssemblyPath("csc"), "updated csc.dll");
         project.Build();
         Dictionary<string, string> updatedCompiler = project.ReadHosts();
         updatedCompiler["csc"].Should().NotBe(updatedAssembly["csc"]);
@@ -106,11 +106,11 @@ public class SdkAppHostLayoutTests : SdkTest
             updatedCompiler[host].Should().Be(updatedAssembly[host]);
         }
 
-        File.WriteAllText(project.LayoutTaskAssembly, "updated sdk-tasks.dll");
+        project.WriteInput(project.LayoutTaskAssembly, "updated sdk-tasks.dll");
         project.Build();
         project.ReadHosts().Should().Equal(updatedCompiler);
 
-        File.WriteAllText(project.TaskAssembly, "updated Microsoft.NET.Build.Tasks.dll");
+        project.WriteInput(project.TaskAssembly, "updated Microsoft.NET.Build.Tasks.dll");
         project.Build();
         Dictionary<string, string> updatedTask = project.ReadHosts();
         foreach (string host in Hosts)
@@ -118,7 +118,7 @@ public class SdkAppHostLayoutTests : SdkTest
             updatedTask[host].Should().NotBe(updatedCompiler[host]);
         }
 
-        File.WriteAllText(project.HostModelAssembly, "updated Microsoft.NET.HostModel.dll");
+        project.WriteInput(project.HostModelAssembly, "updated Microsoft.NET.HostModel.dll");
         project.Build();
         Dictionary<string, string> updatedHostModel = project.ReadHosts();
         foreach (string host in Hosts)
@@ -451,6 +451,7 @@ public class SdkAppHostLayoutTests : SdkTest
 
         public void SwitchSigningIdentifier(string host, string identifier)
         {
+            WaitForFileTimestampsToPassHosts();
             File.WriteAllText(_project, File.ReadAllText(_project).Replace(
                 $"SigningIdentifier=\"com.microsoft.dotnet.{host.ToLowerInvariant()}\"",
                 $"SigningIdentifier=\"{Escape(identifier)}\"", StringComparison.Ordinal));
@@ -458,6 +459,7 @@ public class SdkAppHostLayoutTests : SdkTest
 
         public void SwitchCompilerVersion(string version)
         {
+            WaitForFileTimestampsToPassHosts();
             File.WriteAllText(_project, File.ReadAllText(_project).Replace(
                 $"<MicrosoftNetCompilersToolsetVersion>{_compilerVersion}</MicrosoftNetCompilersToolsetVersion>",
                 $"<MicrosoftNetCompilersToolsetVersion>{version}</MicrosoftNetCompilersToolsetVersion>", StringComparison.Ordinal));
@@ -471,6 +473,7 @@ public class SdkAppHostLayoutTests : SdkTest
 
         public void SwitchMSBuildVersion(string version)
         {
+            WaitForFileTimestampsToPassHosts();
             File.WriteAllText(_project, File.ReadAllText(_project).Replace(
                 "<MicrosoftBuildVersion>1.0.0</MicrosoftBuildVersion>",
                 $"<MicrosoftBuildVersion>{version}</MicrosoftBuildVersion>", StringComparison.Ordinal));
@@ -481,6 +484,7 @@ public class SdkAppHostLayoutTests : SdkTest
 
         public void SwitchTemplateVersion(string version)
         {
+            WaitForFileTimestampsToPassHosts();
             string oldVersion = $"<MicrosoftNETCoreAppHostPackageVersion>{_templateVersion}</MicrosoftNETCoreAppHostPackageVersion>";
             string newVersion = $"<MicrosoftNETCoreAppHostPackageVersion>{version}</MicrosoftNETCoreAppHostPackageVersion>";
             File.WriteAllText(_project, File.ReadAllText(_project).Replace(oldVersion, newVersion, StringComparison.Ordinal));
@@ -494,6 +498,31 @@ public class SdkAppHostLayoutTests : SdkTest
         }
 
         public Dictionary<string, string> ReadHosts() => Hosts.ToDictionary(host => host, host => File.ReadAllText(HostPath(host)));
+
+        public void WriteInput(string path, string contents)
+        {
+            WaitForFileTimestampsToPassHosts();
+            File.WriteAllText(path, contents);
+        }
+
+        /// <summary>
+        /// File timestamps advance in coarse ticks, so a file changed right after a build can share
+        /// the newest host's timestamp and MSBuild treats that host as up to date. Wait until a new
+        /// write gets a later timestamp; inputs written afterward still use the file system clock,
+        /// so hosts regenerated from them are never older than the inputs.
+        /// </summary>
+        private void WaitForFileTimestampsToPassHosts()
+        {
+            DateTime latestHost = Hosts.Select(HostPath).Where(File.Exists).Select(File.GetLastWriteTimeUtc)
+                .DefaultIfEmpty(DateTime.MinValue).Max();
+            string probe = Path.Combine(Root, "timestamp-probe");
+            File.WriteAllText(probe, Guid.NewGuid().ToString("N"));
+            while (File.GetLastWriteTimeUtc(probe) <= latestHost)
+            {
+                Thread.Sleep(millisecondsTimeout: 1);
+                File.WriteAllText(probe, Guid.NewGuid().ToString("N"));
+            }
+        }
 
         public string HostPath(string name) =>
             name == "MSBuild" ? Path.Combine(OutputDirectory, name + ExeExtension) : Path.Combine(OutputDirectory, "Roslyn", "bincore", name + ExeExtension);
