@@ -54,7 +54,7 @@ public sealed class SilenceDrivenHeartbeatRendererTests
         var alphaClock = new FakeStopwatch();
         var betaClock = new FakeStopwatch();
         var alpha = CreateActiveModule(1, "Alpha.dll", "net10.0", "Alpha slow test", alphaClock);
-        var beta = CreateActiveModule(2, "Beta.dll", "net9.0", "Beta slow test", betaClock);
+        var beta = CreateActiveModule(2, "Beta.dll", "net9.0", "Beta slow test", betaClock, TimeSpan.FromSeconds(60));
         var renderer = new SilenceDrivenHeartbeatRenderer(
             TimeSpan.FromMinutes(10),
             TimeSpan.FromSeconds(30),
@@ -66,16 +66,16 @@ public sealed class SilenceDrivenHeartbeatRendererTests
 
         Tick(TimeSpan.FromSeconds(30));
         console.GetOutput().Should().Contain("[Alpha.dll net10.0|x64] [slow] still running after 30s: Alpha slow test")
-            .And.Contain("[Beta.dll net9.0|x64] [slow] still running after 30s: Beta slow test");
-        CountSlowTestLines().Should().Be(2);
+            .And.NotContain("Beta slow test");
+        CountSlowTestLines().Should().Be(1);
 
         Tick(TimeSpan.FromSeconds(59));
-        CountSlowTestLines().Should().Be(2);
+        CountSlowTestLines().Should().Be(1);
 
         Tick(TimeSpan.FromSeconds(60));
         console.GetOutput().Should().Contain("[Alpha.dll net10.0|x64] [slow] still running after 1m 00s: Alpha slow test")
             .And.Contain("[Beta.dll net9.0|x64] [slow] still running after 1m 00s: Beta slow test");
-        CountSlowTestLines().Should().Be(4);
+        CountSlowTestLines().Should().Be(3);
 
         void Tick(TimeSpan elapsed)
         {
@@ -90,9 +90,9 @@ public sealed class SilenceDrivenHeartbeatRendererTests
         int CountSlowTestLines()
             => console.GetOutput().Split("[slow]", StringSplitOptions.None).Length - 1;
 
-        static TestProgressState CreateActiveModule(int id, string assembly, string targetFramework, string testName, FakeStopwatch testClock)
+        static TestProgressState CreateActiveModule(int id, string assembly, string targetFramework, string testName, FakeStopwatch testClock, TimeSpan? threshold = null)
         {
-            var module = new TestProgressState(id, assembly, targetFramework, "x64", new FakeStopwatch(), false);
+            var module = new TestProgressState(id, assembly, targetFramework, "x64", new FakeStopwatch(), false) { SlowTestThreshold = threshold };
             module.GetOrCreateTestNodeResultsState(() => new TestNodeResultsState(id))
                 .AddRunningTestNode(id, assembly, testName, testName, testClock);
             return module;

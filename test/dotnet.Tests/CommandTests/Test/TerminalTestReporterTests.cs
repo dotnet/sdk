@@ -17,6 +17,51 @@ namespace dotnet.Tests.CommandTests.Test;
 public class TerminalTestReporterTests
 {
     [TestMethod]
+    public void SlowTestProgress_UsesEachAssemblyThresholdWithoutSuppressingHeartbeat()
+    {
+        long elapsedTicks = 0;
+        var console = new CapturingConsole();
+        using var reporter = new TerminalTestReporter(console, new TerminalTestReporterOptions
+        {
+            AnsiMode = AnsiMode.NoAnsi,
+            ShowProgress = true,
+            ShowActiveTests = true,
+            ShowAssemblyStartAndComplete = false,
+            HeartbeatSilenceThreshold = TimeSpan.FromSeconds(5),
+            SlowTestThreshold = TimeSpan.FromSeconds(1),
+        });
+        var stopwatch = new Mock<IStopwatch>();
+        stopwatch.SetupGet(clock => clock.Elapsed).Returns(() => TimeSpan.FromTicks(Interlocked.Read(ref elapsedTicks)));
+        reporter.CreateStopwatch = () => stopwatch.Object;
+        reporter.TestExecutionStarted(DateTimeOffset.UtcNow, 2, isDiscovery: false, isHelp: false, isRetry: false);
+
+        StartModule("Enabled.dll", "enabled", "Enabled test", TimeSpan.FromSeconds(6));
+        StartModule("Disabled.dll", "disabled", "Disabled test", TimeSpan.Zero);
+
+        AdvanceTo(5);
+        console.GetOutput().Should().Contain("running...").And.NotContain("[slow]");
+
+        AdvanceTo(6);
+        reporter.TestExecutionCompleted(DateTimeOffset.UtcNow, TestExitCode.Success);
+        string output = console.GetOutput();
+        output.Should().Contain("[slow] still running after 6s: Enabled test");
+        output.Split(Environment.NewLine).Should().NotContain(line => line.Contains("[slow]") && line.Contains("Disabled test"));
+
+        void StartModule(string assembly, string executionId, string test, TimeSpan threshold)
+        {
+            reporter.AssemblyRunStarted(assembly, "net11.0", "x64", executionId, "instance", attemptNumber: null,
+                settings: TestApplicationSettings.Default with { SlowTestThreshold = threshold });
+            reporter.TestInProgress(assembly, "net11.0", "x64", executionId, "instance", "test", test);
+        }
+
+        void AdvanceTo(int seconds)
+        {
+            Interlocked.Exchange(ref elapsedTicks, TimeSpan.FromSeconds(seconds).Ticks);
+            reporter.RefreshProgress();
+        }
+    }
+
+    [TestMethod]
     [DataRow(TestExitCode.Success, true, TestExitCode.TestSessionAborted)]
     [DataRow(TestExitCode.Success, false, TestExitCode.Success)]
     [DataRow(TestExitCode.GenericFailure, true, TestExitCode.GenericFailure)]

@@ -39,18 +39,7 @@ internal sealed partial class TestProgressStateAwareTerminal(ITerminal terminal,
         {
             while (!_cts.Token.WaitHandle.WaitOne(_renderer.TickInterval))
             {
-                lock (_lock)
-                {
-                    _terminal.StartUpdate();
-                    try
-                    {
-                        _renderer.OnTick(_terminal, _progressItems);
-                    }
-                    finally
-                    {
-                        _terminal.StopUpdate();
-                    }
-                }
+                RefreshProgress();
             }
         }
         catch (ObjectDisposedException)
@@ -63,6 +52,22 @@ internal sealed partial class TestProgressStateAwareTerminal(ITerminal terminal,
         }
 
         _terminal.EraseProgress();
+    }
+
+    internal void RefreshProgress()
+    {
+        lock (_lock)
+        {
+            _terminal.StartUpdate();
+            try
+            {
+                _renderer.OnTick(_terminal, _progressItems);
+            }
+            finally
+            {
+                _terminal.StopUpdate();
+            }
+        }
     }
 
     public int AddWorker(TestProgressState testWorker)

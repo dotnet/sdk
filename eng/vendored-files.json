@@ -6,14 +6,14 @@
     {
       "id": "dotnet-test-wire-contract-fieldids",
       "local_path": "src/Cli/dotnet/Commands/Test/MTP/IPC/ObjectFieldIds.cs",
-      "notes": "Named-pipe wire contract (serializer/field ids) for the 'dotnet test' <-> Microsoft.Testing.Platform protocol. MUST stay byte-aligned with testfx: ids are the on-wire identity and cannot change without a coordinated protocol break. testfx is the source of truth (its copy is packed by DotnetTestProtocolContract.props). CoverageSummary (file-artifact field 9) and CoverageSummaryMessages (serializer 15) are already implemented in the SDK. RetryAttemptNumber and IsSuperseded are reserved in the SDK contract so newer peers can send them without conflicting ids; the SDK does not consume that metadata until its serializers and retry model support framework-level retry attempts. ProviderUid, MinimumArity, and MaximumArity are also reserved; the SDK's command-line option serializer skips that optional metadata. TestProgressSnapshotFieldsId (serializer 20, optional framework-owned determinate progress) is defined by the SDK ahead of the upstream consumer and must be aligned jointly with testfx before the baseline is bumped; serializer 19 is testfx's TestHostControllerProgressRequestSerializer on the private controller pipe and is intentionally unused here.",
+      "notes": "Named-pipe wire contract (serializer/field ids) for the 'dotnet test' <-> Microsoft.Testing.Platform protocol. MUST stay byte-aligned with testfx: ids are the on-wire identity and cannot change without a coordinated protocol break. testfx is the source of truth (its copy is packed by DotnetTestProtocolContract.props). CoverageSummary (file-artifact field 9) and CoverageSummaryMessages (serializer 15) are already implemented in the SDK. RetryAttemptNumber and IsSuperseded are reserved in the SDK contract so newer peers can send them without conflicting ids; the SDK does not consume that metadata until its serializers and retry model support framework-level retry attempts. ProviderUid, MinimumArity, and MaximumArity are also reserved; the SDK's command-line option serializer skips that optional metadata. TestProgressSnapshotFieldsId (serializer 20) matches TestFX for optional framework-owned determinate progress; serializer 19 is private to the TestFX controller pipe and intentionally unused here.",
       "sources": [
         {
           "repo": "microsoft/testfx",
           "ref": "main",
           "path": "src/MTP/Microsoft.Testing.Platform/ServerMode/DotnetTest/IPC/ObjectFieldIds.cs",
-          "baseline_ref_sha": "0ddfcf6687abb04efa343d47ac922113c4a05658",
-          "baseline_blob_sha": "ebbbc2db42eb20d10e0269e148ee6dab68fe6335",
+          "baseline_ref_sha": "1fb6e94649ea7e8cac74d54389e98eb7f28e5a29",
+          "baseline_blob_sha": "4a9c1dcd95e0bee675693a416c779110df6b1445",
           "scope": "entire file; ids must match exactly"
         }
       ]
@@ -21,14 +21,14 @@
     {
       "id": "dotnet-test-wire-contract-constants",
       "local_path": "src/Cli/dotnet/Commands/Test/CliConstants.cs",
-      "notes": "Handshake/session/state string constants for the 'dotnet test' named-pipe protocol. Upstream lives in testfx IPC/Constants.cs; the SDK inlines the same constants into CliConstants.cs (TestStates, SessionEventTypes, HandshakeMessagePropertyNames, HandshakeMessageExecutionModes, HandshakeMessageHostTypes, ProtocolConstants). Watch the upstream file for added/changed wire constants. The SDK mirrors the ArtifactPostProcessor and TestHostOrchestrator host types, the OrchestratorFeature property, and the 'tool' execution mode. GitHub Actions workflow commands use informational DisplayMessage (1.3.0+) so the SDK writes their text verbatim without warning/error formatting. CoverageSummaryVersion (handshake field 20, version '1') is negotiated independently of the base protocol. TargetFramework (field 21) is declared target metadata, separate from runtime; TestInProgressSupported (field 22) advertises SDK serializer and handler support without assuming every protocol 1.0 peer supports progress. TestProgressSupported (field 25) is reply-only like it and advertises the SDK's TestProgressSnapshot consumer (serializer 20) only to a test host in run mode; it is SDK-defined ahead of the upstream constants and must be aligned jointly with testfx before the baseline is bumped. Protocol 1.4's reverse control channel and protocol 1.5's invocation-lifetime coordination are implemented and negotiated. The SDK consumes the retry orchestrator feature to enable retry UX before the first TestHost handshake. Intentional divergences: the SDK does not mirror TestStates.InProgress or the testfx-internal CloseChannel control kind.",
+      "notes": "Handshake/session/state string constants for the 'dotnet test' named-pipe protocol. Upstream lives in testfx IPC/Constants.cs; the SDK inlines the same constants into CliConstants.cs (TestStates, SessionEventTypes, HandshakeMessagePropertyNames, HandshakeMessageExecutionModes, HandshakeMessageHostTypes, ProtocolConstants). Watch the upstream file for added/changed wire constants. The SDK mirrors the ArtifactPostProcessor and TestHostOrchestrator host types, the OrchestratorFeature property, and the 'tool' execution mode. GitHub Actions workflow commands use informational DisplayMessage (1.3.0+) so the SDK writes their text verbatim without warning/error formatting. CoverageSummaryVersion (handshake field 20, version '1') is negotiated independently of the base protocol. TargetFramework (field 21) is declared target metadata, separate from runtime; TestInProgressSupported (field 22) advertises SDK serializer and handler support without assuming every protocol 1.0 peer supports progress. TestProgressSupported (field 25) matches TestFX and is reply-only; it advertises the SDK's TestProgressSnapshot consumer (serializer 20) only to a test host in run mode. Protocol 1.4's reverse control channel and protocol 1.5's invocation-lifetime coordination are implemented and negotiated. The SDK consumes the retry orchestrator feature to enable retry UX before the first TestHost handshake. Intentional divergences: the SDK does not mirror TestStates.InProgress or the testfx-internal CloseChannel control kind.",
       "sources": [
         {
           "repo": "microsoft/testfx",
           "ref": "main",
           "path": "src/MTP/Microsoft.Testing.Platform/ServerMode/DotnetTest/IPC/Constants.cs",
-          "baseline_ref_sha": "0ddfcf6687abb04efa343d47ac922113c4a05658",
-          "baseline_blob_sha": "b4b3fa5cabde9977f8072ad34c0d53722050b465",
+          "baseline_ref_sha": "1fb6e94649ea7e8cac74d54389e98eb7f28e5a29",
+          "baseline_blob_sha": "3af0571783a5c13a2535c270d86ff15f0622cb4c",
           "scope": "wire constants (TestStates, SessionEventTypes, HandshakeMessage*, ProtocolConstants)"
         }
       ]
@@ -660,14 +660,14 @@
     {
       "id": "dotnet-test-terminal-progress-configuration",
       "local_path": "src/Cli/dotnet/Commands/Test/MTP/MicrosoftTestingPlatformTestCommand.cs",
-      "notes": "GetProgressThreshold adapts upstream nonnegative-integer parsing to SDK environment access. Both heartbeat and slow-test defaults are 60 seconds; zero disables that signal.",
+      "notes": "The SDK resolves the slow-test threshold per test application: MTP_PROGRESS_SLOW_TEST_SECONDS overrides platformOptions.slowTestThresholdSeconds in its effective testconfig.json. Invalid values fall through. The heartbeat threshold remains environment-only; both default to 60 seconds and zero disables that signal.",
       "sources": [
         {
           "repo": "microsoft/testfx",
           "ref": "main",
           "path": "src/MTP/Microsoft.Testing.Platform/OutputDevice/ProgressReportingConfiguration.cs",
-          "baseline_ref_sha": "13cb26964e3bc674d91e5f1114450230dae5af82",
-          "baseline_blob_sha": "857cf4239674b526bb6d11accdadb6f72b574756",
+          "baseline_ref_sha": "1fb6e94649ea7e8cac74d54389e98eb7f28e5a29",
+          "baseline_blob_sha": "0adde443f64d90c3b0bc7dfa017d7a9222b3c868",
           "scope": "progress threshold parsing"
         }
       ]

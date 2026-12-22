@@ -272,6 +272,8 @@ internal sealed class TestProgressState(
 
     public OutputShowMode ShowStdout { get; init; } = OutputShowMode.Failed;
 
+    public TimeSpan? SlowTestThreshold { get; init; }
+
     public OutputShowMode ShowStderr { get; init; } = OutputShowMode.Failed;
 
     public int SlowestTestsCount { get; } = slowestTestsCount;

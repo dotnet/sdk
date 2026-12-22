@@ -143,15 +143,11 @@ internal sealed class SilenceDrivenHeartbeatRenderer(
 
     private void EmitSlowTests(ITerminal terminal, TestProgressState?[] progressItems)
     {
-        if (slowTestThreshold <= TimeSpan.Zero)
-        {
-            return;
-        }
-
         foreach (TestProgressState? item in progressItems)
         {
+            TimeSpan threshold = item?.SlowTestThreshold ?? slowTestThreshold;
             TestNodeResultsState? results = item?.TestNodeResultsState;
-            if (item is null || results is null)
+            if (item is null || results is null || threshold <= TimeSpan.Zero)
             {
                 continue;
             }
@@ -166,12 +162,12 @@ internal sealed class SilenceDrivenHeartbeatRenderer(
                 TimeSpan elapsed = detail.Stopwatch.Elapsed;
                 if (!_slowTestThresholdStates.TryGetValue(detail.Id, out SlowTestThresholdState? thresholdState))
                 {
-                    if (elapsed < slowTestThreshold)
+                    if (elapsed < threshold)
                     {
                         continue;
                     }
 
-                    thresholdState = new(slowTestThreshold);
+                    thresholdState = new(threshold);
                 }
 
                 if (!thresholdState.IsDue(elapsed))

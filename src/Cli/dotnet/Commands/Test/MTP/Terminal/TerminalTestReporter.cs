@@ -344,6 +344,7 @@ internal sealed partial class TerminalTestReporter : IDisposable
             {
                 ShowStdout = settings?.ShowStdout ?? _options.ShowStdout,
                 ShowStderr = settings?.ShowStderr ?? _options.ShowStderr,
+                SlowTestThreshold = settings?.SlowTestThreshold,
             };
             int slotIndex = _terminalWithProgress.AddWorker(result);
             result.SlotIndex = slotIndex;
@@ -2067,6 +2068,8 @@ internal sealed partial class TerminalTestReporter : IDisposable
             ConsoleColor.White => TerminalColor.White,
             _ => TerminalColor.Default,
         };
+
+    internal void RefreshProgress() => _terminalWithProgress.RefreshProgress();
 
     public void TestInProgress(
         string assembly,
