@@ -6,6 +6,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Net;
 using System.Threading;
@@ -74,39 +75,72 @@ internal sealed class NetFrameworkWebSocketServer : IAsyncDisposable
 
         async Task ListenAsync(CancellationToken cancellationToken)
         {
+            var activeRequests = new ConcurrentDictionary<Task, None>();
+
             try
             {
                 httpListener.Start();
+
+                // GetContextAsync does not observe the cancellation token; closing the listener unblocks it.
+                using var listenerCloseRegistration = cancellationToken.Register(httpListener.Close);
 
                 while (!cancellationToken.IsCancellationRequested)
                 {
                     logger.LogDebug("Waiting for a browser connection");
 
                     var context = await httpListener.GetContextAsync();
-                    try
-                    {
-                        await requestHandler(config, new HttpContext(context, cancellationToken));
-                    }
-                    finally
-                    {
-                        try
-                        {
-                            context.Response.Close();
-                        }
-                        catch (ObjectDisposedException)
-                        {
-                            // AcceptWebSocketAsync may already have disposed the response.
-                        }
-                    }
+
+                    // A WebSocket request is handled for the lifetime of the connection,
+                    // so each request is handled concurrently to keep accepting new connections.
+                    var requestTask = Task.Run(() => HandleRequestAsync(context, cancellationToken));
+                    activeRequests.TryAdd(requestTask, default);
+                    _ = requestTask.ContinueWith(
+                        static (task, state) => ((ConcurrentDictionary<Task, None>)state!).TryRemove(task, out _),
+                        activeRequests,
+                        CancellationToken.None,
+                        TaskContinuationOptions.ExecuteSynchronously,
+                        TaskScheduler.Default);
                 }
             }
-            catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException)
+            catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException || cancellationToken.IsCancellationRequested)
             {
                 // expected during shutdown
             }
             catch (Exception e)
             {
                 logger.LogError("Unexpected exception: {Message}", e.Message);
+            }
+            finally
+            {
+                httpListener.Close();
+                await Task.WhenAll(activeRequests.Keys);
+            }
+        }
+
+        async Task HandleRequestAsync(HttpListenerContext context, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await requestHandler(config, new HttpContext(context, cancellationToken));
+            }
+            catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException || cancellationToken.IsCancellationRequested)
+            {
+                // expected during shutdown
+            }
+            catch (Exception e)
+            {
+                logger.LogError("Unexpected exception: {Message}", e.Message);
+            }
+            finally
+            {
+                try
+                {
+                    context.Response.Close();
+                }
+                catch (ObjectDisposedException)
+                {
+                    // AcceptWebSocketAsync may already have disposed the response.
+                }
             }
         }
     }
