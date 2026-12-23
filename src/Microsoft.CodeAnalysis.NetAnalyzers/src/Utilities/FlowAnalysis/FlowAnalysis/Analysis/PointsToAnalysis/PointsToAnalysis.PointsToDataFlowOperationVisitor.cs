@@ -28,6 +28,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.PointsToAnalysis
             private readonly PooledDictionary<IOperation, ImmutableHashSet<AbstractLocation>.Builder> _escapedReturnValueLocationsBuilder;
             private readonly PooledDictionary<AnalysisEntity, ImmutableHashSet<AbstractLocation>.Builder> _escapedEntityLocationsBuilder;
             private PooledDictionary<IOperation, ImmutableHashSet<AbstractLocation>.Builder>? _escapingDelegateLocationsBuilder;
+            private PooledDictionary<IOperation, ImmutableHashSet<AbstractLocation>.Builder>? _capturedReferenceLocationsBuilder;
 
             public PointsToDataFlowOperationVisitor(
                 TrackedEntitiesBuilder trackedEntitiesBuilder,
@@ -59,6 +60,11 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.PointsToAnalysis
 
             public ImmutableDictionary<IOperation, ImmutableHashSet<AbstractLocation>> GetEscapingDelegateLocationsMap()
                 => _escapingDelegateLocationsBuilder is { } builder
+                    ? GetEscapedAbstractLocationsMapAndFreeBuilder(builder)
+                    : ImmutableDictionary<IOperation, ImmutableHashSet<AbstractLocation>>.Empty;
+
+            public ImmutableDictionary<IOperation, ImmutableHashSet<AbstractLocation>> GetCapturedReferenceLocationsMap()
+                => _capturedReferenceLocationsBuilder is { } builder
                     ? GetEscapedAbstractLocationsMapAndFreeBuilder(builder)
                     : ImmutableDictionary<IOperation, ImmutableHashSet<AbstractLocation>>.Empty;
 
@@ -352,6 +358,25 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.PointsToAnalysis
                 return _escapingDelegateLocationsBuilder != null && _escapingDelegateLocationsBuilder.TryGetValue(escape, out var escapedLocations)
                     ? escapedLocations.ToImmutable()
                     : ImmutableHashSet<AbstractLocation>.Empty;
+            }
+
+            private protected override ImmutableHashSet<AbstractLocation> GetCapturedReferenceLocations(IOperation escape, AnalysisEntity capturedEntity)
+            {
+                var locations = GetAbstractValue(capturedEntity).Locations;
+                if (locations.IsEmpty)
+                {
+                    return locations;
+                }
+
+                _capturedReferenceLocationsBuilder ??= PooledDictionary<IOperation, ImmutableHashSet<AbstractLocation>.Builder>.GetInstance();
+                if (!_capturedReferenceLocationsBuilder.TryGetValue(escape, out var builder))
+                {
+                    builder = ImmutableHashSet.CreateBuilder<AbstractLocation>();
+                    _capturedReferenceLocationsBuilder.Add(escape, builder);
+                }
+
+                builder.UnionWith(locations);
+                return locations;
             }
 
             protected override void PostProcessArgument(IArgumentOperation operation, bool isEscaped)

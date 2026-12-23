@@ -116,6 +116,43 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
         }
 
         [TestMethod]
+        public async Task NotNullWhenDoesNotValidateArgumentReassignedByCallbackAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net60,
+                TestCode = """
+                    #nullable enable
+                    using System;
+                    using System.Diagnostics.CodeAnalysis;
+
+                    public interface IChecker
+                    {
+                        bool Check([NotNullWhen(true)] string? value, Action callback);
+                    }
+
+                    public class C
+                    {
+                        public int M(IChecker checker, string s, string other)
+                        {
+                            if (checker == null)
+                                throw new ArgumentNullException(nameof(checker));
+
+                            if (checker.Check(s, () => s = other))
+                                return {|#0:s|}.Length;
+                            return 0;
+                        }
+                    }
+                    """,
+                ExpectedDiagnostics =
+                {
+                    VerifyCS.Diagnostic().WithLocation(0).WithArguments("int C.M(IChecker checker, string s, string other)", "s"),
+                },
+            }.RunAsync(TestContext.CancellationToken);
+        }
+
+        [TestMethod]
         [WorkItem(6990, "https://github.com/dotnet/roslyn-analyzers/issues/6990")]
         public async Task NotNullWhenValidatesTheMatchingBranchVisualBasicAsync()
         {

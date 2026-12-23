@@ -338,6 +338,12 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                         var successorBlock = successorWithBranch.Destination;
                         if (successorBlock == null)
                         {
+                            if (isFeasibleBranch && !isUnreachableBlock &&
+                                successorWithBranch.Kind == ControlFlowBranchSemantics.StructuredExceptionHandling)
+                            {
+                                MergeRejectedFilterDataIntoLaterHandlers(block, newSuccessorInput);
+                            }
+
                             newSuccessorInput.Dispose();
                             continue;
                         }
@@ -560,6 +566,29 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 }
 
                 worklist.Add(catchBlock.Ordinal);
+            }
+
+            // A rejected filter passes the exception to the later handlers, including any side effects of the filter.
+            void MergeRejectedFilterDataIntoLaterHandlers(BasicBlock filterBlock, TAnalysisData rejectedFilterData)
+            {
+                var region = filterBlock.EnclosingRegion;
+                while (region?.Kind == ControlFlowRegionKind.LocalLifetime)
+                {
+                    region = region.EnclosingRegion;
+                }
+
+                if (region?.Kind != ControlFlowRegionKind.Filter ||
+                    region.EnclosingRegion is not { Kind: ControlFlowRegionKind.FilterAndHandler } filterAndHandlerRegion ||
+                    filterAndHandlerRegion.EnclosingRegion is not { Kind: ControlFlowRegionKind.TryAndCatch } tryAndCatchRegion)
+                {
+                    return;
+                }
+
+                var handlerIndex = tryAndCatchRegion.NestedRegions.IndexOf(filterAndHandlerRegion);
+                for (var i = handlerIndex + 1; i < tryAndCatchRegion.NestedRegions.Length; i++)
+                {
+                    MergeIntoHandlerInputData(tryAndCatchRegion.NestedRegions[i], rejectedFilterData);
+                }
             }
 
             // Ensures that we have a valid worklist/pendingBlocksNeedingAtLeastOnePass state.

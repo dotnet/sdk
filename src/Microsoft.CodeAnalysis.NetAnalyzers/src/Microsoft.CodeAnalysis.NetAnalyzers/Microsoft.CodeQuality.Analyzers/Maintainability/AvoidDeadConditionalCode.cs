@@ -89,8 +89,11 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                                 op.Kind == OperationKind.IsNull ||
                                 op.Kind == OperationKind.IsPattern ||
                                 GetNullableHasValueInstance(op) != null)
-                                && (op.Parent is not IArgumentOperation { Parent: IInvocationOperation invocation } ||
-                                    !debugAssertMethods.Contains(invocation.TargetMethod, SymbolEqualityComparer.Default));
+                                && !IsDebugAssertArgument(op);
+
+                        bool IsDebugAssertArgument(IOperation op) =>
+                            op.Parent is IArgumentOperation { Parent: IInvocationOperation invocation } &&
+                            debugAssertMethods.Contains(invocation.TargetMethod, SymbolEqualityComparer.Default);
 
                         if (HasAnalyzableOperation(operationRoot))
                         {
@@ -122,6 +125,12 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                                     // However, 'IsNull' operations are compiler generated operations corresponding to
                                     // non-implicit conditional access operations, so we should not skip them.
                                     if (operation.IsImplicit && operation.Kind != OperationKind.IsNull)
+                                    {
+                                        continue;
+                                    }
+
+                                    // Assertions are exempt even when another operation in the block triggers analysis.
+                                    if (IsDebugAssertArgument(operation))
                                     {
                                         continue;
                                     }

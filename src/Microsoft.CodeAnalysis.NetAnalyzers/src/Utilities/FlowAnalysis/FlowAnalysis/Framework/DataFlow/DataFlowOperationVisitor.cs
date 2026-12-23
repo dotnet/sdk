@@ -1738,8 +1738,9 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                                 returnValue == (FlowBranchConditionKind == ControlFlowConditionKind.WhenTrue))
                             {
                                 var value = argument.Value.WalkDownConversion(c => c.IsImplicit && c.Conversion.IsReference);
-                                if (value is ILocalReferenceOperation { Local.RefKind: RefKind.None } or
-                                    IParameterReferenceOperation { Parameter.RefKind: RefKind.None })
+                                // A callback that captures the argument can reassign it during the call.
+                                if (value is ILocalReferenceOperation { Local: { RefKind: RefKind.None } local } && !IsCapturedByLambdaOrLocalFunction(local) ||
+                                    value is IParameterReferenceOperation { Parameter: { RefKind: RefKind.None } parameter } && !IsCapturedByLambdaOrLocalFunction(parameter))
                                 {
                                     // The annotation guarantees non-null only on the indicated branch.
                                     _ = SetValueForIsNullComparisonOperator(value, equals: false, targetAnalysisData);
@@ -1995,6 +1996,39 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             }
 
             return hasContract;
+        }
+
+        private bool IsCapturedByLambdaOrLocalFunction(ISymbol symbol)
+        {
+            if (_lazyCapturedSymbols == null)
+            {
+                var cfg = DataFlowAnalysisContext.ControlFlowGraph;
+                while (cfg.Parent != null)
+                {
+                    cfg = cfg.Parent;
+                }
+
+                var builder = ImmutableHashSet.CreateBuilder<ISymbol>(SymbolEqualityComparer.Default);
+                foreach (var operation in cfg.OriginalOperation.DescendantsAndSelf())
+                {
+                    IMethodSymbol? method = operation switch
+                    {
+                        IAnonymousFunctionOperation lambda => lambda.Symbol,
+                        ILocalFunctionOperation localFunction => localFunction.Symbol,
+                        _ => null,
+                    };
+
+                    if (method != null)
+                    {
+                        using var captures = operation.GetCaptures(method);
+                        builder.UnionWith(captures);
+                    }
+                }
+
+                _lazyCapturedSymbols = builder.ToImmutable();
+            }
+
+            return _lazyCapturedSymbols.Contains(symbol);
         }
 
         protected virtual void StartTrackingPredicatedData(AnalysisEntity predicatedEntity, TAnalysisData? truePredicateData, TAnalysisData? falsePredicateData)
@@ -3205,7 +3239,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         private protected virtual ImmutableHashSet<AbstractLocation> GetEscapingDelegateLocations(IOperation escape, IOperation instance)
             => DataFlowAnalysisContext.PointsToAnalysisResult?.GetEscapingDelegateLocations(escape) ?? ImmutableHashSet<AbstractLocation>.Empty;
 
-        private protected virtual void ResetCapturedVariables(ControlFlowGraph cfg, IMethodSymbol method)
+        private protected virtual void ResetCapturedVariables(IOperation escape, ControlFlowGraph cfg, IMethodSymbol method)
         {
         }
 
@@ -3226,12 +3260,12 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                     switch (target)
                     {
                         case IFlowAnonymousFunctionOperation lambda when DataFlowAnalysisContext.GetAnonymousFunctionControlFlowGraph(lambda) is { } lambdaCfg:
-                            ResetCapturedVariables(lambdaCfg, lambda.Symbol);
+                            ResetCapturedVariables(escape, lambdaCfg, lambda.Symbol);
                             break;
 
                         case IMethodReferenceOperation { Method: { MethodKind: MethodKind.LocalFunction } method }
                             when DataFlowAnalysisContext.GetLocalFunctionControlFlowGraph(method.OriginalDefinition) is { } localFunctionCfg:
-                            ResetCapturedVariables(localFunctionCfg, method);
+                            ResetCapturedVariables(escape, localFunctionCfg, method);
                             break;
                     }
                 }
@@ -4341,6 +4375,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
         private IMethodSymbol? DebugAssertMethod { get; }
         private INamedTypeSymbol? NotNullWhenNamedType { get; }
+        private ImmutableHashSet<ISymbol>? _lazyCapturedSymbols;
 
         private ImmutableHashSet<INamedTypeSymbol> GetWellKnownCollectionTypes()
         {

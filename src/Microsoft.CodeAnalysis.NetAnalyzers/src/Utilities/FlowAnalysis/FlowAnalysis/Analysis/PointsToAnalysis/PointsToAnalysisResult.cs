@@ -14,6 +14,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.PointsToAnalysis
         private readonly ImmutableDictionary<IOperation, ImmutableHashSet<AbstractLocation>> _escapedLocationsThroughReturnValuesMap;
         private readonly ImmutableDictionary<AnalysisEntity, ImmutableHashSet<AbstractLocation>> _escapedLocationsThroughEntitiesMap;
         private readonly ImmutableDictionary<IOperation, ImmutableHashSet<AbstractLocation>> _escapingDelegateLocationsMap;
+        private readonly ImmutableDictionary<IOperation, ImmutableHashSet<AbstractLocation>> _capturedReferenceLocationsMap;
         private readonly ImmutableHashSet<AnalysisEntity> _trackedEntities;
         private readonly ImmutableHashSet<PointsToAbstractValue> _trackedPointsToValues;
 
@@ -23,6 +24,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.PointsToAnalysis
             ImmutableDictionary<IOperation, ImmutableHashSet<AbstractLocation>> escapedLocationsThroughReturnValuesMap,
             ImmutableDictionary<AnalysisEntity, ImmutableHashSet<AbstractLocation>> escapedLocationsThroughEntitiesMap,
             ImmutableDictionary<IOperation, ImmutableHashSet<AbstractLocation>> escapingDelegateLocationsMap,
+            ImmutableDictionary<IOperation, ImmutableHashSet<AbstractLocation>> capturedReferenceLocationsMap,
             TrackedEntitiesBuilder trackedEntitiesBuilder)
             : base(corePointsToAnalysisResult)
         {
@@ -30,6 +32,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.PointsToAnalysis
             _escapedLocationsThroughReturnValuesMap = escapedLocationsThroughReturnValuesMap;
             _escapedLocationsThroughEntitiesMap = escapedLocationsThroughEntitiesMap;
             _escapingDelegateLocationsMap = escapingDelegateLocationsMap;
+            _capturedReferenceLocationsMap = capturedReferenceLocationsMap;
             (_trackedEntities, _trackedPointsToValues) = trackedEntitiesBuilder.ToImmutable();
             PointsToAnalysisKind = trackedEntitiesBuilder.PointsToAnalysisKind;
         }
@@ -45,6 +48,9 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.PointsToAnalysis
 
         internal ImmutableHashSet<AbstractLocation> GetEscapingDelegateLocations(IOperation operation)
             => GetEscapedAbstractLocations(operation, _escapingDelegateLocationsMap);
+
+        internal ImmutableHashSet<AbstractLocation> GetCapturedReferenceLocations(IOperation operation)
+            => GetEscapedAbstractLocations(operation, _capturedReferenceLocationsMap);
 
         private static ImmutableHashSet<AbstractLocation> GetEscapedAbstractLocations<TKey>(
             TKey key,

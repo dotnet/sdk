@@ -226,6 +226,26 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 VerifyVB.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule).WithLocation(1).WithArguments("present.HasValue", "True"));
         }
 
+        [TestMethod, WorkItem(6983, "https://github.com/dotnet/roslyn-analyzers/issues/6983")]
+        public async Task NullableHasValueInDebugAssert_NoDiagnosticWhenOtherOperationTriggersAnalysisAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System.Diagnostics;
+
+                class C
+                {
+                    public bool M()
+                    {
+                        int? n = 1;
+                        Debug.Assert(n.HasValue);
+                        Debug.Assert(n != null, "message");
+                        return {|#0:n.HasValue|};
+                    }
+                }
+                """,
+                VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule).WithLocation(0).WithArguments("n.HasValue", "true"));
+        }
+
         private static DiagnosticResult GetCSharpResultAt(int line, int column, string condition, string reason)
 #pragma warning disable RS0030 // Do not use banned APIs
             => VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule)
@@ -5694,6 +5714,162 @@ class Test
                     .WithLocation(0).WithArguments("untouched != null", "false"));
         }
 
+        [TestMethod]
+        [WorkItem(7534, "https://github.com/dotnet/roslyn-analyzers/issues/7534")]
+        public async Task CallbackInParamsArrayCallingLocalFunction_ClearsTransitiveCapturesAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                using System;
+                using System.Threading.Tasks;
+
+                public class C
+                {
+                    public static bool M()
+                    {
+                        string untouched = null;
+                        int captured = 0;
+                        string text = null;
+                        Parallel.Invoke(() => SetValue());
+
+                        if ({|#0:untouched != null|})
+                            return false;
+
+                        if (text != null)
+                            return false;
+
+                        return captured != 0;
+
+                        void SetValue()
+                        {
+                            Nested();
+                            SetValue2();
+                        }
+
+                        void Nested() => captured = 1;
+                        void SetValue2() { text = "set"; SetValue(); }
+                    }
+
+                    public static bool M2()
+                    {
+                        int captured = 0;
+                        Action set = () => captured = 1;
+                        Parallel.Invoke(() => set());
+                        return captured != 0;
+                    }
+                }
+                """, VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule)
+                    .WithLocation(0).WithArguments("untouched != null", "false"));
+        }
+
+        [TestMethod]
+        [WorkItem(7534, "https://github.com/dotnet/roslyn-analyzers/issues/7534")]
+        public async Task CallbackInParamsArray_ClearsMemberStateReachableThroughAliasAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                using System.Threading.Tasks;
+
+                public class C
+                {
+                    public static bool M()
+                    {
+                        var state = new Box { Text = null };
+                        var alias = state;
+                        var unrelated = new Box { Text = null };
+                        Parallel.Invoke(() => state.Text = "set");
+
+                        if ({|#0:unrelated.Text != null|})
+                            return false;
+
+                        return alias.Text != null;
+                    }
+
+                    private sealed class Box
+                    {
+                        public string Text;
+                    }
+                }
+                """, VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule)
+                    .WithLocation(0).WithArguments("unrelated.Text != null", "false"));
+        }
+
+        [TestMethod]
+        [WorkItem(7534, "https://github.com/dotnet/roslyn-analyzers/issues/7534")]
+        public async Task CallbackInParamsArray_ClearsCapturedStructFieldsAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                using System.Threading.Tasks;
+
+                public class C
+                {
+                    public static bool M()
+                    {
+                        Data data = default;
+                        data.Text = null;
+                        Parallel.Invoke(() => data.Text = "assigned");
+                        return data.Text == null;
+                    }
+
+                    private struct Data
+                    {
+                        public string Text;
+                    }
+                }
+                """);
+        }
+
+        [TestMethod]
+        public async Task NotNullWhen_CallbackResetsCapturedArgument_NoDiagnosticAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                using System;
+                using System.Diagnostics.CodeAnalysis;
+
+                public interface IChecker
+                {
+                    bool Check([NotNullWhen(true)] string value, Action callback);
+                }
+
+                public class C
+                {
+                    public static int M(IChecker checker, string unrelated)
+                    {
+                        string s = "x";
+                        if (checker.Check(s, () => s = null))
+                        {
+                            if (s == null)
+                                return 1;
+                        }
+
+                        Action reset = () => s = null;
+                        if (checker.Check(s, reset))
+                        {
+                            if (s == null)
+                                return 2;
+                        }
+
+                        if (checker.Check(unrelated, () => s = null))
+                        {
+                            if ({|#0:unrelated == null|})
+                                return 3;
+                        }
+
+                        return 0;
+                    }
+                }
+
+                namespace System.Diagnostics.CodeAnalysis
+                {
+                    [AttributeUsage(AttributeTargets.Parameter)]
+                    internal sealed class NotNullWhenAttribute : Attribute
+                    {
+                        public NotNullWhenAttribute(bool returnValue) => ReturnValue = returnValue;
+                        public bool ReturnValue { get; }
+                    }
+                }
+                """, VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule)
+                    .WithLocation(0).WithArguments("unrelated == null", "false"));
+        }
+
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.CopyAnalysis)]
         [TestMethod]
@@ -8171,6 +8347,40 @@ class C
                                 try { }
                                 {{(retryHandlerFirst ? retryHandler : stopHandler)}}
                                 {{(retryHandlerFirst ? stopHandler : retryHandler)}}
+                            }
+                        }
+                    }
+                    """,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        public async Task RejectedFilterSideEffectsFlowToLaterCatchClausesAsync()
+        {
+            await new VerifyCS.Test
+            {
+                TestCode = """
+                    using System;
+
+                    public class C
+                    {
+                        private static void Throw() => throw new InvalidOperationException();
+
+                        public static void Test(string input, bool accept)
+                        {
+                            string state = null;
+                            try
+                            {
+                                Throw();
+                            }
+                            catch (Exception) when ((state = input) != null && accept)
+                            {
+                            }
+                            catch (Exception)
+                            {
+                                if (state != null)
+                                {
+                                }
                             }
                         }
                     }
