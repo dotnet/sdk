@@ -861,6 +861,11 @@ The following are names of parameters or literal values and should not be transl
         <target state="translated">NETSDK1129: 若未指定目標架構，則不支援 'Publish' 目標。目前的專案以多個架構為目標，您必須指定下列其中一個架構才能發佈: {0}</target>
         <note>{StrBegins="NETSDK1129: "}</note>
       </trans-unit>
+      <trans-unit id="ReadyToRunAuxiliaryModulesRequireComposite">
+        <source>NETSDK1248: ReadyToRun auxiliary modules are enabled, but composite mode is not enabled. ReadyToRun auxiliary modules require composite compilation.</source>
+        <target state="new">NETSDK1248: ReadyToRun auxiliary modules are enabled, but composite mode is not enabled. ReadyToRun auxiliary modules require composite compilation.</target>
+        <note>{StrBegins="NETSDK1248: "}</note>
+      </trans-unit>
       <trans-unit id="ReadyToRunCompilationFailed">
         <source>NETSDK1096: Optimizing assemblies for performance failed. You can either exclude the failing assemblies from being optimized, or set the PublishReadyToRun property to false.</source>
         <target state="translated">NETSDK1096: 最佳化組件的效能失敗。您可以排除失敗的組件不予最佳化，或將 PublishReadyToRun 屬性設定為 false。</target>
