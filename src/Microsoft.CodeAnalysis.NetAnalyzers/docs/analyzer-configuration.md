@@ -33,7 +33,7 @@ Configuration is discovered implicitly from the project directory and its ancest
 ## MSBuild analysis mode overrides
 
 A category-specific mode replaces the project's analysis mode for rules in that category.
-For example, `<AnalysisMode>All</AnalysisMode>` and `<AnalysisModePerformance>Default</AnalysisMode>` use the default mode for Performance rules and `All` for other categories.
+For example, `<AnalysisMode>All</AnalysisMode>` and `<AnalysisModePerformance>Default</AnalysisModePerformance>` use the default mode for Performance rules and `All` for other categories.
 Explicit rule settings in `.editorconfig` still take precedence over the generated configuration.
 
 ## Supported .editorconfig options
