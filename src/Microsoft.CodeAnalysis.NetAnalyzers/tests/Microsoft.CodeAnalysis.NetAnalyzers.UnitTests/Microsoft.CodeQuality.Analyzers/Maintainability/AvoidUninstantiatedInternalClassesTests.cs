@@ -19,6 +19,131 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     [TestClass]
     public class AvoidUninstantiatedInternalClassesTests
     {
+        public TestContext TestContext { get; set; }
+
+        [TestMethod]
+        [WorkItem(6218, "https://github.com/dotnet/roslyn-analyzers/issues/6218")]
+        public async Task StaticInterfaceDispatchUsesGenericTypeArgumentAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = LanguageVersion.CSharp11,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net70,
+                TestCode = """
+                    public interface IFactory
+                    {
+                        static abstract int Create();
+                    }
+
+                    public interface IDerivedFactory : IFactory { }
+                    public interface IMarker { }
+
+                    internal sealed class UsedFactory : IDerivedFactory
+                    {
+                        public static int Create() => 1;
+                    }
+
+                    internal sealed class {|#0:UnusedFactory|} : IDerivedFactory
+                    {
+                        public static int Create() => 2;
+                    }
+
+                    internal sealed class {|#1:Marker|} : IMarker { }
+
+                    public class Consumer
+                    {
+                        public int CallFactory() => Create<UsedFactory>();
+                        public void CallMarker() => Inspect<Marker>();
+
+                        private static int Create<T>() where T : IDerivedFactory => T.Create();
+                        private static void Inspect<T>() where T : IMarker { }
+                    }
+                    """,
+                ExpectedDiagnostics =
+                {
+                    VerifyCS.Diagnostic().WithLocation(0).WithArguments("UnusedFactory"),
+                    VerifyCS.Diagnostic().WithLocation(1).WithArguments("Marker"),
+                },
+            }.RunAsync(TestContext.CancellationToken);
+        }
+
+        [TestMethod, WorkItem(4242, "https://github.com/dotnet/roslyn-analyzers/issues/4242")]
+        public async Task CSharp_WebApiActivatesModelBindersAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+                using System.Web.Http;
+                using System.Web.Http.ModelBinding;
+
+                public class Controller
+                {
+                    public void FromUri([FromUri(BinderType = typeof(UriBinder))] string uri) { }
+                    public void FromModel([ModelBinder(typeof(ValueBinder))] string model) { }
+                    public void Replaced([ModelBinder(typeof(ReplacedBinder), BinderType = typeof(ReplacementBinder))] string model) { }
+                    public void Unrelated([Other(BinderType = typeof(Unused))] string value) { }
+                }
+
+                internal class UriBinder { }
+                internal class ValueBinder { }
+                internal class ReplacementBinder { }
+                internal class {|#0:ReplacedBinder|} { }
+                internal class {|#1:Unused|} { }
+
+                public class OtherAttribute : Attribute
+                {
+                    public Type BinderType { get; set; }
+                }
+
+                namespace System.Web.Http.ModelBinding
+                {
+                    public class ModelBinderAttribute : Attribute
+                    {
+                        public ModelBinderAttribute() { }
+                        public ModelBinderAttribute(Type binderType) { }
+                        public Type BinderType { get; set; }
+                    }
+                }
+
+                namespace System.Web.Http
+                {
+                    public sealed class FromUriAttribute : ModelBinderAttribute { }
+                }
+                """,
+                VerifyCS.Diagnostic().WithLocation(0).WithArguments("ReplacedBinder"),
+                VerifyCS.Diagnostic().WithLocation(1).WithArguments("Unused"));
+        }
+
+        [TestMethod, WorkItem(4242, "https://github.com/dotnet/roslyn-analyzers/issues/4242")]
+        public async Task Basic_WebApiActivatesModelBindersAsync()
+        {
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Imports System
+                Imports System.Web.Http
+                Imports System.Web.Http.ModelBinding
+
+                Public Class Controller
+                    Public Sub Parse(<FromUri(BinderType:=GetType(UriBinder))> value As String)
+                    End Sub
+                End Class
+
+                Friend Class UriBinder
+                End Class
+
+                Namespace System.Web.Http.ModelBinding
+                    Public Class ModelBinderAttribute
+                        Inherits Attribute
+                        Public Property BinderType As Type
+                    End Class
+                End Namespace
+
+                Namespace System.Web.Http
+                    Public NotInheritable Class FromUriAttribute
+                        Inherits ModelBinderAttribute
+                    End Class
+                End Namespace
+                """);
+        }
+
         [TestMethod, WorkItem(6049, "https://github.com/dotnet/roslyn-analyzers/issues/6049")]
         public async Task CA1812_CSharp_Diagnostic_FileUninstantiatedInternalClassAsync()
         {

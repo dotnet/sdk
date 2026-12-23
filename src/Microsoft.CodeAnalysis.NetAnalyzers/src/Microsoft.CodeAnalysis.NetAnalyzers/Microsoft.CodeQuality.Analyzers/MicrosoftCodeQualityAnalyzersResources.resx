@@ -323,7 +323,7 @@
     <value>Identifiers for namespaces, types, members, and parameters cannot differ only by case because languages that target the common language runtime are not required to be case-sensitive.</value>
   </data>
   <data name="IdentifiersShouldDifferByMoreThanCaseMessage" xml:space="preserve">
-    <value>Names of '{0}' and '{1}' should differ by more than case</value>
+    <value>Names should differ by more than case: {0} '{1}'</value>
   </data>
   <data name="IdentifiersShouldHaveCorrectPrefixTitle" xml:space="preserve">
     <value>Identifiers should have correct prefix</value>

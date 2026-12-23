@@ -16,6 +16,29 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     public class ParameterNamesShouldMatchBaseDeclarationFixerTests
     {
         [TestMethod]
+        [DataRow("timeout")]
+        [DataRow("actual")]
+        [WorkItem(6461, "https://github.com/dotnet/roslyn-analyzers/issues/6461")]
+        public async Task InterfaceOverloadUsesItsOwnParameterNameAsync(string parameterName)
+        {
+            static string Source(string parameter) => $$"""
+                public interface IRunner
+                {
+                    void Run(int timeout);
+                    void Run(string name);
+                }
+
+                public class Runner : IRunner
+                {
+                    public void Run(string {{parameter}}) { }
+                    public void Run(int timeout) { }
+                }
+                """;
+
+            await VerifyCS.VerifyCodeFixAsync(Source($"[|{parameterName}|]"), Source("name"));
+        }
+
+        [TestMethod]
         public async Task VerifyOverrideWithWrongParameterNamesAsync()
         {
             await VerifyCS.VerifyCodeFixAsync(

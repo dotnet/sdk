@@ -17,8 +17,8 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines
     /// <summary>
     /// CA2119: Seal methods that satisfy private interfaces
     /// </summary>    
-    [ExportCodeFixProvider(LanguageNames.CSharp /*, LanguageNames.VisualBasic*/), Shared]  // note: disabled VB until SyntaxGenerator.WithStatements works
-    public sealed class SealMethodsThatSatisfyPrivateInterfacesFixer : CodeFixProvider
+    [ExportCodeFixProvider(LanguageNames.CSharp), Shared]
+    public class SealMethodsThatSatisfyPrivateInterfacesFixer : CodeFixProvider
     {
         public sealed override ImmutableArray<string> FixableDiagnosticIds { get; } = ImmutableArray.Create(SealMethodsThatSatisfyPrivateInterfacesAnalyzer.RuleId);
 
@@ -47,7 +47,17 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines
                         {
                             if (symbol is not INamedTypeSymbol)
                             {
-                                if (symbol.IsOverride)
+                                if (symbol.IsAbstract)
+                                {
+                                    if (symbol is IMethodSymbol { IsOverride: false } method)
+                                    {
+                                        context.RegisterCodeFix(new ChangeModifierAction(MicrosoftCodeQualityAnalyzersResources.MakeMemberNotOverridable, "MakeMemberNotOverridable", solution, symbol, DeclarationModifiers.From(symbol) - DeclarationModifiers.Abstract,
+                                            (node, generator) => WithMethodBody(node, generator, method.ReturnsVoid
+                                                ? ImmutableArray<SyntaxNode>.Empty
+                                                : ImmutableArray.Create(generator.DefaultMethodStatement(model.Compilation)))), dx);
+                                    }
+                                }
+                                else if (symbol.IsOverride)
                                 {
                                     context.RegisterCodeFix(new ChangeModifierAction(MicrosoftCodeQualityAnalyzersResources.MakeMemberNotOverridable, "MakeMemberNotOverridable", solution, symbol, DeclarationModifiers.From(symbol) + DeclarationModifiers.Sealed), dx);
                                 }
@@ -55,11 +65,6 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines
                                 {
                                     context.RegisterCodeFix(new ChangeModifierAction(MicrosoftCodeQualityAnalyzersResources.MakeMemberNotOverridable, "MakeMemberNotOverridable", solution, symbol, DeclarationModifiers.From(symbol) - DeclarationModifiers.Virtual), dx);
                                 }
-                                else if (symbol.IsAbstract)
-                                {
-                                    context.RegisterCodeFix(new ChangeModifierAction(MicrosoftCodeQualityAnalyzersResources.MakeMemberNotOverridable, "MakeMemberNotOverridable", solution, symbol, DeclarationModifiers.From(symbol) - DeclarationModifiers.Abstract), dx);
-                                }
-
                                 // trigger containing type code fixes below
                                 symbol = symbol.ContainingType;
                             }
@@ -81,6 +86,9 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines
             }
         }
 
+        protected virtual SyntaxNode WithMethodBody(SyntaxNode declaration, SyntaxGenerator generator, ImmutableArray<SyntaxNode> statements)
+            => generator.WithStatements(declaration, statements);
+
         private abstract class ChangeSymbolAction : CodeAction
         {
             protected ChangeSymbolAction(string title, string equivalenceKey, Solution solution, ISymbol symbol)
@@ -100,11 +108,14 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines
         private class ChangeModifierAction : ChangeSymbolAction
         {
             private readonly DeclarationModifiers _newModifiers;
+            private readonly Func<SyntaxNode, SyntaxGenerator, SyntaxNode>? _withMethodBody;
 
-            public ChangeModifierAction(string title, string equivalenceKey, Solution solution, ISymbol symbol, DeclarationModifiers newModifiers)
+            public ChangeModifierAction(string title, string equivalenceKey, Solution solution, ISymbol symbol, DeclarationModifiers newModifiers,
+                Func<SyntaxNode, SyntaxGenerator, SyntaxNode>? withMethodBody = null)
                 : base(title, equivalenceKey, solution, symbol)
             {
                 _newModifiers = newModifiers;
+                _withMethodBody = withMethodBody;
             }
 
             protected override async Task<Solution?> GetChangedSolutionAsync(CancellationToken cancellationToken)
@@ -114,9 +125,9 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines
                 {
                     e.SetModifiers(d, _newModifiers);
 
-                    if (this.Symbol.IsAbstract && !_newModifiers.IsAbstract && this.Symbol.Kind == SymbolKind.Method)
+                    if (_withMethodBody != null)
                     {
-                        e.ReplaceNode(d, (_d, g) => g.WithStatements(_d, Array.Empty<SyntaxNode>()));
+                        e.ReplaceNode(d, _withMethodBody);
                     }
                 }
                 , cancellationToken).ConfigureAwait(false);

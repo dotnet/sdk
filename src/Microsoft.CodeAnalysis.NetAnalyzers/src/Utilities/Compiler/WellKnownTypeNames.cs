@@ -8,6 +8,8 @@ namespace Analyzer.Utilities
     {
         public const string BenchmarkDotNetAttributesBenchmarkAttribute = "BenchmarkDotNet.Attributes.BenchmarkAttribute";
         public const string MicrosoftAspNetCoreAntiforgeryIAntiforgery = "Microsoft.AspNetCore.Antiforgery.IAntiforgery";
+        public const string MicrosoftAspNetCoreComponentsIComponent = "Microsoft.AspNetCore.Components.IComponent";
+        public const string MicrosoftAspNetCoreComponentsRouteAttribute = "Microsoft.AspNetCore.Components.RouteAttribute";
         public const string MicrosoftAspNetCoreHttpCookieOptions = "Microsoft.AspNetCore.Http.CookieOptions";
         public const string MicrosoftAspNetCoreHttpHttpRequest = "Microsoft.AspNetCore.Http.HttpRequest";
         public const string MicrosoftAspNetCoreHttpInternalResponseCookies = "Microsoft.AspNetCore.Http.Internal.ResponseCookies";
@@ -476,6 +478,8 @@ namespace Analyzer.Utilities
         public const string SystemWebConfigurationHttpRuntimeSection = "System.Web.Configuration.HttpRuntimeSection";
         public const string SystemWebHttpApplication = "System.Web.HttpApplication";
         public const string SystemWebHttpCookie = "System.Web.HttpCookie";
+        public const string SystemWebHttpFromUriAttribute = "System.Web.Http.FromUriAttribute";
+        public const string SystemWebHttpModelBinderAttribute = "System.Web.Http.ModelBinding.ModelBinderAttribute";
         public const string SystemWebHttpRequest = "System.Web.HttpRequest";
         public const string SystemWebHttpRequestBase = "System.Web.HttpRequestBase";
         public const string SystemWebHttpRequestWrapper = "System.Web.HttpRequestWrapper";

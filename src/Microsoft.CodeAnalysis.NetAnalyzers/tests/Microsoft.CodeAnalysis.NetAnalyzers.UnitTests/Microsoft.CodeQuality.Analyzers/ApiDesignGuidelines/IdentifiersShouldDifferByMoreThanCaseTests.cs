@@ -15,6 +15,21 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class IdentifiersShouldDifferByMoreThanCaseTests
     {
+        [TestMethod]
+        [WorkItem(53153, "https://github.com/dotnet/sdk/issues/53153")]
+        public async Task MemberDiagnosticMessageNamesTheCollidingMembersAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                public class {|#0:Example|}
+                {
+                    public string Name { get; }
+                    protected string name;
+                }
+                """,
+                VerifyCS.Diagnostic().WithLocation(0)
+                    .WithMessage("Names should differ by more than case: Members 'Example.Name, Example.name'"));
+        }
+
         #region Namespace Level
 
         [TestMethod]

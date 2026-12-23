@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class EquatableAnalyzerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task NoDiagnosticForStructWithNoEqualsOverrideAndNoIEquatableImplementationAsync()
         {
@@ -51,6 +53,68 @@ struct S
 ";
             await VerifyCS.VerifyAnalyzerAsync(code,
                 GetCSharpResultAt(2, 8, EquatableAnalyzer.ImplementIEquatableDescriptor, "S"));
+        }
+
+        [TestMethod, WorkItem(5354, "https://github.com/dotnet/roslyn-analyzers/issues/5354")]
+        [DataRow("IntPtr", "nint")]
+        [DataRow("UIntPtr", "nuint")]
+        public async Task NoDiagnosticForCoreLibraryTypeImplementingIEquatableOfItsNativeIntegerAliasAsync(string typeName, string alias)
+        {
+            var test = new VerifyCS.Test
+            {
+                LanguageVersion = LanguageVersion.CSharp9,
+                TestCode = $$"""
+                    namespace System
+                    {
+                        public class Object
+                        {
+                            public virtual bool Equals(object obj) => false;
+                            public virtual int GetHashCode() => 0;
+                        }
+
+                        public abstract class ValueType { }
+                        public abstract class Enum : ValueType { }
+                        public abstract class Attribute { }
+                        public enum AttributeTargets { All = 32767 }
+
+                        public sealed class AttributeUsageAttribute : Attribute
+                        {
+                            public AttributeUsageAttribute(AttributeTargets validOn) { }
+                            public bool AllowMultiple { get; set; }
+                            public bool Inherited { get; set; }
+                        }
+
+                        public struct Boolean { }
+                        public struct Int32 { }
+                        public class String { }
+                        public struct Void { }
+
+                        public interface IEquatable<T>
+                        {
+                            bool Equals(T other);
+                        }
+
+                        public struct {{typeName}} : IEquatable<{{alias}}>
+                        {
+                            public bool Equals({{alias}} other) => false;
+                            public override bool Equals(object obj) => false;
+                            public override int GetHashCode() => 0;
+                        }
+                    }
+
+                    public struct {|#0:MissingIEquatable|}
+                    {
+                        public override bool Equals(object obj) => false;
+                        public override int GetHashCode() => 0;
+                    }
+                    """,
+                ExpectedDiagnostics =
+                {
+                    VerifyCS.Diagnostic(EquatableAnalyzer.ImplementIEquatableDescriptor).WithLocation(0).WithArguments("MissingIEquatable"),
+                },
+            };
+            test.SolutionTransforms.Add((solution, projectId) => solution.WithProjectMetadataReferences(projectId, []));
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]

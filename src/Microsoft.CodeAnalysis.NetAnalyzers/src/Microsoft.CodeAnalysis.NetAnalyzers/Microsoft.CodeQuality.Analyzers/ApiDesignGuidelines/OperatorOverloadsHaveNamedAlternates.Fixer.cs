@@ -154,8 +154,16 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
                     // e.g., public static MyClass Decrement(MyClass item)
                     return new ExpectedMethodSignature(expectedName, returnType, ImmutableArray.Create(("item", containingType)), isStatic: true);
                 case "op_Implicit":
-                    // e.g., public int ToInt32()
-                    return new ExpectedMethodSignature(expectedName, returnType, ImmutableArray.Create<(string name, ITypeSymbol typeSymbol)>(), isStatic: false);
+                case "op_Explicit":
+                    if (operatorOverloadSymbol.Parameters is not [{ } source])
+                    {
+                        return null;
+                    }
+
+                    // A conversion from this type can use the instance; a conversion from another type needs its operand.
+                    return SymbolEqualityComparer.Default.Equals(source.Type, containingType)
+                        ? new ExpectedMethodSignature(expectedName, returnType, ImmutableArray<(string, ITypeSymbol)>.Empty, isStatic: false)
+                        : new ExpectedMethodSignature(expectedName, returnType, ImmutableArray.Create((source.Name, source.Type)), isStatic: true);
                 default:
                     // e.g., public static MyClass Add(MyClass left, MyClass right)
                     return new ExpectedMethodSignature(expectedName, returnType, ImmutableArray.Create(("left", containingType), ("right", containingType)), isStatic: true);

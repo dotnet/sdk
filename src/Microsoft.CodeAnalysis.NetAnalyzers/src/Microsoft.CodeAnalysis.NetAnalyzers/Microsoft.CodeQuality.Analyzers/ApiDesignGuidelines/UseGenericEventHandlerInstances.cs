@@ -114,15 +114,18 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
                             !eventSymbol.IsOverride &&
                             !eventSymbol.IsImplementationOfAnyInterfaceMember() &&
                             !ContainingTypeHasComSourceInterfacesAttribute(eventSymbol) &&
-                            eventSymbol.Type is INamedTypeSymbol eventType &&
-                            IsDelegateTypeWithInvokeMethod(eventType))
+                            eventSymbol.Type is INamedTypeSymbol
+                            {
+                                TypeKind: TypeKind.Delegate,
+                                DelegateInvokeMethod: { ReturnsVoid: true } invokeMethod,
+                            } eventType)
                         {
                             if (eventType.IsImplicitlyDeclared)
                             {
                                 // CA1003: Change the event '{0}' to use a generic EventHandler by defining the event type explicitly, for e.g. Event MyEvent As EventHandler(Of MyEventArgs).
                                 symbolContext.ReportDiagnostic(eventSymbol.CreateDiagnostic(RuleForEvents2, eventSymbol.Name));
                             }
-                            else if (!eventType.DelegateInvokeMethod!.HasEventHandlerSignature(eventArgs))
+                            else if (!invokeMethod.HasEventHandlerSignature(eventArgs))
                             {
                                 // CA1003: Change the event '{0}' to replace the type '{1}' with a generic EventHandler, for e.g. EventHandler&lt;T&gt;, where T is a valid EventArgs
                                 symbolContext.ReportDiagnostic(eventSymbol.CreateDiagnostic(RuleForEvents, eventSymbol.Name, eventType.ToDisplayString()));

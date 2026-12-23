@@ -4,6 +4,7 @@
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Testing;
+using Test.Utilities;
 using VerifyCS = Test.Utilities.CSharpCodeFixVerifier<
     Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UseGenericEventHandlerInstancesAnalyzer,
     Microsoft.CodeAnalysis.Testing.EmptyCodeFixProvider>;
@@ -16,6 +17,20 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class UseGenericEventHandlerTests
     {
+        [TestMethod]
+        [WorkItem(7373, "https://github.com/dotnet/roslyn-analyzers/issues/7373")]
+        public async Task EventHandlerReturningAValueIsNotReplaceableAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+
+                public class Events
+                {
+                    public event ResolveEventHandler AssemblyResolve;
+                }
+                """);
+        }
+
         [TestMethod]
         public async Task TestAlreadyUsingGenericEventHandlerCSharpAsync()
         {
@@ -218,7 +233,7 @@ public class C
 using System;
 
 public delegate void BadHandler1();
-public delegate int BadHandler2();
+public delegate int ReturningHandler();
 public delegate void BadHandler3(object sender);
 public delegate void BadHandler4(EventArgs args);
 public delegate void BadHandler5(object sender, EventArgs args);
@@ -226,7 +241,7 @@ public delegate void BadHandler5(object sender, EventArgs args);
 public class C
 {
     public event BadHandler1 E1;
-    public event BadHandler2 E2;
+    public event ReturningHandler E2;
     public event BadHandler3 E3;
     public event BadHandler4 E4;
     public event BadHandler5 E5;
@@ -237,8 +252,6 @@ public class C
             GetCSharpResultAt(8, 22, UseGenericEventHandlerInstancesAnalyzer.RuleForDelegates, "BadHandler5"),
             // Test0.cs(12,30): warning CA1003: Change the event 'E1' to replace the type 'BadHandler1' with a generic EventHandler, for e.g. EventHandler<T>, where T is a valid EventArgs
             GetCSharpResultAt(12, 30, UseGenericEventHandlerInstancesAnalyzer.RuleForEvents, "E1", "BadHandler1"),
-            // Test0.cs(13,30): warning CA1003: Change the event 'E2' to replace the type 'BadHandler2' with a generic EventHandler, for e.g. EventHandler<T>, where T is a valid EventArgs
-            GetCSharpResultAt(13, 30, UseGenericEventHandlerInstancesAnalyzer.RuleForEvents, "E2", "BadHandler2"),
             // Test0.cs(14,30): warning CA1003: Change the event 'E3' to replace the type 'BadHandler3' with a generic EventHandler, for e.g. EventHandler<T>, where T is a valid EventArgs
             GetCSharpResultAt(14, 30, UseGenericEventHandlerInstancesAnalyzer.RuleForEvents, "E3", "BadHandler3"),
             // Test0.cs(15,30): warning CA1003: Change the event 'E4' to replace the type 'BadHandler4' with a generic EventHandler, for e.g. EventHandler<T>, where T is a valid EventArgs

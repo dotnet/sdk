@@ -128,13 +128,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
         }
 
         private static bool TypeImplementsEquatable(INamedTypeSymbol type, INamedTypeSymbol equatableType)
-        {
-            INamedTypeSymbol constructedEquatable = equatableType.Construct(type);
-            INamedTypeSymbol? implementation = type
-                .Interfaces
-                .FirstOrDefault(x => x.Equals(constructedEquatable));
-            return implementation != null;
-        }
+            => type.Interfaces.Any(x => EquatableAnalyzer.IsSelfEquatable(x, type, equatableType));
 
         private static void ImplementEquatableInStruct(SyntaxNode declaration,
             INamedTypeSymbol typeSymbol, Compilation compilation, INamedTypeSymbol equatableType,

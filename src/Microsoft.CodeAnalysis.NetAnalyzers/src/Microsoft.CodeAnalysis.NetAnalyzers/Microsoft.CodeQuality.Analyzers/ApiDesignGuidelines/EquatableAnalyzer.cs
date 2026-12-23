@@ -72,13 +72,12 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
 
             bool overridesObjectEquals = namedType.OverridesEquals();
 
-            INamedTypeSymbol constructedEquatable = equatableType.Construct(namedType);
             INamedTypeSymbol? implementation = namedType
                 .AllInterfaces
-                .FirstOrDefault(x => x.Equals(constructedEquatable));
+                .FirstOrDefault(x => IsSelfEquatable(x, namedType, equatableType));
             bool implementsEquatable = implementation != null;
 
-            if (implementsEquatable)
+            if (implementation != null)
             {
                 // Bail out for following cases:
                 // 1. There is no method implementing IEquatable.Equals method, indicating compiler error.
@@ -88,7 +87,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
                 //       class A<T> : IEquatable<T>
                 //          where T: A<T>
                 //       { ... }
-                if (constructedEquatable.GetMembers("Equals").FirstOrDefault() is not IMethodSymbol equatableEqualsMethod ||
+                if (implementation.GetMembers("Equals").FirstOrDefault() is not IMethodSymbol equatableEqualsMethod ||
                     !Equals(namedType, namedType.FindImplementationForInterfaceMember(equatableEqualsMethod)?.ContainingType))
                 {
                     return;
@@ -104,6 +103,19 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
             {
                 context.ReportDiagnostic(namedType.CreateDiagnostic(OverridesObjectEqualsDescriptor, namedType));
             }
+        }
+
+        internal static bool IsSelfEquatable(INamedTypeSymbol candidate, INamedTypeSymbol type, INamedTypeSymbol equatableType)
+        {
+            if (!SymbolEqualityComparer.Default.Equals(candidate.OriginalDefinition, equatableType))
+            {
+                return false;
+            }
+
+            var typeArgument = candidate.TypeArguments[0];
+            // A core library can declare IntPtr/UIntPtr using the native integer aliases.
+            var underlyingType = (typeArgument as INamedTypeSymbol)?.NativeIntegerUnderlyingType ?? typeArgument;
+            return SymbolEqualityComparer.Default.Equals(underlyingType, type);
         }
     }
 }

@@ -67,6 +67,8 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                 var coClassAttributeSymbol = wellKnownTypeProvider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemRuntimeInteropServicesCoClassAttribute);
                 var designerAttributeSymbol = wellKnownTypeProvider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemComponentModelDesignerAttribute);
                 var debuggerTypeProxyAttributeSymbol = wellKnownTypeProvider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemDiagnosticsDebuggerTypeProxyAttribute);
+                var modelBinderAttributeSymbol = wellKnownTypeProvider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemWebHttpModelBinderAttribute);
+                var fromUriAttributeSymbol = wellKnownTypeProvider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemWebHttpFromUriAttribute);
 
                 var instantiatingAttributeChecker = new List<(Func<INamedTypeSymbol, bool> isAttributeTarget, Func<AttributeData, Compilation, INamedTypeSymbol?> findTypeOrDefault)>
                 {
@@ -76,6 +78,40 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                 };
 
                 RegisterLanguageSpecificChecks(startContext, instantiatedTypes);
+
+                if (modelBinderAttributeSymbol?.GetMembers("BinderType").OfType<IPropertySymbol>().FirstOrDefault() is { } binderTypeProperty)
+                {
+                    startContext.RegisterOperationAction(context =>
+                    {
+                        if (((IAttributeOperation)context.Operation).Operation is not IObjectCreationOperation { Type: { } attributeType } creation ||
+                            (!SymbolEqualityComparer.Default.Equals(attributeType, modelBinderAttributeSymbol) &&
+                             !SymbolEqualityComparer.Default.Equals(attributeType, fromUriAttributeSymbol)))
+                        {
+                            return;
+                        }
+
+                        var binderType = creation.Arguments.FirstOrDefault()?.Value;
+                        if (creation.Initializer is { } initializer)
+                        {
+                            foreach (var operation in initializer.Initializers)
+                            {
+                                if (operation is ISimpleAssignmentOperation { Target: IPropertyReferenceOperation property } assignment &&
+                                    SymbolEqualityComparer.Default.Equals(property.Property, binderTypeProperty))
+                                {
+                                    // Named arguments initialize the property after the constructor runs.
+                                    binderType = assignment.Value;
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (binderType?.WalkDownConversion() is ITypeOfOperation { TypeOperand: INamedTypeSymbol namedType } &&
+                            SymbolEqualityComparer.Default.Equals(namedType.ContainingAssembly, compilation.Assembly))
+                        {
+                            instantiatedTypes.TryAdd(namedType, null);
+                        }
+                    }, OperationKind.Attribute);
+                }
 
                 startContext.RegisterOperationAction(context =>
                 {
@@ -418,7 +454,18 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                         }
                     }
                 }
+                else if (typeArg is INamedTypeSymbol { TypeKind: TypeKind.Class } classArgument &&
+                         typeParam.ConstraintTypes.OfType<INamedTypeSymbol>().Any(constraint =>
+                             constraint.TypeKind == TypeKind.Interface &&
+                             (HasStaticInterfaceMembers(constraint) || constraint.AllInterfaces.Any(HasStaticInterfaceMembers))))
+                {
+                    // This type can be needed for static interface dispatch without being instantiated.
+                    instantiatedTypes.TryAdd(classArgument, null);
+                }
             }
+
+            static bool HasStaticInterfaceMembers(INamedTypeSymbol type)
+                => type.GetMembers().Any(member => member.IsStatic && (member.IsAbstract || member.IsVirtual));
         }
 
         private static bool IsTypeInCurrentAssembly(string typeName, Compilation compilation, out INamedTypeSymbol? namedType)
