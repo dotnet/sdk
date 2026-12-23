@@ -25,7 +25,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         private readonly ImmutableDictionary<IOperation, TAbstractAnalysisValue> _operationStateMap;
         private readonly ImmutableDictionary<IOperation, PredicateValueKind> _predicateValueKindMap;
         private readonly ImmutableDictionary<IOperation, IDataFlowAnalysisResult<TAbstractAnalysisValue>> _interproceduralResultsMap;
-        private readonly ImmutableDictionary<(IOperation Operation, IMethodSymbol Method), IDataFlowAnalysisResult<TAbstractAnalysisValue>> _interproceduralResultsByTargetMap;
+        private readonly ImmutableDictionary<(IOperation Operation, IMethodSymbol Method, IOperation? Receiver), IDataFlowAnalysisResult<TAbstractAnalysisValue>> _interproceduralResultsByTargetMap;
         private readonly ImmutableDictionary<IMethodSymbol, IDataFlowAnalysisResult<TAbstractAnalysisValue>> _standaloneLocalFunctionAnalysisResultsMap;
         private readonly TAbstractAnalysisValue _defaultUnknownValue;
         private readonly object? _analysisDataForUnhandledThrowOperations;
@@ -36,7 +36,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             ImmutableDictionary<IOperation, PredicateValueKind> predicateValueKindMap,
             (TAbstractAnalysisValue, PredicateValueKind)? returnValueAndPredicateKind,
             ImmutableDictionary<IOperation, IDataFlowAnalysisResult<TAbstractAnalysisValue>> interproceduralResultsMap,
-            ImmutableDictionary<(IOperation Operation, IMethodSymbol Method), IDataFlowAnalysisResult<TAbstractAnalysisValue>> interproceduralResultsByTargetMap,
+            ImmutableDictionary<(IOperation Operation, IMethodSymbol Method, IOperation? Receiver), IDataFlowAnalysisResult<TAbstractAnalysisValue>> interproceduralResultsByTargetMap,
             ImmutableDictionary<IMethodSymbol, IDataFlowAnalysisResult<TAbstractAnalysisValue>> standaloneLocalFunctionAnalysisResultsMap,
             LambdaAndLocalFunctionAnalysisInfo lambdaAndLocalFunctionAnalysisInfo,
             TBlockAnalysisResult entryBlockOutput,
@@ -157,12 +157,12 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         }
 
         /// <summary>
-        /// Gets the interprocedural result for the given invocation and invoked method. A delegate invocation can have several
+        /// Gets the interprocedural result for the given invocation, invoked method and receiver. A delegate invocation can have several
         /// possible targets, and <see cref="TryGetInterproceduralResult(IOperation)"/> returns the result of only one of them.
         /// </summary>
-        internal DataFlowAnalysisResult<TBlockAnalysisResult, TAbstractAnalysisValue>? TryGetInterproceduralResult(IOperation operation, IMethodSymbol invokedMethod)
+        internal DataFlowAnalysisResult<TBlockAnalysisResult, TAbstractAnalysisValue>? TryGetInterproceduralResult(IOperation operation, IMethodSymbol invokedMethod, IOperation? receiver)
         {
-            if (_interproceduralResultsByTargetMap.TryGetValue((operation, invokedMethod), out var result))
+            if (_interproceduralResultsByTargetMap.TryGetValue((operation, invokedMethod, receiver), out var result))
             {
                 return (DataFlowAnalysisResult<TBlockAnalysisResult, TAbstractAnalysisValue>)result;
             }
@@ -240,9 +240,9 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
     }
 
     /// <summary>
-    /// Compares interprocedural call targets: the invocation operation by reference and the invoked method by symbol equality.
+    /// Compares interprocedural call targets: the invocation and receiver operations by reference and the invoked method by symbol equality.
     /// </summary>
-    internal sealed class InterproceduralCallTargetComparer : IEqualityComparer<(IOperation Operation, IMethodSymbol Method)>
+    internal sealed class InterproceduralCallTargetComparer : IEqualityComparer<(IOperation Operation, IMethodSymbol Method, IOperation? Receiver)>
     {
         public static readonly InterproceduralCallTargetComparer Instance = new();
 
@@ -250,10 +250,10 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         {
         }
 
-        public bool Equals((IOperation Operation, IMethodSymbol Method) x, (IOperation Operation, IMethodSymbol Method) y)
-            => ReferenceEquals(x.Operation, y.Operation) && SymbolEqualityComparer.Default.Equals(x.Method, y.Method);
+        public bool Equals((IOperation Operation, IMethodSymbol Method, IOperation? Receiver) x, (IOperation Operation, IMethodSymbol Method, IOperation? Receiver) y)
+            => ReferenceEquals(x.Operation, y.Operation) && ReferenceEquals(x.Receiver, y.Receiver) && SymbolEqualityComparer.Default.Equals(x.Method, y.Method);
 
-        public int GetHashCode((IOperation Operation, IMethodSymbol Method) obj)
-            => Analyzer.Utilities.RoslynHashCode.Combine(obj.Operation, SymbolEqualityComparer.Default.GetHashCode(obj.Method));
+        public int GetHashCode((IOperation Operation, IMethodSymbol Method, IOperation? Receiver) obj)
+            => Analyzer.Utilities.RoslynHashCode.Combine(obj.Operation, SymbolEqualityComparer.Default.GetHashCode(obj.Method), obj.Receiver);
     }
 }

@@ -115,11 +115,11 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         private readonly ImmutableDictionary<IOperation, IDataFlowAnalysisResult<TAbstractAnalysisValue>>.Builder _interproceduralResultsBuilder;
 
         /// <summary>
-        /// Context sensitive interprocedural analysis results for each callsite and invoked method. A delegate invocation with
+        /// Context sensitive interprocedural analysis results for each callsite, invoked method and receiver. A delegate invocation with
         /// several possible targets has one result per target here, while <see cref="_interproceduralResultsBuilder"/> keeps only
         /// the last one. Dependent analyses look up their PointsTo, Copy and ValueContent results here.
         /// </summary>
-        private readonly ImmutableDictionary<(IOperation Operation, IMethodSymbol Method), IDataFlowAnalysisResult<TAbstractAnalysisValue>>.Builder _interproceduralResultsByTargetBuilder;
+        private readonly ImmutableDictionary<(IOperation Operation, IMethodSymbol Method, IOperation? Receiver), IDataFlowAnalysisResult<TAbstractAnalysisValue>>.Builder _interproceduralResultsByTargetBuilder;
 
         /// <summary>
         /// Dictionary storing context insensitive interprocedural analysis results for escaped local function.
@@ -154,7 +154,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
         internal Dictionary<ThrownExceptionInfo, TAnalysisData>? AnalysisDataForUnhandledThrowOperations { get; private set; }
         public ImmutableDictionary<IOperation, IDataFlowAnalysisResult<TAbstractAnalysisValue>> InterproceduralResultsMap => _interproceduralResultsBuilder.ToImmutable();
-        internal ImmutableDictionary<(IOperation Operation, IMethodSymbol Method), IDataFlowAnalysisResult<TAbstractAnalysisValue>> InterproceduralResultsByTargetMap => _interproceduralResultsByTargetBuilder.ToImmutable();
+        internal ImmutableDictionary<(IOperation Operation, IMethodSymbol Method, IOperation? Receiver), IDataFlowAnalysisResult<TAbstractAnalysisValue>> InterproceduralResultsByTargetMap => _interproceduralResultsByTargetBuilder.ToImmutable();
         public ImmutableDictionary<IMethodSymbol, IDataFlowAnalysisResult<TAbstractAnalysisValue>> StandaloneLocalFunctionAnalysisResultsMap => _standaloneLocalFunctionAnalysisResultsBuilder.ToImmutable();
         internal LambdaAndLocalFunctionAnalysisInfo LambdaAndLocalFunctionAnalysisInfo =>
             new(_escapedLocalFunctions, _analyzedLocalFunctions, _escapedLambdas, _analyzedLambdas);
@@ -285,7 +285,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             _visitedLambdas = new HashSet<IFlowAnonymousFunctionOperation>();
             _returnValueOperations = OwningSymbol is IMethodSymbol method && !method.ReturnsVoid ? new HashSet<IOperation>() : null;
             _interproceduralResultsBuilder = ImmutableDictionary.CreateBuilder<IOperation, IDataFlowAnalysisResult<TAbstractAnalysisValue>>();
-            _interproceduralResultsByTargetBuilder = ImmutableDictionary.CreateBuilder<(IOperation Operation, IMethodSymbol Method), IDataFlowAnalysisResult<TAbstractAnalysisValue>>(InterproceduralCallTargetComparer.Instance);
+            _interproceduralResultsByTargetBuilder = ImmutableDictionary.CreateBuilder<(IOperation Operation, IMethodSymbol Method, IOperation? Receiver), IDataFlowAnalysisResult<TAbstractAnalysisValue>>(InterproceduralCallTargetComparer.Instance);
             _standaloneLocalFunctionAnalysisResultsBuilder = ImmutableDictionary.CreateBuilder<IMethodSymbol, IDataFlowAnalysisResult<TAbstractAnalysisValue>>();
             _escapedLocalFunctions = ImmutableHashSet.CreateBuilder<IMethodSymbol>();
             _analyzedLocalFunctions = ImmutableHashSet.CreateBuilder<IMethodSymbol>();
@@ -2256,10 +2256,10 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             }
 
             // Compute the dependent interprocedural PointsTo and Copy analysis results, if any.
-            // Look them up per invoked method: a delegate invocation can have several possible targets.
-            var pointsToAnalysisResult = (PointsToAnalysisResult?)DataFlowAnalysisContext.PointsToAnalysisResult?.TryGetInterproceduralResult(originalOperation, invokedMethod);
-            var copyAnalysisResult = DataFlowAnalysisContext.CopyAnalysisResult?.TryGetInterproceduralResult(originalOperation, invokedMethod);
-            var valueContentAnalysisResult = DataFlowAnalysisContext.ValueContentAnalysisResult?.TryGetInterproceduralResult(originalOperation, invokedMethod);
+            // Look them up per invoked method and receiver: a delegate invocation can have several possible targets.
+            var pointsToAnalysisResult = (PointsToAnalysisResult?)DataFlowAnalysisContext.PointsToAnalysisResult?.TryGetInterproceduralResult(originalOperation, invokedMethod, instanceReceiver);
+            var copyAnalysisResult = DataFlowAnalysisContext.CopyAnalysisResult?.TryGetInterproceduralResult(originalOperation, invokedMethod, instanceReceiver);
+            var valueContentAnalysisResult = DataFlowAnalysisContext.ValueContentAnalysisResult?.TryGetInterproceduralResult(originalOperation, invokedMethod, instanceReceiver);
 
             // Compute the CFG for the invoked method.
             var cfg = pointsToAnalysisResult?.ControlFlowGraph ??
@@ -2312,7 +2312,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                     // Save the interprocedural result for the invocation/creation operation.
                     // Note that we Update instead of invoking .Add as we may execute the analysis multiple times for fixed point computation.
                     _interproceduralResultsBuilder[originalOperation] = analysisResult;
-                    _interproceduralResultsByTargetBuilder[(originalOperation, invokedMethod)] = analysisResult;
+                    _interproceduralResultsByTargetBuilder[(originalOperation, invokedMethod, instanceReceiver)] = analysisResult;
 
                     _escapedLocalFunctions.AddRange(analysisResult.LambdaAndLocalFunctionAnalysisInfo.EscapedLocalFunctions);
                     _analyzedLocalFunctions.AddRange(analysisResult.LambdaAndLocalFunctionAnalysisInfo.AnalyzedLocalFunctions);
@@ -3452,6 +3452,11 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         {
             var value = base.VisitInvocation(operation, argument)!;
 
+            // State tracked per invocation operation, merged from all the possible targets.
+            var mergedPredicateValueKind = PredicateValueKind.Unknown;
+            IDataFlowAnalysisResult<TAbstractAnalysisValue>? lastInterproceduralResult = null;
+            using var mergedArgumentsToReset = PooledHashSet<IArgumentOperation>.GetInstance();
+
             using var methodTargetsOptBuilder = PooledHashSet<(IMethodSymbol method, IOperation? instance)>.GetInstance();
             using var lambdaTargets = PooledHashSet<IFlowAnonymousFunctionOperation>.GetInstance();
             if (ResolveLambdaOrDelegateOrLocalFunctionTargets(operation, methodTargetsOptBuilder, lambdaTargets))
@@ -3507,23 +3512,74 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 }
 
                 Debug.Assert(mergedCurrentAnalysisData == null || ReferenceEquals(mergedCurrentAnalysisData, CurrentAnalysisData));
+
+                if (mergedPredicateValueKind == PredicateValueKind.Unknown)
+                {
+                    _predicateValueKindCacheBuilder.Remove(operation);
+                }
+                else
+                {
+                    _predicateValueKindCacheBuilder[operation] = mergedPredicateValueKind;
+                }
+
+                if (lastInterproceduralResult != null)
+                {
+                    _interproceduralResultsBuilder[operation] = lastInterproceduralResult;
+                }
+
+                _pendingArgumentsToReset.UnionWith(mergedArgumentsToReset);
             }
 
             TAnalysisData AnalyzePossibleTargetInvocation(Func<TAbstractAnalysisValue> computeValueForInvocation, TAnalysisData inputAnalysisData, TAnalysisData? mergedAnalysisData, ref bool first)
             {
                 CurrentAnalysisData = GetClonedAnalysisData(inputAnalysisData);
+
+                // The predicate kind, the interprocedural result and the arguments to reset are stored for the invocation operation,
+                // which all the targets share. Restore them first, so that a target that is not analyzed does not inherit the
+                // state of the previous target.
+                _predicateValueKindCacheBuilder.Remove(operation);
+                _interproceduralResultsBuilder.Remove(operation);
+                foreach (var invocationArgument in operation.Arguments)
+                {
+                    _pendingArgumentsToReset.Add(invocationArgument);
+                }
+
                 var invocationValue = computeValueForInvocation();
+
+                if (!_predicateValueKindCacheBuilder.TryGetValue(operation, out var predicateValueKind))
+                {
+                    predicateValueKind = PredicateValueKind.Unknown;
+                }
+
+                if (_interproceduralResultsBuilder.TryGetValue(operation, out var interproceduralResult))
+                {
+                    lastInterproceduralResult = interproceduralResult;
+                }
+
+                foreach (var invocationArgument in operation.Arguments)
+                {
+                    if (_pendingArgumentsToReset.Contains(invocationArgument))
+                    {
+                        mergedArgumentsToReset.Add(invocationArgument);
+                    }
+                }
 
                 if (first)
                 {
                     first = false;
                     value = invocationValue;
+                    mergedPredicateValueKind = predicateValueKind;
                 }
                 else
                 {
                     RoslynDebug.Assert(mergedAnalysisData != null);
 
                     value = ValueDomain.Merge(value, invocationValue);
+                    if (mergedPredicateValueKind != predicateValueKind)
+                    {
+                        mergedPredicateValueKind = PredicateValueKind.Unknown;
+                    }
+
                     var result = MergeAnalysisData(mergedAnalysisData, CurrentAnalysisData);
                     CurrentAnalysisData.Dispose();
                     CurrentAnalysisData = result;
