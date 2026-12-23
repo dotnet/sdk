@@ -886,17 +886,60 @@ Options:
         public void WhenDirectoryContainingProjectIsGivenReferenceIsRemoved()
         {
             var setup = Setup();
-            var lib = NewLibWithFrameworks(dir: setup.TestRoot);
-            var libref = AddLibRef(setup, lib);
+            var lib = GetLibRef(setup);
+            var libref = AddValidRef(setup, lib);
 
-            var result = new RemoveReferenceCommand(Log)
-                    .WithProject(lib.CsProjPath)
-                    .WithWorkingDirectory(setup.TestRoot)
-                    .Execute(libref.CsProjPath);
+            var result = new DotnetCommand(Log, "reference", "remove")
+                .WithWorkingDirectory(lib.Path)
+                .Execute(Path.Combine("..", libref.Name));
 
             result.Should().Pass();
-            result.StdOut.Should().Be(string.Format(CliStrings.ProjectReferenceRemoved, Path.Combine("Lib", setup.LibCsprojName)));
+            lib.CsProj().NumberOfProjectReferencesWithIncludeContaining(libref.Name).Should().Be(0);
+            result.StdOut.Should().Be(string.Format(CliStrings.ProjectReferenceRemoved, setup.ValidRefCsprojRelToOtherProjPath));
             result.StdErr.Should().BeEmpty();
+        }
+
+        [TestMethod]
+        public void WhenProjectIsInAnotherDirectoryItRemovesOnlyTheSpecifiedDirectoryReference()
+        {
+            var setup = Setup();
+            var lib = GetLibRef(setup);
+            var nestedProject = CreateMinimalProject(lib.Path, "ValidRef");
+            var project = lib.CsProj();
+            project.AddItem("ProjectReference", nestedProject);
+            project.AddItem("ProjectReference", setup.ValidRefCsprojPath);
+            project.Save();
+
+            new DotnetCommand(Log, "reference", "remove", "Lib/ValidRef", "--project", lib.CsProjPath)
+                .WithWorkingDirectory(setup.TestRoot)
+                .Execute()
+                .Should().Pass();
+
+            lib.CsProj().Items.Where(item => item.ItemType == "ProjectReference")
+                .Select(item => item.Include).Should().Equal(setup.ValidRefCsprojPath);
+        }
+
+        [TestMethod]
+        [DataRow("../ValidRef", "ProjectReference")]
+        [DataRow("../ValidRef/ValidRef.csproj", "projectreference")]
+        public void ItPreservesNonReferenceItemsWithTheSameInclude(string reference, string itemType)
+        {
+            var setup = Setup(identifier: Path.GetFileName(reference));
+            var lib = GetLibRef(setup);
+            var project = lib.CsProj();
+            var group = project.AddItemGroup();
+            group.AddItem("None", setup.ValidRefCsprojRelToOtherProjPath);
+            group.AddItem(itemType, setup.ValidRefCsprojRelToOtherProjPath);
+            project.Save();
+
+            new DotnetCommand(Log, "reference", "remove", reference)
+                .WithWorkingDirectory(lib.Path)
+                .Execute()
+                .Should().Pass();
+
+            var remaining = lib.CsProj().Items.Should().ContainSingle().Which;
+            remaining.ItemType.Should().Be("None");
+            remaining.Include.Should().Be(setup.ValidRefCsprojRelToOtherProjPath);
         }
 
         [TestMethod]

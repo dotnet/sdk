@@ -295,6 +295,11 @@ internal class MsbuildProject
         {
             foreach (var existingItem in ProjectRootElement.FindExistingItemsWithCondition(framework, r))
             {
+                if (!string.Equals(existingItem.ItemType, ProjectItemElementType, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
                 ProjectElementContainer itemGroup = existingItem.Parent;
                 itemGroup.RemoveChild(existingItem);
                 if (itemGroup.Children.Count == 0)
