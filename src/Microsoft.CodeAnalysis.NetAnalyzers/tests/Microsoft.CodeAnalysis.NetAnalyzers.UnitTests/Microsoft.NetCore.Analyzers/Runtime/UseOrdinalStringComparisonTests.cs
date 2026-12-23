@@ -90,17 +90,17 @@ Class C
     Sub Method()
         Dim a As String
         Dim b As String
-        Dim ci As CultureInfo
         Dim co As CompareOptions
+
         ' wrong overload
         String.Compare(a, b)
         String.Compare(a, b, True)
-        String.Compare(a, b, True, ci)
-        String.Compare(a, b, ci, co)
+        String.Compare(a, b, True, Nothing)
+        String.Compare(a, b, Nothing, co)
         String.Compare(a, 0, b, 0, 0)
         String.Compare(a, 0, b, 0, 0, True)
-        String.Compare(a, 0, b, 0, 0, True, ci)
-        String.Compare(a, 0, b, 0, 0, ci, co)
+        String.Compare(a, 0, b, 0, 0, True, Nothing)
+        String.Compare(a, 0, b, 0, 0, Nothing, co)
         System.String.Compare(a, b)
         ' right overload, wrong value
         String.Compare(a, b, StringComparison.CurrentCulture)

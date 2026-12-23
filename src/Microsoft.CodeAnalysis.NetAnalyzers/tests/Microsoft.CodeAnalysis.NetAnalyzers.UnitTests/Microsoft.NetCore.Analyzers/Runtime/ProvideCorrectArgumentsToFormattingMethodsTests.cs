@@ -834,6 +834,38 @@ End Class"
         }
 
         [TestMethod]
+        [WorkItem(57258, "https://github.com/dotnet/sdk/issues/57258")]
+        public async Task CSharpExtensionMethod_AnnotatedFormatBeforeProvider_ChecksArgumentCount()
+        {
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net70,
+                MarkupOptions = MarkupOptions.UseFirstDescriptor,
+                TestCode = """
+                    using System;
+                    using System.Diagnostics.CodeAnalysis;
+
+                    static class Extensions
+                    {
+                        public static string Fixed([StringSyntax(StringSyntaxAttribute.CompositeFormat)] this string format,
+                            IFormatProvider provider, object value) => string.Format(provider, format, value);
+
+                        public static string Variadic([StringSyntax(StringSyntaxAttribute.CompositeFormat)] this string format,
+                            IFormatProvider provider, params object[] args) => string.Format(provider, format, args);
+
+                        static void M(IFormatProvider provider)
+                        {
+                            "{0}".Fixed(provider, 1);
+                            "{0} {1}".Variadic(provider, 1, 2);
+                            [|"{0} {1}".Fixed(provider, 1)|];
+                            [|"{0}".Variadic(provider, 1, 2)|];
+                        }
+                    }
+                    """,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
         [WorkItem(57259, "https://github.com/dotnet/sdk/issues/57259")]
         public async Task CSharpExtensionBlock_AnnotatedReceiver_ChecksArgumentCount()
         {

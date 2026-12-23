@@ -14,6 +14,31 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     public class RecommendCaseInsensitiveStringComparison_CSharp_Tests : RecommendCaseInsensitiveStringComparison_Base_Tests
     {
         [TestMethod]
+        [WorkItem(53183, "https://github.com/dotnet/sdk/issues/53183")]
+        public async Task FixRemovesCaseConversionInConditionalAccessAsync()
+        {
+            await VerifyFixCSharpAsync(
+                """
+                    using System;
+
+                    class C
+                    {
+                        bool M(string value) => value?[|.ToLower().Contains("courier")|] == true;
+                        bool N(string value) => value?[|.Contains("courier".ToLower())|] == true;
+                    }
+                    """,
+                """
+                    using System;
+
+                    class C
+                    {
+                        bool M(string value) => value?.Contains("courier", StringComparison.CurrentCultureIgnoreCase) == true;
+                        bool N(string value) => value?.Contains("courier", StringComparison.CurrentCultureIgnoreCase) == true;
+                    }
+                    """);
+        }
+
+        [TestMethod]
         [DynamicData(nameof(DiagnosedAndFixedData))]
         [DynamicData(nameof(DiagnosedAndFixedInvertedData))]
         [DynamicData(nameof(CSharpDiagnosedAndFixedNamedData))]
@@ -468,6 +493,31 @@ class C
                     VerifyCS.Diagnostic(RecommendCaseInsensitiveStringComparisonAnalyzer.RecommendCaseInsensitiveStringComparisonRule).WithSpan(9, 45, 9, 67).WithArguments("string.IndexOf(string)")
                 }
             }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        [WorkItem(7758, "https://github.com/dotnet/roslyn-analyzers/issues/7758")]
+        public async Task CaseConversionComparedWithOriginalString_NoDiagnostic()
+        {
+            await VerifyNoDiagnosticCSharpAsync("""
+                using System.Globalization;
+
+                class C
+                {
+                    private readonly string _name = "NAME";
+
+                    public bool IsLowercase(string value) =>
+                        (value).ToLower(CultureInfo.InvariantCulture) == value;
+
+                    public bool HasLowercase(string value)
+                    {
+                        string local = value;
+                        return local != local.ToUpperInvariant();
+                    }
+
+                    public bool IsNameLowercase() => _name.ToLowerInvariant() == this._name;
+                }
+                """);
         }
 
         private async Task VerifyNoDiagnosticCSharpAsync(string originalSource)

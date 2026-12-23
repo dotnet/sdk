@@ -143,6 +143,26 @@ End Class
 ");
         }
 
+        [TestMethod, WorkItem(3037, "https://github.com/dotnet/roslyn-analyzers/issues/3037")]
+        public async Task ParameterWithLocalizableAttribute_UnpairedSurrogatesAreEscapedAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System.ComponentModel;
+
+                class C
+                {
+                    private static void M([Localizable(true)] string text) { }
+
+                    public static void Test()
+                    {
+                        M({|#0:"left\uD800\uD83D\uDE00\uDC00right"|});
+                    }
+                }
+                """,
+                VerifyCS.Diagnostic().WithLocation(0)
+                    .WithArguments("void C.Test()", "text", "void C.M(string text)", @"left\uD800" + "\U0001F600" + @"\uDC00right"));
+        }
+
         [TestMethod]
         public async Task ParameterWithLocalizableAttribute_NonEmptyStringLiteralArgument_AllControlChars_NoDiagnosticAsync()
         {

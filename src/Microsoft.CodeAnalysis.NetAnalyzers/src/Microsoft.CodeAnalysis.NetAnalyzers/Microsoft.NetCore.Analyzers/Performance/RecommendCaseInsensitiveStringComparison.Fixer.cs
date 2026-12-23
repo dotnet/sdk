@@ -27,7 +27,7 @@ namespace Microsoft.NetCore.Analyzers.Performance
 
         protected abstract IEnumerable<SyntaxNode> GetNewArgumentsForInvocation(SyntaxGenerator generator,
             string caseChangingApproachValue, IInvocationOperation mainInvocationOperation, INamedTypeSymbol stringComparisonType,
-            string? leftOffendingMethod, string? rightOffendingMethod, out SyntaxNode? mainInvocationInstance);
+            string? leftOffendingMethod, string? rightOffendingMethod, out SyntaxNode invocationExpression);
 
         protected abstract IEnumerable<SyntaxNode> GetNewArgumentsForBinary(SyntaxGenerator generator, SyntaxNode rightNode, SyntaxNode typeMemberAccess);
 
@@ -172,12 +172,9 @@ namespace Microsoft.NetCore.Analyzers.Performance
 
             IEnumerable<SyntaxNode> newArguments = GetNewArgumentsForInvocation(generator,
                 caseChangingApproachValue, mainInvocation, stringComparisonType,
-                leftOffendingMethod, rightOffendingMethod, out SyntaxNode? mainInvocationInstance);
+                leftOffendingMethod, rightOffendingMethod, out SyntaxNode invocationExpression);
 
-            SyntaxNode stringMemberAccessExpression = generator.MemberAccessExpression(mainInvocationInstance, mainInvocation.TargetMethod.Name);
-
-            SyntaxNode newInvocation = generator.InvocationExpression(stringMemberAccessExpression, newArguments).WithTriviaFrom(mainInvocation.Syntax);
-
+            SyntaxNode newInvocation = generator.InvocationExpression(invocationExpression, newArguments);
             SyntaxNode newRoot = generator.ReplaceNode(root, mainInvocation.Syntax, newInvocation.WithTriviaFrom(mainInvocation.Syntax));
             return Task.FromResult(doc.WithSyntaxRoot(newRoot));
         }

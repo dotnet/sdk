@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Testing;
 using Microsoft.CodeAnalysis.VisualBasic;
+using Test.Utilities;
 
 using VerifyCS = Test.Utilities.CSharpCodeFixVerifier<
     Microsoft.NetCore.Analyzers.Runtime.PreferAsSpanOverSubstring,
@@ -22,6 +23,60 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class PreferAsSpanOverSubstringTests
     {
+        public TestContext TestContext { get; set; }
+
+        [TestMethod]
+        [WorkItem(6907, "https://github.com/dotnet/roslyn-analyzers/issues/6907")]
+        public async Task ConcatWithRangeSliceAndSubstringCSharpAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = Microsoft.CodeAnalysis.CSharp.LanguageVersion.CSharp8,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net60,
+                TestCode = """
+                    using System;
+
+                    public class C
+                    {
+                        public string Join(string text, int position) =>
+                            [|string.Concat(text[..position], text.Substring(position + 1))|];
+                    }
+                    """,
+                FixedCode = """
+                    using System;
+
+                    public class C
+                    {
+                        public string Join(string text, int position) =>
+                            string.Concat(text[..position], text.AsSpan(position + 1));
+                    }
+                    """,
+            }.RunAsync(TestContext.CancellationToken);
+        }
+
+        [TestMethod]
+        public async Task RangeSliceDoesNotSwitchArbitraryOverloadsCSharpAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = Microsoft.CodeAnalysis.CSharp.LanguageVersion.CSharp8,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net60,
+                TestCode = """
+                    using System;
+
+                    public class C
+                    {
+                        public string Join(string text, int position) =>
+                            Combine(text[..position], text.Substring(position + 1));
+
+                        private static string Combine(string left, string right) => left + right;
+                        private static string Combine(ReadOnlySpan<char> left, ReadOnlySpan<char> right) =>
+                            string.Concat(left, right);
+                    }
+                    """,
+            }.RunAsync(TestContext.CancellationToken);
+        }
+
         public static IEnumerable<object[]> Data_SubstringAsSpanPair_CS
         {
             get
