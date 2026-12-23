@@ -1534,7 +1534,8 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             {
                 switch (current.Kind)
                 {
-                    case OperationKind.Conversion:
+                    // A user-defined conversion can change the value.
+                    case OperationKind.Conversion when ((IConversionOperation)current).OperatorMethod == null:
                     case OperationKind.Parenthesized:
                         current = current.Parent;
                         continue;

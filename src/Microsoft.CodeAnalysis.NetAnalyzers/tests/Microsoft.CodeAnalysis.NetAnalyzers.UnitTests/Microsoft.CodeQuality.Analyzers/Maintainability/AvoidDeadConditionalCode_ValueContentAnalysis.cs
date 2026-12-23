@@ -4702,6 +4702,103 @@ class C
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task InvokedFunctionPredicate_TargetsWithDifferentPredicates_BothBranchesAreReachableAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                using System;
+
+                class C
+                {
+                    void M(bool flag)
+                    {
+                        Func<int, bool> test = n => n == 1;
+                        if (flag) { test = n => n != 1; }
+                        var x = 0;
+                        if (test(1)) { x = 1; }
+                        if (x == 0) { }
+                    }
+                }
+                """);
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task InvokedFunctionPredicate_UserDefinedConversion_BothBranchesAreReachableAsync()
+        {
+            // The conversion can change the value, so 'x == 0' is not constant.
+            await VerifyCSharpAnalyzerAsync("""
+                struct Flip
+                {
+                    public static explicit operator Flip(bool value) => new Flip();
+                    public static explicit operator bool(Flip value) => false;
+                }
+
+                class C
+                {
+                    void M()
+                    {
+                        bool IsOne(int n) => n == 1;
+                        var x = 0;
+                        if ((bool)(Flip)IsOne(1)) { x = 1; }
+                        if (x == 0) { }
+                    }
+                }
+                """,
+            // Test0.cs(13,25): warning CA1508: 'IsOne(1)' is always 'true'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(13, 25, "IsOne(1)", "true"));
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task InvokedFunctionPredicate_BuiltInConversion_WhenTrueBranchIsUnreachableAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                class C
+                {
+                    void M()
+                    {
+                        bool IsOne(int n) => n == 1;
+                        var x = 0;
+                        if ((bool)(object)IsOne(2)) { x = 1; }
+                        if (x == 0) { }
+                    }
+                }
+                """,
+            // Test0.cs(7,27): warning CA1508: 'IsOne(2)' is always 'false'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(7, 27, "IsOne(2)", "false"),
+            // Test0.cs(8,13): warning CA1508: 'x == 0' is always 'true'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(8, 13, "x == 0", "true"));
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task ComparisonWithUserDefinedConversion_BothBranchesAreReachableAsync()
+        {
+            // The conversion can change the value, so 'x == 0' is not constant.
+            await VerifyCSharpAnalyzerAsync("""
+                struct Flip
+                {
+                    public static explicit operator Flip(bool value) => new Flip();
+                    public static explicit operator bool(Flip value) => false;
+                }
+
+                class C
+                {
+                    void M()
+                    {
+                        var n = 1;
+                        var x = 0;
+                        if ((bool)(Flip)(n == 1)) { x = 1; }
+                        if (x == 0) { }
+                    }
+                }
+                """,
+            // Test0.cs(13,26): warning CA1508: 'n == 1' is always 'true'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(13, 26, "n == 1", "true"));
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
         [TestMethod, WorkItem(6983, "https://github.com/dotnet/roslyn-analyzers/issues/6983")]
         public Task DebugAssertWithMessage_NoDiagnostic()
         {
