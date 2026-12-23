@@ -137,7 +137,7 @@ namespace Microsoft.NetCore.Analyzers.Performance
                 return;
             }
 
-            context.RegisterOperationAction(context => OnInvocation(context, constantExpectedContext), OperationKind.Invocation);
+            context.RegisterOperationAction(context => CheckArguments(context, constantExpectedContext), OperationKind.Invocation, OperationKind.ObjectCreation);
             context.RegisterSymbolAction(context => OnMethodSymbol(context, constantExpectedContext), SymbolKind.Method);
             RegisterAttributeSyntax(context, constantExpectedContext);
         }
@@ -173,11 +173,13 @@ namespace Microsoft.NetCore.Analyzers.Performance
             }
         }
 
-        private static void OnInvocation(OperationAnalysisContext context, ConstantExpectedContext constantExpectedContext)
+        private static void CheckArguments(OperationAnalysisContext context, ConstantExpectedContext constantExpectedContext)
         {
-            var invocation = (IInvocationOperation)context.Operation;
+            var arguments = context.Operation is IInvocationOperation invocation
+                ? invocation.Arguments
+                : ((IObjectCreationOperation)context.Operation).Arguments;
 
-            foreach (var argument in invocation.Arguments)
+            foreach (var argument in arguments)
             {
                 if (!constantExpectedContext.TryCreateConstantExpectedParameter(argument.Parameter, out var argConstantParameter))
                 {

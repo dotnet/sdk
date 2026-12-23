@@ -230,12 +230,13 @@ namespace Microsoft.NetCore.Analyzers.Runtime
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.Analyze | GeneratedCodeAnalysisFlags.ReportDiagnostics);
             context.RegisterCompilationStartAction(context =>
             {
-                if (!context.Compilation.TryGetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemRuntimeVersioningRequiresPreviewFeaturesAttribute, out var previewFeaturesAttribute))
+                var previewFeatureAttributes = context.Compilation.GetTypesByMetadataName(WellKnownTypeNames.SystemRuntimeVersioningRequiresPreviewFeaturesAttribute);
+                if (previewFeatureAttributes.IsEmpty)
                 {
                     return;
                 }
 
-                if (context.Compilation.Assembly.HasAnyAttribute(previewFeaturesAttribute))
+                if (context.Compilation.Assembly.HasAnyAttribute(previewFeatureAttributes))
                 {
                     // This assembly has enabled preview attributes.
                     return;
@@ -253,12 +254,12 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
                     if (virtualStaticsInInterfaces != null)
                     {
-                        SymbolIsAnnotatedAsPreview(virtualStaticsInInterfaces, requiresPreviewFeaturesSymbols, previewFeaturesAttribute);
+                        SymbolIsAnnotatedAsPreview(virtualStaticsInInterfaces, requiresPreviewFeaturesSymbols, previewFeatureAttributes);
                     }
                 }
 
                 // Handle symbol operations involving preview features
-                context.RegisterOperationAction(context => BuildSymbolInformationFromOperations(context, requiresPreviewFeaturesSymbols, previewFeaturesAttribute),
+                context.RegisterOperationAction(context => BuildSymbolInformationFromOperations(context, requiresPreviewFeaturesSymbols, previewFeatureAttributes),
                     OperationKind.Invocation,
                     OperationKind.ObjectCreation,
                     OperationKind.PropertyReference,
@@ -275,7 +276,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                     );
 
                 // Handle preview symbol definitions
-                context.RegisterSymbolAction(context => AnalyzeSymbol(context, requiresPreviewFeaturesSymbols, virtualStaticsInInterfaces, previewFeaturesAttribute), s_symbols);
+                context.RegisterSymbolAction(context => AnalyzeSymbol(context, requiresPreviewFeaturesSymbols, virtualStaticsInInterfaces, previewFeatureAttributes), s_symbols);
             });
         }
 
@@ -289,7 +290,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
         /// </remarks>
         private static ISymbol? GetPreviewSymbolForGenericTypesFromTypeArguments(ImmutableArray<ITypeSymbol> typeArguments,
             ConcurrentDictionary<ISymbol, (bool isPreview, string? message, string? url)> requiresPreviewFeaturesSymbols,
-            INamedTypeSymbol previewFeatureAttributeSymbol)
+            ImmutableArray<INamedTypeSymbol> previewFeatureAttributes)
         {
             for (int i = 0; i < typeArguments.Length; i++)
             {
@@ -301,14 +302,14 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
                 if (typeParameter is INamedTypeSymbol innerNamedType && innerNamedType.Arity > 0)
                 {
-                    ISymbol? previewSymbol = GetPreviewSymbolForGenericTypesFromTypeArguments(innerNamedType.TypeArguments, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol);
+                    ISymbol? previewSymbol = GetPreviewSymbolForGenericTypesFromTypeArguments(innerNamedType.TypeArguments, requiresPreviewFeaturesSymbols, previewFeatureAttributes);
                     if (previewSymbol != null)
                     {
                         return previewSymbol;
                     }
                 }
 
-                if (SymbolIsAnnotatedAsPreview(typeParameter, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol))
+                if (SymbolIsAnnotatedAsPreview(typeParameter, requiresPreviewFeaturesSymbols, previewFeatureAttributes))
                 {
                     return typeParameter;
                 }
@@ -320,7 +321,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
         private void ProcessFieldSymbolAttributes(SymbolAnalysisContext context,
                                                   IFieldSymbol symbol,
                                                   ConcurrentDictionary<ISymbol, (bool isPreview, string? message, string? url)> requiresPreviewFeaturesSymbols,
-                                                  INamedTypeSymbol previewFeatureAttributeSymbol)
+                                                  ImmutableArray<INamedTypeSymbol> previewFeatureAttributes)
         {
             ISymbol symbolType = symbol.Type;
             while (symbolType is IArrayTypeSymbol arrayType)
@@ -328,16 +329,16 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                 symbolType = arrayType.ElementType;
             }
 
-            ProcessFieldOrEventSymbolAttributes(context, symbol, symbolType, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol);
+            ProcessFieldOrEventSymbolAttributes(context, symbol, symbolType, requiresPreviewFeaturesSymbols, previewFeatureAttributes);
         }
 
         private void ProcessFieldOrEventSymbolAttributes(SymbolAnalysisContext context,
                                                          ISymbol symbol,
                                                          ISymbol symbolType,
                                                          ConcurrentDictionary<ISymbol, (bool isPreview, string? message, string? url)> requiresPreviewFeaturesSymbols,
-                                                         INamedTypeSymbol previewFeatureAttributeSymbol)
+                                                         ImmutableArray<INamedTypeSymbol> previewFeatureAttributes)
         {
-            if (SymbolIsAnnotatedAsPreview(symbolType, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol))
+            if (SymbolIsAnnotatedAsPreview(symbolType, requiresPreviewFeaturesSymbols, previewFeatureAttributes))
             {
                 SyntaxNode? node = GetPreviewSyntaxNodeForFieldsOrEvents(symbol, symbolType);
                 if (node != null)
@@ -352,7 +353,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
             if (SymbolContainsGenericTypesWithPreviewAttributes(symbolType,
                                                                 requiresPreviewFeaturesSymbols,
-                                                                previewFeatureAttributeSymbol,
+                                                                previewFeatureAttributes,
                                                                 out ISymbol? previewSymbol,
                                                                 out SyntaxNode? syntaxNode,
                                                                 methodOrFieldOrEventSymbolForGenericParameterSyntaxNode: symbol))
@@ -371,7 +372,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
         private void ProcessEventSymbolAttributes(SymbolAnalysisContext context,
                                                   IEventSymbol symbol,
                                                   ConcurrentDictionary<ISymbol, (bool isPreview, string? message, string? url)> requiresPreviewFeaturesSymbols,
-                                                  INamedTypeSymbol previewFeatureAttributeSymbol)
+                                                  ImmutableArray<INamedTypeSymbol> previewFeatureAttributes)
         {
             ISymbol symbolType = symbol.Type;
             while (symbolType is IArrayTypeSymbol arrayType)
@@ -379,19 +380,19 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                 symbolType = arrayType.ElementType;
             }
 
-            ProcessFieldOrEventSymbolAttributes(context, symbol, symbolType, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol);
+            ProcessFieldOrEventSymbolAttributes(context, symbol, symbolType, requiresPreviewFeaturesSymbols, previewFeatureAttributes);
         }
 
         private void ProcessTypeSymbolAttributes(SymbolAnalysisContext context,
                                                  ITypeSymbol symbol,
                                                  ConcurrentDictionary<ISymbol, (bool isPreview, string? message, string? url)> requiresPreviewFeaturesSymbols,
-                                                 INamedTypeSymbol previewFeatureAttributeSymbol)
+                                                 ImmutableArray<INamedTypeSymbol> previewFeatureAttributes)
         {
             // We're only concerned about types(class/struct/interface) directly implementing preview interfaces. Implemented interfaces(direct/base) will report their diagnostics independently
             ImmutableArray<INamedTypeSymbol> interfaces = symbol.Interfaces;
             foreach (INamedTypeSymbol anInterface in interfaces)
             {
-                if (SymbolIsAnnotatedAsPreview(anInterface, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol))
+                if (SymbolIsAnnotatedAsPreview(anInterface, requiresPreviewFeaturesSymbols, previewFeatureAttributes))
                 {
                     SyntaxNode? interfaceNode = GetPreviewInterfaceNodeForTypeImplementingPreviewInterface(symbol, anInterface);
                     if (interfaceNode != null)
@@ -407,7 +408,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
             if (SymbolContainsGenericTypesWithPreviewAttributes(symbol,
                                                                 requiresPreviewFeaturesSymbols,
-                                                                previewFeatureAttributeSymbol,
+                                                                previewFeatureAttributes,
                                                                 out ISymbol? previewSymbol,
                                                                 out SyntaxNode? syntaxNode))
             {
@@ -424,7 +425,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
             INamedTypeSymbol? baseType = symbol.BaseType;
             if (baseType != null)
             {
-                if (SymbolIsAnnotatedAsPreview(baseType, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol))
+                if (SymbolIsAnnotatedAsPreview(baseType, requiresPreviewFeaturesSymbols, previewFeatureAttributes))
                 {
                     SyntaxNode? baseTypeNode = GetPreviewInterfaceNodeForTypeImplementingPreviewInterface(symbol, baseType);
                     if (baseTypeNode != null)
@@ -456,7 +457,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
         private bool SymbolContainsGenericTypesWithPreviewAttributes(ISymbol symbol,
                                                                      ConcurrentDictionary<ISymbol, (bool isPreview, string? message, string? url)> requiresPreviewFeaturesSymbols,
-                                                                     INamedTypeSymbol previewFeatureAttribute,
+                                                                     ImmutableArray<INamedTypeSymbol> previewFeatureAttributes,
                                                                      [NotNullWhen(true)] out ISymbol? previewSymbol,
                                                                      out SyntaxNode? previewSyntaxNode,
                                                                      bool checkTypeParametersForPreviewFeatures = true,
@@ -464,7 +465,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
         {
             if (symbol is INamedTypeSymbol typeSymbol && typeSymbol.Arity > 0)
             {
-                ISymbol? previewTypeArgument = GetPreviewSymbolForGenericTypesFromTypeArguments(typeSymbol.TypeArguments, requiresPreviewFeaturesSymbols, previewFeatureAttribute);
+                ISymbol? previewTypeArgument = GetPreviewSymbolForGenericTypesFromTypeArguments(typeSymbol.TypeArguments, requiresPreviewFeaturesSymbols, previewFeatureAttributes);
                 if (previewTypeArgument != null)
                 {
                     if (methodOrFieldOrEventSymbolForGenericParameterSyntaxNode != null)
@@ -483,7 +484,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                 if (checkTypeParametersForPreviewFeatures)
                 {
                     ImmutableArray<ITypeParameterSymbol> typeParameters = typeSymbol.TypeParameters;
-                    if (TypeParametersHavePreviewAttribute(typeSymbol, typeParameters, requiresPreviewFeaturesSymbols, previewFeatureAttribute, out previewSymbol, out previewSyntaxNode))
+                    if (TypeParametersHavePreviewAttribute(typeSymbol, typeParameters, requiresPreviewFeaturesSymbols, previewFeatureAttributes, out previewSymbol, out previewSyntaxNode))
                     {
                         return true;
                     }
@@ -492,7 +493,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
             if (symbol is IMethodSymbol methodSymbol && methodSymbol.Arity > 0)
             {
-                ISymbol? previewTypeArgument = GetPreviewSymbolForGenericTypesFromTypeArguments(methodSymbol.TypeArguments, requiresPreviewFeaturesSymbols, previewFeatureAttribute);
+                ISymbol? previewTypeArgument = GetPreviewSymbolForGenericTypesFromTypeArguments(methodSymbol.TypeArguments, requiresPreviewFeaturesSymbols, previewFeatureAttributes);
                 if (previewTypeArgument != null)
                 {
                     previewSyntaxNode = null;
@@ -503,7 +504,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                 if (checkTypeParametersForPreviewFeatures)
                 {
                     ImmutableArray<ITypeParameterSymbol> typeParameters = methodSymbol.TypeParameters;
-                    if (TypeParametersHavePreviewAttribute(methodSymbol, typeParameters, requiresPreviewFeaturesSymbols, previewFeatureAttribute, out previewSymbol, out previewSyntaxNode))
+                    if (TypeParametersHavePreviewAttribute(methodSymbol, typeParameters, requiresPreviewFeaturesSymbols, previewFeatureAttributes, out previewSymbol, out previewSyntaxNode))
                     {
                         return true;
                     }
@@ -515,21 +516,21 @@ namespace Microsoft.NetCore.Analyzers.Runtime
             return false;
         }
 
-        private static bool SymbolIsStaticAndAbstract(ISymbol symbol, ConcurrentDictionary<ISymbol, (bool isPreview, string? message, string? url)> requiresPreviewFeaturesSymbols, INamedTypeSymbol previewFeatureAttributeSymbol)
+        private static bool SymbolIsStaticAndAbstract(ISymbol symbol, ConcurrentDictionary<ISymbol, (bool isPreview, string? message, string? url)> requiresPreviewFeaturesSymbols, ImmutableArray<INamedTypeSymbol> previewFeatureAttributes)
         {
             // Static Abstract is only legal on interfaces. Anything else is likely a compile error and we shouldn't tag such cases.
-            return symbol.IsStatic && symbol.IsAbstract && symbol.ContainingType != null && symbol.ContainingType.TypeKind == TypeKind.Interface && !SymbolIsAnnotatedAsPreview(symbol, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol);
+            return symbol.IsStatic && symbol.IsAbstract && symbol.ContainingType != null && symbol.ContainingType.TypeKind == TypeKind.Interface && !SymbolIsAnnotatedAsPreview(symbol, requiresPreviewFeaturesSymbols, previewFeatureAttributes);
         }
 
         private void ProcessPropertyOrMethodAttributes(SymbolAnalysisContext context,
                                                        ISymbol propertyOrMethodSymbol,
                                                        ConcurrentDictionary<ISymbol, (bool isPreview, string? message, string? url)> requiresPreviewFeaturesSymbols,
                                                        IFieldSymbol? virtualStaticsInInterfaces,
-                                                       INamedTypeSymbol previewFeatureAttributeSymbol)
+                                                       ImmutableArray<INamedTypeSymbol> previewFeatureAttributes)
         {
-            if (SymbolIsStaticAndAbstract(propertyOrMethodSymbol, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol))
+            if (SymbolIsStaticAndAbstract(propertyOrMethodSymbol, requiresPreviewFeaturesSymbols, previewFeatureAttributes))
             {
-                if (virtualStaticsInInterfaces != null && SymbolIsAnnotatedAsPreview(virtualStaticsInInterfaces, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol))
+                if (virtualStaticsInInterfaces != null && SymbolIsAnnotatedAsPreview(virtualStaticsInInterfaces, requiresPreviewFeaturesSymbols, previewFeatureAttributes))
                 {
                     context.ReportDiagnostic(propertyOrMethodSymbol.CreateDiagnostic(StaticAbstractIsPreviewFeatureRule));
                 }
@@ -537,7 +538,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
             if (propertyOrMethodSymbol.IsImplementationOfAnyImplicitInterfaceMember(out ISymbol baseInterfaceMember))
             {
-                if (SymbolIsAnnotatedAsPreview(baseInterfaceMember, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol))
+                if (SymbolIsAnnotatedAsPreview(baseInterfaceMember, requiresPreviewFeaturesSymbols, previewFeatureAttributes))
                 {
                     string baseInterfaceMemberName = baseInterfaceMember.ContainingSymbol != null ? baseInterfaceMember.ContainingSymbol.Name + "." + baseInterfaceMember.Name : baseInterfaceMember.Name;
                     SyntaxNode? previewImplementsClause = null;
@@ -563,7 +564,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
             if (propertyOrMethodSymbol.IsOverride)
             {
                 ISymbol overridden = propertyOrMethodSymbol.GetOverriddenMember();
-                if (SymbolIsAnnotatedAsPreview(overridden, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol))
+                if (SymbolIsAnnotatedAsPreview(overridden, requiresPreviewFeaturesSymbols, previewFeatureAttributes))
                 {
                     string overriddenName = overridden.ContainingSymbol != null ? overridden.ContainingSymbol.Name + "." + overridden.Name : overridden.Name;
                     ReportDiagnosticWithCustomMessageIfItExists(context, overridden, propertyOrMethodSymbol, requiresPreviewFeaturesSymbols, OverridesPreviewMethodRule, OverridesPreviewMethodRuleWithCustomMessage, propertyOrMethodSymbol.Name, overriddenName);
@@ -578,7 +579,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                     methodReturnType = array.ElementType;
                 }
 
-                if (SymbolIsAnnotatedAsPreview(methodReturnType, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol))
+                if (SymbolIsAnnotatedAsPreview(methodReturnType, requiresPreviewFeaturesSymbols, previewFeatureAttributes))
                 {
                     SyntaxNode? returnTypeNode = GetPreviewReturnTypeSyntaxNodeForMethodOrProperty(method.IsPropertyGetter() ? method.AssociatedSymbol! : method, methodReturnType);
                     if (returnTypeNode != null)
@@ -593,7 +594,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
                 if (methodReturnType is INamedTypeSymbol typeSymbol && typeSymbol.Arity > 0)
                 {
-                    ISymbol? innerPreviewSymbol = GetPreviewSymbolForGenericTypesFromTypeArguments(typeSymbol.TypeArguments, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol);
+                    ISymbol? innerPreviewSymbol = GetPreviewSymbolForGenericTypesFromTypeArguments(typeSymbol.TypeArguments, requiresPreviewFeaturesSymbols, previewFeatureAttributes);
                     if (innerPreviewSymbol != null)
                     {
                         SyntaxNode? returnTypeNode = GetPreviewReturnTypeSyntaxNodeForMethodOrProperty(method.IsPropertyGetter() ? method.AssociatedSymbol! : method, innerPreviewSymbol);
@@ -617,7 +618,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                         parameterType = array.ElementType;
                     }
 
-                    if (SymbolIsAnnotatedAsPreview(parameterType, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol))
+                    if (SymbolIsAnnotatedAsPreview(parameterType, requiresPreviewFeaturesSymbols, previewFeatureAttributes))
                     {
                         SyntaxNode? previewParameterNode = GetPreviewParameterSyntaxNodeForMethod(method, parameterType);
                         if (previewParameterNode != null)
@@ -632,7 +633,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
                     if (SymbolContainsGenericTypesWithPreviewAttributes(parameterType,
                                                                         requiresPreviewFeaturesSymbols,
-                                                                        previewFeatureAttributeSymbol,
+                                                                        previewFeatureAttributes,
                                                                         out ISymbol? referencedPreviewSymbol,
                                                                         out SyntaxNode? syntaxNode,
                                                                         methodOrFieldOrEventSymbolForGenericParameterSyntaxNode: method))
@@ -651,7 +652,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
             if (SymbolContainsGenericTypesWithPreviewAttributes(propertyOrMethodSymbol,
                                                                 requiresPreviewFeaturesSymbols,
-                                                                previewFeatureAttributeSymbol,
+                                                                previewFeatureAttributes,
                                                                 out ISymbol? previewSymbol,
                                                                 out SyntaxNode? referencedPreviewTypeSyntaxNode))
             {
@@ -669,39 +670,39 @@ namespace Microsoft.NetCore.Analyzers.Runtime
         private void AnalyzeSymbol(SymbolAnalysisContext context,
                                    ConcurrentDictionary<ISymbol, (bool isPreview, string? message, string? url)> requiresPreviewFeaturesSymbols,
                                    IFieldSymbol? virtualStaticsInInterfaces,
-                                   INamedTypeSymbol previewFeatureAttributeSymbol)
+                                   ImmutableArray<INamedTypeSymbol> previewFeatureAttributes)
         {
             ISymbol symbol = context.Symbol;
 
-            if (SymbolIsAnnotatedAsPreview(symbol, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol) ||
-                (symbol is IMethodSymbol method && method.AssociatedSymbol != null && SymbolIsAnnotatedAsPreview(method.AssociatedSymbol, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol)))
+            if (SymbolIsAnnotatedAsPreview(symbol, requiresPreviewFeaturesSymbols, previewFeatureAttributes) ||
+                (symbol is IMethodSymbol method && method.AssociatedSymbol != null && SymbolIsAnnotatedAsPreview(method.AssociatedSymbol, requiresPreviewFeaturesSymbols, previewFeatureAttributes)))
             {
                 return;
             }
 
             if (symbol is ITypeSymbol typeSymbol)
             {
-                ProcessTypeSymbolAttributes(context, typeSymbol, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol);
+                ProcessTypeSymbolAttributes(context, typeSymbol, requiresPreviewFeaturesSymbols, previewFeatureAttributes);
             }
             else if (symbol is IMethodSymbol or IPropertySymbol)
             {
-                ProcessPropertyOrMethodAttributes(context, symbol, requiresPreviewFeaturesSymbols, virtualStaticsInInterfaces, previewFeatureAttributeSymbol);
+                ProcessPropertyOrMethodAttributes(context, symbol, requiresPreviewFeaturesSymbols, virtualStaticsInInterfaces, previewFeatureAttributes);
             }
             else if (symbol is IFieldSymbol fieldSymbol)
             {
-                ProcessFieldSymbolAttributes(context, fieldSymbol, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol);
+                ProcessFieldSymbolAttributes(context, fieldSymbol, requiresPreviewFeaturesSymbols, previewFeatureAttributes);
             }
             else if (symbol is IEventSymbol eventSymbol)
             {
-                ProcessEventSymbolAttributes(context, eventSymbol, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol);
+                ProcessEventSymbolAttributes(context, eventSymbol, requiresPreviewFeaturesSymbols, previewFeatureAttributes);
             }
         }
 
         private void BuildSymbolInformationFromOperations(OperationAnalysisContext context,
                                                           ConcurrentDictionary<ISymbol, (bool isPreview, string? message, string? url)> requiresPreviewFeaturesSymbols,
-                                                          INamedTypeSymbol previewFeatureAttributeSymbol)
+                                                          ImmutableArray<INamedTypeSymbol> previewFeatureAttributes)
         {
-            if (OperationUsesPreviewFeatures(context, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol, out ISymbol? symbol))
+            if (OperationUsesPreviewFeatures(context, requiresPreviewFeaturesSymbols, previewFeatureAttributes, out ISymbol? symbol))
             {
                 IOperation operation = context.Operation;
                 if (operation is ICatchClauseOperation catchClauseOperation &&
@@ -716,10 +717,10 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
         private bool SymbolIsAnnotatedOrUsesPreviewTypes(ISymbol symbol,
                                                          ConcurrentDictionary<ISymbol, (bool isPreview, string? message, string? url)> requiresPreviewFeaturesSymbols,
-                                                         INamedTypeSymbol previewFeatureAttributeSymbol,
+                                                         ImmutableArray<INamedTypeSymbol> previewFeatureAttributes,
                                                          [NotNullWhen(true)] out ISymbol? referencedPreviewSymbol)
         {
-            if (SymbolIsAnnotatedAsPreview(symbol, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol))
+            if (SymbolIsAnnotatedAsPreview(symbol, requiresPreviewFeaturesSymbols, previewFeatureAttributes))
             {
                 referencedPreviewSymbol = symbol;
                 return true;
@@ -727,7 +728,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
             if (SymbolContainsGenericTypesWithPreviewAttributes(symbol,
                                                                 requiresPreviewFeaturesSymbols,
-                                                                previewFeatureAttributeSymbol,
+                                                                previewFeatureAttributes,
                                                                 out referencedPreviewSymbol,
                                                                 out SyntaxNode? _,
                                                                 checkTypeParametersForPreviewFeatures: false))
@@ -741,12 +742,12 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
         private bool OperationUsesPreviewFeatures(OperationAnalysisContext context,
                                                   ConcurrentDictionary<ISymbol, (bool isPreview, string? message, string? url)> requiresPreviewFeaturesSymbols,
-                                                  INamedTypeSymbol previewFeatureAttributeSymbol,
+                                                  ImmutableArray<INamedTypeSymbol> previewFeatureAttributes,
                                                   [NotNullWhen(true)] out ISymbol? referencedPreviewSymbol)
         {
             IOperation operation = context.Operation;
             ISymbol containingSymbol = context.ContainingSymbol;
-            if (SymbolIsAnnotatedAsPreview(containingSymbol, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol))
+            if (SymbolIsAnnotatedAsPreview(containingSymbol, requiresPreviewFeaturesSymbols, previewFeatureAttributes))
             {
                 referencedPreviewSymbol = null;
                 return false;
@@ -758,7 +759,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                 if (symbol is IPropertySymbol propertySymbol)
                 {
                     // bool AProperty => true is different from bool AProperty { get => false }. Handle both here
-                    if (SymbolIsAnnotatedOrUsesPreviewTypes(propertySymbol, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol, out referencedPreviewSymbol))
+                    if (SymbolIsAnnotatedOrUsesPreviewTypes(propertySymbol, requiresPreviewFeaturesSymbols, previewFeatureAttributes, out referencedPreviewSymbol))
                     {
                         return true;
                     }
@@ -788,20 +789,20 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
                 if (symbol is IMethodSymbol methodSymbol && methodSymbol.IsConstructor())
                 {
-                    if (SymbolIsAnnotatedOrUsesPreviewTypes(methodSymbol, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol, out referencedPreviewSymbol))
+                    if (SymbolIsAnnotatedOrUsesPreviewTypes(methodSymbol, requiresPreviewFeaturesSymbols, previewFeatureAttributes, out referencedPreviewSymbol))
                     {
                         // Constructor symbols have the name .ctor. Return the containing type instead so we get meaningful names in the diagnostic message
                         referencedPreviewSymbol = referencedPreviewSymbol.ContainingSymbol;
                         return true;
                     }
 
-                    if (SymbolIsAnnotatedOrUsesPreviewTypes(methodSymbol.ContainingSymbol, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol, out referencedPreviewSymbol))
+                    if (SymbolIsAnnotatedOrUsesPreviewTypes(methodSymbol.ContainingSymbol, requiresPreviewFeaturesSymbols, previewFeatureAttributes, out referencedPreviewSymbol))
                     {
                         return true;
                     }
                 }
 
-                if (SymbolIsAnnotatedOrUsesPreviewTypes(symbol, requiresPreviewFeaturesSymbols, previewFeatureAttributeSymbol, out referencedPreviewSymbol))
+                if (SymbolIsAnnotatedOrUsesPreviewTypes(symbol, requiresPreviewFeaturesSymbols, previewFeatureAttributes, out referencedPreviewSymbol))
                 {
                     return true;
                 }
@@ -846,14 +847,14 @@ namespace Microsoft.NetCore.Analyzers.Runtime
         private bool TypeParametersHavePreviewAttribute(ISymbol namedTypeSymbolOrMethodSymbol,
                                                         ImmutableArray<ITypeParameterSymbol> typeParameters,
                                                         ConcurrentDictionary<ISymbol, (bool isPreview, string? message, string? url)> requiresPreviewFeaturesSymbols,
-                                                        INamedTypeSymbol previewFeatureAttribute,
+                                                        ImmutableArray<INamedTypeSymbol> previewFeatureAttributes,
                                                         [NotNullWhen(true)] out ISymbol? previewSymbol,
                                                         out SyntaxNode? previewSyntaxNode)
         {
             foreach (ITypeParameterSymbol typeParameter in typeParameters)
             {
                 ImmutableArray<ITypeSymbol> constraintTypes = typeParameter.ConstraintTypes;
-                previewSymbol = GetPreviewSymbolForGenericTypesFromTypeArguments(constraintTypes, requiresPreviewFeaturesSymbols, previewFeatureAttribute);
+                previewSymbol = GetPreviewSymbolForGenericTypesFromTypeArguments(constraintTypes, requiresPreviewFeaturesSymbols, previewFeatureAttributes);
                 if (previewSymbol != null)
                 {
                     previewSyntaxNode = GetConstraintSyntaxNodeForTypeConstrainedByPreviewTypes(namedTypeSymbolOrMethodSymbol, previewSymbol);
@@ -983,7 +984,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
             }
         }
 
-        private static bool SymbolIsAnnotatedAsPreview(ISymbol symbol, ConcurrentDictionary<ISymbol, (bool isPreview, string? message, string? url)> requiresPreviewFeaturesSymbols, INamedTypeSymbol previewFeatureAttribute)
+        private static bool SymbolIsAnnotatedAsPreview(ISymbol symbol, ConcurrentDictionary<ISymbol, (bool isPreview, string? message, string? url)> requiresPreviewFeaturesSymbols, ImmutableArray<INamedTypeSymbol> previewFeatureAttributes)
         {
             if (symbol is null)
             {
@@ -994,7 +995,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
             if (!requiresPreviewFeaturesSymbols.TryGetValue(symbol, out (bool isPreview, string? message, string? url) existing))
             {
-                if (symbol.GetAttribute(previewFeatureAttribute) is { } attribute)
+                if (symbol.GetAttributes(previewFeatureAttributes).FirstOrDefault() is { } attribute)
                 {
                     string? message = GetMessageAndURLFromAttributeConstructor(attribute, out string? url);
                     requiresPreviewFeaturesSymbols.GetOrAdd(symbol, new ValueTuple<bool, string?, string?>(true, message, url));
@@ -1009,7 +1010,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
                 if (parent != null)
                 {
-                    if (SymbolIsAnnotatedAsPreview(parent, requiresPreviewFeaturesSymbols, previewFeatureAttribute))
+                    if (SymbolIsAnnotatedAsPreview(parent, requiresPreviewFeaturesSymbols, previewFeatureAttributes))
                     {
                         requiresPreviewFeaturesSymbols.GetOrAdd(symbol, new ValueTuple<bool, string?, string?>(true, null, null));
                         return true;

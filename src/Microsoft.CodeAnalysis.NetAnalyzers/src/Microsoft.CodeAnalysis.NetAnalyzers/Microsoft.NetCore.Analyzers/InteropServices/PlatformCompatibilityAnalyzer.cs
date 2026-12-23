@@ -330,12 +330,18 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
                 AnalyzeOperation(context.Operation, context, platformSpecificOperations, platformSpecificMembers,
                     msBuildPlatforms, notSupportedExceptionType, crossPlatform, relatedPlatforms);
             },
+            OperationKind.Binary,
+            OperationKind.CompoundAssignment,
+            OperationKind.Conversion,
+            OperationKind.Decrement,
+            OperationKind.Increment,
             OperationKind.MethodReference,
             OperationKind.EventReference,
             OperationKind.FieldReference,
             OperationKind.Invocation,
             OperationKind.ObjectCreation,
-            OperationKind.PropertyReference);
+            OperationKind.PropertyReference,
+            OperationKind.Unary);
 
             context.RegisterOperationBlockEndAction(context =>
             {
@@ -1291,6 +1297,11 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
                 IObjectCreationOperation cOperation => cOperation.Constructor,
                 IFieldReferenceOperation fOperation => IsWithinConditionalOperation(fOperation) ? null : fOperation.Field,
                 IMemberReferenceOperation mOperation => mOperation.Member,
+                IBinaryOperation binary => binary.OperatorMethod,
+                ICompoundAssignmentOperation compoundAssignment => compoundAssignment.OperatorMethod,
+                IConversionOperation conversion => conversion.OperatorMethod,
+                IIncrementOrDecrementOperation incrementOrDecrement => incrementOrDecrement.OperatorMethod,
+                IUnaryOperation unary => unary.OperatorMethod,
                 _ => null,
             };
 

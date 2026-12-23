@@ -243,7 +243,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                                 additionalLocations = ImmutableArray.Create(aooreParameter.Syntax.GetLocation(), other.GetLocation());
                             }
 
-                            if (additionalLocations.Length != 0 && !AvoidComparing(aooreParameter!))
+                            if (additionalLocations.Length != 0 && !AvoidComparing(aooreParameter!, methodName))
                             {
                                 switch (methodName)
                                 {
@@ -265,9 +265,11 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                                 }
                             }
 
-                            static bool AvoidComparing(IParameterReferenceOperation p) =>
+                            static bool AvoidComparing(IParameterReferenceOperation p, string? methodName) =>
                                 p.Type.IsNullableValueType() ||
-                                p.Type?.TypeKind == TypeKind.Enum;
+                                p.Type?.TypeKind == TypeKind.Enum ||
+                                // NaN does not behave the same under comparison operators and the helpers' generic comparisons.
+                                (p.Type?.SpecialType is SpecialType.System_Single or SpecialType.System_Double && methodName != "ThrowIfZero");
                         }
 
                         return;
@@ -493,7 +495,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
                     case BinaryOperatorKind.LessThanOrEqual or BinaryOperatorKind.LessThan:
                         if (binaryOperation.LeftOperand is IParameterReferenceOperation leftOperandParameterReference &&
-                            binaryOperation.RightOperand.WalkDownConversion() is ILiteralOperation { ConstantValue: { HasValue: true, Value: 0 } })
+                            binaryOperation.RightOperand.WalkDownConversion() is ILiteralOperation { ConstantValue: { HasValue: true, Value: 0 } } &&
+                            CanUseNegativeHelper(binaryOperation.OperatorKind, leftOperandParameterReference))
                         {
                             // arg < 0
                             // arg <= 0
@@ -506,7 +509,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
                     case BinaryOperatorKind.GreaterThanOrEqual or BinaryOperatorKind.GreaterThan:
                         if (binaryOperation.RightOperand is IParameterReferenceOperation rightOperationParameterReference &&
-                            binaryOperation.LeftOperand.WalkDownConversion() is ILiteralOperation { ConstantValue: { HasValue: true, Value: 0 } })
+                            binaryOperation.LeftOperand.WalkDownConversion() is ILiteralOperation { ConstantValue: { HasValue: true, Value: 0 } } &&
+                            CanUseNegativeHelper(binaryOperation.OperatorKind, rightOperationParameterReference))
                         {
                             // 0 > arg
                             // 0 >= arg
@@ -522,6 +526,11 @@ namespace Microsoft.NetCore.Analyzers.Runtime
             methodName = null;
             parameterReferenceOperation = null;
             return false;
+
+            // ThrowIfNegative sees the sign bit on decimal negative zero; a strict comparison does not.
+            static bool CanUseNegativeHelper(BinaryOperatorKind kind, IParameterReferenceOperation parameter) =>
+                kind is BinaryOperatorKind.LessThanOrEqual or BinaryOperatorKind.GreaterThanOrEqual ||
+                parameter.Type?.SpecialType != SpecialType.System_Decimal;
         }
 
         /// <summary>Gets the <see cref="IParameterReferenceOperation"/> being compared to another expression.</summary>
