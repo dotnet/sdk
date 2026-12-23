@@ -101,4 +101,44 @@ public class FileBasedAppTests : DotNetWatchTestBase
         await App.WaitUntilOutputContains(".NETCoreApp,Version=v9.0");
         await App.WaitUntilOutputContains(MessageDescriptor.WaitingForChanges);
     }
+
+    /// <summary>
+    /// <see href="https://github.com/dotnet/sdk/issues/57565"/>
+    /// </summary>
+    [TestMethod]
+    public async Task ReEvaluation_FileAddition()
+    {
+        var testAsset = TestAssets.CreateTestAsset("FBA");
+
+        var entryPointFilePath = Path.Combine(testAsset.Path, "App.cs");
+        File.WriteAllText(entryPointFilePath, """
+            while (true)
+            {
+                Console.WriteLine(Message.Text());
+                Thread.Sleep(500);
+            }
+
+            class Message
+            {
+                public static string Text() => "<Before>";
+            }
+            """);
+
+        App.Start(testAsset, ["--non-interactive", "App.cs"]);
+
+        await App.WaitUntilOutputContains(MessageDescriptor.WaitingForChanges);
+        await App.WaitUntilOutputContains("<Before>");
+
+        var dataDir = Path.Combine(testAsset.Path, "data");
+        Directory.CreateDirectory(dataDir);
+        UpdateSourceFile(Path.Combine(dataDir, "notes.txt"), "hello");
+
+        await App.WaitForOutputLineContaining(MessageDescriptor.FileAdditionTriggeredReEvaluation);
+        await App.WaitForOutputLineContaining(MessageDescriptor.ReEvaluationCompleted);
+
+        UpdateSourceFile(entryPointFilePath, src => src.Replace("<Before>", "<After>"));
+
+        await App.WaitForOutputLineContaining(MessageDescriptor.ManagedCodeChangesApplied);
+        await App.WaitForOutputLineContaining("<After>");
+    }
 }

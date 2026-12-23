@@ -75,7 +75,7 @@ internal sealed class EvaluationResult(
                 restoreRequests,
                 onFailure: failedInstance =>
                 {
-                    logger.LogError("Failed to restore project '{Path}'.", failedInstance.FullPath);
+                    logger.LogError("Failed to restore project '{Path}'.", ProjectRepresentation.FromProjectInstance(failedInstance).ProjectOrEntryPointFilePath);
 
                     // terminate build on first failure:
                     return false;
@@ -104,7 +104,7 @@ internal sealed class EvaluationResult(
             buildRequests,
             onFailure: failedInstance =>
             {
-                logger.LogError("Failed to build project '{Path}'.", failedInstance.FullPath);
+                logger.LogError("Failed to build project '{Path}'.", ProjectRepresentation.FromProjectInstance(failedInstance).ProjectOrEntryPointFilePath);
 
                 // terminate build on first failure:
                 return false;
