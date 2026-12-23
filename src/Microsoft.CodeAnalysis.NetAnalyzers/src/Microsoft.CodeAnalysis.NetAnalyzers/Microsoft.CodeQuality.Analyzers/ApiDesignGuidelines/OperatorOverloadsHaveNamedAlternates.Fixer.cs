@@ -104,12 +104,19 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
                             bodyStatements = new[] { nullCheck }.Concat(bodyStatements);
                         }
 
+                        var modifiers = expectedSignature.IsStatic ? DeclarationModifiers.Static : DeclarationModifiers.None;
+                        if (generator.GetModifiers(methodDeclaration).IsUnsafe)
+                        {
+                            // Pointer types copied from an unsafe operator need an unsafe context.
+                            modifiers = modifiers.WithIsUnsafe(true);
+                        }
+
                         addedMember = generator.MethodDeclaration(
                             name: expectedSignature.Name,
                             parameters: expectedSignature.Parameters.Select(p => generator.ParameterDeclaration(p.name, generator.TypeExpression(p.typeSymbol))),
                             returnType: generator.TypeExpression(expectedSignature.ReturnType),
                             accessibility: Accessibility.Public,
-                            modifiers: expectedSignature.IsStatic ? DeclarationModifiers.Static : DeclarationModifiers.None,
+                            modifiers: modifiers,
                             statements: bodyStatements);
                     }
 

@@ -184,13 +184,20 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                     var expr = (IInvocationOperation)context.Operation;
                     var methodType = expr.TargetMethod;
 
-                    if (!methodType.IsGenericMethod)
+                    if (methodType.IsGenericMethod)
                     {
-                        return;
+                        var generics = methodType.TypeParameters.Zip(methodType.TypeArguments, (parameter, argument) => (parameter, argument));
+                        ProcessGenericTypes(generics, instantiatedTypes);
                     }
 
-                    var generics = methodType.TypeParameters.Zip(methodType.TypeArguments, (parameter, argument) => (parameter, argument));
-                    ProcessGenericTypes(generics, instantiatedTypes);
+                    // Static members such as Factory<T>.Create() can rely on the containing type's arguments.
+                    for (var containingType = methodType.ContainingType; containingType != null; containingType = containingType.ContainingType)
+                    {
+                        if (containingType.IsGenericType && !containingType.IsUnboundGenericType)
+                        {
+                            ProcessGenericTypes(containingType.TypeParameters.Zip(containingType.TypeArguments, (parameter, argument) => (parameter, argument)), instantiatedTypes);
+                        }
+                    }
                 }, OperationKind.Invocation);
 
                 startContext.RegisterCompilationEndAction(context =>

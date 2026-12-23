@@ -51,6 +51,9 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 [Controller]
                 public class Endpoints { }
 
+                [ApiController]
+                public class ApiEndpoints { }
+
                 [NonController]
                 public class [|IgnoredController|] { }
 
@@ -71,7 +74,8 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
 
                 namespace Microsoft.AspNetCore.Mvc
                 {
-                    internal sealed class ControllerAttribute : System.Attribute { }
+                    internal class ControllerAttribute : System.Attribute { }
+                    internal sealed class ApiControllerAttribute : ControllerAttribute { }
                     internal sealed class NonControllerAttribute : System.Attribute { }
                 }
                 """;

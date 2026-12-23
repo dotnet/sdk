@@ -50,9 +50,20 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
 
                     internal sealed class {|#1:Marker|} : IMarker { }
 
+                    internal sealed class ContainingTypeFactory : IDerivedFactory
+                    {
+                        public static int Create() => 3;
+                    }
+
+                    public static class Factory<T> where T : IDerivedFactory
+                    {
+                        public static int Create() => T.Create();
+                    }
+
                     public class Consumer
                     {
                         public int CallFactory() => Create<UsedFactory>();
+                        public int CallContainingTypeFactory() => Factory<ContainingTypeFactory>.Create();
                         public void CallMarker() => Inspect<Marker>();
 
                         private static int Create<T>() where T : IDerivedFactory => T.Create();

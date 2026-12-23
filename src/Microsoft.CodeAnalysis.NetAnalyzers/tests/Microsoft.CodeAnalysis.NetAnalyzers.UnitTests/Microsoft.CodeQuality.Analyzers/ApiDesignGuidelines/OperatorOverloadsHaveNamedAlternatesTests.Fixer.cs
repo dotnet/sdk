@@ -1,7 +1,9 @@
 ﻿// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.CodeAnalysis.CSharp;
 using VerifyCS = Test.Utilities.CSharpCodeFixVerifier<
     Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.OperatorOverloadsHaveNamedAlternatesAnalyzer,
     Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.OperatorOverloadsHaveNamedAlternatesFixer>;
@@ -139,6 +141,37 @@ public class C
                     }
                 }
                 """);
+        }
+
+        [TestMethod]
+        public async Task AddAlternateForUnsafeConversionFromPointer_CSharpAsync()
+        {
+            await new VerifyCS.Test
+            {
+                TestCode = """
+                    public class C
+                    {
+                        public static unsafe implicit operator {|#0:C|}(int* value) { return new C(); }
+                    }
+                    """,
+                ExpectedDiagnostics = { VerifyCS.Diagnostic(OperatorOverloadsHaveNamedAlternatesAnalyzer.MultipleRule).WithLocation(0).WithArguments("ToC", "From", "op_Implicit") },
+                FixedCode = """
+                    public class C
+                    {
+                        public static unsafe implicit operator C(int* value) { return new C(); }
+
+                        public static unsafe C ToC(int* value)
+                        {
+                            throw new System.NotImplementedException();
+                        }
+                    }
+                    """,
+                SolutionTransforms =
+                {
+                    (solution, projectId) => solution.WithProjectCompilationOptions(projectId,
+                        ((CSharpCompilationOptions)solution.GetProject(projectId)!.CompilationOptions!).WithAllowUnsafe(true))
+                },
+            }.RunAsync(CancellationToken.None);
         }
 
         [TestMethod]
