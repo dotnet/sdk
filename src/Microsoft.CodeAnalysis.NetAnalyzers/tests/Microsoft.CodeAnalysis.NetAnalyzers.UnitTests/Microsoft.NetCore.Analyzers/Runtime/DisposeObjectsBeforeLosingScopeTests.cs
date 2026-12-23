@@ -26,75 +26,6 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public partial class DisposeObjectsBeforeLosingScopeTests
     {
-        [TestMethod]
-        [WorkItem(2936, "https://github.com/dotnet/roslyn-analyzers/issues/2936")]
-        [WorkItem(6954, "https://github.com/dotnet/roslyn-analyzers/issues/6954")]
-        public async Task UsingInLoopWithThrowingCalleesAsync()
-        {
-            await VerifyCS.VerifyAnalyzerAsync("""
-                using System;
-                using System.IO;
-
-                class C
-                {
-                    public void NestedUsing(int[] values)
-                    {
-                        foreach (var value in values)
-                        {
-                            using (var resource = new Resource())
-                            using (var other = CreateResource())
-                            {
-                                Console.WriteLine(value);
-                            }
-                        }
-                    }
-
-                    public void PassingResource(int[] values)
-                    {
-                        foreach (var value in values)
-                        {
-                            using (IDisposable resource = new Resource())
-                            {
-                                UseResource(resource);
-                            }
-                        }
-                    }
-
-                    public void Leak(int[] values)
-                    {
-                        foreach (var value in values)
-                        {
-                            var resource = {|#0:new Resource()|};
-                            UseResource(resource);
-                        }
-                    }
-
-                    private static void UseResource(IDisposable resource)
-                    {
-                        using (File.OpenRead("input.txt")) { }
-                    }
-
-                    private static Resource CreateResource()
-                    {
-                        try
-                        {
-                            return new Resource();
-                        }
-                        catch (Exception)
-                        {
-                            throw;
-                        }
-                    }
-
-                    private sealed class Resource : IDisposable
-                    {
-                        public void Dispose() { }
-                    }
-                }
-                """,
-                VerifyCS.Diagnostic(DisposeObjectsBeforeLosingScope.NotDisposedRule).WithLocation(0).WithArguments("new Resource()"));
-        }
-
         private static DiagnosticResult GetCSharpResultAt(int line, int column, DiagnosticDescriptor rule, params string[] arguments)
 #pragma warning disable RS0030 // Do not use banned APIs
            => VerifyCS.Diagnostic(rule)
@@ -3342,6 +3273,75 @@ End Class"
 ") }
                 }
             }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        [WorkItem(2936, "https://github.com/dotnet/roslyn-analyzers/issues/2936")]
+        [WorkItem(6954, "https://github.com/dotnet/roslyn-analyzers/issues/6954")]
+        public async Task UsingInLoopWithThrowingCalleesAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+                using System.IO;
+
+                class C
+                {
+                    public void NestedUsing(int[] values)
+                    {
+                        foreach (var value in values)
+                        {
+                            using (var resource = new Resource())
+                            using (var other = CreateResource())
+                            {
+                                Console.WriteLine(value);
+                            }
+                        }
+                    }
+
+                    public void PassingResource(int[] values)
+                    {
+                        foreach (var value in values)
+                        {
+                            using (IDisposable resource = new Resource())
+                            {
+                                UseResource(resource);
+                            }
+                        }
+                    }
+
+                    public void Leak(int[] values)
+                    {
+                        foreach (var value in values)
+                        {
+                            var resource = {|#0:new Resource()|};
+                            UseResource(resource);
+                        }
+                    }
+
+                    private static void UseResource(IDisposable resource)
+                    {
+                        using (File.OpenRead("input.txt")) { }
+                    }
+
+                    private static Resource CreateResource()
+                    {
+                        try
+                        {
+                            return new Resource();
+                        }
+                        catch (Exception)
+                        {
+                            throw;
+                        }
+                    }
+
+                    private sealed class Resource : IDisposable
+                    {
+                        public void Dispose() { }
+                    }
+                }
+                """,
+                VerifyCS.Diagnostic(DisposeObjectsBeforeLosingScope.NotDisposedRule).WithLocation(0).WithArguments("new Resource()"));
         }
 
         [TestMethod]
