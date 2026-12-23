@@ -333,7 +333,7 @@ for scope and exception policy.
 The analyzer and isolated code-fix projects are nonshipping build tools. Their
 [focused tests](../../test/Microsoft.DotNet.Cli.Analyzers.Tests) use compiler/workspace
 fixtures, not the redist SDK, and run through the
-[`run-tests` workflow](../../.github/skills/run-tests/SKILL.md) with
+[`scripts/RunTests.cs`](../../scripts/RunTests.cs) with
 `--skip-redist-check`.
 
 ### .NET Core Global Tools
