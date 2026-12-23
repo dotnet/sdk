@@ -714,6 +714,7 @@ public class RunCommand
 
         static ProcessCommand CreateCommandFromRunProperties(RunProperties runProperties)
         {
+            runProperties = runProperties.WithCurrentMuxer();
             CommandSpec commandSpec = new(runProperties.Command, runProperties.Arguments);
 
             var command = CommandFactoryUsingResolver.Create(commandSpec);

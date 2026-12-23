@@ -148,6 +148,21 @@ internal static class AotRunCommand
                 validatedRunProperties?.Arguments,
                 applicationArguments);
             command = launchInfo.Command;
+            if (validatedRunProperties is { UsesDefaultDotnetHost: true })
+            {
+                // Match managed 'dotnet run': launch the current muxer rather than whichever 'dotnet' is on PATH.
+                if (string.IsNullOrEmpty(NativeEntryPoint.DotnetRoot))
+                {
+                    throw CreateManagedFallbackException("the dotnet root could not be determined");
+                }
+
+                string muxerFileName = Muxer.MuxerName + Constants.ExeSuffix;
+                string? sdkRoot = Path.GetDirectoryName(Path.GetDirectoryName(SdkPaths.SdkDirectory.TrimEnd(Path.DirectorySeparatorChar)));
+                string? sdkMuxerPath = sdkRoot is null ? null : Path.Combine(sdkRoot, muxerFileName);
+                command = sdkMuxerPath is not null && File.Exists(sdkMuxerPath)
+                    ? sdkMuxerPath
+                    : Path.Combine(NativeEntryPoint.DotnetRoot, muxerFileName);
+            }
             commandArguments = CommonRunHelpers.CombineRunArguments(
                 validatedRunProperties?.Arguments,
                 applicationArguments,

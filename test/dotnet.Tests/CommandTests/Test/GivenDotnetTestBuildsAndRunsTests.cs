@@ -1590,6 +1590,29 @@ namespace Microsoft.DotNet.Cli.Test.Tests
         }
 
         [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void RunMTPProjectWithUseAppHostFalse_UsesCurrentMuxerOnlyForSdkDefaultRunCommand(bool setRunCommandExplicitly)
+        {
+            TestAsset testInstance = TestAssetsManager.CopyTestAsset("TestProjectMTPWithUseAppHostFalse", identifier: setRunCommandExplicitly.ToString())
+                .WithSource();
+            string tracePath = Path.Combine(testInstance.Path, "trace.log");
+
+            string[] args = setRunCommandExplicitly ? ["-p:RunCommand=dotnet"] : [];
+            CommandResult result = new DotnetTestCommand(Log, disableNewOutput: false)
+                .WithWorkingDirectory(testInstance.Path)
+                .WithEnvironmentVariable("DOTNET_CLI_TEST_TRACEFILE", tracePath)
+                .Execute(args);
+
+            result.ExitCode.Should().Be(ExitCodes.Success);
+
+            // RunCommand defaults to a bare 'dotnet' when UseAppHost is false; 'dotnet test' must launch the muxer
+            // running it rather than resolving 'dotnet' from the process search path. An explicit value is kept.
+            string expectedRunCommand = setRunCommandExplicitly ? "dotnet" : SdkTestContext.Current.ToolsetUnderTest.DotNetHostPath;
+            File.ReadAllText(tracePath).Should().Contain($"RunCommand: {expectedRunCommand}{Environment.NewLine}");
+        }
+
+        [TestMethod]
         [DataRow("3", ExitCodes.Success)]
         [DataRow("5", ExitCodes.Success)]
         [DataRow("7", ExitCodes.Success)]

@@ -1467,7 +1467,10 @@ Copyright (c) .NET Foundation. All rights reserved.
 
     <When Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp' and '$(_IsExecutable)' == 'true'">
       <PropertyGroup Condition="'$(UseAppHost)' != 'true'">
-        <!-- TODO: https://github.com/dotnet/sdk/issues/20 Need to get the DotNetHost path from MSBuild -->
+        <!-- TODO: https://github.com/dotnet/sdk/issues/20 Need to get the DotNetHost path from MSBuild.
+             Until then, mark the SDK-provided default so 'dotnet run' and 'dotnet test' can launch the current
+             muxer instead, while leaving a RunCommand explicitly set to 'dotnet' unchanged. -->
+        <_RunCommandIsDefaultDotnetHost Condition="'$(RunCommand)' == ''">true</_RunCommandIsDefaultDotnetHost>
         <RunCommand Condition="'$(RunCommand)' == ''">dotnet</RunCommand>
 
         <_NetCoreRunArguments>exec &quot;$(TargetPath)&quot;</_NetCoreRunArguments>
