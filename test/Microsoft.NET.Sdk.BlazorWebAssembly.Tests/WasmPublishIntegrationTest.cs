@@ -49,7 +49,7 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
             };
 
             publishDirectory.Should().HaveFiles(expectedFiles);
-            AssertRuntimeConfigDiagnostics(Path.Combine(publishDirectory.FullName, "blazorwasm-minimal.runtimeconfig.json"), metrics: false, diagnostics: false);
+            AssertRuntimeConfigDiagnostics(Path.Combine(publishDirectory.FullName, "blazorwasm-minimal.runtimeconfig.json"), metrics: false, diagnostics: false, activitySource: false);
 
             // Verify web.config
             var content = File.ReadAllText(Path.Combine(publishDirectory.ToString(), "web.config"));
@@ -65,12 +65,13 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
         [DataRow(null, null, true, null, true, true)]
         [DataRow("false", null, true, null, false, false)]
         [DataRow(null, null, true, "false", false, true)]
+        [DataRow(null, null, false, "true", true, false)]
         public void Publish_ResolvesBlazorDiagnosticsWithoutChangingBuildConfiguration(
-            string diagnosticsEnabled, string metricsSupport, bool withOpenTelemetry, string publishMetricsSupport,
+            string diagnosticsEnabled, string metricsSupport, bool withOpenTelemetry, string publishFeatureSupport,
             bool expectedPublishMetrics, bool expectedPublishDiagnostics)
         {
             var testInstance = CreateAspNetSdkTestAsset("BlazorWasmMinimal",
-                    identifier: $"{diagnosticsEnabled ?? "default"}_{withOpenTelemetry}_{publishMetricsSupport ?? "default"}")
+                    identifier: $"{diagnosticsEnabled ?? "default"}_{withOpenTelemetry}_{publishFeatureSupport ?? "default"}")
                 .WithProjectChanges((_, project) =>
                 {
                     var properties = new XElement("PropertyGroup", new XElement("WasmFingerprintAssets", false));
@@ -100,13 +101,13 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
             AssertRuntimeConfigDiagnostics(buildConfig, metricsSupport is null && diagnosticsEnabled != "false", diagnosticsEnabled != "false");
 
             var publish = CreatePublishCommand(testInstance);
-            string[] publishArgs = publishMetricsSupport is null
+            string[] publishArgs = publishFeatureSupport is null
                 ? ["-p:NoBuild=true"]
-                : ["-p:NoBuild=true", $"-p:MetricsSupport={publishMetricsSupport}"];
+                : ["-p:NoBuild=true", $"-p:MetricsSupport={publishFeatureSupport}", $"-p:ActivitySourceSupport={publishFeatureSupport}"];
             ExecuteCommand(publish, publishArgs).Should().Pass();
 
             File.ReadAllText(buildConfig).Should().Be(originalConfig);
-            AssertPublishDiagnostics(publish, expectedPublishMetrics, expectedPublishDiagnostics);
+            AssertPublishDiagnostics(publish, expectedPublishMetrics, expectedPublishDiagnostics, activitySource: publishFeatureSupport is null ? null : bool.Parse(publishFeatureSupport));
         }
 
         [TestMethod]
@@ -137,9 +138,10 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
 
         [TestMethod]
         [CoreMSBuildOnly]
-        [DataRow("BlazorWebAssemblyDiagnosticsEnabled", true, true)]
-        [DataRow("MetricsSupport", true, false)]
-        public void Publish_RespectsBlazorDiagnosticsInPublishProfile(string property, bool expectedMetrics, bool expectedDiagnostics)
+        [DataRow("BlazorWebAssemblyDiagnosticsEnabled", true, true, true)]
+        [DataRow("MetricsSupport", true, false, false)]
+        [DataRow("ActivitySourceSupport", false, false, true)]
+        public void Publish_RespectsBlazorDiagnosticsInPublishProfile(string property, bool expectedMetrics, bool expectedDiagnostics, bool expectedActivitySource)
         {
             var testInstance = CreateAspNetSdkTestAsset("BlazorWasmMinimal", identifier: property)
                 .WithProjectChanges((_, project) =>
@@ -155,8 +157,8 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
             var publish = CreatePublishCommand(testInstance);
             ExecuteCommand(publish, "-p:PublishProfile=Diagnostics").Should().Pass();
 
-            AssertPublishDiagnostics(publish, expectedMetrics, expectedDiagnostics);
-            AssertRuntimeConfigDiagnostics(Path.Combine(publish.GetOutputDirectory(DefaultTfm).FullName, "blazorwasm-minimal.runtimeconfig.json"), expectedMetrics, expectedDiagnostics);
+            AssertPublishDiagnostics(publish, expectedMetrics, expectedDiagnostics, expectedActivitySource);
+            AssertRuntimeConfigDiagnostics(Path.Combine(publish.GetOutputDirectory(DefaultTfm).FullName, "blazorwasm-minimal.runtimeconfig.json"), expectedMetrics, expectedDiagnostics, expectedActivitySource);
 
             // A later build without the profile regenerates the build runtimeconfig with the build defaults.
             var build = CreateBuildCommand(testInstance);
@@ -177,7 +179,7 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
                     new XAttribute("Overwrite", "true"))));
         }
 
-        private static void AssertPublishDiagnostics(MSBuildCommand publish, bool metrics, bool diagnostics)
+        private static void AssertPublishDiagnostics(MSBuildCommand publish, bool metrics, bool diagnostics, bool? activitySource = null)
         {
             var options = File.ReadAllLines(Path.Combine(publish.ProjectRootPath, PublishHostOptionsFile))
                 .Select(line => line.Split('=', 2))
@@ -185,15 +187,22 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
             options["System.Diagnostics.Metrics.Meter.IsSupported"].Should().Be(metrics ? "true" : "false");
             options["System.Diagnostics.Tracing.EventSource.IsSupported"].Should().Be(diagnostics ? "true" : "false");
             options["System.Net.Http.EnableActivityPropagation"].Should().Be(diagnostics ? "true" : "false");
+            options["System.Diagnostics.ActivitySource.IsSupported"].Should().Be((activitySource ?? diagnostics) ? "true" : "false");
         }
 
-        private static void AssertRuntimeConfigDiagnostics(string runtimeConfigPath, bool metrics, bool diagnostics)
+        private static void AssertRuntimeConfigDiagnostics(string runtimeConfigPath, bool metrics, bool diagnostics, bool? activitySource = null)
         {
             using var config = JsonDocument.Parse(File.ReadAllText(runtimeConfigPath));
             var options = config.RootElement.GetProperty("runtimeOptions").GetProperty("configProperties");
             options.GetProperty("System.Diagnostics.Metrics.Meter.IsSupported").GetBoolean().Should().Be(metrics);
             options.GetProperty("System.Diagnostics.Tracing.EventSource.IsSupported").GetBoolean().Should().Be(diagnostics);
             options.GetProperty("System.Net.Http.EnableActivityPropagation").GetBoolean().Should().Be(diagnostics);
+            bool hasActivitySource = options.TryGetProperty("System.Diagnostics.ActivitySource.IsSupported", out var activitySourceOption);
+            hasActivitySource.Should().Be(activitySource.HasValue);
+            if (activitySource.HasValue)
+            {
+                activitySourceOption.GetBoolean().Should().Be(activitySource.Value);
+            }
         }
 
         [TestMethod]
@@ -757,7 +766,7 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
                 "RazorClassLibrary.dll",
                 "blazorwasm.dll"
             });
-            AssertRuntimeConfigDiagnostics(Path.Combine(publishOutputDirectory.FullName, "blazorwasm.runtimeconfig.json"), metrics: false, diagnostics: false);
+            AssertRuntimeConfigDiagnostics(Path.Combine(publishOutputDirectory.FullName, "blazorwasm.runtimeconfig.json"), metrics: false, diagnostics: false, activitySource: false);
 
             var blazorPublishDirectory = Path.Combine(publishOutputDirectory.ToString(), "wwwroot");
             publishOutputDirectory.Should().HaveFiles(new[]
