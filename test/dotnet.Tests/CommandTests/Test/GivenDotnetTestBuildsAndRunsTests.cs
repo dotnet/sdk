@@ -34,6 +34,29 @@ namespace Microsoft.DotNet.Cli.Test.Tests
         }
 
         [TestMethod]
+        public void RunIncludesDefaultCompileItemsWhenComputingRunArguments()
+        {
+            TestAsset testInstance = TestAssetsManager.CopyTestAsset(
+                    "TestProjectWithTests",
+                    nameof(RunIncludesDefaultCompileItemsWhenComputingRunArguments))
+                .WithSource();
+            File.WriteAllText(Path.Combine(testInstance.Path, "Directory.Build.targets"), """
+                <Project>
+                  <Target Name="VerifyDefaultCompileItems" BeforeTargets="ComputeRunArguments">
+                    <Error Condition="'@(Compile->WithMetadataValue('Identity', 'Program.cs'))' == ''"
+                           Text="ComputeRunArguments must include SDK default Compile items." />
+                  </Target>
+                </Project>
+                """);
+
+            new DotnetTestCommand(Log, disableNewOutput: false)
+                .WithWorkingDirectory(testInstance.Path)
+                .Execute("--project", "TestProject.csproj", "--no-progress")
+                .Should()
+                .Pass();
+        }
+
+        [TestMethod]
         [DataRow(false)]
         [DataRow(true)]
         public void RunNoBuildWithInvocationLifetimeMetadata_DoesNotActivateCoordination(bool handlersDeclared)
