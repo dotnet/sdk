@@ -2211,6 +2211,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
             // Use the original method definition for interprocedural analysis as the ControlFlowGraph can only be created for the original definition.
             invokedMethod = invokedMethod.OriginalDefinition;
+            bool isDelegateInvocation = originalOperation is IInvocationOperation { TargetMethod.MethodKind: MethodKind.DelegateInvoke };
 
             // Bail out if configured not to execute interprocedural analysis.
             var skipInterproceduralAnalysis = !isLambdaOrLocalFunction && InterproceduralAnalysisKind == InterproceduralAnalysisKind.None ||
@@ -2500,6 +2501,17 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
                 ImmutableDictionary<IParameterSymbol, ArgumentInfo<TAbstractAnalysisValue>> GetArgumentValues(ref (AnalysisEntity? entity, PointsToAbstractValue pointsToValue)? invocationInstance)
                 {
+                    if (isDelegateInvocation && invokedMethod.Parameters.IsEmpty && !arguments.IsEmpty)
+                    {
+                        // VB relaxed delegates can bind to a parameterless target and discard all arguments.
+                        foreach (var argument in arguments)
+                        {
+                            _pendingArgumentsToReset.Remove(argument);
+                        }
+
+                        return ImmutableDictionary<IParameterSymbol, ArgumentInfo<TAbstractAnalysisValue>>.Empty;
+                    }
+
                     var builder = PooledDictionary<IParameterSymbol, ArgumentInfo<TAbstractAnalysisValue>>.GetInstance();
                     var isExtensionMethodInvocationWithOneLessArgument = invokedMethod.IsExtensionMethod && arguments.Length == invokedMethod.Parameters.Length - 1;
 

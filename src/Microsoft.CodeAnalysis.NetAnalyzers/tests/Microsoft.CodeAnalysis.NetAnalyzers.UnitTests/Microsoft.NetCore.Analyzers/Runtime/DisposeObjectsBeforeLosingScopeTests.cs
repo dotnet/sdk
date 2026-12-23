@@ -26,6 +26,138 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public partial class DisposeObjectsBeforeLosingScopeTests
     {
+        [TestMethod]
+        [WorkItem(56639, "https://github.com/dotnet/sdk/issues/56639")]
+        public async Task PrimaryConstructorTransfersOwnershipOfStoredResourceAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = CSharpLanguageVersion.CSharp12,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestCode = """
+                    using System;
+
+                    public sealed class Resource : IDisposable { public void Dispose() { } }
+                    public sealed class ByProperty(Resource resource) { public Resource Value { get; } = resource; }
+                    public sealed class ByField<T>(T resource) { public readonly object Value = (object)resource; }
+                    public sealed class Captured(Resource resource) { public Resource GetValue() { return resource; } }
+                    public sealed record Positional(Resource Value);
+                    public sealed class PartiallyStored(Resource stored, Resource used)
+                    {
+                        public Resource Value { get; } = stored;
+                        public int Code { get; } = used.GetHashCode();
+                    }
+                    public sealed class Explicit
+                    {
+                        public Explicit(Resource resource) { Value = resource; }
+                        public Resource Value { get; }
+                    }
+
+                    public static class Use
+                    {
+                        public static ByProperty A() => new(new Resource());
+                        public static ByField<Resource> B() => new(new Resource());
+                        public static Captured C() => new(new Resource());
+                        public static Positional D() => new(new Resource());
+                        public static PartiallyStored E() => new(used: {|#0:new Resource()|}, stored: new Resource());
+                        public static Explicit F() => new(new Resource());
+                    }
+                    """,
+                ExpectedDiagnostics =
+                {
+                    VerifyCS.Diagnostic(DisposeObjectsBeforeLosingScope.NotDisposedRule).WithLocation(0).WithArguments("new Resource()"),
+                },
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        [WorkItem(50311, "https://github.com/dotnet/sdk/issues/50311")]
+        public async Task JsonDocumentParseReturnsOwnedDocumentAsync()
+        {
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestCode = """
+                    using System;
+                    using System.IO;
+                    using System.Text.Json;
+
+                    class C
+                    {
+                        void UseRootElement(string input)
+                        {
+                            JsonElement element = {|#0:JsonDocument.Parse(input)|}.RootElement;
+                            Console.WriteLine(element.ValueKind);
+                        }
+
+                        JsonElement ParseAndDispose(string input)
+                        {
+                            using (var document = JsonDocument.Parse(input))
+                                return document.RootElement.Clone();
+                        }
+
+                        JsonDocument TransferOwnership(string input) => JsonDocument.Parse(input);
+
+                        void ParseDoesNotTakeStreamOwnership(string path)
+                        {
+                            var stream = {|#1:File.OpenRead(path)|};
+                            using (JsonDocument.Parse(stream)) { }
+                        }
+                    }
+                    """,
+                ExpectedDiagnostics =
+                {
+                    VerifyCS.Diagnostic(DisposeObjectsBeforeLosingScope.NotDisposedRule).WithLocation(0).WithArguments("JsonDocument.Parse(input)"),
+                    VerifyCS.Diagnostic(DisposeObjectsBeforeLosingScope.NotDisposedRule).WithLocation(1).WithArguments("File.OpenRead(path)"),
+                },
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        [WorkItem(6688, "https://github.com/dotnet/roslyn-analyzers/issues/6688")]
+        public async Task ProcessFactoriesReturnOwnedProcessesCSharpAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System.Diagnostics;
+
+                public class C
+                {
+                    public void Leak(int id)
+                    {
+                        var current = {|#0:Process.GetCurrentProcess()|};
+                        var byId = {|#1:Process.GetProcessById(id)|};
+                    }
+
+                    public Process TransferOwnership(int id) => Process.GetProcessById(id);
+
+                    public void Dispose()
+                    {
+                        using (Process.GetCurrentProcess()) { }
+                    }
+                }
+                """,
+                VerifyCS.Diagnostic(DisposeObjectsBeforeLosingScope.NotDisposedRule).WithLocation(0).WithArguments("Process.GetCurrentProcess()"),
+                VerifyCS.Diagnostic(DisposeObjectsBeforeLosingScope.NotDisposedRule).WithLocation(1).WithArguments("Process.GetProcessById(id)"));
+        }
+
+        [TestMethod]
+        [WorkItem(6688, "https://github.com/dotnet/roslyn-analyzers/issues/6688")]
+        public async Task ProcessFactoriesReturnOwnedProcessesVisualBasicAsync()
+        {
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Imports System.Diagnostics
+
+                Public Class C
+                    Public Sub Leak(id As Integer)
+                        Dim byId = {|#0:Process.GetProcessById(id)|}
+                        Using current = Process.GetCurrentProcess()
+                        End Using
+                    End Sub
+                End Class
+                """,
+                VerifyVB.Diagnostic(DisposeObjectsBeforeLosingScope.NotDisposedRule).WithLocation(0).WithArguments("Process.GetProcessById(id)"));
+        }
+
         private static DiagnosticResult GetCSharpResultAt(int line, int column, DiagnosticDescriptor rule, params string[] arguments)
 #pragma warning disable RS0030 // Do not use banned APIs
            => VerifyCS.Diagnostic(rule)
@@ -6652,6 +6784,39 @@ Module Test
         a.Dispose()
     End Sub
 End Module");
+        }
+
+        [TestMethod, WorkItem(3031, "https://github.com/dotnet/roslyn-analyzers/issues/3031")]
+        public async Task RelaxedDelegateInvocation_TracksDisposalAsync()
+        {
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Imports System
+
+                Public Class Sample
+                    Public Shared Sub Run()
+                        Dim resource As New Resource()
+                        Dim callback As Action(Of Integer) =
+                            Sub()
+                                resource.Dispose()
+                            End Sub
+                        callback(1)
+                    End Sub
+
+                    Public Shared Sub WithoutDisposal()
+                        Dim callback As Action(Of Resource) = Sub()
+                                                              End Sub
+                        callback({|#0:New Resource()|})
+                    End Sub
+                End Class
+
+                Public Class Resource
+                    Implements IDisposable
+
+                    Public Sub Dispose() Implements IDisposable.Dispose
+                    End Sub
+                End Class
+                """, VerifyVB.Diagnostic(DisposeObjectsBeforeLosingScope.NotDisposedRule)
+                    .WithLocation(0).WithArguments("New Resource()"));
         }
 
         [TestMethod]
