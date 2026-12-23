@@ -53,7 +53,7 @@ test('fixed ignore template and code-owned labels include pinned evidence and ac
         `https://github.com/dotnet/sdk/blob/${headSha}/test/Tests/FeatureTests.cs#L42-L42`,
         input.sourceExcerpt, 'issue closed as completed at 2026-08-01T12:00:00Z',
         `Original source URL: <${blocker}?source=repo#x>`, input.additionalConditions[0],
-        'Remove the relevant Ignore', '[run-tests skill](https://github.com/dotnet/sdk/blob/main/.agents/skills/run-tests/SKILL.md)', 'tests actually execute',
+        'Remove the relevant Ignore', '[test runner](https://github.com/dotnet/sdk/blob/main/scripts/RunTests.cs)', 'tests actually execute',
         'selecting zero tests', 'retain the new failure evidence',
     ]) {
         assert.ok(payload.body.includes(expected), expected);

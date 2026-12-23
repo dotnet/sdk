@@ -881,6 +881,23 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     """, TestContext.CancellationToken);
         }
 
+        [TestMethod, WorkItem(54089, "https://github.com/dotnet/sdk/issues/54089")]
+        public async Task CA1001BasicTestWithDisposableAutoPropertyBackingFieldAssignmentAsync()
+        {
+            // Visual Basic code can assign an auto-property's implicit backing field directly.
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Imports System.IO
+
+                Public Class [|Class1|]
+                    Public Property DataStream As MemoryStream
+
+                    Public Sub New()
+                        _DataStream = New MemoryStream()
+                    End Sub
+                End Class
+                """, TestContext.CancellationToken);
+        }
+
         [TestMethod]
         public async Task CA1001BasicTestWithStaticDisposableAutoPropertyAsync()
         {

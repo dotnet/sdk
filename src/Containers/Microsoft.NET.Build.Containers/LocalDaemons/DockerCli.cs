@@ -80,7 +80,7 @@ internal sealed class DockerCli
         string? command = await GetCommandAsync(cancellationToken);
         if (command is null)
         {
-            throw new NotImplementedException(Resource.FormatString(Strings.ContainerRuntimeProcessCreationFailed, Commands));
+            throw new NotImplementedException(Resource.FormatString(nameof(Strings.ContainerRuntimeProcessCreationFailed), Commands));
         }
 
         _fullCommandPath = FindFullPathFromPath(command);
