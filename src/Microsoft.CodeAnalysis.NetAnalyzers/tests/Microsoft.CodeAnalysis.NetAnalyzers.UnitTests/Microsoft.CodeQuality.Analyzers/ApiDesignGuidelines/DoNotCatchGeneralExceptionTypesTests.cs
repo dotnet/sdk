@@ -75,6 +75,49 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
         }
 
         [TestMethod]
+        public async Task CSharp_ReturningFaultedTaskFromAsyncLambdaDoesNotPropagateTheCaughtExceptionAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+                using System.Threading.Tasks;
+
+                class C
+                {
+                    public Func<Task<Task>> CreateCallback() => async () =>
+                    {
+                        try { return await WorkAsync(); }
+                        [|catch|] (Exception ex) { return Task.FromException(ex); }
+                    };
+
+                    private static Task<Task> WorkAsync() => throw new InvalidOperationException();
+                }
+                """);
+        }
+
+        [TestMethod]
+        public async Task Basic_ReturningFaultedTaskFromAsyncMethodDoesNotPropagateTheCaughtExceptionAsync()
+        {
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Imports System
+                Imports System.Threading.Tasks
+
+                Class C
+                    Public Async Function M() As Task(Of Task)
+                        Try
+                            Return Await WorkAsync()
+                        [|Catch|] ex As Exception
+                            Return Task.FromException(ex)
+                        End Try
+                    End Function
+
+                    Private Shared Function WorkAsync() As Task(Of Task)
+                        Throw New InvalidOperationException()
+                    End Function
+                End Class
+                """);
+        }
+
+        [TestMethod]
         public async Task CSharp_Diagnostic_GeneralCatchAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(@"

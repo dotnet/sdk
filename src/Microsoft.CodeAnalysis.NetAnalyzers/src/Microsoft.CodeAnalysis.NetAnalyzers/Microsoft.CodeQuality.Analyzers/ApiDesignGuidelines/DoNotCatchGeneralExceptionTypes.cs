@@ -59,7 +59,9 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
                     } &&
                     SymbolEqualityComparer.Default.Equals(targetMethod.ContainingType, taskType) &&
                     exceptionArgument.WalkDownConversion(static c => c.IsImplicit && c.Conversion.IsReference) is ILocalReferenceOperation reference &&
-                    SymbolEqualityComparer.Default.Equals(reference.Local, exception);
+                    SymbolEqualityComparer.Default.Equals(reference.Local, exception) &&
+                    // An async return wraps the faulted task as a successful result.
+                    catchClause.SemanticModel?.GetEnclosingSymbol(catchClause.Syntax.SpanStart) is IMethodSymbol { IsAsync: false };
             }
         }
 
