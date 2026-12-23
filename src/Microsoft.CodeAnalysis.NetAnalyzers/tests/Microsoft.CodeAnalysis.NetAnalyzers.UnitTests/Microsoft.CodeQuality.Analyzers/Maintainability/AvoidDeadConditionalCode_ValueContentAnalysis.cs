@@ -3256,6 +3256,198 @@ public static class C
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
         [TestMethod]
+        public async Task DelegateInvocationWithLambdaTargets_EachTargetAnalyzed_NoDiagnosticAsync()
+        {
+            // Each target must be analyzed with its own interprocedural results. Before the fix, both targets were
+            // analyzed with one target's results, so 'x' looked like a constant and 'x == 1' was reported as always
+            // true or always false, depending on hash set order.
+            await VerifyCSharpAnalyzerAsync("""
+                using System;
+
+                class C
+                {
+                    void M(bool flag)
+                    {
+                        Func<int> f;
+                        if (flag)
+                            f = () => 1;
+                        else
+                            f = () => 2;
+
+                        var x = f();
+                        if (x == 1)
+                        {
+                        }
+                    }
+                }
+                """);
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task DelegateInvocationWithSameMethodOnDifferentReceivers_EachTargetAnalyzed_NoDiagnosticAsync()
+        {
+            // Both targets are 'Reader.Read', so the results must also be told apart by the receiver.
+            // 'Read' has a single return statement, because the values of all return statements are merged, reachable or not.
+            await VerifyCSharpContextSensitiveAnalyzerAsync("""
+                using System;
+
+                class Reader
+                {
+                    public object Value;
+
+                    public int Read()
+                    {
+                        var result = 1;
+                        if (Value != null)
+                            result = 2;
+
+                        return result;
+                    }
+                }
+
+                class C
+                {
+                    void M(bool flag)
+                    {
+                        var a = new Reader { Value = null };
+                        var b = new Reader { Value = new object() };
+
+                        Func<int> f;
+                        if (flag)
+                            f = a.Read;
+                        else
+                            f = b.Read;
+
+                        var x = f();
+                        if (x == 1)
+                        {
+                        }
+                    }
+                }
+                """);
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task DelegateInvocationWithLambdaTargets_DifferentPredicates_NoDiagnosticAsync()
+        {
+            // One target always returns true and the other always returns false for this argument.
+            await VerifyCSharpAnalyzerAsync("""
+                using System;
+
+                class C
+                {
+                    void M(bool flag)
+                    {
+                        Func<int, bool> f;
+                        if (flag)
+                            f = n => n == 1;
+                        else
+                            f = n => n == 2;
+
+                        if (f(1))
+                        {
+                        }
+                    }
+                }
+                """);
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task DelegateInvocationWithUnanalyzedTarget_PredicateIsUnknown_NoDiagnosticAsync()
+        {
+            // 'Virtual' is not analyzed, because its runtime target is not known, so the result of 'f(1)' is not known either.
+            await VerifyCSharpContextSensitiveAnalyzerAsync("""
+                using System;
+
+                class C
+                {
+                    protected virtual bool Virtual(int n) => n == 2;
+
+                    private bool IsOne(int n) => n == 1;
+
+                    void M(bool flag)
+                    {
+                        Func<int, bool> f;
+                        if (flag)
+                            f = IsOne;
+                        else
+                            f = Virtual;
+
+                        if (f(1))
+                        {
+                        }
+                    }
+                }
+                """);
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task DelegateInvocationWithUnanalyzedTarget_ArgumentIsReset_NoDiagnosticAsync()
+        {
+            // 'Virtual' is not analyzed, so it may change the argument, even though 'Keep' does not.
+            await VerifyCSharpContextSensitiveAnalyzerAsync("""
+                using System;
+
+                class Box
+                {
+                    public object Value;
+                }
+
+                class C
+                {
+                    protected virtual void Virtual(Box box) => box.Value = new object();
+
+                    private void Keep(Box box) { }
+
+                    void M(bool flag)
+                    {
+                        Action<Box> f;
+                        if (flag)
+                            f = Keep;
+                        else
+                            f = Virtual;
+
+                        var box = new Box { Value = null };
+                        f(box);
+                        if (box.Value == null)
+                        {
+                        }
+                    }
+                }
+                """);
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task DelegateInvocationWithLambdaTargets_SamePredicate_DiagnosticAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                using System;
+
+                class C
+                {
+                    void M(bool flag)
+                    {
+                        Func<int, bool> f;
+                        if (flag)
+                            f = n => n == 1;
+                        else
+                            f = n => n != 2;
+
+                        var x = f(1);
+                    }
+                }
+                """,
+            // Test0.cs(13,17): warning CA1508: 'f(1)' is always 'true'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(13, 17, "f(1)", "true"));
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
         public async Task LocalFunctionInvocation_StaticLocalUsesCallerAliasesAsync()
         {
             await VerifyCSharpContextSensitiveAnalyzerAsync("""
