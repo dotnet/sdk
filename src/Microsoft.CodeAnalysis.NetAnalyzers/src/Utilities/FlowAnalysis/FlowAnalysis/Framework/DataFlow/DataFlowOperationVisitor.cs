@@ -1400,7 +1400,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 OperationKind.FlowCaptureReference or
                 OperationKind.IsPattern);
 
-            if (FlowBranchConditionKind == ControlFlowConditionKind.None || !IsRootOfCondition())
+            if (FlowBranchConditionKind == ControlFlowConditionKind.None || !IsRootOfCondition(operation))
             {
                 // Operation is a predicate which is not a conditional.
                 // For example, "x = operation", where operation is "a == b".
@@ -1489,33 +1489,6 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             return;
 
             // local functions
-            bool IsRootOfCondition()
-            {
-                // Special case for contract check argument
-                if (operation.Kind == OperationKind.Argument)
-                {
-                    Debug.Assert(IsContractCheckArgument((IArgumentOperation)operation));
-                    return true;
-                }
-
-                var current = operation.Parent;
-                while (current != null)
-                {
-                    switch (current.Kind)
-                    {
-                        case OperationKind.Conversion:
-                        case OperationKind.Parenthesized:
-                            current = current.Parent;
-                            continue;
-
-                        default:
-                            return false;
-                    }
-                }
-
-                return current == null;
-            }
-
             AnalysisEntity? GetPredicatedFlowCaptureEntity()
             {
                 var current = operation.Parent;
@@ -1545,6 +1518,33 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
                 return null;
             }
+        }
+
+        private bool IsRootOfCondition(IOperation operation)
+        {
+            // Special case for contract check argument
+            if (operation.Kind == OperationKind.Argument)
+            {
+                Debug.Assert(IsContractCheckArgument((IArgumentOperation)operation));
+                return true;
+            }
+
+            var current = operation.Parent;
+            while (current != null)
+            {
+                switch (current.Kind)
+                {
+                    case OperationKind.Conversion:
+                    case OperationKind.Parenthesized:
+                        current = current.Parent;
+                        continue;
+
+                    default:
+                        return false;
+                }
+            }
+
+            return current == null;
         }
 
         private void PerformPredicateAnalysisCore(IOperation operation, TAnalysisData targetAnalysisData)
@@ -2371,12 +2371,38 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
             if (PredicateAnalysis)
             {
-                SetPredicateValueKind(originalOperation, CurrentAnalysisData, analysisResult.ReturnValueAndPredicateKind.Value.PredicateValueKind);
+                SetPredicateValueKindForInvokedMethod(analysisResult.ReturnValueAndPredicateKind.Value.PredicateValueKind);
             }
 
             return analysisResult.ReturnValueAndPredicateKind.Value.Value;
 
             // Local functions
+            void SetPredicateValueKindForInvokedMethod(PredicateValueKind predicateValueKind)
+            {
+                if (FlowBranchConditionKind != ControlFlowConditionKind.None && IsRootOfCondition(originalOperation))
+                {
+                    // 'predicateValueKind' describes the returned value, but 'SetPredicateValueKind' expects the result of the
+                    // condition for the current branch.
+                    if (FlowBranchConditionKind == ControlFlowConditionKind.WhenFalse)
+                    {
+                        predicateValueKind = predicateValueKind switch
+                        {
+                            PredicateValueKind.AlwaysTrue => PredicateValueKind.AlwaysFalse,
+                            PredicateValueKind.AlwaysFalse => PredicateValueKind.AlwaysTrue,
+                            _ => predicateValueKind,
+                        };
+                    }
+
+                    SetPredicateValueKind(originalOperation, CurrentAnalysisData, predicateValueKind);
+                }
+                else if (predicateValueKind != PredicateValueKind.Unknown ||
+                    _predicateValueKindCacheBuilder.ContainsKey(originalOperation))
+                {
+                    // The returned value does not decide a branch, so it does not affect reachability.
+                    _predicateValueKindCacheBuilder[originalOperation] = predicateValueKind;
+                }
+            }
+
             TAbstractAnalysisValue ResetAnalysisDataAndReturnDefaultValue()
             {
                 var hasEscapes = MarkEscapedLambdasAndLocalFunctionsFromArguments();
