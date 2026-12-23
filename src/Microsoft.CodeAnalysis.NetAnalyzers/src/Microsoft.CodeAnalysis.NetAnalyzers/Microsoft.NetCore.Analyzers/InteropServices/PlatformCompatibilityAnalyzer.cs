@@ -1359,42 +1359,50 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
                 return;
             }
 
-            var symbol = GetOperationSymbol(operation);
-
-            if (symbol == null || symbol is ITypeSymbol type && type.SpecialType != SpecialType.None)
+            CheckOperationSymbol(GetOperationSymbol(operation));
+            if (operation is ICompoundAssignmentOperation compoundAssignment)
             {
-                return;
+                CheckOperationSymbol(compoundAssignment.InConversion.MethodSymbol);
+                CheckOperationSymbol(compoundAssignment.OutConversion.MethodSymbol);
             }
 
-            CheckOperationAttributes(symbol, checkParents: true);
-
-            if (symbol is IPropertySymbol property)
+            void CheckOperationSymbol(ISymbol? symbol)
             {
-                foreach (var accessor in GetPropertyAccessors(property, operation))
+                if (symbol == null || symbol is ITypeSymbol type && type.SpecialType != SpecialType.None)
                 {
+                    return;
+                }
+
+                CheckOperationAttributes(symbol, checkParents: true);
+
+                if (symbol is IPropertySymbol property)
+                {
+                    foreach (var accessor in GetPropertyAccessors(property, operation))
+                    {
+                        if (accessor != null)
+                        {
+                            CheckOperationAttributes(accessor, checkParents: false);
+                        }
+                    }
+                }
+                else if (symbol is IEventSymbol iEvent)
+                {
+                    var accessor = GetEventAccessor(iEvent, operation);
+
                     if (accessor != null)
                     {
                         CheckOperationAttributes(accessor, checkParents: false);
                     }
                 }
-            }
-            else if (symbol is IEventSymbol iEvent)
-            {
-                var accessor = GetEventAccessor(iEvent, operation);
-
-                if (accessor != null)
+                else if (symbol is IMethodSymbol method && method.IsGenericMethod)
                 {
-                    CheckOperationAttributes(accessor, checkParents: false);
+                    CheckTypeArguments(method.TypeArguments);
                 }
-            }
-            else if (symbol is IMethodSymbol method && method.IsGenericMethod)
-            {
-                CheckTypeArguments(method.TypeArguments);
-            }
 
-            if (symbol.ContainingSymbol is INamedTypeSymbol namedType && namedType.IsGenericType)
-            {
-                CheckTypeArguments(namedType.TypeArguments);
+                if (symbol.ContainingSymbol is INamedTypeSymbol namedType && namedType.IsGenericType)
+                {
+                    CheckTypeArguments(namedType.TypeArguments);
+                }
             }
 
             void CheckTypeArguments(ImmutableArray<ITypeSymbol> typeArguments)

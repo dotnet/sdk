@@ -103,6 +103,43 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                 """);
         }
 
+        [TestMethod]
+        public async Task PlatformRestrictedCompoundAssignmentConversionAsync()
+        {
+            await VerifyAnalyzerCSAsync("""
+                using System;
+                using System.Runtime.Versioning;
+
+                public struct C
+                {
+                    public static int operator +(C left, C right) => 0;
+
+                    [SupportedOSPlatform("windows")]
+                    public static implicit operator C(int value) => default;
+
+                    [SupportedOSPlatform("windows")]
+                    public static implicit operator int(C value) => 0;
+
+                    public static void Call(C left, C right, D other)
+                    {
+                        [|left += right|];
+                        [|left += other|];
+
+                        if (OperatingSystem.IsWindows())
+                        {
+                            left += right;
+                            left += other;
+                        }
+                    }
+                }
+
+                public struct D
+                {
+                    public static C operator +(int left, D right) => default;
+                }
+                """);
+        }
+
         [TestMethod, Ignore("TODO need to be fixed: Test for for wrong arguments, not sure how to report the Compiler error diagnostic")]
         public async Task TestOsPlatformAttributesWithNonStringArgumentAsync()
         {

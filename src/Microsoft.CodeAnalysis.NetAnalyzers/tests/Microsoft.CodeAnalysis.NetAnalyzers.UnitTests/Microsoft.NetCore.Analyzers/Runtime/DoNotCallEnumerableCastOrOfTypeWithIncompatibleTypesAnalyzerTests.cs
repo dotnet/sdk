@@ -84,24 +84,59 @@ class C
         [WorkItem(52704, "https://github.com/dotnet/sdk/issues/52704")]
         public async Task PrimitiveArrayCanImplementBothEnumerableInterfaces_CSharpAsync()
         {
-            await VerifyCS.VerifyAnalyzerAsync("""
-                using System.Collections.Generic;
-                using System.Linq;
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestCode = """
+                    using System.Collections.Generic;
+                    using System.Linq;
 
-                class C
-                {
-                    void M(uint[] array, IEnumerable<uint> enumerable, List<uint> list)
+                    class C
                     {
-                        _ = array.Cast<int>();
-                        _ = enumerable.Cast<int>();
-                        _ = array.OfType<int>();
-                        _ = {|#0:array.Cast<long>()|};
-                        _ = {|#1:list.Cast<int>()|};
+                        void M(uint[] array, IEnumerable<uint> enumerable, List<uint> list)
+                        {
+                            _ = array.Cast<int>();
+                            _ = enumerable.Cast<int>();
+                            _ = array.OfType<int>();
+                            _ = {|#0:array.Cast<long>()|};
+                            _ = {|#1:list.Cast<int>()|};
+                        }
                     }
-                }
-                """,
-                VerifyCS.Diagnostic(castRule).WithLocation(0).WithArguments("uint", "long"),
-                VerifyCS.Diagnostic(castRule).WithLocation(1).WithArguments("uint", "int"));
+                    """,
+                ExpectedDiagnostics =
+                {
+                    VerifyCS.Diagnostic(castRule).WithLocation(0).WithArguments("uint", "long"),
+                    VerifyCS.Diagnostic(castRule).WithLocation(1).WithArguments("uint", "int"),
+                },
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        public async Task OfTypeChecksBoxedArrayElementsBeforeNet90Async()
+        {
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+                TestCode = """
+                    using System.Collections.Immutable;
+                    using System.Linq;
+
+                    class C
+                    {
+                        void M(uint[] array, ImmutableArray<uint> immutable)
+                        {
+                            _ = array.Cast<int>();
+                            _ = {|#0:array.OfType<int>()|};
+                            _ = {|#1:immutable.OfType<int>()|};
+                        }
+                    }
+                    """,
+                ExpectedDiagnostics =
+                {
+                    VerifyCS.Diagnostic(ofTypeRule).WithLocation(0).WithArguments("uint", "int"),
+                    VerifyCS.Diagnostic(ofTypeRule).WithLocation(1).WithArguments("uint", "int"),
+                },
+            }.RunAsync(CancellationToken.None);
         }
 
         [TestMethod]

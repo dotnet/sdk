@@ -86,6 +86,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                 }
 
                 var immutableArrayType = context.Compilation.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemCollectionsImmutableImmutableArray1);
+                // Enumerable.OfType started using the typed interface for non-nullable value types in .NET 9.
+                bool ofTypeUsesTypedSource = enumerableType.ContainingAssembly.Identity is { Name: "System.Linq", Version.Major: >= 9 };
 
                 context.RegisterOperationAction(context =>
                 {
@@ -183,9 +185,11 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                     }
 
                     var castTo = invocation.TargetMethod.TypeArguments[0];
+                    bool canUseTypedSource = rule == CastRule || ofTypeUsesTypedSource;
 
                     if (CastWillAlwaysFail(castFrom, castTo) &&
-                        !CanUseArrayInterface(context.Compilation, sourceType, castFrom, castTo, isImmutableArrayOfType))
+                        (!canUseTypedSource ||
+                            !CanUseArrayInterface(context.Compilation, sourceType, castFrom, castTo, isImmutableArrayOfType)))
                     {
                         context.ReportDiagnostic(invocation.CreateDiagnostic(rule, castFrom.ToDisplayString(), castTo.ToDisplayString()));
                     }
