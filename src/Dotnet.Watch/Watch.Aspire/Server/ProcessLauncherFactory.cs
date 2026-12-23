@@ -306,6 +306,7 @@ internal sealed class ProcessLauncherFactory(
                 Representation = project,
                 WorkingDirectory = Path.GetDirectoryName(request.EntryPoint) ?? throw new InvalidOperationException(),
                 Command = "run",
+                TargetFramework = request.TargetFramework,
                 CommandArguments = GetRunCommandArguments(request, _launchProfileName.Value),
                 LaunchEnvironmentVariables = request.EnvironmentVariables?.Select(e => (e.Key, e.Value))?.ToArray() ?? [],
                 LaunchProfileName = request.LaunchProfileName,

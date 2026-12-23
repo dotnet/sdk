@@ -18,6 +18,7 @@ internal sealed class AspireResourceLauncher(
     ImmutableArray<string> applicationArguments,
     IReadOnlyDictionary<string, string> environmentVariables,
     Optional<string?> launchProfileName,
+    string? targetFramework,
     TimeSpan pipeConnectionTimeout)
     : AspireLauncher(globalOptions, environmentOptions)
 {
@@ -34,6 +35,7 @@ internal sealed class AspireResourceLauncher(
     public ImmutableArray<string> ApplicationArguments => applicationArguments;
     public IReadOnlyDictionary<string, string> EnvironmentVariables => environmentVariables;
     public Optional<string?> LaunchProfileName => launchProfileName;
+    public string? TargetFramework => targetFramework;
 
     public static AspireResourceLauncher? TryCreate(ParseResult parseResult, AspireResourceCommandDefinition command)
     {
@@ -60,6 +62,7 @@ internal sealed class AspireResourceLauncher(
             applicationArguments: [.. applicationArguments],
             environmentVariables: environmentVariables,
             launchProfileName: noLaunchProfile ? Optional<string?>.NoValue : launchProfile,
+            targetFramework: parseResult.GetValue(command.FrameworkOption),
             pipeConnectionTimeout: AspireEnvironmentVariables.PipeConnectionTimeout);
     }
 
@@ -90,6 +93,7 @@ internal sealed class AspireResourceLauncher(
                 ApplicationArguments = ApplicationArguments,
                 EnvironmentVariables = EnvironmentVariables,
                 LaunchProfileName = LaunchProfileName,
+                TargetFramework = TargetFramework,
             };
 
             await pipeClient.WriteAsync(Version, cancellationToken);
