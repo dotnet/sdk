@@ -167,6 +167,9 @@ namespace Analyzer.Utilities.Extensions
             return symbol is INamedTypeSymbol namedTypeSymbol && namedTypeSymbol.IsExtension();
         }
 
+        public static IParameterSymbol? GetExtensionBlockReceiver(this ISymbol? symbol)
+            => symbol is { IsStatic: false, ContainingType: { } containingType } ? containingType.ExtensionParameter() : null;
+
         public static ImmutableArray<IParameterSymbol> GetParameters(this ISymbol? symbol)
         {
             return symbol switch

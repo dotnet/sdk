@@ -345,6 +345,29 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             ResetInstanceAnalysisDataCore(dependantAnalysisEntities);
         }
 
+        private protected override void ResetCapturedVariables(ControlFlowGraph cfg, IMethodSymbol method)
+        {
+            using var captures = cfg.OriginalOperation.GetCaptures(method);
+            foreach (var symbol in captures)
+            {
+                if (symbol.Kind == SymbolKind.NamedType)
+                {
+                    ResetReferenceTypeInstanceAnalysisData(ThisOrMePointsToAbstractValue);
+                }
+                else if (AnalysisEntityFactory.TryCreateForSymbolDeclaration(symbol, out var entity) && HasAbstractValue(entity))
+                {
+                    if (entity.Type.HasValueCopySemantics())
+                    {
+                        ResetValueTypeInstanceAnalysisData(entity);
+                    }
+                    else
+                    {
+                        ResetAbstractValue(entity);
+                    }
+                }
+            }
+        }
+
         /// <summary>
         /// Resets the analysis data for the given <paramref name="dependantAnalysisEntities"/>.
         /// </summary>

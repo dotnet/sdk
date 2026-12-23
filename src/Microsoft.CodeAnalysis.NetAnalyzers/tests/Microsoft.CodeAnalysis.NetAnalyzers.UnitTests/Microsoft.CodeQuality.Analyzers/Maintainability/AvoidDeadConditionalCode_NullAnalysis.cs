@@ -17,6 +17,215 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     [TestClass]
     public partial class AvoidDeadConditionalCodeTests
     {
+        public TestContext TestContext { get; set; }
+
+        [TestMethod]
+        [WorkItem(6947, "https://github.com/dotnet/roslyn-analyzers/issues/6947")]
+        public async Task DefaultOfUnconstrainedTypeParameterIsNotNecessarilyNullAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
+                TestCode = """
+                    public static class C
+                    {
+                        public static bool IsDefault<T>(T value)
+                        {
+                            if (value is null)
+                                return false;
+
+                            return object.Equals(default(T), value);
+                        }
+
+                        public static bool IsNull<T>(T value) where T : class
+                        {
+                            if (value is null)
+                                return false;
+
+                            return {|#0:object.Equals(default(T), value)|};
+                        }
+                    }
+                    """,
+                ExpectedDiagnostics =
+                {
+                    VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule).WithLocation(0)
+                        .WithArguments("object.Equals(default(T), value)", "false"),
+                },
+            }.RunAsync(TestContext.CancellationToken);
+        }
+
+        [TestMethod]
+        [WorkItem(6908, "https://github.com/dotnet/roslyn-analyzers/issues/6908")]
+        public async Task SpanCanEqualDefaultAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net60,
+                TestCode = """
+                    using System;
+                    using System.Collections.Generic;
+                    using System.Runtime.InteropServices;
+
+                    public class C
+                    {
+                        public static bool IsDefault(List<int> list)
+                        {
+                            var span = CollectionsMarshal.AsSpan(list);
+                            return span == default;
+                        }
+                    }
+                    """,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        [WorkItem(57085, "https://github.com/dotnet/sdk/issues/57085")]
+        public async Task DeclarationPatternOnUnionCanMatchEitherCaseAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.Preview,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestCode = """
+                    #nullable enable
+                    public union TextOrNumber(string, int);
+
+                    public static class C
+                    {
+                        public static string? AsText(TextOrNumber value) =>
+                            value is string text ? text : null;
+
+                        public static object GetValue(TextOrNumber value) => value switch
+                        {
+                            int number => number,
+                            string text => text,
+                            _ => new object()
+                        };
+                    }
+
+                    namespace System.Runtime.CompilerServices
+                    {
+                        public interface IUnion { object? Value { get; } }
+                        public sealed class UnionAttribute : Attribute { }
+                    }
+                    """,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        [WorkItem(57397, "https://github.com/dotnet/sdk/issues/57397")]
+        public async Task BoxedDefaultValueInTryReachesCatchAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
+                TestState =
+                {
+                    OutputKind = CodeAnalysis.OutputKind.ConsoleApplication,
+                    Sources = { """
+                        #nullable enable
+                        using System;
+
+                        object? value = null;
+                        try
+                        {
+                            value = default(int);
+                            _ = value;
+                            Fail();
+                        }
+                        catch (NotImplementedException)
+                        {
+                            if (value is null)
+                                Console.WriteLine("null");
+                            else
+                                Console.WriteLine(value);
+                        }
+                        Console.WriteLine(value);
+
+                        static void Fail() => throw new NotImplementedException();
+                        """ },
+                },
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        [DataRow("_", "text")]
+        [DataRow("var original", "original")]
+        [WorkItem(53545, "https://github.com/dotnet/sdk/issues/53545")]
+        public async Task ConditionalAccessAfterSwitchExpressionAsync(string fallbackPattern, string fallbackValue)
+        {
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
+                TestCode = $$"""
+                    #nullable enable
+                    using System;
+
+                    class C
+                    {
+                        public static void Test(string? text)
+                        {
+                            text = text switch
+                            {
+                                "test" => "tesuto",
+                                {{fallbackPattern}} => {{fallbackValue}}
+                            };
+                            if (text?.Length > 2)
+                                Console.WriteLine(text);
+                        }
+                    }
+                    """,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(5003, "https://github.com/dotnet/roslyn-analyzers/issues/5003")]
+        public async Task NullableHasValueFromKnownNullStateCSharpAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+
+                public class C
+                {
+                    public void Check(int? unknown)
+                    {
+                        int? empty = null;
+                        if ({|#0:empty.HasValue|}) Console.WriteLine("empty");
+                        if (!{|#1:empty.HasValue|}) Console.WriteLine("no value");
+
+                        int? present = 42;
+                        if ({|#2:present.HasValue|}) Console.WriteLine("present");
+                        if (unknown.HasValue) Console.WriteLine("unknown");
+                    }
+                }
+                """,
+                VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule).WithLocation(0).WithArguments("empty.HasValue", "false"),
+                VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule).WithLocation(1).WithArguments("empty.HasValue", "false"),
+                VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule).WithLocation(2).WithArguments("present.HasValue", "true"));
+        }
+
+        [TestMethod, WorkItem(5003, "https://github.com/dotnet/roslyn-analyzers/issues/5003")]
+        public async Task NullableHasValueFromKnownNullStateVisualBasicAsync()
+        {
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Imports System
+
+                Public Class C
+                    Public Sub Check(unknown As Integer?)
+                        Dim empty As Integer? = Nothing
+                        If {|#0:empty.HasValue|} Then Console.WriteLine("empty")
+
+                        Dim present As Integer? = 42
+                        If {|#1:present.HasValue|} Then Console.WriteLine("present")
+                        If unknown.HasValue Then Console.WriteLine("unknown")
+                    End Sub
+                End Class
+                """,
+                VerifyVB.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule).WithLocation(0).WithArguments("empty.HasValue", "False"),
+                VerifyVB.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule).WithLocation(1).WithArguments("present.HasValue", "True"));
+        }
+
         private static DiagnosticResult GetCSharpResultAt(int line, int column, string condition, string reason)
 #pragma warning disable RS0030 // Do not use banned APIs
             => VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule)
@@ -3046,6 +3255,37 @@ End Module",
             GetBasicResultAt(5, 12, "x Is Nothing", "True"));
         }
 
+        [TestMethod]
+        [WorkItem(53380, "https://github.com/dotnet/sdk/issues/53380")]
+        public async Task NullCoalesce_UnwrapNullableWithDefault_NoDiagnosticAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
+                TestCode = """
+                    class C
+                    {
+                        public static int Unwrap(int? value) => value is { } ? Consume(value ?? default) : 1;
+                        public static int UnwrapTyped(int? value) => value is { } ? Consume((value) ?? default(int)) : 1;
+
+                        public static int UnusedFallback(int? value) => value is { } ? Consume({|#0:value|} ?? 17) : 1;
+                        public static int NoValue()
+                        {
+                            int? value = null;
+                            return {|#1:value|} ?? default;
+                        }
+
+                        private static int Consume(int value) => value;
+                    }
+                    """,
+                ExpectedDiagnostics =
+                {
+                    VerifyCS.Diagnostic(AvoidDeadConditionalCode.NeverNullRule).WithLocation(0).WithArguments("value", "null"),
+                    VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule).WithLocation(1).WithArguments("value", "null"),
+                },
+            }.RunAsync(TestContext.CancellationToken);
+        }
+
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
         [TestMethod]
         public async Task ConditionalAccess_NoDiagnosticAsync()
@@ -3176,6 +3416,86 @@ Class Test
         Dim x2 = If(_c, new C())
     End Sub
 End Class");
+        }
+
+        [TestMethod, WorkItem(3874, "https://github.com/dotnet/roslyn-analyzers/issues/3874")]
+        public async Task NullCheck_OnTryCastOfNonNullException_CSharpAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+                using System.IO;
+
+                class C
+                {
+                    public static void Read()
+                    {
+                        for (int i = 0; i < 100; i++)
+                        {
+                            try
+                            {
+                                File.ReadAllText("input.txt");
+                                break;
+                            }
+                            catch (Exception ex)
+                            {
+                                if (i == 98)
+                                    throw;
+
+                                if (ex as IOException != null)
+                                    Console.WriteLine(ex.Message);
+                            }
+                        }
+                    }
+                }
+                """);
+        }
+
+        [TestMethod, WorkItem(3874, "https://github.com/dotnet/roslyn-analyzers/issues/3874")]
+        public async Task NullCheck_OnTryCastOfNonNullException_BasicAsync()
+        {
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Imports System
+                Imports System.IO
+
+                Class C
+                    Public Shared Sub Read()
+                        Try
+                            File.ReadAllText("input.txt")
+                        Catch ex As Exception
+                            If TryCast(ex, IOException) IsNot Nothing Then
+                                Console.WriteLine(ex.Message)
+                            End If
+                        End Try
+                    End Sub
+                End Class
+                """);
+        }
+
+        [TestMethod]
+        public async Task NullCheck_OnTryCastWithKnownAllocationAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                class C { }
+                class D : C { }
+                class E : C { }
+
+                class Test
+                {
+                    static bool Matches()
+                    {
+                        C value = new D();
+                        return {|#0:value as D != null|};
+                    }
+
+                    static bool DoesNotMatch()
+                    {
+                        C value = new E();
+                        return {|#1:value as D != null|};
+                    }
+                }
+                """,
+                VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule).WithLocation(0).WithArguments("value as D != null", "true"),
+                VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule).WithLocation(1).WithArguments("value as D != null", "false"));
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
@@ -3681,6 +4001,39 @@ End Class",
             GetBasicResultAt(61, 12, "d Is Nothing", "True"),
             // Test0.vb(74,12): warning CA1508: 'd IsNot c' is always 'True'. Remove or refactor the condition(s) to avoid dead code.
             GetBasicResultAt(74, 12, "d IsNot c", "True"));
+        }
+
+        [TestMethod, WorkItem(6806, "https://github.com/dotnet/roslyn-analyzers/issues/6806")]
+        public async Task DeclarationPatternOnCaughtExceptionAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+
+                class C
+                {
+                    public static bool CheckUnvalidated(ArgumentException exception)
+                        => exception is ArgumentException match && match.Message.Length != 0;
+
+                    public static void Check(bool argumentException)
+                    {
+                        try
+                        {
+                            throw argumentException ? new ArgumentException() : new Exception();
+                        }
+                        catch (ArgumentException e)
+                        {
+                            if ({|#0:e is ArgumentException sameType|})
+                                Console.WriteLine(sameType.Message);
+
+                            if (e is ArgumentNullException moreSpecific)
+                                Console.WriteLine(moreSpecific.ParamName);
+
+                            throw;
+                        }
+                    }
+                }
+                """,
+                VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule).WithLocation(0).WithArguments("e is ArgumentException sameType", "true"));
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
@@ -5211,7 +5564,8 @@ class Test
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.CopyAnalysis)]
-        [TestMethod, Ignore("https://github.com/dotnet/roslyn-analyzers/issues/1647")]
+        [TestMethod]
+        [WorkItem(1647, "https://github.com/dotnet/roslyn-analyzers/issues/1647")]
         public async Task NullCheck_DeconstructionAssignment_InLambdaPassedAsArgument_NoDiagnosticAsync()
         {
             await VerifyCSharpAnalyzerAsync(@"
@@ -5235,6 +5589,109 @@ class Test
     void Invoke(System.Action a) => a();
 }
 ");
+        }
+
+        [TestMethod]
+        [WorkItem(7534, "https://github.com/dotnet/roslyn-analyzers/issues/7534")]
+        public async Task DelegatePassedInParamsArray_DoesNotInvalidateUnrelatedLocalsAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                using System.Threading.Tasks;
+
+                public class C
+                {
+                    public static bool M(bool assign)
+                    {
+                        string untouched = null;
+                        string captured = null;
+                        Parallel.Invoke(() => captured = assign ? "assigned" : null);
+
+                        if ({|#0:untouched != null|})
+                            return false;
+
+                        return captured != null;
+                    }
+                }
+                """, VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule)
+                    .WithLocation(0).WithArguments("untouched != null", "false"));
+        }
+
+        [TestMethod]
+        [WorkItem(7534, "https://github.com/dotnet/roslyn-analyzers/issues/7534")]
+        public async Task LocalFunctionPassedInArray_ClearsCapturedValueContentAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                using System;
+                using System.Threading.Tasks;
+
+                public class C
+                {
+                    public static bool M(bool assign)
+                    {
+                        int captured = 0;
+                        int previous = captured;
+                        Action[] callbacks = assign ? new Action[] { SetValue } : new Action[] { () => { } };
+                        Parallel.Invoke(callbacks);
+
+                        if ({|#0:previous != 0|})
+                            return false;
+
+                        return captured != 0;
+
+                        void SetValue() => captured = 1;
+                    }
+                }
+                """, VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule)
+                    .WithLocation(0).WithArguments("previous != 0", "false"));
+        }
+
+        [TestMethod]
+        [WorkItem(7534, "https://github.com/dotnet/roslyn-analyzers/issues/7534")]
+        public async Task VisualBasic_DelegatePassedInParamArray_ClearsCapturedNullStateAsync()
+        {
+            await VerifyBasicAnalyzerAsync("""
+                Imports System.Threading.Tasks
+
+                Public Class C
+                    Public Shared Function M(assign As Boolean) As Boolean
+                        Dim captured As String = Nothing
+                        Parallel.Invoke(Sub() captured = If(assign, "assigned", Nothing))
+                        Return captured IsNot Nothing
+                    End Function
+                End Class
+                """);
+        }
+
+        [TestMethod]
+        [WorkItem(51179, "https://github.com/dotnet/sdk/issues/51179")]
+        public async Task DelegateStoredOnReceiver_ClearsCapturedNullStateAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                using System;
+
+                public class C
+                {
+                    public static bool M(bool assign)
+                    {
+                        string untouched = null;
+                        string captured = null;
+                        var host = new CallbackHost { Callback = () => captured = assign ? "assigned" : null };
+                        host.Fire();
+
+                        if ({|#0:untouched != null|})
+                            return false;
+
+                        return captured != null;
+                    }
+
+                    private sealed class CallbackHost
+                    {
+                        public Action Callback { get; set; }
+                        public void Fire() => Callback?.Invoke();
+                    }
+                }
+                """, VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule)
+                    .WithLocation(0).WithArguments("untouched != null", "false"));
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
@@ -7600,6 +8057,124 @@ class C
     }
 }",
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(7028, "https://github.com/dotnet/roslyn-analyzers/issues/7028")]
+        public async Task FinallyMayObserveValueAssignedBeforeUsingResourceAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestCode = """
+                    #nullable enable
+                    using System.IO;
+
+                    public class C
+                    {
+                        public byte[] ReadBytesFromFile()
+                        {
+                            FileStream? stream = null;
+                            try
+                            {
+                                stream = File.OpenRead("input.txt");
+                                using var reader = new BinaryReader(stream);
+                                stream = null;
+                                return reader.ReadBytes(100);
+                            }
+                            finally
+                            {
+                                if (stream != null)
+                                    stream.Dispose();
+                            }
+                        }
+                    }
+                    """,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(7152, "https://github.com/dotnet/roslyn-analyzers/issues/7152")]
+        public async Task SwitchExpressionOnNullablePropertyWithLiftedComparisonAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestCode = """
+                    using System;
+
+                    public class C
+                    {
+                        public DateTime? LastUpdate { get; set; }
+                        public DateOnly? OtherUpdate { get; set; }
+
+                        public bool HasPendingUpdates => LastUpdate switch
+                        {
+                            not null => DateOnly.FromDateTime(LastUpdate.Value) < OtherUpdate,
+                            null => true,
+                        };
+                    }
+                    """,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(7338, "https://github.com/dotnet/roslyn-analyzers/issues/7338")]
+        public async Task SwitchExpressionOnNullableValueWithGuardAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestCode = """
+                    #nullable enable
+                    static class C
+                    {
+                        public static bool M(string? input) => input switch
+                        {
+                            null => false,
+                            not null when string.IsNullOrEmpty(input) => false,
+                            not null => true,
+                        };
+                    }
+                    """,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, CombinatorialData, WorkItem(51059, "https://github.com/dotnet/sdk/issues/51059")]
+        public async Task RetryLoopWithMultipleCatchClausesAsync(bool retryHandlerFirst, bool hasFilter)
+        {
+            const string stopHandler = "catch (IndexOutOfRangeException) { return; }";
+            var filter = hasFilter ? "when (ShouldRetry())" : "";
+            var retryHandler = $$"""
+                catch (InvalidOperationException) {{filter}}
+                {
+                    if (i == MaxRetries - 1)
+                        throw;
+                }
+                """;
+
+            await new VerifyCS.Test
+            {
+                TestCode = $$"""
+                    using System;
+
+                    public class C
+                    {
+                        private static bool ShouldRetry() => DateTime.Now.Ticks != 0;
+
+                        public static void Test()
+                        {
+                            const int MaxRetries = 2;
+                            for (int i = 0; i < MaxRetries; i++)
+                            {
+                                try { }
+                                {{(retryHandlerFirst ? retryHandler : stopHandler)}}
+                                {{(retryHandlerFirst ? stopHandler : retryHandler)}}
+                            }
+                        }
+                    }
+                    """,
             }.RunAsync(CancellationToken.None);
         }
 

@@ -271,11 +271,11 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                     else
                     {
                         // For catch and filter regions, we track the initial input data in the catchBlockInputDataMap.
-                        ControlFlowRegion? enclosingTryAndCatchRegion = GetEnclosingTryAndCatchRegionIfStartsHandler(block);
-                        if (enclosingTryAndCatchRegion != null &&
-                            catchBlockInputDataMap.TryGetValue(enclosingTryAndCatchRegion, out var catchBlockInput))
+                        ControlFlowRegion? handlerRegion = GetStartingHandlerRegion(block);
+                        if (handlerRegion != null &&
+                            catchBlockInputDataMap.TryGetValue(handlerRegion, out var catchBlockInput))
                         {
-                            Debug.Assert(enclosingTryAndCatchRegion.Kind == ControlFlowRegionKind.TryAndCatch);
+                            Debug.Assert(handlerRegion.EnclosingRegion!.Kind == ControlFlowRegionKind.TryAndCatch);
                             Debug.Assert(block.EnclosingRegion.Kind is ControlFlowRegionKind.Catch or ControlFlowRegionKind.Filter);
                             Debug.Assert(block.EnclosingRegion.FirstBlockOrdinal == block.Ordinal);
                             Debug.Assert(!catchBlockInput.IsDisposed);
@@ -342,10 +342,10 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                             continue;
                         }
 
-                        if (exceptionPathsAnalysisPostPass)
+                        if (exceptionPathsAnalysisPostPass || OperationVisitor.AnalysisDataForUnhandledThrowOperations is { Count: > 0 })
                         {
-                            // For exception paths analysis, we need to force re-analysis of entire finally region
-                            // whenever we start try region analysis so analysis data for unhandled exceptions at end of the finally region is correctly updated.
+                            // Reprocess the finally region even if its normal input is unchanged. The try region can
+                            // contribute new unhandled exception data, including from callees on the normal pass.
                             if (successorBlock.IsFirstBlockOfRegionKind(ControlFlowRegionKind.TryAndFinally, out var tryAndFinally))
                             {
                                 var finallyRegion = tryAndFinally.NestedRegions[1];
@@ -487,31 +487,30 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 }
             }
 
-            static ControlFlowRegion? TryGetReachableCatchRegionStartingHandler(ControlFlowRegion tryAndCatchRegion, BasicBlock sourceBlock)
+            static bool IsInProtectedRegion(ControlFlowRegion tryAndCatchRegion, BasicBlock sourceBlock)
             {
                 Debug.Assert(tryAndCatchRegion.Kind == ControlFlowRegionKind.TryAndCatch);
-
-                // Get the catch region to merge input data.
-                // Ensure that the source block is not itself within the catch region,
-                // in which case a throw cannot enter the catch region.
-                var catchRegion = tryAndCatchRegion.NestedRegions.FirstOrDefault(region => region.Kind is ControlFlowRegionKind.Catch or ControlFlowRegionKind.FilterAndHandler);
-                if (catchRegion == null || sourceBlock.Ordinal >= catchRegion.FirstBlockOrdinal)
-                {
-                    return null;
-                }
-
-                return catchRegion;
+                var tryRegion = tryAndCatchRegion.NestedRegions[0];
+                return sourceBlock.Ordinal >= tryRegion.FirstBlockOrdinal && sourceBlock.Ordinal <= tryRegion.LastBlockOrdinal;
             }
 
-            ControlFlowRegion? MergeIntoCatchInputData(ControlFlowRegion tryAndCatchRegion, TAnalysisData dataToMerge, BasicBlock sourceBlock)
+            void MergeIntoCatchInputData(ControlFlowRegion tryAndCatchRegion, TAnalysisData dataToMerge, BasicBlock sourceBlock)
             {
-                var catchRegion = TryGetReachableCatchRegionStartingHandler(tryAndCatchRegion, sourceBlock);
-                if (catchRegion == null)
+                if (!IsInProtectedRegion(tryAndCatchRegion, sourceBlock))
                 {
-                    return null;
+                    return;
                 }
 
+                foreach (var catchRegion in tryAndCatchRegion.NestedRegions.Skip(1))
+                {
+                    MergeIntoHandlerInputData(catchRegion, dataToMerge);
+                }
+            }
+
+            void MergeIntoHandlerInputData(ControlFlowRegion catchRegion, TAnalysisData dataToMerge)
+            {
                 var catchBlock = cfg.Blocks[catchRegion.FirstBlockOrdinal];
+                blockToUniqueInputFlowMap[catchBlock.Ordinal] = null;
 
                 // Check if we have already visited the catch block once, and hence have a non-null input.
                 // If so, just update the resultBuilder input.
@@ -524,7 +523,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                     // If so, we don't need to propagate new input data from this branch.
                     if (AnalysisDomain.Equals(catchBlockInputData, dataToMerge))
                     {
-                        return null;
+                        return;
                     }
 
                     // Otherwise, check if the input data for the catch block changes after merging with the new input data.
@@ -538,26 +537,29 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
                     if (compare == 0)
                     {
-                        return null;
+                        mergedData.Dispose();
+                        return;
                     }
 
                     UpdateInput(resultBuilder, catchBlock, mergedData);
                 }
                 else
                 {
-                    if (!catchBlockInputDataMap.TryGetValue(tryAndCatchRegion, out catchBlockInputData))
+                    if (!catchBlockInputDataMap.TryGetValue(catchRegion, out catchBlockInputData))
                     {
                         catchBlockInputData = AnalysisDomain.Clone(dataToMerge);
                     }
                     else
                     {
-                        catchBlockInputData = AnalysisDomain.Merge(catchBlockInputData, dataToMerge);
+                        var mergedData = AnalysisDomain.Merge(catchBlockInputData, dataToMerge);
+                        catchBlockInputData.Dispose();
+                        catchBlockInputData = mergedData;
                     }
 
-                    catchBlockInputDataMap[tryAndCatchRegion] = catchBlockInputData;
+                    catchBlockInputDataMap[catchRegion] = catchBlockInputData;
                 }
 
-                return catchRegion;
+                worklist.Add(catchBlock.Ordinal);
             }
 
             // Ensures that we have a valid worklist/pendingBlocksNeedingAtLeastOnePass state.
@@ -588,8 +590,8 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                     pendingBlocksNeedingAtLeastOnePass.Contains(predecessorWithBranch.predecessorBlock.Ordinal));
             }
 
-            // If this block starts a catch/filter region, return the enclosing TryAndCatch region.
-            static ControlFlowRegion? GetEnclosingTryAndCatchRegionIfStartsHandler(BasicBlock block)
+            // Return the catch arm (including its filter, if present) that starts at this block.
+            static ControlFlowRegion? GetStartingHandlerRegion(BasicBlock block)
             {
                 if (block.EnclosingRegion?.FirstBlockOrdinal == block.Ordinal)
                 {
@@ -598,7 +600,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                         case ControlFlowRegionKind.Catch:
                             if (block.EnclosingRegion!.EnclosingRegion!.Kind == ControlFlowRegionKind.TryAndCatch)
                             {
-                                return block.EnclosingRegion.EnclosingRegion;
+                                return block.EnclosingRegion;
                             }
 
                             break;
@@ -607,7 +609,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                             if (block.EnclosingRegion!.EnclosingRegion!.Kind == ControlFlowRegionKind.FilterAndHandler &&
                                 block.EnclosingRegion.EnclosingRegion.EnclosingRegion?.Kind == ControlFlowRegionKind.TryAndCatch)
                             {
-                                return block.EnclosingRegion.EnclosingRegion.EnclosingRegion;
+                                return block.EnclosingRegion.EnclosingRegion;
                             }
 
                             break;
@@ -686,24 +688,25 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                         // as a successor of that nested finally region.
                         // Otherwise, merge the current data directly into the catch region.
 
-                        if (region.Kind == ControlFlowRegionKind.TryAndCatch)
+                        if (region.Kind == ControlFlowRegionKind.TryAndCatch && IsInProtectedRegion(region, sourceBlock))
                         {
                             var hasNestedFinally = false;
                             if (!branch.FinallyRegions.IsEmpty)
                             {
-                                var catchRegion = TryGetReachableCatchRegionStartingHandler(region, sourceBlock);
-                                if (catchRegion != null)
+                                var lastProtectedBlock = region.NestedRegions[0].LastBlockOrdinal;
+                                for (var i = branch.FinallyRegions.Length - 1; i >= 0; i--)
                                 {
-                                    for (var i = branch.FinallyRegions.Length - 1; i >= 0; i--)
+                                    ControlFlowRegion finallyRegion = branch.FinallyRegions[i];
+                                    if (finallyRegion.LastBlockOrdinal <= lastProtectedBlock)
                                     {
-                                        ControlFlowRegion finallyRegion = branch.FinallyRegions[i];
-                                        if (finallyRegion.LastBlockOrdinal < catchRegion.FirstBlockOrdinal)
+                                        foreach (var catchRegion in region.NestedRegions.Skip(1))
                                         {
                                             var successor = new BranchWithInfo(destination: cfg.Blocks[catchRegion.FirstBlockOrdinal]);
                                             AddFinallySuccessor(finallyRegion, successor);
-                                            hasNestedFinally = true;
-                                            break;
                                         }
+
+                                        hasNestedFinally = true;
+                                        break;
                                     }
                                 }
                             }
@@ -712,12 +715,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                             {
                                 // No nested finally regions inside this try-catch.
                                 // Merge the current data directly into the catch region.
-                                var catchRegion = MergeIntoCatchInputData(region, branchData, sourceBlock);
-                                if (catchRegion != null)
-                                {
-                                    // We also need to enqueue the catch block into the worklist as there is no direct branch into catch.
-                                    worklist.Add(catchRegion.FirstBlockOrdinal);
-                                }
+                                MergeIntoCatchInputData(region, branchData, sourceBlock);
                             }
                         }
                     }

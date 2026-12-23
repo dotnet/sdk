@@ -263,6 +263,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             SerializationInfoNamedType = WellKnownTypeProvider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemRuntimeSerializationSerializationInfo);
             StreamingContextNamedType = WellKnownTypeProvider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemRuntimeSerializationStreamingContext);
             GenericIEquatableNamedType = WellKnownTypeProvider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemIEquatable1);
+            NotNullWhenNamedType = WellKnownTypeProvider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemDiagnosticsCodeAnalysisNotNullWhenAttribute);
             StringReaderType = WellKnownTypeProvider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemIOStringReader);
             CollectionNamedTypes = GetWellKnownCollectionTypes();
             DebugAssertMethod = WellKnownTypeProvider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemDiagnosticsDebug)?.GetMembers("Assert")
@@ -480,10 +481,12 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 // for keys that are out of scope.
                 if (AnalysisDataForUnhandledThrowOperations != null && block.IsLastBlockOfFinally(out var finallyRegion))
                 {
+                    var tryRegion = finallyRegion.EnclosingRegion!.NestedRegions[0];
                     foreach (var (exceptionInfo, dataAtException) in AnalysisDataForUnhandledThrowOperations)
                     {
-                        if (exceptionInfo.ContainingFinallyRegion == null ||
-                            !finallyRegion.ContainsRegionOrSelf(exceptionInfo.ContainingFinallyRegion))
+                        // Only throws from the protected region execute this finally block.
+                        if (exceptionInfo.BasicBlockOrdinal >= tryRegion.FirstBlockOrdinal &&
+                            exceptionInfo.BasicBlockOrdinal <= tryRegion.LastBlockOrdinal)
                         {
                             AssertValidAnalysisData(dataAtException);
                             UpdateValuesForAnalysisData(dataAtException);
@@ -547,15 +550,33 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         {
             Debug.Assert(entryBlock.Kind == BasicBlockKind.Entry);
 
-            if (_lazyParameterEntities == null &&
-                OwningSymbol is IMethodSymbol method &&
-                !method.Parameters.IsEmpty)
+            if (_lazyParameterEntities == null && OwningSymbol is IMethodSymbol method)
             {
+                var extensionReceiver = DataFlowAnalysisContext.InterproceduralAnalysisData == null
+                    ? method.GetExtensionBlockReceiver()
+                    : null;
+                if (method.Parameters.IsEmpty && extensionReceiver == null)
+                {
+                    return;
+                }
+
                 var builder = ImmutableDictionary.CreateBuilder<IParameterSymbol, AnalysisEntity>();
                 var argumentValuesMap = DataFlowAnalysisContext.InterproceduralAnalysisData?.ArgumentValuesMap ??
                     ImmutableDictionary<IParameterSymbol, ArgumentInfo<TAbstractAnalysisValue>>.Empty;
 
+                if (extensionReceiver != null)
+                {
+                    TrackParameter(extensionReceiver);
+                }
+
                 foreach (var parameter in method.Parameters)
+                {
+                    TrackParameter(parameter);
+                }
+
+                _lazyParameterEntities = builder.ToImmutable();
+
+                void TrackParameter(IParameterSymbol parameter)
                 {
                     var result = AnalysisEntityFactory.TryCreateForSymbolDeclaration(parameter, out var analysisEntity);
                     Debug.Assert(result);
@@ -571,8 +592,6 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                     _addressSharedEntitiesProvider.UpdateAddressSharedEntitiesForParameter(parameter, analysisEntity!, assignedValue);
                     SetValueForParameterOnEntry(parameter, analysisEntity!, assignedValue);
                 }
-
-                _lazyParameterEntities = builder.ToImmutable();
             }
         }
 
@@ -1257,6 +1276,21 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
             // Analyze if cast might always succeed or fail based on points to analysis result.
             var pointsToValue = GetPointsToAbstractValue(sourceOperand);
+            if (pointsToValue.Kind == PointsToAbstractValueKind.UnknownNotNull &&
+                operation is IIsPatternOperation { Pattern: IDeclarationPatternOperation { MatchesNull: false } } &&
+                targetType is { TypeKind: not TypeKind.Error } &&
+                SymbolEqualityComparer.Default.Equals(sourceOperand.Type, targetType))
+            {
+                // A same-type declaration pattern only needs a non-null input, even without a known allocation.
+                if (PredicateAnalysis)
+                {
+                    _predicateValueKindCacheBuilder[operation] = PredicateValueKind.AlwaysTrue;
+                }
+
+                inference.AlwaysSucceed = true;
+                return true;
+            }
+
             if (pointsToValue.Kind == PointsToAbstractValueKind.KnownLocations)
             {
                 // Bail out if we have a possible null location for direct cast.
@@ -1554,9 +1588,8 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 case IIsPatternOperation isPatternOperation:
                     // Predicate analysis for "is pattern" checks:
                     //  1. Non-null value check for declaration pattern, i.e. "c is D d"
-                    //  2. Non-null value check for discard pattern, i.e. "c is D _"
-                    //  3. Non-null value check for recursive pattern, i.e. "c is D { SomeProperty: 0 }"
-                    //  4. Equality value check for constant pattern, i.e. "x is 1"
+                    //  2. Non-null value check for recursive pattern, i.e. "c is D { SomeProperty: 0 }"
+                    //  3. Equality value check for constant pattern, i.e. "x is 1"
                     switch (isPatternOperation.Pattern.Kind)
                     {
                         case OperationKind.DeclarationPattern:
@@ -1564,18 +1597,19 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                             {
                                 // Set predicated null/non-null value for declared pattern variable, i.e. for 'd' in "c is D d".
                                 predicateValueKind = SetValueForIsNullComparisonOperator(isPatternOperation.Pattern, equals: FlowBranchConditionKind == ControlFlowConditionKind.WhenFalse, targetAnalysisData: targetAnalysisData);
-                            }
 
-                            // Also set the predicated value for pattern value for true branch, i.e. for 'c' in "c is D d",
-                            // while explicitly ignore the returned 'predicateValueKind'.
-                            if (FlowBranchConditionKind == ControlFlowConditionKind.WhenTrue)
-                            {
-                                _ = SetValueForIsNullComparisonOperator(isPatternOperation.Value, equals: false, targetAnalysisData: targetAnalysisData);
+                                // The input is non-null on the matching branch of a type declaration pattern.
+                                if (FlowBranchConditionKind == ControlFlowConditionKind.WhenTrue)
+                                {
+                                    _ = SetValueForIsNullComparisonOperator(isPatternOperation.Value, equals: false, targetAnalysisData: targetAnalysisData);
+                                }
                             }
 
                             break;
 
                         case OperationKind.DiscardPattern:
+                            break;
+
                         case OperationKind.RecursivePattern:
                             // For the true branch, set the pattern operation value to NotNull.
                             if (FlowBranchConditionKind == ControlFlowConditionKind.WhenTrue)
@@ -1694,6 +1728,24 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                     if (invocation.Type?.SpecialType != SpecialType.System_Boolean)
                     {
                         return;
+                    }
+
+                    if (HasNotNullWhenArgument(invocation.Arguments))
+                    {
+                        foreach (var argument in invocation.Arguments)
+                        {
+                            if (GetNotNullWhenReturnValue(argument) is bool returnValue &&
+                                returnValue == (FlowBranchConditionKind == ControlFlowConditionKind.WhenTrue))
+                            {
+                                var value = argument.Value.WalkDownConversion(c => c.IsImplicit && c.Conversion.IsReference);
+                                if (value is ILocalReferenceOperation { Local.RefKind: RefKind.None } or
+                                    IParameterReferenceOperation { Parameter.RefKind: RefKind.None })
+                                {
+                                    // The annotation guarantees non-null only on the indicated branch.
+                                    _ = SetValueForIsNullComparisonOperator(value, equals: false, targetAnalysisData);
+                                }
+                            }
+                        }
                     }
 
                     if (invocation.TargetMethod.IsArgumentNullCheckMethod())
@@ -1850,6 +1902,12 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             Debug.Assert(operation.IsComparisonOperator());
             Debug.Assert(FlowBranchConditionKind != ControlFlowConditionKind.None);
 
+            // User-defined equality need not follow built-in value or null comparison rules.
+            if (operation.OperatorMethod?.ContainingType.SpecialType == SpecialType.None)
+            {
+                return PredicateValueKind.Unknown;
+            }
+
             var leftType = operation.LeftOperand.Type;
             var leftConstantValueOpt = operation.LeftOperand.ConstantValue;
             var rightType = operation.RightOperand.Type;
@@ -1898,6 +1956,45 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         {
             Debug.Assert(PredicateAnalysis);
             throw new NotImplementedException();
+        }
+
+        private bool? GetNotNullWhenReturnValue(IArgumentOperation argument)
+        {
+            if (NotNullWhenNamedType != null && argument.Parameter is { RefKind: RefKind.None } parameter)
+            {
+                foreach (var attribute in parameter.GetAttributes())
+                {
+                    if (SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, NotNullWhenNamedType) &&
+                        attribute.ConstructorArguments is [{ Value: bool returnValue }])
+                    {
+                        return returnValue;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        private bool HasNotNullWhenArgument(ImmutableArray<IArgumentOperation> arguments)
+        {
+            if (NotNullWhenNamedType == null)
+            {
+                return false;
+            }
+
+            var hasContract = false;
+            foreach (var argument in arguments)
+            {
+                // A by-ref argument may alias and change an input after it was read.
+                if (argument.Parameter?.RefKind is RefKind.Ref or RefKind.Out)
+                {
+                    return false;
+                }
+
+                hasContract |= GetNotNullWhenReturnValue(argument).HasValue;
+            }
+
+            return hasContract;
         }
 
         protected virtual void StartTrackingPredicatedData(AnalysisEntity predicatedEntity, TAnalysisData? truePredicateData, TAnalysisData? falsePredicateData)
@@ -2391,6 +2488,11 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 {
                     // For regular invocation cases, we reset instance analysis data and argument data.
                     // Note that arguments are reset later by processing '_pendingArgumentsToReset'.
+                    if (instanceReceiver?.Type?.IsReferenceType == true)
+                    {
+                        ResetCapturesForEscapingDelegates(originalOperation, instanceReceiver);
+                    }
+
                     ResetInstanceAnalysisData(instanceReceiver);
                     Debug.Assert(arguments.All(_pendingArgumentsToReset.Contains));
                 }
@@ -3100,6 +3202,42 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         {
         }
 
+        private protected virtual ImmutableHashSet<AbstractLocation> GetEscapingDelegateLocations(IOperation escape, IOperation instance)
+            => DataFlowAnalysisContext.PointsToAnalysisResult?.GetEscapingDelegateLocations(escape) ?? ImmutableHashSet<AbstractLocation>.Empty;
+
+        private protected virtual void ResetCapturedVariables(ControlFlowGraph cfg, IMethodSymbol method)
+        {
+        }
+
+        private protected bool HasEscapedLambdasOrLocalFunctions => _escapedLambdas.Count != 0 || _escapedLocalFunctions.Count != 0;
+
+        private void ResetCapturesForEscapingDelegates(IOperation escape, IOperation instance)
+        {
+            if (!HasCompletePointsToAnalysisResult)
+            {
+                return;
+            }
+
+            // An opaque callee can invoke a delegate reachable through the receiver or an argument.
+            foreach (var location in GetEscapingDelegateLocations(escape, instance))
+            {
+                if (location.Creation is IDelegateCreationOperation { Target: var target })
+                {
+                    switch (target)
+                    {
+                        case IFlowAnonymousFunctionOperation lambda when DataFlowAnalysisContext.GetAnonymousFunctionControlFlowGraph(lambda) is { } lambdaCfg:
+                            ResetCapturedVariables(lambdaCfg, lambda.Symbol);
+                            break;
+
+                        case IMethodReferenceOperation { Method: { MethodKind: MethodKind.LocalFunction } method }
+                            when DataFlowAnalysisContext.GetLocalFunctionControlFlowGraph(method.OriginalDefinition) is { } localFunctionCfg:
+                            ResetCapturedVariables(localFunctionCfg, method);
+                            break;
+                    }
+                }
+            }
+        }
+
         /// <summary>
         /// Post process argument which needs to be escaped/reset after being passed to an invocation/creation target
         /// without interprocedural analysis.
@@ -3115,6 +3253,12 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 operation.Value.Type != null &&
                 !operation.Value.Type.HasValueCopySemantics())
             {
+                if (operation.Parameter is { RefKind: RefKind.None } &&
+                    operation.Value.Type is IArrayTypeSymbol { ElementType.TypeKind: TypeKind.Delegate })
+                {
+                    ResetCapturesForEscapingDelegates(operation, operation.Value);
+                }
+
                 ResetReferenceTypeInstanceAnalysisData(operation.Value);
             }
 
@@ -3232,7 +3376,8 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 if (PredicateAnalysis &&
                     operation.Type?.SpecialType == SpecialType.System_Boolean &&
                     (targetMethod.Name.EndsWith("Equals", StringComparison.Ordinal) ||
-                     targetMethod.IsArgumentNullCheckMethod()))
+                     targetMethod.IsArgumentNullCheckMethod() ||
+                     HasNotNullWhenArgument(operation.Arguments)))
                 {
                     PerformPredicateAnalysis(operation);
                 }
@@ -3846,13 +3991,12 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             var operandValue = Visit(operation.Value, argument);
             _ = Visit(operation.Pattern, argument);
 
-            var patternValue = GetAssignedValueForPattern(operation, operandValue);
-            if (operation.Pattern is IDeclarationPatternOperation)
+            if (operation.Pattern is IDeclarationPatternOperation or IRecursivePatternOperation { DeclaredSymbol: ILocalSymbol })
             {
                 SetAbstractValueForAssignment(
                     target: operation.Pattern,
                     assignedValueOperation: operation.Value,
-                    assignedValue: patternValue);
+                    assignedValue: GetAssignedValueForPattern(operation, operandValue));
             }
 
             if (PredicateAnalysis)
@@ -4196,6 +4340,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         protected ImmutableHashSet<INamedTypeSymbol> CollectionNamedTypes { get; }
 
         private IMethodSymbol? DebugAssertMethod { get; }
+        private INamedTypeSymbol? NotNullWhenNamedType { get; }
 
         private ImmutableHashSet<INamedTypeSymbol> GetWellKnownCollectionTypes()
         {
