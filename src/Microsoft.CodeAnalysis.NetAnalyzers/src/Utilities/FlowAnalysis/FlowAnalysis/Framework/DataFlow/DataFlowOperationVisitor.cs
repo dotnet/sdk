@@ -2197,6 +2197,9 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             return false;
         }
 
+        protected bool IsConfiguredToSkipInterproceduralAnalysis(IMethodSymbol invokedMethod)
+            => DataFlowAnalysisContext.AnalyzerOptions.IsConfiguredToSkipAnalysis(s_dummyDataflowAnalysisDescriptor, invokedMethod, OwningSymbol, WellKnownTypeProvider.Compilation);
+
         private TAbstractAnalysisValue PerformInterproceduralAnalysis(
             Func<ControlFlowGraph?> getCfg,
             IMethodSymbol invokedMethod,
@@ -2212,11 +2215,19 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             // Use the original method definition for interprocedural analysis as the ControlFlowGraph can only be created for the original definition.
             invokedMethod = invokedMethod.OriginalDefinition;
             bool isDelegateInvocation = originalOperation is IInvocationOperation { TargetMethod.MethodKind: MethodKind.DelegateInvoke };
+            bool discardsArguments = isDelegateInvocation && invokedMethod.Parameters.IsEmpty && !arguments.IsEmpty;
+            if (discardsArguments)
+            {
+                // VB relaxed delegates can bind to a parameterless target and discard all arguments,
+                // even if we cannot analyze the target.
+                _pendingArgumentsToReset.ExceptWith(arguments);
+                arguments = ImmutableArray<IArgumentOperation>.Empty;
+            }
 
             // Bail out if configured not to execute interprocedural analysis.
             var skipInterproceduralAnalysis = !isLambdaOrLocalFunction && InterproceduralAnalysisKind == InterproceduralAnalysisKind.None ||
                 DataFlowAnalysisContext.InterproceduralAnalysisPredicate?.SkipInterproceduralAnalysis(invokedMethod, isLambdaOrLocalFunction) == true ||
-                DataFlowAnalysisContext.AnalyzerOptions.IsConfiguredToSkipAnalysis(s_dummyDataflowAnalysisDescriptor, invokedMethod, OwningSymbol, WellKnownTypeProvider.Compilation);
+                IsConfiguredToSkipInterproceduralAnalysis(invokedMethod);
 
             // Also bail out for non-source methods and methods where we are not sure about the actual runtime target method.
             if (skipInterproceduralAnalysis ||
@@ -2253,11 +2264,22 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             var valueContentAnalysisResult = DataFlowAnalysisContext.ValueContentAnalysisResult?.TryGetInterproceduralResult(originalOperation);
 
             // Compute the CFG for the invoked method.
-            var cfg = pointsToAnalysisResult?.ControlFlowGraph ??
+            var cfg = isDelegateInvocation ? getCfg() :
+                pointsToAnalysisResult?.ControlFlowGraph ??
                 copyAnalysisResult?.ControlFlowGraph ??
                 valueContentAnalysisResult?.ControlFlowGraph ??
                 getCfg();
             if (cfg == null || !cfg.SupportsFlowAnalysis())
+            {
+                return ResetAnalysisDataAndReturnDefaultValue();
+            }
+
+            // Until dependent results are keyed by target, a delegate's cached result may
+            // describe another target. Do not fork an analysis using that target's data.
+            if (isDelegateInvocation &&
+                ((pointsToAnalysisResult != null && pointsToAnalysisResult.ControlFlowGraph != cfg) ||
+                 (copyAnalysisResult != null && copyAnalysisResult.ControlFlowGraph != cfg) ||
+                 (valueContentAnalysisResult != null && valueContentAnalysisResult.ControlFlowGraph != cfg)))
             {
                 return ResetAnalysisDataAndReturnDefaultValue();
             }
@@ -2501,14 +2523,8 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
                 ImmutableDictionary<IParameterSymbol, ArgumentInfo<TAbstractAnalysisValue>> GetArgumentValues(ref (AnalysisEntity? entity, PointsToAbstractValue pointsToValue)? invocationInstance)
                 {
-                    if (isDelegateInvocation && invokedMethod.Parameters.IsEmpty && !arguments.IsEmpty)
+                    if (discardsArguments)
                     {
-                        // VB relaxed delegates can bind to a parameterless target and discard all arguments.
-                        foreach (var argument in arguments)
-                        {
-                            _pendingArgumentsToReset.Remove(argument);
-                        }
-
                         return ImmutableDictionary<IParameterSymbol, ArgumentInfo<TAbstractAnalysisValue>>.Empty;
                     }
 
@@ -2650,6 +2666,12 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
             // Compute the dependent interprocedural PointsTo and Copy analysis results, if any.
             var pointsToAnalysisResult = (PointsToAnalysisResult?)DataFlowAnalysisContext.PointsToAnalysisResult?.TryGetStandaloneLocalFunctionAnalysisResult(localFunction);
+            if (DataFlowAnalysisContext.PointsToAnalysisResult != null && pointsToAnalysisResult == null)
+            {
+                // Points-to analysis may have analyzed this target only at its call site.
+                return;
+            }
+
             var copyAnalysisResult = DataFlowAnalysisContext.CopyAnalysisResult?.TryGetStandaloneLocalFunctionAnalysisResult(localFunction);
             var valueContentAnalysisResult = DataFlowAnalysisContext.ValueContentAnalysisResult?.TryGetStandaloneLocalFunctionAnalysisResult(localFunction);
 
@@ -2700,6 +2722,12 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
             // Compute the dependent interprocedural PointsTo and Copy analysis results, if any.
             var pointsToAnalysisResult = (PointsToAnalysisResult?)DataFlowAnalysisContext.PointsToAnalysisResult?.TryGetInterproceduralResult(lambda);
+            if (DataFlowAnalysisContext.PointsToAnalysisResult != null && pointsToAnalysisResult == null)
+            {
+                // Points-to analysis may have analyzed this target only at its call site.
+                return;
+            }
+
             var copyAnalysisResult = DataFlowAnalysisContext.CopyAnalysisResult?.TryGetInterproceduralResult(lambda);
             var valueContentAnalysisResult = DataFlowAnalysisContext.ValueContentAnalysisResult?.TryGetInterproceduralResult(lambda);
 
@@ -3478,6 +3506,9 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 TAnalysisData? mergedCurrentAnalysisData = null;
                 var first = true;
                 var defaultValue = value;
+                using var argumentsToReset = !operation.Arguments.IsEmpty && methodTargetsOptBuilder.Count + lambdaTargets.Count > 1
+                    ? PooledHashSet<IArgumentOperation>.GetInstance()
+                    : null;
 
                 using var savedCurrentAnalysisData = GetClonedCurrentAnalysisData();
                 foreach (var (method, instance) in methodTargetsOptBuilder)
@@ -3490,6 +3521,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                                 invokedAsDelegate: true, originalOperation: operation, defaultValue: defaultValue),
                         inputAnalysisData: savedCurrentAnalysisData,
                         mergedAnalysisData: mergedCurrentAnalysisData,
+                        argumentsToReset: argumentsToReset,
                         first: ref first);
                     Debug.Assert(!ReferenceEquals(oldMergedAnalysisData, CurrentAnalysisData));
                     oldMergedAnalysisData?.Dispose();
@@ -3502,18 +3534,45 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                         computeValueForInvocation: () => VisitInvocation_Lambda(lambda, operation.Arguments, operation, defaultValue),
                         inputAnalysisData: savedCurrentAnalysisData,
                         mergedAnalysisData: mergedCurrentAnalysisData,
+                        argumentsToReset: argumentsToReset,
                         first: ref first);
                     Debug.Assert(!ReferenceEquals(oldMergedAnalysisData, CurrentAnalysisData));
                     oldMergedAnalysisData?.Dispose();
                 }
 
+                if (argumentsToReset != null)
+                {
+                    _pendingArgumentsToReset.UnionWith(argumentsToReset);
+                }
+
                 Debug.Assert(mergedCurrentAnalysisData == null || ReferenceEquals(mergedCurrentAnalysisData, CurrentAnalysisData));
             }
 
-            TAnalysisData AnalyzePossibleTargetInvocation(Func<TAbstractAnalysisValue> computeValueForInvocation, TAnalysisData inputAnalysisData, TAnalysisData? mergedAnalysisData, ref bool first)
+            TAnalysisData AnalyzePossibleTargetInvocation(
+                Func<TAbstractAnalysisValue> computeValueForInvocation,
+                TAnalysisData inputAnalysisData,
+                TAnalysisData? mergedAnalysisData,
+                PooledHashSet<IArgumentOperation>? argumentsToReset,
+                ref bool first)
             {
                 CurrentAnalysisData = GetClonedAnalysisData(inputAnalysisData);
+                if (argumentsToReset != null)
+                {
+                    _pendingArgumentsToReset.UnionWith(operation.Arguments);
+                }
+
                 var invocationValue = computeValueForInvocation();
+                if (argumentsToReset != null)
+                {
+                    // Retain a reset if any possible target needs it.
+                    foreach (var argument in operation.Arguments)
+                    {
+                        if (_pendingArgumentsToReset.Contains(argument))
+                        {
+                            argumentsToReset.Add(argument);
+                        }
+                    }
+                }
 
                 if (first)
                 {

@@ -36,10 +36,18 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
                 TestCode = """
                     using System;
+                    using System.IO;
 
                     public sealed class Resource : IDisposable { public void Dispose() { } }
                     public sealed class ByProperty(Resource resource) { public Resource Value { get; } = resource; }
                     public sealed class ByField<T>(T resource) { public readonly object Value = (object)resource; }
+                    public sealed class Guarded(Resource resource) { public object Value { get; } = resource ?? throw new ArgumentNullException(nameof(resource)); }
+                    public sealed class ByTryCast(IDisposable resource) { public MemoryStream Value { get; } = resource as MemoryStream; }
+                    public sealed class Reassigned(Resource resource)
+                    {
+                        public Resource Reset { get; } = resource = null;
+                        public Resource Value { get; } = resource;
+                    }
                     public sealed class Captured(Resource resource) { public Resource GetValue() { return resource; } }
                     public sealed record Positional(Resource Value);
                     public sealed class PartiallyStored(Resource stored, Resource used)
@@ -61,8 +69,52 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         public static Positional D() => new(new Resource());
                         public static PartiallyStored E() => new(used: {|#0:new Resource()|}, stored: new Resource());
                         public static Explicit F() => new(new Resource());
+                        public static Guarded G() => new(new Resource());
+                        public static ByTryCast H() => new({|#1:new Resource()|});
+                        public static Reassigned I() => new({|#2:new Resource()|});
                     }
                     """,
+                ExpectedDiagnostics =
+                {
+                    VerifyCS.Diagnostic(DisposeObjectsBeforeLosingScope.NotDisposedRule).WithLocation(0).WithArguments("new Resource()"),
+                    VerifyCS.Diagnostic(DisposeObjectsBeforeLosingScope.NotDisposedRule).WithLocation(1).WithArguments("new Resource()"),
+                    VerifyCS.Diagnostic(DisposeObjectsBeforeLosingScope.NotDisposedRule).WithLocation(2).WithArguments("new Resource()"),
+                },
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        public async Task PrimaryConstructorDoesNotInferOwnershipForExcludedTypeAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = CSharpLanguageVersion.CSharp12,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestState =
+                {
+                    Sources =
+                    {
+                        ("/owner/Owner.cs", """
+                            using System;
+
+                            public sealed class Resource : IDisposable { public void Dispose() { } }
+                            public sealed class Owner(Resource resource) { public Resource Value { get; } = resource; }
+                            """),
+                        ("/caller/Caller.cs", """
+                            public static class Caller
+                            {
+                                public static Owner Create() => new({|#0:new Resource()|});
+                            }
+                            """),
+                    },
+                    AnalyzerConfigFiles =
+                    {
+                        ("/caller/.editorconfig", """
+                            [*.cs]
+                            dotnet_code_quality.dataflow.excluded_symbol_names = Owner
+                            """),
+                    },
+                },
                 ExpectedDiagnostics =
                 {
                     VerifyCS.Diagnostic(DisposeObjectsBeforeLosingScope.NotDisposedRule).WithLocation(0).WithArguments("new Resource()"),
@@ -6817,6 +6869,101 @@ End Module");
                 End Class
                 """, VerifyVB.Diagnostic(DisposeObjectsBeforeLosingScope.NotDisposedRule)
                     .WithLocation(0).WithArguments("New Resource()"));
+        }
+
+        [TestMethod]
+        public async Task RelaxedDelegateInvocation_WithDifferentLambdaSignatures_ReportsLeakAsync()
+        {
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Imports System
+
+                Public Class Sample
+                    Public Shared Sub Run(discardArgument As Boolean)
+                        Dim callback As Action(Of Resource)
+                        If discardArgument Then
+                            callback = Sub()
+                                       End Sub
+                        Else
+                            callback = Sub(value As Resource)
+                                       End Sub
+                        End If
+
+                        callback({|#0:New Resource()|})
+                    End Sub
+                End Class
+
+                Public Class Resource
+                    Implements IDisposable
+
+                    Public Sub Dispose() Implements IDisposable.Dispose
+                    End Sub
+                End Class
+                """, VerifyVB.Diagnostic(DisposeObjectsBeforeLosingScope.NotDisposedRule)
+                    .WithLocation(0).WithArguments("New Resource()"));
+        }
+
+        [TestMethod]
+        public async Task RelaxedDelegateInvocation_SkippedParameterlessTarget_DoesNotEscapeByRefArgumentAsync()
+        {
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Imports System
+
+                Public Class Sample
+                    Private Delegate Sub ResourceCallback(ByRef value As Resource)
+
+                    Public Shared Sub Run()
+                        Dim callback As ResourceCallback = AddressOf Ignore
+                        Dim resource As Resource = {|#0:New Resource()|}
+                        callback(resource)
+                    End Sub
+
+                    Private Shared Sub Ignore()
+                    End Sub
+                End Class
+
+                Public Class Resource
+                    Implements IDisposable
+
+                    Public Sub Dispose() Implements IDisposable.Dispose
+                    End Sub
+                End Class
+                """, VerifyVB.Diagnostic(DisposeObjectsBeforeLosingScope.NotDisposedRule)
+                    .WithLocation(0).WithArguments("New Resource()"));
+        }
+
+        [TestMethod]
+        public async Task RelaxedDelegateInvocation_WithOverridableTarget_MayEscapeByRefArgumentAsync()
+        {
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Imports System
+
+                Public Class Sample
+                    Private Delegate Sub ResourceCallback(ByRef value As Resource)
+
+                    Public Sub Run(discardArgument As Boolean)
+                        Dim callback As ResourceCallback
+                        If discardArgument Then
+                            callback = Sub()
+                                       End Sub
+                        Else
+                            callback = AddressOf Consume
+                        End If
+
+                        Dim resource As New Resource()
+                        callback(resource)
+                    End Sub
+
+                    Protected Overridable Sub Consume(ByRef value As Resource)
+                    End Sub
+                End Class
+
+                Public Class Resource
+                    Implements IDisposable
+
+                    Public Sub Dispose() Implements IDisposable.Dispose
+                    End Sub
+                End Class
+                """);
         }
 
         [TestMethod]

@@ -419,12 +419,14 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.DisposeAnalysis
                 var compilation = WellKnownTypeProvider.Compilation;
                 var type = constructor.ContainingType;
                 if (!constructor.IsPrimaryConstructor() ||
-                    !SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, compilation.Assembly))
+                    !SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, compilation.Assembly) ||
+                    IsConfiguredToSkipInterproceduralAnalysis(constructor))
                 {
                     return false;
                 }
 
                 var parameter = constructor.Parameters[ordinal];
+                var isStored = false;
                 foreach (var member in type.GetMembers())
                 {
                     if (member.IsStatic)
@@ -436,10 +438,10 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.DisposeAnalysis
                     if (member is IFieldSymbol { IsImplicitlyDeclared: true } field &&
                         field.Locations.Any(parameter.Locations.Contains))
                     {
-                        return true;
+                        isStored = true;
                     }
 
-                    if (member is not (IFieldSymbol or IPropertySymbol))
+                    if (member is not (IFieldSymbol or IPropertySymbol or IEventSymbol))
                     {
                         continue;
                     }
@@ -456,16 +458,48 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.DisposeAnalysis
                                 _ => null,
                             };
 
-                            if (value?.WalkDownConversion(static c => c.Conversion.Exists && !c.Conversion.IsUserDefined) is IParameterReferenceOperation referenceOperation &&
-                                SymbolEqualityComparer.Default.Equals(referenceOperation.Parameter, parameter))
+                            if (value is null)
                             {
-                                return true;
+                                continue;
                             }
+
+                            // A write in an initializer can replace the original argument before it is stored.
+                            if (value.DescendantsAndSelf().Any(op => IsParameterReference(op) && op.GetValueUsageInfo(constructor).IsWrittenTo()))
+                            {
+                                return false;
+                            }
+
+                            isStored |= IsParameterReference(UnwrapInitializerValue(value));
                         }
                     }
                 }
 
-                return false;
+                return isStored;
+
+                bool IsParameterReference(IOperation operation)
+                    => operation is IParameterReferenceOperation referenceOperation &&
+                        SymbolEqualityComparer.Default.Equals(referenceOperation.Parameter, parameter);
+
+                static IOperation UnwrapInitializerValue(IOperation value)
+                {
+                    while (true)
+                    {
+                        switch (value)
+                        {
+                            case IConversionOperation { IsTryCast: false, Conversion: { Exists: true, IsUserDefined: false } } conversion:
+                                value = conversion.Operand;
+                                break;
+
+                            case ICoalesceOperation { ValueConversion: { Exists: true, IsUserDefined: false } } coalesce
+                                when coalesce.WhenNull.WalkDownConversion() is IThrowOperation:
+                                value = coalesce.Value;
+                                break;
+
+                            default:
+                                return value;
+                        }
+                    }
+                }
             }
 
             public override DisposeAbstractValue VisitFieldReference(IFieldReferenceOperation operation, object? argument)
