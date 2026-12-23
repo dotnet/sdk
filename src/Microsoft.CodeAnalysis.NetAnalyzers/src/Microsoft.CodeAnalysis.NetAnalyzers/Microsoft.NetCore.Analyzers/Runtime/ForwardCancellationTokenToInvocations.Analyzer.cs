@@ -157,7 +157,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                 }
             }
             // or an overload that takes a ct at the end
-            else if (MethodHasCancellationTokenOverload(compilation, method, cancellationTokenType, genericTask, genericValueTask, obsoleteAttribute, out overload))
+            else if (MethodHasCancellationTokenOverload(compilation, method, containingSymbol.ContainingType, cancellationTokenType, genericTask, genericValueTask, obsoleteAttribute, out overload))
             {
                 if (ArgumentsImplicitOrNamed(cancellationTokenType, invocation.Arguments))
                 {
@@ -336,6 +336,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
         private static bool MethodHasCancellationTokenOverload(
             Compilation compilation,
             IMethodSymbol method,
+            INamedTypeSymbol containingType,
             ITypeSymbol cancellationTokenType,
             INamedTypeSymbol? genericTask,
             INamedTypeSymbol? genericValueTask,
@@ -346,6 +347,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                 .GetMembers(method.Name)
                 .OfType<IMethodSymbol>()
                 .FirstOrDefault(methodToCompare => !methodToCompare.HasAnyAttribute(obsoleteAttribute)
+                                                   && compilation.IsSymbolAccessibleWithin(methodToCompare, containingType)
                                                    && HasSameParametersPlusCancellationToken(compilation, cancellationTokenType, genericTask, genericValueTask, method, methodToCompare));
 
             return overload != null;
@@ -371,9 +373,24 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                 IMethodSymbol methodToCompareWithAllParameters = (methodToCompare.ReducedFrom ?? methodToCompare).OriginalDefinition;
 
                 // Ensure parameters only differ by one - the ct
-                if (originalMethodWithAllParameters.Parameters.Length != methodToCompareWithAllParameters.Parameters.Length - 1)
+                if (originalMethodWithAllParameters.Parameters.Length != methodToCompareWithAllParameters.Parameters.Length - 1 ||
+                    originalMethodWithAllParameters.Arity != methodToCompareWithAllParameters.Arity)
                 {
                     return false;
+                }
+
+                if (originalMethodWithAllParameters.IsGenericMethod)
+                {
+                    for (int i = 0; i < originalMethodWithAllParameters.Arity; i++)
+                    {
+                        if (!HasCompatibleConstraints(originalMethodWithAllParameters.TypeParameters[i], methodToCompareWithAllParameters.TypeParameters[i]))
+                        {
+                            return false;
+                        }
+                    }
+
+                    // Use the same type-parameter symbols to compare the two signatures.
+                    methodToCompareWithAllParameters = methodToCompareWithAllParameters.Construct(originalMethodWithAllParameters.TypeArguments.ToArray());
                 }
 
                 // Now compare the types of all parameters before the ct
@@ -382,7 +399,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                 {
                     IParameterSymbol originalParameter = originalMethodWithAllParameters.Parameters[i];
                     IParameterSymbol comparedParameter = methodToCompareWithAllParameters.Parameters[i];
-                    if (!originalParameter.Type.Equals(comparedParameter.Type))
+                    if (originalParameter.RefKind != comparedParameter.RefKind || !originalParameter.Type.Equals(comparedParameter.Type))
                     {
                         return false;
                     }
@@ -444,6 +461,15 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                     return true;
                 }
             }
+
+            static bool HasCompatibleConstraints(ITypeParameterSymbol original, ITypeParameterSymbol candidate) =>
+                (!candidate.HasConstructorConstraint || original.HasConstructorConstraint) &&
+                (!candidate.HasReferenceTypeConstraint || original.HasReferenceTypeConstraint) &&
+                (!candidate.HasValueTypeConstraint || original.HasValueTypeConstraint) &&
+                (!candidate.HasNotNullConstraint || original.HasNotNullConstraint) &&
+                (!candidate.HasUnmanagedTypeConstraint || original.HasUnmanagedTypeConstraint) &&
+                (!original.AllowsRefLikeType || candidate.AllowsRefLikeType) &&
+                candidate.ConstraintTypes.All(type => original.ConstraintTypes.Contains(type, SymbolEqualityComparer.Default));
         }
     }
 }

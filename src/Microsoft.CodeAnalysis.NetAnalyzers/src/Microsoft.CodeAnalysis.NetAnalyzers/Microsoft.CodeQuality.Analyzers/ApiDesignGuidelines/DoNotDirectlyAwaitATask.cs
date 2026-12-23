@@ -20,9 +20,12 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
     {
         internal const string RuleId = "CA2007";
         internal const string UsingExpressionProperty = nameof(UsingExpressionProperty);
+        internal const string UsingDeclarationProperty = nameof(UsingDeclarationProperty);
 
         private static readonly ImmutableDictionary<string, string?> s_usingExpressionProperties =
             ImmutableDictionary<string, string?>.Empty.Add(UsingExpressionProperty, null);
+        private static readonly ImmutableDictionary<string, string?> s_usingDeclarationProperties =
+            ImmutableDictionary<string, string?>.Empty.Add(UsingDeclarationProperty, null);
 
         public static readonly DiagnosticDescriptor Rule = DiagnosticDescriptorHelper.Create(
             RuleId,
@@ -161,7 +164,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
                     if (NeedsConfigureAwait(declarator.Symbol.Type, iAsyncDisposable, configuredAsyncDisposable, context.Compilation))
                     {
                         var reportingOperation = declarator.Initializer?.Value ?? declarator;
-                        context.ReportDiagnostic(reportingOperation.CreateDiagnostic(Rule));
+                        context.ReportDiagnostic(reportingOperation.CreateDiagnostic(Rule, s_usingDeclarationProperties));
                     }
                 }
             }

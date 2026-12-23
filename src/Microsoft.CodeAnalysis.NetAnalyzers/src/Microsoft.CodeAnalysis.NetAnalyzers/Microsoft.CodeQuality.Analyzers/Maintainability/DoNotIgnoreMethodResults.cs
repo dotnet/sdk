@@ -63,6 +63,9 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                 "ThrowsAnyAsync",
             });
 
+        private static readonly ImmutableHashSet<string> s_msTestMethodNames = ImmutableHashSet.Create(
+            "Throws", "ThrowsAsync", "ThrowsExactly", "ThrowsExactlyAsync");
+
         private static readonly LocalizableString s_localizableTitle = CreateLocalizableResourceString(nameof(DoNotIgnoreMethodResultsTitle));
         private static readonly LocalizableString s_localizableDescription = CreateLocalizableResourceString(nameof(DoNotIgnoreMethodResultsDescription));
 
@@ -146,6 +149,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
             context.RegisterCompilationStartAction(compilationContext =>
             {
                 INamedTypeSymbol? expectedExceptionType = compilationContext.Compilation.GetOrCreateTypeByMetadataName(WellKnownTypeNames.MicrosoftVisualStudioTestToolsUnitTestingExpectedExceptionAttribute);
+                INamedTypeSymbol? msTestAssertType = compilationContext.Compilation.GetOrCreateTypeByMetadataName(WellKnownTypeNames.MicrosoftVisualStudioTestToolsUnitTestingAssert);
                 INamedTypeSymbol? nunitAssertType = compilationContext.Compilation.GetOrCreateTypeByMetadataName(WellKnownTypeNames.NUnitFrameworkAssert);
                 INamedTypeSymbol? xunitAssertType = compilationContext.Compilation.GetOrCreateTypeByMetadataName(WellKnownTypeNames.XunitAssert);
                 INamedTypeSymbol? linqEnumerableType = compilationContext.Compilation.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemLinqEnumerable);
@@ -217,7 +221,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
 
                         if (rule != null)
                         {
-                            if (ShouldSkipAnalyzing(opContext, expectedExceptionType, xunitAssertType, nunitAssertType))
+                            if (ShouldSkipAnalyzing(opContext, expectedExceptionType, msTestAssertType, xunitAssertType, nunitAssertType))
                             {
                                 return;
                             }
@@ -230,7 +234,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
             });
         }
 
-        private static bool ShouldSkipAnalyzing(OperationAnalysisContext operationContext, INamedTypeSymbol? expectedExceptionType, INamedTypeSymbol? xunitAssertType, INamedTypeSymbol? nunitAssertType)
+        private static bool ShouldSkipAnalyzing(OperationAnalysisContext operationContext, INamedTypeSymbol? expectedExceptionType, INamedTypeSymbol? msTestAssertType, INamedTypeSymbol? xunitAssertType, INamedTypeSymbol? nunitAssertType)
         {
             static bool IsThrowsArgument(IParameterSymbol parameterSymbol, string argumentName, ImmutableHashSet<string> methodNames, INamedTypeSymbol? assertSymbol)
             {
@@ -250,10 +254,9 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                 return IsThrowsArgument(parameterSymbol, "testCode", s_xUnitMethodNames, xunitAssertType);
             }
 
-            // We skip analysis for the last statement in a lambda passed to Assert.Throws/ThrowsAsync (xUnit and NUnit), or the last
-            // statement in a method annotated with [ExpectedException] (MSTest)
+            // Skip the last statement in an exception assertion lambda or in a method annotated with [ExpectedException].
 
-            if (expectedExceptionType == null && xunitAssertType == null && nunitAssertType == null)
+            if (expectedExceptionType == null && msTestAssertType == null && xunitAssertType == null && nunitAssertType == null)
             {
                 return false;
             }
@@ -273,8 +276,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                 return false;
             }
 
-            // If enclosing block isn't the topmost IBlockOperation (MSTest case) or its parent isn't an IAnonymousFunctionOperation (xUnit/NUnit), then
-            // we bail immediately
+            // Only consider the topmost method block or the body of an assertion lambda.
             var hasTopmostBlockParent = enclosingBlock == operationContext.Operation.GetTopmostParentBlock();
             var hasAnonymousFunctionParent = enclosingBlock.Parent?.Kind == OperationKind.AnonymousFunction;
             if (!hasTopmostBlockParent && !hasAnonymousFunctionParent)
@@ -299,7 +301,6 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                 }
             }
 
-            // If enclosing block is the topmost block, we're in the MSTest case. Otherwise, we're in the xUnit/NUnit case.
             if (hasTopmostBlockParent)
             {
                 if (expectedExceptionType == null)
@@ -320,7 +321,9 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                     return false;
                 }
 
-                return IsNUnitThrowsArgument(argumentOperation.Parameter) || IsXunitThrowsArgument(argumentOperation.Parameter);
+                return IsNUnitThrowsArgument(argumentOperation.Parameter) ||
+                    IsXunitThrowsArgument(argumentOperation.Parameter) ||
+                    IsThrowsArgument(argumentOperation.Parameter, "action", s_msTestMethodNames, msTestAssertType);
             }
         }
 

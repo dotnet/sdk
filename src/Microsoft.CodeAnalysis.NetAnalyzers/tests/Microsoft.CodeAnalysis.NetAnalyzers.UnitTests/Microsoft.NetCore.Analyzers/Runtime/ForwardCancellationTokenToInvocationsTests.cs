@@ -16,6 +16,49 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class ForwardCancellationTokenToInvocationsTests
     {
+        [TestMethod]
+        [WorkItem(52811, "https://github.com/dotnet/sdk/issues/52811")]
+        public async Task CS_GenericExtensionOverloadAsync()
+        {
+            const string source = """
+                using System.Linq;
+                using System.Threading;
+                using System.Threading.Tasks;
+
+                static class QueryExtensions
+                {
+                    public static Task<T> FirstAsync<T>(this IQueryable<T> source) => throw new System.NotImplementedException();
+                    public static Task<TResult> FirstAsync<TResult>(this IQueryable<TResult> source, CancellationToken token) => throw new System.NotImplementedException();
+                }
+
+                class C
+                {
+                    Task<string> M(IQueryable<string> query, CancellationToken ct) =>
+                        [|QueryExtensions.FirstAsync|](query);
+
+                    Task<T> N<T>(IQueryable<T> query, CancellationToken ct) =>
+                        [|query.FirstAsync<T>|]();
+                }
+                """;
+            await VerifyCS.VerifyCodeFixAsync(source,
+                source.Replace("[|QueryExtensions.FirstAsync|](query)", "QueryExtensions.FirstAsync(query, ct)", System.StringComparison.Ordinal)
+                    .Replace("[|query.FirstAsync<T>|]()", "query.FirstAsync<T>(token: ct)", System.StringComparison.Ordinal));
+        }
+
+        [TestMethod]
+        public async Task CS_NoDiagnostic_GenericOverloadHasDifferentConstraintsAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System.Threading;
+                class C
+                {
+                    static T M<T>(T value, CancellationToken ct) => Identity(value);
+                    static T Identity<T>(T value) => value;
+                    static T Identity<T>(T value, CancellationToken ct) where T : class => value;
+                }
+                """);
+        }
+
         #region No Diagnostic - C#
 
         [TestMethod]

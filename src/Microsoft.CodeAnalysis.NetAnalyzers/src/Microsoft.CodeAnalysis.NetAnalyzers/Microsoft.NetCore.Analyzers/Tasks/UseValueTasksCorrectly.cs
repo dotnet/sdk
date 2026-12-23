@@ -112,35 +112,6 @@ namespace Microsoft.NetCore.Analyzers.Tasks
                         return;
                     }
 
-                    // If this is a method call off of the ValueTask, then check to see if it's special.
-                    if (invocation.Parent is IInvocationOperation parentIo)
-                    {
-                        switch (parentIo.TargetMethod.Name)
-                        {
-                            case nameof(ValueTask.AsTask):
-                            case nameof(ValueTask.Preserve):
-                                // Using AsTask to convert to a Task is acceptable consumption.
-                                // Use Preserve to enable subsequent unlimited consumption is acceptable.
-                                return;
-
-                            case nameof(ValueTask.GetAwaiter) when parentIo.Parent is IInvocationOperation { TargetMethod.Name: nameof(ValueTaskAwaiter.GetResult) }:
-                                // Warn! Trying to block waiting for a value task isn't supported.
-                                operationContext.ReportDiagnostic(invocation.CreateDiagnostic(AccessingIncompleteResultRule));
-                                return;
-
-                            case nameof(ValueTask.ConfigureAwait):
-                                // ConfigureAwait returns another awaitable. Use that one instead for subsequent analysis.
-                                operation = invocation = parentIo;
-                                break;
-                        }
-                    }
-                    else if (invocation.Parent is IPropertyReferenceOperation { Property.Name: nameof(ValueTask<int>.Result) })
-                    {
-                        operationContext.ReportDiagnostic(invocation.CreateDiagnostic(AccessingIncompleteResultRule));
-                        return;
-                    }
-                    // Just let any other direct member access fall through to be a general warning.
-
                     while (operation.Parent != null) // for walking up the operation tree if necessary
                     {
                         switch (operation.Parent.Kind)
@@ -149,6 +120,34 @@ namespace Microsoft.NetCore.Analyzers.Tasks
                             case OperationKind.Return:
                                 // The "99% case" is just awaiting the awaitable. Such usage is good.
                                 // The "0.9% case" is delegating to and returning another call's returned awaitable. Also good.
+                                return;
+
+                            case OperationKind.Invocation when operation.Parent is IInvocationOperation parentIo && parentIo.Instance == operation:
+                                switch (parentIo.TargetMethod.Name)
+                                {
+                                    case nameof(ValueTask.AsTask):
+                                    case nameof(ValueTask.Preserve):
+                                        return;
+
+                                    case nameof(ValueTask.GetAwaiter) when parentIo.Parent is IInvocationOperation { TargetMethod.Name: nameof(ValueTaskAwaiter.GetResult) }:
+                                        operationContext.ReportDiagnostic(invocation.CreateDiagnostic(AccessingIncompleteResultRule));
+                                        return;
+
+                                    case nameof(ValueTask.ConfigureAwait):
+                                        // Check how the configured awaitable is consumed, even when its receiver is a compound expression.
+                                        if (operation == invocation)
+                                        {
+                                            invocation = parentIo;
+                                        }
+
+                                        operation = parentIo;
+                                        continue;
+                                }
+
+                                goto default;
+
+                            case OperationKind.PropertyReference when operation.Parent is IPropertyReferenceOperation { Property.Name: nameof(ValueTask<int>.Result) }:
+                                operationContext.ReportDiagnostic(invocation.CreateDiagnostic(AccessingIncompleteResultRule));
                                 return;
 
                             case OperationKind.Argument:
@@ -201,7 +200,8 @@ namespace Microsoft.NetCore.Analyzers.Tasks
                             case OperationKind.ConditionalAccess:
                             case OperationKind.SwitchExpression:
                             case OperationKind.SwitchExpressionArm:
-                                // This is a ternary, null conditional, or switch expression, so consider the parent expression instead.
+                            case OperationKind.TranslatedQuery:
+                                // The enclosing expression propagates the value; continue looking for its consumer.
                                 operation = operation.Parent;
                                 continue;
 
@@ -218,7 +218,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks
         /// <summary>Handles more complicated analysis to warn on more complicated erroneous usage patterns.</summary>
         private static void HandleAtypicalValueTaskUsage(OperationAnalysisContext operationContext, INamedTypeSymbol? debugType, IOperation operation, IInvocationOperation invocation)
         {
-            if (TryGetLocalSymbolAssigned(operation.Parent, out var valueTypeSymbol, out var startingBlock))
+            if (TryGetLocalSymbolAssigned(operation, out var valueTypeSymbol, out var startingBlock))
             {
                 // At this point, it's very likely misuse and we could warn. However, there are a few advanced
                 // patterns where the ValueTask might be stored into a local and very carefully used. As value
@@ -382,12 +382,12 @@ namespace Microsoft.NetCore.Analyzers.Tasks
             public bool ThisConsumption { get; set; }
         }
 
-        private static bool TryGetLocalSymbolAssigned(IOperation? operation, [NotNullWhen(true)] out ISymbol? symbol, [NotNullWhen(true)] out BasicBlock? startingBlock)
+        private static bool TryGetLocalSymbolAssigned(IOperation value, [NotNullWhen(true)] out ISymbol? symbol, [NotNullWhen(true)] out BasicBlock? startingBlock)
         {
             ControlFlowGraph? cfg;
-            switch (operation?.Kind)
+            switch (value.Parent)
             {
-                case OperationKind.VariableInitializer when operation.Parent is IVariableDeclaratorOperation decl:
+                case IVariableInitializerOperation { Parent: IVariableDeclaratorOperation decl }:
                     if (decl.TryGetEnclosingControlFlowGraph(out cfg))
                     {
                         symbol = decl.Symbol;
@@ -397,8 +397,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks
 
                     break;
 
-                case OperationKind.SimpleAssignment:
-                    var assn = (ISimpleAssignmentOperation)operation;
+                case ISimpleAssignmentOperation assn:
                     if (assn.TryGetEnclosingControlFlowGraph(out cfg))
                     {
                         switch (assn.Target)
@@ -413,6 +412,20 @@ namespace Microsoft.NetCore.Analyzers.Tasks
                                 startingBlock = cfg.GetEntry();
                                 return true;
                         }
+                    }
+
+                    break;
+
+                case IIsPatternOperation { Pattern: IDeclarationPatternOperation { DeclaredSymbol: ILocalSymbol local } } isPattern:
+                    var valueType = value.Type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable
+                        ? nullable.TypeArguments[0]
+                        : value.Type;
+                    if (SymbolEqualityComparer.Default.Equals(valueType, local.Type) &&
+                        isPattern.TryGetEnclosingControlFlowGraph(out cfg))
+                    {
+                        symbol = local;
+                        startingBlock = cfg.GetEntry();
+                        return true;
                     }
 
                     break;
