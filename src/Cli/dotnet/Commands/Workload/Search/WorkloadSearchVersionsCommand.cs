@@ -57,7 +57,7 @@ internal sealed class WorkloadSearchVersionsCommand : WorkloadCommandBase<Worklo
 
         // For these operations, we don't have to respect 'msi' because they're equivalent between the two workload
         // install types, and FileBased is much easier to work with.
-        _installer = installer ?? GenerateInstaller(Reporter, new SdkFeatureBand(_sdkVersion), _resolver, Verbosity, _packageSourceLocation, RestoreActionConfiguration);
+        _installer = installer ?? GenerateInstaller(Reporter, new SdkFeatureBand(_sdkVersion), _resolver, Verbosity, TempDirectoryPath, _packageSourceLocation, RestoreActionConfiguration);
 
         _workloadVersion = result.GetValue(Definition.WorkloadVersionArgument);
 
@@ -67,7 +67,7 @@ internal sealed class WorkloadSearchVersionsCommand : WorkloadCommandBase<Worklo
 
     }
 
-    private static IInstaller GenerateInstaller(IReporter reporter, SdkFeatureBand sdkFeatureBand, IWorkloadResolver workloadResolver, VerbosityOptions verbosity, PackageSourceLocation packageSourceLocation, RestoreActionConfig restoreActionConfig)
+    private static IInstaller GenerateInstaller(IReporter reporter, SdkFeatureBand sdkFeatureBand, IWorkloadResolver workloadResolver, VerbosityOptions verbosity, string tempDirPath, PackageSourceLocation packageSourceLocation, RestoreActionConfig restoreActionConfig)
     {
         return new FileBasedInstaller(
             reporter,
@@ -76,7 +76,9 @@ internal sealed class WorkloadSearchVersionsCommand : WorkloadCommandBase<Worklo
             CliFolderPathCalculator.DotnetUserProfileFolderPath,
             nugetPackageDownloader: null,
             dotnetDir: Path.GetDirectoryName(Environment.ProcessPath),
-            tempDirPath: null,
+            // Share the command's temp directory so the workload set package downloaded and extracted for
+            // `search version <version>` is deleted with it.
+            tempDirPath: tempDirPath,
             verbosity: verbosity,
             packageSourceLocation: packageSourceLocation,
             restoreActionConfig: restoreActionConfig ?? new RestoreActionConfig(),
@@ -84,7 +86,7 @@ internal sealed class WorkloadSearchVersionsCommand : WorkloadCommandBase<Worklo
             );
     }
 
-    public override int Execute(CancellationToken cancellationToken)
+    protected override int ExecuteCore(CancellationToken cancellationToken)
     {
         if (_workloadVersion.Count() == 0)
         {
@@ -169,7 +171,8 @@ internal sealed class WorkloadSearchVersionsCommand : WorkloadCommandBase<Worklo
             _resolver,
             cancellationToken,
             _packageSourceLocation,
-            RestoreActionConfiguration);
+            RestoreActionConfiguration,
+            TempDirectoryPath);
     }
 
     private static List<string> GetVersions(
@@ -181,9 +184,10 @@ internal sealed class WorkloadSearchVersionsCommand : WorkloadCommandBase<Worklo
         IWorkloadResolver resolver,
         CancellationToken cancellationToken,
         PackageSourceLocation packageSourceLocation,
-        RestoreActionConfig restoreActionConfig)
+        RestoreActionConfig restoreActionConfig,
+        string tempDirPath)
     {
-        installer ??= GenerateInstaller(Utils.Reporter.NullReporter, featureBand, resolver, VerbosityOptions.d, packageSourceLocation, restoreActionConfig);
+        installer ??= GenerateInstaller(Utils.Reporter.NullReporter, featureBand, resolver, VerbosityOptions.d, tempDirPath, packageSourceLocation, restoreActionConfig);
         var packageId = installer.GetManifestPackageId(new ManifestId("Microsoft.NET.Workloads"), featureBand);
 
         return [.. packageDownloader.GetLatestPackageVersions(packageId, numberOfWorkloadSetsToTake, cancellationToken, packageSourceLocation: packageSourceLocation, includePreview: includePreviews)
@@ -203,9 +207,12 @@ internal sealed class WorkloadSearchVersionsCommand : WorkloadCommandBase<Worklo
             _numberOfWorkloadSetsToTake,
             cancellationToken,
             _packageSourceLocation,
-            RestoreActionConfiguration);
+            RestoreActionConfiguration,
+            TempDirectoryPath);
     }
 
+    /// <param name="tempDirPath">The temp directory to give the installer created when <paramref name="installer"/> is
+    /// <see langword="null"/>. Pass the calling command's directory so it is deleted with the command.</param>
     public static IEnumerable<string> FindBestWorkloadSetsFromComponents(
         SdkFeatureBand featureBand,
         IInstaller installer,
@@ -216,14 +223,15 @@ internal sealed class WorkloadSearchVersionsCommand : WorkloadCommandBase<Worklo
         int numberOfWorkloadSetsToTake,
         CancellationToken cancellationToken,
         PackageSourceLocation packageSourceLocation = null,
-        RestoreActionConfig restoreActionConfig = null)
+        RestoreActionConfig restoreActionConfig = null,
+        string tempDirPath = null)
     {
-        installer ??= GenerateInstaller(Utils.Reporter.NullReporter, featureBand, resolver, VerbosityOptions.d, packageSourceLocation, restoreActionConfig);
+        installer ??= GenerateInstaller(Utils.Reporter.NullReporter, featureBand, resolver, VerbosityOptions.d, tempDirPath, packageSourceLocation, restoreActionConfig);
         List<string> versions;
         try
         {
             // 0 indicates 'give all versions'. Not all will match, so we don't know how many we will need
-            versions = GetVersions(0, featureBand, installer, includePreviews, packageDownloader, resolver, cancellationToken, packageSourceLocation, restoreActionConfig);
+            versions = GetVersions(0, featureBand, installer, includePreviews, packageDownloader, resolver, cancellationToken, packageSourceLocation, restoreActionConfig, tempDirPath);
         }
         catch (NuGetPackageNotFoundException)
         {
