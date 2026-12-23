@@ -170,6 +170,27 @@ namespace Microsoft.DotNet.Cli.Build.Tests
         }
 
         [TestMethod]
+        public void ItDoesNotPrintBuildSummaryWhenNoSummaryIsSpecified()
+        {
+            var testInstance = TestAssetsManager.CopyTestAsset("MSBuildTestApp")
+                .WithSource()
+                .Restore(Log);
+
+            var result = new DotnetBuildCommand(Log)
+                .WithWorkingDirectory(testInstance.Path)
+                .Execute("--tl:off", "-clp:NoSummary");
+
+            result.Should().Pass();
+
+            if (!SdkTestContext.IsLocalized())
+            {
+                result.Should()
+                    .NotHaveStdOutContaining("Build succeeded.")
+                    .And.NotHaveStdOutContaining("Time Elapsed");
+            }
+        }
+
+        [TestMethod]
         public void DotnetBuildDoesNotPrintCopyrightInfo()
         {
             var testInstance = TestAssetsManager.CopyTestAsset("MSBuildTestApp")
