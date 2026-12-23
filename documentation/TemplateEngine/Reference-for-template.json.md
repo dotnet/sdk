@@ -177,6 +177,8 @@ There are 3 places from which a symbol can acquire its value:
 
 A symbol for which the config provides literal and/or default values.
 
+Template validation warns when a parameter name or choice value contains `/` because [localization keys](authoring-tools/Localization.md) use it as a separator.
+
 |Name|Description|Mandatory|
 |---|---|---|
 |`type`|`parameter`| yes |
