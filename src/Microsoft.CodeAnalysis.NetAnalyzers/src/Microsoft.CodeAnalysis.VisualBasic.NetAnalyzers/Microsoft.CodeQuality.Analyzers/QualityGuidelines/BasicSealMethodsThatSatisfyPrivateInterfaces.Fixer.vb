@@ -21,11 +21,17 @@ Namespace Microsoft.CodeQuality.VisualBasic.Analyzers.QualityGuidelines
             Dim isSub = header.IsKind(SyntaxKind.SubStatement)
             Dim endStatement = If(isSub, SyntaxFactory.EndSubStatement(), SyntaxFactory.EndFunctionStatement())
 
+            ' Reuse the declaration's line ending so the fix doesn't mix CRLF and LF.
+            Dim newLine = header.GetTrailingTrivia().LastOrDefault(Function(t) t.IsKind(SyntaxKind.EndOfLineTrivia))
+            If newLine.IsKind(SyntaxKind.None) Then
+                newLine = SyntaxFactory.ElasticCarriageReturnLineFeed
+            End If
+
             Return SyntaxFactory.MethodBlock(
                 If(isSub, SyntaxKind.SubBlock, SyntaxKind.FunctionBlock),
                 header,
                 SyntaxFactory.List(statements.Cast(Of StatementSyntax)()),
-                endStatement.WithTrailingTrivia(SyntaxFactory.ElasticCarriageReturnLineFeed)).
+                endStatement.WithTrailingTrivia(newLine)).
                 WithAdditionalAnnotations(Formatter.Annotation)
         End Function
     End Class
