@@ -106,7 +106,7 @@ internal class WorkloadAdvertisingManifestUpdater(
         var sentinelPath = GetAdvertisingManifestSentinelPath(_sdkFeatureBand);
         if (File.Exists(sentinelPath))
         {
-            File.SetLastAccessTime(sentinelPath, DateTime.Now);
+            File.SetLastAccessTimeUtc(sentinelPath, DateTime.UtcNow);
         }
         else
         {
@@ -361,8 +361,8 @@ internal class WorkloadAdvertisingManifestUpdater(
 
         if (File.Exists(sentinelPath))
         {
-            var lastAccessTime = File.GetLastAccessTime(sentinelPath);
-            if (lastAccessTime.AddHours(updateIntervalHours) > DateTime.Now)
+            var lastAccessTime = File.GetLastAccessTimeUtc(sentinelPath);
+            if (lastAccessTime.AddHours(updateIntervalHours) > DateTime.UtcNow)
             {
                 return false;
             }

@@ -31,6 +31,11 @@ namespace Microsoft.DotNet.Cli.NuGetPackageDownloader
 
         public string? MockFeedWithNoPackages { get; set; }
 
+        /// <summary>
+        /// When set, <see cref="GetLatestPackageVersion"/> results don't complete until this task completes.
+        /// </summary>
+        public Task? DelayGetLatestPackageVersionUntil { get; set; }
+
         public MockNuGetPackageDownloader(
             string? dotnetRoot = null,
             bool manifestDownload = false,
@@ -140,12 +145,17 @@ namespace Microsoft.DotNet.Cli.NuGetPackageDownloader
         {
             GetLatestPackageVersionCallParams.Add((packageId, packageSourceLocation));
 
-            if (!ShouldFindPackage(packageId, packageSourceLocation))
-            {
-                return Task.FromException<NuGetVersion>(new NuGetPackageNotFoundException(string.Format(CliStrings.IsNotFoundInNuGetFeeds, packageId, MOCK_FEEDS_TEXT)));
-            }
+            var result = ShouldFindPackage(packageId, packageSourceLocation)
+                ? Task.FromResult(GetHighestPackageVersion())
+                : Task.FromException<NuGetVersion>(new NuGetPackageNotFoundException(string.Format(CliStrings.IsNotFoundInNuGetFeeds, packageId, MOCK_FEEDS_TEXT)));
 
-            return Task.FromResult(GetHighestPackageVersion());
+            return DelayGetLatestPackageVersionUntil is { } delay ? DelayResultAsync(delay, result, cancellationToken) : result;
+
+            static async Task<NuGetVersion> DelayResultAsync(Task delay, Task<NuGetVersion> result, CancellationToken cancellationToken)
+            {
+                await delay.WaitAsync(cancellationToken);
+                return await result;
+            }
         }
 
         public async Task<NuGetVersion> GetBestPackageVersionAsync(
