@@ -271,7 +271,18 @@ public class OverrideHtmlAssetPlaceholdersTest
         """
         <link id="webassembly" rel="preload" />
         """,
-        false
+        true,
+        "webassembly"
+    )]
+    [DataRow(
+        """
+        <link
+         id="webassembly"
+         rel="preload"
+        />
+        """,
+        true,
+        "webassembly"
     )]
     [DataRow(
         """
