@@ -11,13 +11,13 @@ namespace Microsoft.NET.Publish.Tests
     public class GivenThatWeWantToPreserveCompilationContext : SdkTest
     {
         [TestMethod]
-        // Skip = "https://github.com/dotnet/sdk/issues/53796"
-        //[DataRow("net46", "netstandard1.3", false)]
-        [DataRow("netcoreapp2.0", "netstandard2.0", false)]
-        [DataRow("netcoreapp2.0", "netstandard2.0", true)]
-        [DataRow("netcoreapp3.0", "netstandard2.0", false)]
-        [DataRow("netcoreapp3.0", "netstandard2.0", true)]
-        public void It_publishes_the_project_with_a_refs_folder_and_correct_deps_file(string appTargetFramework, string libraryTargetFramework, bool withoutCopyingRefs)
+        [DataRow("net46", "netstandard1.3", false, false)]
+        [DataRow("net46", "netstandard1.3", false, true)]
+        [DataRow("netcoreapp2.0", "netstandard2.0", false, false)]
+        [DataRow("netcoreapp2.0", "netstandard2.0", true, false)]
+        [DataRow("netcoreapp3.0", "netstandard2.0", false, false)]
+        [DataRow("netcoreapp3.0", "netstandard2.0", true, false)]
+        public void It_publishes_the_project_with_a_refs_folder_and_correct_deps_file(string appTargetFramework, string libraryTargetFramework, bool withoutCopyingRefs, bool useUnmatchedReferenceAssembliesPath)
         {
             if (appTargetFramework == "net46" && !RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
@@ -48,15 +48,35 @@ namespace Microsoft.NET.Publish.Tests
             testProject.ReferencedProjects.Add(testLibraryProject);
             testProject.PackageReferences.Add(new TestPackageReference("Newtonsoft.Json", ToolsetInfo.GetNewtonsoftJsonPackageVersion()));
             testProject.PackageReferences.Add(new TestPackageReference("System.Data.SqlClient", ToolsetInfo.GetSystemDataSqlClientPackageVersion()));
+            if (appTargetFramework == "net46")
+            {
+                testProject.ProjectChanges.Add(project =>
+                {
+                    var ns = project.Root.Name.Namespace;
+                    project.Root.Add(new XElement(ns + "Target",
+                        new XAttribute("Name", "CaptureReferenceAssemblies"),
+                        new XAttribute("AfterTargets", "_ComputeReferenceAssemblies"),
+                        new XElement(ns + "WriteLinesToFile",
+                            new XAttribute("File", "$(MSBuildProjectDirectory)/obj/reference-assemblies.txt"),
+                            new XAttribute("Lines", "@(_ReferenceAssemblies->'%(FullPath)')"),
+                            new XAttribute("Overwrite", "true"))));
+                });
+            }
 
-            var testAsset = TestAssetsManager.CreateTestProject(testProject, identifier: appTargetFramework + withoutCopyingRefs);
+            var testAsset = TestAssetsManager.CreateTestProject(testProject, identifier: appTargetFramework + withoutCopyingRefs + useUnmatchedReferenceAssembliesPath);
 
             var getValuesCommand = new GetValuesCommand(testAsset, "LangVersion");
+            var publishCommand = new PublishCommand(testAsset);
+            if (useUnmatchedReferenceAssembliesPath)
+            {
+                string referenceAssembliesPath = Path.Combine(testAsset.TestRoot, "unmatched-reference-assemblies");
+                getValuesCommand.WithEnvironmentVariable("DOTNET_REFERENCE_ASSEMBLIES_PATH", referenceAssembliesPath);
+                publishCommand.WithEnvironmentVariable("DOTNET_REFERENCE_ASSEMBLIES_PATH", referenceAssembliesPath);
+            }
+
             getValuesCommand.Execute().Should().Pass();
 
             var langVersion = getValuesCommand.GetValues().FirstOrDefault() ?? string.Empty;
-
-            var publishCommand = new PublishCommand(testAsset);
 
             publishCommand
                 .Execute()
@@ -83,6 +103,33 @@ namespace Microsoft.NET.Publish.Tests
                 // Libraries in which lib==ref should be deduped
                 refsDirectory.Should().NotHaveFile("TestLibrary.dll");
                 refsDirectory.Should().NotHaveFile("Newtonsoft.Json.dll");
+            }
+
+            List<string> referenceAssemblies = null;
+            string referenceAssembliesRoot = null;
+            if (appTargetFramework == "net46")
+            {
+                if (useUnmatchedReferenceAssembliesPath)
+                {
+                    referenceAssembliesRoot = Path.Combine(testAsset.TestRoot, "unmatched-reference-assemblies");
+                }
+                else
+                {
+                    referenceAssembliesRoot = Environment.GetEnvironmentVariable("DOTNET_REFERENCE_ASSEMBLIES_PATH");
+                    if (string.IsNullOrEmpty(referenceAssembliesRoot))
+                    {
+                        string programFiles = Environment.GetEnvironmentVariable("ProgramFiles(x86)");
+                        if (string.IsNullOrEmpty(programFiles))
+                        {
+                            programFiles = Environment.GetEnvironmentVariable("ProgramFiles");
+                        }
+                        if (!string.IsNullOrEmpty(programFiles))
+                        {
+                            referenceAssembliesRoot = Path.Combine(programFiles, "Reference Assemblies", "Microsoft", "Framework");
+                        }
+                    }
+                }
+                referenceAssemblies = File.ReadAllLines(Path.Combine(publishCommand.ProjectRootPath, "obj", "reference-assemblies.txt")).ToList();
             }
 
             using (var depsJsonFileStream = File.OpenRead(Path.Combine(publishDirectory.FullName, "TestApp.deps.json")))
@@ -141,21 +188,38 @@ namespace Microsoft.NET.Publish.Tests
                         .CompileLibraries
                         .FirstOrDefault(l => string.Equals(l.Name, "mscorlib", StringComparison.OrdinalIgnoreCase));
                     mscorlibLibrary.Assemblies.Count.Should().Be(1);
-                    mscorlibLibrary.Assemblies[0].Should().Be(".NETFramework/v4.6/mscorlib.dll");
+                    mscorlibLibrary.Assemblies[0].Should().Be(ExpectedReferenceAssemblyPath(referenceAssemblies, referenceAssembliesRoot, "mscorlib.dll", ".NETFramework/v4.6/mscorlib.dll"));
 
                     var systemCoreLibrary = dependencyContext
                         .CompileLibraries
                         .FirstOrDefault(l => string.Equals(l.Name, "system.core", StringComparison.OrdinalIgnoreCase));
                     systemCoreLibrary.Assemblies.Count.Should().Be(1);
-                    systemCoreLibrary.Assemblies[0].Should().Be(".NETFramework/v4.6/System.Core.dll");
+                    systemCoreLibrary.Assemblies[0].Should().Be(ExpectedReferenceAssemblyPath(referenceAssemblies, referenceAssembliesRoot, "System.Core.dll", ".NETFramework/v4.6/System.Core.dll"));
 
                     var systemCollectionsLibrary = dependencyContext
                         .CompileLibraries
                         .FirstOrDefault(l => string.Equals(l.Name, "system.collections.reference", StringComparison.OrdinalIgnoreCase));
                     systemCollectionsLibrary.Assemblies.Count.Should().Be(1);
-                    systemCollectionsLibrary.Assemblies[0].Should().Be(".NETFramework/v4.6/Facades/System.Collections.dll");
+                    systemCollectionsLibrary.Assemblies[0].Should().Be(ExpectedReferenceAssemblyPath(referenceAssemblies, referenceAssembliesRoot, "System.Collections.dll", ".NETFramework/v4.6/Facades/System.Collections.dll"));
                 }
             }
+        }
+
+        private static string ExpectedReferenceAssemblyPath(List<string> referenceAssemblies, string referenceAssembliesRoot, string fileName, string frameworkRelativePath)
+        {
+            string referenceAssembly = referenceAssemblies.Single(path => string.Equals(Path.GetFileName(path), fileName, StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrEmpty(referenceAssembliesRoot))
+            {
+                string root = referenceAssembliesRoot.EndsWith(Path.DirectorySeparatorChar)
+                    ? referenceAssembliesRoot
+                    : referenceAssembliesRoot + Path.DirectorySeparatorChar;
+                if (referenceAssembly.StartsWith(root, StringComparison.CurrentCulture))
+                {
+                    return frameworkRelativePath;
+                }
+            }
+
+            return fileName;
         }
 
         [TestMethod]
