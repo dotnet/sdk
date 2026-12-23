@@ -40,7 +40,8 @@ ls docs-main/docs/core/tools/dotnet*.md | while read -r file;
         continue;
     fi
     if [[ "$command_name" == "dotnet-environment-variables" ]] || \
-       [[ "$command_name" == "dotnet-new-sdk-templates" ]]; then
+       [[ "$command_name" == "dotnet-new-sdk-templates" ]] || \
+       [[ "$command_name" == "dotnet-workload-sets" ]]; then
         "$MANPAGE_TOOL_DIR"/handle-missing-name.py "$file"
         man_page_section=7
     fi
