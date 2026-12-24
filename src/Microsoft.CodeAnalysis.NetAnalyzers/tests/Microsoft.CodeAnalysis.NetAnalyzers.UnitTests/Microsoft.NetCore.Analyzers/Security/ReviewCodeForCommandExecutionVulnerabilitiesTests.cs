@@ -223,6 +223,28 @@ public class HomeController : Controller
         }
 
         [TestMethod]
+        public async Task SharedRecursiveCallees_RunsDataflowOnlyForMethodsThatReachSinkAsync()
+        {
+            // The result for a method must not depend on which of the methods that call it is analyzed first.
+            Assert.AreEqual(3, await GetCSharpDataflowCountAsync("""
+                public class HomeController : Microsoft.AspNetCore.Mvc.Controller
+                {
+                    public void ReachesSink1(string input) { _ = input; A(1); }
+                    public void ReachesSink2(string input) { _ = input; B(1); }
+                    public void ReachesSink3(string input) { _ = input; C(1); }
+                    public void DoesNotReachSink1(string input) { _ = input; D(1); }
+                    public void DoesNotReachSink2(string input) { _ = input; E(1); }
+
+                    private static void A(int n) { if (n > 0) B(n - 1); D(n); }
+                    private static void B(int n) { if (n > 0) A(n - 1); C(n); }
+                    private static void C(int n) { D(n); System.Diagnostics.Process.Start("constant"); }
+                    private static void D(int n) { if (n > 0) E(n - 1); }
+                    private static void E(int n) { if (n > 0) D(n - 1); }
+                }
+                """, withDependencies: true));
+        }
+
+        [TestMethod]
         public async Task NoSource_SkipsSinkReachabilityCheckAsync()
         {
             var counts = await GetCSharpAnalysisCountsAsync("""

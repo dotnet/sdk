@@ -82,6 +82,8 @@ namespace Microsoft.NetCore.Analyzers.Security
                     ConcurrentDictionary<IMethodSymbol, bool>? sinkReachabilityCache = RequiresReachableSink
                         ? new ConcurrentDictionary<IMethodSymbol, bool>(SymbolEqualityComparer.Default)
                         : null;
+                    // The callees that dataflow analysis can follow for each scanned method, or a default array if the method contains a sink.
+                    var calleesCache = new ConcurrentDictionary<IMethodSymbol, ImmutableArray<IMethodSymbol>>(SymbolEqualityComparer.Default);
                     ConcurrentDictionary<IMethodSymbol, bool>? valueContentAnalysisCache = RequiresReachableSink && sourceInfoSymbolMap.RequiresValueContentAnalysis
                         ? new ConcurrentDictionary<IMethodSymbol, bool>(SymbolEqualityComparer.Default)
                         : null;
@@ -100,7 +102,7 @@ namespace Microsoft.NetCore.Analyzers.Security
                             {
                                 SinkReachabilityCheckStarted?.Invoke();
                                 return HasReachableSink(operationBlockStartContext.OperationBlocks, compilation, sinkInfoSymbolMap,
-                                    this.SinkKind, sinkReachabilityCache, cancellationToken);
+                                    this.SinkKind, sinkReachabilityCache, calleesCache, cancellationToken);
                             }) : null;
 
                             WellKnownTypeProvider wellKnownTypeProvider = WellKnownTypeProvider.GetOrCreate(compilation);
@@ -306,10 +308,10 @@ namespace Microsoft.NetCore.Analyzers.Security
             TaintedDataSymbolMap<SinkInfo> sinkInfoSymbolMap,
             SinkKind sinkKind,
             ConcurrentDictionary<IMethodSymbol, bool> sinkReachabilityCache,
+            ConcurrentDictionary<IMethodSymbol, ImmutableArray<IMethodSymbol>> calleesCache,
             CancellationToken cancellationToken)
         {
-            using PooledHashSet<IMethodSymbol> visitedMethods = PooledHashSet<IMethodSymbol>.GetInstance(SymbolEqualityComparer.Default);
-            var pendingMethods = new Stack<IMethodSymbol>();
+            using PooledHashSet<IMethodSymbol> callees = PooledHashSet<IMethodSymbol>.GetInstance(SymbolEqualityComparer.Default);
             foreach (IOperation operationBlock in operationBlocks)
             {
                 if (HasSinkOrAddCallees(operationBlock))
@@ -318,35 +320,69 @@ namespace Microsoft.NetCore.Analyzers.Security
                 }
             }
 
+            // Each visited method with the method it was first called from, or null if it is called from the given blocks.
+            var callers = new Dictionary<IMethodSymbol, IMethodSymbol?>(SymbolEqualityComparer.Default);
+            var pendingMethods = new Stack<IMethodSymbol>();
+            AddPendingMethods(callees, caller: null);
             while (pendingMethods.Count > 0)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 IMethodSymbol method = pendingMethods.Pop();
-                if (sinkReachabilityCache.TryGetValue(method, out bool canReachSink))
+                if (!sinkReachabilityCache.TryGetValue(method, out bool canReachSink))
                 {
-                    if (canReachSink)
+                    ImmutableArray<IMethodSymbol> methodCallees = GetCallees(method);
+                    canReachSink = methodCallees.IsDefault;
+                    if (!canReachSink)
                     {
-                        return true;
+                        AddPendingMethods(methodCallees, method);
                     }
-
-                    continue;
                 }
 
-                // Without a body (e.g. auto-property accessors and primary constructors), there is nothing to follow.
-                IBlockOperation? block = method.GetTopmostOperationBlock(compilation, cancellationToken);
-                if (block is not null && HasSinkOrAddCallees(block.GetRoot()))
+                if (canReachSink)
                 {
-                    sinkReachabilityCache.TryAdd(method, true);
+                    for (IMethodSymbol? caller = method; caller is not null; caller = callers[caller])
+                    {
+                        sinkReachabilityCache.TryAdd(caller, true);
+                    }
+
                     return true;
                 }
             }
 
-            // No sink in the transitive closure, so none of the visited methods can reach one, also if they are recursive.
-            foreach (IMethodSymbol method in visitedMethods)
+            // No sink in the transitive closure, so none of the visited methods can reach one, even if they are recursive.
+            foreach (IMethodSymbol method in callers.Keys)
             {
                 sinkReachabilityCache.TryAdd(method, false);
             }
 
             return false;
+
+            void AddPendingMethods(IEnumerable<IMethodSymbol> methods, IMethodSymbol? caller)
+            {
+                foreach (IMethodSymbol method in methods)
+                {
+                    if (!callers.ContainsKey(method))
+                    {
+                        callers.Add(method, caller);
+                        pendingMethods.Push(method);
+                    }
+                }
+            }
+
+            ImmutableArray<IMethodSymbol> GetCallees(IMethodSymbol method)
+            {
+                if (!calleesCache.TryGetValue(method, out ImmutableArray<IMethodSymbol> result))
+                {
+                    callees.Clear();
+
+                    // Without a block (e.g. auto-property accessors), there is nothing to follow.
+                    IBlockOperation? block = method.GetTopmostOperationBlock(compilation, cancellationToken);
+                    result = block is not null && HasSinkOrAddCallees(block.GetRoot()) ? default : callees.ToImmutableArray();
+                    calleesCache.TryAdd(method, result);
+                }
+
+                return result;
+            }
 
             bool HasSinkOrAddCallees(IOperation root)
             {
@@ -437,11 +473,7 @@ namespace Microsoft.NetCore.Analyzers.Security
                     return;
                 }
 
-                method = method.OriginalDefinition;
-                if (visitedMethods.Add(method))
-                {
-                    pendingMethods.Push(method);
-                }
+                callees.Add(method.OriginalDefinition);
             }
         }
 
