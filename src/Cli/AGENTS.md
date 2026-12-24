@@ -46,9 +46,16 @@ use lifecycle initialization state rather than token identity to distinguish lif
 cancellation from standalone library callers. On Unix, forward SIGTERM to the child
 before bounded forceful termination.
 `ProcessReaper.cs` owns child-process signal forwarding and cleanup; do not add a
-competing command-line termination handler for those signals. MSBuild operations use a
+competing command-line termination handler for those signals. In particular, `Command`
+must not kill the child when SIGTERM triggers forceful cancellation; it keeps waiting so
+the reaper's process-exit handler can forward SIGTERM before escalating. MSBuild operations use a
 two-second soft-cancellation override so submissions and loggers, including binary
 loggers, can finish cancellation cleanup; a second Ctrl+C or SIGTERM still bypasses it.
+MTP test execution suspends the automatic deadline while running test applications so
+their own first-Ctrl+C handlers can report final results. Its cancellation manager must
+observe the shared cooperative and forceful lifecycle tokens: cooperative cancellation
+stops queueing new applications, while forceful cancellation kills all registered test
+application process trees before the lifecycle exits.
 
 ### Cancellation and cleanup
 
@@ -193,6 +200,22 @@ Maintainers often found these problems in CLI reviews:
 
 ## Per-command services
 
+### Injectable environment reads
+
+The repo-only `SDKCLI0001` analyzer warns on direct
+`System.Environment.GetEnvironmentVariable` calls in command construction.
+Use an injected [`IEnvironmentProvider`](Microsoft.DotNet.Cli.Utils/IEnvironmentProvider.cs);
+do not replace injection with `Env`, a new provider, or another ambient singleton.
+
+The analyzer does not follow helper calls; no warning does not guarantee test
+isolation. See the [analyzer source](Microsoft.DotNet.Cli.Analyzers/UseEnvironmentProviderAnalyzer.cs)
+for the exact scope.
+
+Keep `SDKCLI0001` suppressions call-local with a justification comment, and remove
+`Baseline:` pragma pairs when migrating legacy reads.
+
+### Command services
+
 [`CommandServices`](dotnet/CommandServices.cs) holds immutable service dependencies.
 [`CommandBase`](dotnet/CommandBase.cs) retains them per instance. Build-family factories
 require callers to provide services explicitly; pass the same instance to subordinate commands, as
@@ -252,10 +275,10 @@ target-produced project state, and the session's success/failure cleanup. Cover 
 
 In `--solution` runs,
 [`device selection`](dotnet/Commands/Test/MTP/SolutionAndProjectUtility.cs) applies only to
-MTP test applications (`IsTestingPlatformApplication`); `IsTestProject` is a VSTest concept and must not
-opt a project in. App and library projects, such as MAUI heads, can import `ComputeAvailableDevices` in
-their inner builds and must not prompt for a device. The single-project path evaluates before restore, so
-it must not apply this NuGet-dependent gate.
+MTP test applications (`IsTestingPlatformApplication`); `IsTestProject` alone identifies
+a VSTest project and must not opt it in. App and library projects, such as MAUI heads,
+can import `ComputeAvailableDevices` in their inner builds and must not prompt for a device.
+The single-project path evaluates before restore, so it must not apply this NuGet-dependent gate.
 
 Parent-process operations must also use the captured invocation directory: pass it through background
 workload updates to both `global.json` discovery and NuGet configuration, and initialize absolute MTP
