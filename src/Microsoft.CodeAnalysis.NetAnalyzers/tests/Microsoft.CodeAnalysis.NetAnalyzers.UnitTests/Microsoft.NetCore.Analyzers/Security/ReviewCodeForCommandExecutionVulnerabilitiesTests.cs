@@ -3,6 +3,7 @@
 
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Testing;
 using Test.Utilities;
 using VerifyVB = Test.Utilities.VisualBasicSecurityCodeFixVerifier<Microsoft.NetCore.Analyzers.Security.ReviewCodeForCommandExecutionVulnerabilities, Microsoft.CodeAnalysis.Testing.EmptyCodeFixProvider>;
 
@@ -169,5 +170,153 @@ public class HomeController : Controller
 }",
                 GetCSharpResultAt(10, 21, 9, 24, "Process Process.Start(string fileName)", "IActionResult HomeController.Index()", "IFormCollection HttpRequest.Form", "IActionResult HomeController.Index()"));
         }
+
+        [TestMethod]
+        [DataRow("Sink(input);", DisplayName = "Method")]
+        [DataRow("Action<string> f = x => Sink(x); f(input);", DisplayName = "Lambda in local")]
+        [DataRow("Action<string> f = Sink; f(input);", DisplayName = "Method group in local")]
+        [DataRow("Run(x => Sink(x), input);", DisplayName = "Lambda as argument")]
+        [DataRow("Run(Sink, input);", DisplayName = "Method group as argument")]
+        [DataRow("Local(input); static void Local(string s) => Sink(s);", DisplayName = "Local function")]
+        [DataRow("foreach (var x in new[] { input }) Sink(x);", DisplayName = "Body of foreach")]
+        [DataRow("foreach (var x in new Items(input)) { }", DisplayName = "GetEnumerator extension")]
+        [DataRow("Recursive(input, 1);", DisplayName = "Recursive method")]
+        [DataRow("new Derived(input);", DisplayName = "Base constructor")]
+        [DataRow("new Primary(input).Run();", DisplayName = "Primary constructor")]
+        public async Task SinkReachedIndirectly_DiagnosticAsync(string body)
+        {
+            var expected = new DiagnosticResult(Rule).WithLocation(0).WithLocation(1).WithArguments(
+                "Process Process.Start(string fileName)", "void HomeController.Sink(string s)", "string input", "void HomeController.Index(string input)");
+
+            await GetCSharpDataflowCountAsync(
+                GetControllerSource(body, sink: "{|#0:System.Diagnostics.Process.Start(s)|}", parameter: "{|#1:string input|}"),
+                withDependencies: true,
+                expected);
+        }
+
+        [TestMethod]
+        [DataRow("_ = new Dto().Name + input;", DisplayName = "Auto-property")]
+        [DataRow("_ = new Point(1, input.Length);", DisplayName = "Constructor without body")]
+        [DataRow("foreach (var x in new[] { input }) { }", DisplayName = "foreach")]
+        [DataRow("using (new Resource()) { } _ = input;", DisplayName = "using statement")]
+        [DataRow("using var x = new Resource(); _ = input;", DisplayName = "using declaration")]
+        [DataRow("using (new ResourceWithSink()) { } _ = input;", DisplayName = "IDisposable.Dispose is not followed by dataflow analysis")]
+        [DataRow("_ = new DateTime(input.Length) - DateTime.Now;", DisplayName = "Operator from metadata")]
+        [DataRow("Wrapper x = input; x += x;", DisplayName = "Operators from source")]
+        [DataRow("var (x, y) = new Point(1, input.Length);", DisplayName = "Deconstruction")]
+        [DataRow("Func<string, int> f = x => x.Length; f(input);", DisplayName = "Delegate")]
+        [DataRow("RecursiveWithoutSink(input, 1);", DisplayName = "Recursive methods")]
+        public async Task NoReachableSink_SkipsDataflowAsync(string body)
+        {
+            Assert.AreEqual(0, await GetCSharpDataflowCountAsync(GetControllerSource(body), withDependencies: true));
+        }
+
+        [TestMethod]
+        [DataRow("foreach (var x in new ItemsWithSink()) { } _ = input;", DisplayName = "foreach")]
+        [DataRow("Action f = () => { foreach (var x in new ItemsWithSink()) { } }; _ = input;", DisplayName = "foreach in lambda")]
+        [DataRow("Local(); _ = input; void Local() { foreach (var x in new ItemsWithSink()) { } }", DisplayName = "foreach in local function")]
+        [DataRow("using (new RefResourceWithSink()) { } _ = input;", DisplayName = "using statement with ref struct")]
+        [DataRow("using var x = new RefResourceWithSink(); _ = input;", DisplayName = "using declaration with ref struct")]
+        public async Task SinkReachedByImplicitCall_RunsDataflowAsync(string body)
+        {
+            Assert.AreEqual(1, await GetCSharpDataflowCountAsync(GetControllerSource(body), withDependencies: true));
+        }
+
+        [TestMethod]
+        public async Task NoSource_SkipsSinkReachabilityCheckAsync()
+        {
+            var counts = await GetCSharpAnalysisCountsAsync("""
+                public class C
+                {
+                    public string M(string input)
+                    {
+                        System.Console.WriteLine(input);
+                        return N(input).ToString();
+                    }
+
+                    private static int N(string input) => input.Length;
+                }
+                """, withDependencies: true);
+
+            Assert.AreEqual((0, 0, 0), counts);
+        }
+
+        private static string GetControllerSource(string body, string sink = "System.Diagnostics.Process.Start(s)", string parameter = "string input") => $$"""
+            using System;
+
+            public class HomeController : Microsoft.AspNetCore.Mvc.Controller
+            {
+                public void Index({{parameter}})
+                {
+                    {{body}}
+                }
+
+                public static void Sink(string s) => {{sink}};
+
+                private static void Run(Action<string> action, string s) => action(s);
+
+                private static void Recursive(string s, int n)
+                {
+                    if (n > 0)
+                        Recursive(s, n - 1);
+                    Sink(s);
+                }
+
+                private static void RecursiveWithoutSink(string s, int n) => RecursiveWithoutSink2(s, n);
+
+                private static void RecursiveWithoutSink2(string s, int n)
+                {
+                    if (n > 0)
+                        RecursiveWithoutSink(s, n - 1);
+                }
+            }
+
+            public class Dto { public string Name { get; set; } }
+
+            public class Point(int x, int y)
+            {
+                public int X { get; } = x;
+                public int Y { get; } = y;
+                public void Deconstruct(out int x, out int y) { x = X; y = Y; }
+            }
+
+            public class Wrapper
+            {
+                public static implicit operator Wrapper(string s) => new Wrapper();
+                public static Wrapper operator +(Wrapper a, Wrapper b) => a;
+            }
+
+            public class Base { public Base(string s) { HomeController.Sink(s); } }
+
+            public class Derived : Base { public Derived(string s) : base(s) { } }
+
+            public class Primary(string s) { public void Run() => HomeController.Sink(s); }
+
+            public class Items { public readonly string S; public Items(string s) { S = s; } }
+
+            public static class ItemsExtensions
+            {
+                public static System.Collections.Generic.IEnumerator<string> GetEnumerator(this Items items)
+                {
+                    HomeController.Sink(items.S);
+                    return null;
+                }
+            }
+
+            public class ItemsWithSink
+            {
+                public System.Collections.Generic.IEnumerator<string> GetEnumerator()
+                {
+                    HomeController.Sink("constant");
+                    return null;
+                }
+            }
+
+            public class Resource : IDisposable { public void Dispose() { } }
+
+            public class ResourceWithSink : IDisposable { public void Dispose() => HomeController.Sink("constant"); }
+
+            public ref struct RefResourceWithSink { public void Dispose() => HomeController.Sink("constant"); }
+            """;
     }
 }

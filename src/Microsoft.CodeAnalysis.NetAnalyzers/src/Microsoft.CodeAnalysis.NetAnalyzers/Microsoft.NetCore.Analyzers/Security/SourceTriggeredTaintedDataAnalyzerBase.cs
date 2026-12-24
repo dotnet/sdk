@@ -51,6 +51,7 @@ namespace Microsoft.NetCore.Analyzers.Security
         protected virtual bool RequiresReachableSink => true;
 
         // Per-analyzer observer keeps performance assertions isolated across concurrent tests.
+        internal Action? SinkReachabilityCheckStarted { get; set; }
         internal Action? DataflowAnalysisStarted { get; set; }
         internal Action? ValueContentAnalysisStarted { get; set; }
 
@@ -96,8 +97,11 @@ namespace Microsoft.NetCore.Analyzers.Security
                             }
 
                             Lazy<bool>? mayReachSink = sinkReachabilityCache is not null ? new Lazy<bool>(() =>
-                                HasReachableSink(operationBlockStartContext.OperationBlocks, compilation, sinkInfoSymbolMap,
-                                    this.SinkKind, sinkReachabilityCache, cancellationToken)) : null;
+                            {
+                                SinkReachabilityCheckStarted?.Invoke();
+                                return HasReachableSink(operationBlockStartContext.OperationBlocks, compilation, sinkInfoSymbolMap,
+                                    this.SinkKind, sinkReachabilityCache, cancellationToken);
+                            }) : null;
 
                             WellKnownTypeProvider wellKnownTypeProvider = WellKnownTypeProvider.GetOrCreate(compilation);
                             Lazy<ControlFlowGraph?> controlFlowGraphFactory = new Lazy<ControlFlowGraph?>(
@@ -183,6 +187,7 @@ namespace Microsoft.NetCore.Analyzers.Security
                                 operationAnalysisContext =>
                                 {
                                     IInvocationOperation invocationOperation = (IInvocationOperation)operationAnalysisContext.Operation;
+                                    // Only check the sinks early if the source check itself needs dataflow analysis.
                                     if (mayReachSink is not null &&
                                         sourceInfoSymbolMap.GetInfosForType(invocationOperation.TargetMethod.ContainingType).Any(static source =>
                                             !source.TaintedMethodsNeedsPointsToAnalysis.IsEmpty || !source.TaintedMethodsNeedsValueContentAnalysis.IsEmpty) &&
