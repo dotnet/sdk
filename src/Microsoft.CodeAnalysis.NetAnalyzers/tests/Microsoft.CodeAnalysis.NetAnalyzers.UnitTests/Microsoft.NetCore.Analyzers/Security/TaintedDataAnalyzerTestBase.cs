@@ -141,7 +141,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 })
             {
                 TestCode = source,
-                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp12,
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp13,
             };
             if (withDependencies)
             {

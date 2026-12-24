@@ -217,6 +217,7 @@ public class HomeController : Controller
         [DataRow("Local(); _ = input; void Local() { foreach (var x in new ItemsWithSink()) { } }", DisplayName = "foreach in local function")]
         [DataRow("using (new RefResourceWithSink()) { } _ = input;", DisplayName = "using statement with ref struct")]
         [DataRow("using var x = new RefResourceWithSink(); _ = input;", DisplayName = "using declaration with ref struct")]
+        [DataRow("lock (new System.Threading.Lock()) { } _ = input;", DisplayName = "lock on System.Threading.Lock from source")]
         public async Task SinkReachedByImplicitCall_RunsDataflowAsync(string body)
         {
             Assert.AreEqual(1, await GetCSharpDataflowCountAsync(GetControllerSource(body), withDependencies: true));
@@ -339,6 +340,15 @@ public class HomeController : Controller
             public class ResourceWithSink : IDisposable { public void Dispose() => HomeController.Sink("constant"); }
 
             public ref struct RefResourceWithSink { public void Dispose() => HomeController.Sink("constant"); }
+
+            namespace System.Threading
+            {
+                public class Lock
+                {
+                    public Scope EnterScope() { HomeController.Sink("constant"); return default; }
+                    public ref struct Scope { public void Dispose() { } }
+                }
+            }
             """;
     }
 }

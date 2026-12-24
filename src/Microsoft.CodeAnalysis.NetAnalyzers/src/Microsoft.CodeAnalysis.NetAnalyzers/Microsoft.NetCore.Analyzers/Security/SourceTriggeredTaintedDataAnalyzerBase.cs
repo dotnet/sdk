@@ -395,7 +395,8 @@ namespace Microsoft.NetCore.Analyzers.Security
                         return true;
                     }
 
-                    hasImplicitCalls |= operation is IForEachLoopOperation or IUsingOperation or IUsingDeclarationOperation;
+                    hasImplicitCalls |= operation is IForEachLoopOperation or IUsingOperation or IUsingDeclarationOperation ||
+                        (operation is ILockOperation { LockedValue.Type: { } lockedType } && IsThreadingLockFromSource(lockedType));
                 }
 
                 if (!hasImplicitCalls)
@@ -403,9 +404,14 @@ namespace Microsoft.NetCore.Analyzers.Security
                     return false;
                 }
 
-                // The calls to GetEnumerator, MoveNext, Current and Dispose are only visible in the control flow graph.
+                // The calls to GetEnumerator, MoveNext, Current, Dispose and EnterScope are only visible in the control flow graph.
                 return !root.TryGetEnclosingControlFlowGraph(out ControlFlowGraph? cfg) || HasSinkOrAddCalleesInGraph(cfg);
             }
+
+            // Only a System.Threading.Lock that is declared in this compilation, e.g. a polyfill, has methods that can be followed.
+            bool IsThreadingLockFromSource(ITypeSymbol type) =>
+                SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, compilation.Assembly) &&
+                SymbolEqualityComparer.Default.Equals(type, compilation.GetTypeByMetadataName("System.Threading.Lock"));
 
             bool HasSinkOrAddCalleesInGraph(ControlFlowGraph cfg)
             {
