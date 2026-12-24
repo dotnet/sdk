@@ -32,6 +32,10 @@ namespace Microsoft.NetCore.Analyzers.Security
         // without pruning any path that its configurable analysis could follow.
         private const int MaxPrepassCallDepth = 32;
 
+        // Bounds the sink reachability check for very large call graphs, e.g. in generated code. Beyond this number of methods,
+        // a sink is assumed to be reachable.
+        private const int MaxSinkReachabilityMethods = 1024;
+
         /// <summary>
         /// <see cref="DiagnosticDescriptor"/> for when tainted data enters a sink.
         /// </summary>
@@ -191,8 +195,7 @@ namespace Microsoft.NetCore.Analyzers.Security
                                     IInvocationOperation invocationOperation = (IInvocationOperation)operationAnalysisContext.Operation;
                                     // Only check the sinks early if the source check itself needs dataflow analysis.
                                     if (mayReachSink is not null &&
-                                        sourceInfoSymbolMap.GetInfosForType(invocationOperation.TargetMethod.ContainingType).Any(static source =>
-                                            !source.TaintedMethodsNeedsPointsToAnalysis.IsEmpty || !source.TaintedMethodsNeedsValueContentAnalysis.IsEmpty) &&
+                                        IsSourceThatNeedsDataflowAnalysis(invocationOperation, sourceInfoSymbolMap) &&
                                         !mayReachSink.Value)
                                     {
                                         return;
@@ -327,6 +330,12 @@ namespace Microsoft.NetCore.Analyzers.Security
             while (pendingMethods.Count > 0)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                if (callers.Count > MaxSinkReachabilityMethods)
+                {
+                    // Nothing is known about the visited methods, so do not cache a result for them.
+                    return true;
+                }
+
                 IMethodSymbol method = pendingMethods.Pop();
                 if (!sinkReachabilityCache.TryGetValue(method, out bool canReachSink))
                 {
@@ -613,6 +622,40 @@ namespace Microsoft.NetCore.Analyzers.Security
                     case ICompoundAssignmentOperation { OperatorMethod: not null }:
                     case IIncrementOrDecrementOperation { OperatorMethod: not null }:
                         return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <remarks>
+        /// This runs for every invocation, so it avoids the allocations of LINQ.
+        /// </remarks>
+        private static bool IsSourceThatNeedsDataflowAnalysis(IInvocationOperation invocation, TaintedDataSymbolMap<SourceInfo> sourceInfoSymbolMap)
+        {
+            string methodName = invocation.TargetMethod.Name;
+            foreach (SourceInfo sourceInfo in sourceInfoSymbolMap.GetInfosForType(invocation.TargetMethod.ContainingType))
+            {
+                if (!sourceInfo.TaintedMethodsNeedsPointsToAnalysis.IsEmpty)
+                {
+                    foreach ((MethodMatcher methodMatcher, _) in sourceInfo.TaintedMethodsNeedsPointsToAnalysis)
+                    {
+                        if (methodMatcher(methodName, invocation.Arguments))
+                        {
+                            return true;
+                        }
+                    }
+                }
+
+                if (!sourceInfo.TaintedMethodsNeedsValueContentAnalysis.IsEmpty)
+                {
+                    foreach ((MethodMatcher methodMatcher, _) in sourceInfo.TaintedMethodsNeedsValueContentAnalysis)
+                    {
+                        if (methodMatcher(methodName, invocation.Arguments))
+                        {
+                            return true;
+                        }
+                    }
                 }
             }
 

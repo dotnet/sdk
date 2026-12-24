@@ -1,6 +1,7 @@
 ﻿// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Testing;
@@ -241,6 +242,27 @@ public class HomeController : Controller
                     private static void C(int n) { D(n); System.Diagnostics.Process.Start("constant"); }
                     private static void D(int n) { if (n > 0) E(n - 1); }
                     private static void E(int n) { if (n > 0) D(n - 1); }
+                }
+                """, withDependencies: true));
+        }
+
+        [TestMethod]
+        [DataRow(1000, false, 0, DisplayName = "Within the limit, no sink")]
+        [DataRow(1100, false, 2, DisplayName = "Beyond the limit, no sink")]
+        [DataRow(1100, true, 2, DisplayName = "Beyond the limit, sink")]
+        public async Task LongCallChain_RunsDataflowBeyondLimitAsync(int methodCount, bool hasSink, int expectedCount)
+        {
+            string methods = string.Join("\n", Enumerable.Range(0, methodCount).Select(i => $"    private static void M{i}() => M{i + 1}();"));
+            string sink = hasSink ? "System.Diagnostics.Process.Start(\"constant\")" : "System.Console.WriteLine()";
+
+            Assert.AreEqual(expectedCount, await GetCSharpDataflowCountAsync($$"""
+                public class HomeController : Microsoft.AspNetCore.Mvc.Controller
+                {
+                    public void Index1(string input) { _ = input; M0(); }
+                    public void Index2(string input) { _ = input; M0(); }
+
+                {{methods}}
+                    private static void M{{methodCount}}() => {{sink}};
                 }
                 """, withDependencies: true));
         }
