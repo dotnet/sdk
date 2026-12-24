@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
@@ -183,7 +184,8 @@ namespace Microsoft.NetCore.Analyzers.Security
                                 {
                                     IInvocationOperation invocationOperation = (IInvocationOperation)operationAnalysisContext.Operation;
                                     if (mayReachSink is not null &&
-                                        sourceInfoSymbolMap.GetInfosForType(invocationOperation.TargetMethod.ContainingType).Any() &&
+                                        sourceInfoSymbolMap.GetInfosForType(invocationOperation.TargetMethod.ContainingType).Any(static source =>
+                                            !source.TaintedMethodsNeedsPointsToAnalysis.IsEmpty || !source.TaintedMethodsNeedsValueContentAnalysis.IsEmpty) &&
                                         !mayReachSink.Value)
                                     {
                                         return;
@@ -284,6 +286,15 @@ namespace Microsoft.NetCore.Analyzers.Security
                 });
         }
 
+        /// <summary>
+        /// Checks if any code that the dataflow engine can follow from the given blocks contains a sink.
+        /// </summary>
+        /// <remarks>
+        /// The engine only follows invocations, object creations, property accessors, lambdas and local functions, and only if
+        /// the target has a body in this compilation and cannot be overridden. It does not follow user-defined operators or
+        /// Deconstruct methods, so these need no special handling here. It only knows the targets of delegates that are created in
+        /// the followed code, and their bodies are checked where the delegate is created.
+        /// </remarks>
         private static bool HasReachableSink(
             ImmutableArray<IOperation> operationBlocks,
             Compilation compilation,
@@ -292,150 +303,140 @@ namespace Microsoft.NetCore.Analyzers.Security
             ConcurrentDictionary<IMethodSymbol, bool> sinkReachabilityCache,
             CancellationToken cancellationToken)
         {
-            using PooledHashSet<IMethodSymbol> visitingMethods = PooledHashSet<IMethodSymbol>.GetInstance(SymbolEqualityComparer.Default);
+            using PooledHashSet<IMethodSymbol> visitedMethods = PooledHashSet<IMethodSymbol>.GetInstance(SymbolEqualityComparer.Default);
+            var pendingMethods = new Stack<IMethodSymbol>();
             foreach (IOperation operationBlock in operationBlocks)
             {
-                if (HasReachableSink(operationBlock, compilation, sinkInfoSymbolMap, sinkKind, sinkReachabilityCache,
-                    visitingMethods, cancellationToken))
+                if (HasSinkOrAddCallees(operationBlock))
                 {
                     return true;
                 }
             }
 
-            return false;
-        }
-
-        private static bool HasReachableSink(
-            IOperation root,
-            Compilation compilation,
-            TaintedDataSymbolMap<SinkInfo> sinkInfoSymbolMap,
-            SinkKind sinkKind,
-            ConcurrentDictionary<IMethodSymbol, bool> sinkReachabilityCache,
-            PooledHashSet<IMethodSymbol> visitingMethods,
-            CancellationToken cancellationToken)
-        {
-            foreach (IOperation operation in root.DescendantsAndSelf())
+            while (pendingMethods.Count > 0)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                switch (operation)
+                IMethodSymbol method = pendingMethods.Pop();
+                if (sinkReachabilityCache.TryGetValue(method, out bool canReachSink))
                 {
-                    case IInvocationOperation invocation:
-                        if (IsSinkMethod(invocation.TargetMethod, sinkInfoSymbolMap, sinkKind) ||
-                            MethodMayReachSink(invocation.TargetMethod, compilation, sinkInfoSymbolMap, sinkKind,
-                                sinkReachabilityCache, visitingMethods, cancellationToken))
-                        {
-                            return true;
-                        }
-
-                        break;
-
-                    case IObjectCreationOperation creation when creation.Constructor is IMethodSymbol constructor:
-                        if (IsSinkMethod(constructor, sinkInfoSymbolMap, sinkKind) ||
-                            MethodMayReachSink(constructor, compilation, sinkInfoSymbolMap, sinkKind,
-                                sinkReachabilityCache, visitingMethods, cancellationToken))
-                        {
-                            return true;
-                        }
-
-                        break;
-
-                    case IPropertyReferenceOperation property:
-                        if (IsSinkProperty(property.Property, sinkInfoSymbolMap, sinkKind) ||
-                            (property.Property.GetMethod is IMethodSymbol getter &&
-                                MethodMayReachSink(getter, compilation, sinkInfoSymbolMap, sinkKind,
-                                    sinkReachabilityCache, visitingMethods, cancellationToken)) ||
-                            (property.Property.SetMethod is IMethodSymbol setter &&
-                                MethodMayReachSink(setter, compilation, sinkInfoSymbolMap, sinkKind,
-                                    sinkReachabilityCache, visitingMethods, cancellationToken)))
-                        {
-                            return true;
-                        }
-
-                        break;
-
-                    case IPropertyInitializerOperation initializer:
-                        if (initializer.InitializedProperties.Any(property => IsSinkProperty(property, sinkInfoSymbolMap, sinkKind)))
-                        {
-                            return true;
-                        }
-
-                        break;
-
-                    case IMethodReferenceOperation reference:
-                        if (IsSinkMethod(reference.Method, sinkInfoSymbolMap, sinkKind) ||
-                            MethodMayReachSink(reference.Method, compilation, sinkInfoSymbolMap, sinkKind,
-                                sinkReachabilityCache, visitingMethods, cancellationToken))
-                        {
-                            return true;
-                        }
-
-                        break;
-
-                    case IDynamicInvocationOperation:
-                    case IForEachLoopOperation:
-                    case IUsingOperation:
-                    case IUsingDeclarationOperation:
-                    case IDeconstructionAssignmentOperation:
-                    case ILockOperation lockOperation when lockOperation.LockedValue.Type is ITypeSymbol lockedType &&
-                        SymbolEqualityComparer.Default.Equals(lockedType, compilation.GetTypeByMetadataName("System.Threading.Lock")):
-                    case IConversionOperation { OperatorMethod: not null }:
-                    case IBinaryOperation { OperatorMethod: not null }:
-                    case IUnaryOperation { OperatorMethod: not null }:
-                    case ICompoundAssignmentOperation { OperatorMethod: not null }:
-                    case IIncrementOrDecrementOperation { OperatorMethod: not null }:
-                        // These calls may dispatch to a sink even when there is no ordinary invocation operation.
+                    if (canReachSink)
+                    {
                         return true;
+                    }
+
+                    continue;
+                }
+
+                // Without a body (e.g. auto-property accessors and primary constructors), there is nothing to follow.
+                IBlockOperation? block = method.GetTopmostOperationBlock(compilation, cancellationToken);
+                if (block is not null && HasSinkOrAddCallees(block.GetRoot()))
+                {
+                    sinkReachabilityCache.TryAdd(method, true);
+                    return true;
                 }
             }
 
-            return false;
-        }
-
-        private static bool MethodMayReachSink(
-            IMethodSymbol method,
-            Compilation compilation,
-            TaintedDataSymbolMap<SinkInfo> sinkInfoSymbolMap,
-            SinkKind sinkKind,
-            ConcurrentDictionary<IMethodSymbol, bool> sinkReachabilityCache,
-            PooledHashSet<IMethodSymbol> visitingMethods,
-            CancellationToken cancellationToken)
-        {
-            if (method.MethodKind == MethodKind.DelegateInvoke)
+            // No sink in the transitive closure, so none of the visited methods can reach one, also if they are recursive.
+            foreach (IMethodSymbol method in visitedMethods)
             {
-                return true;
+                sinkReachabilityCache.TryAdd(method, false);
             }
 
-            // The dataflow engine cannot analyze metadata bodies or dispatch to virtual implementations.
-            if (!SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, compilation.Assembly) ||
-                method.IsAbstract || method.IsVirtual || method.IsOverride || method.IsImplicitlyDeclared)
+            return false;
+
+            bool HasSinkOrAddCallees(IOperation root)
             {
+                bool hasImplicitCalls = false;
+                foreach (IOperation operation in root.DescendantsAndSelf())
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (operation is IDynamicInvocationOperation || IsSinkOrAddCallee(operation))
+                    {
+                        return true;
+                    }
+
+                    hasImplicitCalls |= operation is IForEachLoopOperation or IUsingOperation or IUsingDeclarationOperation;
+                }
+
+                if (!hasImplicitCalls)
+                {
+                    return false;
+                }
+
+                // The calls to GetEnumerator, MoveNext, Current and Dispose are only visible in the control flow graph.
+                return !root.TryGetEnclosingControlFlowGraph(out ControlFlowGraph? cfg) || HasSinkOrAddCalleesInGraph(cfg);
+            }
+
+            bool HasSinkOrAddCalleesInGraph(ControlFlowGraph cfg)
+            {
+                foreach (IOperation operation in cfg.DescendantOperations())
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (IsSinkOrAddCallee(operation) ||
+                        (operation is IFlowAnonymousFunctionOperation lambda &&
+                            HasSinkOrAddCalleesInGraph(cfg.GetAnonymousFunctionControlFlowGraphInScope(lambda, cancellationToken))))
+                    {
+                        return true;
+                    }
+                }
+
+                foreach (IMethodSymbol localFunction in cfg.LocalFunctions)
+                {
+                    if (HasSinkOrAddCalleesInGraph(cfg.GetLocalFunctionControlFlowGraphInScope(localFunction, cancellationToken)))
+                    {
+                        return true;
+                    }
+                }
+
                 return false;
             }
 
-            method = method.OriginalDefinition;
-            if (sinkReachabilityCache.TryGetValue(method, out bool canReachSink))
+            bool IsSinkOrAddCallee(IOperation operation)
             {
-                return canReachSink;
+                switch (operation)
+                {
+                    case IInvocationOperation invocation:
+                        return IsSinkMethodOrAdd(invocation.TargetMethod);
+
+                    case IObjectCreationOperation { Constructor: { } constructor }:
+                        return IsSinkMethodOrAdd(constructor);
+
+                    case IMethodReferenceOperation reference:
+                        return IsSinkMethodOrAdd(reference.Method);
+
+                    case IPropertyReferenceOperation { Property: var property }:
+                        AddCallee(property.GetMethod);
+                        AddCallee(property.SetMethod);
+                        return IsSinkProperty(property, sinkInfoSymbolMap, sinkKind);
+
+                    case IPropertyInitializerOperation initializer:
+                        return initializer.InitializedProperties.Any(property => IsSinkProperty(property, sinkInfoSymbolMap, sinkKind));
+
+                    default:
+                        return false;
+                }
             }
 
-            if (visitingMethods.Count >= MaxPrepassCallDepth || !visitingMethods.Add(method))
+            bool IsSinkMethodOrAdd(IMethodSymbol method)
             {
-                // Do not prune a recursive call chain without proving it cannot reach a sink.
-                return true;
+                AddCallee(method);
+                return IsSinkMethod(method, sinkInfoSymbolMap, sinkKind);
             }
 
-            try
+            void AddCallee(IMethodSymbol? method)
             {
-                IBlockOperation? block = method.GetTopmostOperationBlock(compilation, cancellationToken);
-                canReachSink = block is null ||
-                    HasReachableSink(block.GetRoot(), compilation, sinkInfoSymbolMap, sinkKind, sinkReachabilityCache,
-                        visitingMethods, cancellationToken);
-                sinkReachabilityCache.TryAdd(method, canReachSink);
-                return canReachSink;
-            }
-            finally
-            {
-                visitingMethods.Remove(method);
+                // The dataflow engine cannot analyze metadata bodies or dispatch to virtual implementations.
+                if (method is null ||
+                    !SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, compilation.Assembly) ||
+                    method.IsAbstract || method.IsVirtual || method.IsOverride || method.IsImplicitlyDeclared)
+                {
+                    return;
+                }
+
+                method = method.OriginalDefinition;
+                if (visitedMethods.Add(method))
+                {
+                    pendingMethods.Push(method);
+                }
             }
         }
 
