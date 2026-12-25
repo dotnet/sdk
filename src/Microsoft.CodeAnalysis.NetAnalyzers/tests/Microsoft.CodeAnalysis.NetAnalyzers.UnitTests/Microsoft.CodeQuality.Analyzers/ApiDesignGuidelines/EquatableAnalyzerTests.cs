@@ -441,6 +441,32 @@ public ref struct S
             await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
+        [TestMethod]
+        [WorkItem(5497, "https://github.com/dotnet/roslyn-analyzers/issues/5497")]
+        [WorkItem(6513, "https://github.com/dotnet/roslyn-analyzers/issues/6513")]
+        public async Task NoDiagnosticForClassWithBaseTypeOverridingAndSealingAlreadyOverridenEqualsAsync()
+        {
+            var code = """
+                using System;
+
+                class SuperBase
+                {
+                    public override bool Equals(object obj) => obj is SuperBase;
+                }
+
+                class Base : SuperBase
+                {
+                    public sealed override bool Equals(object obj) => GetType() == obj?.GetType();
+                }
+
+                class Derived : Base, IEquatable<Derived>
+                {
+                    public bool Equals(Derived other) => true;
+                }
+                """;
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
+        }
+
         private static DiagnosticResult GetCSharpResultAt(int line, int column, DiagnosticDescriptor rule, string typeName)
 #pragma warning disable RS0030 // Do not use banned APIs
             => VerifyCS.Diagnostic(rule)

@@ -302,10 +302,19 @@ namespace Analyzer.Utilities.Extensions
             var currentType = type.BaseType;
             while (currentType is not null)
             {
-                var overridenSymbol = currentType.GetMembers(baseSymbol.Name).FirstOrDefault(m => m.IsOverride && SymbolEqualityComparer.Default.Equals(m.GetOverriddenMember(), baseSymbol));
-                if (overridenSymbol is not null)
+                foreach (var member in currentType.GetMembers(baseSymbol.Name))
                 {
-                    return !overridenSymbol.IsSealed;
+                    var overriddenMember = member;
+                    while (overriddenMember is { IsOverride: true } &&
+                           !SymbolEqualityComparer.Default.Equals(overriddenMember, baseSymbol))
+                    {
+                        overriddenMember = overriddenMember.GetOverriddenMember();
+                    }
+
+                    if (SymbolEqualityComparer.Default.Equals(overriddenMember, baseSymbol))
+                    {
+                        return !member.IsSealed;
+                    }
                 }
 
                 hasBaseSymbolTypeInInheritanceChain |= SymbolEqualityComparer.Default.Equals(currentType, baseSymbol.ContainingType);
