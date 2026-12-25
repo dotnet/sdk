@@ -391,7 +391,7 @@ public partial class DefineStaticWebAssets : Task, IMultiThreadableTask
         }
 
         var normalizedContentRoot = StaticWebAsset.NormalizeContentRootPath(contentRoot, TaskEnvironment);
-        if (candidateFullPath.StartsWith(normalizedContentRoot))
+        if (candidateFullPath.StartsWith(normalizedContentRoot, OSPath.PathComparison))
         {
             Log.LogMessage(MessageImportance.Low, "Identity for candidate '{0}' is '{1}' because it starts with content root '{2}'.", candidate.ItemSpec, candidateFullPath, normalizedContentRoot);
             return (candidateFullPath, false);
@@ -502,7 +502,7 @@ public partial class DefineStaticWebAssets : Task, IMultiThreadableTask
             candidate.GetMetadata(nameof(StaticWebAsset.ContentRoot)), TaskEnvironment);
 
         var normalizedAssetPath = Path.GetFullPath(TaskEnvironment.GetAbsolutePath(candidate.ItemSpec));
-        if (normalizedAssetPath.StartsWith(normalizedContentRoot))
+        if (normalizedAssetPath.StartsWith(normalizedContentRoot, OSPath.PathComparison))
         {
             var result = normalizedAssetPath.Substring(normalizedContentRoot.Length);
             Log.LogMessage(MessageImportance.Low, "FullPath '{0}' starts with content root '{1}' for candidate '{2}'. Using '{3}' as relative path.", normalizedAssetPath, normalizedContentRoot, candidate.ItemSpec, result);
