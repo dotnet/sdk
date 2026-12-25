@@ -409,7 +409,7 @@ public ref struct S
                     public override bool Equals(Base other) => Equals(other as Derived);
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
+            await VerifyCS.VerifyAnalyzerAsync(code);
         }
 
         [TestMethod]
@@ -438,7 +438,7 @@ public ref struct S
                     public override bool Equals(Base other) => Equals(other as Derived);
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
+            await VerifyCS.VerifyAnalyzerAsync(code);
         }
 
         [TestMethod]
@@ -464,7 +464,7 @@ public ref struct S
                     public bool Equals(Derived other) => true;
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
+            await VerifyCS.VerifyAnalyzerAsync(code);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, DiagnosticDescriptor rule, string typeName)
