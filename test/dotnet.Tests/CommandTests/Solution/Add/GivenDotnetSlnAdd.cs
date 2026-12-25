@@ -482,10 +482,10 @@ Options:
         [DataRow("solution", ".sln")]
         [DataRow("sln", ".slnx")]
         [DataRow("solution", ".slnx")]
-        public void WhenSharedProjectAddedShouldStillBuild(string solutionCommand, string solutionExtension)
+        public async Task WhenSharedProjectAddedShouldStillBuild(string solutionCommand, string solutionExtension)
         {
             var projectDirectory = TestAssetsManager
-                .CopyTestAsset("TestAppWithSlnAndCsprojFiles", $"GivenDotnetSlnAdd-{solutionCommand}{solutionExtension}")
+                .CopyTestAsset("TestAppWithSlnAndCsprojFiles", identifier: $"GivenDotnetSlnAdd-SharedProject-{solutionCommand}{solutionExtension}")
                 .WithSource()
                 .Path;
 
@@ -495,6 +495,10 @@ Options:
                 .Execute(solutionCommand, $"App{solutionExtension}", "add", projectToAdd);
             cmd.Should().Pass();
             cmd.StdErr.Should().BeEmpty();
+
+            ISolutionSerializer serializer = SolutionSerializers.GetSerializerByMoniker(Path.Combine(projectDirectory, $"App{solutionExtension}"));
+            SolutionModel solution = await serializer.OpenAsync(Path.Combine(projectDirectory, $"App{solutionExtension}"), CancellationToken.None);
+            solution.SolutionProjects.Should().Contain(p => Path.GetFileName(p.FilePath) == "Shared.shproj");
 
             cmd = new DotnetBuildCommand(Log, $"App{solutionExtension}")
                 .WithWorkingDirectory(projectDirectory)
@@ -678,6 +682,39 @@ Options:
 
             solution = await serializer.OpenAsync(Path.Combine(projectDirectory, $"App{solutionExtension}"), CancellationToken.None);
             solution.SolutionProjects.Count().Should().Be(expectedNumberOfProjects);
+        }
+
+        [TestMethod]
+        [DataRow("sln", ".sln")]
+        [DataRow("solution", ".sln")]
+        [DataRow("sln", ".slnx")]
+        [DataRow("solution", ".slnx")]
+        public async Task WhenProjectEvaluationFailsOtherProjectsAreSaved(string solutionCommand, string solutionExtension)
+        {
+            var projectDirectory = TestAssetsManager
+                .CopyTestAsset("TestAppWithSlnAndCsprojFiles", identifier: $"GivenDotnetSlnAdd-EvaluationFailure-{solutionCommand}{solutionExtension}")
+                .WithSource()
+                .Path;
+
+            var validProject = Path.Combine("Lib", "Lib.csproj");
+            var invalidProject = "Invalid.csproj";
+            File.WriteAllText(
+                Path.Combine(projectDirectory, invalidProject),
+                """<Project><Import Project="Missing.props" /></Project>""");
+
+            var cmd = new DotnetCommand(Log)
+                .WithWorkingDirectory(projectDirectory)
+                .Execute(solutionCommand, $"App{solutionExtension}", "add", validProject, invalidProject);
+            cmd.Should().Pass();
+            cmd.StdOut.Should().Contain(validProject);
+            cmd.StdOut.Should().NotContain(invalidProject);
+            cmd.StdErr.Should().Match(string.Format(CliStrings.InvalidProjectWithExceptionMessage, '*', '*'));
+
+            ISolutionSerializer serializer = SolutionSerializers.GetSerializerByMoniker(Path.Combine(projectDirectory, $"App{solutionExtension}"));
+            SolutionModel solution = await serializer.OpenAsync(Path.Combine(projectDirectory, $"App{solutionExtension}"), CancellationToken.None);
+
+            solution.SolutionProjects.Should().Contain(p => Path.GetFileName(p.FilePath) == "Lib.csproj");
+            solution.SolutionProjects.Should().NotContain(p => Path.GetFileName(p.FilePath) == invalidProject);
         }
 
         [TestMethod]
