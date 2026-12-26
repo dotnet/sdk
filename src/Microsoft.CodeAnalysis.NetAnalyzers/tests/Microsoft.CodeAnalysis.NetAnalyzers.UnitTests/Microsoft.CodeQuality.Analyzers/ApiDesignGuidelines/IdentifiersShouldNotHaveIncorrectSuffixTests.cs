@@ -116,8 +116,34 @@ Public Class MyOtherEventArgs
 End Class");
         }
 
-        // There's no need for a test case where the type is derived from EventHandler
-        // or EventHandler<T>, because they're sealed.
+        [TestMethod]
+        [WorkItem(54103, "https://github.com/dotnet/sdk/issues/54103")]
+        public async Task CA1711_CSharp_NoDiagnostic_EventHandlerDelegateAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                public class Result
+                {
+                    public class ResultData { }
+
+                    public delegate void EventHandler(object sender, ResultData data);
+                }
+                """);
+        }
+
+        [TestMethod]
+        [WorkItem(54103, "https://github.com/dotnet/sdk/issues/54103")]
+        public async Task CA1711_Basic_NoDiagnostic_EventHandlerDelegateAsync()
+        {
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Public Class Result
+                    Public Class ResultData
+                    End Class
+
+                    Public Delegate Sub EventHandler(sender As Object, data As ResultData)
+                End Class
+                """);
+        }
+
         [TestMethod]
         public async Task CA1711_CSharp_Diagnostic_TypeNameEndsWithEventHandlerAsync()
         {

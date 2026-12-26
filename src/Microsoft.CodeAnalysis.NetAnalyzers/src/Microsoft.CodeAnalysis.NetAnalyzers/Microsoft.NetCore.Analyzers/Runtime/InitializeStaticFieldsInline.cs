@@ -87,6 +87,17 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                     isStaticCtorMandatory.Value = true;
                 }, OperationKind.EventAssignment);
 
+                context.RegisterOperationAction(context =>
+                {
+                    if (context.Operation is IDelegateCreationOperation
+                        {
+                            Target: IMethodReferenceOperation { Method.MethodKind: MethodKind.LocalFunction }
+                        })
+                    {
+                        isStaticCtorMandatory.Value = true;
+                    }
+                }, OperationKind.DelegateCreation);
+
                 context.RegisterOperationBlockEndAction(context =>
                 {
                     if (initializesStaticField && !isStaticCtorMandatory.Value)

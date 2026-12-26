@@ -92,6 +92,31 @@ End Class
         }
 
         [TestMethod]
+        [WorkItem(4409, "https://github.com/dotnet/roslyn-analyzers/issues/4409")]
+        public async Task CA1810_FieldAssignedByRegisteredLocalFunction_NoDiagnosticAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+                using System.Collections.Generic;
+
+                public class C
+                {
+                    private static readonly List<Action> s_callbacks = new List<Action>();
+                    private static int s_value;
+
+                    public static int Value => s_value;
+
+                    static C()
+                    {
+                        s_callbacks.Add(OnChanged);
+
+                        void OnChanged() => s_value = 1;
+                    }
+                }
+                """);
+        }
+
+        [TestMethod]
         public async Task CA1810_StaticPropertyInStaticConstructorAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(@"

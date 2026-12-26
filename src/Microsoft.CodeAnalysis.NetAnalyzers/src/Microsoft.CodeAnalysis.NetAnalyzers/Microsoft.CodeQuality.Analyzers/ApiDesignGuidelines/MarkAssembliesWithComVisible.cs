@@ -1,6 +1,7 @@
 ﻿// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using Analyzer.Utilities;
@@ -90,11 +91,23 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
 
         private static bool AssemblyHasPublicTypes(IAssemblySymbol assembly)
         {
-            return assembly
-                    .GlobalNamespace
-                    .GetMembers()
-                    .OfType<INamedTypeSymbol>()
-                    .Any(s => s.DeclaredAccessibility == Accessibility.Public);
+            var namespaces = new Stack<INamespaceSymbol>();
+            namespaces.Push(assembly.GlobalNamespace);
+            while (namespaces.Count > 0)
+            {
+                var namespaceSymbol = namespaces.Pop();
+                if (namespaceSymbol.GetTypeMembers().Any(s => s.DeclaredAccessibility == Accessibility.Public))
+                {
+                    return true;
+                }
+
+                foreach (var nestedNamespace in namespaceSymbol.GetNamespaceMembers())
+                {
+                    namespaces.Push(nestedNamespace);
+                }
+            }
+
+            return false;
         }
     }
 }

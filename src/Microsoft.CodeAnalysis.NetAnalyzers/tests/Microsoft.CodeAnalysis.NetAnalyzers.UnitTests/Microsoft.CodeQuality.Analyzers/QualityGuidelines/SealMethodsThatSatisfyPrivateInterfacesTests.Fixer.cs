@@ -2,12 +2,13 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Threading.Tasks;
+using Test.Utilities;
 using VerifyCS = Test.Utilities.CSharpCodeFixVerifier<
     Microsoft.CodeQuality.Analyzers.QualityGuidelines.SealMethodsThatSatisfyPrivateInterfacesAnalyzer,
     Microsoft.CodeQuality.Analyzers.QualityGuidelines.SealMethodsThatSatisfyPrivateInterfacesFixer>;
 using VerifyVB = Test.Utilities.VisualBasicCodeFixVerifier<
     Microsoft.CodeQuality.Analyzers.QualityGuidelines.SealMethodsThatSatisfyPrivateInterfacesAnalyzer,
-    Microsoft.CodeQuality.Analyzers.QualityGuidelines.SealMethodsThatSatisfyPrivateInterfacesFixer>;
+    Microsoft.CodeQuality.VisualBasic.Analyzers.QualityGuidelines.BasicSealMethodsThatSatisfyPrivateInterfacesFixer>;
 
 namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
 {
@@ -472,7 +473,7 @@ Public Class C
 End Class");
         }
 
-        [TestMethod, Ignore("https://github.com/dotnet/roslyn-analyzers/issues/2285")]
+        [TestMethod, WorkItem(2285, "https://github.com/dotnet/roslyn-analyzers/issues/2285")]
         public async Task TestBasic_AbstractMethodChangedToNotAbstractAsync()
         {
             await VerifyVB.VerifyCodeFixAsync(
@@ -483,7 +484,7 @@ End Interface
 Public MustInherit Class C
     Implements IFace
 
-    Public MustOverride Sub [|M|]() Implements IFace.M
+    Public MustOverride Sub [|M|]() Implements IFace.M ' interface method
 End Class",
 
 @"Friend Interface IFace
@@ -493,9 +494,38 @@ End Interface
 Public MustInherit Class C
     Implements IFace
 
-    Public Sub M() Implements IFace.M
+    Public Sub M() Implements IFace.M ' interface method
     End Sub
 End Class");
+        }
+
+        [TestMethod]
+        public async Task TestBasic_AbstractFunctionChangedToNotAbstractAsync()
+        {
+            await VerifyVB.VerifyCodeFixAsync("""
+                Friend Interface IFace
+                    Function GetValue() As Integer
+                End Interface
+
+                Public MustInherit Class C
+                    Implements IFace
+
+                    Public MustOverride Function [|GetValue|]() As Integer Implements IFace.GetValue
+                End Class
+                """,
+                """
+                Friend Interface IFace
+                    Function GetValue() As Integer
+                End Interface
+
+                Public MustInherit Class C
+                    Implements IFace
+
+                    Public Function GetValue() As Integer Implements IFace.GetValue
+                        Throw New System.NotImplementedException()
+                    End Function
+                End Class
+                """);
         }
     }
 }

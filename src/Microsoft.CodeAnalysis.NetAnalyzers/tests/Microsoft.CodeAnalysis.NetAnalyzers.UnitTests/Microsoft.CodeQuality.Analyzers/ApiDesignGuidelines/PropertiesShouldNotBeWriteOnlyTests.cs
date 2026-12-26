@@ -2,7 +2,9 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Threading.Tasks;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Testing;
+using Test.Utilities;
 using VerifyCS = Test.Utilities.CSharpCodeFixVerifier<
     Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.PropertiesShouldNotBeWriteOnlyAnalyzer,
     Microsoft.CodeAnalysis.Testing.EmptyCodeFixProvider>;
@@ -15,6 +17,30 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class PropertiesShouldNotBeWriteOnlyTests
     {
+        public TestContext TestContext { get; set; }
+
+        [TestMethod]
+        [WorkItem(6519, "https://github.com/dotnet/roslyn-analyzers/issues/6519")]
+        public async Task RequiredInitPropertyMayHaveRestrictedGetterAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = LanguageVersion.CSharp11,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestCode = """
+                    public class C
+                    {
+                        public required object InitOnly { protected get; init; }
+                        public required object {|#0:Writable|} { protected get; set; }
+                    }
+                    """,
+                ExpectedDiagnostics =
+                {
+                    VerifyCS.Diagnostic(PropertiesShouldNotBeWriteOnlyAnalyzer.MakeMoreAccessibleRule).WithLocation(0).WithArguments("Writable"),
+                },
+            }.RunAsync(TestContext.CancellationToken);
+        }
+
         // Valid C# Tests that should not be flagged based on CA1044 (good tests)
         [TestMethod]
         public async Task CS_CA1044Good_Read_WriteAsync()

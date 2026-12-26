@@ -3,6 +3,7 @@
 
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis.Testing;
+using Test.Utilities;
 using VerifyCS = Test.Utilities.CSharpCodeFixVerifier<
     Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.MarkAssembliesWithComVisibleAnalyzer,
     Microsoft.CodeAnalysis.Testing.EmptyCodeFixProvider>;
@@ -44,6 +45,32 @@ public class C
 {
 }",
                 GetAddComVisibleFalseResult());
+        }
+
+        [TestMethod]
+        [WorkItem(7007, "https://github.com/dotnet/roslyn-analyzers/issues/7007")]
+        public async Task PublicTypeInNestedNamespaceComVisibleMissingAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                namespace Outer.Inner
+                {
+                    public class C { }
+                }
+                """, GetAddComVisibleFalseResult());
+        }
+
+        [TestMethod]
+        public async Task InternalTypeInNestedNamespaceComVisibleMissingAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                namespace Outer.Inner
+                {
+                    internal class C
+                    {
+                        public class Nested { }
+                    }
+                }
+                """);
         }
 
         [TestMethod]

@@ -1,7 +1,9 @@
 ﻿// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.CodeAnalysis.CSharp;
 using VerifyCS = Test.Utilities.CSharpCodeFixVerifier<
     Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.OperatorOverloadsHaveNamedAlternatesAnalyzer,
     Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.OperatorOverloadsHaveNamedAlternatesFixer>;
@@ -91,26 +93,85 @@ public class C
         }
 
         [TestMethod]
-        public async Task AddAlternateForConversion_CSharpAsync()
+        [DataRow("implicit", "op_Implicit")]
+        [DataRow("explicit", "op_Explicit")]
+        public async Task AddAlternateForConversion_CSharpAsync(string keyword, string operatorName)
         {
-            await VerifyCS.VerifyCodeFixAsync(@"
-public class C
-{
-    public static implicit operator int(C item) { return 0; }
-}
-",
-                VerifyCS.Diagnostic(OperatorOverloadsHaveNamedAlternatesAnalyzer.MultipleRule).WithSpan(4, 37, 4, 40).WithArguments("ToInt32", "FromC", "op_Implicit"),
-@"
-public class C
-{
-    public static implicit operator int(C item) { return 0; }
+            await VerifyCS.VerifyCodeFixAsync($$"""
+                public class C
+                {
+                    public static {{keyword}} operator {|#0:int|}(C item) { return 0; }
+                }
+                """,
+                VerifyCS.Diagnostic(OperatorOverloadsHaveNamedAlternatesAnalyzer.MultipleRule).WithLocation(0).WithArguments("ToInt32", "FromC", operatorName),
+                $$"""
+                public class C
+                {
+                    public static {{keyword}} operator int(C item) { return 0; }
 
-    public int ToInt32()
-    {
-        throw new System.NotImplementedException();
-    }
-}
-");
+                    public int ToInt32()
+                    {
+                        throw new System.NotImplementedException();
+                    }
+                }
+                """);
+        }
+
+        [TestMethod]
+        [DataRow("implicit", "op_Implicit")]
+        [DataRow("explicit", "op_Explicit")]
+        [WorkItem(3076, "https://github.com/dotnet/roslyn-analyzers/issues/3076")]
+        public async Task AddAlternateForConversionFromAnotherType_CSharpAsync(string keyword, string operatorName)
+        {
+            await VerifyCS.VerifyCodeFixAsync($$"""
+                public class C
+                {
+                    public static {{keyword}} operator {|#0:C|}(int value) { return new C(); }
+                }
+                """,
+                VerifyCS.Diagnostic(OperatorOverloadsHaveNamedAlternatesAnalyzer.MultipleRule).WithLocation(0).WithArguments("ToC", "FromInt32", operatorName),
+                $$"""
+                public class C
+                {
+                    public static {{keyword}} operator C(int value) { return new C(); }
+
+                    public static C ToC(int value)
+                    {
+                        throw new System.NotImplementedException();
+                    }
+                }
+                """);
+        }
+
+        [TestMethod]
+        public async Task AddAlternateForUnsafeConversionFromPointer_CSharpAsync()
+        {
+            await new VerifyCS.Test
+            {
+                TestCode = """
+                    public class C
+                    {
+                        public static unsafe implicit operator {|#0:C|}(int* value) { return new C(); }
+                    }
+                    """,
+                ExpectedDiagnostics = { VerifyCS.Diagnostic(OperatorOverloadsHaveNamedAlternatesAnalyzer.MultipleRule).WithLocation(0).WithArguments("ToC", "From", "op_Implicit") },
+                FixedCode = """
+                    public class C
+                    {
+                        public static unsafe implicit operator C(int* value) { return new C(); }
+
+                        public static unsafe C ToC(int* value)
+                        {
+                            throw new System.NotImplementedException();
+                        }
+                    }
+                    """,
+                SolutionTransforms =
+                {
+                    (solution, projectId) => solution.WithProjectCompilationOptions(projectId,
+                        ((CSharpCompilationOptions)solution.GetProject(projectId)!.CompilationOptions!).WithAllowUnsafe(true))
+                },
+            }.RunAsync(CancellationToken.None);
         }
 
         [TestMethod]
@@ -381,6 +442,31 @@ Public Class C
     End Function
 End Class
 ");
+        }
+
+        [TestMethod]
+        [WorkItem(3076, "https://github.com/dotnet/roslyn-analyzers/issues/3076")]
+        public async Task AddAlternateForConversionFromAnotherType_BasicAsync()
+        {
+            await VerifyVB.VerifyCodeFixAsync("""
+                Public Class C
+                    Public Shared Narrowing Operator {|#0:CType|}(value As Integer) As C
+                        Return New C()
+                    End Operator
+                End Class
+                """,
+                VerifyVB.Diagnostic(OperatorOverloadsHaveNamedAlternatesAnalyzer.MultipleRule).WithLocation(0).WithArguments("ToC", "FromInt32", "op_Explicit"),
+                """
+                Public Class C
+                    Public Shared Narrowing Operator CType(value As Integer) As C
+                        Return New C()
+                    End Operator
+
+                    Public Shared Function ToC(value As Integer) As C
+                        Throw New System.NotImplementedException()
+                    End Function
+                End Class
+                """);
         }
 
         [TestMethod]

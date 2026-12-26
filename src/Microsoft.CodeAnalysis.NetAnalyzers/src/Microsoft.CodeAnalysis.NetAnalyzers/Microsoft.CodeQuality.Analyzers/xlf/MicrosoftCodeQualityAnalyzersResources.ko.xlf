@@ -718,8 +718,8 @@
         <note />
       </trans-unit>
       <trans-unit id="IdentifiersShouldDifferByMoreThanCaseMessage">
-        <source>Names of '{0}' and '{1}' should differ by more than case</source>
-        <target state="translated">'{0}' 및 '{1}'에 대/소문자만 다른 이름을 사용할 수 없습니다.</target>
+        <source>Names should differ by more than case: {0} '{1}'</source>
+        <target state="needs-review-translation">'{0}' 및 '{1}'에 대/소문자만 다른 이름을 사용할 수 없습니다.</target>
         <note />
       </trans-unit>
       <trans-unit id="IdentifiersShouldHaveCorrectPrefixTitle">

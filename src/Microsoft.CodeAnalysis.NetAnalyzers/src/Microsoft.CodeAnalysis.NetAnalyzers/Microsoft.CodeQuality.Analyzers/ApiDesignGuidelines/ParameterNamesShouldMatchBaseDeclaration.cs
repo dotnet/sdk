@@ -60,7 +60,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
                 return;
             }
 
-            ImmutableArray<IMethodSymbol> originalDefinitions = methodSymbol.GetOriginalDefinitions();
+            ImmutableArray<IMethodSymbol> originalDefinitions = methodSymbol.GetOriginalDefinitions(requireInterfaceImplementationMatch: true);
             if (originalDefinitions.IsEmpty)
             {
                 // We did not find any original definitions so we don't have to do anything.
