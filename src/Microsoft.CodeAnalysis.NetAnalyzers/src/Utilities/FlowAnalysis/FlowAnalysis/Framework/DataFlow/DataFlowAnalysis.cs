@@ -163,7 +163,8 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
                 var dataflowAnalysisResult = resultBuilder.ToResult(ToBlockResult, OperationVisitor.GetStateMap(),
                     OperationVisitor.GetPredicateValueKindMap(), OperationVisitor.GetReturnValueAndPredicateKind(),
-                    OperationVisitor.InterproceduralResultsMap, OperationVisitor.StandaloneLocalFunctionAnalysisResultsMap,
+                    OperationVisitor.InterproceduralResultsMap, OperationVisitor.InterproceduralResultsByTargetMap,
+                    OperationVisitor.StandaloneLocalFunctionAnalysisResultsMap,
                     OperationVisitor.LambdaAndLocalFunctionAnalysisInfo,
                     resultBuilder.EntryBlockOutputData!, normalPathsExitBlockData!, exceptionPathsExitBlockData,
                     mergedDataForUnhandledThrowOperations, OperationVisitor.AnalysisDataForUnhandledThrowOperations,
