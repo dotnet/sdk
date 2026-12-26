@@ -541,11 +541,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ArrayConfigForSymbolWithFormsButNotIdentity);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "name");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
-
-            ParameterSymbol? nameSymbol = symbolInfo as ParameterSymbol;
-            Assert.IsNotNull(nameSymbol);
-            IList<string> configuredValueFormNames = nameSymbol!.Forms.GlobalForms.ToList();
+            var nameSymbol = Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
+            IList<string> configuredValueFormNames = nameSymbol.Forms.GlobalForms.ToList();
 
             Assert.HasCount(5, configuredValueFormNames);
             Assert.AreEqual(IdentityValueFormFactory.FormIdentifier, configuredValueFormNames[0]);
@@ -562,11 +559,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ArrayConfigForSymbolWithFormsButNotIdentity);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "testSymbol");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
-
-            ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
-            Assert.IsNotNull(paramSymbol);
-            Assert.ContainsSingle(paramSymbol!.Forms.GlobalForms.ToList().Where(x => string.Equals(x, IdentityValueFormFactory.FormIdentifier, StringComparison.OrdinalIgnoreCase)));
+            var paramSymbol = Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
+            Assert.ContainsSingle(paramSymbol.Forms.GlobalForms.ToList().Where(x => string.Equals(x, IdentityValueFormFactory.FormIdentifier, StringComparison.OrdinalIgnoreCase)));
             Assert.AreEqual(0, paramSymbol.Forms.GlobalForms.ToList().IndexOf(IdentityValueFormFactory.FormIdentifier));
         }
 
@@ -578,11 +572,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ArrayConfigWithNameSymbolAndValueFormsButNotIdentity);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "name");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
-
-            ParameterSymbol? nameSymbol = symbolInfo as ParameterSymbol;
-            Assert.IsNotNull(nameSymbol);
-            IList<string> configuredValueFormNames = nameSymbol!.Forms.GlobalForms.ToList();
+            var nameSymbol = Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
+            IList<string> configuredValueFormNames = nameSymbol.Forms.GlobalForms.ToList();
             Assert.HasCount(4, configuredValueFormNames);
             Assert.AreEqual(IdentityValueFormFactory.FormIdentifier, configuredValueFormNames[0]);
             Assert.AreEqual("foo", configuredValueFormNames[1]);
@@ -596,11 +587,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ArrayConfigWithNameSymbolAndValueFormsWithIdentity);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "name");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
-
-            ParameterSymbol? nameSymbol = symbolInfo as ParameterSymbol;
-            Assert.IsNotNull(nameSymbol);
-            IList<string> configuredValueFormNames = nameSymbol!.Forms.GlobalForms.ToList();
+            var nameSymbol = Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
+            IList<string> configuredValueFormNames = nameSymbol.Forms.GlobalForms.ToList();
             Assert.HasCount(4, configuredValueFormNames);
             Assert.AreEqual("foo", configuredValueFormNames[0]);
             Assert.AreEqual("bar", configuredValueFormNames[1]);
@@ -614,11 +602,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ObjectConfigNameSymbolWithIdentityFormAndAddIdentityFalse);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "name");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
-
-            ParameterSymbol? nameSymbol = symbolInfo as ParameterSymbol;
-            Assert.IsNotNull(nameSymbol);
-            var configuredValueFormNames = nameSymbol!.Forms.GlobalForms;
+            var nameSymbol = Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
+            var configuredValueFormNames = nameSymbol.Forms.GlobalForms;
             Assert.HasCount(4, configuredValueFormNames);
             Assert.AreEqual("foo", configuredValueFormNames[0]);
             Assert.AreEqual("bar", configuredValueFormNames[1]);
@@ -632,11 +617,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ObjectConfigNameSymbolWithIdentityFormAndAddIdentityTrue);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "name");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
-
-            ParameterSymbol? nameSymbol = symbolInfo as ParameterSymbol;
-            Assert.IsNotNull(nameSymbol);
-            var configuredValueFormNames = nameSymbol!.Forms.GlobalForms;
+            var nameSymbol = Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
+            var configuredValueFormNames = nameSymbol.Forms.GlobalForms;
             Assert.HasCount(4, configuredValueFormNames);
             Assert.AreEqual("foo", configuredValueFormNames[0]);
             Assert.AreEqual("bar", configuredValueFormNames[1]);
@@ -650,11 +632,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(NameConfigWithObjectValueFormDefinitionAddIdentityTrue);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "name");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
-
-            ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
-            Assert.IsNotNull(paramSymbol);
-            var configuredValueFormNames = paramSymbol!.Forms.GlobalForms;
+            var paramSymbol = Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
+            var configuredValueFormNames = paramSymbol.Forms.GlobalForms;
 
             Assert.HasCount(4, configuredValueFormNames);
             Assert.AreEqual(IdentityValueFormFactory.FormIdentifier, configuredValueFormNames[0]);
@@ -669,11 +648,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(NameConfigWithObjectValueFormDefinitionAddIdentityFalse);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "name");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
-
-            ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
-            Assert.IsNotNull(paramSymbol);
-            var configuredValueFormNames = paramSymbol!.Forms.GlobalForms;
+            var paramSymbol = Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
+            var configuredValueFormNames = paramSymbol.Forms.GlobalForms;
 
             Assert.HasCount(3, configuredValueFormNames);
             Assert.AreEqual("foo", configuredValueFormNames[0]);
@@ -687,11 +663,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(NameConfigObjectValueFormWithoutIdentityAndAddIdentityUnspecified);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "name");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
-
-            ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
-            Assert.IsNotNull(paramSymbol);
-            var configuredValueFormNames = paramSymbol!.Forms.GlobalForms;
+            var paramSymbol = Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
+            var configuredValueFormNames = paramSymbol.Forms.GlobalForms;
 
             Assert.HasCount(4, configuredValueFormNames);
             Assert.AreEqual(IdentityValueFormFactory.FormIdentifier, configuredValueFormNames[0]);
@@ -706,11 +679,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(NameConfigObjectValueFormWithIdentityAndAddIdentityUnspecified);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "name");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
-
-            ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
-            Assert.IsNotNull(paramSymbol);
-            var configuredValueFormNames = paramSymbol!.Forms.GlobalForms;
+            var paramSymbol = Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
+            var configuredValueFormNames = paramSymbol.Forms.GlobalForms;
 
             Assert.HasCount(4, configuredValueFormNames);
             Assert.AreEqual("foo", configuredValueFormNames[0]);
@@ -725,11 +695,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ConfigForSymbolWithoutValueForms);
 
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "testSymbol");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
-
-            ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
-            Assert.IsNotNull(paramSymbol);
-            var configuredValueFormNames = paramSymbol!.Forms.GlobalForms;
+            var paramSymbol = Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
+            var configuredValueFormNames = paramSymbol.Forms.GlobalForms;
 
             Assert.ContainsSingle(configuredValueFormNames);
             Assert.AreEqual(IdentityValueFormFactory.FormIdentifier, configuredValueFormNames[0]);
@@ -741,11 +708,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
         {
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ArrayConfigForSymbolWithValueFormsIncludingIdentity);
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "testSymbol");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
-
-            ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
-            Assert.IsNotNull(paramSymbol);
-            var configuredValueFormNames = paramSymbol!.Forms.GlobalForms;
+            var paramSymbol = Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
+            var configuredValueFormNames = paramSymbol.Forms.GlobalForms;
 
             Assert.HasCount(4, configuredValueFormNames);
             Assert.AreEqual("foo", configuredValueFormNames[0]);
@@ -759,11 +723,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
         {
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ConfigWithObjectValueFormDefinitionAddIdentityTrue);
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "testSymbol");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
-
-            ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
-            Assert.IsNotNull(paramSymbol);
-            IList<string> configuredValueFormNames = paramSymbol!.Forms.GlobalForms.ToList();
+            var paramSymbol = Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
+            IList<string> configuredValueFormNames = paramSymbol.Forms.GlobalForms.ToList();
 
             Assert.HasCount(4, configuredValueFormNames);
             Assert.AreEqual(IdentityValueFormFactory.FormIdentifier, configuredValueFormNames[0]);
@@ -777,11 +738,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
         {
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ConfigWithObjectValueFormDefinitionAddIdentityFalse);
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "testSymbol");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
-
-            ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
-            Assert.IsNotNull(paramSymbol);
-            IList<string> configuredValueFormNames = paramSymbol!.Forms.GlobalForms.ToList();
+            var paramSymbol = Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
+            IList<string> configuredValueFormNames = paramSymbol.Forms.GlobalForms.ToList();
 
             Assert.HasCount(3, configuredValueFormNames);
             Assert.AreEqual("foo", configuredValueFormNames[0]);
@@ -794,11 +752,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
         {
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ObjectConfigParameterSymbolWithIdentityFormAndAddIdentityFalse);
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "testSymbol");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
-
-            ParameterSymbol? nameSymbol = symbolInfo as ParameterSymbol;
-            Assert.IsNotNull(nameSymbol);
-            var configuredValueFormNames = nameSymbol!.Forms.GlobalForms;
+            var nameSymbol = Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
+            var configuredValueFormNames = nameSymbol.Forms.GlobalForms;
             Assert.HasCount(4, configuredValueFormNames);
             Assert.AreEqual("foo", configuredValueFormNames[0]);
             Assert.AreEqual("bar", configuredValueFormNames[1]);
@@ -811,11 +766,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
         {
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ObjectConfigParameterSymbolWithIdentityFormAndAddIdentityTrue);
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "testSymbol");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
-
-            ParameterSymbol? nameSymbol = symbolInfo as ParameterSymbol;
-            Assert.IsNotNull(nameSymbol);
-            var configuredValueFormNames = nameSymbol!.Forms.GlobalForms;
+            var nameSymbol = Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
+            var configuredValueFormNames = nameSymbol.Forms.GlobalForms;
             Assert.HasCount(4, configuredValueFormNames);
             Assert.AreEqual("foo", configuredValueFormNames[0]);
             Assert.AreEqual("bar", configuredValueFormNames[1]);
@@ -828,11 +780,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
         {
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ParameterConfigObjectValueFormWithIdentityAndAddIdentityUnspecified);
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "testSymbol");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
-
-            ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
-            Assert.IsNotNull(paramSymbol);
-            var configuredValueFormNames = paramSymbol!.Forms.GlobalForms;
+            var paramSymbol = Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
+            var configuredValueFormNames = paramSymbol.Forms.GlobalForms;
 
             Assert.HasCount(4, configuredValueFormNames);
             Assert.AreEqual("foo", configuredValueFormNames[0]);
@@ -846,11 +795,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
         {
             TemplateConfigModel configModel = TemplateConfigModel.FromJObject(ParameterConfigObjectValueFormWithoutIdentityAndAddIdentityUnspecified);
             BaseSymbol symbolInfo = configModel.Symbols.Single(s => s.Name == "testSymbol");
-            Assert.IsTrue(symbolInfo is ParameterSymbol);
-
-            ParameterSymbol? paramSymbol = symbolInfo as ParameterSymbol;
-            Assert.IsNotNull(paramSymbol);
-            var configuredValueFormNames = paramSymbol!.Forms.GlobalForms;
+            var paramSymbol = Assert.IsInstanceOfType<ParameterSymbol>(symbolInfo);
+            var configuredValueFormNames = paramSymbol.Forms.GlobalForms;
 
             Assert.HasCount(4, configuredValueFormNames);
             Assert.AreEqual(IdentityValueFormFactory.FormIdentifier, configuredValueFormNames[0]);
