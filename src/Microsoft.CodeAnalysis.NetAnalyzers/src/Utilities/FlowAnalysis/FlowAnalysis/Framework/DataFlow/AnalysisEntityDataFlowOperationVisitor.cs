@@ -345,6 +345,119 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             ResetInstanceAnalysisDataCore(dependantAnalysisEntities);
         }
 
+        private protected override void ResetCapturedVariables(IOperation escape, ControlFlowGraph cfg, IMethodSymbol method)
+        {
+            using var visitedMethods = PooledHashSet<IMethodSymbol>.GetInstance();
+            using var referencedLocations = PooledHashSet<AbstractLocation>.GetInstance();
+            if (!TryResetCapturedVariables(escape, cfg, method, visitedMethods, referencedLocations))
+            {
+                // The callback can run code whose effects we cannot resolve.
+                ResetCurrentAnalysisData();
+                return;
+            }
+
+            if (referencedLocations.Count > 0)
+            {
+                // Aliases of captured references can still observe members changed by the callback.
+                ResetInstanceAnalysisDataCore(GetChildAnalysisEntities(entity =>
+                    entity.IsChildOrInstanceMember && entity.InstanceLocation.Locations.Any(referencedLocations.Contains)));
+            }
+        }
+
+        private bool TryResetCapturedVariables(
+            IOperation escape,
+            ControlFlowGraph cfg,
+            IMethodSymbol method,
+            PooledHashSet<IMethodSymbol> visitedMethods,
+            PooledHashSet<AbstractLocation> referencedLocations)
+        {
+            if (!visitedMethods.Add(method.OriginalDefinition))
+            {
+                return true;
+            }
+
+            using var captures = cfg.OriginalOperation.GetCaptures(method);
+            foreach (var symbol in captures)
+            {
+                if (symbol.Kind == SymbolKind.NamedType)
+                {
+                    ResetReferenceTypeInstanceAnalysisData(ThisOrMePointsToAbstractValue);
+                }
+                else if (AnalysisEntityFactory.TryCreateForSymbolDeclaration(symbol, out var entity))
+                {
+                    if (entity.Type.TypeKind == TypeKind.Delegate)
+                    {
+                        return false;
+                    }
+
+                    if (entity.Type.HasValueCopySemantics())
+                    {
+                        // Fields of a struct can be tracked even when the struct itself has no value.
+                        ResetInstanceAnalysisDataCore(GetChildAnalysisEntities(entity));
+                    }
+                    else
+                    {
+                        foreach (var location in GetCapturedReferenceLocations(escape, entity))
+                        {
+                            if (!location.IsNull && !location.IsNoLocation)
+                            {
+                                referencedLocations.Add(location);
+                            }
+                        }
+                    }
+
+                    if (HasAbstractValue(entity))
+                    {
+                        ResetAbstractValue(entity);
+                    }
+                }
+            }
+
+            // GetCaptures does not include captures of local functions called by the callback.
+            var operations = cfg.OriginalOperation.Descendants();
+            foreach (var operation in operations)
+            {
+                if (operation is ILocalFunctionOperation nestedLocalFunction)
+                {
+                    // Nested local function bodies are already descendants of this callback.
+                    visitedMethods.Add(nestedLocalFunction.Symbol.OriginalDefinition);
+                }
+            }
+
+            foreach (var operation in operations)
+            {
+                IMethodSymbol? localFunction;
+                switch (operation)
+                {
+                    case IInvocationOperation { TargetMethod.MethodKind: MethodKind.DelegateInvoke }:
+                        return false;
+
+                    case IInvocationOperation { TargetMethod: { MethodKind: MethodKind.LocalFunction } target }:
+                        localFunction = target.OriginalDefinition;
+                        break;
+
+                    case IMethodReferenceOperation { Method: { MethodKind: MethodKind.LocalFunction } target }:
+                        localFunction = target.OriginalDefinition;
+                        break;
+
+                    default:
+                        continue;
+                }
+
+                if (!visitedMethods.Contains(localFunction) &&
+                    (DataFlowAnalysisContext.GetLocalFunctionControlFlowGraph(localFunction) is not { } localFunctionCfg ||
+                     !TryResetCapturedVariables(escape, localFunctionCfg, localFunction, visitedMethods, referencedLocations)))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private protected virtual ImmutableHashSet<AbstractLocation> GetCapturedReferenceLocations(IOperation escape, AnalysisEntity capturedEntity)
+            => DataFlowAnalysisContext.PointsToAnalysisResult?.GetCapturedReferenceLocations(escape) ?? ImmutableHashSet<AbstractLocation>.Empty;
+
         /// <summary>
         /// Resets the analysis data for the given <paramref name="dependantAnalysisEntities"/>.
         /// </summary>

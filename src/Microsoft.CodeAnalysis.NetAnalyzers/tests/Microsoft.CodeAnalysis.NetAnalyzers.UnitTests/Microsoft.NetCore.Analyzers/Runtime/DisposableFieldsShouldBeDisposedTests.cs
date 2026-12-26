@@ -20,6 +20,39 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class DisposableFieldsShouldBeDisposedTests
     {
+        [TestMethod]
+        [WorkItem(53455, "https://github.com/dotnet/sdk/issues/53455")]
+        public async Task FieldDisposedThroughRecursivePatternVariableAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
+                TestCode = """
+                    #nullable enable
+                    using System;
+                    using System.IO;
+
+                    public sealed class C : IDisposable
+                    {
+                        private readonly IDisposable? {|CA2213:undisposed|};
+                        private readonly IDisposable? disposed;
+
+                        public C()
+                        {
+                            undisposed = new MemoryStream();
+                            disposed = new MemoryStream();
+                        }
+
+                        public void Dispose()
+                        {
+                            if (disposed is { } resource)
+                                resource.Dispose();
+                        }
+                    }
+                    """,
+            }.RunAsync(CancellationToken.None);
+        }
+
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)
 #pragma warning disable RS0030 // Do not use banned APIs
            => VerifyCS.Diagnostic()

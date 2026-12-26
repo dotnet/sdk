@@ -23,6 +23,160 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
     [TestClass]
     public class ValidateArgumentsOfPublicMethodsTests
     {
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        [WorkItem(55246, "https://github.com/dotnet/sdk/issues/55246")]
+        public async Task ExtensionBlockReceiverValidationAsync(bool excludeReceiver)
+        {
+            var test = new VerifyCS.Test
+            {
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp14,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestState =
+                {
+                    Sources = { """
+                        using System;
+
+                        public static class TextExtensions
+                        {
+                            extension(string text)
+                            {
+                                public string TrimSeparators() => {|#0:text|}.Trim('/');
+
+                                public string TrimChecked()
+                                {
+                                    if (text is null)
+                                        throw new ArgumentNullException(nameof(text));
+                                    return text.Trim('/');
+                                }
+                            }
+                        }
+                        """ },
+                    AnalyzerConfigFiles =
+                    {
+                        ("/.editorconfig", $"""
+                            root = true
+                            [*.cs]
+                            dotnet_code_quality.CA1062.exclude_extension_method_this_parameter = {excludeReceiver}
+                            """),
+                    },
+                },
+            };
+
+            if (!excludeReceiver)
+            {
+                test.ExpectedDiagnostics.Add(VerifyCS.Diagnostic().WithLocation(0).WithArguments("string TextExtensions.extension(string).TrimSeparators()", "text"));
+            }
+
+            await test.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        [WorkItem(6990, "https://github.com/dotnet/roslyn-analyzers/issues/6990")]
+        public async Task NotNullWhenValidatesOnlyTheMatchingBranchAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net60,
+                TestCode = """
+                    #nullable enable
+                    using System.Diagnostics.CodeAnalysis;
+
+                    public class C
+                    {
+                        private static bool HasValue<T>([NotNullWhen(true)] T? value) where T : class => value != null;
+                        private static bool MissingValue([NotNullWhen(false)] string? value) => value == null;
+
+                        public bool WithTrueGuarantee(string s) => HasValue(s) && s.Length > 5;
+
+                        public bool WithFalseGuarantee(string s) => !MissingValue(s) && s.Length > 5;
+
+                        public int Unchecked(string s)
+                        {
+                            HasValue(s);
+                            return {|#0:s|}.Length;
+                        }
+
+                        public int WrongBranch(string s)
+                        {
+                            if (HasValue(s))
+                                return 0;
+                            return {|#1:s|}!.Length;
+                        }
+                    }
+                    """,
+                ExpectedDiagnostics =
+                {
+                    VerifyCS.Diagnostic().WithLocation(0).WithArguments("int C.Unchecked(string s)", "s"),
+                    VerifyCS.Diagnostic().WithLocation(1).WithArguments("int C.WrongBranch(string s)", "s"),
+                },
+            }.RunAsync(TestContext.CancellationToken);
+        }
+
+        [TestMethod]
+        public async Task NotNullWhenDoesNotValidateArgumentReassignedByCallbackAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net60,
+                TestCode = """
+                    #nullable enable
+                    using System;
+                    using System.Diagnostics.CodeAnalysis;
+
+                    public interface IChecker
+                    {
+                        bool Check([NotNullWhen(true)] string? value, Action callback);
+                    }
+
+                    public class C
+                    {
+                        public int M(IChecker checker, string s, string other)
+                        {
+                            if (checker == null)
+                                throw new ArgumentNullException(nameof(checker));
+
+                            if (checker.Check(s, () => s = other))
+                                return {|#0:s|}.Length;
+                            return 0;
+                        }
+                    }
+                    """,
+                ExpectedDiagnostics =
+                {
+                    VerifyCS.Diagnostic().WithLocation(0).WithArguments("int C.M(IChecker checker, string s, string other)", "s"),
+                },
+            }.RunAsync(TestContext.CancellationToken);
+        }
+
+        [TestMethod]
+        [WorkItem(6990, "https://github.com/dotnet/roslyn-analyzers/issues/6990")]
+        public async Task NotNullWhenValidatesTheMatchingBranchVisualBasicAsync()
+        {
+            await new VerifyVB.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net60,
+                TestCode = """
+                    Imports System.Diagnostics.CodeAnalysis
+
+                    Public Class C
+                        Private Shared Function HasValue(<NotNullWhen(True)> value As String) As Boolean
+                            Return value IsNot Nothing
+                        End Function
+
+                        Public Function HasEnoughCharacters(s As String) As Boolean
+                            Return HasValue(s) AndAlso s.Length > 5
+                        End Function
+                    End Class
+                    """,
+            }.RunAsync(TestContext.CancellationToken);
+        }
+
+        public TestContext TestContext { get; set; }
+
         private static DiagnosticResult GetCSharpResultAt(int line, int column, string methodSignature, string parameterName)
 #pragma warning disable RS0030 // Do not use banned APIs
             => VerifyCS.Diagnostic()
