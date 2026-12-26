@@ -389,6 +389,84 @@ public ref struct S
             }.RunAsync(CancellationToken.None);
         }
 
+        [TestMethod]
+        [WorkItem(5497, "https://github.com/dotnet/roslyn-analyzers/issues/5497")]
+        [WorkItem(6513, "https://github.com/dotnet/roslyn-analyzers/issues/6513")]
+        public async Task NoDiagnosticForClassWithBaseTypeOverridingAndSealingEqualsAsync()
+        {
+            var code = """
+                using System;
+
+                abstract class Base : IEquatable<Base>
+                {
+                    public abstract bool Equals(Base other);
+                    public sealed override bool Equals(object obj) => Equals(obj as Base);
+                }
+
+                class Derived : Base, IEquatable<Derived>
+                {
+                    public bool Equals(Derived other) => true;
+                    public override bool Equals(Base other) => Equals(other as Derived);
+                }
+                """;
+            await VerifyCS.VerifyAnalyzerAsync(code);
+        }
+
+        [TestMethod]
+        [WorkItem(5497, "https://github.com/dotnet/roslyn-analyzers/issues/5497")]
+        [WorkItem(6513, "https://github.com/dotnet/roslyn-analyzers/issues/6513")]
+        public async Task NoDiagnosticForClassWithBaseTypeOfTheBaseTypeOverridingAndSealingEqualsAsync()
+        {
+            var code = """
+                using System;
+
+                abstract class SuperBase : IEquatable<SuperBase>
+                {
+                    public abstract bool Equals(SuperBase other);
+                    public sealed override bool Equals(object obj) => Equals(obj as SuperBase);
+                }
+
+                abstract class Base : SuperBase, IEquatable<Base>
+                {
+                    public abstract bool Equals(Base other);
+                    public sealed override bool Equals(SuperBase other) => Equals(other as Base);
+                }
+
+                class Derived : Base, IEquatable<Derived>
+                {
+                    public bool Equals(Derived other) => true;
+                    public override bool Equals(Base other) => Equals(other as Derived);
+                }
+                """;
+            await VerifyCS.VerifyAnalyzerAsync(code);
+        }
+
+        [TestMethod]
+        [WorkItem(5497, "https://github.com/dotnet/roslyn-analyzers/issues/5497")]
+        [WorkItem(6513, "https://github.com/dotnet/roslyn-analyzers/issues/6513")]
+        public async Task NoDiagnosticForClassWithBaseTypeOverridingAndSealingAlreadyOverridenEqualsAsync()
+        {
+            var code = """
+                using System;
+
+                class SuperBase
+                {
+                    public override bool Equals(object obj) => obj is SuperBase;
+                }
+
+                class Base : SuperBase
+                {
+                    public sealed override bool Equals(object obj) => GetType() == obj?.GetType();
+                }
+
+                class Derived : Base, IEquatable<Derived>
+                {
+                    public bool Equals(Derived other) => true;
+                }
+                """;
+            await VerifyCS.VerifyAnalyzerAsync(code);
+        }
+
         private static DiagnosticResult GetCSharpResultAt(int line, int column, DiagnosticDescriptor rule, string typeName)
 #pragma warning disable RS0030 // Do not use banned APIs
             => VerifyCS.Diagnostic(rule)
