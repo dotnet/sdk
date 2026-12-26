@@ -18,6 +18,68 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     public class SpecifyIFormatProviderTests
     {
         [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        [WorkItem(6096, "https://github.com/dotnet/roslyn-analyzers/issues/6096")]
+        public async Task CA1305_DateTimeTryParse_CSharpAsync(bool hasProviderOnlyOverload)
+        {
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = hasProviderOnlyOverload ? ReferenceAssemblies.Net.Net90 : ReferenceAssemblies.Net.Net60,
+                TestCode = """
+                    using System;
+                    using System.Globalization;
+
+                    public class C
+                    {
+                        public static bool M(string text) => {|#0:DateTime.TryParse(text, out _)|};
+                        public static bool ParseInvariant(string text) =>
+                            DateTime.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+                    }
+                    """,
+                ExpectedDiagnostics =
+                {
+                    VerifyCS.Diagnostic(SpecifyIFormatProviderAnalyzer.IFormatProviderAlternateRule).WithLocation(0)
+                        .WithArguments("DateTime.TryParse(string, out DateTime)", "C.M(string)",
+                            hasProviderOnlyOverload
+                                ? "DateTime.TryParse(string, IFormatProvider, out DateTime)"
+                                : "DateTime.TryParse(string, IFormatProvider, DateTimeStyles, out DateTime)"),
+                },
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        [WorkItem(6096, "https://github.com/dotnet/roslyn-analyzers/issues/6096")]
+        public async Task CA1305_DateTimeTryParse_BasicAsync()
+        {
+            await new VerifyVB.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestCode = """
+                    Imports System
+                    Imports System.Globalization
+
+                    Public Class C
+                        Public Shared Function Parse(text As String) As Boolean
+                            Dim value As Date
+                            Return {|#0:Date.TryParse(text, value)|}
+                        End Function
+
+                        Public Shared Function ParseInvariant(text As String) As Boolean
+                            Dim value As Date
+                            Return Date.TryParse(text, CultureInfo.InvariantCulture, value)
+                        End Function
+                    End Class
+                    """,
+                ExpectedDiagnostics =
+                {
+                    VerifyVB.Diagnostic(SpecifyIFormatProviderAnalyzer.IFormatProviderAlternateRule).WithLocation(0)
+                        .WithArguments("Date.TryParse(String, ByRef Date)", "C.Parse(String)", "Date.TryParse(String, IFormatProvider, ByRef Date)"),
+                },
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
         public async Task CA1305_StringReturningStringFormatOverloads_CSharpAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(@"
@@ -997,6 +1059,42 @@ Public Class SomeClass
         Return _char.ToString() & _bool.ToString() & _guid.ToString()
     End Function
 End Class");
+        }
+
+        [TestMethod, WorkItem(7121, "https://github.com/dotnet/roslyn-analyzers/issues/7121")]
+        public async Task CA1305_ExcludedTypeAlsoExcludesNullableFormattingAsync()
+        {
+            const string EditorConfig = """
+                root = true
+
+                [*]
+                dotnet_code_quality.CA1305.excluded_symbol_names = T:System.Int32
+                """;
+            await new VerifyCS.Test
+            {
+                MarkupOptions = MarkupOptions.UseFirstDescriptor,
+                TestState = { AnalyzerConfigFiles = { ("/.editorconfig", EditorConfig) } },
+                TestCode = """
+                    class C
+                    {
+                        string M(int number, int? excluded, long? included)
+                            => number.ToString() + excluded.ToString() + [|included.ToString()|];
+                    }
+                    """,
+            }.RunAsync(CancellationToken.None);
+
+            await new VerifyVB.Test
+            {
+                MarkupOptions = MarkupOptions.UseFirstDescriptor,
+                TestState = { AnalyzerConfigFiles = { ("/.editorconfig", EditorConfig) } },
+                TestCode = """
+                    Class C
+                        Function M(number As Integer, excluded As Integer?, included As Long?) As String
+                            Return number.ToString() & excluded.ToString() & [|included.ToString()|]
+                        End Function
+                    End Class
+                    """,
+            }.RunAsync(CancellationToken.None);
         }
 
         [TestMethod, WorkItem(3507, "https://github.com/dotnet/roslyn-analyzers/issues/3507")]

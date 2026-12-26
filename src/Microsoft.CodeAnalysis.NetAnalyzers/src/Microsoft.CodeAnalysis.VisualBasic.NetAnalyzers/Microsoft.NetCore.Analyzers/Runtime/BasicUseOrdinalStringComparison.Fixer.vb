@@ -16,7 +16,6 @@ Namespace Microsoft.NetCore.VisualBasic.Analyzers.Runtime
 
         Protected Overrides Function IsInArgumentContext(node As SyntaxNode) As Boolean
             Return node.IsKind(SyntaxKind.SimpleArgument) AndAlso
-                   Not DirectCast(node, SimpleArgumentSyntax).IsNamed AndAlso
                    DirectCast(node, SimpleArgumentSyntax).Expression.IsKind(SyntaxKind.SimpleMemberAccessExpression)
         End Function
 

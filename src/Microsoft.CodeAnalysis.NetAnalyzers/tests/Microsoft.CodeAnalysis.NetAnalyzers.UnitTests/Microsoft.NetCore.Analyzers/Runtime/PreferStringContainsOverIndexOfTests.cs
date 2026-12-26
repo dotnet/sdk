@@ -958,6 +958,42 @@ namespace TestNamespace
         }
 
         [TestMethod]
+        [WorkItem(51588, "https://github.com/dotnet/sdk/issues/51588")]
+        public async Task UnusedSearchResult_CSharpAsync()
+        {
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
+                TestCode = """
+                    class C
+                    {
+                        void M(string text)
+                        {
+                            int unused = text.IndexOf(' ');
+                        }
+                    }
+                    """,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        [WorkItem(51588, "https://github.com/dotnet/sdk/issues/51588")]
+        public async Task UnusedSearchResult_VisualBasicAsync()
+        {
+            await new VerifyVB.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
+                TestCode = """
+                    Class C
+                        Sub M(text As String)
+                            Dim unused = text.IndexOf(" "c)
+                        End Sub
+                    End Class
+                    """,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
         public async Task TestReadOutsideAsync()
         {
             string csInput = @"

@@ -15,6 +15,42 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class UseOrdinalStringComparisonFixerTests
     {
+        [TestMethod]
+        [WorkItem(6362, "https://github.com/dotnet/roslyn-analyzers/issues/6362")]
+        public async Task OutOfOrderNamedComparisonArgumentCSharpAsync()
+        {
+            static string Source(string comparison) => $$"""
+                using System;
+                class C
+                {
+                    bool M(string a, string b) => string.Equals({{comparison}}, a: a, b: b);
+                    bool N(string a, string b) => string.Equals(comparisonType: StringComparison.Ordinal, a: a, b: b);
+                }
+                """;
+
+            await VerifyCS.VerifyCodeFixAsync(
+                Source("[|comparisonType: StringComparison.CurrentCultureIgnoreCase|]"),
+                Source("comparisonType: StringComparison.OrdinalIgnoreCase"));
+        }
+
+        [TestMethod]
+        [WorkItem(6362, "https://github.com/dotnet/roslyn-analyzers/issues/6362")]
+        public async Task OutOfOrderNamedComparisonArgumentVisualBasicAsync()
+        {
+            static string Source(string comparison) => $$"""
+                Imports System
+                Class C
+                    Function M(a As String, b As String) As Integer
+                        Return String.Compare({{comparison}}, strA:=a, strB:=b)
+                    End Function
+                End Class
+                """;
+
+            await VerifyVB.VerifyCodeFixAsync(
+                Source("[|comparisonType:=StringComparison.CurrentCulture|]"),
+                Source("comparisonType:=StringComparison.Ordinal"));
+        }
+
         #region Code fix tests
 
         [TestMethod]
@@ -153,7 +189,7 @@ class C
 {
     void M(string a, string b)
     {
-        System.Globalization.CultureInfo ci = null;
+        System.Globalization.CultureInfo ci = System.Globalization.CultureInfo.CurrentCulture;
         System.Globalization.CompareOptions co = System.Globalization.CompareOptions.None;
 
         // add or correct StringComparison
@@ -165,11 +201,13 @@ class C
 
         // these can't be auto-fixed
         if (string.[|Compare|](a, b, true) == 0) { }
-        if (string.[|Compare|](a, b, true, ci) == 0) { }
-        if (string.[|Compare|](a, b, ci, co) == 0) { }
         if (string.[|Compare|](a, 0, b, 0, 0, true) == 0) { }
-        if (string.[|Compare|](a, 0, b, 0, 0, true, ci) == 0) { }
-        if (string.[|Compare|](a, 0, b, 0, 0, ci, co) == 0) { }
+
+        // explicitly chosen culture
+        if (string.Compare(a, b, true, ci) == 0) { }
+        if (string.Compare(a, b, ci, co) == 0) { }
+        if (string.Compare(a, 0, b, 0, 0, true, ci) == 0) { }
+        if (string.Compare(a, 0, b, 0, 0, ci, co) == 0) { }
     }
 }
 ",
@@ -184,7 +222,7 @@ class C
 {
     void M(string a, string b)
     {
-        System.Globalization.CultureInfo ci = null;
+        System.Globalization.CultureInfo ci = System.Globalization.CultureInfo.CurrentCulture;
         System.Globalization.CompareOptions co = System.Globalization.CompareOptions.None;
 
         // add or correct StringComparison
@@ -196,11 +234,13 @@ class C
 
         // these can't be auto-fixed
         if (string.[|Compare|](a, b, true) == 0) { }
-        if (string.[|Compare|](a, b, true, ci) == 0) { }
-        if (string.[|Compare|](a, b, ci, co) == 0) { }
         if (string.[|Compare|](a, 0, b, 0, 0, true) == 0) { }
-        if (string.[|Compare|](a, 0, b, 0, 0, true, ci) == 0) { }
-        if (string.[|Compare|](a, 0, b, 0, 0, ci, co) == 0) { }
+
+        // explicitly chosen culture
+        if (string.Compare(a, b, true, ci) == 0) { }
+        if (string.Compare(a, b, ci, co) == 0) { }
+        if (string.Compare(a, 0, b, 0, 0, true, ci) == 0) { }
+        if (string.Compare(a, 0, b, 0, 0, ci, co) == 0) { }
     }
 }
 ",
@@ -224,7 +264,7 @@ class C
                         @"
 Class C
     Sub M(a As String, b As String)
-        Dim ci As System.Globalization.CultureInfo
+        Dim ci = System.Globalization.CultureInfo.CurrentCulture
         Dim co As System.Globalization.CompareOptions
 
         ' add or correct StringComparison
@@ -242,15 +282,17 @@ Class C
         ' these can't be auto-fixed
         If String.[|Compare|](a, b, True) = 0 Then
         End If
-        If String.[|Compare|](a, b, True, ci) = 0 Then
-        End If
-        If String.[|Compare|](a, b, ci, co) = 0 Then
-        End If
         If String.[|Compare|](a, 0, b, 0, 0, True) = 0 Then
         End If
-        If String.[|Compare|](a, 0, b, 0, 0, True, ci) = 0 Then
+
+        ' explicitly chosen culture
+        If String.Compare(a, b, True, ci) = 0 Then
         End If
-        If String.[|Compare|](a, 0, b, 0, 0, ci, co) = 0 Then
+        If String.Compare(a, b, ci, co) = 0 Then
+        End If
+        If String.Compare(a, 0, b, 0, 0, True, ci) = 0 Then
+        End If
+        If String.Compare(a, 0, b, 0, 0, ci, co) = 0 Then
         End If
     End Sub
 End Class
@@ -264,7 +306,7 @@ End Class
                         @"
 Class C
     Sub M(a As String, b As String)
-        Dim ci As System.Globalization.CultureInfo
+        Dim ci = System.Globalization.CultureInfo.CurrentCulture
         Dim co As System.Globalization.CompareOptions
 
         ' add or correct StringComparison
@@ -282,15 +324,17 @@ Class C
         ' these can't be auto-fixed
         If String.[|Compare|](a, b, True) = 0 Then
         End If
-        If String.[|Compare|](a, b, True, ci) = 0 Then
-        End If
-        If String.[|Compare|](a, b, ci, co) = 0 Then
-        End If
         If String.[|Compare|](a, 0, b, 0, 0, True) = 0 Then
         End If
-        If String.[|Compare|](a, 0, b, 0, 0, True, ci) = 0 Then
+
+        ' explicitly chosen culture
+        If String.Compare(a, b, True, ci) = 0 Then
         End If
-        If String.[|Compare|](a, 0, b, 0, 0, ci, co) = 0 Then
+        If String.Compare(a, b, ci, co) = 0 Then
+        End If
+        If String.Compare(a, 0, b, 0, 0, True, ci) = 0 Then
+        End If
+        If String.Compare(a, 0, b, 0, 0, ci, co) = 0 Then
         End If
     End Sub
 End Class

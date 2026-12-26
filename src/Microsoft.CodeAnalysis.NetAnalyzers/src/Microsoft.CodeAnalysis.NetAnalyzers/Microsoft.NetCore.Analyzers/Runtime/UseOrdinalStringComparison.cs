@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Immutable;
-using System.Linq;
 using Analyzer.Utilities;
 using Analyzer.Utilities.Extensions;
 using Microsoft.CodeAnalysis;
@@ -47,6 +46,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
             INamedTypeSymbol? stringComparisonType = context.Compilation.GetOrCreateTypeByMetadataName(StringComparisonTypeName);
             if (stringComparisonType != null)
             {
+                var cultureInfoType = context.Compilation.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemGlobalizationCultureInfo);
                 context.RegisterOperationAction(operationContext =>
                 {
                     var operation = (IInvocationOperation)operationContext.Operation;
@@ -57,28 +57,41 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                     {
                         if (!IsAcceptableOverload(methodSymbol, stringComparisonType))
                         {
-                            // wrong overload
-                            operationContext.ReportDiagnostic(Diagnostic.Create(Rule, GetMethodNameLocation(operation.Syntax)));
-                        }
-                        else
-                        {
-                            IArgumentOperation lastArgument = operation.Arguments.Last();
-                            if (lastArgument.Value.Kind == OperationKind.FieldReference)
+                            // An explicit culture indicates that linguistic comparison is intentional.
+                            if (cultureInfoType is null || !HasExplicitCulture(operation, cultureInfoType))
                             {
-                                IFieldSymbol fieldSymbol = ((IFieldReferenceOperation)lastArgument.Value).Field;
-                                if (fieldSymbol != null &&
-                                    fieldSymbol.ContainingType.Equals(stringComparisonType) &&
-                                    !IsOrdinalOrOrdinalIgnoreCase(fieldSymbol.Name))
-                                {
-                                    // right overload, wrong value
-                                    operationContext.ReportDiagnostic(lastArgument.Syntax.CreateDiagnostic(Rule));
-                                }
+                                operationContext.ReportDiagnostic(Diagnostic.Create(Rule, GetMethodNameLocation(operation.Syntax)));
                             }
+                        }
+                        else if (methodSymbol.Parameters[^1].Type.Equals(stringComparisonType) &&
+                            operation.Arguments.Length == methodSymbol.Parameters.Length &&
+                            operation.Arguments.TryGetArgumentForParameterAtIndex(methodSymbol.Parameters.Length - 1, out var comparisonArgument) &&
+                            comparisonArgument.Value is IFieldReferenceOperation { Field: var fieldSymbol } &&
+                            fieldSymbol.ContainingType.Equals(stringComparisonType) &&
+                            !IsOrdinalOrOrdinalIgnoreCase(fieldSymbol.Name))
+                        {
+                            // right overload, wrong value
+                            operationContext.ReportDiagnostic(comparisonArgument.Syntax.CreateDiagnostic(Rule));
                         }
                     }
                 },
                     OperationKind.Invocation);
             }
+        }
+
+        private static bool HasExplicitCulture(IInvocationOperation operation, INamedTypeSymbol cultureInfoType)
+        {
+            foreach (var argument in operation.Arguments)
+            {
+                if (!argument.IsImplicit &&
+                    SymbolEqualityComparer.Default.Equals(argument.Parameter?.Type, cultureInfoType) &&
+                    argument.Value.ConstantValue is not { HasValue: true, Value: null })
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool IsEqualsOrCompare(string methodName)

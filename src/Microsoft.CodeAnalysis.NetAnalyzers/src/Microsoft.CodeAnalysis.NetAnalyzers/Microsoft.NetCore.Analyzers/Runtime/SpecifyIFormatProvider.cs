@@ -110,6 +110,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
             var invariantToStringMethods = invariantToStringMethodsBuilder.ToImmutable();
 
             var dateTimeToStringFormatMethod = GetToStringWithFormatStringParameter(typeProvider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemDateTime));
+            var dateTimeStylesType = typeProvider.GetOrCreateTypeByMetadataName("System.Globalization.DateTimeStyles");
 
             var dateTimeOffsetToStringFormatMethod = GetToStringWithFormatStringParameter(typeProvider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemDateTimeOffset));
 
@@ -217,10 +218,13 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                     IFormatProviderAlternateStringRule :
                     IFormatProviderAlternateRule;
 
-                if (!oaContext.Options.IsConfiguredToSkipAnalysis(iformatProviderAlternateRule, targetMethod, oaContext.ContainingSymbol, oaContext.Compilation))
+                var underlyingType = targetMethod.ContainingType.GetNullableValueTypeUnderlyingType();
+                if (!oaContext.Options.IsConfiguredToSkipAnalysis(iformatProviderAlternateRule, targetMethod, oaContext.ContainingSymbol, oaContext.Compilation) &&
+                    (underlyingType == null ||
+                     !oaContext.Options.IsConfiguredToSkipAnalysis(iformatProviderAlternateRule, underlyingType, oaContext.ContainingSymbol, oaContext.Compilation)))
                 {
                     bool diagnosticReported = false;
-                    ITypeSymbol type = targetMethod.ContainingType.GetNullableValueTypeUnderlyingType() ?? targetMethod.ContainingType;
+                    ITypeSymbol type = underlyingType ?? targetMethod.ContainingType;
                     IEnumerable<IMethodSymbol> methodsWithSameNameAsTargetMethod = type.GetMembers(targetMethod.Name).OfType<IMethodSymbol>().WhereMethodDoesNotContainAttribute(obsoleteAttributeType);
                     if (methodsWithSameNameAsTargetMethod.HasMoreThan(1))
                     {
@@ -229,6 +233,21 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                         // If there are two matching overloads, one with CultureInfo as the first parameter and one with CultureInfo as the last parameter,
                         // report the diagnostic on the overload with CultureInfo as the last parameter, to match the behavior of FxCop.
                         var correctOverload = correctOverloads.FirstOrDefault(overload => overload.Parameters.Last().Type.Equals(iformatProviderType)) ?? correctOverloads.FirstOrDefault();
+
+                        if (correctOverload == null &&
+                            type.SpecialType == SpecialType.System_DateTime &&
+                            targetMethod is { IsStatic: true, Name: nameof(DateTime.TryParse), Parameters: [var input, { RefKind: RefKind.Out or RefKind.Ref } result] })
+                        {
+                            // DateTime.TryParse puts the provider before the out parameter.
+                            // Older frameworks only expose this overload with a DateTimeStyles argument.
+                            var tryParseOverloads = methodsWithSameNameAsTargetMethod.Where(method =>
+                                method.IsStatic && method.Parameters.LastOrDefault()?.RefKind == result.RefKind);
+                            correctOverload = tryParseOverloads.GetFirstOrDefaultMemberWithParameterTypes(input.Type, iformatProviderType, type);
+                            if (correctOverload == null && dateTimeStylesType != null)
+                            {
+                                correctOverload = tryParseOverloads.GetFirstOrDefaultMemberWithParameterTypes(input.Type, iformatProviderType, dateTimeStylesType, type);
+                            }
+                        }
 
                         // Sample message for IFormatProviderAlternateRule: Because the behavior of Convert.ToInt64(string) could vary based on the current user's locale settings,
                         // replace this call in IFormatProviderStringTest.TestMethod() with a call to Convert.ToInt64(string, IFormatProvider).

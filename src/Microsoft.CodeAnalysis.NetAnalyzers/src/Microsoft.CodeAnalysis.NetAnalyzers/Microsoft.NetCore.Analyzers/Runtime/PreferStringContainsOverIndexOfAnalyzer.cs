@@ -105,9 +105,10 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                     //      1b. Otherwise, check if invocation.Parent is a variable declarator. If so, add the invocation as a potential violation to track into variableNameToOperationsMap.
                     // 2. We register another callback for local references
                     //      2a. If the local reference is not a type int, bail out.
-                    //      2b. If the local reference operation's parent is not a binary operation, add it to "localsToBailOut".
-                    // 3. In an operation block end, we check if entries in "variableNameToOperationsMap" exist in "localToBailOut". If an entry is NOT present, we report a diagnostic at that invocation.
+                    //      2b. Record whether the reference tests for membership or uses the index otherwise.
+                    // 3. Report on locals used for at least one membership test and no other purpose.
                     TemporarySet<ILocalSymbol> localsToBailOut = TemporarySet<ILocalSymbol>.Empty;
+                    TemporarySet<ILocalSymbol> localsUsedForMembershipTest = TemporarySet<ILocalSymbol>.Empty;
                     TemporaryDictionary<ILocalSymbol, IInvocationOperation> variableNameToOperationsMap = TemporaryDictionary<ILocalSymbol, IInvocationOperation>.Empty;
 
                     context.RegisterOperationAction(PopulateLocalReferencesSet, OperationKind.LocalReference);
@@ -133,7 +134,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                             var otherOperand = binaryOperation.LeftOperand is ILocalReferenceOperation ? binaryOperation.RightOperand : binaryOperation.LeftOperand;
                             if (CheckOperatorKindAndOperand(binaryOperation, otherOperand))
                             {
-                                // Do nothing. This is a valid case to the tagged in the analyzer
+                                localsUsedForMembershipTest.Add(localReference.Local, context.CancellationToken);
                                 return;
                             }
                         }
@@ -193,13 +194,14 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                         foreach (var variableNameAndLocation in variableNameToOperationsMap.NonConcurrentEnumerable)
                         {
                             ILocalSymbol variable = variableNameAndLocation.Key;
-                            if (!localsToBailOut.Contains(variable))
+                            if (localsUsedForMembershipTest.Contains(variable) && !localsToBailOut.Contains(variable))
                             {
                                 context.ReportDiagnostic(variableNameAndLocation.Value.CreateDiagnostic(Rule));
                             }
                         }
 
                         variableNameToOperationsMap.Free(context.CancellationToken);
+                        localsUsedForMembershipTest.Free(context.CancellationToken);
                         localsToBailOut.Free(context.CancellationToken);
                     }
 
