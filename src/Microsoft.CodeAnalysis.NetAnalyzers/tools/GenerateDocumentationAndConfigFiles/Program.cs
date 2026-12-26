@@ -1422,11 +1422,12 @@ namespace GenerateDocumentationAndConfigFiles
             static string GetCommonContents(string packageName, IOrderedEnumerable<string> categories)
             {
                 var stringBuilder = new StringBuilder();
+                var categoryOverrides = string.Join(" or ", categories.Select(GetCategoryOverrideCondition));
 
-                stringBuilder.Append(GetGlobalAnalyzerConfigTargetContents(packageName, category: null));
+                stringBuilder.Append(GetGlobalAnalyzerConfigTargetContents(packageName, category: null, categoryOverrides));
                 foreach (var category in categories)
                 {
-                    stringBuilder.Append(GetGlobalAnalyzerConfigTargetContents(packageName, category));
+                    stringBuilder.Append(GetGlobalAnalyzerConfigTargetContents(packageName, category, categoryOverrides));
                 }
 
                 stringBuilder.Append(GetMSBuildContentForPropertyAndItemOptions());
@@ -1434,7 +1435,10 @@ namespace GenerateDocumentationAndConfigFiles
                 return stringBuilder.ToString();
             }
 
-            static string GetGlobalAnalyzerConfigTargetContents(string packageName, string? category)
+            static string GetCategoryOverrideCondition(string category)
+                => $"('$(AnalysisLevel{category})' != '' or '$(AnalysisMode{category})' != '')";
+
+            static string GetGlobalAnalyzerConfigTargetContents(string packageName, string? category, string categoryOverrides)
             {
                 var analysisLevelPropName = "AnalysisLevel";
                 var analysisLevelPrefixPropName = "AnalysisLevelPrefix";
@@ -1443,9 +1447,13 @@ namespace GenerateDocumentationAndConfigFiles
                 var effectiveAnalysisLevelPropName = "EffectiveAnalysisLevel";
                 var targetCondition = "'$(SkipGlobalAnalyzerConfigForPackage)' != 'true'";
                 var afterTargets = string.Empty;
-                var trimmedPackageName = packageName.Replace(".", string.Empty, StringComparison.Ordinal);
+                var packagePropertySuffix = packageName.Replace(".", string.Empty, StringComparison.Ordinal);
+                var trimmedPackageName = packagePropertySuffix;
+                var useCategoryConfigsProperty = $"_UseCategoryAnalyzerConfigs_{packagePropertySuffix}";
+                var categorySelectionProperties = string.Empty;
+                var itemCondition = string.Empty;
 
-                if (!string.IsNullOrEmpty(category))
+                if (category != null)
                 {
                     analysisLevelPropName += category;
                     analysisLevelPrefixPropName += category;
@@ -1453,13 +1461,27 @@ namespace GenerateDocumentationAndConfigFiles
                     analysisModePropName += category;
                     effectiveAnalysisLevelPropName += category;
 
-                    // For category-specific target, we also check if end-user has overriden category-specific AnalysisLevel or AnalysisMode.
-                    targetCondition += $" and ('$({analysisLevelPropName})' != '' or '$({analysisModePropName})' != '')";
+                    var categoryOverride = GetCategoryOverrideCondition(category);
+                    targetCondition += $" and ('$({useCategoryConfigsProperty})' == 'true' or {categoryOverride})";
 
                     // Ensure that category-specific target executes after category-agnostic target
                     afterTargets += $@"AfterTargets=""AddGlobalAnalyzerConfigForPackage_{trimmedPackageName}"" ";
 
                     trimmedPackageName += category;
+                    categorySelectionProperties = $"""
+
+                          <!-- If there is no usable category override, use the same release and mode as the aggregate config. -->
+                          <_GlobalAnalyzerConfigFile_{trimmedPackageName} Condition="'$({useCategoryConfigsProperty})' == 'true' and (!{categoryOverride} or !Exists('$(_GlobalAnalyzerConfigFile_{trimmedPackageName})'))">$(_GlobalAnalyzerConfigDir_{packagePropertySuffix})\$(_GlobalAnalyzerConfigFileName_{packagePropertySuffix}.Replace('analysislevel_', '{analysisLevelPropName}_').ToLowerInvariant())</_GlobalAnalyzerConfigFile_{trimmedPackageName}>
+                    """;
+                }
+                else if (categoryOverrides.Length != 0)
+                {
+                    categorySelectionProperties = $"""
+
+                          <!-- Use disjoint category configs when one category overrides the aggregate. Otherwise, omitted rule entries in that category would inherit the aggregate's severities. -->
+                          <{useCategoryConfigsProperty} Condition="Exists('$(_GlobalAnalyzerConfigFile_{trimmedPackageName})') and ({categoryOverrides})">true</{useCategoryConfigsProperty}>
+                    """;
+                    itemCondition = $" and '$({useCategoryConfigsProperty})' != 'true'";
                 }
 
                 var packageVersionPropName = trimmedPackageName + "RulesVersion";
@@ -1490,10 +1512,10 @@ namespace GenerateDocumentationAndConfigFiles
                           <_GlobalAnalyzerConfigFileName_{trimmedPackageName}>$(_GlobalAnalyzerConfigFileName_{trimmedPackageName}.ToLowerInvariant())</_GlobalAnalyzerConfigFileName_{trimmedPackageName}>
 
                           <_GlobalAnalyzerConfigDir_{trimmedPackageName} Condition="'$(_GlobalAnalyzerConfigDir_{trimmedPackageName})' == ''">$(MSBuildThisFileDirectory)config</_GlobalAnalyzerConfigDir_{trimmedPackageName}>
-                          <_GlobalAnalyzerConfigFile_{trimmedPackageName} Condition="'$(_GlobalAnalyzerConfigFileName_{trimmedPackageName})' != ''">$(_GlobalAnalyzerConfigDir_{trimmedPackageName})\$(_GlobalAnalyzerConfigFileName_{trimmedPackageName})</_GlobalAnalyzerConfigFile_{trimmedPackageName}>
+                          <_GlobalAnalyzerConfigFile_{trimmedPackageName} Condition="'$(_GlobalAnalyzerConfigFileName_{trimmedPackageName})' != ''">$(_GlobalAnalyzerConfigDir_{trimmedPackageName})\$(_GlobalAnalyzerConfigFileName_{trimmedPackageName})</_GlobalAnalyzerConfigFile_{trimmedPackageName}>{categorySelectionProperties}
                         </PropertyGroup>
 
-                        <ItemGroup Condition="Exists('$(_GlobalAnalyzerConfigFile_{trimmedPackageName})')">
+                        <ItemGroup Condition="Exists('$(_GlobalAnalyzerConfigFile_{trimmedPackageName})'){itemCondition}">
                           <EditorConfigFiles Include="$(_GlobalAnalyzerConfigFile_{trimmedPackageName})" />
                         </ItemGroup>
                       </Target>
@@ -1518,8 +1540,8 @@ namespace GenerateDocumentationAndConfigFiles
 
                         propertyStr += $"""
 
-                                    <!-- Default '{analysisLevelPropName}' to the core 'AnalysisLevel' and compute '{analysisLevelPrefixPropName}', '{analysisLevelSuffixPropName}' and '{effectiveAnalysisLevelPropName}' -->
-                                    <{analysisLevelPropName} Condition="'$({analysisLevelPropName})' == ''">$(AnalysisLevel)</{analysisLevelPropName}>
+                                    <!-- Inherit the effective version, not the aggregate mode suffix, when only the category mode is set. -->
+                                    <{effectiveAnalysisLevelPropName} Condition="'$({effectiveAnalysisLevelPropName})' == '' and '$({analysisLevelPropName})' == ''">$(EffectiveAnalysisLevel)</{effectiveAnalysisLevelPropName}>
 
                                     <!-- {analysisLevelPropName} can also contain compound values with a prefix and suffix separated by a '-' character.
                                         The prefix indicates the core AnalysisLevel for '{category}' rules and the suffix indicates the bucket of
