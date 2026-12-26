@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <PackageReference Include="System.CommandLine" />
+    <InternalsVisibleTo Include="System.CommandLine.StaticCompletions.Tests" />
   </ItemGroup>
 
   <ItemGroup>
