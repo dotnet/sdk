@@ -914,6 +914,70 @@ class C
         }
 
         [TestMethod]
+        [WorkItem(54178, "https://github.com/dotnet/sdk/issues/54178")]
+        public async Task ArgumentOutOfRangeExceptionThrowIf_PreservesDecimalNegativeZero()
+        {
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestCode = """
+                    using System;
+
+                    class C
+                    {
+                        void M(decimal value)
+                        {
+                            {|CA1512:if (value < 0)
+                                throw new ArgumentOutOfRangeException(nameof(value));|}
+                            {|CA1512:if (0 > value)
+                                throw new ArgumentOutOfRangeException(nameof(value));|}
+                        }
+                    }
+                    """,
+                FixedCode = """
+                    using System;
+
+                    class C
+                    {
+                        void M(decimal value)
+                        {
+                            ArgumentOutOfRangeException.ThrowIfLessThan(value, 0);
+                            ArgumentOutOfRangeException.ThrowIfLessThan(value, 0);
+                        }
+                    }
+                    """,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        [WorkItem(54178, "https://github.com/dotnet/sdk/issues/54178")]
+        public async Task ArgumentOutOfRangeExceptionThrowIf_DoesNotChangeFloatingPointComparisons()
+        {
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestCode = """
+                    using System;
+
+                    class C
+                    {
+                        void M(float single, double value, double other)
+                        {
+                            if (single < 0)
+                                throw new ArgumentOutOfRangeException(nameof(single));
+                            if (value <= 0)
+                                throw new ArgumentOutOfRangeException(nameof(value));
+                            if (value < double.NegativeInfinity)
+                                throw new ArgumentOutOfRangeException(nameof(value));
+                            if (value == other)
+                                throw new ArgumentOutOfRangeException(nameof(value));
+                        }
+                    }
+                    """,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
         public async Task ArgumentOutOfRangeExceptionThrowIf_NoDiagnosticForMissingHelper()
         {
             await new VerifyCS.Test()

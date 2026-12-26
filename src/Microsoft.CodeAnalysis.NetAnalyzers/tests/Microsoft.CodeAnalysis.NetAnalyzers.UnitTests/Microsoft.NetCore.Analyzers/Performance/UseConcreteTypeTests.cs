@@ -8,11 +8,32 @@ using Test.Utilities;
 using VerifyCS = Test.Utilities.CSharpCodeFixVerifier<
     Microsoft.NetCore.Analyzers.Performance.UseConcreteTypeAnalyzer,
     Microsoft.CodeAnalysis.Testing.EmptyCodeFixProvider>;
+using VerifyVB = Test.Utilities.VisualBasicCodeFixVerifier<
+    Microsoft.NetCore.Analyzers.Performance.UseConcreteTypeAnalyzer,
+    Microsoft.CodeAnalysis.Testing.EmptyCodeFixProvider>;
 
 namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
 {
     public partial class UseConcreteTypeTests
     {
+        [TestMethod]
+        [WorkItem(7029, "https://github.com/dotnet/roslyn-analyzers/issues/7029")]
+        public async Task ShouldNotUseLambdaReturnTypeForVisualBasicIteratorAsync()
+        {
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Imports System.Collections.Generic
+                Imports System.Linq
+
+                Public Class C
+                    Private Shared Iterator Function Create() As IEnumerable(Of Integer)
+                        For Each item In {1}.OrderBy(Function(x) "")
+                            Yield item
+                        Next
+                    End Function
+                End Class
+                """);
+        }
+
         [TestMethod]
         [WorkItem(6904, "https://github.com/dotnet/roslyn-analyzers/issues/6904")]
         public async Task AwaitBug()

@@ -26,6 +26,37 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         private readonly DiagnosticDescriptor ofTypeRule = DoNotCallEnumerableCastOrOfTypeWithIncompatibleTypesAnalyzer.OfTypeRule;
 
         [TestMethod]
+        [WorkItem(51130, "https://github.com/dotnet/sdk/issues/51130")]
+        public async Task ImmutableArrayOfTypeChecksElementCompatibilityAsync()
+        {
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestCode = """
+                    using System.Collections.Generic;
+                    using System.Collections.Immutable;
+
+                    class C
+                    {
+                        void M(ImmutableArray<uint> array, Custom custom)
+                        {
+                            _ = {|#0:array.OfType<string>()|};
+                            _ = array.OfType<uint>();
+                            _ = array.OfType<int>();
+                            _ = custom.OfType<string>();
+                        }
+                    }
+
+                    class Custom : List<uint>
+                    {
+                        public IEnumerable<T> OfType<T>() => new T[0];
+                    }
+                    """,
+                ExpectedDiagnostics = { VerifyCS.Diagnostic(ofTypeRule).WithLocation(0).WithArguments("uint", "string") },
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
         public async Task CanCastRoundtripStructToInterface()
         {
             await VerifyCS.VerifyAnalyzerAsync(@"
@@ -47,6 +78,85 @@ class C
     }
 }
 ");
+        }
+
+        [TestMethod]
+        [WorkItem(52704, "https://github.com/dotnet/sdk/issues/52704")]
+        public async Task PrimitiveArrayCanImplementBothEnumerableInterfaces_CSharpAsync()
+        {
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestCode = """
+                    using System.Collections.Generic;
+                    using System.Linq;
+
+                    class C
+                    {
+                        void M(uint[] array, IEnumerable<uint> enumerable, List<uint> list)
+                        {
+                            _ = array.Cast<int>();
+                            _ = enumerable.Cast<int>();
+                            _ = array.OfType<int>();
+                            _ = {|#0:array.Cast<long>()|};
+                            _ = {|#1:list.Cast<int>()|};
+                        }
+                    }
+                    """,
+                ExpectedDiagnostics =
+                {
+                    VerifyCS.Diagnostic(castRule).WithLocation(0).WithArguments("uint", "long"),
+                    VerifyCS.Diagnostic(castRule).WithLocation(1).WithArguments("uint", "int"),
+                },
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        public async Task OfTypeChecksBoxedArrayElementsBeforeNet90Async()
+        {
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+                TestCode = """
+                    using System.Collections.Immutable;
+                    using System.Linq;
+
+                    class C
+                    {
+                        void M(uint[] array, ImmutableArray<uint> immutable)
+                        {
+                            _ = array.Cast<int>();
+                            _ = {|#0:array.OfType<int>()|};
+                            _ = {|#1:immutable.OfType<int>()|};
+                        }
+                    }
+                    """,
+                ExpectedDiagnostics =
+                {
+                    VerifyCS.Diagnostic(ofTypeRule).WithLocation(0).WithArguments("uint", "int"),
+                    VerifyCS.Diagnostic(ofTypeRule).WithLocation(1).WithArguments("uint", "int"),
+                },
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        [WorkItem(52704, "https://github.com/dotnet/sdk/issues/52704")]
+        public async Task PrimitiveArrayCanImplementBothEnumerableInterfaces_VisualBasicAsync()
+        {
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Imports System.Collections.Generic
+                Imports System.Linq
+
+                Class C
+                    Sub M(array As UInteger(), list As List(Of UInteger))
+                        Dim signed = array.Cast(Of Integer)()
+                        Dim wider = {|#0:array.Cast(Of Long)()|}
+                        Dim invalid = {|#1:list.Cast(Of Integer)()|}
+                    End Sub
+                End Class
+                """,
+                VerifyVB.Diagnostic(castRule).WithLocation(0).WithArguments("UInteger", "Long"),
+                VerifyVB.Diagnostic(castRule).WithLocation(1).WithArguments("UInteger", "Integer"));
         }
 
         [TestMethod]
@@ -488,21 +598,23 @@ class C
         _ = Enumerable.Empty<uint>().Cast<UIntEnum>();
         _ = Enumerable.Empty<long>().Cast<LongEnum>();
 
-        // enums with different underlying types are not
+        // SZ arrays support signed/unsigned variants of the same underlying type.
+        _ = (new IntEnum[0]).Cast<UIntEnum>();
+        _ = (new int[0]).Cast<UIntEnum>();
+        _ = (new UIntEnum[0]).Cast<IntEnum>();
+        _ = (new UIntEnum[0]).Cast<int>();
+
+        // Different underlying widths are incompatible.
         _ = {|#20:(new IntEnum[0]).Cast<ByteEnum>()|};
-        _ = {|#21:(new IntEnum[0]).Cast<UIntEnum>()|};
 
         _ = {|#22:(new int[0]).Cast<ByteEnum>()|};
-        _ = {|#23:(new int[0]).Cast<UIntEnum>()|};
 
         _ = {|#24:(new IntEnum[0]).Cast<LongEnum>()|};
         _ = {|#25:(new int[0]).Cast<LongEnum>()|};
 
         _ = {|#26:(new ByteEnum[0]).Cast<IntEnum>()|};
-        _ = {|#27:(new UIntEnum[0]).Cast<IntEnum>()|};
 
         _ = {|#28:(new ByteEnum[0]).Cast<int>()|};
-        _ = {|#29:(new UIntEnum[0]).Cast<int>()|};
 
         _ = {|#30:(new LongEnum[0]).Cast<IntEnum>()|};
         _ = {|#31:(new LongEnum[0]).Cast<int>()|};
@@ -510,15 +622,11 @@ class C
 }",
     VerifyCS.Diagnostic(castRule).WithLocation(10).WithArguments("int", "System.Enum"),
     VerifyCS.Diagnostic(castRule).WithLocation(20).WithArguments("IntEnum", "ByteEnum"),
-    VerifyCS.Diagnostic(castRule).WithLocation(21).WithArguments("IntEnum", "UIntEnum"),
     VerifyCS.Diagnostic(castRule).WithLocation(22).WithArguments("int", "ByteEnum"),
-    VerifyCS.Diagnostic(castRule).WithLocation(23).WithArguments("int", "UIntEnum"),
     VerifyCS.Diagnostic(castRule).WithLocation(24).WithArguments("IntEnum", "LongEnum"),
     VerifyCS.Diagnostic(castRule).WithLocation(25).WithArguments("int", "LongEnum"),
     VerifyCS.Diagnostic(castRule).WithLocation(26).WithArguments("ByteEnum", "IntEnum"),
-    VerifyCS.Diagnostic(castRule).WithLocation(27).WithArguments("UIntEnum", "IntEnum"),
     VerifyCS.Diagnostic(castRule).WithLocation(28).WithArguments("ByteEnum", "int"),
-    VerifyCS.Diagnostic(castRule).WithLocation(29).WithArguments("UIntEnum", "int"),
     VerifyCS.Diagnostic(castRule).WithLocation(30).WithArguments("LongEnum", "IntEnum"),
     VerifyCS.Diagnostic(castRule).WithLocation(31).WithArguments("LongEnum", "int")
 );

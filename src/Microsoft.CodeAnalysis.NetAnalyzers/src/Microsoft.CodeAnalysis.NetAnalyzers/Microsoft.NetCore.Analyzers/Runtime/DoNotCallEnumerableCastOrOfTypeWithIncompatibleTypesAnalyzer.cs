@@ -85,18 +85,29 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                     return;
                 }
 
+                var immutableArrayType = context.Compilation.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemCollectionsImmutableImmutableArray1);
+                // Enumerable.OfType started using the typed interface for non-nullable value types in .NET 9.
+                bool ofTypeUsesTypedSource = enumerableType.ContainingAssembly.Identity is { Name: "System.Linq", Version.Major: >= 9 };
+
                 context.RegisterOperationAction(context =>
                 {
                     var invocation = (IInvocationOperation)context.Operation;
 
                     var targetMethod = (invocation.TargetMethod.ReducedFrom ?? invocation.TargetMethod).OriginalDefinition;
+                    bool isImmutableArrayOfType = targetMethod is { Name: nameof(Enumerable.OfType), IsStatic: false, Arity: 1, Parameters.IsEmpty: true } &&
+                        SymbolEqualityComparer.Default.Equals(targetMethod.ContainingType, immutableArrayType);
 
                     if (!methodRuleDictionary.TryGetValue(targetMethod, out var rule))
                     {
-                        return;
+                        if (!isImmutableArrayOfType)
+                        {
+                            return;
+                        }
+
+                        rule = OfTypeRule;
                     }
 
-                    var instanceArg = invocation.GetInstance(); // "this" argument of an extension method
+                    var instanceArg = invocation.GetInstance();
 
                     static ITypeSymbol? GetIEnumerableTParam(ITypeSymbol type)
                     {
@@ -109,8 +120,9 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                         return argIEnumerableType.TypeArguments[0];
                     }
 
-                    static ITypeSymbol? FindElementType(IOperation? operation)
+                    static ITypeSymbol? FindElementType(IOperation? operation, out ITypeSymbol? sourceType)
                     {
+                        sourceType = operation?.Type;
                         if (operation?.Type is null)
                         {
                             return null;
@@ -147,13 +159,13 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
                         if (operation is IParenthesizedOperation parenthesizedOperation)
                         {
-                            return FindElementType(parenthesizedOperation.Operand);
+                            return FindElementType(parenthesizedOperation.Operand, out sourceType);
                         }
 
                         if (operation is IConversionOperation conversionOperation
                             && conversionOperation.OperatorMethod is null) // implicit meaning 'not user defined'
                         {
-                            return FindElementType(conversionOperation.Operand);
+                            return FindElementType(conversionOperation.Operand, out sourceType);
                         }
 
                         return null;
@@ -161,7 +173,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
                     // because the type of the parameter is actually the non-generic IEnumerable,
                     // we have to reach back through conversion operator(s) to get the element type
-                    var castFrom = FindElementType(instanceArg);
+                    var castFrom = FindElementType(instanceArg, out var sourceType);
                     if (castFrom is null)
                     {
                         return;
@@ -173,13 +185,40 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                     }
 
                     var castTo = invocation.TargetMethod.TypeArguments[0];
+                    bool canUseTypedSource = rule == CastRule || ofTypeUsesTypedSource;
 
-                    if (CastWillAlwaysFail(castFrom, castTo))
+                    if (CastWillAlwaysFail(castFrom, castTo) &&
+                        (!canUseTypedSource ||
+                            !CanUseArrayInterface(context.Compilation, sourceType, castFrom, castTo, isImmutableArrayOfType)))
                     {
                         context.ReportDiagnostic(invocation.CreateDiagnostic(rule, castFrom.ToDisplayString(), castTo.ToDisplayString()));
                     }
                 }, OperationKind.Invocation);
             });
+
+            static bool CanUseArrayInterface(Compilation compilation, ITypeSymbol? sourceType, ITypeSymbol castFrom, ITypeSymbol castTo, bool isImmutableArrayOfType)
+            {
+                // An SZ array can implement IEnumerable<T> for signed/unsigned variants of its element type.
+                // Enumerable.Cast<T> can then return the source without casting individual boxed elements.
+                SpecialType reducedType = GetReducedArrayElementType(castFrom);
+                return reducedType != SpecialType.None &&
+                    reducedType == GetReducedArrayElementType(castTo) &&
+                    // ImmutableArray<T>.OfType delegates to Enumerable.OfType on its backing array.
+                    (isImmutableArrayOfType || sourceType is IArrayTypeSymbol { IsSZArray: true } ||
+                        (sourceType is INamedTypeSymbol { TypeKind: TypeKind.Interface } sourceInterface &&
+                            compilation.CreateArrayTypeSymbol(castFrom).AllInterfaces.Contains(sourceInterface, SymbolEqualityComparer.Default)));
+            }
+
+            static SpecialType GetReducedArrayElementType(ITypeSymbol type) =>
+                ((type as INamedTypeSymbol)?.EnumUnderlyingType ?? type).SpecialType switch
+                {
+                    SpecialType.System_SByte or SpecialType.System_Byte => SpecialType.System_SByte,
+                    SpecialType.System_Int16 or SpecialType.System_UInt16 => SpecialType.System_Int16,
+                    SpecialType.System_Int32 or SpecialType.System_UInt32 => SpecialType.System_Int32,
+                    SpecialType.System_Int64 or SpecialType.System_UInt64 => SpecialType.System_Int64,
+                    SpecialType.System_IntPtr or SpecialType.System_UIntPtr => SpecialType.System_IntPtr,
+                    _ => SpecialType.None,
+                };
 
             // because this is a warning, we want to be very sure
             // this won't catch all problems, but it should never report something 
