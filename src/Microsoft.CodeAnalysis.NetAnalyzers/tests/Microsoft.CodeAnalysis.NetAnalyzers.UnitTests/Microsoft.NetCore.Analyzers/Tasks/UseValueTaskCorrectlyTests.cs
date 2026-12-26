@@ -18,6 +18,42 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
     [TestClass]
     public class UseValueTasksCorrectlyTests
     {
+        [TestMethod]
+        [WorkItem(7159, "https://github.com/dotnet/roslyn-analyzers/issues/7159")]
+        public async Task DeclarationPatternTracksConsumptionOfNullableValueTaskAsync()
+        {
+            await new VerifyCS.Test
+            {
+                TestCode = """
+                    using System.Threading.Tasks;
+
+                    public class C
+                    {
+                        public ValueTask RunAsync() => default;
+
+                        public static async Task ConsumeOnceAsync(C c)
+                        {
+                            if (c?.RunAsync() is ValueTask task)
+                                await task;
+                        }
+
+                        public static async Task ConsumeTwiceAsync(C c)
+                        {
+                            if (c?{|#0:.RunAsync()|} is ValueTask task)
+                            {
+                                await task;
+                                await task;
+                            }
+                        }
+                    }
+                    """,
+                ExpectedDiagnostics =
+                {
+                    VerifyCS.Diagnostic(UseValueTasksCorrectlyAnalyzer.DoubleConsumptionRule).WithLocation(0),
+                },
+            }.RunAsync(CancellationToken.None);
+        }
+
         private static string CSBoilerplate(string s) => s +
             @"
             internal static class Helpers
@@ -253,6 +289,73 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
                         int i = await Helpers.ReturnsValueTaskOfInt().ConfigureAwait(false);
                     }
                 }"));
+        }
+
+        [TestMethod]
+        [WorkItem(54340, "https://github.com/dotnet/sdk/issues/54340")]
+        public async Task NoDiagnostics_AwaitConfiguredConditionalAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync(CSBoilerplate("""
+                using System.Threading.Tasks;
+
+                class C
+                {
+                    public async Task M(bool first) =>
+                        await (first ? Helpers.ReturnsValueTask() : Helpers.ReturnsValueTask()).ConfigureAwait(false);
+                }
+                """));
+        }
+
+        [TestMethod]
+        [WorkItem(54340, "https://github.com/dotnet/sdk/issues/54340")]
+        public async Task NoDiagnostics_AwaitConfiguredConditional_VBAsync()
+        {
+            await VerifyVB.VerifyAnalyzerAsync(VBBoilerplate("""
+                Imports System
+                Imports System.Threading.Tasks
+
+                Class C
+                    Public Async Function M(first As Boolean) As Task
+                        Await If(first, Helpers.ReturnsValueTask(), Helpers.ReturnsValueTask()).ConfigureAwait(False)
+                    End Function
+                End Class
+                """));
+        }
+
+        [TestMethod]
+        [WorkItem(57101, "https://github.com/dotnet/sdk/issues/57101")]
+        public async Task ReturnedAndAwaitedQueriesAreConsumedAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+                using System.Threading.Tasks;
+
+                static class QueryExtensions
+                {
+                    public static async ValueTask<TResult> Select<T, TResult>(
+                        this ValueTask<T> source, Func<T, TResult> selector) => selector(await source);
+
+                    public static async ValueTask<TResult> SelectMany<T, TMiddle, TResult>(
+                        this ValueTask<T> source, Func<T, ValueTask<TMiddle>> collectionSelector,
+                        Func<T, TMiddle, TResult> resultSelector)
+                    {
+                        T value = await source;
+                        return resultSelector(value, await collectionSelector(value));
+                    }
+                }
+
+                class C
+                {
+                    static ValueTask<int> GetAsync() => new ValueTask<int>(42);
+
+                    public ValueTask<int> ReturnQuery() => from a in GetAsync() select a * 2;
+
+                    public async Task<int> AwaitQuery() =>
+                        await (from a in GetAsync() from b in GetAsync() select a + b).ConfigureAwait(false);
+
+                    public void DiscardQuery() => _ = from a in GetAsync() {|#0:select a * 2|};
+                }
+                """, VerifyCS.Diagnostic(UseValueTasksCorrectlyAnalyzer.UnconsumedRule).WithLocation(0));
         }
 
         [TestMethod]

@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Testing;
 using VerifyCS = Test.Utilities.CSharpCodeFixVerifier<
     Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.DoNotDirectlyAwaitATaskAnalyzer,
-    Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.DoNotDirectlyAwaitATaskFixer>;
+    Microsoft.CodeQuality.CSharp.Analyzers.ApiDesignGuidelines.CSharpDoNotDirectlyAwaitATaskFixer>;
 using VerifyVB = Test.Utilities.VisualBasicCodeFixVerifier<
     Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.DoNotDirectlyAwaitATaskAnalyzer,
     Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.DoNotDirectlyAwaitATaskFixer>;
@@ -268,25 +268,33 @@ public class C
 
     public async Task M1()
     {
-        await using var resource = Create().ConfigureAwait(false);
+        var resource = Create();
+        await using var resourceConfigured = resource.ConfigureAwait(false);
     }
 
     public async Task M2()
     {
-        await using var resource = (await CreateAsync().ConfigureAwait(false)).ConfigureAwait(false);
+        var resource = await CreateAsync().ConfigureAwait(false);
+        await using var resourceConfigured = resource.ConfigureAwait(false);
     }
 
     public async Task M3()
     {
-        await using (var resource = Create().ConfigureAwait(false))
         {
+            var resource = Create();
+            await using (resource.ConfigureAwait(false))
+            {
+            }
         }
     }
 
     public async Task M4()
     {
-        await using (var resource = (await CreateAsync().ConfigureAwait(false)).ConfigureAwait(false))
         {
+            var resource = await CreateAsync().ConfigureAwait(false);
+            await using (resource.ConfigureAwait(false))
+            {
+            }
         }
     }
 }
@@ -299,6 +307,100 @@ public class C
                 LanguageVersion = LanguageVersion.CSharp8,
                 TestCode = code,
                 FixedCode = fixedCode,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        [WorkItem(6880, "https://github.com/dotnet/roslyn-analyzers/issues/6880")]
+        public async Task CSharpAsyncDisposalFixPreservesResourceTypeAsync()
+        {
+            const string Source = """
+                using System;
+                using System.IO;
+                using System.Threading.Tasks;
+
+                public class C
+                {
+                    public async Task Block()
+                    {
+                        await using (var stream = [|File.OpenRead("example")|])
+                        {
+                            stream.ReadByte();
+                        }
+                    }
+
+                    public async Task Declaration()
+                    {
+                        await using FileStream stream = [|File.OpenRead("example")|];
+                        stream.ReadByte();
+                        int streamConfigured = 0;
+                        Console.WriteLine(streamConfigured);
+                    }
+                }
+                """;
+            const string Fixed = """
+                using System;
+                using System.IO;
+                using System.Threading.Tasks;
+
+                public class C
+                {
+                    public async Task Block()
+                    {
+                        {
+                            var stream = File.OpenRead("example");
+                            await using (stream.ConfigureAwait(false))
+                            {
+                                stream.ReadByte();
+                            }
+                        }
+                    }
+
+                    public async Task Declaration()
+                    {
+                        FileStream stream = File.OpenRead("example");
+                        await using var streamConfigured_ = stream.ConfigureAwait(false);
+                        stream.ReadByte();
+                        int streamConfigured = 0;
+                        Console.WriteLine(streamConfigured);
+                    }
+                }
+                """;
+
+            await new VerifyCS.Test
+            {
+                LanguageVersion = LanguageVersion.CSharp8,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestCode = Source,
+                FixedCode = Fixed,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        public async Task CSharpAsyncDisposalDoesNotReplaceDifferentDisposePatternAsync()
+        {
+            const string Source = """
+                using System;
+                using System.Threading.Tasks;
+
+                public class C : IAsyncDisposable
+                {
+                    public Task DisposeAsync() => Task.CompletedTask;
+                    ValueTask IAsyncDisposable.DisposeAsync() => default;
+
+                    public static async Task M()
+                    {
+                        await using var disposable = [|new C()|];
+                        await using ([|new C()|]) { }
+                    }
+                }
+                """;
+            await new VerifyCS.Test
+            {
+                LanguageVersion = LanguageVersion.CSharp8,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestCode = Source,
+                FixedState = { Sources = { Source }, MarkupHandling = MarkupMode.Allow },
             }.RunAsync(CancellationToken.None);
         }
 

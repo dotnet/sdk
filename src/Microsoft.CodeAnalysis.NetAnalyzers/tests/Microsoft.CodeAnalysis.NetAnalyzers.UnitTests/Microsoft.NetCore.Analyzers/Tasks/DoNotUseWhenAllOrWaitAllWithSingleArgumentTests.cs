@@ -169,6 +169,49 @@ End Namespace
         }
 
         [TestMethod]
+        [WorkItem(51219, "https://github.com/dotnet/sdk/issues/51219")]
+        public async Task Diagnostics_FixAppliesToParamsCollection_CSharpAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp14,
+                ReferenceAssemblies = new ReferenceAssemblies("net10.0",
+                    new PackageIdentity("Microsoft.NETCore.App.Ref", "10.0.0-rc.1.25451.107"), System.IO.Path.Combine("ref", "net10.0")),
+                NumberOfFixAllIterations = 2,
+                TestCode = """
+                    using System.Threading.Tasks;
+
+                    class C
+                    {
+                        async Task M(Task task, Task<int> taskOfInt)
+                        {
+                            await {|CA1842:Task.WhenAll(task)|};
+                            await {|CA1842:Task.WhenAll(taskOfInt)|};
+                            {|CA1843:Task.WaitAll(task)|};
+                            await Task.WhenAll(task, taskOfInt);
+                            await Task.WhenAll([task]);
+                        }
+                    }
+                    """,
+                FixedCode = """
+                    using System.Threading.Tasks;
+
+                    class C
+                    {
+                        async Task M(Task task, Task<int> taskOfInt)
+                        {
+                            await task;
+                            await taskOfInt;
+                            task.Wait();
+                            await Task.WhenAll(task, taskOfInt);
+                            await Task.WhenAll([task]);
+                        }
+                    }
+                    """,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
         public async Task Diagnostics_FixApplies_WhenAll_CSharpAsync()
         {
             var source = @"
@@ -194,6 +237,7 @@ class C
 
         await {|CA1842:Task.WhenAll(objectTask1)|};
         await {|CA1842:Task.WhenAll(CreateObjectTask())|};
+        object[] results = await {|CA1842:Task.WhenAll(objectTask1)|};
         var ot1WhenAll = {|CA1842:Task.WhenAll(objectTask1)|};
         DoSomethingWithTask(ot1WhenAll);
     }
@@ -230,6 +274,7 @@ class C
 
         await objectTask1;
         await CreateObjectTask();
+        object[] results = await {|CA1842:Task.WhenAll(objectTask1)|};
         var ot1WhenAll = {|CA1842:Task.WhenAll(objectTask1)|};
         DoSomethingWithTask(ot1WhenAll);
     }

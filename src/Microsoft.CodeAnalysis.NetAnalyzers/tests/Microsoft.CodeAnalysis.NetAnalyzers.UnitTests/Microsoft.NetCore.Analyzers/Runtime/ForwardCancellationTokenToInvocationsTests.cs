@@ -16,6 +16,179 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class ForwardCancellationTokenToInvocationsTests
     {
+        [TestMethod]
+        [WorkItem(52811, "https://github.com/dotnet/sdk/issues/52811")]
+        public async Task CS_GenericExtensionOverloadAsync()
+        {
+            const string source = """
+                using System.Linq;
+                using System.Threading;
+                using System.Threading.Tasks;
+
+                static class QueryExtensions
+                {
+                    public static Task<T> FirstAsync<T>(this IQueryable<T> source) => throw new System.NotImplementedException();
+                    public static Task<TResult> FirstAsync<TResult>(this IQueryable<TResult> source, CancellationToken token) => throw new System.NotImplementedException();
+                }
+
+                class C
+                {
+                    Task<string> M(IQueryable<string> query, CancellationToken ct) =>
+                        [|QueryExtensions.FirstAsync|](query);
+
+                    Task<T> N<T>(IQueryable<T> query, CancellationToken ct) =>
+                        [|query.FirstAsync<T>|]();
+                }
+                """;
+            await VerifyCS.VerifyCodeFixAsync(source,
+                source.Replace("[|QueryExtensions.FirstAsync|](query)", "QueryExtensions.FirstAsync(query, ct)", System.StringComparison.Ordinal)
+                    .Replace("[|query.FirstAsync<T>|]()", "query.FirstAsync<T>(token: ct)", System.StringComparison.Ordinal));
+        }
+
+        [TestMethod]
+        public async Task CS_NoDiagnostic_GenericOverloadHasDifferentConstraintsAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System.Threading;
+                class C
+                {
+                    static T M<T>(T value, CancellationToken ct) => Identity(value);
+                    static T Identity<T>(T value) => value;
+                    static T Identity<T>(T value, CancellationToken ct) where T : class => value;
+                }
+                """);
+        }
+
+        [TestMethod]
+        public async Task CS_GenericOverloadIsAccessibleOnlyThroughDerivedReceiverAsync()
+        {
+            const string source = """
+                using System.Threading;
+
+                class B
+                {
+                    public T Fetch<T>(T value) => value;
+                    protected T Fetch<T>(T value, CancellationToken token) => value;
+                }
+
+                class D : B
+                {
+                    int Inaccessible(B receiver, CancellationToken ct) => receiver.Fetch(1);
+                    int Accessible(D receiver, CancellationToken ct) => [|receiver.Fetch|](2);
+                    int BaseAccess(CancellationToken ct) => [|base.Fetch|](3);
+                }
+                """;
+            await VerifyCS.VerifyCodeFixAsync(source,
+                source.Replace("[|receiver.Fetch|](2)", "receiver.Fetch(2, ct)", System.StringComparison.Ordinal)
+                    .Replace("[|base.Fetch|](3)", "base.Fetch(3, ct)", System.StringComparison.Ordinal));
+        }
+
+        [TestMethod]
+        [DataRow("item")]
+        [DataRow("Value")]
+        public async Task CS_GenericOverloadWithIncompatibleNamedArgumentReportsWithoutFixAsync(string overloadParameter)
+        {
+            string source = $$"""
+                using System.Threading;
+
+                class C
+                {
+                    int M(CancellationToken ct) => [|Fetch|](value: 1);
+                    T Fetch<T>(T value) => value;
+                    T Fetch<T>(T {{overloadParameter}}, CancellationToken token) => {{overloadParameter}};
+                }
+                """;
+            await VerifyCS.VerifyCodeFixAsync(source, source);
+        }
+
+        [TestMethod]
+        public async Task VB_GenericOverloadWithIncompatibleNamedArgumentReportsWithoutFixAsync()
+        {
+            const string source = """
+                Imports System.Threading
+
+                Class C
+                    Function M(ct As CancellationToken) As Integer
+                        Return [|Fetch|](value:=1)
+                    End Function
+
+                    Function Fetch(Of T)(value As T) As T
+                        Return value
+                    End Function
+
+                    Function Fetch(Of T)(item As T, token As CancellationToken) As T
+                        Return item
+                    End Function
+                End Class
+                """;
+            await VerifyVB.VerifyCodeFixAsync(source, source);
+        }
+
+        [TestMethod]
+        public async Task CS_GenericOverloadHasMatchingSelfReferentialConstraintsAsync()
+        {
+            const string source = """
+                using System;
+                using System.Collections.Generic;
+                using System.Threading;
+
+                class C
+                {
+                    T M<T>(T value, CancellationToken ct) where T : IComparable<T>, IEnumerable<T[]> =>
+                        [|Fetch|](value: value); // Preserve this comment.
+
+                    T Fetch<T>(T value) where T : IComparable<T>, IEnumerable<T[]> => value;
+                    TResult Fetch<TResult>(TResult value, CancellationToken token)
+                        where TResult : IComparable<TResult>, IEnumerable<TResult[]> => value;
+                }
+                """;
+            await VerifyCS.VerifyCodeFixAsync(source,
+                source.Replace("[|Fetch|](value: value)", "Fetch(value: value, token: ct)", System.StringComparison.Ordinal));
+        }
+
+        [TestMethod]
+        public async Task CS_GenericOverloadHasConstraintOnDifferentTypeParameterAsync()
+        {
+            const string source = """
+                using System;
+                using System.Threading;
+
+                class C
+                {
+                    int M(CancellationToken ct) => Fetch<int, string>(1);
+
+                    T Fetch<T, U>(T value) where T : IComparable<T> => value;
+                    T Fetch<T, U>(T value, CancellationToken token) where T : IComparable<U> => value;
+                }
+                """;
+            await VerifyCS.VerifyCodeFixAsync(source, source);
+        }
+
+        [TestMethod]
+        public async Task VB_GenericOverloadHasMatchingSelfReferentialConstraintsAsync()
+        {
+            const string source = """
+                Imports System
+                Imports System.Threading
+
+                Class C
+                    Function M(ct As CancellationToken) As Integer
+                        Return [|Fetch|](value:=1)
+                    End Function
+
+                    Function Fetch(Of T As IComparable(Of T))(value As T) As T
+                        Return value
+                    End Function
+
+                    Function Fetch(Of TResult As IComparable(Of TResult))(Value As TResult, token As CancellationToken) As TResult
+                        Return Value
+                    End Function
+                End Class
+                """;
+            await VerifyVB.VerifyCodeFixAsync(source,
+                source.Replace("[|Fetch|](value:=1)", "Fetch(value:=1, token:=ct)", System.StringComparison.Ordinal));
+        }
+
         #region No Diagnostic - C#
 
         [TestMethod]

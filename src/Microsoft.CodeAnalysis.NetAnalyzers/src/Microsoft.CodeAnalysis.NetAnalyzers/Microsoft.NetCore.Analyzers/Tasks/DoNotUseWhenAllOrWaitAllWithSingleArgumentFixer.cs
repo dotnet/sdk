@@ -31,7 +31,8 @@ namespace Microsoft.NetCore.Analyzers.Tasks
             }
 
             var semanticModel = await context.Document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
-            if (semanticModel.GetOperation(nodeToFix, cancellationToken) is not IInvocationOperation operation)
+            if (semanticModel.GetOperation(nodeToFix, cancellationToken) is not IInvocationOperation operation ||
+                DoNotUseWhenAllOrWaitAllWithSingleArgument.GetSingleExpandedArgument(operation) is not { Syntax: var argumentSyntax })
             {
                 return;
             }
@@ -46,7 +47,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks
                         editor.ReplaceNode(nodeToFix,
                             editor.Generator.InvocationExpression(
                                 editor.Generator.MemberAccessExpression(
-                                    GetSingleArgumentSyntax(operation),
+                                    argumentSyntax,
                                     nameof(Task.Wait))
                                 ).WithTriviaFrom(nodeToFix)
                             );
@@ -56,14 +57,17 @@ namespace Microsoft.NetCore.Analyzers.Tasks
                     equivalenceKey: nameof(MicrosoftNetCoreAnalyzersResources.DoNotUseWaitAllWithSingleTaskFix)),
                 context.Diagnostics);
             }
-            else if (!IsValueStored(operation) && operation.TargetMethod.Name == nameof(Task.WhenAll))
+            else if (operation.TargetMethod.Name == nameof(Task.WhenAll) &&
+                !IsValueStored(operation) &&
+                // Awaiting Task.WhenAll<T> yields T[], not the original task's T.
+                (!operation.TargetMethod.IsGenericMethod || operation.Parent is IAwaitOperation { Parent: IExpressionStatementOperation }))
             {
                 var title = MicrosoftNetCoreAnalyzersResources.DoNotUseWhenAllWithSingleTaskFix;
                 context.RegisterCodeFix(CodeAction.Create(title,
                     async ct =>
                     {
                         var editor = await DocumentEditor.CreateAsync(context.Document, ct).ConfigureAwait(false);
-                        var newNode = GetSingleArgumentSyntax(operation).WithTriviaFrom(nodeToFix);
+                        var newNode = argumentSyntax.WithTriviaFrom(nodeToFix);
 
                         // The original invocation already returns a Task,
                         // so we can just replace directly with the argument
@@ -95,9 +99,6 @@ namespace Microsoft.NetCore.Analyzers.Tasks
 
             return false;
         }
-
-        private static SyntaxNode GetSingleArgumentSyntax(IInvocationOperation operation)
-            => ((IArrayCreationOperation)operation.Arguments[0].Value).Initializer?.ElementValues[0].Syntax!;
 
         public sealed override FixAllProvider GetFixAllProvider() => WellKnownFixAllProviders.BatchFixer;
     }

@@ -26,7 +26,8 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines
         {
             var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
 
-            if (root.FindNode(context.Span) == null)
+            // A bare rethrow is a statement and cannot replace a C# throw expression.
+            if (root.FindNode(context.Span).RawKind != SyntaxGenerator.GetGenerator(context.Document).ThrowStatement().RawKind)
             {
                 return;
             }
@@ -40,12 +41,13 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines
         protected sealed override Task ApplyFixAsync(Document document, Diagnostic diagnostic, SyntaxEditor editor, CancellationToken cancellationToken)
         {
             var nodeToReplace = editor.OriginalRoot.FindNode(diagnostic.Location.SourceSpan);
-            if (nodeToReplace == null)
+            var rethrow = editor.Generator.ThrowStatement();
+            if (nodeToReplace.RawKind != rethrow.RawKind)
             {
                 return Task.CompletedTask;
             }
 
-            var rethrow = editor.Generator.ThrowStatement()
+            rethrow = rethrow
                 .WithLeadingTrivia(nodeToReplace.GetLeadingTrivia())
                 .WithTrailingTrivia(nodeToReplace.GetTrailingTrivia())
                 .WithAdditionalAnnotations(Formatter.Annotation);

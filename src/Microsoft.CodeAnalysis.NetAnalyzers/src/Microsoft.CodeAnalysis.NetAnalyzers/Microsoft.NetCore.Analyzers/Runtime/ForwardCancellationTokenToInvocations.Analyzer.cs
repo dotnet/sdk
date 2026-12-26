@@ -39,8 +39,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
         // Try to get the name of the method from the specified invocation
         protected abstract SyntaxNode? GetInvocationMethodNameNode(SyntaxNode invocationNode);
 
-        // Check if any of the other arguments is implicit or a named argument
-        protected abstract bool ArgumentsImplicitOrNamed(INamedTypeSymbol cancellationTokenType, ImmutableArray<IArgumentOperation> arguments);
+        protected abstract bool IsArgumentNamed(IArgumentOperation argument);
 
         internal static readonly DiagnosticDescriptor ForwardCancellationTokenToInvocationsRule = DiagnosticDescriptorHelper.Create(
             RuleId,
@@ -157,7 +156,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                 }
             }
             // or an overload that takes a ct at the end
-            else if (MethodHasCancellationTokenOverload(compilation, method, cancellationTokenType, genericTask, genericValueTask, obsoleteAttribute, out overload))
+            else if (MethodHasCancellationTokenOverload(compilation, invocation, containingSymbol.ContainingType, cancellationTokenType, genericTask, genericValueTask, obsoleteAttribute, out overload))
             {
                 if (ArgumentsImplicitOrNamed(cancellationTokenType, invocation.Arguments))
                 {
@@ -185,8 +184,31 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                 return false;
             }
 
+            if (shouldFix != 0 && overload != null && invocationTokenParameterName != null)
+            {
+                // The fix preserves existing named arguments, so they must still bind to the corresponding parameters.
+                var nameComparison = compilation.IsCaseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+                // A reduced extension method omits the receiver from its parameter list, but the overload does not.
+                int parameterOffset = method.ReducedFrom != null ? 1 : 0;
+                foreach (IArgumentOperation argument in invocation.Arguments)
+                {
+                    if (argument.Parameter is IParameterSymbol parameter &&
+                        IsArgumentNamed(argument) &&
+                        !string.Equals(parameter.Name, overload.Parameters[parameter.Ordinal + parameterOffset].Name, nameComparison))
+                    {
+                        shouldFix = 0;
+                        break;
+                    }
+                }
+            }
+
             return true;
         }
+
+        private bool ArgumentsImplicitOrNamed(INamedTypeSymbol cancellationTokenType, ImmutableArray<IArgumentOperation> arguments) =>
+            AnyArgument(arguments, (argument, tokenType) =>
+                (argument.IsImplicit && argument.Parameter is IParameterSymbol parameter && !parameter.Type.Equals(tokenType)) ||
+                IsArgumentNamed(argument), cancellationTokenType);
 
         // Try to find the most immediate containing symbol (anonymous or local function). Returns true.
         // If none is found, return the context containing symbol. Returns false.
@@ -335,17 +357,24 @@ namespace Microsoft.NetCore.Analyzers.Runtime
         // Check if there's a method overload with the same parameters as this one, in the same order, plus a ct at the end.
         private static bool MethodHasCancellationTokenOverload(
             Compilation compilation,
-            IMethodSymbol method,
+            IInvocationOperation invocation,
+            INamedTypeSymbol containingType,
             ITypeSymbol cancellationTokenType,
             INamedTypeSymbol? genericTask,
             INamedTypeSymbol? genericValueTask,
             INamedTypeSymbol obsoleteAttribute,
             [NotNullWhen(returnValue: true)] out IMethodSymbol? overload)
         {
+            IMethodSymbol method = invocation.TargetMethod;
+            // A base/MyBase access is legal through the current instance even though its expression has the base type.
+            ITypeSymbol? throughType = invocation.Instance is IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance }
+                ? containingType
+                : invocation.Instance?.Type;
             overload = method.ContainingType
                 .GetMembers(method.Name)
                 .OfType<IMethodSymbol>()
                 .FirstOrDefault(methodToCompare => !methodToCompare.HasAnyAttribute(obsoleteAttribute)
+                                                   && compilation.IsSymbolAccessibleWithin(methodToCompare, containingType, throughType)
                                                    && HasSameParametersPlusCancellationToken(compilation, cancellationTokenType, genericTask, genericValueTask, method, methodToCompare));
 
             return overload != null;
@@ -371,9 +400,24 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                 IMethodSymbol methodToCompareWithAllParameters = (methodToCompare.ReducedFrom ?? methodToCompare).OriginalDefinition;
 
                 // Ensure parameters only differ by one - the ct
-                if (originalMethodWithAllParameters.Parameters.Length != methodToCompareWithAllParameters.Parameters.Length - 1)
+                if (originalMethodWithAllParameters.Parameters.Length != methodToCompareWithAllParameters.Parameters.Length - 1 ||
+                    originalMethodWithAllParameters.Arity != methodToCompareWithAllParameters.Arity)
                 {
                     return false;
+                }
+
+                if (originalMethodWithAllParameters.IsGenericMethod)
+                {
+                    for (int i = 0; i < originalMethodWithAllParameters.Arity; i++)
+                    {
+                        if (!HasCompatibleConstraints(originalMethodWithAllParameters.TypeParameters[i], methodToCompareWithAllParameters.TypeParameters[i]))
+                        {
+                            return false;
+                        }
+                    }
+
+                    // Use the same type-parameter symbols to compare the two signatures.
+                    methodToCompareWithAllParameters = methodToCompareWithAllParameters.Construct(originalMethodWithAllParameters.TypeArguments.ToArray());
                 }
 
                 // Now compare the types of all parameters before the ct
@@ -382,7 +426,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                 {
                     IParameterSymbol originalParameter = originalMethodWithAllParameters.Parameters[i];
                     IParameterSymbol comparedParameter = methodToCompareWithAllParameters.Parameters[i];
-                    if (!originalParameter.Type.Equals(comparedParameter.Type))
+                    if (originalParameter.RefKind != comparedParameter.RefKind || !originalParameter.Type.Equals(comparedParameter.Type))
                     {
                         return false;
                     }
@@ -443,6 +487,54 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
                     return true;
                 }
+            }
+
+            static bool HasCompatibleConstraints(ITypeParameterSymbol original, ITypeParameterSymbol candidate) =>
+                (!candidate.HasConstructorConstraint || original.HasConstructorConstraint) &&
+                (!candidate.HasReferenceTypeConstraint || original.HasReferenceTypeConstraint) &&
+                (!candidate.HasValueTypeConstraint || original.HasValueTypeConstraint) &&
+                (!candidate.HasNotNullConstraint || original.HasNotNullConstraint) &&
+                (!candidate.HasUnmanagedTypeConstraint || original.HasUnmanagedTypeConstraint) &&
+                (!original.AllowsRefLikeType || candidate.AllowsRefLikeType) &&
+                candidate.ConstraintTypes.All(candidateType => original.ConstraintTypes.Any(originalType => HasSameConstraintType(originalType, candidateType)));
+
+            static bool HasSameConstraintType(ITypeSymbol? original, ITypeSymbol? candidate)
+            {
+                if (SymbolEqualityComparer.Default.Equals(original, candidate))
+                {
+                    return true;
+                }
+
+                // The types come from the original method definitions, so method type parameters correspond by ordinal.
+                if (original is ITypeParameterSymbol { TypeParameterKind: TypeParameterKind.Method } originalParameter &&
+                    candidate is ITypeParameterSymbol { TypeParameterKind: TypeParameterKind.Method } candidateParameter)
+                {
+                    return originalParameter.Ordinal == candidateParameter.Ordinal;
+                }
+
+                if (original is IArrayTypeSymbol originalArray && candidate is IArrayTypeSymbol candidateArray)
+                {
+                    return originalArray.Rank == candidateArray.Rank &&
+                        originalArray.IsSZArray == candidateArray.IsSZArray &&
+                        HasSameConstraintType(originalArray.ElementType, candidateArray.ElementType);
+                }
+
+                if (original is not INamedTypeSymbol originalNamed || candidate is not INamedTypeSymbol candidateNamed ||
+                    !originalNamed.OriginalDefinition.Equals(candidateNamed.OriginalDefinition) ||
+                    !HasSameConstraintType(originalNamed.ContainingType, candidateNamed.ContainingType))
+                {
+                    return false;
+                }
+
+                for (int i = 0; i < originalNamed.TypeArguments.Length; i++)
+                {
+                    if (!HasSameConstraintType(originalNamed.TypeArguments[i], candidateNamed.TypeArguments[i]))
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
             }
         }
     }

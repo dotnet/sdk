@@ -1,12 +1,14 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System;
 using System.Collections.Immutable;
 using System.Threading;
 using Analyzer.Utilities;
 using Analyzer.Utilities.Extensions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Operations;
 
 namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
 {
@@ -39,6 +41,28 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
         protected override Diagnostic CreateDiagnostic(IMethodSymbol containingMethod, SyntaxToken catchKeyword)
         {
             return catchKeyword.CreateDiagnostic(Rule, containingMethod.Name);
+        }
+
+        protected override Func<ICatchClauseOperation, bool>? CreateExceptionPropagationPredicate(Compilation compilation)
+        {
+            var taskType = compilation.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemThreadingTasksTask);
+            return taskType is null ? null : ReturnsFaultedTask;
+
+            bool ReturnsFaultedTask(ICatchClauseOperation catchClause)
+            {
+                return catchClause.Locals is [var exception] &&
+                    catchClause.Handler.Operations is [IReturnOperation { ReturnedValue: { } returnValue }] &&
+                    returnValue.WalkDownConversion(static c => c.IsImplicit && c.Conversion.IsReference) is IInvocationOperation
+                    {
+                        TargetMethod: { Name: nameof(System.Threading.Tasks.Task.FromException), IsStatic: true } targetMethod,
+                        Arguments: [{ Value: { } exceptionArgument }],
+                    } &&
+                    SymbolEqualityComparer.Default.Equals(targetMethod.ContainingType, taskType) &&
+                    exceptionArgument.WalkDownConversion(static c => c.IsImplicit && c.Conversion.IsReference) is ILocalReferenceOperation reference &&
+                    SymbolEqualityComparer.Default.Equals(reference.Local, exception) &&
+                    // An async return wraps the faulted task as a successful result.
+                    catchClause.SemanticModel?.GetEnclosingSymbol(catchClause.Syntax.SpanStart) is IMethodSymbol { IsAsync: false };
+            }
         }
 
         protected override bool IsConfiguredDisallowedExceptionType(INamedTypeSymbol namedTypeSymbol, IMethodSymbol containingMethod, Compilation compilation, AnalyzerOptions analyzerOptions, CancellationToken cancellationToken)
