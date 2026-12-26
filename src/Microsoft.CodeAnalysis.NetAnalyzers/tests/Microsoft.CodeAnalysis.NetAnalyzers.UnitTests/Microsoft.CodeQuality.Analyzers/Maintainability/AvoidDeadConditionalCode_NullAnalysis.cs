@@ -6383,8 +6383,8 @@ class Test
     }
 }
 ",
-            // Test0.cs(9,13): warning CA1508: 'isNonNull(x)' is always 'true'. Remove or refactor the condition(s) to avoid dead code.
-            GetCSharpResultAt(9, 13, "isNonNull(x)", "true"));
+            // Test0.cs(9,13): warning CA1508: 'isNonNull(x)' is always 'false'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(9, 13, "isNonNull(x)", "false"));
 
             await VerifyBasicAnalyzerAsync(@"
 Class Test
@@ -6398,8 +6398,8 @@ Class Test
     End Sub
 End Class
 ",
-            // Test0.vb(7,12): warning CA1508: 'isNonNull(x)' is always 'True'. Remove or refactor the condition(s) to avoid dead code.
-            GetBasicResultAt(7, 12, "isNonNull(x)", "True"));
+            // Test0.vb(7,12): warning CA1508: 'isNonNull(x)' is always 'False'. Remove or refactor the condition(s) to avoid dead code.
+            GetBasicResultAt(7, 12, "isNonNull(x)", "False"));
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]

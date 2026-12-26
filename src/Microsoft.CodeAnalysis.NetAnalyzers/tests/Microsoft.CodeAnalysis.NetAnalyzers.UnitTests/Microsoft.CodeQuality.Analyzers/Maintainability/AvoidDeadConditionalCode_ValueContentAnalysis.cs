@@ -4557,6 +4557,248 @@ class C
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task InvokedFunctionPredicate_UsedAsCondition_DiagnosticAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                using System;
+
+                class C
+                {
+                    void M(bool flag)
+                    {
+                        bool IsOne(int n) => n == 1;
+                        Func<int, bool> isTwo = n => n == 2;
+
+                        if (IsOne(1)) { }
+                        if (IsOne(2)) { }
+                        if (!IsOne(3)) { }
+                        if (isTwo(2)) { }
+                        if (isTwo(1)) { }
+                    }
+                }
+                """,
+            // Test0.cs(10,13): warning CA1508: 'IsOne(1)' is always 'true'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(10, 13, "IsOne(1)", "true"),
+            // Test0.cs(11,13): warning CA1508: 'IsOne(2)' is always 'false'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(11, 13, "IsOne(2)", "false"),
+            // Test0.cs(12,14): warning CA1508: 'IsOne(3)' is always 'false'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(12, 14, "IsOne(3)", "false"),
+            // Test0.cs(13,13): warning CA1508: 'isTwo(2)' is always 'true'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(13, 13, "isTwo(2)", "true"),
+            // Test0.cs(14,13): warning CA1508: 'isTwo(1)' is always 'false'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(14, 13, "isTwo(1)", "false"));
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task InvokedFunctionPredicate_AlwaysFalseCondition_CodeAfterItIsReachableAsync()
+        {
+            // 'x = 1' is reachable, so 'x == 0' is not constant.
+            await VerifyCSharpAnalyzerAsync("""
+                using System;
+
+                class C
+                {
+                    void M(bool flag)
+                    {
+                        Func<int, bool> isTwo = n => n == 2;
+                        var x = 0;
+                        if (flag)
+                        {
+                            if (isTwo(1)) { }
+                            x = 1;
+                        }
+
+                        if (x == 0) { }
+                    }
+                }
+                """,
+            // Test0.cs(11,17): warning CA1508: 'isTwo(1)' is always 'false'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(11, 17, "isTwo(1)", "false"));
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task InvokedFunctionPredicate_NotUsedAsCondition_CodeAfterItIsReachableAsync()
+        {
+            // 'x = 1' is reachable, so 'x == 0' is not constant.
+            await VerifyCSharpAnalyzerAsync("""
+                using System;
+
+                class C
+                {
+                    void M(bool flag)
+                    {
+                        Func<int, bool> isTwo = n => n == 2;
+                        var x = 0;
+                        if (flag)
+                        {
+                            var y = isTwo(1);
+                            x = 1;
+                        }
+
+                        if (x == 0) { }
+                    }
+                }
+                """,
+            // Test0.cs(11,21): warning CA1508: 'isTwo(1)' is always 'false'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(11, 21, "isTwo(1)", "false"));
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task InvokedFunctionPredicate_NestedInCondition_CodeAfterItIsReachableAsync()
+        {
+            // Both branches of 'isTwo(1) == flag' are reachable, so 'x == 0' is not constant.
+            await VerifyCSharpAnalyzerAsync("""
+                using System;
+
+                class C
+                {
+                    void M(bool flag)
+                    {
+                        Func<int, bool> isTwo = n => n == 2;
+                        var x = 0;
+                        if (isTwo(1) == flag)
+                        {
+                            x = 1;
+                        }
+
+                        if (x == 0) { }
+                    }
+                }
+                """,
+            // Test0.cs(9,13): warning CA1508: 'isTwo(1)' is always 'false'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(9, 13, "isTwo(1)", "false"));
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task InvokedFunctionPredicate_AlwaysFalseCondition_WhenTrueBranchIsUnreachableAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                using System;
+
+                class C
+                {
+                    void M(bool flag)
+                    {
+                        Func<int, bool> isTwo = n => n == 2;
+                        var x = 0;
+                        if (isTwo(1))
+                        {
+                            x = 1;
+                        }
+
+                        if (x == 0) { }
+                    }
+                }
+                """,
+            // Test0.cs(9,13): warning CA1508: 'isTwo(1)' is always 'false'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(9, 13, "isTwo(1)", "false"),
+            // Test0.cs(14,13): warning CA1508: 'x == 0' is always 'true'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(14, 13, "x == 0", "true"));
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task InvokedFunctionPredicate_TargetsWithDifferentPredicates_BothBranchesAreReachableAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                using System;
+
+                class C
+                {
+                    void M(bool flag)
+                    {
+                        Func<int, bool> test = n => n == 1;
+                        if (flag) { test = n => n != 1; }
+                        var x = 0;
+                        if (test(1)) { x = 1; }
+                        if (x == 0) { }
+                    }
+                }
+                """);
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task InvokedFunctionPredicate_UserDefinedConversion_BothBranchesAreReachableAsync()
+        {
+            // The conversion can change the value, so 'x == 0' is not constant.
+            await VerifyCSharpAnalyzerAsync("""
+                struct Flip
+                {
+                    public static explicit operator Flip(bool value) => new Flip();
+                    public static explicit operator bool(Flip value) => false;
+                }
+
+                class C
+                {
+                    void M()
+                    {
+                        bool IsOne(int n) => n == 1;
+                        var x = 0;
+                        if ((bool)(Flip)IsOne(1)) { x = 1; }
+                        if (x == 0) { }
+                    }
+                }
+                """,
+            // Test0.cs(13,25): warning CA1508: 'IsOne(1)' is always 'true'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(13, 25, "IsOne(1)", "true"));
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task InvokedFunctionPredicate_BuiltInConversion_WhenTrueBranchIsUnreachableAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                class C
+                {
+                    void M()
+                    {
+                        bool IsOne(int n) => n == 1;
+                        var x = 0;
+                        if ((bool)(object)IsOne(2)) { x = 1; }
+                        if (x == 0) { }
+                    }
+                }
+                """,
+            // Test0.cs(7,27): warning CA1508: 'IsOne(2)' is always 'false'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(7, 27, "IsOne(2)", "false"),
+            // Test0.cs(8,13): warning CA1508: 'x == 0' is always 'true'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(8, 13, "x == 0", "true"));
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task ComparisonWithUserDefinedConversion_BothBranchesAreReachableAsync()
+        {
+            // The conversion can change the value, so 'x == 0' is not constant.
+            await VerifyCSharpAnalyzerAsync("""
+                struct Flip
+                {
+                    public static explicit operator Flip(bool value) => new Flip();
+                    public static explicit operator bool(Flip value) => false;
+                }
+
+                class C
+                {
+                    void M()
+                    {
+                        var n = 1;
+                        var x = 0;
+                        if ((bool)(Flip)(n == 1)) { x = 1; }
+                        if (x == 0) { }
+                    }
+                }
+                """,
+            // Test0.cs(13,26): warning CA1508: 'n == 1' is always 'true'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(13, 26, "n == 1", "true"));
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
         [TestMethod, WorkItem(6983, "https://github.com/dotnet/roslyn-analyzers/issues/6983")]
         public Task DebugAssertWithMessage_NoDiagnostic()
         {
