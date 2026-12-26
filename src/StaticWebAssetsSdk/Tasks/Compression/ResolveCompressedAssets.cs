@@ -18,9 +18,11 @@ public class ResolveCompressedAssets : Task, IMultiThreadableTask
 
     private const string GzipAssetTraitValue = "gzip";
     private const string BrotliAssetTraitValue = "br";
+    private const string ZstandardAssetTraitValue = "zstd";
 
     private const string GzipFormatName = "gzip";
     private const string BrotliFormatName = "brotli";
+    private const string ZstandardFormatName = "zstd";
 
     public ITaskItem[] CandidateAssets { get; set; }
 
@@ -237,6 +239,10 @@ public class ResolveCompressedAssets : Task, IMultiThreadableTask
             {
                 assetFormat = BrotliFormatName;
             }
+            else if (string.Equals(asset.AssetTraitValue, ZstandardAssetTraitValue, StringComparison.OrdinalIgnoreCase))
+            {
+                assetFormat = ZstandardFormatName;
+            }
             else
             {
                 Log.LogError(
@@ -289,6 +295,11 @@ public class ResolveCompressedAssets : Task, IMultiThreadableTask
         {
             fileExtension = ".br";
             assetTraitValue = BrotliAssetTraitValue;
+        }
+        else if (string.Equals(ZstandardFormatName, format, StringComparison.OrdinalIgnoreCase))
+        {
+            fileExtension = ".zst";
+            assetTraitValue = ZstandardAssetTraitValue;
         }
         else
         {

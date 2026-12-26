@@ -33,8 +33,10 @@ public class DiscoverPrecompressedAssetsTest
     [TestMethod]
     [DataRow(StaticWebAsset.AssetModes.All, ".gz", "gzip")]
     [DataRow(StaticWebAsset.AssetModes.All, ".br", "br")]
+    [DataRow(StaticWebAsset.AssetModes.All, ".zst", "zstd")]
     [DataRow(StaticWebAsset.AssetModes.Local, ".gz", "gzip")]
     [DataRow(StaticWebAsset.AssetModes.Local, ".br", "br")]
+    [DataRow(StaticWebAsset.AssetModes.Local, ".zst", "zstd")]
     public void DiscoversPrecompressedAssetsCorrectly(string assetMode, string extension, string encoding)
     {
         var errorMessages = new List<string>();

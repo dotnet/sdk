@@ -70,6 +70,33 @@ public class ResolveCompressedAssetsTest
     }
 
     [TestMethod]
+    public void ResolvesZstandardAssets()
+    {
+        // Arrange
+        var asset = CreatePrimaryAsset();
+
+        var task = new ResolveCompressedAssets()
+        {
+            OutputPath = OutputBasePath,
+            BuildEngine = _buildEngine.Object,
+            CandidateAssets = new[] { asset },
+            IncludePatterns = "**\\*.tmp",
+            Formats = "gzip;brotli;zstd",
+        };
+
+        // Act
+        var result = task.Execute();
+
+        // Assert
+        result.Should().BeTrue();
+        task.AssetsToCompress.TakeWhile(a => a != null).Should().HaveCount(3);
+        task.AssetsToCompress[2].ItemSpec.Should().EndWith(".zst");
+        task.AssetsToCompress[2].GetMetadata("RelativePath").Should().EndWith(".zst");
+        task.AssetsToCompress[2].GetMetadata("AssetTraitName").Should().Be("Content-Encoding");
+        task.AssetsToCompress[2].GetMetadata("AssetTraitValue").Should().Be("zstd");
+    }
+
+    [TestMethod]
     public void InfersPreCompressedAssetsCorrectly()
     {
 
