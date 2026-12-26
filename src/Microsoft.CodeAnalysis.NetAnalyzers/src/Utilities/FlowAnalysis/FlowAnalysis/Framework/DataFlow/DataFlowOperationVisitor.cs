@@ -2206,6 +2206,57 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             return false;
         }
 
+        private int CountActiveInvocations(IMethodSymbol invokedMethod, ImmutableHashSet<TAnalysisContext> methodsBeingAnalyzed)
+        {
+            var count = SymbolEqualityComparer.Default.Equals(invokedMethod, DataFlowAnalysisContext.OwningSymbol) ? 1 : 0;
+
+            foreach (var context in methodsBeingAnalyzed)
+            {
+                if (SymbolEqualityComparer.Default.Equals(invokedMethod, context.OwningSymbol))
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        /// <summary>
+        /// Indicates if the control flow graph being analyzed has no loops and at most one lambda, local function or delegate
+        /// invocation. Recursion through such a method is a single chain of calls, so analyzing it up to the maximum call chain
+        /// length costs one analysis per level.
+        /// </summary>
+        private bool HasAtMostOneLambdaOrLocalFunctionCallAndNoLoops()
+        {
+            var hasInvocation = false;
+            foreach (var block in DataFlowAnalysisContext.ControlFlowGraph.Blocks)
+            {
+                if (IsBackEdge(block, block.FallThroughSuccessor) || IsBackEdge(block, block.ConditionalSuccessor))
+                {
+                    return false;
+                }
+
+                foreach (var operation in block.DescendantOperations())
+                {
+                    if (operation is IInvocationOperation invocation &&
+                        invocation.TargetMethod.IsLambdaOrLocalFunctionOrDelegate())
+                    {
+                        if (hasInvocation)
+                        {
+                            return false;
+                        }
+
+                        hasInvocation = true;
+                    }
+                }
+            }
+
+            return true;
+
+            static bool IsBackEdge(BasicBlock source, ControlFlowBranch? branch)
+                => branch?.Destination is { } destination && destination.Ordinal <= source.Ordinal;
+        }
+
         private TAbstractAnalysisValue PerformInterproceduralAnalysis(
             Func<ControlFlowGraph?> getCfg,
             IMethodSymbol invokedMethod,
@@ -2241,6 +2292,22 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             var currentMethodsBeingAnalyzed = DataFlowAnalysisContext.InterproceduralAnalysisData?.MethodsBeingAnalyzed ?? ImmutableHashSet<TAnalysisContext>.Empty;
             var newMethodsBeingAnalyzed = currentMethodsBeingAnalyzed.Add(DataFlowAnalysisContext);
             if (currentMethodsBeingAnalyzed.Count == newMethodsBeingAnalyzed.Count)
+            {
+                return ResetAnalysisDataAndReturnDefaultValue();
+            }
+
+            // Bail out on a nested recursive call of a lambda or local function, i.e. when the invoked method is already on
+            // the interprocedural call stack more than once. The context-based check above does not catch recursion, because
+            // every recursive call carries a different analysis state and so creates a new context. Without this check, each
+            // recursive call site is re-analyzed up to the maximum call chain length, at every fixed-point iteration of every
+            // enclosing loop, which makes the cost grow exponentially with the number of recursive call sites.
+            // One recursive call is still analyzed: it often runs with a more precise argument state, e.g. a null argument
+            // that makes the recursive branch infeasible, so its effects on out/ref arguments and the return value are kept.
+            // For the same reason, deeper calls are analyzed up to the maximum call chain length when the caller cannot
+            // multiply them, i.e. when this is its only such call and it has no loops.
+            if (isLambdaOrLocalFunction &&
+                CountActiveInvocations(invokedMethod, currentMethodsBeingAnalyzed) > 1 &&
+                !HasAtMostOneLambdaOrLocalFunctionCallAndNoLoops())
             {
                 return ResetAnalysisDataAndReturnDefaultValue();
             }
