@@ -556,6 +556,14 @@ namespace Analyzer.Utilities.Extensions
         /// across analyzers and analyzer callbacks to re-use the operations, semanticModel and control flow graph.
         /// </summary>
         /// <remarks>Also see <see cref="IOperationExtensions.s_operationToCfgCache"/></remarks>
+        public static bool IsPrimaryConstructor(this IMethodSymbol method)
+            => method.MethodKind == MethodKind.Constructor &&
+               method.Language == LanguageNames.CSharp &&
+               method.DeclaringSyntaxReferences.Length == 1 &&
+               method.ContainingType.DeclaringSyntaxReferences.Any(r =>
+                   r.SyntaxTree == method.DeclaringSyntaxReferences[0].SyntaxTree &&
+                   r.Span == method.DeclaringSyntaxReferences[0].Span);
+
         private static readonly BoundedCache<Compilation, ConcurrentDictionary<IMethodSymbol, IBlockOperation?>> s_methodToTopmostOperationBlockCache
             = new();
 
@@ -571,6 +579,12 @@ namespace Analyzer.Utilities.Extensions
             IBlockOperation? ComputeTopmostOperationBlock(IMethodSymbol unused)
             {
                 if (!SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, compilation.Assembly))
+                {
+                    return null;
+                }
+
+                // A primary constructor is declared on the type. Its members' blocks belong to other symbols.
+                if (method.IsPrimaryConstructor())
                 {
                     return null;
                 }

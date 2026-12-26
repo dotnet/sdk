@@ -2206,6 +2206,9 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             return false;
         }
 
+        protected bool IsConfiguredToSkipInterproceduralAnalysis(IMethodSymbol invokedMethod)
+            => DataFlowAnalysisContext.AnalyzerOptions.IsConfiguredToSkipAnalysis(s_dummyDataflowAnalysisDescriptor, invokedMethod, OwningSymbol, WellKnownTypeProvider.Compilation);
+
         private TAbstractAnalysisValue PerformInterproceduralAnalysis(
             Func<ControlFlowGraph?> getCfg,
             IMethodSymbol invokedMethod,
@@ -2220,11 +2223,20 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
             // Use the original method definition for interprocedural analysis as the ControlFlowGraph can only be created for the original definition.
             invokedMethod = invokedMethod.OriginalDefinition;
+            bool discardsArguments = originalOperation is IInvocationOperation { TargetMethod.MethodKind: MethodKind.DelegateInvoke } &&
+                invokedMethod.Parameters.IsEmpty && !arguments.IsEmpty;
+            if (discardsArguments)
+            {
+                // VB relaxed delegates can bind to a parameterless target and discard all arguments,
+                // even if we cannot analyze the target.
+                _pendingArgumentsToReset.ExceptWith(arguments);
+                arguments = ImmutableArray<IArgumentOperation>.Empty;
+            }
 
             // Bail out if configured not to execute interprocedural analysis.
             var skipInterproceduralAnalysis = !isLambdaOrLocalFunction && InterproceduralAnalysisKind == InterproceduralAnalysisKind.None ||
                 DataFlowAnalysisContext.InterproceduralAnalysisPredicate?.SkipInterproceduralAnalysis(invokedMethod, isLambdaOrLocalFunction) == true ||
-                DataFlowAnalysisContext.AnalyzerOptions.IsConfiguredToSkipAnalysis(s_dummyDataflowAnalysisDescriptor, invokedMethod, OwningSymbol, WellKnownTypeProvider.Compilation);
+                IsConfiguredToSkipInterproceduralAnalysis(invokedMethod);
 
             // Also bail out for non-source methods and methods where we are not sure about the actual runtime target method.
             if (skipInterproceduralAnalysis ||
@@ -2511,6 +2523,11 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
                 ImmutableDictionary<IParameterSymbol, ArgumentInfo<TAbstractAnalysisValue>> GetArgumentValues(ref (AnalysisEntity? entity, PointsToAbstractValue pointsToValue)? invocationInstance)
                 {
+                    if (discardsArguments)
+                    {
+                        return ImmutableDictionary<IParameterSymbol, ArgumentInfo<TAbstractAnalysisValue>>.Empty;
+                    }
+
                     var builder = PooledDictionary<IParameterSymbol, ArgumentInfo<TAbstractAnalysisValue>>.GetInstance();
                     var isExtensionMethodInvocationWithOneLessArgument = invokedMethod.IsExtensionMethod && arguments.Length == invokedMethod.Parameters.Length - 1;
 

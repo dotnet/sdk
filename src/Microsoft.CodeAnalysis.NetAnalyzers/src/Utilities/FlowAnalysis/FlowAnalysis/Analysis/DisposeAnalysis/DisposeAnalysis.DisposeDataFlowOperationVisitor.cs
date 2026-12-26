@@ -251,6 +251,24 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.DisposeAnalysis
                    (targetMethod.Name.StartsWith("create", StringComparison.OrdinalIgnoreCase) ||
                     targetMethod.Name.StartsWith("open", StringComparison.OrdinalIgnoreCase));
 
+            private bool IsKnownDisposableFactory(IMethodSymbol method)
+            {
+                if (!method.IsStatic)
+                {
+                    return false;
+                }
+
+                var containingTypeName = method.Name switch
+                {
+                    "Parse" => WellKnownTypeNames.SystemTextJsonJsonDocument,
+                    "GetCurrentProcess" or "GetProcessById" => WellKnownTypeNames.SystemDiagnosticsProcess,
+                    _ => null,
+                };
+                return containingTypeName != null &&
+                    SymbolEqualityComparer.Default.Equals(method.ContainingType,
+                        WellKnownTypeProvider.GetOrCreateTypeByMetadataName(containingTypeName));
+            }
+
             public override DisposeAbstractValue VisitInvocation_NonLambdaOrDelegateOrLocalFunction(
                 IMethodSymbol method,
                 IOperation? visitedInstance,
@@ -281,8 +299,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.DisposeAnalysis
                         break;
 
                     default:
-                        // FxCop compat: Catches things like static calls to File.Open() and Create()
-                        if (IsDisposableCreationSpecialCase(method))
+                        if (IsDisposableCreationSpecialCase(method) || IsKnownDisposableFactory(method))
                         {
                             var instanceLocation = GetPointsToAbstractValue(originalOperation);
                             return HandleInstanceCreation(originalOperation, instanceLocation, value);
@@ -382,14 +399,106 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.DisposeAnalysis
 
                     return operation.Parent switch
                     {
-                        IObjectCreationOperation => DisposeOwnershipTransferAtConstructor ||
-                            DisposeOwnershipTransferLikelyTypes.Contains(operation.Parameter.Type),
+                        IObjectCreationOperation creation => DisposeOwnershipTransferAtConstructor ||
+                            DisposeOwnershipTransferLikelyTypes.Contains(operation.Parameter.Type) ||
+                            (creation.Constructor is { } constructor &&
+                             DataFlowAnalysisContext.InterproceduralAnalysisConfiguration.InterproceduralAnalysisKind != InterproceduralAnalysisKind.None &&
+                             GetPointsToAbstractValue(operation.Value).Locations.Any(CurrentAnalysisData.ContainsKey) &&
+                             IsStoredPrimaryConstructorParameter(constructor.OriginalDefinition, operation.Parameter.Ordinal)),
 
                         IInvocationOperation invocation => DisposeOwnershipTransferAtMethodCall ||
                             IsDisposableCreationSpecialCase(invocation.TargetMethod) && DisposeOwnershipTransferLikelyTypes.Contains(operation.Parameter.Type),
 
                         _ => false,
                     };
+                }
+            }
+
+            private bool IsStoredPrimaryConstructorParameter(IMethodSymbol constructor, int ordinal)
+            {
+                var compilation = WellKnownTypeProvider.Compilation;
+                var type = constructor.ContainingType;
+                if (!constructor.IsPrimaryConstructor() ||
+                    !SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, compilation.Assembly) ||
+                    IsConfiguredToSkipInterproceduralAnalysis(constructor))
+                {
+                    return false;
+                }
+
+                var parameter = constructor.Parameters[ordinal];
+                var isStored = false;
+                foreach (var member in type.GetMembers())
+                {
+                    if (member.IsStatic)
+                    {
+                        continue;
+                    }
+
+                    // Captured parameters and synthesized positional properties have a backing field at the parameter's declaration.
+                    if (member is IFieldSymbol { IsImplicitlyDeclared: true } field &&
+                        field.Locations.Any(parameter.Locations.Contains))
+                    {
+                        isStored = true;
+                    }
+
+                    if (member is not (IFieldSymbol or IPropertySymbol or IEventSymbol))
+                    {
+                        continue;
+                    }
+
+                    foreach (var reference in member.DeclaringSyntaxReferences)
+                    {
+                        var model = compilation.GetSemanticModel(reference.SyntaxTree);
+                        foreach (var child in reference.GetSyntax().ChildNodes())
+                        {
+                            var value = model.GetOperation(child) switch
+                            {
+                                IFieldInitializerOperation initializer => initializer.Value,
+                                IPropertyInitializerOperation initializer => initializer.Value,
+                                _ => null,
+                            };
+
+                            if (value is null)
+                            {
+                                continue;
+                            }
+
+                            // A write in an initializer can replace the original argument before it is stored.
+                            if (value.DescendantsAndSelf().Any(op => IsParameterReference(op) && op.GetValueUsageInfo(constructor).IsWrittenTo()))
+                            {
+                                return false;
+                            }
+
+                            isStored |= IsParameterReference(UnwrapInitializerValue(value));
+                        }
+                    }
+                }
+
+                return isStored;
+
+                bool IsParameterReference(IOperation operation)
+                    => operation is IParameterReferenceOperation referenceOperation &&
+                        SymbolEqualityComparer.Default.Equals(referenceOperation.Parameter, parameter);
+
+                static IOperation UnwrapInitializerValue(IOperation value)
+                {
+                    while (true)
+                    {
+                        switch (value)
+                        {
+                            case IConversionOperation { IsTryCast: false, Conversion: { Exists: true, IsUserDefined: false } } conversion:
+                                value = conversion.Operand;
+                                break;
+
+                            case ICoalesceOperation { ValueConversion: { Exists: true, IsUserDefined: false } } coalesce
+                                when coalesce.WhenNull.WalkDownConversion() is IThrowOperation:
+                                value = coalesce.Value;
+                                break;
+
+                            default:
+                                return value;
+                        }
+                    }
                 }
             }
 
