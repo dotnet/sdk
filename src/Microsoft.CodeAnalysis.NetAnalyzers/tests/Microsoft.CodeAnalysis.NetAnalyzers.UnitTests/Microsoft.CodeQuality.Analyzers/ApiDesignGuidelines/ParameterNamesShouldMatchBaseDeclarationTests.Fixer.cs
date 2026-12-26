@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class ParameterNamesShouldMatchBaseDeclarationFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task VerifyOverrideWithWrongParameterNamesAsync()
         {
@@ -40,7 +42,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                           {
                                                               public override void TestMethod(string baseArg1, string baseArg2) { }
                                                           }
-                            """);
+                            """, TestContext.CancellationToken);
 
             await VerifyCS.VerifyCodeFixAsync(
                         """
@@ -64,7 +66,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                           {
                                                               public override void TestMethod(string baseArg1, string baseArg2, __arglist) { }
                                                           }
-                            """);
+                            """, TestContext.CancellationToken);
 
             await VerifyCS.VerifyCodeFixAsync(
                         """
@@ -88,7 +90,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                           {
                                                               public override void TestMethod(string baseArg1, string baseArg2, params string[] baseArg3) { }
                                                           }
-                            """);
+                            """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync(
                         """
@@ -114,7 +116,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                              Public Overrides Sub TestMethod(baseArg1 as String, baseArg2 as String)
                                                              End Sub
                                                          End Class
-                            """);
+                            """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync(
                         """
@@ -140,7 +142,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                              Public Overrides Sub TestMethod(baseArg1 as String, baseArg2 as String, ParamArray baseArg3() As String)
                                                              End Sub
                                                          End Class
-                            """);
+                            """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -168,7 +170,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                           {
                                                               public void TestMethod(string baseArg1, string baseArg2) { }
                                                           }
-                            """);
+                            """, TestContext.CancellationToken);
 
             await VerifyCS.VerifyCodeFixAsync(
                         """
@@ -192,7 +194,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                           {
                                                               public void TestMethod(string baseArg1, string baseArg2, __arglist) { }
                                                           }
-                            """);
+                            """, TestContext.CancellationToken);
 
             await VerifyCS.VerifyCodeFixAsync(
                         """
@@ -216,7 +218,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                           {
                                                               public void TestMethod(string baseArg1, string baseArg2, params string[] baseArg3) { }
                                                           }
-                            """);
+                            """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync(
                         """
@@ -242,7 +244,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                              Public Sub TestMethod(baseArg1 As String, baseArg2 As String) Implements IBase.TestMethod
                                                              End Sub
                                                          End Class
-                            """);
+                            """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync(
                         """
@@ -268,7 +270,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                              Public Sub TestMethod(baseArg1 As String, baseArg2 As String, ParamArray baseArg3() As String) Implements IBase.TestMethod
                                                              End Sub
                                                          End Class
-                            """);
+                            """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -285,7 +287,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                   void IBase.TestMethod(string arg1, string arg2) { }
                                               }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(source, source);
+            await VerifyCS.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
 
             source = """
                 public interface IBase
@@ -298,7 +300,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                             void IBase.TestMethod(string arg1, string arg2, __arglist) { }
                                         }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(source, source);
+            await VerifyCS.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
 
             source = """
                 public interface IBase
@@ -311,7 +313,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                             void IBase.TestMethod(string arg1, string arg2, params string[] arg3) { }
                                         }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(source, source);
+            await VerifyCS.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -341,7 +343,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                              Public Sub AnotherTestMethod(baseArg1 As String, baseArg2 As String) Implements IBase.TestMethod
                                                              End Sub
                                                          End Class
-                            """);
+                            """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync(
                         """
@@ -367,7 +369,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                              Public Sub AnotherTestMethod(baseArg1 As String, baseArg2 As String, ParamArray baseArg3() As String) Implements IBase.TestMethod
                                                              End Sub
                                                          End Class
-                            """);
+                            """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -403,7 +405,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                           {
                                                               public override void TestMethod(string baseArg1, string baseArg2) { }
                                                           }
-                            """);
+                            """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync(
                         """
@@ -437,7 +439,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                              Public Overrides Sub TestMethod(baseArg1 As String, baseArg2 As String)
                                                              End Sub
                                                          End Class
-                            """);
+                            """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -475,7 +477,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                           {
                                                               public override void TestMethod(string arg1, string arg2) { }
                                                           }
-                            """);
+                            """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync(
                         """
@@ -511,7 +513,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                              Public Overrides Sub TestMethod(arg1 As String, arg2 As String) Implements ITest.TestMethod
                                                              End Sub
                                                          End Class
-                            """);
+                            """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -548,7 +550,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                               {
                                                                   public void TestMethod(string arg1, string arg2, string arg3) { }
                                                               }
-                                """);
+                                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
                 Public Interface ITest1
@@ -581,7 +583,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                                                                  Public Sub TestMethod(arg1 As String, arg2 As String, arg3 As String) Implements ITest1.TestMethod, ITest2.TestMethod
                                                                  End Sub
                                                              End Class
-                                """);
+                                """, TestContext.CancellationToken);
         }
     }
 }

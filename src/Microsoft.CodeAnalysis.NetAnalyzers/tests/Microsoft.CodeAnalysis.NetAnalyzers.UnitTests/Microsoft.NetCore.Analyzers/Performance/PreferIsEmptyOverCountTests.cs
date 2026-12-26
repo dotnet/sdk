@@ -20,6 +20,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     [TestClass]
     public class PreferIsEmptyOverCountTests
     {
+        public TestContext TestContext { get; set; }
+
         private const string Count = nameof(Count);
         private const string IsEmpty = nameof(IsEmpty);
 
@@ -99,7 +101,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await VerifyCS.VerifyCodeFixAsync(
                 csInput,
                 VerifyCS.Diagnostic(UseCountProperlyAnalyzer.s_rule_CA1836).WithSpan(13, 34, 13, 50),
-                csFix);
+                csFix, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -157,7 +159,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await VerifyVB.VerifyCodeFixAsync(
                 vbInput,
                 VerifyVB.Diagnostic(UseCountProperlyAnalyzer.s_rule_CA1836).WithSpan(14, 40, 14, 55),
-                vbFix);
+                vbFix, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -173,7 +175,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await VerifyCS.VerifyCodeFixAsync(
                  input,
                  VerifyCS.Diagnostic(UseCountProperlyAnalyzer.s_rule_CA1836).WithSpan(5, 34, 5, 34 + condition.Length),
-                 fix);
+                 fix, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -190,7 +192,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await VerifyVB.VerifyCodeFixAsync(
                  input,
                  VerifyVB.Diagnostic(UseCountProperlyAnalyzer.s_rule_CA1836).WithSpan(6, 20, 6, 20 + condition.Length),
-                 fix);
+                 fix, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -228,7 +230,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             public static void TakeBool(bool isEmpty) { }
             public static void M(System.Collections.Concurrent.ConcurrentQueue<int> queue) => TakeBool({{(negate ? "!" : "")}}queue.IsEmpty);
         }
-        """);
+        """, TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("(uint)_concurrent.Count > 0", true)]
@@ -241,7 +243,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
 #pragma warning disable RS0030 // Do not use banned APIs
                 VerifyCS.Diagnostic(UseCountProperlyAnalyzer.s_rule_CA1836).WithLocation(5, 34),
 #pragma warning restore RS0030 // Do not use banned APIs
-                CreateCsSnippet($"{(negate ? "!" : "")}_concurrent.IsEmpty"));
+                CreateCsSnippet($"{(negate ? "!" : "")}_concurrent.IsEmpty"), TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("CType(_concurrent.Count, UInteger) > 0", true)]
@@ -254,7 +256,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
 #pragma warning disable RS0030 // Do not use banned APIs
                 VerifyVB.Diagnostic(UseCountProperlyAnalyzer.s_rule_CA1836).WithLocation(6, 20),
 #pragma warning restore RS0030 // Do not use banned APIs
-                CreateVbSnippet($"{(negate ? "Not " : "")}_concurrent.IsEmpty"));
+                CreateVbSnippet($"{(negate ? "Not " : "")}_concurrent.IsEmpty"), TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("queue.Count > 0", true)]
@@ -297,7 +299,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 TakeBool({(negate ? "Not " : "")}queue.IsEmpty)
             End Sub
         End Class
-        """);
+        """, TestContext.CancellationToken);
 
         [TestMethod, Ignore("Removed default support for all types but this scenario can be useful for .editorconfig")]
         [DataRow(false)]
@@ -316,7 +318,7 @@ $$"""
         }
         public int Count => _list.Count;
     }
-    """);
+    """, TestContext.CancellationToken);
 
         [TestMethod, Ignore("Removed default support for all types but this scenario can be useful for .editorconfig")]
         [DataRow(false)]
@@ -337,7 +339,7 @@ $"""
             End Get
         End Property
     End Class
-    """);
+    """, TestContext.CancellationToken);
 
         [TestMethod]
         public async Task CSharpTestIsEmptyGetter_AsLambda_NoDiagnosisAsync()
@@ -350,7 +352,7 @@ $"""
         public bool IsEmpty => Count == 0;
         public int Count => _list.Count;
     }
-    """);
+    """, TestContext.CancellationToken);
 
         [TestMethod]
         public async Task CSharpTestIsEmptyGetter_WithLinq_NoDiagnosisAsync()
@@ -367,7 +369,7 @@ $"""
         public IEnumerator<int> GetEnumerator() => default;
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
-    """,
+    """, TestContext.CancellationToken,
 // Fallback on CA1827.
 #pragma warning disable RS0030 // Do not use banned APIs
 VerifyCS.Diagnostic(UseCountProperlyAnalyzer.s_rule_CA1827).WithLocation(7, 28).WithArguments("Count"));
@@ -399,7 +401,7 @@ $"""
             Return GetEnumerator()
         End Function
     End Class
-    """,
+    """, TestContext.CancellationToken,
 // Fallback on CA1827.
 #pragma warning disable RS0030 // Do not use banned APIs
 VerifyVB.Diagnostic(UseCountProperlyAnalyzer.s_rule_CA1827).WithLocation(9, 20).WithArguments("Count"));
@@ -426,7 +428,7 @@ VerifyCS.Diagnostic(UseCountProperlyAnalyzer.s_rule_CA1836).WithLocation(5, 28),
 
         public bool IsEmpty => _dictionary.IsEmpty;
     }
-    """);
+    """, TestContext.CancellationToken);
 
         [TestMethod]
         public async Task BasicTestIsEmptyGetter_NoThis_FixedAsync()
@@ -453,7 +455,7 @@ VerifyVB.Diagnostic(UseCountProperlyAnalyzer.s_rule_CA1836).WithLocation(5, 20),
             End Get
         End Property
     End Class
-    """);
+    """, TestContext.CancellationToken);
 
         [TestMethod]
         public async Task CSharpTestWhitespaceTriviaAsync()
@@ -478,7 +480,7 @@ VerifyCS.Diagnostic(UseCountProperlyAnalyzer.s_rule_CA1836).WithLocation(4, 31),
             ? 0 :
             _dictionary.Count;
     }
-    """);
+    """, TestContext.CancellationToken);
 
         [TestMethod]
         public async Task CSharpTest_NestedCount_FixAllRewritesBothAsync()
@@ -498,7 +500,7 @@ VerifyCS.Diagnostic(UseCountProperlyAnalyzer.s_rule_CA1836).WithLocation(4, 31),
         private System.Collections.Concurrent.ConcurrentDictionary<string, int> Pick(bool condition) => _dictionary;
         public bool Test() => Pick(_dictionary.IsEmpty).IsEmpty;
     }
-    """);
+    """, TestContext.CancellationToken);
 
         [TestMethod]
         public async Task BasicTest_NestedCount_FixAllRewritesBothAsync()
@@ -524,7 +526,7 @@ VerifyCS.Diagnostic(UseCountProperlyAnalyzer.s_rule_CA1836).WithLocation(4, 31),
             Return Pick(_dictionary.IsEmpty).IsEmpty
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
 
         [TestMethod]
         [DataRow("System.ReadOnlyMemory")]
@@ -542,7 +544,7 @@ $$"""
         private bool Test_Generic() => GetData_Generic<byte>().Length == 0;
         private bool Test_NonGeneric() => GetData_NonGeneric().Length == 0;
     }
-    """);
+    """, TestContext.CancellationToken);
     }
 
     public abstract class PreferIsEmptyOverCountTestsBase

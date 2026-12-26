@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class MovePInvokesToNativeMethodsClassTests
     {
+        public TestContext TestContext { get; set; }
+
         #region Verifiers
 
         private static DiagnosticResult CSharpResult(int line, int column)
@@ -52,7 +54,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     [DllImport("user32.dll")]
                     private static extern void SomeExternMethod();
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -78,7 +80,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Private Shared Sub SomeExternMethod()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -106,7 +108,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     private static extern void SomeExternMethod();
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             CSharpResult(4, 7),
             CSharpResult(10, 7),
             CSharpResult(16, 7));
@@ -135,7 +137,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     [DllImport("user32.dll")]
                     private static extern void SomeExternMethod();
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -163,7 +165,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             BasicResult(4, 7),
             BasicResult(10, 7),
             BasicResult(16, 7));
@@ -192,7 +194,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Private Shared Sub SomeExternMethod()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -217,7 +219,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             CSharpResult(12, 11));
         }
 
@@ -242,7 +244,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Class
                 End Namespace
 
-                """,
+                """, TestContext.CancellationToken,
             BasicResult(11, 11));
         }
 
@@ -262,7 +264,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             CSharpResult(6, 11));
         }
 
@@ -281,7 +283,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Class
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             BasicResult(5, 11));
         }
     }

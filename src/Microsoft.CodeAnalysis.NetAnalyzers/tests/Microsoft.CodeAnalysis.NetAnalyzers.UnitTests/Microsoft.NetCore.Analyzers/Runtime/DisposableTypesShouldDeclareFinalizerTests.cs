@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class DisposableTypesShouldDeclareFinalizerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharpDiagnosticIfIntPtrFieldIsAssignedFromNativeCodeAndNoFinalizerExistsAsync()
         {
@@ -44,7 +46,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetCSharpDiagnostic(11, 14));
         }
 
@@ -76,7 +78,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetBasicDiagnostic(11, 14));
         }
 
@@ -111,7 +113,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -143,7 +145,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -173,7 +175,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -202,7 +204,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Structure
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -228,7 +230,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -255,7 +257,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -286,7 +288,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -314,7 +316,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -346,7 +348,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetCSharpDiagnostic(11, 14));
         }
 
@@ -378,7 +380,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetBasicDiagnostic(11, 14));
         }
 
@@ -411,7 +413,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetCSharpDiagnostic(11, 14));
         }
 
@@ -443,7 +445,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetBasicDiagnostic(11, 14));
         }
 
@@ -474,7 +476,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code);
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -503,7 +505,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code);
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpDiagnostic(int line, int column) =>

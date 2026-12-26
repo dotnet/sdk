@@ -17,6 +17,15 @@ current-.NET-only:
 | `Microsoft.NET.Build.Extensions.Tasks` | Tasks/targets for desktop/.NET Framework projects built **outside** the SDK. |
 | `sdk-tasks` | Build-time-only tasks for **this repo's own** build/packaging — never shipped to users. |
 
+### Repository-build task host references
+
+[`sdk-tasks`](sdk-tasks/sdk-tasks.csproj) and
+[`HelixTasks`](../../test/HelixTasks/HelixTasks.csproj) run in the bootstrap .NET
+task host, even when the outer build uses Full Framework MSBuild. Reference the host's
+MSBuild and NuGet assemblies via `$(NetCoreSdkRoot)` with `Private="false"` instead of
+shipping package versions. The [`sdk-tasks` tests](../../test/sdk-tasks.Tests/sdk-tasks.Tests.csproj)
+provide their own MSBuild runtime copies.
+
 ### Inside `Microsoft.NET.Build.Tasks`
 
 - Root `*.cs` — the MSBuild `Task` classes.
@@ -85,3 +94,13 @@ breaks localization or silently collides with another PR.
 - **`.xlf` files are generated**, never hand-edited — regenerate via `/t:UpdateXlf`.
 
 Diagnostics are covered by tests under `test/Microsoft.NET.Build.Tests/`.
+
+## Versions and properties in targets
+
+- Do not hard-code the current .NET version or TFM in shipping targets. Use
+  `$(NETCoreAppMaximumVersion)` ([#18815](https://github.com/dotnet/sdk/pull/18815)).
+- Compare `$(TargetFrameworkIdentifier)` and `$(TargetFrameworkVersion)` with the MSBuild
+  version functions. Do not parse TFM strings
+  ([#24656](https://github.com/dotnet/sdk/pull/24656)).
+- Do not use a private MSBuild property (one that starts with `_`) when a supported
+  property exists ([#37139](https://github.com/dotnet/sdk/pull/37139)).

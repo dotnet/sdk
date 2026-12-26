@@ -108,14 +108,6 @@
       <_AspNet110RuntimePackVersion>$(Net110PackageVersion)</_AspNet110RuntimePackVersion>
       <_AspNet110TargetingPackVersion>$(Net110PackageVersion)</_AspNet110TargetingPackVersion>
 
-      <!-- Keep the current TFM aligned with the packs bundled in the SDK until .NET 12 packs flow. -->
-      <_NET110RuntimePackVersion Condition="'$(_NETCoreAppTargetFrameworkVersion)' == '11.0'">$(MicrosoftNETCoreAppRuntimePackageVersion)</_NET110RuntimePackVersion>
-      <_NET110TargetingPackVersion Condition="'$(_NETCoreAppTargetFrameworkVersion)' == '11.0'">$(MicrosoftNETCoreAppRefPackageVersion)</_NET110TargetingPackVersion>
-      <_WindowsDesktop110RuntimePackVersion Condition="'$(_NETCoreAppTargetFrameworkVersion)' == '11.0'">$(MicrosoftWindowsDesktopAppRuntimePackageVersion)</_WindowsDesktop110RuntimePackVersion>
-      <_WindowsDesktop110TargetingPackVersion Condition="'$(_NETCoreAppTargetFrameworkVersion)' == '11.0'">$(MicrosoftWindowsDesktopAppRefPackageVersion)</_WindowsDesktop110TargetingPackVersion>
-      <_AspNet110RuntimePackVersion Condition="'$(_NETCoreAppTargetFrameworkVersion)' == '11.0'">$(MicrosoftAspNetCoreAppRuntimePackageVersion)</_AspNet110RuntimePackVersion>
-      <_AspNet110TargetingPackVersion Condition="'$(_NETCoreAppTargetFrameworkVersion)' == '11.0'">$(MicrosoftAspNetCoreAppRefPackageVersion)</_AspNet110TargetingPackVersion>
-
       <_NET100RuntimePackVersion>10.0.$(VersionFeature100)</_NET100RuntimePackVersion>
       <_NET100TargetingPackVersion>10.0.$(VersionFeature100)</_NET100TargetingPackVersion>
       <_WindowsDesktop100RuntimePackVersion>10.0.$(VersionFeature100)</_WindowsDesktop100RuntimePackVersion>
@@ -1727,6 +1719,7 @@ Copyright (c) .NET Foundation. All rights reserved.
       the Windows SDK version to allow multi-targeting, which is required to allow customers to gradually migrate.
       Both CsWinRT 3.0 and 2.x will be supported for a period of time, and packages can target both of them.
     -->
+    <WindowsSdkSupportedTargetPlatformVersion Include="10.0.28000.1" WindowsSdkPackageVersion="$(MicrosoftWindowsSDKNETRef10_0_28000PackageVersion)" MinimumNETVersion="10.0" />
     <WindowsSdkSupportedTargetPlatformVersion Include="10.0.26100.1" WindowsSdkPackageVersion="$(MicrosoftWindowsSDKNETRef10_0_26100PackageVersion)" MinimumNETVersion="10.0" />
     <WindowsSdkSupportedTargetPlatformVersion Include="10.0.22621.1" WindowsSdkPackageVersion="$(MicrosoftWindowsSDKNETRef10_0_22621PackageVersion)" MinimumNETVersion="10.0" />
     <WindowsSdkSupportedTargetPlatformVersion Include="10.0.22000.1" WindowsSdkPackageVersion="$(MicrosoftWindowsSDKNETRef10_0_22000PackageVersion)" MinimumNETVersion="10.0" />
@@ -1736,6 +1729,7 @@ Copyright (c) .NET Foundation. All rights reserved.
     <WindowsSdkSupportedTargetPlatformVersion Include="10.0.17763.1" WindowsSdkPackageVersion="$(MicrosoftWindowsSDKNETRef10_0_17763PackageVersion)" MinimumNETVersion="10.0" />
 
     <!-- Supported Windows versions using CsWinRT 2.x -->
+    <WindowsSdkSupportedTargetPlatformVersion Include="10.0.28000.0" WindowsSdkPackageVersion="$(MicrosoftWindowsSDKNETRef10_0_28000PackageVersion)" MinimumNETVersion="10.0" />
     <WindowsSdkSupportedTargetPlatformVersion Include="10.0.26100.0" WindowsSdkPackageVersion="$(MicrosoftWindowsSDKNETRef10_0_26100PackageVersion)" MinimumNETVersion="10.0" />
     <WindowsSdkSupportedTargetPlatformVersion Include="10.0.22621.0" WindowsSdkPackageVersion="$(MicrosoftWindowsSDKNETRef10_0_22621PackageVersion)" MinimumNETVersion="10.0" />
     <WindowsSdkSupportedTargetPlatformVersion Include="10.0.22000.0" WindowsSdkPackageVersion="$(MicrosoftWindowsSDKNETRef10_0_22000PackageVersion)" MinimumNETVersion="10.0" />

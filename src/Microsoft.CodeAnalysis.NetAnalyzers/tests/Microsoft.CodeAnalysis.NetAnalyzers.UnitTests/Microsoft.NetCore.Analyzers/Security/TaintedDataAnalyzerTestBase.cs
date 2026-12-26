@@ -16,11 +16,49 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
         where TCSharpAnalyzer : SourceTriggeredTaintedDataAnalyzerBase, new()
         where TVisualBasicAnalyzer : SourceTriggeredTaintedDataAnalyzerBase, new()
     {
+        public TestContext TestContext { get; set; }
+
         protected abstract DiagnosticDescriptor Rule { get; }
 
         protected virtual IEnumerable<string> AdditionalCSharpSources { get; }
 
         protected virtual IEnumerable<string> AdditionalVisualBasicSources { get; }
+
+        protected static string XorshiftGeneratorWithSink(string sink) => $$"""
+            using System.Text;
+            using System.Security.Cryptography;
+            using System.Security.Cryptography.X509Certificates;
+
+            public static class Repro
+            {
+                public static int Run(int count, SymmetricAlgorithm algorithm, byte[] bytes)
+                {
+                    var state = 0x9E3779B97F4A7C15UL;
+                    var length = 0;
+                    for (var i = 0; i < count; i++)
+                    {
+                        var text = Next(ref state).ToString();
+                        if (Next(ref state) % 2 == 0)
+                        {
+                            text = "-";
+                        }
+
+                        length += Encoding.UTF8.GetBytes(text).Length;
+                    }
+
+                    {{sink}}
+                    return length;
+
+                    static ulong Next(ref ulong state)
+                    {
+                        state ^= state << 13;
+                        state ^= state >> 7;
+                        state ^= state << 17;
+                        return state;
+                    }
+                }
+            }
+            """;
 
         protected static string RepeatedByteArraySourcesWithoutReachableSink()
         {
@@ -111,7 +149,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
             }
 
             test.ExpectedDiagnostics.AddRange(expected);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
             return (Volatile.Read(ref dataflowCount), Volatile.Read(ref valueContentCount));
         }
 
@@ -163,7 +201,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
             }
 
             test.TestState.ExpectedDiagnostics.AddRange(expected);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         protected async Task VerifyCSharpWithDependenciesAsync(string source, (string additionalFile, string fileContent) file, params DiagnosticResult[] expected)
@@ -186,7 +224,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
             test.TestState.AnalyzerConfigFiles.Add(file);
 
             test.TestState.ExpectedDiagnostics.AddRange(expected);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         protected DiagnosticResult GetBasicResultAt(int sinkLine, int sinkColumn, int sourceLine, int sourceColumn, string sink, string sinkContainingMethod, string source, string sourceContainingMethod)
@@ -218,7 +256,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
             }
 
             test.TestState.ExpectedDiagnostics.AddRange(expected);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
     }
 }

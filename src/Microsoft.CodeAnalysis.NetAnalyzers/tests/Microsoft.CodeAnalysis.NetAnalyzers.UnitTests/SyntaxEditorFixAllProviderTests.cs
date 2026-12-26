@@ -16,6 +16,8 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests
     [TestClass]
     public class SyntaxEditorFixAllProviderTests
     {
+        public TestContext TestContext { get; set; }
+
         //  RS2008 tracks rules that actually ship. This descriptor exists only to give the fabricated
         //  diagnostics below an id and a location; no analyzer reports it.
 #pragma warning disable RS2008 // Enable analyzer release tracking
@@ -125,7 +127,7 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests
                     applied++;
                     return Task.CompletedTask;
                 },
-                CancellationToken.None);
+                TestContext.CancellationToken);
 
             Assert.AreEqual(1, applied);
         }
@@ -146,7 +148,7 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests
                 document,
                 ImmutableArray.Create(DiagnosticAt(0, 5)),
                 (doc, diagnostic, editor, cancellationToken) => Task.CompletedTask,
-                CancellationToken.None);
+                TestContext.CancellationToken);
 
             Assert.IsFalse(document.TryGetSemanticModel(out _));
         }
