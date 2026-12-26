@@ -1305,7 +1305,9 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
                 if (targetType == null)
                 {
-                    Debug.Fail($"Unexpected 'null' target type for '{operation.Syntax}'");
+                    // "and", "or" and "not" patterns don't have a single target type.
+                    Debug.Assert(operation is IIsPatternOperation { Pattern: IBinaryPatternOperation or INegatedPatternOperation },
+                        $"Unexpected 'null' target type for '{operation.Syntax}'");
                     return false;
                 }
 
@@ -1586,10 +1588,17 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
                         case OperationKind.DiscardPattern:
                         case OperationKind.RecursivePattern:
+                        case OperationKind.RelationalPattern:
                             // For the true branch, set the pattern operation value to NotNull.
                             if (FlowBranchConditionKind == ControlFlowConditionKind.WhenTrue)
                             {
                                 predicateValueKind = SetValueForIsNullComparisonOperator(isPatternOperation.Value, equals: false, targetAnalysisData: targetAnalysisData);
+
+                                // A null value never matches, but a non-null value can still fail the rest of the pattern.
+                                if (predicateValueKind == PredicateValueKind.AlwaysTrue && CanFailOnNonNullValue(isPatternOperation.Pattern))
+                                {
+                                    predicateValueKind = PredicateValueKind.Unknown;
+                                }
                             }
 
                             break;
@@ -1610,15 +1619,6 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
                             break;
 
-                        case OperationKind.RelationalPattern:
-                            // For the true branch, set the pattern operation value to NotNull.
-                            if (FlowBranchConditionKind == ControlFlowConditionKind.WhenTrue)
-                            {
-                                predicateValueKind = SetValueForIsNullComparisonOperator(isPatternOperation.Value, equals: false, targetAnalysisData: targetAnalysisData);
-                            }
-
-                            break;
-
                         case OperationKind.BinaryPattern:
                             // These high level patterns should not be present in the lowered CFG: https://github.com/dotnet/roslyn/issues/47068
                             predicateValueKind = PredicateValueKind.Unknown;
@@ -1630,6 +1630,12 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                                 if (IsNotNullWhenFalse(binaryPattern))
                                 {
                                     predicateValueKind = SetValueForIsNullComparisonOperator(isPatternOperation.Value, equals: false, targetAnalysisData: targetAnalysisData);
+
+                                    // A null value always matches, but a non-null value can still match the rest of the pattern.
+                                    if (predicateValueKind == PredicateValueKind.AlwaysTrue)
+                                    {
+                                        predicateValueKind = PredicateValueKind.Unknown;
+                                    }
                                 }
                             }
                             else if (FlowBranchConditionKind == ControlFlowConditionKind.WhenTrue)
@@ -1638,6 +1644,12 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                                 if (IsNotNullWhenTrue(binaryPattern))
                                 {
                                     predicateValueKind = SetValueForIsNullComparisonOperator(isPatternOperation.Value, equals: false, targetAnalysisData: targetAnalysisData);
+
+                                    // A null value never matches, but a non-null value can still fail the rest of the pattern.
+                                    if (predicateValueKind == PredicateValueKind.AlwaysTrue && CanFailOnNonNullValue(binaryPattern))
+                                    {
+                                        predicateValueKind = PredicateValueKind.Unknown;
+                                    }
                                 }
                             }
 
@@ -1789,6 +1801,47 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 }
 
                 return false;
+            }
+
+            bool CanFailOnNonNullValue(IPatternOperation pattern)
+            {
+                switch (pattern)
+                {
+                    case IDiscardPatternOperation:
+                        return false;
+
+                    case IRecursivePatternOperation recursivePattern:
+                        // "c is { }" is only a null check, unlike "c is { SomeProperty: 0 }", "c is (0, 0)" or "c is D { }".
+                        return !recursivePattern.PropertySubpatterns.IsEmpty ||
+                            !recursivePattern.DeconstructionSubpatterns.IsEmpty ||
+                            !AlwaysMatchesType(recursivePattern.InputType, recursivePattern.MatchedType);
+
+                    case ITypePatternOperation typePattern:
+                        return !AlwaysMatchesType(typePattern.InputType, typePattern.MatchedType);
+
+                    case INegatedPatternOperation { Pattern: IConstantPatternOperation { Value.ConstantValue: { HasValue: true, Value: null } } }:
+                        return false;
+
+                    case IBinaryPatternOperation { OperatorKind: BinaryOperatorKind.And } andPattern:
+                        return CanFailOnNonNullValue(andPattern.LeftPattern) || CanFailOnNonNullValue(andPattern.RightPattern);
+
+                    default:
+                        return true;
+                }
+            }
+
+            // Whether every non-null value of 'inputType' is also a 'matchedType', e.g. 'string[]' and 'object[]'.
+            bool AlwaysMatchesType(ITypeSymbol inputType, ITypeSymbol matchedType)
+            {
+                inputType = inputType.GetNullableValueTypeUnderlyingType() ?? inputType;
+                if (inputType.DerivesFrom(matchedType))
+                {
+                    return true;
+                }
+
+                // An implicit conversion to a reference type that isn't user-defined is a reference or boxing conversion.
+                var conversion = WellKnownTypeProvider.Compilation.ClassifyCommonConversion(inputType, matchedType);
+                return conversion.IsImplicit && !conversion.IsUserDefined && matchedType.IsReferenceType;
             }
 
             bool IsNotNullWhenFalse(IOperation operation)
