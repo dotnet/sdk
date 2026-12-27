@@ -38,23 +38,23 @@ namespace Microsoft.CodeAnalysis.Tools.Workspaces
                     assemblyName: folderPath,
                     Language,
                     filePath: folderPath,
-                    documents: LoadDocuments(projectId, projectFilePaths.ToImmutable()))
-                    .WithAnalyzerConfigDocuments(LoadDocuments(projectId, editorConfigPaths));
+                    documents: CreateDocumentInfos(projectId, projectFilePaths.ToImmutable()))
+                    .WithAnalyzerConfigDocuments(CreateDocumentInfos(projectId, editorConfigPaths));
+            }
 
-                static IEnumerable<DocumentInfo> LoadDocuments(ProjectId projectId, ImmutableArray<string> filePaths)
+            internal static IEnumerable<DocumentInfo> CreateDocumentInfos(ProjectId projectId, ImmutableArray<string> filePaths)
+            {
+                var documents = new DocumentInfo[filePaths.Length];
+                for (var index = 0; index < filePaths.Length; index++)
                 {
-                    var documents = new DocumentInfo[filePaths.Length];
-                    for (var index = 0; index < filePaths.Length; index++)
-                    {
-                        documents[index] = DocumentInfo.Create(
-                            DocumentId.CreateNewId(projectId, debugName: filePaths[index]),
-                            name: filePaths[index],
-                            loader: new FileTextLoader(filePaths[index], DefaultEncoding),
-                            filePath: filePaths[index]);
-                    }
-
-                    return documents;
+                    documents[index] = DocumentInfo.Create(
+                        DocumentId.CreateNewId(projectId, debugName: filePaths[index]),
+                        name: filePaths[index],
+                        loader: new FileTextLoader(filePaths[index], DefaultEncoding),
+                        filePath: filePaths[index]);
                 }
+
+                return documents;
             }
         }
     }

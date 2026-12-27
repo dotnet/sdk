@@ -16,6 +16,8 @@ namespace Microsoft.CodeAnalysis.Tools
         private static readonly ImmutableArray<ICodeFormatter> s_codeFormatters = ImmutableArray.Create<ICodeFormatter>(
             new WhitespaceFormatter(),
             new RazorDocumentFormatter(),
+            new MarkupDocumentFormatter(),
+            new BraceLanguageDocumentFormatter(),
             new FinalNewlineFormatter(),
             new EndOfLineFormatter(),
             new CharsetFormatter(),
@@ -264,7 +266,7 @@ namespace Microsoft.CodeAnalysis.Tools
                     foreach (var document in project.AdditionalDocuments)
                     {
                         if (document.FilePath is null ||
-                            !FormatterUtilities.IsRazorDocument(document) ||
+                            !FormatterUtilities.IsAdditionalFormattableDocument(document) ||
                             !addedFilePaths.Add(document.FilePath))
                         {
                             continue;

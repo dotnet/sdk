@@ -1,0 +1,396 @@
+// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
+
+using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Text;
+using Microsoft.Extensions.Logging;
+
+namespace Microsoft.CodeAnalysis.Tools.Formatters
+{
+    /// <summary>
+    /// Formats XAML (.xaml) and HTML (.html, .htm) markup documents according to .editorconfig indentation settings.
+    /// </summary>
+    internal sealed class MarkupDocumentFormatter : DocumentFormatter
+    {
+        private static readonly HashSet<string> s_htmlVoidTags = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "area", "base", "br", "col", "embed", "hr", "img", "input",
+            "link", "meta", "param", "source", "track", "wbr"
+        };
+
+        private static readonly HashSet<string> s_htmlRawTextTags = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "script", "style", "pre", "textarea"
+        };
+
+        protected override string FormatWarningDescription => Resources.Fix_whitespace_formatting;
+
+        public override string Name => "WHITESPACE";
+        public override FixCategory Category => FixCategory.Whitespace;
+
+        internal override Task<SourceText> FormatFileAsync(
+            TextDocument document,
+            SourceText sourceText,
+            AnalyzerConfigOptions analyzerConfigOptions,
+            FormatOptions formatOptions,
+            ILogger logger,
+            CancellationToken cancellationToken)
+        {
+            if (!FormatterUtilities.IsMarkupDocument(document))
+            {
+                return Task.FromResult(sourceText);
+            }
+
+            var isHtml = document.FilePath is string path &&
+                (path.EndsWith(".html", StringComparison.OrdinalIgnoreCase) ||
+                 path.EndsWith(".htm", StringComparison.OrdinalIgnoreCase));
+
+            var indentUnit = FormattingOptionsHelper.GetIndentUnit(analyzerConfigOptions);
+            var lineEnding = FormattingOptionsHelper.GetLineEnding(analyzerConfigOptions, sourceText);
+
+            var formatted = FormatMarkup(sourceText, indentUnit, lineEnding, isHtml, cancellationToken);
+            return Task.FromResult(formatted);
+        }
+
+        internal static SourceText FormatMarkup(
+            SourceText sourceText,
+            string indentUnit,
+            string lineEnding,
+            bool isHtml,
+            CancellationToken cancellationToken)
+        {
+            var lineCount = sourceText.Lines.Count;
+            if (lineCount == 0)
+            {
+                return sourceText;
+            }
+
+            var hasTrailingNewline = sourceText.Lines[^1].Span.IsEmpty;
+            var contentLineCount = hasTrailingNewline ? lineCount - 1 : lineCount;
+
+            var sb = new StringBuilder(sourceText.Length);
+            var depth = 0;
+            var inComment = false;
+            var inCdata = false;
+            var inOpenTag = false;
+            string? rawTextTag = null;
+            var previousWasBlank = false;
+            var wroteAnyLine = false;
+
+            for (var i = 0; i < contentLineCount; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                var rawLine = sourceText.Lines[i].ToString();
+                var trimmedEnd = rawLine.TrimEnd(' ', '\t');
+                var trimmed = trimmedEnd.TrimStart(' ', '\t');
+
+                if (trimmed.Length == 0)
+                {
+                    if (rawTextTag is not null)
+                    {
+                        sb.Append(lineEnding);
+                        wroteAnyLine = true;
+                    }
+                    else if (wroteAnyLine && !previousWasBlank)
+                    {
+                        sb.Append(lineEnding);
+                        previousWasBlank = true;
+                    }
+
+                    continue;
+                }
+
+                previousWasBlank = false;
+
+                if (rawTextTag is not null)
+                {
+                    var closeTag = $"</{rawTextTag}";
+                    if (trimmed.StartsWith(closeTag, StringComparison.OrdinalIgnoreCase))
+                    {
+                        rawTextTag = null;
+                        depth = Math.Max(0, depth - 1);
+                        sb.Append(FormattingOptionsHelper.RepeatIndent(indentUnit, depth));
+                        sb.Append(trimmed);
+                    }
+                    else
+                    {
+                        sb.Append(trimmedEnd);
+                    }
+
+                    if (i < contentLineCount - 1 || hasTrailingNewline)
+                    {
+                        sb.Append(lineEnding);
+                    }
+
+                    wroteAnyLine = true;
+                    continue;
+                }
+
+                if (inComment)
+                {
+                    sb.Append(FormattingOptionsHelper.RepeatIndent(indentUnit, depth));
+                    sb.Append(trimmed);
+                    if (trimmed.Contains("-->", StringComparison.Ordinal))
+                    {
+                        inComment = false;
+                    }
+
+                    if (i < contentLineCount - 1 || hasTrailingNewline)
+                    {
+                        sb.Append(lineEnding);
+                    }
+
+                    wroteAnyLine = true;
+                    continue;
+                }
+
+                if (inCdata)
+                {
+                    sb.Append(trimmedEnd);
+                    if (trimmed.Contains("]]>", StringComparison.Ordinal))
+                    {
+                        inCdata = false;
+                    }
+
+                    if (i < contentLineCount - 1 || hasTrailingNewline)
+                    {
+                        sb.Append(lineEnding);
+                    }
+
+                    wroteAnyLine = true;
+                    continue;
+                }
+
+                var lineIndent = depth;
+
+                if (inOpenTag)
+                {
+                    // Continuation of a multi-line opening tag (e.g., XAML attributes)
+                    lineIndent = depth + 1;
+                    if (TryFindTagEnd(trimmed, out var selfClosing))
+                    {
+                        inOpenTag = false;
+                        if (!selfClosing)
+                        {
+                            depth++;
+                        }
+                    }
+                }
+                else
+                {
+                    var startsWithClosing = trimmed.StartsWith("</", StringComparison.Ordinal);
+                    if (startsWithClosing)
+                    {
+                        depth = Math.Max(0, depth - 1);
+                        lineIndent = depth;
+                    }
+
+                    var (netDelta, opensMultiLineTag, enteredComment, enteredCdata, enteredRawTag) =
+                        AnalyzeMarkupLine(trimmed, isHtml, startsWithClosing);
+
+                    if (!startsWithClosing)
+                    {
+                        depth = Math.Max(0, depth + netDelta);
+                    }
+                    else if (netDelta > -1)
+                    {
+                        // e.g. </div><div> on the same line
+                        depth = Math.Max(0, depth + netDelta + 1);
+                    }
+
+                    inOpenTag = opensMultiLineTag;
+                    inComment = enteredComment;
+                    inCdata = enteredCdata;
+                    rawTextTag = enteredRawTag;
+                }
+
+                sb.Append(FormattingOptionsHelper.RepeatIndent(indentUnit, lineIndent));
+                sb.Append(trimmed);
+
+                if (i < contentLineCount - 1 || hasTrailingNewline)
+                {
+                    sb.Append(lineEnding);
+                }
+
+                wroteAnyLine = true;
+            }
+
+            var newText = sb.ToString();
+            if (string.Equals(newText, sourceText.ToString(), StringComparison.Ordinal))
+            {
+                return sourceText;
+            }
+
+            return SourceText.From(newText, sourceText.Encoding, sourceText.ChecksumAlgorithm);
+        }
+
+        private static bool TryFindTagEnd(string line, out bool selfClosing)
+        {
+            selfClosing = false;
+            var inQuote = '\0';
+
+            for (var i = 0; i < line.Length; i++)
+            {
+                var ch = line[i];
+                if (inQuote != '\0')
+                {
+                    if (ch == inQuote)
+                    {
+                        inQuote = '\0';
+                    }
+
+                    continue;
+                }
+
+                if (ch is '"' or '\'')
+                {
+                    inQuote = ch;
+                }
+                else if (ch == '>')
+                {
+                    selfClosing = i > 0 && line[i - 1] == '/';
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static (int netDelta, bool opensMultiLineTag, bool enteredComment, bool enteredCdata, string? enteredRawTag)
+            AnalyzeMarkupLine(string line, bool isHtml, bool alreadyDecrementedLeadingClose)
+        {
+            var delta = 0;
+            var inQuote = '\0';
+            var i = 0;
+
+            while (i < line.Length)
+            {
+                if (line.AsSpan(i).StartsWith("<!--", StringComparison.Ordinal))
+                {
+                    var endIdx = line.IndexOf("-->", i + 4, StringComparison.Ordinal);
+                    if (endIdx < 0)
+                    {
+                        return (delta, false, true, false, null);
+                    }
+
+                    i = endIdx + 3;
+                    continue;
+                }
+
+                if (line.AsSpan(i).StartsWith("<![CDATA[", StringComparison.Ordinal))
+                {
+                    var endIdx = line.IndexOf("]]>", i + 9, StringComparison.Ordinal);
+                    if (endIdx < 0)
+                    {
+                        return (delta, false, false, true, null);
+                    }
+
+                    i = endIdx + 3;
+                    continue;
+                }
+
+                if (line[i] != '<')
+                {
+                    i++;
+                    continue;
+                }
+
+                // Processing instruction <?...?> or doctype <!...>
+                if (i + 1 < line.Length && (line[i + 1] == '?' || line[i + 1] == '!'))
+                {
+                    var closeIdx = FindTagClose(line, i + 2);
+                    if (closeIdx < 0)
+                    {
+                        return (delta, false, false, false, null);
+                    }
+
+                    i = closeIdx + 1;
+                    continue;
+                }
+
+                var isClosingTag = i + 1 < line.Length && line[i + 1] == '/';
+                var nameStart = isClosingTag ? i + 2 : i + 1;
+                var nameEnd = nameStart;
+                while (nameEnd < line.Length && !char.IsWhiteSpace(line[nameEnd]) && line[nameEnd] is not '>' and not '/')
+                {
+                    nameEnd++;
+                }
+
+                var tagName = line[nameStart..nameEnd];
+                var tagCloseIdx = FindTagClose(line, nameEnd);
+                if (tagCloseIdx < 0)
+                {
+                    // Multi-line opening tag
+                    return (delta, !isClosingTag, false, false, null);
+                }
+
+                var isSelfClosing = tagCloseIdx > i && line[tagCloseIdx - 1] == '/';
+                if (isClosingTag)
+                {
+                    if (!(alreadyDecrementedLeadingClose && i == 0))
+                    {
+                        delta--;
+                    }
+                    else
+                    {
+                        delta--;
+                    }
+                }
+                else if (!isSelfClosing && tagName.Length > 0)
+                {
+                    var isVoid = isHtml && s_htmlVoidTags.Contains(tagName);
+                    if (!isVoid)
+                    {
+                        delta++;
+
+                        if (isHtml && s_htmlRawTextTags.Contains(tagName))
+                        {
+                            // Check if closing raw tag is on the same line
+                            var rawClose = $"</{tagName}";
+                            var rawCloseIdx = line.IndexOf(rawClose, tagCloseIdx + 1, StringComparison.OrdinalIgnoreCase);
+                            if (rawCloseIdx < 0)
+                            {
+                                return (delta, false, false, false, tagName);
+                            }
+                        }
+                    }
+                }
+
+                i = tagCloseIdx + 1;
+            }
+
+            _ = inQuote;
+            return (delta, false, false, false, null);
+        }
+
+        private static int FindTagClose(string line, int startIndex)
+        {
+            var inQuote = '\0';
+            for (var i = startIndex; i < line.Length; i++)
+            {
+                var ch = line[i];
+                if (inQuote != '\0')
+                {
+                    if (ch == inQuote)
+                    {
+                        inQuote = '\0';
+                    }
+
+                    continue;
+                }
+
+                if (ch is '"' or '\'')
+                {
+                    inQuote = ch;
+                }
+                else if (ch == '>')
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+    }
+}
