@@ -48,6 +48,43 @@ Content="OK" />
         }
 
         [TestMethod]
+        public void FormatsMaui10SimplerXamlWithoutXmlnsDeclarations()
+        {
+            var input = """
+<ContentPage x:Class="MyApp.MainPage"
+Title="Home">
+<VerticalStackLayout Spacing="12">
+<Label
+x:Name="GreetingLabel"
+Text="Hello, MAUI 10!" />
+<MyCustomView />
+</VerticalStackLayout>
+</ContentPage>
+""";
+
+            var expected = """
+<ContentPage x:Class="MyApp.MainPage"
+    Title="Home">
+    <VerticalStackLayout Spacing="12">
+        <Label
+            x:Name="GreetingLabel"
+            Text="Hello, MAUI 10!" />
+        <MyCustomView />
+    </VerticalStackLayout>
+</ContentPage>
+""";
+
+            var result = MarkupDocumentFormatter.FormatMarkup(
+                SourceText.From(input),
+                indentUnit: "    ",
+                lineEnding: "\n",
+                isHtml: false,
+                TestContext.CancellationToken);
+
+            Assert.AreEqual(expected, result.ToString());
+        }
+
+        [TestMethod]
         public void FormatsHtmlWithVoidTagsAndRawBlocks()
         {
             var input = """
