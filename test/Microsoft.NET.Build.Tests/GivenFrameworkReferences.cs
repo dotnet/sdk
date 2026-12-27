@@ -539,7 +539,6 @@ namespace FrameworkReferenceTest
             var testProject = new TestProject();
 
             string runtimeFrameworkVersion = "3.0.0-runtimeframeworkversion-attribute";
-            string targetingPackVersion = "3.0.0-targetingpackversion";
 
             testProject.AdditionalProperties["RuntimeFrameworkVersion"] = "3.0.0-runtimeframeworkversion-property";
             testProject.SelfContained = "true";
@@ -556,12 +555,12 @@ namespace FrameworkReferenceTest
                 });
 
             resolvedVersions.RuntimeFramework["Microsoft.NETCore.App"].Should().Be(runtimeFrameworkVersion);
-            resolvedVersions.PackageDownload["Microsoft.NETCore.App.Ref"].Should().Be(targetingPackVersion);
+            resolvedVersions.PackageDownload["Microsoft.NETCore.App.Ref"].Should().Be(runtimeFrameworkVersion);
             string runtimePackName = resolvedVersions.PackageDownload.Keys
                 .Where(k => k.StartsWith("Microsoft.NETCore.App.Runtime."))
                 .Single();
             resolvedVersions.PackageDownload[runtimePackName].Should().Be(runtimeFrameworkVersion);
-            resolvedVersions.TargetingPack["Microsoft.NETCore.App"].Should().Be(targetingPackVersion);
+            resolvedVersions.TargetingPack["Microsoft.NETCore.App"].Should().Be(runtimeFrameworkVersion);
             resolvedVersions.RuntimePack[runtimePackName].Should().Be(runtimeFrameworkVersion);
             resolvedVersions.AppHostPack["AppHost"].Should().Be("3.0.0-runtimeframeworkversion-property");
         }
@@ -572,7 +571,6 @@ namespace FrameworkReferenceTest
             var testProject = new TestProject();
 
             string runtimeFrameworkVersion = "3.0.0-runtimeframeworkversion-property";
-            string targetingPackVersion = "3.0.0-targetingpackversion";
 
             testProject.AdditionalProperties["RuntimeFrameworkVersion"] = runtimeFrameworkVersion;
             testProject.SelfContained = "true";
@@ -580,12 +578,12 @@ namespace FrameworkReferenceTest
             var resolvedVersions = GetResolvedVersions(testProject);
 
             resolvedVersions.RuntimeFramework["Microsoft.NETCore.App"].Should().Be(runtimeFrameworkVersion);
-            resolvedVersions.PackageDownload["Microsoft.NETCore.App.Ref"].Should().Be(targetingPackVersion);
+            resolvedVersions.PackageDownload["Microsoft.NETCore.App.Ref"].Should().Be(runtimeFrameworkVersion);
             string runtimePackName = resolvedVersions.PackageDownload.Keys
                 .Where(k => k.StartsWith("Microsoft.NETCore.App.Runtime."))
                 .Single();
             resolvedVersions.PackageDownload[runtimePackName].Should().Be(runtimeFrameworkVersion);
-            resolvedVersions.TargetingPack["Microsoft.NETCore.App"].Should().Be(targetingPackVersion);
+            resolvedVersions.TargetingPack["Microsoft.NETCore.App"].Should().Be(runtimeFrameworkVersion);
             resolvedVersions.RuntimePack[runtimePackName].Should().Be(runtimeFrameworkVersion);
             resolvedVersions.AppHostPack["AppHost"].Should().Be(runtimeFrameworkVersion);
         }

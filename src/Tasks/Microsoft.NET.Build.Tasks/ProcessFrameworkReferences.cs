@@ -279,15 +279,13 @@ namespace Microsoft.NET.Build.Tasks
                 targetingPack.SetMetadata(MetadataKeys.NuGetPackageId, knownFrameworkReference.TargetingPackName);
                 targetingPack.SetMetadata(MetadataKeys.PackageConflictPreferredPackages, string.Join(";", preferredPackages));
 
-                string? targetingPackVersion = null;
-                if (frameworkReference != null)
-                {
-                    //  Allow targeting pack version to be overridden via metadata on FrameworkReference
-                    targetingPackVersion = frameworkReference.GetMetadata("TargetingPackVersion");
-                }
+                string? requestedRuntimeFrameworkVersion = GetRequestedRuntimeFrameworkVersion(frameworkReference);
+                string? targetingPackVersion = frameworkReference?.GetMetadata("TargetingPackVersion");
                 if (string.IsNullOrEmpty(targetingPackVersion))
                 {
-                    targetingPackVersion = knownFrameworkReference.TargetingPackVersion;
+                    targetingPackVersion = string.IsNullOrEmpty(requestedRuntimeFrameworkVersion)
+                        ? knownFrameworkReference.TargetingPackVersion
+                        : requestedRuntimeFrameworkVersion;
                 }
 
                 //  Look up targeting pack version from workload manifests if necessary
@@ -338,6 +336,7 @@ namespace Microsoft.NET.Build.Tasks
                     frameworkReference,
                     knownFrameworkReference,
                     selectedRuntimePack,
+                    requestedRuntimeFrameworkVersion,
                     out string runtimePackVersion);
 
                 string? isTrimmable = null;
@@ -1082,6 +1081,7 @@ namespace Microsoft.NET.Build.Tasks
             ITaskItem? frameworkReference,
             KnownFrameworkReference knownFrameworkReference,
             KnownRuntimePack? knownRuntimePack,
+            string? requestedVersion,
             out string runtimePackVersion)
         {
             //  Precedence order for selecting runtime framework version
@@ -1093,7 +1093,6 @@ namespace Microsoft.NET.Build.Tasks
             //      - But, if TargetLatestRuntimePatch was defaulted and not overridden by user, then acquire latest runtime pack for future
             //        self-contained deployment (or for crossgen of framework-dependent deployment), while targeting the default version.
 
-            string? requestedVersion = GetRequestedRuntimeFrameworkVersion(frameworkReference);
             if (!string.IsNullOrEmpty(requestedVersion))
             {
                 runtimePackVersion = requestedVersion;

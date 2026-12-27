@@ -307,6 +307,12 @@ The task uses the runtime graph (`RuntimeGraphPath`) to find the best matching R
 
 ### Version Selection
 
+Targeting pack versions follow this precedence:
+1. `TargetingPackVersion` metadata on the `FrameworkReference` item
+2. `RuntimeFrameworkVersion` metadata on the `FrameworkReference` item
+3. `RuntimeFrameworkVersion` MSBuild property
+4. `TargetingPackVersion` metadata on the `KnownFrameworkReference` item
+
 Runtime framework versions follow this precedence:
 1. `RuntimeFrameworkVersion` metadata on `FrameworkReference` item
 2. `RuntimeFrameworkVersion` MSBuild property

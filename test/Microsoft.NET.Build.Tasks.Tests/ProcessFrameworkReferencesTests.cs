@@ -172,6 +172,7 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
                 TargetFrameworkVersion = config.TargetFrameworkVersion ?? "5.0",
                 NETCoreSdkRuntimeIdentifier = config.NETCoreSdkRuntimeIdentifier ?? "win-x64",
                 RuntimeIdentifier = config.RuntimeIdentifier,
+                RuntimeFrameworkVersion = config.RuntimeFrameworkVersion,
                 SelfContained = config.SelfContained,
                 TargetLatestRuntimePatch = config.TargetLatestRuntimePatch,
                 TargetLatestRuntimePatchIsDefault = config.TargetLatestRuntimePatchIsDefault,
@@ -220,6 +221,7 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
             public string? TargetPlatformVersion { get; set; }
             public string? NETCoreSdkRuntimeIdentifier { get; set; }
             public string? RuntimeIdentifier { get; set; }
+            public string? RuntimeFrameworkVersion { get; set; }
             public string[]? RuntimeIdentifiers { get; set; }
             public bool SelfContained { get; set; }
             public string? RuntimeGraphPath { get; set; }
@@ -375,6 +377,42 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
             var engine = (MockNeverCacheBuildEngine4)task.BuildEngine;
             engine.Errors.Should().ContainSingle()
                 .Which.Code.Should().Be("NETSDK1246");
+        }
+
+        [TestMethod]
+        [DataRow(null, null, null, "5.0.0-targeting")]
+        [DataRow("5.0.1", null, null, "5.0.1")]
+        [DataRow(null, "5.0.2", null, "5.0.2")]
+        [DataRow("5.0.1", "5.0.2", null, "5.0.2")]
+        [DataRow("5.0.1", "5.0.2", "5.0.3", "5.0.3")]
+        public void It_selects_the_targeting_pack_version(
+            string? runtimeFrameworkVersion,
+            string? frameworkReferenceRuntimeVersion,
+            string? frameworkReferenceTargetingPackVersion,
+            string expectedTargetingPackVersion)
+        {
+            var frameworkReference = new MockTaskItem("Microsoft.NETCore.App", new Dictionary<string, string>
+            {
+                ["RuntimeFrameworkVersion"] = frameworkReferenceRuntimeVersion ?? string.Empty,
+                ["TargetingPackVersion"] = frameworkReferenceTargetingPackVersion ?? string.Empty
+            });
+
+            var task = CreateTask(new TaskConfiguration
+            {
+                FrameworkReferences = new[] { frameworkReference },
+                KnownFrameworkReferences = new[]
+                {
+                    CreateKnownFrameworkReference("Microsoft.NETCore.App", "net5.0", "5.0.0",
+                        additionalMetadata: new Dictionary<string, string> { ["TargetingPackVersion"] = "5.0.0-targeting" })
+                },
+                RuntimeFrameworkVersion = runtimeFrameworkVersion
+            });
+
+            task.Execute().Should().BeTrue();
+            task.TargetingPacks.Should().ContainSingle().Which.GetMetadata(MetadataKeys.NuGetPackageVersion)
+                .Should().Be(expectedTargetingPackVersion);
+            task.PackagesToDownload.Should().ContainSingle().Which.GetMetadata(MetadataKeys.Version)
+                .Should().Be(expectedTargetingPackVersion);
         }
 
         [TestMethod]
