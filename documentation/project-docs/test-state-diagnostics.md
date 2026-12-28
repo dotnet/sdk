@@ -3,8 +3,10 @@
 SDK test projects can run tests in parallel. A test that changes process-wide state (the
 current directory, environment variables, default cultures, or the console) can then break
 a different test, and a hung test can use up a whole Helix work item without naming itself.
-This prototype records both problems. It only reports them: it does not fail, restore, or
-cancel anything.
+This prototype reports both problems. It does not fail tests, restore shared state, or
+cancel a test at its report-only deadline. When a test's cancellation token is cancelled
+by the runner, diagnostics-enabled `TestCommand` terminates the child processes it starts
+for that test.
 
 ## Enabling it
 
@@ -14,13 +16,16 @@ The diagnostics are off by default. Set these environment variables for the test
 | Variable | Meaning |
 | --- | --- |
 | `DOTNET_SDK_TEST_STATE_DIAGNOSTICS` | `1` or `true` turns the diagnostics on. |
-| `DOTNET_SDK_TEST_STATE_DIAGNOSTICS_DIR` | Output directory. Relative paths are resolved once when diagnostics initialize. If the directory cannot be created, diagnostics stay disabled and tests continue. The default is `TestResults` beside the test assembly. |
+| `DOTNET_SDK_TEST_STATE_DIAGNOSTICS_DIR` | Output directory. Relative paths are resolved once when diagnostics initialize. The default is `HELIX_WORKITEM_UPLOAD_ROOT` when set, otherwise `TestResults` beside the test assembly. If setup fails, diagnostics report the error to stderr and tests continue without diagnostics. |
 | `DOTNET_SDK_TEST_STATE_DIAGNOSTICS_CHECKPOINT_EVERY` | Runs a quiescent checkpoint after every N test starts. The default, 0, turns checkpoints off. |
 | `DOTNET_SDK_TEST_DEADLINE_SECONDS` | Report-only soft deadline for each test. The default, 0, turns it off. |
 | `DOTNET_SDK_TEST_DEADLINE_GRACE_SECONDS` | How long a cancelled test can keep running before it is reported as unresponsive. The default is 30. |
 
 Each test process writes `state-diagnostics-<assembly>-<pid>.jsonl`, one event per line.
 Child test processes inherit these variables, so nested test runs write their own files.
+For a Helix run, set `DOTNET_SDK_TEST_STATE_DIAGNOSTICS=1` in the work item's
+environment before launching the test application. Leave the output directory unset
+to write to the Helix upload directory.
 
 ## How it works
 
@@ -77,22 +82,31 @@ with the execution context. Only the default cultures are compared.
 | Concern | Owner |
 | --- | --- |
 | Attempt registry, boundary snapshots, cohort reports, instrumented helpers, JSONL output | SDK test harness (`Microsoft.NET.TestFramework`) |
-| Report-only deadline and unresponsive-worker watchdog | SDK harness for the prototype; TestFX should own the real version |
+| Report-only deadline and unresponsive-worker watchdog | SDK harness for the prototype; it can report deadlines without enabling an MSTest timeout |
 | Linking the test cancellation token to child processes | SDK harness (`TestCommand`) |
-| Quiescent checkpoints | SDK harness for the prototype, which blocks a test start; a scheduler pause API in TestFX is the correct owner |
-| Soft deadline, then cancellation, then a bounded grace period, then recycling the worker | TestFX/MTP; the SDK cannot safely terminate a test in-process |
-| Distinct attempt identifiers for retries and data rows, fixture scopes, hang dump for each test | TestFX/MTP |
+| Quiescent checkpoints | SDK harness for the prototype's periodic checkpoint; MSTest provides scheduler-managed `[QuiescentPoint]` callbacks |
+| Cooperative timeout cancellation and grace period | MSTest; the SDK watchdog does not enforce a timeout |
+| Distinct attempt identifiers for retries and data rows and fixture scopes | MSTest |
+| Worker recycling and per-test hang dumps | Runner or out-of-process infrastructure; not implemented by this prototype |
 | Analyzer rule against blocking waits (`MSTEST0067`) | SDK configuration, opted in one project at a time |
 
-The TestFX requests are tracked in
-[microsoft/testfx#12712](https://github.com/microsoft/testfx/issues/12712).
+[microsoft/testfx#12774](https://github.com/microsoft/testfx/pull/12774) completed
+[microsoft/testfx#12712](https://github.com/microsoft/testfx/issues/12712) by adding
+cooperative timeout grace, `[QuiescentPoint]`, `TestContext.TestAttemptId`, and fixture-scope
+hooks. Those APIs are available on SDK `main` with MSTest `5.0.0-preview.26620.4`.
+This prototype does not consume them.
 
 ## Known costs
 
 - A checkpoint blocks the next test start until the process is quiet, or until it times
   out. After a timeout, further checkpoint waits are deferred until all running tests finish.
   Use large `CHECKPOINT_EVERY` values, or turn checkpoints off when you only need cohort
-  reports.
+  reports. This wait runs inside global test initialization and may consume part of
+  an MSTest `[Timeout]` budget.
+- After a non-cooperative MSTest `[Timeout]`, cleanup can run without the initialization
+  execution context, even if the test body is still running. In that case the prototype
+  cannot retire the attempt reliably: later cohorts, checkpoint waits, and watchdog or
+  late-write reports may be inaccurate.
 - The console is compared by writer identity: the type plus the object hash. Restoring the
   original writer is therefore not reported. Replacing it with an equivalent new instance
   is reported.

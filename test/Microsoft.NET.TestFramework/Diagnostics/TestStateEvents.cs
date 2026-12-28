@@ -140,7 +140,7 @@ public sealed class JsonLinesTestStateDiagnosticsSink : ITestStateDiagnosticsSin
         {
             try
             {
-                File.AppendAllText(Path, line, Encoding.UTF8);
+                File.AppendAllText(Path, line);
             }
             catch (IOException)
             {

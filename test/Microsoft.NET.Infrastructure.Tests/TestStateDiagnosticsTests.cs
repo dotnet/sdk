@@ -320,7 +320,7 @@ public class TestStateDiagnosticsTests
             sink.Write(new TestStateEvent("test", 1, 0, []));
 
             sink.Path.Should().Be(expectedPath);
-            File.Exists(expectedPath).Should().BeTrue();
+            File.ReadAllBytes(expectedPath)[0].Should().Be((byte)'{', "JSONL must start without a UTF-8 byte order mark");
             File.Exists(Path.Combine(changedDirectory, relativePath)).Should().BeFalse();
         }
         finally

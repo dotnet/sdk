@@ -502,6 +502,15 @@ public sealed class TestStateDiagnostics : IDisposable
         }
         catch (Exception exception) when (IsFileSystemException(exception))
         {
+            try
+            {
+                Console.Error.WriteLine($"Test state diagnostics disabled: cannot initialize output at '{path}': {exception.Message}");
+            }
+            catch (Exception writeException) when (writeException is IOException or ObjectDisposedException)
+            {
+                // An unavailable error stream must not turn diagnostics setup into a test failure.
+            }
+
             return null;
         }
 
