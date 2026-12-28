@@ -1,0 +1,4 @@
+# The parser baselines rely on the original CSS whitespace and line endings.
+*.css text=auto eol=lf whitespace=-blank-at-eol,-blank-at-eof
+*.tokens text=auto eol=lf whitespace=-blank-at-eol,-blank-at-eof
+*.tree text=auto eol=lf whitespace=-blank-at-eol,-blank-at-eof

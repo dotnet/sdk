@@ -53,7 +53,6 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Build.Framework" />
     <PackageReference Include="Microsoft.Build.Utilities.Core" />
-    <PackageReference Include="Microsoft.Css.Parser" />
     <PackageReference Include="Moq" />
   </ItemGroup>
 
@@ -72,6 +71,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="StaticWebAssets\CssParser\Files\**\*.css;StaticWebAssets\CssParser\Files\**\*.tokens;StaticWebAssets\CssParser\Files\**\*.tree">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <TargetPath>CssParserFiles\%(RecursiveDir)%(Filename)%(Extension)</TargetPath>
+    </None>
     <None Include="TestFiles\Generated\*.rz.scp.css">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
