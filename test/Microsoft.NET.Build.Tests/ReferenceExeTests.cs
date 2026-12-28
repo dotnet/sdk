@@ -529,6 +529,57 @@ public class ReferencedExeProgram
                 .Pass();
         }
 
+        //  With ReferenceOutputAssembly=false, the referenced Exe's assembly is not copied to the
+        //  referencing project's output, so its deps.json / runtimeconfig.json files should not be
+        //  copied either. See https://github.com/dotnet/sdk/issues/23420
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void ReferencedExeDepsJsonAndRuntimeConfigAreNotCopiedWhenReferenceOutputAssemblyIsFalse(bool publish)
+        {
+            TestWithPublish = publish;
+
+            CreateProjects();
+
+            MainProject.ProjectChanges.Add(project =>
+            {
+                var ns = project.Root.Name.Namespace;
+
+                project.Root.Descendants(ns + "ProjectReference").Single()
+                    .SetElementValue(ns + "ReferenceOutputAssembly", "false");
+            });
+
+            var testProjectInstance = TestAssetsManager.CreateTestProject(MainProject, identifier: publish.ToString());
+
+            string outputDirectory;
+            TestCommand command;
+
+            if (publish)
+            {
+                var publishCommand = new PublishCommand(testProjectInstance);
+                outputDirectory = publishCommand.GetOutputDirectory(MainProject.TargetFrameworks, runtimeIdentifier: MainProject.RuntimeIdentifier).FullName;
+                command = publishCommand;
+            }
+            else
+            {
+                var buildCommand = new BuildCommand(testProjectInstance);
+                outputDirectory = buildCommand.GetOutputDirectory(MainProject.TargetFrameworks, runtimeIdentifier: MainProject.RuntimeIdentifier).FullName;
+                command = buildCommand;
+            }
+
+            command.Execute().Should().Pass();
+
+            File.Exists(Path.Combine(outputDirectory, ReferencedProject.Name + ".deps.json")).Should().BeFalse("the referenced Exe's deps.json should not be copied when ReferenceOutputAssembly is false");
+            File.Exists(Path.Combine(outputDirectory, ReferencedProject.Name + ".runtimeconfig.json")).Should().BeFalse("the referenced Exe's runtimeconfig.json should not be copied when ReferenceOutputAssembly is false");
+            if (!publish)
+            {
+                File.Exists(Path.Combine(outputDirectory, ReferencedProject.Name + ".runtimeconfig.dev.json")).Should().BeFalse("the referenced Exe's runtimeconfig.dev.json should not be copied when ReferenceOutputAssembly is false");
+            }
+
+            File.Exists(Path.Combine(outputDirectory, MainProject.Name + ".deps.json")).Should().BeTrue("the referencing project's own deps.json should still be copied");
+            File.Exists(Path.Combine(outputDirectory, MainProject.Name + ".runtimeconfig.json")).Should().BeTrue("the referencing project's own runtimeconfig.json should still be copied");
+        }
+
         [TestMethod]
         [DataRow(true)]
         [DataRow(false)]

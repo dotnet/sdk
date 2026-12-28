@@ -967,7 +967,7 @@ Copyright (c) .NET Foundation. All rights reserved.
          a non-empty value and the original behavior will be restored. -->
     <PropertyGroup Condition=" '$(MSBuildDisableGetCopyToPublishDirectoryItemsOptimization)' == '' ">
       <_GCTPDIKeepDuplicates>false</_GCTPDIKeepDuplicates>
-      <_GCTPDIKeepMetadata>CopyToPublishDirectory;ExcludeFromSingleFile;TargetPath</_GCTPDIKeepMetadata>
+      <_GCTPDIKeepMetadata>CopyToPublishDirectory;ExcludeFromSingleFile;TargetPath;IsDepsJsonOrRuntimeConfig;MSBuildSourceProjectFile</_GCTPDIKeepMetadata>
     </PropertyGroup>
 
     <!-- Get items from child projects first. -->
@@ -982,6 +982,33 @@ Copyright (c) .NET Foundation. All rights reserved.
       <Output TaskParameter="TargetOutputs" ItemName="_AllChildProjectPublishItemsWithTargetPath"/>
 
     </MSBuild>
+
+    <!--
+      Remove deps.json / runtimeconfig.json files copied from a referenced Exe project when the
+      ProjectReference sets ReferenceOutputAssembly=false, matching the behavior for the referenced
+      project's assembly itself. See https://github.com/dotnet/sdk/issues/23420.
+      -->
+    <ItemGroup Condition="'@(_AllChildProjectPublishItemsWithTargetPath)' != '' and '@(ProjectReference)' != ''">
+      <_ProjectReferencesWithReferenceOutputAssemblyFalse Include="@(ProjectReference)"
+                                                          Condition="'%(ProjectReference.ReferenceOutputAssembly)' == 'false'" />
+      <_ChildDepsJsonOrRuntimeConfigItems Include="@(_AllChildProjectPublishItemsWithTargetPath)"
+                                          Condition="'%(_AllChildProjectPublishItemsWithTargetPath.IsDepsJsonOrRuntimeConfig)' == 'true'" />
+    </ItemGroup>
+
+    <JoinItems Left="@(_ProjectReferencesWithReferenceOutputAssemblyFalse)"
+               LeftKey="FullPath"
+               Right="@(_ChildDepsJsonOrRuntimeConfigItems)"
+               RightKey="MSBuildSourceProjectFile"
+               ItemSpecToUse="Right"
+               RightMetadata="*"
+               Condition="'@(_ProjectReferencesWithReferenceOutputAssemblyFalse)' != '' and '@(_ChildDepsJsonOrRuntimeConfigItems)' != ''">
+      <Output TaskParameter="JoinResult" ItemName="_ChildDepsJsonOrRuntimeConfigItemsToRemove" />
+    </JoinItems>
+
+    <ItemGroup Condition="'@(_ChildDepsJsonOrRuntimeConfigItemsToRemove)' != ''">
+      <_AllChildProjectPublishItemsWithTargetPath Remove="@(_ChildDepsJsonOrRuntimeConfigItemsToRemove)" />
+      <_ChildDepsJsonOrRuntimeConfigItemsToRemove Remove="@(_ChildDepsJsonOrRuntimeConfigItemsToRemove)" />
+    </ItemGroup>
 
     <!-- Target outputs must be full paths because they will be consumed by a different project. -->
     <ItemGroup>
