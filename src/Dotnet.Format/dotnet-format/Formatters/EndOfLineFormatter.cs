@@ -80,11 +80,11 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
                 case "\n":
                     // A 'cr' character can only appear as part of a cr or crlf line ending, so
                     // its absence means every line ending is already a plain 'lf'.
-                    return sourceText.ToString().Contains('\r');
+                    return text.Contains('\r');
                 case "\r":
-                    return sourceText.ToString().Contains('\n');
+                    return text.Contains('\n');
                 case "\r\n":
-                    return HasLooseEndOfLine(sourceText.ToString());
+                    return HasLooseEndOfLine(text);
                 default:
                     return true;
             }

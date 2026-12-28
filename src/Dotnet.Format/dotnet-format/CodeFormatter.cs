@@ -35,8 +35,6 @@ namespace Microsoft.CodeAnalysis.Tools
 
             var workspaceStopwatch = Stopwatch.StartNew();
 
-            using var formatCache = FormatCache.Create(formatOptions, logger);
-
             using var loadedWorkspace = formatOptions.WorkspaceType == WorkspaceType.Folder
                 ? OpenFolderWorkspace(formatOptions.WorkspaceFilePath, formatOptions.FileMatcher)
                 : await OpenMSBuildWorkspaceAsync(formatOptions.WorkspaceFilePath, formatOptions.WorkspaceType, formatOptions.NoRestore, formatOptions.FixCategory != FixCategory.Whitespace, formatOptions.BinaryLogPath, logWorkspaceWarnings, logger, formatOptions.TargetFramework, cancellationToken);
@@ -47,16 +45,6 @@ namespace Microsoft.CodeAnalysis.Tools
             }
 
             var workspace = loadedWorkspace.Workspace;
-
-            if (formatOptions.WorkspaceType == WorkspaceType.Project && loadedWorkspace.ProjectId is { } workspaceProjectId)
-            {
-                var project = workspace.CurrentSolution.GetProject(workspaceProjectId);
-                if (project?.Language != LanguageNames.CSharp && project?.Language != LanguageNames.VisualBasic)
-                {
-                    logger.LogError(Resources.Could_not_format_0_Format_currently_supports_only_CSharp_and_Visual_Basic_projects, formatOptions.WorkspaceFilePath);
-                    return new WorkspaceFormatResult(filesFormatted: 0, fileCount: 0, exitCode: 1);
-                }
-            }
 
             if (formatOptions.LogLevel <= LogLevel.Debug)
             {
@@ -73,6 +61,8 @@ namespace Microsoft.CodeAnalysis.Tools
             logger.LogTrace(Resources.Complete_in_0_ms, loadWorkspaceMS);
 
             var solution = workspace.CurrentSolution;
+
+            using var formatCache = FormatCache.Create(formatOptions, logger, GetSolutionFilePaths(solution).ToImmutableArray());
 
             logger.LogTrace(Resources.Determining_formattable_files);
 

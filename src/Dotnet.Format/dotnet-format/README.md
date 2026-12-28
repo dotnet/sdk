@@ -40,7 +40,7 @@ Note: if the user specifies a severity here it is used for both style and analyz
 #### Whitespace cache
 
 `dotnet format whitespace <folder> --folder` can skip files whose bytes still match a previously formatted output and whose formatting options and `.editorconfig` files have not changed.
-The cache is stored in the `dotnet-format` subdirectory of the system temporary directory and can be deleted safely.
+The cache is stored in the `dotnet/format` subdirectory of a per-user location (the system temporary directory on Windows, the user's local application data directory on other platforms) and can be deleted safely.
 Verification runs may read the cache but never update it; use `--no-cache` to force formatting every selected file.
 Caching is disabled for project/solution workspaces, semantic formatting, and absolute or parent-traversing include paths because their dependencies are not fully represented by the cache.
 Project and solution formatting continue to use MSBuild-evaluated document membership, including linked files and conditional compile items.

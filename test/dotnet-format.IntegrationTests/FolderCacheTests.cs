@@ -31,8 +31,12 @@ public class FolderCacheTests : SdkTest
         }
 
         var workspaceHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(folder)));
-        var cachePath = Path.Combine(Path.GetTempPath(), "dotnet-format", workspaceHash + ".json");
-        File.Delete(cachePath);
+        var cachePath = Path.Combine(GetCacheDirectory(), workspaceHash + ".json");
+        if (File.Exists(cachePath))
+        {
+            File.Delete(cachePath);
+        }
+
         try
         {
             VerifyMatchesUncached(expectedExitCode: 2);
@@ -64,7 +68,10 @@ public class FolderCacheTests : SdkTest
         }
         finally
         {
-            File.Delete(cachePath);
+            if (File.Exists(cachePath))
+            {
+                File.Delete(cachePath);
+            }
         }
 
         (CommandResult Result, string Report, string Diagnostics) Run(bool noCache, bool verify)
@@ -131,5 +138,16 @@ public class FolderCacheTests : SdkTest
                 File.ReadAllBytes(paths[i]).Should().Equal(expected[i]);
             }
         }
+    }
+
+    private static string GetCacheDirectory()
+    {
+        // Mirror the per-user cache location policy of FormatCache: Windows' temp directory
+        // is per-user, while Unix uses the user's local application data directory because
+        // the system temporary directory is shared between users.
+        var baseDirectory = OperatingSystem.IsWindows()
+            ? Path.GetTempPath()
+            : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        return Path.Combine(baseDirectory, "dotnet", "format");
     }
 }

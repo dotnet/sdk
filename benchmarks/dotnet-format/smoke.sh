@@ -28,7 +28,13 @@ done < "$ROOT/repo/FormatBench.sln"
 # Compilation rejects incomplete sources and validates the solution configurations.
 "$DOTNET_HOST" build "$ROOT/repo/FormatBench.sln" "$@"
 bash "$SCRIPT_DIR/bench.sh" "$DOTNET_HOST" "$TOOL_DLL" "$ROOT/repo" --folder
-[[ -n "$(find "$TMPDIR/dotnet-format" -name '*.json' -print -quit)" ]]
+# The cache lives in a per-user location (Windows temp, XDG data on the rest).
+if [[ "$(uname -s)" == MINGW* || "$(uname -s)" == CYGWIN* || "$(uname -s)" == MSYS* ]]; then
+  CACHE_DIR="${TMP:-${TEMP:-/tmp}}/dotnet/format"
+else
+  CACHE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/dotnet/format"
+fi
+[[ -n "$(find "$CACHE_DIR" -name '*.json' -print -quit)" ]]
 bash "$SCRIPT_DIR/bench.sh" "$DOTNET_HOST" "$TOOL_DLL" "$ROOT/repo" --folder
 bash "$SCRIPT_DIR/bench.sh" "$DOTNET_HOST" "$TOOL_DLL" "$ROOT/repo" --folder --verify-no-changes
 bash "$SCRIPT_DIR/bench.sh" "$DOTNET_HOST" "$TOOL_DLL" "$ROOT/repo" --folder --no-cache --verify-no-changes

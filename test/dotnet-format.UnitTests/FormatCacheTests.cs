@@ -21,26 +21,32 @@ namespace Microsoft.CodeAnalysis.Tools.Tests
             using var fixture = new CacheFixture();
             foreach (var workspaceType in new[] { WorkspaceType.Project, WorkspaceType.Solution })
             {
-                using var cache = FormatCache.Create(fixture.Options with { WorkspaceType = workspaceType }, NullLogger.Instance);
+                using var cache = FormatCache.Create(fixture.Options with { WorkspaceType = workspaceType }, NullLogger.Instance, fixture.SelectedFilePaths);
                 Assert.IsNull(cache);
             }
 
             foreach (var category in new[] { FixCategory.None, FixCategory.CodeStyle, FixCategory.Analyzers, FixCategory.Whitespace | FixCategory.CodeStyle })
             {
-                using var cache = FormatCache.Create(fixture.Options with { FixCategory = category }, NullLogger.Instance);
+                using var cache = FormatCache.Create(fixture.Options with { FixCategory = category }, NullLogger.Instance, fixture.SelectedFilePaths);
                 Assert.IsNull(cache);
             }
 
-            using var disabledCache = FormatCache.Create(fixture.Options with { NoCache = true }, NullLogger.Instance);
+            using var disabledCache = FormatCache.Create(fixture.Options with { NoCache = true }, NullLogger.Instance, fixture.SelectedFilePaths);
             Assert.IsNull(disabledCache);
-            foreach (var include in new[] { "../other/File.cs", fixture.FilePath })
+
+            // Absolute or parent-traversing include paths are not covered by the key.
+            using var outsideCache = FormatCache.Create(fixture.Options with
             {
-                using var outsideCache = FormatCache.Create(fixture.Options with
-                {
-                    FileMatcher = SourceFileMatcher.CreateMatcher(new[] { include }, Array.Empty<string>()),
-                }, NullLogger.Instance);
-                Assert.IsNull(outsideCache);
-            }
+                FileMatcher = SourceFileMatcher.CreateMatcher(new[] { "../other/File.cs" }, Array.Empty<string>()),
+            }, NullLogger.Instance, fixture.SelectedFilePaths);
+            Assert.IsNull(outsideCache);
+
+            // Literal file-path includes take the loader's no-walk fast path and skip the cache.
+            using var literalIncludeCache = FormatCache.Create(fixture.Options with
+            {
+                FileMatcher = SourceFileMatcher.CreateMatcher(new[] { "file.cs" }, Array.Empty<string>()),
+            }, NullLogger.Instance, fixture.SelectedFilePaths);
+            Assert.IsNull(literalIncludeCache);
         }
 
         [TestMethod]
@@ -60,21 +66,15 @@ namespace Microsoft.CodeAnalysis.Tools.Tests
         public void OptionsInvalidateCacheWithoutAmbiguousGlobConcatenation()
         {
             using var fixture = new CacheFixture();
-            var original = fixture.Options with
-            {
-                FileMatcher = SourceFileMatcher.CreateMatcher(new[] { "a", "bc" }, Array.Empty<string>()),
-            };
-            fixture.Save(original);
+            fixture.Save();
             var alternatives = new[]
             {
-                original with { IncludeGeneratedFiles = true },
-                original with { CodeStyleSeverity = DiagnosticSeverity.Error },
-                original with { AnalyzerSeverity = DiagnosticSeverity.Error },
-                original with { Diagnostics = ImmutableHashSet.Create("IDE0001") },
-                original with { ExcludeDiagnostics = ImmutableHashSet.Create("IDE0001") },
-                original with { TargetFramework = "different-framework" },
-                original with { FileMatcher = SourceFileMatcher.CreateMatcher(new[] { "ab", "c" }, Array.Empty<string>()) },
-                original with { FileMatcher = SourceFileMatcher.CreateMatcher(new[] { "a" }, new[] { "bc" }) },
+                fixture.Options with { IncludeGeneratedFiles = true },
+                fixture.Options with { CodeStyleSeverity = DiagnosticSeverity.Error },
+                fixture.Options with { AnalyzerSeverity = DiagnosticSeverity.Error },
+                fixture.Options with { Diagnostics = ImmutableHashSet.Create("IDE0001") },
+                fixture.Options with { ExcludeDiagnostics = ImmutableHashSet.Create("IDE0001") },
+                fixture.Options with { TargetFramework = "different-framework" },
             };
             foreach (var options in alternatives)
             {
@@ -82,44 +82,48 @@ namespace Microsoft.CodeAnalysis.Tools.Tests
                 Assert.IsFalse(IsUpToDate(cache, fixture.FilePath));
             }
 
-            using var reorderedCache = fixture.Create(original with
+            // The include/exclude lists select documents but are not part of the key: they would
+            // otherwise thrash the workspace-wide cache when the invocation changes. Use glob
+            // patterns so the cache stays enabled (literal file-path includes disable it).
+            using var reorderedCache = fixture.Create(fixture.Options with
             {
-                FileMatcher = SourceFileMatcher.CreateMatcher(new[] { "bc", "a" }, Array.Empty<string>()),
+                FileMatcher = SourceFileMatcher.CreateMatcher(new[] { "**/*.cs", "*.cs" }, new[] { "excluded.cs" }),
             });
             Assert.IsTrue(IsUpToDate(reorderedCache, fixture.FilePath));
         }
 
         [TestMethod]
-        public void AncestorAndNestedEditorConfigsInvalidateCache()
+        public void AncestorEditorConfigInvalidatesCacheButUnrelatedConfigDoesNot()
         {
             using var fixture = new CacheFixture();
-            var paths = new[]
+            var ancestorConfig = Path.Combine(fixture.RootPath, ".editorconfig");
+            var unrelatedConfig = Path.Combine(fixture.Options.WorkspaceFilePath, "node_modules", "nested", ".editorconfig");
+            foreach (var (path, invalidates) in new[]
             {
-                Path.Combine(fixture.RootPath, ".editorconfig"),
-                Path.Combine(fixture.Options.WorkspaceFilePath, ".editorconfig"),
-                Path.Combine(fixture.Options.WorkspaceFilePath, "node_modules", "nested", ".editorconfig"),
-            };
-            foreach (var path in paths)
+                (ancestorConfig, true),
+                (Path.Combine(fixture.Options.WorkspaceFilePath, ".editorconfig"), true),
+                (unrelatedConfig, false),
+            })
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 fixture.Save();
                 File.WriteAllText(path, "[*.cs]\nindent_size = 2");
                 using (var cache = fixture.Create())
                 {
-                    Assert.IsFalse(IsUpToDate(cache, fixture.FilePath), path);
+                    Assert.AreEqual(invalidates, !IsUpToDate(cache, fixture.FilePath), path);
                 }
 
                 fixture.Save();
                 File.WriteAllText(path, "[*.cs]\nindent_size = 4");
                 using (var cache = fixture.Create())
                 {
-                    Assert.IsFalse(IsUpToDate(cache, fixture.FilePath), path);
+                    Assert.AreEqual(invalidates, !IsUpToDate(cache, fixture.FilePath), path);
                 }
 
                 fixture.Save();
                 File.Delete(path);
                 using var removedConfigCache = fixture.Create();
-                Assert.IsFalse(IsUpToDate(removedConfigCache, fixture.FilePath), path);
+                Assert.AreEqual(invalidates, !IsUpToDate(removedConfigCache, fixture.FilePath), path);
             }
         }
 
@@ -388,6 +392,7 @@ namespace Microsoft.CodeAnalysis.Tools.Tests
             public string FilePath { get; }
             public string CacheFilePath { get; }
             public FormatOptions Options { get; }
+            public ImmutableArray<string> SelectedFilePaths { get; }
 
             public CacheFixture()
             {
@@ -399,14 +404,18 @@ namespace Microsoft.CodeAnalysis.Tools.Tests
                     FixCategory = FixCategory.Whitespace,
                 };
                 FilePath = Path.Combine(workspacePath, "file.cs");
+                SelectedFilePaths = ImmutableArray.Create(FilePath);
                 File.WriteAllText(FilePath, "class C { }", new UTF8Encoding(false));
                 var workspaceHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(workspacePath)));
-                CacheFilePath = Path.Combine(Path.GetTempPath(), "dotnet-format", workspaceHash + ".json");
+                var baseDirectory = OperatingSystem.IsWindows()
+                    ? Path.GetTempPath()
+                    : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                CacheFilePath = Path.Combine(baseDirectory, "dotnet", "format", workspaceHash + ".json");
             }
 
             public FormatCache Create(FormatOptions? options = null)
             {
-                var cache = FormatCache.Create(options ?? Options, NullLogger.Instance);
+                var cache = FormatCache.Create(options ?? Options, NullLogger.Instance, SelectedFilePaths);
                 Assert.IsNotNull(cache);
                 return cache;
             }

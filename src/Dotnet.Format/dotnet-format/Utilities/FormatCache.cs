@@ -1,6 +1,7 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.CodeAnalysis.Text;
@@ -15,21 +16,23 @@ namespace Microsoft.CodeAnalysis.Tools
     /// </summary>
     internal sealed class FormatCache : IDisposable
     {
-        private const int FormatCacheVersion = 2;
+        private const int FormatCacheVersion = 3;
         private static readonly StringComparer s_pathComparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
         private readonly string _cacheFilePath;
         private readonly string _key;
         private readonly FormatOptions _formatOptions;
         private readonly ILogger _logger;
+        private readonly ImmutableArray<string> _selectedFilePaths;
         private Dictionary<string, string> _files;
         private bool _dirty;
 
-        private FormatCache(string cacheFilePath, string key, FormatOptions formatOptions, Dictionary<string, string> files, ILogger logger)
+        private FormatCache(string cacheFilePath, string key, FormatOptions formatOptions, ImmutableArray<string> selectedFilePaths, Dictionary<string, string> files, ILogger logger)
         {
             _cacheFilePath = cacheFilePath;
             _key = key;
             _formatOptions = formatOptions;
+            _selectedFilePaths = selectedFilePaths;
             _files = files;
             _logger = logger;
         }
@@ -37,21 +40,29 @@ namespace Microsoft.CodeAnalysis.Tools
         /// <summary>
         /// Creates a cache only for whitespace-only folder formatting. Explicit paths outside
         /// the folder are excluded because their configuration is not covered by the key.
+        /// Literal file-path includes skip the cache entirely because the workspace loader
+        /// already avoids walking the folder for them and per-file include lists would only
+        /// thrash a cache file shared by the whole workspace.
         /// Verification runs may read the cache, but never write it.
         /// </summary>
-        public static FormatCache? Create(FormatOptions formatOptions, ILogger logger)
+        /// <param name="selectedFilePaths">The files selected by the workspace loader. Only the
+        /// .editorconfig files that apply to them are part of the key: configuration in an
+        /// unrelated directory cannot change the formatting of the selected files.</param>
+        public static FormatCache? Create(FormatOptions formatOptions, ILogger logger, ImmutableArray<string> selectedFilePaths)
         {
             if (formatOptions.NoCache || string.IsNullOrWhiteSpace(formatOptions.WorkspaceFilePath) ||
                 formatOptions.WorkspaceType != WorkspaceType.Folder || formatOptions.FixCategory != FixCategory.Whitespace ||
-                formatOptions.FileMatcher.Include.Any(path => Path.IsPathRooted(path) || path.Split('/', '\\').Contains("..")))
+                formatOptions.FileMatcher.Include.Any(path => Path.IsPathRooted(path) || path.Split('/', '\\').Contains("..")) ||
+                AreAllLiteralFilePaths(formatOptions.FileMatcher.Include) || selectedFilePaths.IsDefaultOrEmpty)
             {
                 return null;
             }
 
             try
             {
-                var cacheKey = ComputeCacheKey(formatOptions);
-                var cacheDirectory = Path.Combine(Path.GetTempPath(), "dotnet-format");
+                var editorConfigPaths = EditorConfigFinder.GetEditorConfigPathsForFiles(selectedFilePaths);
+                var cacheKey = ComputeCacheKey(formatOptions, editorConfigPaths);
+                var cacheDirectory = GetCacheDirectory();
                 Directory.CreateDirectory(cacheDirectory);
                 var workspaceHash = ComputeHash(Encoding.UTF8.GetBytes(Path.GetFullPath(formatOptions.WorkspaceFilePath)));
                 var cacheFilePath = Path.Combine(cacheDirectory, $"{workspaceHash}.json");
@@ -72,7 +83,7 @@ namespace Microsoft.CodeAnalysis.Tools
                     }
                 }
 
-                return new FormatCache(cacheFilePath, cacheKey, formatOptions, files, logger);
+                return new FormatCache(cacheFilePath, cacheKey, formatOptions, selectedFilePaths, files, logger);
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
             {
@@ -83,8 +94,9 @@ namespace Microsoft.CodeAnalysis.Tools
         }
 
         /// <summary>
-        /// Validates configuration once for a document-selection batch. Recording and publishing
-        /// independently revalidate it so concurrent configuration edits cannot poison the cache.
+        /// Validates the configuration captured at creation once per document-selection batch.
+        /// Recording and publishing independently revalidate the same snapshot so concurrent
+        /// configuration edits cannot poison the cache.
         /// </summary>
         public HashSet<string> GetUpToDateFiles(IEnumerable<string> filePaths)
         {
@@ -196,7 +208,10 @@ namespace Microsoft.CodeAnalysis.Tools
         {
             try
             {
-                return ComputeCacheKey(_formatOptions) == _key;
+                // The selection snapshot is fixed for the lifetime of this cache, so a config
+                // edit made after creation (e.g. mid-batch) is validated against the same
+                // .editorconfig set, keeping the batch's configuration snapshot consistent.
+                return ComputeCacheKey(_formatOptions, EditorConfigFinder.GetEditorConfigPathsForFiles(_selectedFilePaths)) == _key;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException)
             {
@@ -204,9 +219,11 @@ namespace Microsoft.CodeAnalysis.Tools
             }
         }
 
-        private static string ComputeCacheKey(FormatOptions formatOptions)
+        private static string ComputeCacheKey(FormatOptions formatOptions, ImmutableArray<string> editorConfigPaths)
         {
             // JSON provides field and element boundaries (concatenating globs is ambiguous).
+            // Include and exclude lists are deliberately absent: they only select documents and
+            // would thrash the workspace-wide cache file when they change between invocations.
             var options = JsonSerializer.SerializeToUtf8Bytes(new
             {
                 Version = FormatCommandCommon.GetVersion(),
@@ -217,37 +234,16 @@ namespace Microsoft.CodeAnalysis.Tools
                 formatOptions.AnalyzerSeverity,
                 Diagnostics = formatOptions.Diagnostics.OrderBy(value => value, StringComparer.Ordinal).ToArray(),
                 ExcludeDiagnostics = formatOptions.ExcludeDiagnostics.OrderBy(value => value, StringComparer.Ordinal).ToArray(),
-                Include = formatOptions.FileMatcher.Include.OrderBy(value => value, StringComparer.Ordinal).ToArray(),
-                Exclude = formatOptions.FileMatcher.Exclude.OrderBy(value => value, StringComparer.Ordinal).ToArray(),
                 formatOptions.TargetFramework,
             });
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             hash.AppendData(options);
-            AppendEditorConfigs(hash, formatOptions.WorkspaceFilePath);
+            AppendEditorConfigs(hash, editorConfigPaths);
             return Convert.ToHexString(hash.GetHashAndReset());
         }
 
-        private static void AppendEditorConfigs(IncrementalHash hash, string workspaceDirectory)
+        private static void AppendEditorConfigs(IncrementalHash hash, ImmutableArray<string> editorConfigPaths)
         {
-            var editorConfigPaths = new HashSet<string>(s_pathComparer);
-            var directory = new DirectoryInfo(Path.GetFullPath(workspaceDirectory));
-            while (directory is not null)
-            {
-                var editorConfigPath = Path.Combine(directory.FullName, ".editorconfig");
-                if (File.Exists(editorConfigPath))
-                {
-                    editorConfigPaths.Add(editorConfigPath);
-                }
-
-                directory = directory.Parent;
-            }
-
-            // Folder mode can explicitly include files in normally ignored directories too.
-            foreach (var editorConfigPath in Directory.EnumerateFiles(workspaceDirectory, ".editorconfig", SearchOption.AllDirectories))
-            {
-                editorConfigPaths.Add(Path.GetFullPath(editorConfigPath));
-            }
-
             foreach (var editorConfigPath in editorConfigPaths.OrderBy(path => path, StringComparer.Ordinal))
             {
                 var pathBytes = Encoding.UTF8.GetBytes(editorConfigPath);
@@ -277,6 +273,37 @@ namespace Microsoft.CodeAnalysis.Tools
 
         private static string ComputeHash(byte[] data)
             => Convert.ToHexString(SHA256.HashData(data));
+
+        private static bool AreAllLiteralFilePaths(ImmutableArray<string> globs)
+        {
+            for (var index = 0; index < globs.Length; index++)
+            {
+                // The FileSystemGlobbing.Matcher only supports the '*' wildcard and paths
+                // ending in a directory separator are treated as folder paths. This mirrors
+                // the folder workspace loader's fast path for literal file includes.
+                if (globs[index].Contains('*') ||
+                    globs[index].EndsWith('\\') ||
+                    globs[index].EndsWith('/'))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// The cache is stored per-user: the system temporary directory is shared between users
+        /// on Unix, so the first writer would own a cache the whole machine trusts. Windows'
+        /// temp directory is already per-user.
+        /// </summary>
+        private static string GetCacheDirectory()
+        {
+            var baseDirectory = OperatingSystem.IsWindows()
+                ? Path.GetTempPath()
+                : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            return Path.Combine(baseDirectory, "dotnet", "format");
+        }
 
         private sealed record FormatCacheData(int Version, string Key, Dictionary<string, string> Files);
     }
