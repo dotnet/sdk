@@ -1,4 +1,4 @@
-﻿// Licensed to the .NET Foundation under one or more agreements.
+// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Globalization;
@@ -52,6 +52,10 @@ public sealed partial class CreateNewImage : Microsoft.Build.Utilities.Task, ICa
         try
         {
             Task.Run(() => ExecuteAsync(_cancellationTokenSource.Token)).GetAwaiter().GetResult();
+        }
+        catch (InvalidAuthRealmConfigurationException ex)
+        {
+            Log.LogErrorWithCodeFromResources(ex.ResourceName, ex.EnvironmentVariableName, ex.InvalidValue);
         }
         catch (TaskCanceledException ex)
         {
@@ -152,7 +156,7 @@ public sealed partial class CreateNewImage : Microsoft.Build.Utilities.Task, ICa
         CancellationToken cancellationToken)
     {
         RegistryMode sourceRegistryMode = BaseRegistry.Equals(OutputRegistry, StringComparison.InvariantCultureIgnoreCase) ? RegistryMode.PullFromOutput : RegistryMode.Pull;
-        Registry? sourceRegistry = IsLocalPull ? null : new Registry(BaseRegistry, logger, sourceRegistryMode);
+        Registry? sourceRegistry = IsLocalPull ? null : new Registry(BaseRegistry, logger, sourceRegistryMode, cancellationToken);
         SourceImageReference sourceImageReference = new(sourceRegistry, BaseImageName, BaseImageTag, BaseImageDigest);
 
         DestinationImageReference destinationImageReference = DestinationImageReference.CreateFromSettings(
@@ -161,9 +165,10 @@ public sealed partial class CreateNewImage : Microsoft.Build.Utilities.Task, ICa
             msbuildLoggerFactory,
             ArchiveOutputPath,
             OutputRegistry,
-            LocalRegistry);
+            LocalRegistry,
+            cancellationToken);
 
-        var telemetry = new Telemetry(sourceImageReference, destinationImageReference, Log);
+        var telemetry = new Telemetry(sourceImageReference, destinationImageReference, Log, cancellationToken);
 
         ImageBuilder? imageBuilder;
         if (sourceRegistry is { } registry)
@@ -240,7 +245,8 @@ public sealed partial class CreateNewImage : Microsoft.Build.Utilities.Task, ICa
         imageBuilder.ManifestMediaType = ContainerHelpers.GetManifestMediaType(
             imageBuilder.ManifestMediaType,
             requestedImageFormat,
-            destinationImageReference);
+            destinationImageReference,
+            cancellationToken);
         DateTime createdAt = sourceDateEpoch ?? DateTime.UtcNow;
         var userId = imageBuilder.IsWindows ? null : ContainerHelpers.TryParseUserId(ContainerUser);
         Layer newLayer = Layer.FromDirectory(
@@ -249,7 +255,10 @@ public sealed partial class CreateNewImage : Microsoft.Build.Utilities.Task, ICa
             imageBuilder.IsWindows,
             imageBuilder.ManifestMediaType,
             userId,
-            modificationTime: createdAt);
+            modificationTime: createdAt,
+            cancellationToken: cancellationToken,
+            enableInputCache: EnableLayerIncrementalCache && sourceDateEpoch.HasValue,
+            logCache: message => Log.LogMessage(MessageImportance.Low, "{0}", message));
         imageBuilder.AddLayer(newLayer);
         imageBuilder.SetWorkingDirectory(WorkingDirectory);
 

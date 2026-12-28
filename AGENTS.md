@@ -52,13 +52,25 @@ workaround merely because the symptom appears through `dotnet`, and do not infer
 from a diagnostic ID. See the canonical
 [ownership map](.github/memory/ARCHITECTURE.md#ownership-boundaries).
 
+### Before writing code
+
+Before writing code, tests, or build logic, examine the closest implementation and its
+tests. Follow the relevant conventions and explain any deliberate divergence. Check
+whether sibling implementations, parallel templates, or shared test assets also need
+the change.
+
+When prior decisions or related changes are relevant to the task, consider a focused
+history search and, where useful, available remote refs for `main` or active `release/*`
+branches. If needed history or refs are unavailable, note the limitation and continue
+with source discovery. Use a bounded remote lookup only when permitted.
+
 ### Build and test
 
 - Build the redist SDK with `build.cmd` on Windows or `./build.sh` on Linux/macOS.
 - Add `-test` / `--test` for the full suite and `-pack` / `--pack` for packages/installers;
   avoid these large operations in the routine inner loop.
-- Use [`run-tests` skill](.github/skills/run-tests/SKILL.md) for focused validation and
-  [`incremental-test` skill](.github/skills/incremental-test/SKILL.md) for supported
+- Use [`run-tests` skill](.agents/skills/run-tests/SKILL.md) for focused validation and
+  [`incremental-test` skill](.agents/skills/incremental-test/SKILL.md) for supported
   `dotnet.Tests` changes.
 - Product tests exercise `artifacts/bin/redist/<configuration>/dotnet`; ensure it contains
   the production change before trusting results.
@@ -103,6 +115,11 @@ first-run setup from modifying the Windows user PATH.
 ### Flag user-visible behavior
 
 Call out intentional user-visible behavior or contract changes in the final handoff.
+User-facing documentation lives in [dotnet/docs](https://github.com/dotnet/docs), so also
+state whether the change needs a dotnet/docs update. Use the
+[`update-docs` skill](.agents/skills/update-docs/SKILL.md#check-user-facing-documentation-dotnetdocs)
+to route it. Recommend labels and dotnet/docs issues in the handoff; do not apply labels or
+file issues unless asked.
 
 ### Do not hand-edit generated files
 
@@ -166,15 +183,31 @@ Never hardcode the current TFM in a project. See
   registering them as a scope in [`test/ConditionalTests.props`](test/ConditionalTests.props).
   See [`documentation/project-docs/pr-test-filtering.md`](documentation/project-docs/pr-test-filtering.md) for details.
 
+## Reviewing code
+
+To review a pull request or local changes, use the [`code-review` skill](.agents/skills/code-review/SKILL.md).
+
 ## Investigating PR validation failures
 
 1. Read the PR and its comments/reviews. Check for references to other PRs or issues where the problem might have already been solved.
 2. Use the `ci-analysis` skill (if available) to diagnose build failures.
 
+## Reporting AI-enablement gaps
+
+Missing test or diagnostic support that blocks verification or failure investigation is
+an AI-enablement gap. When you encounter one, use the
+[`report-ai-enablement-gap` skill](.agents/skills/report-ai-enablement-gap/SKILL.md).
+
 ## Keeping AI context and docs in sync
 
-Before completion, run the [`update-docs` skill](.github/skills/update-docs/SKILL.md). It owns the
+Before completion, run the [`update-docs` skill](.agents/skills/update-docs/SKILL.md). It owns the
 required checklist for memory, instructions, `AGENTS.md`, skills, agents, contributor
 documentation, help, snapshots, and localized resources.
 
 If the change is genuinely internal and unobservable to users, contributors, or agents, no artifact update is needed — but make that a deliberate call, not an oversight.
+
+Correct once: when a task fixes a recurring agent failure, also fix its cause in the harness
+(the owning `AGENTS.md`, skill, memory file, test, or analyzer) so the same correction is not
+needed again; `update-docs` lists where each kind of fix belongs.
+
+For AI artifact ownership, change requests, review, and retirement, see [AI artifacts](documentation/project-docs/ai-artifacts.md).

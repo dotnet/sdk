@@ -164,6 +164,12 @@ The runner builds the selected test project incrementally and retains its TRX an
 binlog paths under `artifacts/log/test-runs/`. Pass `--repeat N` to build once and run
 the selected tests repeatedly, with separate TRX output and timing for each iteration.
 
+For process-output assertions, process exit does not imply that stdout and stderr
+callbacks have finished. Complete the output channel only after both streams reach EOF
+and drain queued lines before reporting missing output. Prefer deterministic tests that
+hold an output callback past process exit over sleeps or retries; see
+[the output-drain regression tests](../../test/dotnet-watch.Tests/TestUtilities/AwaitableProcessTests.cs).
+
 ## Run tests in Visual Studio
 
 Use developer command prompt for Visual Studio or put devenv on you PATH
@@ -305,6 +311,28 @@ The dotnet CLI supports several models for adding new commands:
 Developers are generally encouraged to avoid adding commands to `dotnet.dll` or the CLI installer directly. This is appropriate for very general commands such as `restore`, `build`, `publish`, `test`, and `clean`, but is generally too broad of a distribution mechanism for new commands.
 
 Create an issue and engage the repository maintainers if you feel there is a missing core command that you would like to add.
+
+#### Injectable environment reads
+
+New CLI command construction should read environment variables through an injected
+[`IEnvironmentProvider`](../../src/Cli/Microsoft.DotNet.Cli.Utils/IEnvironmentProvider.cs),
+so in-process tests can supply environment values without mutating shared process
+state. The repository-only `SDKCLI0001` warning checks command resolution, recognized
+command constructors/initializers, and factories returning command types. It does not
+follow arbitrary helper calls or ban ordinary execution/startup reads.
+
+Existing in-scope reads are baselined using narrow, justified pragma pairs. Do not add
+calls inside those regions or suppress whole files; remove a pair when its legacy
+read is migrated. The IDE fix is available only when an existing non-null provider can
+be selected safely; otherwise thread a provider through the existing construction
+path manually. See [CLI contributor guidance](../../src/Cli/AGENTS.md#injectable-environment-reads)
+for scope and exception policy.
+
+The analyzer and isolated code-fix projects are nonshipping build tools. Their
+[focused tests](../../test/Microsoft.DotNet.Cli.Analyzers.Tests) use compiler/workspace
+fixtures, not the redist SDK, and run through the
+[`run-tests` workflow](../../.github/skills/run-tests/SKILL.md) with
+`--skip-redist-check`.
 
 ### .NET Core Global Tools
 

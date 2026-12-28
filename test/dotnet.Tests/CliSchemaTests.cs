@@ -20,6 +20,19 @@ public class CliSchemaTests : SdkTest
   "description": "List all projects in a solution file.",
   "hidden": false,
   "options": {
+    "--format": {
+      "description": "The output format for the list of paths. JSON output is an array of paths.",
+      "hidden": false,
+      "valueType": "System.String",
+      "hasDefaultValue": true,
+      "defaultValue": "table",
+      "arity": {
+        "minimum": 1,
+        "maximum": 1
+      },
+      "required": false,
+      "recursive": false
+    },
     "--solution-folders": {
       "description": "Display solution folder paths.",
       "hidden": false,
@@ -183,6 +196,23 @@ public class CliSchemaTests : SdkTest
       "required": false,
       "recursive": false
     },
+    "--logger": {
+      "hidden": true,
+      "aliases": [
+        "--l",
+        "-l",
+        "-logger",
+        "/l",
+        "/logger"
+      ],
+      "valueType": "System.Collections.Generic.IEnumerable<System.String>",
+      "hasDefaultValue": false,
+      "arity": {
+        "minimum": 1
+      },
+      "required": false,
+      "recursive": false
+    },
     "--no-logo": {
       "description": "Do not display the startup banner or the copyright message.",
       "hidden": false,
@@ -326,7 +356,7 @@ public class CliSchemaTests : SdkTest
 {
   "name": "reference",
   "version": "{{Product.Version}}",
-  "description": ".NET Remove Command",
+  "description": "Add, remove, or list ProjectReferences for a .NET project.",
   "hidden": false,
   "options": {
     "--project": {
@@ -494,7 +524,7 @@ public class CliSchemaTests : SdkTest
       "description": "The NuGet configuration file to use.",
       "hidden": false,
       "helpName": "FILE",
-      "valueType": "System.String",
+      "valueType": "System.IO.FileInfo",
       "hasDefaultValue": false,
       "arity": {
         "minimum": 1,
@@ -944,6 +974,23 @@ public class CliSchemaTests : SdkTest
       "required": false,
       "recursive": false
     },
+    "--logger": {
+      "hidden": true,
+      "aliases": [
+        "--l",
+        "-l",
+        "-logger",
+        "/l",
+        "/logger"
+      ],
+      "valueType": "System.Collections.Generic.IEnumerable<System.String>",
+      "hasDefaultValue": false,
+      "arity": {
+        "minimum": 1
+      },
+      "required": false,
+      "recursive": false
+    },
     "--no-cache": {
       "description": "",
       "hidden": true,
@@ -1083,7 +1130,8 @@ public class CliSchemaTests : SdkTest
       "recursive": false
     },
     "--property": {
-      "hidden": true,
+      "description": "Set one or more MSBuild properties. Separate multiple properties with semicolons, or repeat the option.",
+      "hidden": false,
       "aliases": [
         "--p",
         "-p",
@@ -1091,6 +1139,7 @@ public class CliSchemaTests : SdkTest
         "/p",
         "/property"
       ],
+      "helpName": "NAME=VALUE",
       "valueType": "System.Collections.ObjectModel.ReadOnlyDictionary<System.String, System.String>",
       "hasDefaultValue": false,
       "arity": {

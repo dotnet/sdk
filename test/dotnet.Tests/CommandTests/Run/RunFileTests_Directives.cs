@@ -2,17 +2,148 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 using Microsoft.DotNet.Cli.Commands;
 using Microsoft.DotNet.Cli.Commands.Run;
 using Microsoft.DotNet.FileBasedPrograms;
 using Microsoft.DotNet.ProjectTools;
+using DirectiveArgumentKind = Microsoft.DotNet.FileBasedPrograms.CSharpDirective.DirectiveArgumentKind;
 
 namespace Microsoft.DotNet.Cli.Run.Tests;
 
 [TestClass]
 public sealed class RunFileTests_Directives : RunFileTestBase
 {
+    private static IgnoredDirectiveTriviaSyntax GetDirectiveSyntax(SourceFile source)
+        => (IgnoredDirectiveTriviaSyntax)CSharpSyntaxTree.ParseText(
+            source.Text,
+            CSharpParseOptions.Default.WithFeatures([new("FileBasedProgram", "true")]))
+            .GetRoot().GetLeadingTrivia().Single(trivia => trivia.IsKind(SyntaxKind.IgnoredDirectiveTrivia)).GetStructure()!;
+
+    [TestMethod]
+    [DataRow("package", "Newtonsoft.Json@13.0.3 PrivateAssets=all", "Newtonsoft.Json|@|13.0.3|PrivateAssets|=|all", DirectiveArgumentKind.Name)]
+    [DataRow("package", "Pkg PrivateAssets=all IncludeAssets=runtime", "Pkg|||PrivateAssets|=|all|IncludeAssets|=|runtime", DirectiveArgumentKind.Name)]
+    [DataRow("sdk", "\"Microsoft.NET.Sdk\" @ \"1.0\"", "\"Microsoft.NET.Sdk\"|@|\"1.0\"", DirectiveArgumentKind.Name)]
+    [DataRow("property", "Name = \"a b\"", "Name|=|\"a b\"", DirectiveArgumentKind.Name)]
+    [DataRow("project", "\"../my project.csproj\" ReferenceOutputAssembly=false", "\"../my project.csproj\"|||ReferenceOutputAssembly|=|false", DirectiveArgumentKind.Value)]
+    [DataRow("ref", "../lib.dll Aliases=Lib", "../lib.dll|||Aliases|=|Lib", DirectiveArgumentKind.Value)]
+    [DataRow("include", "\"my files/*.cs\" Link=\"src/%(Filename)\"", "\"my files/*.cs\"|||Link|=|\"src/%(Filename)\"", DirectiveArgumentKind.Value)]
+    [DataRow("exclude", "my files/*.cs", "my files/*.cs||", DirectiveArgumentKind.Value)]
+    [DataRow("property", "Name = legacy value", "Name|=|legacy value", DirectiveArgumentKind.Name)]
+    [DataRow("package", "Pkg@1.0 NotMetadata", "Pkg|@|1.0 NotMetadata", DirectiveArgumentKind.Name)]
+    [DataRow("package", "Pkg@ Metadata=", "Pkg|@||Metadata|=|", DirectiveArgumentKind.Name)]
+    [DataRow("package", "@1.0", "|@|1.0", DirectiveArgumentKind.Name)]
+    [DataRow("property", "Name", "Name||", DirectiveArgumentKind.Name)]
+    [DataRow("unknown", "some text", "some text||", DirectiveArgumentKind.Unknown)]
+    [DataRow("Package", "Pkg@1.0 PrivateAssets=all", "Pkg@1.0 PrivateAssets=all||", DirectiveArgumentKind.Unknown)]
+    public void TokenizeDirective_Spans(string kind, string content, string expectedParts, object expectedArgumentKind)
+    {
+        var source = new SourceFile("test.cs", SourceText.From($"// prefix\n  #:  {kind}\t{content} \t\n"));
+        var syntax = GetDirectiveSyntax(source);
+        var (kindSpan, argumentKind, tokens) = FileLevelDirectiveHelpers.TokenizeDirective(source, syntax, VirtualProjectBuildingCommand.ThrowingReporter);
+
+        source.Text.ToString(kindSpan).Should().Be(kind);
+        kindSpan.Start.Should().Be(16);
+        argumentKind.Should().Be((DirectiveArgumentKind)expectedArgumentKind);
+        tokens.Should().NotBeNull();
+        tokens!.Value
+            .SelectMany(token => new[] { token.NameSpan, token.SeparatorSpan, token.ValueSpan })
+            .Select(source.Text.ToString)
+            .Should().Equal(expectedParts.Split('|'));
+    }
+
+    [TestMethod]
+    public void TokenizeDirective_RepeatedText()
+    {
+        var source = new SourceFile("test.cs", SourceText.From("// prefix\n  #:  package A@A A=A\n"));
+        var (kindSpan, _, tokens) = FileLevelDirectiveHelpers.TokenizeDirective(source, GetDirectiveSyntax(source), VirtualProjectBuildingCommand.ThrowingReporter);
+
+        kindSpan.Should().Be(new TextSpan(16, 7));
+        tokens.Should().NotBeNull();
+        tokens!.Value.Select(token => (token.NameSpan, token.SeparatorSpan, token.ValueSpan)).Should().Equal(
+            (new TextSpan(24, 1), new TextSpan(25, 1), new TextSpan(26, 1)),
+            (new TextSpan(28, 1), new TextSpan(29, 1), new TextSpan(30, 1)));
+    }
+
+    [TestMethod]
+    public void TokenizeDirective_QuotedEscapes()
+    {
+        var source = new SourceFile("test.cs", SourceText.From("""
+            #:package "P\u006bg" @ "1.0" Note = "a\tb c"
+            """));
+        var (_, _, tokens) = FileLevelDirectiveHelpers.TokenizeDirective(source, GetDirectiveSyntax(source), VirtualProjectBuildingCommand.ThrowingReporter);
+
+        tokens.Should().NotBeNull();
+        tokens!.Value.Select(token => (token.Text, token.SeparatorIndex)).Should().Equal(("Pkg@1.0", 3), ("Note=a\tb c", 4));
+        tokens.Value.Select(token => source.Text.ToString(token.NameSpan)).Should().Equal("\"P\\u006bg\"", "Note");
+        tokens.Value.Select(token => source.Text.ToString(token.ValueSpan)).Should().Equal("\"1.0\"", "\"a\\tb c\"");
+    }
+
+    [TestMethod]
+    public void TokenizeDirective_NoValue()
+    {
+        var source = new SourceFile("test.cs", SourceText.From("#:package"));
+        var (kindSpan, argumentKind, tokens) = FileLevelDirectiveHelpers.TokenizeDirective(source, GetDirectiveSyntax(source), VirtualProjectBuildingCommand.ThrowingReporter);
+
+        kindSpan.Should().Be(new TextSpan(2, 7));
+        argumentKind.Should().Be(DirectiveArgumentKind.Name);
+        tokens.Should().NotBeNull();
+        tokens!.Value.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    [DataRow("", DisplayName = nameof(TokenizeDirective_NoContent) + "_Bare")]
+    [DataRow(" ", DisplayName = nameof(TokenizeDirective_NoContent) + "_Space")]
+    [DataRow("\t", DisplayName = nameof(TokenizeDirective_NoContent) + "_Tab")]
+    public void TokenizeDirective_NoContent(string whitespace)
+    {
+        const string prefix = "// header\n  #:";
+        var source = new SourceFile("test.cs", SourceText.From(prefix + whitespace));
+
+        var (kindSpan, argumentKind, tokens) = FileLevelDirectiveHelpers.TokenizeDirective(
+            source, GetDirectiveSyntax(source), VirtualProjectBuildingCommand.ThrowingReporter);
+
+        kindSpan.Should().Be(new TextSpan(prefix.Length, 0));
+        argumentKind.Should().Be(DirectiveArgumentKind.Unknown);
+        tokens.Should().NotBeNull();
+        tokens!.Value.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void TokenizeDirective_InvalidQuote()
+    {
+        var source = new SourceFile("test.cs", SourceText.From("#:package Pkg@1.0 Note=\"unterminated"));
+        var errorReporter = ErrorReporters.CreateCollectingReporter(out var diagnostics);
+        var (kindSpan, argumentKind, tokens) = FileLevelDirectiveHelpers.TokenizeDirective(source, GetDirectiveSyntax(source), errorReporter);
+
+        kindSpan.Should().Be(new TextSpan(2, 7));
+        argumentKind.Should().Be(DirectiveArgumentKind.Name);
+        tokens.Should().BeNull();
+        diagnostics.Should().ContainSingle().Which.Message.Should().Be(FileBasedProgramsResources.UnterminatedQuoteInDirective);
+    }
+
+    [TestMethod]
+    [DataRow(16)]
+    [DataRow(27)]
+    public void TokenizeDirective_TruncatedQuote(int length)
+    {
+        var source = new SourceFile("test.cs", SourceText.From("""
+            #:package Pkg@"1.0" Note="x"
+            """));
+        var syntax = GetDirectiveSyntax(new SourceFile(source.Path, source.Text.GetSubText(new TextSpan(0, length))));
+        var errorReporter = ErrorReporters.CreateCollectingReporter(out var diagnostics);
+
+        var (kindSpan, argumentKind, tokens) = FileLevelDirectiveHelpers.TokenizeDirective(source, syntax, errorReporter);
+
+        kindSpan.Should().Be(new TextSpan(2, 7));
+        argumentKind.Should().Be(DirectiveArgumentKind.Name);
+        tokens.Should().BeNull();
+        diagnostics.Should().ContainSingle().Which.Message.Should().Be(FileBasedProgramsResources.UnterminatedQuoteInDirective);
+    }
+
     [TestMethod]
     public void Define_01()
     {
@@ -1484,6 +1615,49 @@ public sealed class RunFileTests_Directives : RunFileTestBase
     }
 
     [TestMethod]
+    [DataRow("data.json CopyToOutputDirectory=PreserveNewest TargetPath=output.json", "data.json", "output.json")]
+    [DataRow("\"data file.json\" CopyToOutputDirectory = PreserveNewest TargetPath = \"output & file.json\"", "data file.json", "output & file.json")]
+    public void IncludeDirective_Metadata(string value, string path, string targetPath)
+    {
+        var testInstance = TestAssetsManager.CreateTestDirectory();
+        File.WriteAllText(Path.Join(testInstance.Path, path), "included content");
+        File.WriteAllText(Path.Join(testInstance.Path, "Program.cs"), $"""
+            #!/usr/bin/env dotnet
+            #:include {value}
+            Console.WriteLine(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "{targetPath}")));
+            """);
+
+        new DotnetCommand(Log, "run", "Program.cs")
+            .WithWorkingDirectory(testInstance.Path)
+            .Execute()
+            .Should().Pass()
+            .And.HaveStdOut("included content");
+    }
+
+    [TestMethod]
+    public void IncludeDirective_Metadata_Transitive()
+    {
+        var testInstance = TestAssetsManager.CreateTestDirectory();
+        var libDirectory = Path.Join(testInstance.Path, "lib");
+        Directory.CreateDirectory(libDirectory);
+        File.WriteAllText(Path.Join(libDirectory, "data.json"), "included content");
+        File.WriteAllText(Path.Join(libDirectory, "Util.cs"), """
+            #:include data.json CopyToOutputDirectory=PreserveNewest TargetPath=data.json
+            """);
+        File.WriteAllText(Path.Join(testInstance.Path, "Program.cs"), """
+            #!/usr/bin/env dotnet
+            #:include lib/Util.cs
+            Console.WriteLine(File.ReadAllText(Path.Join(AppContext.BaseDirectory, "data.json")));
+            """);
+
+        new DotnetCommand(Log, "run", "Program.cs")
+            .WithWorkingDirectory(testInstance.Path)
+            .Execute()
+            .Should().Pass()
+            .And.HaveStdOut("included content");
+    }
+
+    [TestMethod]
     public void IncludeDirective_CustomMapping_ParseErrors()
     {
         var testInstance = TestAssetsManager.CreateTestDirectory();
@@ -1559,6 +1733,65 @@ public sealed class RunFileTests_Directives : RunFileTestBase
 
                 {CliCommandStrings.RunCommandException}
                 """);
+    }
+
+    [TestMethod, CombinatorialData]
+    public void IncludeDirective_CustomMapping_InvalidItemType(
+        [CombinatorialValues("include", "exclude")] string kind,
+        [CombinatorialValues("", " ", "1Compile", "Compile Items", "ns:Compile", "Compile<Items", "Compile>Items", "Compile/Items", "Compile&Items")] string itemType)
+    {
+        var testInstance = TestAssetsManager.CreateTestDirectory();
+        var programPath = Path.Join(testInstance.Path, "Program.cs");
+        var mapping = $".cs={itemType}";
+        var errorMessage = itemType switch
+        {
+            "" or " " => "",
+            "1Compile" => "Name cannot begin with the '1' character, hexadecimal value 0x31.",
+            "Compile Items" => "The ' ' character, hexadecimal value 0x20, cannot be included in a name.",
+            "ns:Compile" => "The ':' character, hexadecimal value 0x3A, cannot be included in a name.",
+            "Compile<Items" => "The '<' character, hexadecimal value 0x3C, cannot be included in a name.",
+            "Compile>Items" => "The '>' character, hexadecimal value 0x3E, cannot be included in a name.",
+            "Compile/Items" => "The '/' character, hexadecimal value 0x2F, cannot be included in a name.",
+            "Compile&Items" => "The '&' character, hexadecimal value 0x26, cannot be included in a name.",
+            _ => throw new InvalidOperationException($"Unexpected item type '{itemType}'."),
+        };
+        var expectedMessage = string.Format(FileBasedProgramsResources.InvalidIncludeExcludeMappingItemType, itemType.Trim(), mapping);
+        if (errorMessage.Length > 0)
+        {
+            expectedMessage += " " + errorMessage;
+        }
+
+        File.WriteAllText(programPath, $"""
+            #:property FileBasedProgramsItemMapping="{mapping}"
+            #:{kind} *.cs
+            Console.WriteLine();
+            """);
+
+        new DotnetCommand(Log, "run", "Program.cs")
+            .WithWorkingDirectory(testInstance.Path)
+            .Execute()
+            .Should().Fail()
+            .And.HaveStdErr($"""
+                {DirectiveError(programPath, 1, "{0}", expectedMessage)}
+
+                {CliCommandStrings.RunCommandException}
+                """);
+    }
+
+    [TestMethod]
+    [DataRow("Compile")]
+    [DataRow("  Custom_Item2  ")]
+    [DataRow("Custom.Item")]
+    [DataRow("Custom-Item")]
+    [DataRow("_Item")]
+    [DataRow("\u00c9l\u00e9ment")]
+    public void IncludeDirective_CustomMapping_ValidItemType(string itemType)
+    {
+        var mapping = CSharpDirective.IncludeOrExclude.ParseMapping($".cs={itemType}",
+            sourceFile: default,
+            VirtualProjectBuildingCommand.ThrowingReporter);
+
+        mapping.Should().Equal((".cs", itemType.Trim()));
     }
 
     /// <summary>

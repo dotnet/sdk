@@ -41,6 +41,9 @@ parameters:
   officialBuildProperties: ''
   downloadManifestMsiPackages: false
   ### ARCADE ###
+  # Passes the ESRP service connection to the MicroBuild signing plugin. Off by default (unlike Arcade's job template);
+  # only official pipelines that are authorized for the connection should opt in explicitly.
+  microbuildUseESRP: false
   preSteps: []
 
 jobs:
@@ -63,6 +66,7 @@ jobs:
     ${{ else }}:
       timeoutInMinutes: 60
     enableMicrobuild: true
+    microbuildUseESRP: ${{ parameters.microbuildUseESRP }}
     enablePublishBuildAssets: true
     enableTelemetry: true
     enablePublishUsingPipelines: true
@@ -88,6 +92,8 @@ jobs:
         inputs:
           targetPath: $(Build.SourcesDirectory)/eng/BuildConfiguration
           artifactName: BuildConfiguration
+          ${{ if eq(parameters.oneESCompat.publishTaskPrefix, '1ES.') }}:
+            isProduction: false # BuildConfiguration is a non-production artifact
 
     - ${{ if eq(parameters.populateInternalRuntimeVariables, true) }}:
       - template: /eng/common/${{ parameters.oneESCompat.templateFolderName }}/steps/enable-internal-sources.yml
@@ -165,9 +171,11 @@ jobs:
           continueOnError: true
 
         # For the /p:Projects syntax for PowerShell, see: https://github.com/dotnet/msbuild/issues/471#issuecomment-1146466335
+        # Helix reports recovered blob uploads as warnings; don't turn them into queue failures.
         - ${{ if eq(parameters.pool.os, 'windows') }}:
           - powershell: eng/common/build.ps1
               -restore -test -ci -prepareMachine -nativeToolsOnMachine
+              -warnAsError:$false
               -configuration $(buildConfiguration)
               -binaryLogName ${{ parameters.categoryName }}Tests.binlog
               /p:Projects=\`"${{ replace(parameters.testProjects, ';', '`;') }}\`"
@@ -179,8 +187,6 @@ jobs:
               /p:SkippedTestScopes="$(SkippedTestScopes)"
             displayName: 🟣 Queue Tests
             env:
-              # Required by Arcade for running in Helix.
-              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
               HelixAccessToken: $(HelixApiAccessToken)
               RunAoTTests: ${{ parameters.runAoTTests }}
               TestFullMSBuild: ${{ parameters.testFullMSBuild }}
@@ -191,6 +197,7 @@ jobs:
           # For the Helix containers, see the 'simpleTags' arrays here: https://github.com/dotnet/versions/blob/main/build-info/docker/image-info.dotnet-dotnet-buildtools-prereqs-docker-main.json
           - script: eng/common/build.sh
               -restore -test -ci -prepareMachine
+              -warnAsError false
               -configuration $(buildConfiguration)
               --binaryLogName ${{ parameters.categoryName }}Tests.binlog
               '/p:Projects="${{ parameters.testProjects }}"'
@@ -204,8 +211,6 @@ jobs:
               /p:SkippedTestScopes="$(SkippedTestScopes)"
             displayName: 🟣 Queue Tests
             env:
-              # Required by Arcade for running in Helix.
-              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
               HelixAccessToken: $(HelixApiAccessToken)
               RunAoTTests: ${{ parameters.runAoTTests }}
               TARGET_ARCHITECTURE: ${{ parameters.targetArchitecture }}
@@ -246,8 +251,8 @@ jobs:
       # Publishes test/dotnet-aot.Tests as a NativeAOT binary and runs it on the build agent.
       # NativeAOT binaries must run on the same architecture they are built for, so the scripts
       # auto-detect the agent's host RID (via .dotnet/dotnet --info) rather than using the build's
-      # target RID. On cross-architecture legs (e.g. the macOS leg cross-builds osx-arm64 on an
-      # x64 host) this runs the tests for the host architecture. Runs after the Helix queue step
+      # target RID. On cross-architecture legs (e.g. the internal macOS legs cross-build osx-arm64
+      # on an x64 host) this runs the tests for the host architecture. Runs after the Helix queue step
       # so it never prevents the broader Helix test submission.
       - ${{ if eq(parameters.runNativeAotCliTests, true) }}:
         - ${{ if eq(parameters.pool.os, 'windows') }}:
@@ -338,7 +343,7 @@ jobs:
         displayName: 🟣 Publish NativeAOT Size Analysis
         inputs:
           targetPath: $(Build.ArtifactStagingDirectory)/aot-size-analysis
-          artifactName: $(System.PhaseName)_AotSizeAnalysis
+          artifactName: $(System.PhaseName)_AotSizeAnalysis_Attempt$(System.JobAttempt)
         continueOnError: true
         condition: not(canceled())
 
@@ -346,6 +351,6 @@ jobs:
       displayName: 🟣 Publish Built Assets
       inputs:
         targetPath: $(Build.SourcesDirectory)/artifacts/packages/$(buildConfiguration)/Shipping
-        artifactName: $(System.PhaseName)_Assets
+        artifactName: $(System.PhaseName)_Assets_Attempt$(System.JobAttempt)
       continueOnError: true
       condition: not(canceled())

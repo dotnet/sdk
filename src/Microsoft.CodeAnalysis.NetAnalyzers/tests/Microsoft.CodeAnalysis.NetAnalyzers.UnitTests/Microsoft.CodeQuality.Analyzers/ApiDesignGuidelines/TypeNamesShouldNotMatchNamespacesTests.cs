@@ -17,6 +17,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class TypeNamesShouldNotMatchNamespacesTests
     {
+        public TestContext TestContext { get; set; }
+
         private static DiagnosticResult CSharpDefaultResultAt(int line, int column, string typeName, string namespaceName)
 #pragma warning disable RS0030 // Do not use banned APIs
             => VerifyCS.Diagnostic(TypeNamesShouldNotMatchNamespacesAnalyzer.DefaultRule)
@@ -52,7 +54,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 public class C
                 {
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -63,7 +65,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 public class Forms
                 {
                 }
-                """,
+                """, TestContext.CancellationToken,
         CSharpSystemResultAt(2, 14, "Forms", "System.Windows.Forms"));
         }
 
@@ -88,7 +90,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -113,7 +115,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     CSharpDefaultResultAt(2, 14, "Sdk", "Xunit.Sdk"),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1673, "https://github.com/dotnet/roslyn-analyzers/issues/1673")]
@@ -128,7 +130,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public class A {}
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1673, "https://github.com/dotnet/roslyn-analyzers/issues/1673")]
@@ -144,7 +146,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public class A {}
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1673, "https://github.com/dotnet/roslyn-analyzers/issues/1673")]
@@ -163,7 +165,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public class A {}
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1673, "https://github.com/dotnet/roslyn-analyzers/issues/1673")]
@@ -182,7 +184,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     internal class A {}
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1673, "https://github.com/dotnet/roslyn-analyzers/issues/1673")]
@@ -199,7 +201,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public class A {}
                 }
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(9,18): warning CA1724: The type name A conflicts in whole or in part with the namespace name 'A'. Change either name to eliminate the conflict.
             CSharpDefaultResultAt(9, 18, "A", "A"));
         }
@@ -221,7 +223,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public class A {}
                 }
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(12,18): warning CA1724: The type name A conflicts in whole or in part with the namespace name 'B.A'. Change either name to eliminate the conflict.
             CSharpDefaultResultAt(12, 18, "A", "B.A"));
         }
@@ -243,7 +245,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public class A {}
                 }
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(12,18): warning CA1724: The type name A conflicts in whole or in part with the namespace name 'A'. Change either name to eliminate the conflict.
             CSharpDefaultResultAt(12, 18, "A", "A"));
         }
@@ -262,7 +264,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public class A {}
                 }
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(9,18): warning CA1724: The type name A conflicts in whole or in part with the namespace name 'A'. Change either name to eliminate the conflict.
             CSharpDefaultResultAt(9, 18, "A", "A"));
         }
@@ -273,7 +275,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class C
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -283,7 +285,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 Public Class Forms
                 End Class
-                """,
+                """, TestContext.CancellationToken,
         BasicSystemResultAt(2, 14, "Forms", "System.Windows.Forms"));
         }
 
@@ -303,7 +305,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Public Class Forms
                     End Class
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -327,7 +329,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     BasicDefaultResultAt(2, 14, "Sdk", "Xunit.Sdk"),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }
