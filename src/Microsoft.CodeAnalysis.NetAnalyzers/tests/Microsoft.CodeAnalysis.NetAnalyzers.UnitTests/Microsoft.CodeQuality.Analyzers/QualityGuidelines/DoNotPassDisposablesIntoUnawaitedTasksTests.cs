@@ -811,6 +811,10 @@ End Class
                 """, TestContext.CancellationToken);
         }
 
+        // Regression test for https://github.com/dotnet/sdk/issues/56540.
+        // The non-local disposable arguments to ConnectAsync, combined with awaiting that task's local
+        // and a later Dispose call on a local, caused the crash. The tuple state and Task.WhenAny mirror
+        // the reported scenario but are not required to trigger it.
         [TestMethod]
         public async Task TupleStateWithWhenAnyAndForeachDispose_NoDiagnosticAsync()
         {
