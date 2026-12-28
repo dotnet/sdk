@@ -292,4 +292,7 @@ function CleanOutStage0ToolsetsAndRuntimes {
 
 InitializeCustomSDKToolset
 
-CleanOutStage0ToolsetsAndRuntimes
+# The VMR provides the SDK, which can be a machine-wide installation. Never modify it.
+if [[ $from_vmr != true ]]; then
+  CleanOutStage0ToolsetsAndRuntimes
+fi
