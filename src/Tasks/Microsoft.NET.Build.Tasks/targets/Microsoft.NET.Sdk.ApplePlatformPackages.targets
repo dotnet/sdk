@@ -8,6 +8,8 @@ Copyright (c) .NET Foundation. All rights reserved.
 <Project>
   <PropertyGroup>
     <_UseApplePlatformPackage>true</_UseApplePlatformPackage>
+    <!-- Older Apple manifests otherwise fall back to their newest workload SDK for newer TFMs. -->
+    <UsingAppleNETSdk>true</UsingAppleNETSdk>
     <TargetPlatformPackageId Condition="'$(TargetPlatformPackageId)' == '' and '$(TargetPlatformIdentifier)' == 'ios'">Microsoft.iOS</TargetPlatformPackageId>
     <TargetPlatformPackageId Condition="'$(TargetPlatformPackageId)' == '' and '$(TargetPlatformIdentifier)' == 'tvos'">Microsoft.tvOS</TargetPlatformPackageId>
     <TargetPlatformPackageId Condition="'$(TargetPlatformPackageId)' == '' and '$(TargetPlatformIdentifier)' == 'maccatalyst'">Microsoft.MacCatalyst</TargetPlatformPackageId>
