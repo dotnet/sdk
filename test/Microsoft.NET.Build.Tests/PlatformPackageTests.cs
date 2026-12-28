@@ -199,19 +199,24 @@ public class PlatformPackageTests : SdkTest
     }
 
     [TestMethod]
-    [DataRow(true)]
-    [DataRow(false)]
-    public void It_fails_with_NETSDK1248_when_platform_package_is_missing(bool enableWorkloadResolver)
+    [DataRow("android", "Microsoft.Android", true)]
+    [DataRow("android", "Microsoft.Android", false)]
+    [DataRow("ios", "Microsoft.iOS", true)]
+    [DataRow("tvos", "Microsoft.tvOS", true)]
+    [DataRow("maccatalyst", "Microsoft.MacCatalyst", true)]
+    [DataRow("macos", "Microsoft.macOS", true)]
+    [DataRow("ios", "Microsoft.iOS", false)]
+    public void It_fails_with_NETSDK1248_when_platform_package_is_missing(string platform, string packageId, bool enableWorkloadResolver)
     {
-        string tfm = $"{ToolsetInfo.CurrentTargetFramework}-android";
+        string tfm = $"{ToolsetInfo.CurrentTargetFramework}-{platform}";
         string resolverValue = enableWorkloadResolver ? "true" : "false";
         TestProject testProject = new()
         {
-            Name = "MissingAndroidPackage",
+            Name = "MissingPlatformPackage",
             TargetFrameworks = tfm,
         };
 
-        TestAsset testAsset = TestAssetsManager.CreateTestProject(testProject, identifier: resolverValue);
+        TestAsset testAsset = TestAssetsManager.CreateTestProject(testProject, identifier: $"{platform}-{resolverValue}");
 
         BuildCommand missingPackageBuild = new(testAsset);
         missingPackageBuild.WithEnvironmentVariable("MSBuildEnableWorkloadResolver", resolverValue);
@@ -220,13 +225,60 @@ public class PlatformPackageTests : SdkTest
             .Should()
             .Fail()
             .And
-            .HaveStdOutContaining(string.Format(Strings.MissingTargetPlatformPackageReference, "Microsoft.Android", tfm))
+            .HaveStdOutContaining(string.Format(Strings.MissingTargetPlatformPackageReference, packageId, tfm))
             .And
             .NotHaveStdOutContaining("NETSDK1139")
             .And
             .NotHaveStdOutContaining("NETSDK1147")
             .And
             .NotHaveStdOutContaining("NETSDK1208");
+    }
+
+    [TestMethod]
+    [DataRow("ios", false, false, "27.3", "iossimulator-arm64", "ios-arm64", true)]
+    [DataRow("tvos", true, true, "27.3", "tvos-arm64", "tvos-arm64", true)]
+    [DataRow("maccatalyst", false, false, "27.3", "", "", true)]
+    [DataRow("macos27.1", true, false, "27.1", "", "", false)]
+    public void It_computes_apple_restore_properties(
+        string platform, bool isPublishing, bool isAppExtension, string expectedPlatformVersion,
+        string expectedRid, string expectedPublishRid, bool expectedReadyToRun)
+    {
+        TestProject testProject = new()
+        {
+            Name = "ApplePlatform",
+            TargetFrameworks = $"{ToolsetInfo.CurrentTargetFramework}-{platform}",
+            IsExe = platform != "tvos",
+        };
+        testProject.AdditionalProperties["IsAppExtension"] = isAppExtension.ToString();
+        if (platform.StartsWith("maccatalyst", StringComparison.Ordinal) || platform.StartsWith("macos", StringComparison.Ordinal))
+        {
+            testProject.AdditionalProperties["SupportedOSPlatformVersion"] = "26.0";
+        }
+
+        TestAsset testAsset = TestAssetsManager.CreateTestProject(testProject, identifier: platform);
+        var result = new MSBuildCommand(testAsset, target: string.Empty)
+            .ExecuteWithoutRestore("-nr:false", "/p:Configuration=Release", $"/p:_IsPublishing={isPublishing}",
+                "-getProperty:TargetPlatformVersion,RuntimeIdentifier,RuntimeIdentifiers,PublishRuntimeIdentifier,PublishReadyToRun,UseAppHost,SelfContained,UsingMobileWorkload");
+        result.Should().Pass();
+
+        using JsonDocument json = JsonDocument.Parse(result.StdOut!);
+        JsonElement props = json.RootElement.GetProperty("Properties");
+        props.GetProperty("TargetPlatformVersion").GetString().Should().Be(expectedPlatformVersion);
+        props.GetProperty("RuntimeIdentifier").GetString().Should().Be(expectedRid);
+        props.GetProperty("PublishRuntimeIdentifier").GetString().Should().Be(expectedPublishRid);
+        props.GetProperty("PublishReadyToRun").GetString().Should().Be(expectedReadyToRun ? "true" : "");
+        props.GetProperty("UseAppHost").GetString().Should().Be("false");
+        props.GetProperty("UsingMobileWorkload").GetString().Should().BeEmpty();
+
+        if (expectedRid != "")
+        {
+            props.GetProperty("SelfContained").GetString().Should().Be("true");
+        }
+        else
+        {
+            string ridPlatform = platform == "maccatalyst" ? platform : "osx";
+            props.GetProperty("RuntimeIdentifiers").GetString().Should().Be($"{ridPlatform}-x64;{ridPlatform}-arm64");
+        }
     }
 
     [TestMethod]

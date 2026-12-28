@@ -88,7 +88,7 @@ namespace Microsoft.NET.Build.Tests
             var testProject = new TestProject()
             {
                 Name = "WorkloadTest",
-                TargetFrameworks = $"net11.0-android;{ToolsetInfo.CurrentTargetFramework}-ios"
+                TargetFrameworks = "net11.0-android;net11.0-ios"
             };
 
             var testAsset = TestAssetsManager
@@ -115,7 +115,7 @@ namespace Microsoft.NET.Build.Tests
             var testProject = new TestProject()
             {
                 Name = "WorkloadTest",
-                TargetFrameworks = $"net11.0-android;{ToolsetInfo.CurrentTargetFramework}-ios"
+                TargetFrameworks = "net11.0-android;net11.0-ios"
             };
 
             var testAsset = TestAssetsManager

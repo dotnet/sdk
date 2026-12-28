@@ -1,0 +1,65 @@
+<!--
+***********************************************************************************************
+Microsoft.NET.Sdk.ApplePlatformPackages.targets
+
+Copyright (c) .NET Foundation. All rights reserved.
+***********************************************************************************************
+-->
+<Project>
+  <PropertyGroup>
+    <_UseApplePlatformPackage>true</_UseApplePlatformPackage>
+    <TargetPlatformPackageId Condition="'$(TargetPlatformPackageId)' == '' and '$(TargetPlatformIdentifier)' == 'ios'">Microsoft.iOS</TargetPlatformPackageId>
+    <TargetPlatformPackageId Condition="'$(TargetPlatformPackageId)' == '' and '$(TargetPlatformIdentifier)' == 'tvos'">Microsoft.tvOS</TargetPlatformPackageId>
+    <TargetPlatformPackageId Condition="'$(TargetPlatformPackageId)' == '' and '$(TargetPlatformIdentifier)' == 'maccatalyst'">Microsoft.MacCatalyst</TargetPlatformPackageId>
+    <TargetPlatformPackageId Condition="'$(TargetPlatformPackageId)' == '' and '$(TargetPlatformIdentifier)' == 'macos'">Microsoft.macOS</TargetPlatformPackageId>
+  </PropertyGroup>
+
+  <!-- First restore cannot import the package's SDK props. Keep these restore defaults in sync with
+       dotnet/macios's Make.versions and Xamarin.Shared.Sdk.props. -->
+  <PropertyGroup Condition="'$(UsingApplePackageSdk)' != 'true'">
+    <TargetPlatformVersion Condition="'$(TargetPlatformVersion)' == ''">27.3</TargetPlatformVersion>
+    <UseMonoRuntime Condition="'$(UseMonoRuntime)' == ''">false</UseMonoRuntime>
+    <UseAppHost>false</UseAppHost>
+    <UseDefaultPublishRuntimeIdentifier>false</UseDefaultPublishRuntimeIdentifier>
+    <AppendPublishRuntimeIdentifierToRuntimeIdentifiers>false</AppendPublishRuntimeIdentifierToRuntimeIdentifiers>
+    <_RequiresILLinkPack Condition="'$(_RequiresILLinkPack)' == ''">true</_RequiresILLinkPack>
+    <PublishAotUsingRuntimePack Condition="'$(PublishAot)' == 'true'">true</PublishAotUsingRuntimePack>
+    <PublishReadyToRun Condition="'$(PublishReadyToRun)' == '' and ('$(PublishAot)' != 'true' or '$(_IsPublishing)' != 'true') and '$(TargetPlatformIdentifier)' != 'macos'">true</PublishReadyToRun>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(UsingApplePackageSdk)' != 'true' and ('$(OutputType)' == 'Exe' or '$(IsAppExtension)' == 'true')">
+    <!-- A multi-RID outer build must not acquire the host RID. A global RID is kept for inner builds. -->
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifiers)' != ''" />
+    <_AppleDefaultRuntimeIdentifier Condition="'$(TargetPlatformIdentifier)' == 'ios'">$(_iOSRuntimeIdentifier)</_AppleDefaultRuntimeIdentifier>
+    <_AppleDefaultRuntimeIdentifier Condition="'$(TargetPlatformIdentifier)' == 'tvos'">$(_tvOSRuntimeIdentifier)</_AppleDefaultRuntimeIdentifier>
+    <_AppleDefaultRuntimeIdentifier Condition="'$(TargetPlatformIdentifier)' == 'maccatalyst'">$(_MacCatalystRuntimeIdentifier)</_AppleDefaultRuntimeIdentifier>
+    <_AppleDefaultRuntimeIdentifier Condition="'$(TargetPlatformIdentifier)' == 'macos'">$(_macOSRuntimeIdentifier)</_AppleDefaultRuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$(RuntimeIdentifiers)' == ''">$(_AppleDefaultRuntimeIdentifier)</RuntimeIdentifier>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(UsingApplePackageSdk)' != 'true' and ('$(OutputType)' == 'Exe' or '$(IsAppExtension)' == 'true') and '$(RuntimeIdentifier)' == '' and '$(RuntimeIdentifiers)' == ''">
+    <_AppleIsMobile Condition="'$(TargetPlatformIdentifier)' == 'ios' or '$(TargetPlatformIdentifier)' == 'tvos'">true</_AppleIsMobile>
+    <_AppleRidPlatform>$(TargetPlatformIdentifier)</_AppleRidPlatform>
+    <_AppleRidPlatform Condition="'$(TargetPlatformIdentifier)' == 'macos'">osx</_AppleRidPlatform>
+    <RuntimeIdentifier Condition="'$(_AppleIsMobile)' == 'true' and '$(_IsPublishing)' == 'true'">$(_AppleRidPlatform)-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(_AppleIsMobile)' == 'true' and '$(_IsPublishing)' != 'true'">$(_AppleRidPlatform)simulator-arm64</RuntimeIdentifier>
+    <PublishRuntimeIdentifier Condition="'$(_AppleIsMobile)' == 'true' and '$(PublishRuntimeIdentifier)' == ''">$(_AppleRidPlatform)-arm64</PublishRuntimeIdentifier>
+
+    <!-- Desktop Release builds are universal only when targeting an OS version that still supports x64. -->
+    <_AppleMinimumOSVersion Condition="'$(SupportedOSPlatformVersion)' != ''">$(SupportedOSPlatformVersion)</_AppleMinimumOSVersion>
+    <_AppleMinimumOSVersion Condition="'$(_AppleMinimumOSVersion)' == ''">$(TargetPlatformVersion)</_AppleMinimumOSVersion>
+    <RuntimeIdentifiers Condition="'$(_AppleIsMobile)' != 'true' and '$(Configuration)' == 'Release' and $([MSBuild]::VersionLessThan('$(_AppleMinimumOSVersion)', '27.0'))">$(_AppleRidPlatform)-x64;$(_AppleRidPlatform)-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifier Condition="'$(_AppleIsMobile)' != 'true' and '$(RuntimeIdentifiers)' == '' and '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'arm64'">$(_AppleRidPlatform)-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(_AppleIsMobile)' != 'true' and '$(RuntimeIdentifiers)' == '' and '$(RuntimeIdentifier)' == ''">$(_AppleRidPlatform)-x64</RuntimeIdentifier>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(UsingApplePackageSdk)' != 'true' and '$(RuntimeIdentifiers)' != '' and '$(RuntimeIdentifier)' == ''">
+    <UseCurrentRuntimeIdentifier>false</UseCurrentRuntimeIdentifier>
+    <AllowReadyToRunWithoutRuntimeIdentifier Condition="'$(AllowReadyToRunWithoutRuntimeIdentifier)' == ''">true</AllowReadyToRunWithoutRuntimeIdentifier>
+    <SelfContained Condition="'$(SelfContained)' == '' and '$(PublishAot)' == 'true' and '$(_IsPublishing)' == 'true'">false</SelfContained>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(UsingApplePackageSdk)' != 'true' and ('$(OutputType)' == 'Exe' or '$(IsAppExtension)' == 'true') and '$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+  </PropertyGroup>
+</Project>

@@ -295,6 +295,9 @@ Copyright (c) .NET Foundation. All rights reserved.
   <Import Project="$(AfterTargetFrameworkInferenceTargets)" Condition="$(AfterTargetFrameworkInferenceTargets) != ''" />
   <Import Project="$(MSBuildThisFileDirectory)Microsoft.NET.Sdk.PlatformPackages.targets"
           Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp' and '$(_TargetFrameworkVersionWithoutV)' != '' and '$(TargetPlatformIdentifier)' == 'android' and '$(_DisablePlatformPackages)' != 'true'" />
+  <Import Project="$(MSBuildThisFileDirectory)Microsoft.NET.Sdk.ApplePlatformPackages.targets"
+          Condition="'$(_DisablePlatformPackages)' != 'true' and '$(TargetFrameworkIdentifier)' == '.NETCoreApp' and '$(_TargetFrameworkVersionWithoutV)' != '' and $([MSBuild]::VersionEquals('$(_TargetFrameworkVersionWithoutV)', '12.0')) and
+                     ('$(TargetPlatformIdentifier)' == 'ios' or '$(TargetPlatformIdentifier)' == 'tvos' or '$(TargetPlatformIdentifier)' == 'maccatalyst' or '$(TargetPlatformIdentifier)' == 'macos')" />
 
   <PropertyGroup>
     <ProduceReferenceAssembly Condition="'$(ProduceReferenceAssembly)' == '' and '$(TargetFrameworkIdentifier)' == '.NETCoreApp' and $([MSBuild]::VersionGreaterThanOrEquals($(TargetFrameworkVersion), 5.0)) and ('$(ProduceOnlyReferenceAssembly)' != 'true') and '$(MSBuildProjectExtension)' != '.fsproj'" >true</ProduceReferenceAssembly>
