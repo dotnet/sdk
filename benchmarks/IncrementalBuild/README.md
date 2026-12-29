@@ -208,6 +208,47 @@ current-format runs and pairs sessions with the first CLI control matching
 the workload, layout and SDK. It can read the older seven- and eight-column
 files, but won't infer missing controls or calculate break-even for them.
 
+## Compare ordinary builds
+
+The [paired runner](PairedBuilds.cs) uses two explicit `dotnet` executable
+paths. It does not use the FastBuild session. Use matching SDK versions and
+isolated layouts; don't replace binaries beneath running servers. After
+building the driver above:
+
+```bash
+dotnet "$driver" paired "$control" "$candidate" --rounds 6 > lifecycle.csv
+dotnet "$driver" paired "$control" "$candidate" --rounds 4 --projects 200 --first-only > fresh-200.csv
+dotnet "$driver" paired "$control" "$candidate" --rounds 4 --cold > cold.csv
+dotnet "$driver" paired "$control" "$candidate" --rounds 1 --diagnostics > work.csv
+dotnet "$driver" paired "$control" "$control" --mode graph --first-only > graph.csv
+dotnet "$driver" paired "$control" "$control" --mode static-restore --first-only > restore.csv
+```
+
+Each round alternates which host goes first. Recreate sources at the same
+absolute path without `bin` or `obj` between hosts so PDBs can be compared.
+`fresh` times build including restore. Start over with only an untimed
+restore for `restored`, then measure no-op with and without implicit
+restore, and a shared body edit without restore. `--first-only` stops
+after the first build per host. `--cold` also stops there, disables MSBuild
+server and worker reuse and gives each build a new Roslyn pipe. Compiler
+startup is timed; private server shutdown isn't. OS and package caches can
+still be warm. No switches flush shared caches or stop shared servers.
+
+`--mode mt` (default) passes `-mt` on both sides. `--mode default` leaves
+threading to the SDK. `graph` and `static-restore` compare `-mt` with
+`-mt -graphBuild` or `-mt -p:RestoreUseStaticGraphEvaluation=true` on
+the second **variant**, not necessarily the second execution. Use the
+same host twice for switch comparisons. `--diagnostics` adds MSBuild
+performance summaries and checks compiler counts; keep these rows separate
+from timings. They count only work visible to the parent logger.
+
+Every timed build runs the app, checks its answer and hashes all `bin`
+files and promoted reference assemblies outside the build timer. The two
+hosts must agree byte for byte at each source revision, and no-op and
+restored outputs must match the fresh build. Only complete pairs are
+printed. This CSV includes engine hashes and uses its own schema, not
+`report`'s session format.
+
 ## Explain where time went
 
 Run profiles separately from the scorecard. Use a **new local directory**

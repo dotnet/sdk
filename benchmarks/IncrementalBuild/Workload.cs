@@ -9,6 +9,7 @@ namespace IncrementalBuild;
 internal sealed class Workload
 {
     private readonly string _framework;
+    private readonly string _dotnet;
     private readonly int _factor;
     private int _expected;
     private int _localDelta;
@@ -25,14 +26,16 @@ internal sealed class Workload
     public bool CommonOutput { get; }
     public string Expected => (_expected * _factor + _localDelta).ToString();
 
-    public Workload(string workspace, int projects, int files, bool commonOutput, int groups, bool libraryEntry = false)
+    public Workload(string workspace, int projects, int files, bool commonOutput, int groups, bool libraryEntry = false,
+        string dotnet = "dotnet")
     {
+        _dotnet = dotnet;
         Root = groups == 0 ? workspace : Directory.CreateDirectory(Path.Combine(workspace, "original")).FullName;
         OriginalProjects = projects;
         Projects = groups == 0 ? projects : groups + 2;
         Files = files;
         CommonOutput = commonOutput;
-        SdkVersion = Run("dotnet", ["--version"]).Trim();
+        SdkVersion = Run(_dotnet, ["--version"]).Trim();
         _framework = $"net{SdkVersion.Split('.')[0]}.0";
         string[] libraries = [.. Enumerable.Range(0, Math.Max(0, projects - 2)).Select(i => $"Library{i}")];
         if (libraries.Length > 0)
@@ -107,7 +110,7 @@ internal sealed class Workload
 
     public void Verify()
     {
-        string actual = Run("dotnet", [Path.Combine(Output, "App.dll")]).Trim();
+        string actual = Run(_dotnet, [Path.Combine(Output, "App.dll")]).Trim();
         if (actual != Expected)
         {
             throw new InvalidDataException($"Expected {Expected}, got {actual}");
@@ -128,7 +131,7 @@ internal sealed class Workload
         Console.Error.WriteLine($"Matched {after.Count} artifacts against SDK Rebuild.");
     }
 
-    private Dictionary<string, string> Artifacts()
+    internal Dictionary<string, string> Artifacts()
     {
         var folders = Directory.GetDirectories(Root);
         IEnumerable<string> outputs = CommonOutput ? [Output] : folders.Select(f => Path.Combine(f, "bin", "Debug"));
@@ -140,7 +143,7 @@ internal sealed class Workload
     private string[] BuildArguments(string[] options) =>
         ["build", Entry, "--tl:off", "-v:q", .. Deployment.LayoutOptions(Entry, CommonOutput), .. options];
 
-    public string Sdk(params string[] options) => Run("dotnet", BuildArguments(options));
+    public string Sdk(params string[] options) => Run(_dotnet, BuildArguments(options));
 
     public void TraceSdk(string prefix, bool inProcess = false)
     {

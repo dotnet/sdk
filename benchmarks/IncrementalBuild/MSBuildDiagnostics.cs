@@ -48,28 +48,32 @@ internal static class MSBuildDiagnostics
                 throw new InvalidDataException($"Missing MSBuild diagnostics for {name}.");
             }
 
-            string[] lines = output.ReplaceLineEndings("\n").Split('\n');
-            List<Row> evaluations = ReadRows(lines, "Project Evaluation");
-            // Project rows have indented per-target breakdowns. Don't count those calls twice.
-            List<Row> projects = ReadRows(lines, "Project").FindAll(row => row.Name.EndsWith(".csproj", StringComparison.Ordinal));
-            List<Row> targets = ReadRows(lines, "Target");
-            List<Row> tasks = ReadRows(lines, "Task");
-            Totals csc = Total(tasks.Where(row => row.Name == "Csc"));
-            Totals copy = Total(tasks.Where(row => row.Name == "Copy"));
-            if (evaluations.Count != app.Projects || projects.Count != app.Projects ||
-                csc.Calls != expectedCompilers || copy.Calls == 0)
-            {
-                throw new InvalidDataException($"Unexpected {name} profile: {evaluations.Count} evaluation rows, " +
-                    $"{projects.Count} project rows, {csc.Calls} Csc and {copy.Calls} Copy calls.");
-            }
-
-            return new Profile(wallMs, Total(evaluations), Total(projects), Total(targets), Total(tasks), csc, copy);
+            return Parse(app, name, output, wallMs, expectedCompilers);
         }
     }
 
+    internal static Profile Parse(Workload app, string name, string output, double wallMs, int expectedCompilers)
+    {
+        string[] lines = output.ReplaceLineEndings("\n").Split('\n');
+        List<Row> evaluations = ReadRows(lines, "Project Evaluation");
+        // Project rows have indented per-target breakdowns. Don't count those calls twice.
+        List<Row> projects = ReadRows(lines, "Project").FindAll(row => row.Name.EndsWith(".csproj", StringComparison.Ordinal));
+        List<Row> targets = ReadRows(lines, "Target");
+        List<Row> tasks = ReadRows(lines, "Task");
+        Totals csc = Total(tasks.Where(row => row.Name == "Csc"));
+        Totals copy = Total(tasks.Where(row => row.Name == "Copy"));
+        if (evaluations.Count != app.Projects || projects.Count != app.Projects ||
+            csc.Calls != expectedCompilers || copy.Calls == 0)
+        {
+            throw new InvalidDataException($"Unexpected {name} profile: {evaluations.Count} evaluation rows, " +
+                $"{projects.Count} project rows, {csc.Calls} Csc and {copy.Calls} Copy calls.");
+        }
+        return new Profile(wallMs, Total(evaluations), Total(projects), Total(targets), Total(tasks), csc, copy);
+    }
+
     private sealed record Row(string Name, long Calls, long Ms);
-    private sealed record Totals(long Calls, long InclusiveMs);
-    private sealed record Profile(double CliWallMs, Totals ProjectEvaluations, Totals Projects, Totals Targets,
+    internal sealed record Totals(long Calls, long InclusiveMs);
+    internal sealed record Profile(double CliWallMs, Totals ProjectEvaluations, Totals Projects, Totals Targets,
         Totals Tasks, Totals Csc, Totals Copy);
 
     private static Totals Total(IEnumerable<Row> rows) => new(rows.Sum(r => r.Calls), rows.Sum(r => r.Ms));
