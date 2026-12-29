@@ -4031,7 +4031,7 @@
         "CA2029": {
           "id": "CA2029",
           "shortDescription": "Do not set the apartment state of a running thread",
-          "fullDescription": "The apartment state of a thread can only be set before the thread starts. The 'STAThread' attribute takes effect only on the synchronous entry point of an application; on any other method, including an async 'Main' method, it is ignored and the method runs in the multithreaded apartment. Calling 'SetApartmentState' or 'TrySetApartmentState' on the current thread to request a single-threaded apartment fails because the thread is already running, and in an async method, code after an 'await' can resume on a different thread. To run code in a single-threaded apartment, mark a synchronous 'Main' method with 'STAThread', or call 'SetApartmentState' on a new thread before starting it.",
+          "fullDescription": "Set the apartment state of a thread before the thread starts. The 'STAThread' attribute takes effect only on an entry point that returns void or an integer; on any other method, including a 'Main' method that returns a task, it is ignored and the method runs in the multithreaded apartment. Calling 'SetApartmentState' or 'TrySetApartmentState' on the current thread to request a single-threaded apartment fails unless the state is set to 'Unknown' first, and in an async method, code after an 'await' can resume on a different thread. To run code in a single-threaded apartment, mark a synchronous 'Main' method with 'STAThread', or call 'SetApartmentState' on a new thread before starting it.",
           "defaultLevel": "warning",
           "helpUri": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2029",
           "properties": {
