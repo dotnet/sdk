@@ -280,7 +280,7 @@ Copyright (c) .NET Foundation. All rights reserved.
           Condition="'@(FrameworkReference)' != ''"
           Returns="@(ResolvedFrameworkReference)">
 
-    <GetPackageDirectory
+    <GetPackageDirectory Condition="'@(TargetingPack)' != ''"
       Items="@(TargetingPack)"
       PackageFolders="@(AssetsFilePackageFolder)">
 
@@ -294,7 +294,7 @@ Copyright (c) .NET Foundation. All rights reserved.
       </ResolvedTargetingPack>
     </ItemGroup>
 
-    <GetPackageDirectory
+    <GetPackageDirectory Condition="'@(AppHostPack)' != ''"
       Items="@(AppHostPack)"
       PackageFolders="@(AssetsFilePackageFolder)">
 
@@ -302,7 +302,7 @@ Copyright (c) .NET Foundation. All rights reserved.
 
     </GetPackageDirectory>
 
-    <GetPackageDirectory
+    <GetPackageDirectory Condition="'@(SingleFileHostPack)' != ''"
       Items="@(SingleFileHostPack)"
       PackageFolders="@(AssetsFilePackageFolder)">
 
@@ -310,7 +310,7 @@ Copyright (c) .NET Foundation. All rights reserved.
 
     </GetPackageDirectory>
 
-    <GetPackageDirectory
+    <GetPackageDirectory Condition="'@(Crossgen2Pack)' != ''"
       Items="@(Crossgen2Pack)"
       PackageFolders="@(AssetsFilePackageFolder)">
 
@@ -318,21 +318,21 @@ Copyright (c) .NET Foundation. All rights reserved.
 
     </GetPackageDirectory>
 
-    <GetPackageDirectory
+    <GetPackageDirectory Condition="'@(HostILCompilerPack)' != ''"
       Items="@(HostILCompilerPack)"
       PackageFolders="@(AssetsFilePackageFolder)">
 
       <Output TaskParameter="Output" ItemName="ResolvedILCompilerPack" />
     </GetPackageDirectory>
 
-    <GetPackageDirectory
+    <GetPackageDirectory Condition="'@(TargetILCompilerPack)' != ''"
       Items="@(TargetILCompilerPack)"
       PackageFolders="@(AssetsFilePackageFolder)">
 
       <Output TaskParameter="Output" ItemName="ResolvedTargetILCompilerPack" />
     </GetPackageDirectory>
 
-    <GetPackageDirectory
+    <GetPackageDirectory Condition="'@(PackAsToolShimAppHostPack)' != ''"
       Items="@(PackAsToolShimAppHostPack)"
       PackageFolders="@(AssetsFilePackageFolder)">
 
@@ -340,7 +340,7 @@ Copyright (c) .NET Foundation. All rights reserved.
 
     </GetPackageDirectory>
 
-    <GetPackageDirectory
+    <GetPackageDirectory Condition="'@(ComHostPack)' != ''"
       Items="@(ComHostPack)"
       PackageFolders="@(AssetsFilePackageFolder)">
 
@@ -348,7 +348,7 @@ Copyright (c) .NET Foundation. All rights reserved.
 
     </GetPackageDirectory>
 
-    <GetPackageDirectory
+    <GetPackageDirectory Condition="'@(IjwHostPack)' != ''"
      Items="@(IjwHostPack)"
      PackageFolders="@(AssetsFilePackageFolder)">
 
@@ -401,7 +401,7 @@ Copyright (c) .NET Foundation. All rights reserved.
       <IjwHostSourcePath>@(ResolvedIjwHostPack->'%(Path)')</IjwHostSourcePath>
     </PropertyGroup>
 
-    <GetPackageDirectory
+    <GetPackageDirectory Condition="'@(RuntimePack)' != ''"
       Items="@(RuntimePack)"
       PackageFolders="@(AssetsFilePackageFolder)">
 
