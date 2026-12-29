@@ -193,7 +193,7 @@ namespace Microsoft.NetCore.Analyzers.Performance
             => operation switch
             {
                 ILocalReferenceOperation or IParameterReferenceOperation => true,
-                IFieldReferenceOperation field => field.Field.IsStatic || field.Instance is IInstanceReferenceOperation,
+                IFieldReferenceOperation field => field.Field.IsStatic || field.Instance is IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance },
                 _ => false,
             };
 

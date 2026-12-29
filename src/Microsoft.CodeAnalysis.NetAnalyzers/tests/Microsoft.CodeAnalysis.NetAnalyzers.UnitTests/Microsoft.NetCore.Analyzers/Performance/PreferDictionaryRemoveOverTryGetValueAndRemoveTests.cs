@@ -1021,6 +1021,31 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 """);
         }
 
+        [TestMethod]
+        [DataRow(".Entries.TryGetValue(key, value)", "Entries.Remove(key)", DisplayName = "Dictionary of the With object, then own, VB")]
+        [DataRow("Entries.TryGetValue(key, value)", ".Entries.Remove(key)", DisplayName = "Own dictionary, then of the With object, VB")]
+        [DataRow("Entries.TryGetValue(.Name, value)", "Entries.Remove(Name)", DisplayName = "Key of the With object, then own, VB")]
+        public async Task DifferentObjectsInWithBlock_NoDiagnostic_VB(string condition, string statement)
+        {
+            await VerifyVBAsync($"""
+                Imports System.Collections.Generic
+
+                Class Node
+                    Public Entries As New Dictionary(Of String, Node)
+                    Public Name As String = ""
+
+                    Sub M(other As Node, key As String)
+                        Dim value As Node = Nothing
+                        With other
+                            If {condition} Then
+                                {statement}
+                            End If
+                        End With
+                    End Sub
+                End Class
+                """);
+        }
+
         private Task VerifyCSAsync(string source, string fixedSource, ReferenceAssemblies referenceAssemblies = null, OutputKind outputKind = OutputKind.DynamicallyLinkedLibrary)
             => new VerifyCS.Test
             {
