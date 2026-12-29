@@ -152,6 +152,18 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
                         JsonDocument TransferOwnership(string input) => JsonDocument.Parse(input);
 
+                        void UseParsedValue(ref Utf8JsonReader reader)
+                        {
+                            JsonElement element = {|#2:JsonDocument.ParseValue(ref reader)|}.RootElement;
+                            Console.WriteLine(element.ValueKind);
+                        }
+
+                        JsonElement ParseValueAndDispose(ref Utf8JsonReader reader)
+                        {
+                            using (var document = JsonDocument.ParseValue(ref reader))
+                                return document.RootElement.Clone();
+                        }
+
                         void ParseDoesNotTakeStreamOwnership(string path)
                         {
                             var stream = {|#1:File.OpenRead(path)|};
@@ -163,6 +175,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     VerifyCS.Diagnostic(DisposeObjectsBeforeLosingScope.NotDisposedRule).WithLocation(0).WithArguments("JsonDocument.Parse(input)"),
                     VerifyCS.Diagnostic(DisposeObjectsBeforeLosingScope.NotDisposedRule).WithLocation(1).WithArguments("File.OpenRead(path)"),
+                    VerifyCS.Diagnostic(DisposeObjectsBeforeLosingScope.NotDisposedRule).WithLocation(2).WithArguments("JsonDocument.ParseValue(ref reader)"),
                 },
             }.RunAsync(CancellationToken.None);
         }

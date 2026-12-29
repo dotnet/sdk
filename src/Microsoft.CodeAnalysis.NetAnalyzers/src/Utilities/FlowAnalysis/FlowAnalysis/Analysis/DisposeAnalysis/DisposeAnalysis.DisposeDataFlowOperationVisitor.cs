@@ -260,7 +260,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.DisposeAnalysis
 
                 var containingTypeName = method.Name switch
                 {
-                    "Parse" => WellKnownTypeNames.SystemTextJsonJsonDocument,
+                    "Parse" or "ParseValue" => WellKnownTypeNames.SystemTextJsonJsonDocument,
                     "GetCurrentProcess" or "GetProcessById" => WellKnownTypeNames.SystemDiagnosticsProcess,
                     _ => null,
                 };
