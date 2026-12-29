@@ -164,6 +164,35 @@ namespace Microsoft.Extensions.Logging.Analyzer
             await TriggerCodeAsync(expression);
         }
 
+        [TestMethod, WorkItem(7150, "https://github.com/dotnet/roslyn-analyzers/issues/7150")]
+        public async Task CA1848IgnoresUserDefinedLoggerExtensionsAsync()
+        {
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = AdditionalMetadataReferences.DefaultWithMELogging,
+                TestCode = """
+                    using System;
+
+                    namespace Microsoft.Extensions.Logging
+                    {
+                        public static class LoggerExtensions
+                        {
+                            private static readonly Action<ILogger, string, Exception> s_message =
+                                LoggerMessage.Define<string>(LogLevel.Trace, new EventId(1), "Hello {Name}");
+
+                            public static void Greeting(this ILogger logger, string name) =>
+                                s_message(logger, name, null);
+                        }
+
+                        public static class C
+                        {
+                            public static void Run(ILogger logger) => logger?.Greeting("Ada");
+                        }
+                    }
+                    """,
+            }.RunAsync(CancellationToken.None);
+        }
+
         public static IEnumerable<object[]> GenerateTemplateAndDefineUsageIgnoresCA1848ForBeginScope(string template, string arguments)
         {
             return GenerateTemplateUsages(template, arguments, ignoreCA1848ForBeginScope: true).Concat(GenerateDefineUsages(template));

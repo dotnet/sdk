@@ -4,6 +4,7 @@
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Testing;
+using Test.Utilities;
 using VerifyCS = Test.Utilities.CSharpCodeFixVerifier<
     Microsoft.NetCore.CSharp.Analyzers.Runtime.CSharpDetectPreviewFeatureAnalyzer,
     Microsoft.CodeAnalysis.Testing.EmptyCodeFixProvider>;
@@ -15,6 +16,56 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 {
     public partial class DetectPreviewFeatureUnitTests
     {
+        public TestContext TestContext { get; set; }
+
+        [TestMethod]
+        [WorkItem(6312, "https://github.com/dotnet/roslyn-analyzers/issues/6312")]
+        public async Task DetectsInternalPreviewAttributeFromReferencedAssemblyAsync()
+        {
+            var test = SetupDependencyAndTestCSWithOneSourceFile(
+                """
+                using System.Runtime.Versioning;
+
+                public class Consumer
+                {
+                    public void Call() => {|#0:Library.PreviewApi()|};
+
+                    [RequiresPreviewFeatures]
+                    public void OptedInCall() => Library.PreviewApi();
+
+                    public void SafeCall() => Library.StableApi();
+                }
+                """,
+                """
+                using System;
+
+                namespace System.Runtime.Versioning
+                {
+                    internal sealed class RequiresPreviewFeaturesAttribute : Attribute
+                    {
+                        public RequiresPreviewFeaturesAttribute(string message) { }
+                    }
+                }
+
+                namespace Other
+                {
+                    internal sealed class RequiresPreviewFeaturesAttribute : Attribute { }
+                }
+
+                public static class Library
+                {
+                    [System.Runtime.Versioning.RequiresPreviewFeatures("Requires library preview.")]
+                    public static void PreviewApi() { }
+
+                    [Other.RequiresPreviewFeatures]
+                    public static void StableApi() { }
+                }
+                """);
+            test.ExpectedDiagnostics.Add(VerifyCS.Diagnostic(DetectPreviewFeatureAnalyzer.GeneralPreviewFeatureAttributeRuleWithCustomMessage)
+                .WithLocation(0).WithArguments("PreviewApi", DetectPreviewFeatureAnalyzer.DefaultURL, "Requires library preview."));
+            await test.RunAsync(TestContext.CancellationToken);
+        }
+
         private static VerifyCS.Test TestCS(string csInput)
         {
             return new VerifyCS.Test

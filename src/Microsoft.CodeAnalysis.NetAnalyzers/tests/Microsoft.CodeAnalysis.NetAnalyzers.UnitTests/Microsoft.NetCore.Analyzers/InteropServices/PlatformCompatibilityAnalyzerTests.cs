@@ -22,6 +22,124 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
     {
         private const string s_msBuildPlatforms = "build_property._SupportedPlatformList=windows,browser,macOS,maccatalyst, ios, linux;\nbuild_property.TargetFramework=net5.0\nbuild_property.TargetFrameworkIdentifier=.NETCoreApp\nbuild_property.TargetFrameworkVersion=v5.0";
 
+        [TestMethod]
+        [WorkItem(7350, "https://github.com/dotnet/roslyn-analyzers/issues/7350")]
+        public async Task PlatformRestrictedOperatorsCSharpAsync()
+        {
+            await VerifyAnalyzerCSAsync("""
+                using System;
+                using System.Runtime.Versioning;
+
+                public struct C
+                {
+                    [SupportedOSPlatform("windows")]
+                    public static explicit operator int(C value) => 0;
+
+                    [SupportedOSPlatform("windows")]
+                    public static implicit operator string(C value) => "";
+
+                    [SupportedOSPlatform("windows")]
+                    public static C operator +(C left, C right) => left;
+
+                    [SupportedOSPlatform("windows")]
+                    public static C operator -(C value) => value;
+
+                    [SupportedOSPlatform("windows")]
+                    public static C operator ++(C value) => value;
+
+                    public static void Call(C a, C b)
+                    {
+                        _ = [|(int)a|];
+                        string s = [|a|];
+                        _ = [|a + b|];
+                        _ = [|-a|];
+                        [|a += b|];
+                        [|a++|];
+                        _ = 1 + 2;
+
+                        if (OperatingSystem.IsWindows())
+                        {
+                            _ = (int)a;
+                            string windows = a;
+                            _ = a + b;
+                            _ = -a;
+                            a += b;
+                            a++;
+                        }
+                    }
+                }
+                """);
+        }
+
+        [TestMethod]
+        [WorkItem(7350, "https://github.com/dotnet/roslyn-analyzers/issues/7350")]
+        public async Task PlatformRestrictedOperatorsVisualBasicAsync()
+        {
+            await VerifyAnalyzerVBAsync("""
+                Imports System
+                Imports System.Runtime.Versioning
+
+                Public Structure C
+                    <SupportedOSPlatform("windows")>
+                    Public Shared Widening Operator CType(value As C) As String
+                        Return ""
+                    End Operator
+
+                    <SupportedOSPlatform("windows")>
+                    Public Shared Operator +(left As C, right As C) As C
+                        Return left
+                    End Operator
+
+                    Public Shared Sub UseOperators(a As C, b As C)
+                        Dim text As String = [|a|]
+                        Dim sum = [|a + b|]
+
+                        If OperatingSystem.IsWindows() Then
+                            text = a
+                            sum = a + b
+                        End If
+                    End Sub
+                End Structure
+                """);
+        }
+
+        [TestMethod]
+        public async Task PlatformRestrictedCompoundAssignmentConversionAsync()
+        {
+            await VerifyAnalyzerCSAsync("""
+                using System;
+                using System.Runtime.Versioning;
+
+                public struct C
+                {
+                    public static int operator +(C left, C right) => 0;
+
+                    [SupportedOSPlatform("windows")]
+                    public static implicit operator C(int value) => default;
+
+                    [SupportedOSPlatform("windows")]
+                    public static implicit operator int(C value) => 0;
+
+                    public static void Call(C left, C right, D other)
+                    {
+                        [|left += right|];
+                        [|left += other|];
+
+                        if (OperatingSystem.IsWindows())
+                        {
+                            left += right;
+                            left += other;
+                        }
+                    }
+                }
+
+                public struct D
+                {
+                    public static C operator +(int left, D right) => default;
+                }
+                """);
+        }
+
         [TestMethod, Ignore("TODO need to be fixed: Test for for wrong arguments, not sure how to report the Compiler error diagnostic")]
         public async Task TestOsPlatformAttributesWithNonStringArgumentAsync()
         {

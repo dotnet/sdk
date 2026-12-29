@@ -807,6 +807,43 @@ public class Test
         }
 
         [TestMethod]
+        [WorkItem(54740, "https://github.com/dotnet/sdk/issues/54740")]
+        public async Task TestConstructorArgumentsAsync()
+        {
+            await TestCSAsync("""
+                using System;
+                using System.Diagnostics.CodeAnalysis;
+
+                public class C
+                {
+                    public C([ConstantExpected(Min = 3, Max = 4)] int value) { }
+                    public C() : this({|#0:0|}) { }
+
+                    public static void M(int value)
+                    {
+                        _ = new C(3);
+                        _ = new C({|#1:0|});
+                        _ = new C({|#2:value|});
+                    }
+                }
+
+                [Intent(true)]
+                [Intent({|#3:false|})]
+                public class D { }
+
+                [AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
+                public sealed class IntentAttribute : Attribute
+                {
+                    public IntentAttribute([ConstantExpected(Min = true)] bool value) { }
+                }
+                """,
+                VerifyCS.Diagnostic(ConstantExpectedAnalyzer.CA1857.ConstantOutOfBoundsRule).WithLocation(0).WithArguments("3", "4"),
+                VerifyCS.Diagnostic(ConstantExpectedAnalyzer.CA1857.ConstantOutOfBoundsRule).WithLocation(1).WithArguments("3", "4"),
+                VerifyCS.Diagnostic(ConstantExpectedAnalyzer.CA1857.ConstantNotConstantRule).WithLocation(2),
+                VerifyCS.Diagnostic(ConstantExpectedAnalyzer.CA1857.ConstantOutOfBoundsRule).WithLocation(3).WithArguments("True", "True"));
+        }
+
+        [TestMethod]
         [DataRow("sbyte", "AEnum.Three", "AEnum.Four", "AEnum.Five")]
         [DataRow("short", "AEnum.Three", "AEnum.Four", "AEnum.Five")]
         [DataRow("int", "AEnum.Three", "AEnum.Four", "AEnum.Five")]

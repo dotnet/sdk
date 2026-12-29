@@ -107,9 +107,9 @@ namespace Microsoft.NetCore.Analyzers.Runtime
             {
                 var wellKnownTypeProvider = WellKnownTypeProvider.GetOrCreate(context.Compilation);
 
-                if (!wellKnownTypeProvider.TryGetOrCreateTypeByMetadataName(WellKnownTypeNames.MicrosoftExtensionsLoggingLoggerExtensions, out var loggerExtensionsType) ||
-                    !wellKnownTypeProvider.TryGetOrCreateTypeByMetadataName(WellKnownTypeNames.MicrosoftExtensionsLoggingILogger, out var loggerType) ||
-                    !wellKnownTypeProvider.TryGetOrCreateTypeByMetadataName(WellKnownTypeNames.MicrosoftExtensionsLoggingLoggerMessage, out var loggerMessageType))
+                if (!wellKnownTypeProvider.TryGetOrCreateTypeByMetadataName(WellKnownTypeNames.MicrosoftExtensionsLoggingILogger, out var loggerType) ||
+                    loggerType.ContainingAssembly.GetTypeByMetadataName(WellKnownTypeNames.MicrosoftExtensionsLoggingLoggerExtensions) is not { } loggerExtensionsType ||
+                    loggerType.ContainingAssembly.GetTypeByMetadataName(WellKnownTypeNames.MicrosoftExtensionsLoggingLoggerMessage) is not { } loggerMessageType)
                 {
                     return;
                 }

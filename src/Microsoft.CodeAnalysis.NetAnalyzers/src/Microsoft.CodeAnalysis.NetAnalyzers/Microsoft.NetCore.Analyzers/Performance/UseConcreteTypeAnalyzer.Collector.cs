@@ -392,7 +392,8 @@ namespace Microsoft.NetCore.Analyzers.Performance
             /// </summary>
             public void HandleReturn(IReturnOperation op)
             {
-                if (op.ReturnedValue != null)
+                // In VB, the syntax of an implicit lambda return can be outside the lambda's semantic scope.
+                if (op.ReturnedValue != null && !op.IsWithinLambdaOrLocalFunction(out _))
                 {
                     var c = op.SemanticModel!.GetEnclosingSymbol(op.Syntax.SpanStart);
 

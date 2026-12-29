@@ -330,12 +330,18 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
                 AnalyzeOperation(context.Operation, context, platformSpecificOperations, platformSpecificMembers,
                     msBuildPlatforms, notSupportedExceptionType, crossPlatform, relatedPlatforms);
             },
+            OperationKind.Binary,
+            OperationKind.CompoundAssignment,
+            OperationKind.Conversion,
+            OperationKind.Decrement,
+            OperationKind.Increment,
             OperationKind.MethodReference,
             OperationKind.EventReference,
             OperationKind.FieldReference,
             OperationKind.Invocation,
             OperationKind.ObjectCreation,
-            OperationKind.PropertyReference);
+            OperationKind.PropertyReference,
+            OperationKind.Unary);
 
             context.RegisterOperationBlockEndAction(context =>
             {
@@ -1291,6 +1297,11 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
                 IObjectCreationOperation cOperation => cOperation.Constructor,
                 IFieldReferenceOperation fOperation => IsWithinConditionalOperation(fOperation) ? null : fOperation.Field,
                 IMemberReferenceOperation mOperation => mOperation.Member,
+                IBinaryOperation binary => binary.OperatorMethod,
+                ICompoundAssignmentOperation compoundAssignment => compoundAssignment.OperatorMethod,
+                IConversionOperation conversion => conversion.OperatorMethod,
+                IIncrementOrDecrementOperation incrementOrDecrement => incrementOrDecrement.OperatorMethod,
+                IUnaryOperation unary => unary.OperatorMethod,
                 _ => null,
             };
 
@@ -1337,6 +1348,15 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
              ConcurrentDictionary<ISymbol, PlatformAttributes> platformSpecificMembers, ImmutableArray<string> msBuildPlatforms,
              ITypeSymbol? notSupportedExceptionType, bool crossPlatform, SmallDictionary<string, (string relatedPlatform, bool isSubset)> relatedPlatforms)
         {
+            var symbol = GetOperationSymbol(operation);
+            var compoundAssignment = operation as ICompoundAssignmentOperation;
+            var inConversion = compoundAssignment?.InConversion.MethodSymbol;
+            var outConversion = compoundAssignment?.OutConversion.MethodSymbol;
+            if (symbol is null && inConversion is null && outConversion is null)
+            {
+                return;
+            }
+
             if (operation.Parent is IArgumentOperation argumentOperation && UsedInCreatingNotSupportedException(argumentOperation, notSupportedExceptionType))
             {
                 return;
@@ -1348,42 +1368,47 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
                 return;
             }
 
-            var symbol = GetOperationSymbol(operation);
+            CheckOperationSymbol(symbol);
+            CheckOperationSymbol(inConversion);
+            CheckOperationSymbol(outConversion);
 
-            if (symbol == null || symbol is ITypeSymbol type && type.SpecialType != SpecialType.None)
+            void CheckOperationSymbol(ISymbol? symbol)
             {
-                return;
-            }
-
-            CheckOperationAttributes(symbol, checkParents: true);
-
-            if (symbol is IPropertySymbol property)
-            {
-                foreach (var accessor in GetPropertyAccessors(property, operation))
+                if (symbol == null || symbol is ITypeSymbol type && type.SpecialType != SpecialType.None)
                 {
+                    return;
+                }
+
+                CheckOperationAttributes(symbol, checkParents: true);
+
+                if (symbol is IPropertySymbol property)
+                {
+                    foreach (var accessor in GetPropertyAccessors(property, operation))
+                    {
+                        if (accessor != null)
+                        {
+                            CheckOperationAttributes(accessor, checkParents: false);
+                        }
+                    }
+                }
+                else if (symbol is IEventSymbol iEvent)
+                {
+                    var accessor = GetEventAccessor(iEvent, operation);
+
                     if (accessor != null)
                     {
                         CheckOperationAttributes(accessor, checkParents: false);
                     }
                 }
-            }
-            else if (symbol is IEventSymbol iEvent)
-            {
-                var accessor = GetEventAccessor(iEvent, operation);
-
-                if (accessor != null)
+                else if (symbol is IMethodSymbol method && method.IsGenericMethod)
                 {
-                    CheckOperationAttributes(accessor, checkParents: false);
+                    CheckTypeArguments(method.TypeArguments);
                 }
-            }
-            else if (symbol is IMethodSymbol method && method.IsGenericMethod)
-            {
-                CheckTypeArguments(method.TypeArguments);
-            }
 
-            if (symbol.ContainingSymbol is INamedTypeSymbol namedType && namedType.IsGenericType)
-            {
-                CheckTypeArguments(namedType.TypeArguments);
+                if (symbol.ContainingSymbol is INamedTypeSymbol namedType && namedType.IsGenericType)
+                {
+                    CheckTypeArguments(namedType.TypeArguments);
+                }
             }
 
             void CheckTypeArguments(ImmutableArray<ITypeSymbol> typeArguments)
