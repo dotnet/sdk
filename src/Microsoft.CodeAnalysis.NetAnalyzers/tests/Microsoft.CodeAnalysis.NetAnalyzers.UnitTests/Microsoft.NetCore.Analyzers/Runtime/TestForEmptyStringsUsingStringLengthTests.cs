@@ -13,6 +13,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class TestForEmptyStringsUsingStringLengthTests
     {
+        public TestContext TestContext { get; set; }
+
         #region Helper methods
 
         private DiagnosticResult CSharpResult(int line, int column)
@@ -50,7 +52,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 CSharpResult(11, 9),
                 CSharpResult(12, 9),
                 CSharpResult(13, 9),
@@ -82,7 +84,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 CSharpResult(11, 9),
                 CSharpResult(12, 9),
                 CSharpResult(15, 9),
@@ -108,7 +110,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 CSharpResult(9, 13),
                 CSharpResult(10, 13),
                 CSharpResult(11, 13),
@@ -134,7 +136,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         var q2 = strings.Where(s => s.Equals(""));
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
     }
 }

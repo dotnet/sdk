@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     [TestClass]
     public class PreferHashDataOverComputeHashTests
     {
+        public TestContext TestContext { get; set; }
+
         private const string HashTypeMD5 = "MD5";
         private const string HashTypeSHA1 = "SHA1";
         private const string HashTypeSHA256 = "SHA256";
@@ -31,7 +33,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -61,7 +63,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string vbInput = $$"""
                     Imports System
@@ -89,7 +91,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -124,7 +126,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string vbInput = $$"""
                     Imports System
@@ -156,7 +158,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -186,7 +188,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string vbInput = $$"""
                     Imports System
@@ -214,7 +216,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -305,7 +307,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string vbInput = $$"""
                     Imports System
@@ -382,7 +384,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -473,7 +475,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string vbInput = $$"""
                     Imports System
@@ -550,7 +552,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -661,7 +663,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string vbInput = $$"""
                     Imports System
@@ -755,7 +757,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -848,7 +850,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string vbInput = $$"""
                     Imports System
@@ -930,7 +932,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -1026,7 +1028,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string vbInput = $$"""
                     Imports System
@@ -1111,7 +1113,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -1228,7 +1230,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string vbInput = $$"""
                     Imports System
@@ -1325,7 +1327,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -1417,7 +1419,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -1486,7 +1488,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string vbInput = $$"""
                     Imports System
@@ -1559,7 +1561,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -1658,7 +1660,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string vbInput = $$"""
                     Imports System
@@ -1743,7 +1745,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -1842,7 +1844,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string vbInput = $$"""
                     Imports System
@@ -1927,7 +1929,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -2026,7 +2028,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string vbInput = $$"""
                     Imports System
@@ -2116,7 +2118,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -2145,7 +2147,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -2235,7 +2237,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string vbInput = $$"""
                     Imports System
@@ -2311,7 +2313,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -2389,7 +2391,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string vbInput = $$"""
                     Imports System
@@ -2455,7 +2457,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -2571,7 +2573,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string vbInput = $$"""
                     Imports System
@@ -2667,7 +2669,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -2765,7 +2767,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
 
@@ -2843,7 +2845,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string vbInput = $$"""
                     Imports System
@@ -2927,7 +2929,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -3025,7 +3027,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await TestWithType(HashTypeSHA384);
             await TestWithType(HashTypeSHA512);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string vbInput = $$"""
                     Imports System
@@ -3106,7 +3108,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
         {
             await TestWithType(HashTypeMD5);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string csInput = $$"""
                     using System;
@@ -3181,7 +3183,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
         {
             await TestWithType(HashTypeMD5);
 
-            static async Task TestWithType(string hashType)
+            async Task TestWithType(string hashType)
             {
                 string vbInput = $$"""
                     Imports System
@@ -3274,13 +3276,13 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             return test;
         }
 
-        private static async Task TestCSAsync(string source)
+        private async Task TestCSAsync(string source)
         {
-            await GetTestCS(source, source, ReferenceAssemblies.Net.Net50).RunAsync(CancellationToken.None);
-            await GetTestCS(source, source, ReferenceAssemblies.NetCore.NetCoreApp31).RunAsync(CancellationToken.None);
+            await GetTestCS(source, source, ReferenceAssemblies.Net.Net50).RunAsync(TestContext.CancellationToken);
+            await GetTestCS(source, source, ReferenceAssemblies.NetCore.NetCoreApp31).RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task TestCSAsync(string source, string corrected, params DiagnosticResult[] diagnosticResults)
+        private async Task TestCSAsync(string source, string corrected, params DiagnosticResult[] diagnosticResults)
         {
             var test = GetTestCS(source, corrected, ReferenceAssemblies.Net.Net50);
 
@@ -3290,11 +3292,11 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 test.ExpectedDiagnostics.Add(expected);
             }
 
-            await test.RunAsync(CancellationToken.None);
-            await GetTestCS(source, source, ReferenceAssemblies.NetCore.NetCoreApp31).RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
+            await GetTestCS(source, source, ReferenceAssemblies.NetCore.NetCoreApp31).RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task TestCSTopLevelAsync(string source, string corrected, params DiagnosticResult[] diagnosticResults)
+        private async Task TestCSTopLevelAsync(string source, string corrected, params DiagnosticResult[] diagnosticResults)
         {
             var test = GetTestTopLevelCS(source, corrected, ReferenceAssemblies.Net.Net80);
 
@@ -3304,7 +3306,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 test.ExpectedDiagnostics.Add(expected);
             }
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         private static VerifyVB.Test GetTestVB(string source, string corrected, ReferenceAssemblies referenceAssemblies)
@@ -3319,13 +3321,13 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             return test;
         }
 
-        private static async Task TestVBAsync(string source)
+        private async Task TestVBAsync(string source)
         {
-            await GetTestVB(source, source, ReferenceAssemblies.Net.Net50).RunAsync(CancellationToken.None);
-            await GetTestVB(source, source, ReferenceAssemblies.NetCore.NetCoreApp31).RunAsync(CancellationToken.None);
+            await GetTestVB(source, source, ReferenceAssemblies.Net.Net50).RunAsync(TestContext.CancellationToken);
+            await GetTestVB(source, source, ReferenceAssemblies.NetCore.NetCoreApp31).RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task TestVBAsync(string source, string corrected, params DiagnosticResult[] diagnosticResults)
+        private async Task TestVBAsync(string source, string corrected, params DiagnosticResult[] diagnosticResults)
         {
             var test = GetTestVB(source, corrected, ReferenceAssemblies.Net.Net50);
 
@@ -3335,8 +3337,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 test.ExpectedDiagnostics.Add(expected);
             }
 
-            await test.RunAsync(CancellationToken.None);
-            await GetTestVB(source, source, ReferenceAssemblies.NetCore.NetCoreApp31).RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
+            await GetTestVB(source, source, ReferenceAssemblies.NetCore.NetCoreApp31).RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult[] GetChainedCSDiagnostics(string hashAlgorithmTypeName)

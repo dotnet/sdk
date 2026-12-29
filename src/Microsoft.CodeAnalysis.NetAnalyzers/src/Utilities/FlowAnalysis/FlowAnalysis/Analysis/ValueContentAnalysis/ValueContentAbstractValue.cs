@@ -155,19 +155,24 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.ValueContentAnalysis
         protected override bool ComputeEqualsByHashCodeParts(CacheBasedEquatable<ValueContentAbstractValue> obj)
         {
             var other = (ValueContentAbstractValue)obj;
-            return HashUtilities.Combine(LiteralValues) == HashUtilities.Combine(other.LiteralValues)
-                && NonLiteralState.GetHashCode() == other.NonLiteralState.GetHashCode();
+            return NonLiteralState == other.NonLiteralState
+                && LiteralValues.SetEqualsSet(other.LiteralValues);
         }
 
         /// <summary>
-        /// Performs the union of this state and the other state 
-        /// and returns a new <see cref="ValueContentAbstractValue"/> with the result.
+        /// Performs the union of this state and the other state,
+        /// reusing an existing <see cref="ValueContentAbstractValue"/> when unchanged.
         /// </summary>
         internal ValueContentAbstractValue Merge(ValueContentAbstractValue otherState)
         {
             if (otherState == null)
             {
                 throw new ArgumentNullException(nameof(otherState));
+            }
+
+            if (ReferenceEquals(this, otherState))
+            {
+                return LiteralValues.Count > LiteralsBound ? MayBeContainsNonLiteralState : this;
             }
 
             ImmutableHashSet<object?> mergedLiteralValues = LiteralValues.AddRange(otherState.LiteralValues);
@@ -177,6 +182,16 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.ValueContentAnalysis
             }
 
             ValueContainsNonLiteralState mergedNonLiteralState = Merge(NonLiteralState, otherState.NonLiteralState);
+            if (ReferenceEquals(mergedLiteralValues, LiteralValues) && mergedNonLiteralState == NonLiteralState)
+            {
+                return this;
+            }
+
+            if (ReferenceEquals(mergedLiteralValues, otherState.LiteralValues) && mergedNonLiteralState == otherState.NonLiteralState)
+            {
+                return otherState;
+            }
+
             return Create(mergedLiteralValues, mergedNonLiteralState);
         }
 
@@ -262,7 +277,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.ValueContentAnalysis
             }
 
             // Merge Literals
-            var builder = PooledHashSet<object?>.GetInstance();
+            using var builder = PooledHashSet<object?>.GetInstance();
             foreach (var leftLiteral in LiteralValues)
             {
                 foreach (var rightLiteral in otherState.LiteralValues)
@@ -273,10 +288,14 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.ValueContentAnalysis
                     }
 
                     builder.Add(result);
+                    if (builder.Count > LiteralsBound)
+                    {
+                        return MayBeContainsNonLiteralState;
+                    }
                 }
             }
 
-            ImmutableHashSet<object?> mergedLiteralValues = builder.ToImmutableAndFree();
+            ImmutableHashSet<object?> mergedLiteralValues = builder.ToImmutable();
             ValueContainsNonLiteralState mergedNonLiteralState = Merge(NonLiteralState, otherState.NonLiteralState);
 
             return Create(mergedLiteralValues, mergedNonLiteralState);

@@ -18,6 +18,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class SealInternalTypesTests
     {
+        public TestContext TestContext { get; set; }
+
         // NOTE: 'SealInternalTypes' analyzer reports a compilation end diagnostic.
         //       Code fixes are not yet supported for compilation end diagnostics,
         //       hence 'SealInternalTypesFixer' is a no-op right now.
@@ -44,7 +46,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(Rule).WithArguments("C").WithLocation(0),
                 },
                 FixedCode = fixedSource,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -70,7 +72,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyVB.Diagnostic(Rule).WithArguments("C").WithLocation(0),
                 },
                 FixedCode = fixedSource,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -98,7 +100,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(Rule).WithArguments("C").WithLocation(0),
                 },
                 FixedCode = fixedSource,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -128,7 +130,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(Rule).WithArguments("C").WithLocation(0),
                 },
                 FixedCode = fixedSource,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -158,7 +160,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyVB.Diagnostic(Rule).WithArguments("C").WithLocation(0),
                 },
                 FixedCode = fixedSource,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -191,7 +193,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(Rule).WithArguments("C").WithLocation(0),
                 },
                 FixedCode = fixedSource,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -224,7 +226,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyVB.Diagnostic(Rule).WithArguments("C").WithLocation(0),
                 },
                 FixedCode = fixedSource,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -261,7 +263,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(Rule).WithArguments("C").WithLocation(0),
                 },
                 FixedCode = fixedSource,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -296,7 +298,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyVB.Diagnostic(Rule).WithArguments("C").WithLocation(0),
                 },
                 FixedCode = fixedSource,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -330,7 +332,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithArguments("C"));
             }
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         #endregion
@@ -347,7 +349,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     OutputKind = OutputKind.ConsoleApplication,
                 },
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -355,7 +357,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         {
             string source = $"public class C {{ protected class P {{ }} }}";
 
-            return VerifyCS.VerifyCodeFixAsync(source, source);
+            return VerifyCS.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -363,7 +365,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         {
             string source = $"internal sealed class C {{ }}";
 
-            return VerifyCS.VerifyCodeFixAsync(source, source);
+            return VerifyCS.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -374,7 +376,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                               internal class C { }
                 """;
 
-            return VerifyCS.VerifyCodeFixAsync(source, source);
+            return VerifyCS.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -382,7 +384,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         {
             string source = $"[System.Runtime.InteropServices.ComImport] [System.Runtime.InteropServices.Guid(\"E8D59775-E821-4D6C-B63D-BB0D969361DA\")] internal class C {{ }}";
 
-            return VerifyCS.VerifyCodeFixAsync(source, source);
+            return VerifyCS.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -395,7 +397,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         {
             string source = $"internal {declaration}";
 
-            return VerifyCS.VerifyCodeFixAsync(source, source);
+            return VerifyCS.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -414,7 +416,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {endDeclaration}
                 """;
 
-            return VerifyVB.VerifyCodeFixAsync(source, source);
+            return VerifyVB.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -425,7 +427,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 internal sealed class D : B { }
                 """;
 
-            return VerifyCS.VerifyCodeFixAsync(source, source);
+            return VerifyCS.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -438,7 +440,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
                 """;
 
-            return VerifyVB.VerifyCodeFixAsync(source, source);
+            return VerifyVB.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -446,7 +448,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         {
             string source = "internal abstract class C { }";
 
-            return VerifyCS.VerifyCodeFixAsync(source, source);
+            return VerifyCS.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -457,7 +459,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
                 """;
 
-            return VerifyVB.VerifyCodeFixAsync(source, source);
+            return VerifyVB.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -471,7 +473,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 internal sealed class {derivedClass}
                 """;
 
-            return VerifyCS.VerifyCodeFixAsync(source, source);
+            return VerifyCS.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -488,7 +490,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 End Class
                 """;
 
-            return VerifyVB.VerifyCodeFixAsync(source, source);
+            return VerifyVB.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -520,7 +522,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, Ignore("Changes are being applied to .g.cs file")]
@@ -551,7 +553,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -597,7 +599,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
         #endregion
 
