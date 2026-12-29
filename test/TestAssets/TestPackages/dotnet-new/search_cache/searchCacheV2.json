@@ -1,0 +1,172 @@
+{
+  "Version": "2.0",
+  "TemplatePackages": [
+    {
+      "Name": "Microsoft.Test.Functions.Templates",
+      "Version": "1.0.0",
+      "TotalDownloads": 5000000,
+      "Owners": "Microsoft",
+      "Reserved": true,
+      "Templates": [
+        {
+          "Identity": "Microsoft.Test.Functions.CSharp",
+          "GroupIdentity": "Microsoft.Test.Functions",
+          "Name": "Azure Functions",
+          "ShortNameList": [ "func" ],
+          "Author": "Microsoft",
+          "Classifications": [ "Azure Functions", "Solution" ],
+          "TagsCollection": { "language": "C#", "type": "project" }
+        },
+        {
+          "Identity": "Microsoft.Test.Functions.FSharp",
+          "GroupIdentity": "Microsoft.Test.Functions",
+          "Name": "Azure Functions",
+          "ShortNameList": [ "func" ],
+          "Author": "Microsoft",
+          "Classifications": [ "Azure Functions", "Solution" ],
+          "TagsCollection": { "language": "F#", "type": "project" }
+        }
+      ]
+    },
+    {
+      "Name": "Contoso.Azure.Templates",
+      "Version": "2.1.0",
+      "TotalDownloads": 9000000,
+      "Owners": "contoso",
+      "Templates": [
+        {
+          "Identity": "Contoso.Azure.WebApp.CSharp",
+          "GroupIdentity": "Contoso.Azure.WebApp",
+          "Name": "Contoso Azure Web App",
+          "ShortNameList": [ "contoso-azure-web" ],
+          "Author": "Contoso",
+          "Classifications": [ "Azure", "Web" ],
+          "TagsCollection": { "language": "C#", "type": "project" }
+        },
+        {
+          "Identity": "Contoso.Functions.CSharp",
+          "GroupIdentity": "Contoso.Functions",
+          "Name": "Contoso Functions",
+          "ShortNameList": [ "contoso-func" ],
+          "Author": "Contoso",
+          "Classifications": [ "Azure Functions" ],
+          "TagsCollection": { "language": "C#", "type": "project" }
+        }
+      ]
+    },
+    {
+      "Name": "Microsoft.Test.Core.Templates",
+      "Version": "3.0.0",
+      "TotalDownloads": 2500000,
+      "Owners": "Microsoft",
+      "Reserved": true,
+      "Templates": [
+        {
+          "Identity": "Microsoft.Test.Core.ConsoleApp.CSharp",
+          "GroupIdentity": "Microsoft.Test.Core.ConsoleApp",
+          "Name": "Core Console App",
+          "ShortNameList": [ "coreconsole" ],
+          "Author": "Microsoft",
+          "Classifications": [ "Common", "Console" ],
+          "TagsCollection": { "language": "C#", "type": "project" }
+        },
+        {
+          "Identity": "Microsoft.Test.Core.ConsoleApp.FSharp",
+          "GroupIdentity": "Microsoft.Test.Core.ConsoleApp",
+          "Name": "Core Console App",
+          "ShortNameList": [ "coreconsole" ],
+          "Author": "Microsoft",
+          "Classifications": [ "Common", "Console" ],
+          "TagsCollection": { "language": "F#", "type": "project" }
+        },
+        {
+          "Identity": "Microsoft.Test.Core.ConsoleApp.VisualBasic",
+          "GroupIdentity": "Microsoft.Test.Core.ConsoleApp",
+          "Name": "Core Console App",
+          "ShortNameList": [ "coreconsole" ],
+          "Author": "Microsoft",
+          "Classifications": [ "Common", "Console" ],
+          "TagsCollection": { "language": "VB", "type": "project" }
+        },
+        {
+          "Identity": "Microsoft.Test.Core.ConsoleSettings.CSharp",
+          "GroupIdentity": "Microsoft.Test.Core.ConsoleSettings",
+          "Name": "Console Settings File",
+          "ShortNameList": [ "consolesettings" ],
+          "Author": "Microsoft",
+          "Classifications": [ "Common", "Config" ],
+          "TagsCollection": { "language": "C#", "type": "item" }
+        }
+      ]
+    },
+    {
+      "Name": "Fabrikam.Console.Templates",
+      "Version": "1.2.3",
+      "TotalDownloads": 2500000,
+      "Owners": "fabrikam",
+      "Templates": [
+        {
+          "Identity": "Fabrikam.ConsoleApp.CSharp",
+          "GroupIdentity": "Fabrikam.ConsoleApp",
+          "Name": "Fabrikam Console App",
+          "ShortNameList": [ "fabconsole" ],
+          "Author": "Fabrikam",
+          "Classifications": [ "Common", "Console" ],
+          "TagsCollection": { "language": "C#", "type": "project" }
+        },
+        {
+          "Identity": "Fabrikam.ConsoleDashboard.CSharp",
+          "GroupIdentity": "Fabrikam.ConsoleDashboard",
+          "Name": "Console Dashboard",
+          "ShortNameList": [ "consoledash" ],
+          "Author": "Fabrikam",
+          "Classifications": [ "Console", "Dashboard" ],
+          "TagsCollection": { "language": "C#", "type": "project" }
+        }
+      ]
+    },
+    {
+      "Name": "Contoso.Quantum.Templates",
+      "Version": "0.5.0",
+      "TotalDownloads": 120000,
+      "Owners": "contoso",
+      "Templates": [
+        {
+          "Identity": "Contoso.Quantum.ConsoleApp.QSharp",
+          "GroupIdentity": "Contoso.Quantum.ConsoleApp",
+          "Name": "Quantum Console App",
+          "ShortNameList": [ "qconsole" ],
+          "Author": "Contoso Quantum",
+          "Classifications": [ "Console", "Quantum" ],
+          "TagsCollection": { "language": "Q#", "type": "project" }
+        },
+        {
+          "Identity": "Contoso.Quantum.Library.QSharp",
+          "GroupIdentity": "Contoso.Quantum.Library",
+          "Name": "Quantum Library",
+          "ShortNameList": [ "qlib" ],
+          "Author": "Contoso Quantum",
+          "Classifications": [ "Library", "Quantum" ],
+          "TagsCollection": { "language": "Q#", "type": "project" }
+        }
+      ]
+    },
+    {
+      "Name": "Northwind.Microservices.Templates",
+      "Version": "4.0.0",
+      "TotalDownloads": 800,
+      "Owners": "northwind",
+      "Templates": [
+        {
+          "Identity": "Northwind.Microservices.ConsoleHost.CSharp",
+          "GroupIdentity": "Northwind.Microservices.ConsoleHost",
+          "Name": "Microservice Console Host",
+          "ShortNameList": [ "msconsole" ],
+          "Author": "Northwind Micro",
+          "Classifications": [ "Console", "Microservices" ],
+          "TagsCollection": { "language": "C#", "type": "project" }
+        }
+      ]
+    }
+  ]
+}

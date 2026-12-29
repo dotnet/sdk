@@ -247,13 +247,23 @@ namespace Microsoft.TemplateEngine.Cli.Commands
             if (candidates.Count == 1)
             {
                 TemplateCommand templateCommandToRun = candidates.Single();
+                // The template command is attached only to reparse and run this invocation. Detach it afterwards
+                // so in-process hosts that reuse the command tree (such as the shared dotnet CLI parser) do not
+                // keep the template as a subcommand of 'new'.
                 args.NewOrInstantiateCommand.Subcommands.Add(templateCommandToRun);
-                var templateParseActivity = Activities.Source.StartActivity("reparse-for-template");
-                ParseResult updatedParseResult = args.ParseResult.RootCommandResult.Command.Parse(
-                    args.ParseResult.Tokens.Select(t => t.Value).ToArray(),
-                    args.ParseResult.Configuration);
-                templateParseActivity?.Stop();
-                return await candidates.Single().InvokeAsync(updatedParseResult, cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    var templateParseActivity = Activities.Source.StartActivity("reparse-for-template");
+                    ParseResult updatedParseResult = args.ParseResult.RootCommandResult.Command.Parse(
+                        args.ParseResult.Tokens.Select(t => t.Value).ToArray(),
+                        args.ParseResult.Configuration);
+                    templateParseActivity?.Stop();
+                    return await templateCommandToRun.InvokeAsync(updatedParseResult, cancellationToken).ConfigureAwait(false);
+                }
+                finally
+                {
+                    args.NewOrInstantiateCommand.Subcommands.Remove(templateCommandToRun);
+                }
             }
             else if (candidates.Any())
             {

@@ -53,6 +53,40 @@ namespace dotnet.Tests
         }
 
         [TestMethod]
+        [OSCondition(OperatingSystems.Windows)]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void OutputOptionHandlesEscapedTrailingSeparatorFromRawCommandLine(bool absolutePath)
+        {
+            var testProject = new TestProject("OutputPathApp")
+            {
+                IsExe = true,
+                TargetFrameworks = ToolsetInfo.CurrentTargetFramework
+            };
+            var testAsset = TestAssetsManager.CreateTestProject(testProject,
+                identifier: $"{nameof(OutputOptionHandlesEscapedTrailingSeparatorFromRawCommandLine)}_{absolutePath}");
+            string workingDirectory = Path.Combine(testAsset.Path, "working directory");
+            Directory.CreateDirectory(workingDirectory);
+
+            string outputDirectory = Path.Combine(workingDirectory, "out directory");
+            string outputArgument = absolutePath ? outputDirectory : "out directory";
+            string rawArguments = $"publish \"{Path.Combine(testAsset.Path, testProject.Name)}\" -o \"{outputArgument}\\\"";
+
+            new DotnetCommand(Log, rawArguments)
+                .WithRawArguments()
+                .WithWorkingDirectory(workingDirectory)
+                .Execute()
+                .Should().Pass();
+
+            new DirectoryInfo(outputDirectory).Should().HaveFiles([
+                $"{testProject.Name}.dll",
+                $"{testProject.Name}.pdb",
+                $"{testProject.Name}.deps.json",
+                $"{testProject.Name}.runtimeconfig.json"
+            ]);
+        }
+
+        [TestMethod]
         [DataRow("build", true)]
         [DataRow("clean", true)]
         [DataRow("pack", false)]
