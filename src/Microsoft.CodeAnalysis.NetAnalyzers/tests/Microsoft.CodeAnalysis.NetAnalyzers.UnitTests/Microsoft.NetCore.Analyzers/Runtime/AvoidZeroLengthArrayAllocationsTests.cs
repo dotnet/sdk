@@ -17,6 +17,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class AvoidZeroLengthArrayAllocationsAnalyzerTests
     {
+        public TestContext TestContext { get; set; }
+
         /// <summary>
         /// This type isn't defined in all locations where this test runs.  Need to alter the
         /// test code slightly to account for this.
@@ -129,12 +131,12 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 VerifyCS.Diagnostic().WithLocation(5).WithArguments("Array.Empty<int[,]>()"),
             };
 
-            await VerifyCS.VerifyCodeFixAsync(badSource + arrayEmptySource, diagnostics, fixedSource + arrayEmptySource);
+            await VerifyCS.VerifyCodeFixAsync(badSource + arrayEmptySource, diagnostics, fixedSource + arrayEmptySource, TestContext.CancellationToken);
 
             await VerifyCS.VerifyCodeFixAsync(
                 "using System;\r\n" + badSource + arrayEmptySource,
                 diagnostics,
-                "using System;\r\n" + fixedSource.Replace("System.Array.Empty", "Array.Empty", StringComparison.Ordinal) + arrayEmptySource);
+                "using System;\r\n" + fixedSource.Replace("System.Array.Empty", "Array.Empty", StringComparison.Ordinal) + arrayEmptySource, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -145,7 +147,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 [System.Runtime.CompilerServices.Dynamic(new bool[0]){|CS0116:]|}
                 """;
 
-            await VerifyCS.VerifyAnalyzerAsync(badSource);
+            await VerifyCS.VerifyAnalyzerAsync(badSource, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -213,12 +215,12 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 VerifyVB.Diagnostic().WithLocation(5).WithArguments("Array.Empty(Of Integer(,))()"),
             };
 
-            await VerifyVB.VerifyCodeFixAsync(badSource + arrayEmptySource, diagnostics, fixedSource + arrayEmptySource);
+            await VerifyVB.VerifyCodeFixAsync(badSource + arrayEmptySource, diagnostics, fixedSource + arrayEmptySource, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync(
                 "Imports System\r\n" + badSource + arrayEmptySource,
                 diagnostics,
-                "Imports System\r\n" + fixedSource.Replace("System.Array.Empty", "Array.Empty", StringComparison.Ordinal) + arrayEmptySource);
+                "Imports System\r\n" + fixedSource.Replace("System.Array.Empty", "Array.Empty", StringComparison.Ordinal) + arrayEmptySource, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -256,12 +258,12 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 VerifyCS.Diagnostic().WithLocation(1).WithArguments("Array.Empty<double>()"),
             };
 
-            await VerifyCS.VerifyCodeFixAsync(badSource, diagnostics, fixedSource);
+            await VerifyCS.VerifyCodeFixAsync(badSource, diagnostics, fixedSource, TestContext.CancellationToken);
 
             await VerifyCS.VerifyCodeFixAsync(
                 "using System;\r\n" + badSource,
                 diagnostics,
-                "using System;\r\n" + fixedSource.Replace("System.Array.Empty", "Array.Empty", StringComparison.Ordinal));
+                "using System;\r\n" + fixedSource.Replace("System.Array.Empty", "Array.Empty", StringComparison.Ordinal), TestContext.CancellationToken);
         }
 
         [WorkItem(10214, "https://github.com/dotnet/roslyn/issues/10214")]
@@ -283,7 +285,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
             // Should we be flagging diagnostics on compiler generated code?
             // Should the analyzer even be invoked for compiler generated code?
-            await VerifyVB.VerifyAnalyzerAsync(source + arrayEmptySource);
+            await VerifyVB.VerifyAnalyzerAsync(source + arrayEmptySource, TestContext.CancellationToken);
         }
 
         [WorkItem(1209, "https://github.com/dotnet/roslyn-analyzers/issues/1209")]
@@ -312,7 +314,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
             // Should we be flagging diagnostics on compiler generated code?
             // Should the analyzer even be invoked for compiler generated code?
-            await VerifyCS.VerifyAnalyzerAsync(source + arrayEmptySource);
+            await VerifyCS.VerifyAnalyzerAsync(source + arrayEmptySource, TestContext.CancellationToken);
         }
 
         [WorkItem(1209, "https://github.com/dotnet/roslyn-analyzers/issues/1209")]
@@ -334,7 +336,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
             // Should we be flagging diagnostics on compiler generated code?
             // Should the analyzer even be invoked for compiler generated code?
-            await VerifyCS.VerifyAnalyzerAsync(source + arrayEmptySource);
+            await VerifyCS.VerifyAnalyzerAsync(source + arrayEmptySource, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -357,7 +359,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(source);
+            await VerifyCS.VerifyAnalyzerAsync(source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -380,7 +382,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(source);
+            await VerifyCS.VerifyAnalyzerAsync(source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -401,7 +403,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(source);
+            await VerifyCS.VerifyAnalyzerAsync(source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -422,7 +424,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 Class C
                 End Class
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(source);
+            await VerifyVB.VerifyAnalyzerAsync(source, TestContext.CancellationToken);
         }
 
         [WorkItem(1298, "https://github.com/dotnet/roslyn-analyzers/issues/1298")]
@@ -459,7 +461,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic().WithLocation(0).WithArguments("Array.Empty<int>()"),
                     VerifyCS.Diagnostic().WithLocation(1).WithArguments("Array.Empty<int>()"),
                 },
-                fixedSource);
+                fixedSource, TestContext.CancellationToken);
         }
 
         [WorkItem(1298, "https://github.com/dotnet/roslyn-analyzers/issues/1298")]
@@ -503,7 +505,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic().WithLocation(0).WithArguments("Array.Empty<int>()"),
                     VerifyCS.Diagnostic().WithLocation(1).WithArguments("Array.Empty<int>()"),
                 },
-                fixedSource);
+                fixedSource, TestContext.CancellationToken);
         }
 
         [WorkItem(1298, "https://github.com/dotnet/roslyn-analyzers/issues/1298")]
@@ -565,7 +567,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic().WithLocation(6).WithArguments("Array.Empty<int>()"),
                     VerifyCS.Diagnostic().WithLocation(7).WithArguments("Array.Empty<int>()"),
                 },
-                fixedSource);
+                fixedSource, TestContext.CancellationToken);
         }
 
         [WorkItem(1298, "https://github.com/dotnet/roslyn-analyzers/issues/1298")]
@@ -596,7 +598,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             await VerifyCS.VerifyCodeFixAsync(
                 badSource,
                 VerifyCS.Diagnostic().WithLocation(0).WithArguments("Array.Empty<string>()"),
-                fixedSource);
+                fixedSource, TestContext.CancellationToken);
         }
 
         [WorkItem(1298, "https://github.com/dotnet/roslyn-analyzers/issues/1298")]
@@ -672,7 +674,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic().WithLocation(2).WithArguments("Array.Empty<object>()"),
                     VerifyCS.Diagnostic().WithLocation(3).WithArguments("Array.Empty<object>()"),
                 },
-                fixedSource);
+                fixedSource, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -697,7 +699,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             await VerifyCS.VerifyCodeFixAsync(
                 badSource,
                 VerifyCS.Diagnostic().WithLocation(0).WithArguments("Array.Empty<object>()"),
-                fixedSource);
+                fixedSource, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -737,7 +739,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 """;
 
             await VerifyCS.VerifyAnalyzerAsync(
-                source,
+                source, TestContext.CancellationToken,
                 VerifyCS.Diagnostic().WithLocation(0).WithArguments("Array.Empty<int>()"),
                 VerifyCS.Diagnostic().WithLocation(1).WithArguments("Array.Empty<int>()"),
                 VerifyCS.Diagnostic().WithLocation(2).WithArguments("Array.Empty<int>()"),
@@ -759,7 +761,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Expression<Func<int[]>> f = () => new int[0];
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(source, source);
+            await VerifyCS.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -775,7 +777,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Private f2 As Expression(Of Func(Of Integer())) = Function() New Integer() {}
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(source, source);
+            await VerifyVB.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -796,7 +798,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             {
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp12,
                 TestCode = source,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -836,7 +838,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             {
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.Preview,
                 TestCode = source,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -854,7 +856,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             {
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp12,
                 TestCode = source,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -892,7 +894,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     VerifyCS.Diagnostic().WithLocation(0).WithArguments("Array.Empty<int>()"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

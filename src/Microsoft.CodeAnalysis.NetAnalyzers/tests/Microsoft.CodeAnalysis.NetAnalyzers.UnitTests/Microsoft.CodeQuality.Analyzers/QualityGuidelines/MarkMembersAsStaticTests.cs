@@ -17,6 +17,8 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
     [TestClass]
     public class MarkMembersAsStaticTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharpSimpleMembersAsync()
         {
@@ -62,7 +64,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
 
                     public event System.EventHandler<System.EventArgs> {|#7:CustomEvent|} { add {} remove {} }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 VerifyCS.Diagnostic().WithLocation(0).WithArguments("Method1"),
                 VerifyCS.Diagnostic().WithLocation(1).WithArguments("Method2"),
                 VerifyCS.Diagnostic().WithLocation(2).WithArguments("Method3"),
@@ -130,7 +132,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     End Event
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 VerifyVB.Diagnostic().WithLocation(0).WithArguments("Method1"),
                 VerifyVB.Diagnostic().WithLocation(1).WithArguments("Method2"),
                 VerifyVB.Diagnostic().WithLocation(2).WithArguments("Method3"),
@@ -206,7 +208,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         MyProperty = 10; // getter not accessed.
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 VerifyCS.Diagnostic().WithLocation(0).WithArguments("Method1"),
                 VerifyCS.Diagnostic().WithLocation(1).WithArguments("Method3"),
                 VerifyCS.Diagnostic().WithLocation(2).WithArguments("Method4"),
@@ -292,7 +294,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 End Sub
 
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 VerifyVB.Diagnostic().WithLocation(0).WithArguments("Method1"),
                 VerifyVB.Diagnostic().WithLocation(1).WithArguments("Method3"),
                 VerifyVB.Diagnostic().WithLocation(2).WithArguments("Method4"),
@@ -353,7 +355,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         get { return 5; }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -419,7 +421,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         End Get
                     End Property
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -444,7 +446,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
 
                     public int Calculate(int arg) { return arg/2; }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -472,7 +474,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         Return arg / 2
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -493,7 +495,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 {
                     public void Method1() { }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -514,7 +516,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     Public Sub Method1()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -573,7 +575,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                             """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -604,7 +606,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                             """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -648,7 +650,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
     """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -683,7 +685,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
     """,
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3019, "https://github.com/dotnet/roslyn-analyzers/issues/3019")]
@@ -718,7 +720,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         VerifyCS.Diagnostic().WithLocation(0).WithArguments("N"),
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3019, "https://github.com/dotnet/roslyn-analyzers/issues/3019")]
@@ -749,7 +751,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                             """,
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1865, "https://github.com/dotnet/roslyn-analyzers/issues/1865")]
@@ -768,7 +770,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 {
                     public bool P { get; set; }
                 }
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(4,17): warning CA1822: Member M does not access instance data and can be marked as static (Shared in VisualBasic)
             VerifyCS.Diagnostic().WithLocation(0).WithArguments("M"));
         }
@@ -786,7 +788,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 Public Class B
                     Public Property P As Boolean
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(3,16): warning CA1822: Member M does not access instance data and can be marked as static (Shared in VisualBasic)
             VerifyVB.Diagnostic().WithLocation(0).WithArguments("M"));
         }
@@ -819,7 +821,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1933, "https://github.com/dotnet/roslyn-analyzers/issues/1933")]
@@ -859,7 +861,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2414, "https://github.com/dotnet/roslyn-analyzers/issues/2414")]
@@ -875,7 +877,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         {|CS0156:throw|};
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2785, "https://github.com/dotnet/roslyn-analyzers/issues/2785")]
@@ -912,7 +914,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3835, "https://github.com/dotnet/roslyn-analyzers/issues/3835")]
@@ -959,7 +961,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     Sources = { csSource },
                     AnalyzerConfigFiles = { ("/.editorconfig", $"[*]\r\n{editorConfigText}") },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             var vbSource = """
                 Imports System
@@ -1013,7 +1015,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     Sources = { vbSource },
                     AnalyzerConfigFiles = { ("/.editorconfig", $"[*]\r\n{editorConfigText}") },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1034,7 +1036,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         return 0;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -1050,7 +1052,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         Return 0
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3857, "https://github.com/dotnet/roslyn-analyzers/issues/3857")]
@@ -1129,7 +1131,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -1237,7 +1239,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         End Event
                     End Class
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3835, "https://github.com/dotnet/roslyn-analyzers/issues/3835")]
@@ -1265,7 +1267,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     Sources = { csSource },
                     AnalyzerConfigFiles = { ("/.editorconfig", $"[*]\r\n{editorConfigText}") },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             var vbSource = """
                 Public Class Test
@@ -1293,7 +1295,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     Sources = { vbSource },
                     AnalyzerConfigFiles = { ("/.editorconfig", $"[*]\r\n{editorConfigText}") },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2834, "https://github.com/dotnet/roslyn-analyzers/issues/2834")]
@@ -1323,7 +1325,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         set => field = value;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2834, "https://github.com/dotnet/roslyn-analyzers/issues/2834")]
@@ -1358,7 +1360,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         get;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2834, "https://github.com/dotnet/roslyn-analyzers/issues/2834")]
@@ -1385,7 +1387,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         set { s_field = value; }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4304, "https://github.com/dotnet/roslyn-analyzers/pull/4304")]
@@ -1405,7 +1407,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         public void M() {}
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4623, "https://github.com/dotnet/roslyn-analyzers/issues/4623")]
@@ -1425,7 +1427,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
 
                     public void OnCompleted(Action continuation) => throw null;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4623, "https://github.com/dotnet/roslyn-analyzers/issues/4623")]
@@ -1446,7 +1448,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     public void OnCompleted(Action continuation) => throw null;
                     public void UnsafeOnCompleted(Action continuation) => throw null;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4623, "https://github.com/dotnet/roslyn-analyzers/issues/4623")]
@@ -1471,7 +1473,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
 
                     public void OnCompleted(Action continuation) => throw null;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1488,7 +1490,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 </Workspace>
                         End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6540, "https://github.com/dotnet/roslyn-analyzers/issues/6540")]
@@ -1529,7 +1531,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6573, "https://github.com/dotnet/roslyn-analyzers/issues/6573")]
@@ -1559,7 +1561,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.Preview
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(78858, "https://github.com/dotnet/roslyn/issues/78858")]
@@ -1578,7 +1580,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.Preview,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(78858, "https://github.com/dotnet/roslyn/issues/78858")]
@@ -1607,7 +1609,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.Preview,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(51644, "https://github.com/dotnet/sdk/issues/51644")]
@@ -1626,7 +1628,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = LanguageVersion.CSharp14,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1637,7 +1639,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 {
                     public static implicit operator int(C value) => 0;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1648,7 +1650,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 {
                     public static explicit operator int(C value) => 0;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
     }
 }

@@ -124,7 +124,36 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
 
             nugetDownloader.GetLatestPackageVersionCallParams.Should().HaveCount(_installedManifests.Length);
             nugetDownloader.DownloadCallParams.Should().BeEmpty();
-            File.Exists(sentinelPath).Should().BeFalse();
+            File.Exists(sentinelPath).Should().BeTrue();
+
+            nugetDownloader.GetLatestPackageVersionCallParams.Clear();
+            await manifestUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(TestContext.CancellationToken);
+
+            nugetDownloader.GetLatestPackageVersionCallParams.Should().BeEmpty();
+            nugetDownloader.DownloadCallParams.Should().BeEmpty();
+        }
+
+        [TestMethod]
+        public async Task GivenAdvertisingManifestUpdateItBacksOffWhenVersionChecksFail()
+        {
+            (var manifestUpdater, var nugetDownloader, var sentinelPath, var configCommand) = GetTestUpdater();
+            foreach (ManifestId manifest in _installedManifests)
+            {
+                nugetDownloader.PackageIdsToNotFind.Add($"{manifest}.manifest-6.0.100");
+            }
+
+            configCommand.Execute(TestContext.CancellationToken).Should().Be(0);
+            nugetDownloader.GetLatestPackageVersionCallParams.Clear();
+            await manifestUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(TestContext.CancellationToken);
+
+            nugetDownloader.GetLatestPackageVersionCallParams.Should().HaveCount(_installedManifests.Length);
+            nugetDownloader.DownloadCallParams.Should().BeEmpty();
+            File.Exists(sentinelPath).Should().BeTrue();
+
+            nugetDownloader.GetLatestPackageVersionCallParams.Clear();
+            await manifestUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(TestContext.CancellationToken);
+
+            nugetDownloader.GetLatestPackageVersionCallParams.Should().BeEmpty();
         }
 
         [TestMethod]
@@ -163,6 +192,21 @@ namespace Microsoft.DotNet.Cli.Workload.Install.Tests
 
             await manifestUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(TestContext.CancellationToken);
             nugetDownloader.DownloadCallParams.Should().BeEmpty();
+        }
+
+        [TestMethod]
+        public void BackgroundUpdateIsDueOnlyWhenEnabledAndTheSentinelIntervalHasPassed()
+        {
+            var userProfileDir = TestAssetsManager.CreateTestDirectory().Path;
+            var featureBand = new SdkFeatureBand("6.0.100");
+            Func<string, string?> noEnvironmentVariables = _ => null;
+            Func<string, string?> disabled = envVar => envVar.Equals(EnvironmentVariableNames.WORKLOAD_UPDATE_NOTIFY_DISABLE) ? "true" : null;
+
+            WorkloadAdvertisingManifestUpdater.BackgroundUpdateIsDue(userProfileDir, featureBand, noEnvironmentVariables).Should().BeTrue();
+            WorkloadAdvertisingManifestUpdater.BackgroundUpdateIsDue(userProfileDir, featureBand, disabled).Should().BeFalse();
+
+            File.WriteAllText(Path.Combine(userProfileDir, _manifestSentinelFileName + featureBand), string.Empty);
+            WorkloadAdvertisingManifestUpdater.BackgroundUpdateIsDue(userProfileDir, featureBand, noEnvironmentVariables).Should().BeFalse();
         }
 
         [TestMethod]

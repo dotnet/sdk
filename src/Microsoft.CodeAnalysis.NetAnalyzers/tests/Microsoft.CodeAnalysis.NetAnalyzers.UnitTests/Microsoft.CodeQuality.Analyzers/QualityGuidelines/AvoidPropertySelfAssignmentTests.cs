@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
     [TestClass]
     public class AvoidPropertySelfAssignmentTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharpAssignmentInConstructorWithNoArgumentsAsync()
         {
@@ -29,7 +31,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 13, "P"));
         }
 
@@ -47,7 +49,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 18, "P"));
         }
 
@@ -65,7 +67,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 13, "P"));
         }
 
@@ -83,7 +85,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 13, "P"));
         }
 
@@ -101,7 +103,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 13, "P"));
         }
 
@@ -117,7 +119,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         Property += 1;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -132,7 +134,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         P = p;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -148,7 +150,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         FirstP = SecondP;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -163,7 +165,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         var methodVariable = p;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -184,7 +186,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         a.P = b.P;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -203,7 +205,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         this[j] = temp;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -222,7 +224,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 19, "this[]"));
         }
 
@@ -243,7 +245,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 23, "this[]"));
         }
 
@@ -263,7 +265,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 23, "this[]"));
         }
 
@@ -280,7 +282,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(6, 15, "P"));
         }
 
@@ -297,7 +299,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(6, 18, "P"));
         }
 
@@ -314,7 +316,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(6, 15, "P"));
         }
 
@@ -331,7 +333,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(6, 15, "P"));
         }
 
@@ -348,7 +350,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(6, 15, "P"));
         }
 
@@ -363,7 +365,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         [P] += 1
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -377,7 +379,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         [P] = [methodArg]
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -392,7 +394,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         FirstP = SecondP
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -406,7 +408,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         Dim methodVariable = [methodArg]
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -424,7 +426,7 @@ namespace Microsoft.CodeQuality.Analyzers.UnitTests.QualityGuidelines
                         a.[P] = b.[P]
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, string symbolName)
