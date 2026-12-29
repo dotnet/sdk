@@ -9,9 +9,21 @@ namespace Microsoft.DotNet.Cli.Telemetry;
 
 internal static class DeviceIdGetter
 {
-    public static string GetDeviceId()
+    public static string GetDeviceId() => GetDeviceId(GetCachedDeviceId, CacheDeviceId);
+
+    internal static string GetDeviceId(Func<string> getCachedDeviceId, Action<string> cacheDeviceId)
     {
-        string deviceId = GetCachedDeviceId();
+        string deviceId;
+        try
+        {
+            deviceId = getCachedDeviceId();
+        }
+        catch
+        {
+            // Sandboxes such as a Windows AppContainer can deny access to the cached id. An unreadable id is
+            // not a missing one, so don't generate a replacement that could overwrite the id other tools share.
+            return "";
+        }
 
         // Check if the device Id is already cached
         if (string.IsNullOrEmpty(deviceId))
@@ -22,7 +34,7 @@ internal static class DeviceIdGetter
             // Cache the new device Id
             try
             {
-                CacheDeviceId(deviceId);
+                cacheDeviceId(deviceId);
             }
             catch
             {

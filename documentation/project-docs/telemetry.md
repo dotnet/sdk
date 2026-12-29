@@ -210,7 +210,7 @@ Every telemetry event automatically includes these common properties:
 | **Current Path Hash** | SHA256 hash of current directory path | Hashed value |
 | **Machine ID** | SHA256 hash of machine MAC address (or GUID if unavailable) | Hashed value |
 | **Machine ID Old** | Legacy machine ID for compatibility | Hashed value |
-| **Device ID** | Device identifier | Device-specific ID |
+| **Device ID** | Device identifier (empty if it can't be read or stored) | Device-specific ID |
 | **Kernel Version** | OS kernel version | `Darwin 17.4.0`, `Linux 4.9.0` |
 | **Installation Type** | How the SDK was installed | Installation method |
 | **Product Type** | Type of .NET product | Product identifier |
