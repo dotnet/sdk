@@ -99,6 +99,8 @@ Copyright (c) .NET Foundation. All rights reserved.
       <_WasmPublishDiagnostics Condition="'$(UsingMicrosoftNETSdkBlazorWebAssembly)' == 'true' and '$(_BlazorWebAssemblyDiagnosticsEnabledIsDefault)' != 'true' and '$(BlazorWebAssemblyDiagnosticsEnabled)' != ''">$(BlazorWebAssemblyDiagnosticsEnabled)</_WasmPublishDiagnostics>
     </PropertyGroup>
     <ItemGroup>
+      <_WasmPublishDiagnosticsSwitch Include="System.Diagnostics.ActivitySource.IsSupported"
+                                     Condition="'$(ActivitySourceSupport)' == '' and @(RuntimeHostConfigurationOption->WithMetadataValue('Identity', 'System.Diagnostics.ActivitySource.IsSupported')->Count()) == 0" />
       <_WasmPublishDiagnosticsSwitch Include="System.Diagnostics.Metrics.Meter.IsSupported" Condition="'$(_WasmMetricsSupportIsDefault)' == 'true' or '$(MetricsSupport)' == ''" />
       <_WasmPublishDiagnosticsSwitch Include="System.Diagnostics.Tracing.EventSource.IsSupported" Condition="'$(_WasmEventSourceSupportIsDefault)' == 'true' or '$(EventSourceSupport)' == ''" />
       <_WasmPublishDiagnosticsSwitch Include="System.Net.Http.EnableActivityPropagation" Condition="'$(_WasmHttpActivityPropagationSupportIsDefault)' == 'true' or '$(HttpActivityPropagationSupport)' == ''" />

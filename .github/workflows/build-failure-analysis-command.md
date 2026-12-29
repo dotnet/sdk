@@ -110,16 +110,6 @@ engine:
   id: copilot
   env:
     COPILOT_GITHUB_TOKEN: ${{ case(needs.pat_pool.outputs.pat_number == '0', secrets.COPILOT_PAT_0, needs.pat_pool.outputs.pat_number == '1', secrets.COPILOT_PAT_1, needs.pat_pool.outputs.pat_number == '2', secrets.COPILOT_PAT_2, needs.pat_pool.outputs.pat_number == '3', secrets.COPILOT_PAT_3, needs.pat_pool.outputs.pat_number == '4', secrets.COPILOT_PAT_4, needs.pat_pool.outputs.pat_number == '5', secrets.COPILOT_PAT_5, needs.pat_pool.outputs.pat_number == '6', secrets.COPILOT_PAT_6, needs.pat_pool.outputs.pat_number == '7', secrets.COPILOT_PAT_7, needs.pat_pool.outputs.pat_number == '8', secrets.COPILOT_PAT_8, needs.pat_pool.outputs.pat_number == '9', secrets.COPILOT_PAT_9, 'NO COPILOT PAT AVAILABLE') }}
-    GH_AW_BUILD_OUTCOME: ${{ steps.agent-context.outputs.GH_AW_BUILD_OUTCOME }}
-    GH_AW_BINLOG_DIR: ${{ steps.agent-context.outputs.GH_AW_BINLOG_DIR }}
-    GH_AW_BINLOG_PATH: ${{ steps.agent-context.outputs.GH_AW_BINLOG_PATH }}
-    GH_AW_BINLOG_HOST_PATH: ${{ steps.agent-context.outputs.GH_AW_BINLOG_HOST_PATH }}
-    GH_AW_PR_NUMBER: ${{ steps.agent-context.outputs.GH_AW_PR_NUMBER }}
-    GH_AW_PR_HEAD_SHA: ${{ steps.agent-context.outputs.GH_AW_PR_HEAD_SHA }}
-    GH_AW_PR_MERGE_SHA: ${{ steps.agent-context.outputs.GH_AW_PR_MERGE_SHA }}
-    GH_AW_MISSING_LEGS: ${{ steps.agent-context.outputs.GH_AW_MISSING_LEGS }}
-    GH_AW_WORKSPACE: ${{ steps.agent-context.outputs.GH_AW_WORKSPACE }}
-    GH_AW_BINLOG_LIST: ${{ steps.agent-context.outputs.GH_AW_BINLOG_LIST }}
 
 
 # Custom job that reuses the binlogs from the PR's most recent failed Azure
@@ -146,11 +136,16 @@ steps:
       GH_AW_ADO_BUILD_URL_VALUE: ${{ needs.fetch-binlog.outputs.ado-build-url }}
       GH_AW_MISSING_LEGS_VALUE: ${{ needs.fetch-binlog.outputs.missing-legs }}
       GH_AW_GITHUB_WORKSPACE: ${{ github.workspace }}
+      GH_AW_REPO_URL_VALUE: ${{ github.server_url }}/${{ github.repository }}
+      GH_AW_RUN_URL_VALUE: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     run: |
-      # See build-failure-analysis.md for the binlog path conventions. The
-      # per-leg binlogs are read through the binlog-mcp MCP server (mounted at
-      # `/data/binlogs`); GH_AW_BINLOG_HOST_PATH points at the Azure DevOps
-      # build for human-facing references.
+      # See build-failure-analysis.md for the binlog path conventions and for
+      # why the agent reads these values from a file instead of environment
+      # variables. The per-leg binlogs are read through the binlog-mcp MCP
+      # server (mounted at `/data/binlogs`); GH_AW_BINLOG_HOST_PATH points at
+      # the Azure DevOps build for human-facing references.
+      CONTEXT_FILE=/tmp/gh-aw/build-failure-analysis/context.txt
+      mkdir -p "$(dirname "$CONTEXT_FILE")"
       BINLOG_DIR="/data/binlogs"
       LIST=""
       if [ "${GH_AW_BINLOG_FOUND_VALUE:-false}" = "true" ] && [ -d /tmp/binlogs ]; then
@@ -170,10 +165,13 @@ steps:
         echo "GH_AW_PR_MERGE_SHA=${GH_AW_PR_MERGE_SHA_VALUE}"
         echo "GH_AW_MISSING_LEGS=${GH_AW_MISSING_LEGS_VALUE}"
         echo "GH_AW_WORKSPACE=${GH_AW_GITHUB_WORKSPACE}"
+        echo "GH_AW_REPO_URL=${GH_AW_REPO_URL_VALUE}"
+        echo "GH_AW_RUN_URL=${GH_AW_RUN_URL_VALUE}"
         echo "GH_AW_BINLOG_LIST<<GH_AW_EOF"
         printf '%s' "$LIST"
         echo "GH_AW_EOF"
-      } >> "$GITHUB_OUTPUT"
+      } > "$CONTEXT_FILE"
+      cat "$CONTEXT_FILE"
 
 
 ---

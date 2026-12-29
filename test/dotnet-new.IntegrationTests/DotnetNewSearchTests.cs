@@ -29,6 +29,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -57,6 +58,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute()
                 .Should().Fail()
                 .And.HaveStdErrContaining("Search failed: template name is too short, minimum 2 characters are required.");
@@ -80,6 +82,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
 
             new DotnetNewCommand(_log, "search", "console", "--configfile", configPath)
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .WithWorkingDirectory(workingDirectory)
                 .Execute()
                 .Should().Fail()
@@ -96,6 +99,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute()
                 .Should().Fail()
                 .And.HaveStdErrContaining($"No templates found matching: {criteria}.");
@@ -109,6 +113,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -138,6 +143,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -165,6 +171,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -196,6 +203,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -225,6 +233,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .WithDebug()
                 .Execute();
 
@@ -256,6 +265,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .WithDebug()
                 .Execute();
 
@@ -288,6 +298,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -321,6 +332,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -350,7 +362,9 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         public void CanFilterType(string testCase)
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
-                .WithCustomHive(_sharedHome.HomeDirectory).WithDebug()
+                .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
+                .WithDebug()
                 .Execute();
 
             commandResult.Should()
@@ -381,7 +395,9 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         public void CanFilterType_WithoutName(string testCase)
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
-                .WithCustomHive(_sharedHome.HomeDirectory).WithDebug()
+                .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
+                .WithDebug()
                 .Execute();
 
             commandResult.Should()
@@ -413,6 +429,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -444,6 +461,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -473,6 +491,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .WithEnvironmentVariable("DOTNET_CLI_UI_LANGUAGE", "en-US")
                 .Execute();
 
@@ -524,6 +543,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, "con", "--search", "--framework")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -545,6 +565,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
 
             commandResult = new DotnetNewCommand(_log, "con", "--search", "-f")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -565,6 +586,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
 
             commandResult = new DotnetNewCommand(_log, "--search", "-f")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -591,6 +613,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, "con", "--search", "--langVersion")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .WithDebug()
                 .Execute();
 
@@ -612,6 +635,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
 
             commandResult = new DotnetNewCommand(_log, "--search", "--langVersion")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .WithDebug()
                 .Execute();
 
@@ -639,6 +663,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, "con", "--search", "--langVersion", "smth")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .WithDebug()
                 .Execute();
 
@@ -660,6 +685,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
 
             commandResult = new DotnetNewCommand(_log, "--search", "--langVersion", "smth")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .WithDebug()
                 .Execute();
 
@@ -687,6 +713,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, "con", "--search", "-f", "netcoreapp3.1")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .WithDebug()
                 .Execute();
 
@@ -708,6 +735,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
 
             commandResult = new DotnetNewCommand(_log, "--search", "-f", "net5.0")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .WithDebug()
                 .Execute();
 
@@ -735,18 +763,21 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             new DotnetNewCommand(_log, "--search", "--unknown")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute()
                 .Should().Fail()
                 .And.HaveStdErrContaining("No templates found matching: --unknown.");
 
             new DotnetNewCommand(_log, "con", "--search", "--unknown")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute()
                 .Should().Fail()
                 .And.HaveStdErrContaining("No templates found matching: 'con', --unknown.");
 
             new DotnetNewCommand(_log, "con", "--search", "--unknown", "--language", "C#")
               .WithCustomHive(_sharedHome.HomeDirectory)
+              .WithTestSearchCache()
               .Execute()
               .Should().Fail()
               .And.HaveStdErrContaining("No templates found matching: 'con', language='C#', --unknown.");
@@ -760,10 +791,12 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult1 = new DotnetNewCommand(_log, command1.Split())
              .WithCustomHive(_sharedHome.HomeDirectory)
+             .WithTestSearchCache()
              .Execute();
 
             CommandResult commandResult2 = new DotnetNewCommand(_log, command2.Split())
                .WithCustomHive(_sharedHome.HomeDirectory)
+               .WithTestSearchCache()
                .Execute();
 
             Assert.AreEqual(commandResult1.StdOut, commandResult2.StdOut);
@@ -783,6 +816,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, command.Split())
              .WithCustomHive(_sharedHome.HomeDirectory)
+             .WithTestSearchCache()
              .Execute();
 
             commandResult.Should().Fail();
@@ -809,6 +843,7 @@ For more information, run:
 
             CommandResult commandResult = new DotnetNewCommand(_log, "--search", "console")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -823,6 +858,7 @@ For more information, run:
         {
             CommandResult commandResult = new DotnetNewCommand(_log, "search", "console")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
