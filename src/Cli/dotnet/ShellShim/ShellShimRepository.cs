@@ -120,13 +120,29 @@ internal class ShellShimRepository(
     public void RemoveShim(ToolCommand toolCommand)
     {
         var files = new Dictionary<string, string>();
+        var symbolicLinks = new Dictionary<string, string>();
         TransactionalAction.Run(
             action: () =>
             {
                 try
                 {
-                    foreach (var file in GetShimFiles(toolCommand).Where(f => _fileSystem.File.Exists(f.Value)))
+                    foreach (var file in GetShimFiles(toolCommand))
                     {
+                        // Moving a symbolic link to another device copies the file it points to instead of the link,
+                        // so remember the link target and recreate the link on rollback.
+                        string linkTarget = new FileInfo(file.Value).LinkTarget;
+                        if (linkTarget != null)
+                        {
+                            File.Delete(file.Value);
+                            symbolicLinks[file.Value] = linkTarget;
+                            continue;
+                        }
+
+                        if (!_fileSystem.File.Exists(file.Value))
+                        {
+                            continue;
+                        }
+
                         var tempPath = Path.Combine(_fileSystem.Directory.CreateTemporarySubdirectory(), Path.GetRandomFileName());
                         FileAccessRetrier.RetryOnMoveAccessFailure(() => _fileSystem.File.Move(file.Value, tempPath));
                         files[file.Value] = tempPath;
@@ -155,6 +171,11 @@ internal class ShellShimRepository(
                 foreach (var kvp in files)
                 {
                     FileAccessRetrier.RetryOnMoveAccessFailure(() => _fileSystem.File.Move(kvp.Value, kvp.Key));
+                }
+
+                foreach (var kvp in symbolicLinks)
+                {
+                    File.CreateSymbolicLink(kvp.Key, kvp.Value);
                 }
             });
     }
