@@ -86,6 +86,42 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
         }
 
         [TestMethod]
+        public async Task STAThreadOnBenchmark_NoDiagnostic_CS()
+        {
+            await VerifyCSConsoleAppAsync("""
+                using System;
+                using System.Threading.Tasks;
+                using BenchmarkDotNet.Attributes;
+
+                namespace BenchmarkDotNet.Attributes
+                {
+                    class BenchmarkAttribute : Attribute { }
+                }
+
+                class Program
+                {
+                    static void Main()
+                    {
+                    }
+
+                    [Benchmark, STAThread]
+                    public void Run()
+                    {
+                    }
+
+                    [STAThread]
+                    [Benchmark]
+                    public async Task RunAsync() => await Task.Yield();
+
+                    [{|CA2029:STAThread|}]
+                    public void Other()
+                    {
+                    }
+                }
+                """);
+        }
+
+        [TestMethod]
         [DataRow("Task", "Task.CompletedTask")]
         [DataRow("Task<int>", "Task.FromResult(0)")]
         public async Task STAThreadOnTaskReturningMain_ReportsDiagnostic_CS(string returnType, string value)
@@ -470,6 +506,34 @@ namespace Microsoft.NetCore.Analyzers.Tasks.UnitTests
 
                     Private Shared Async Sub Changed()
                         Await Task.Yield()
+                    End Sub
+                End Class
+                """, OutputKind.ConsoleApplication);
+        }
+
+        [TestMethod]
+        public async Task STAThreadOnBenchmark_NoDiagnostic_VB()
+        {
+            await VerifyVBAsync("""
+                Imports System
+                Imports BenchmarkDotNet.Attributes
+
+                Namespace BenchmarkDotNet.Attributes
+                    Class BenchmarkAttribute
+                        Inherits Attribute
+                    End Class
+                End Namespace
+
+                Class Program
+                    Shared Sub Main()
+                    End Sub
+
+                    <Benchmark, STAThread>
+                    Public Sub Run()
+                    End Sub
+
+                    <{|CA2029:STAThread|}>
+                    Public Sub Other()
                     End Sub
                 End Class
                 """, OutputKind.ConsoleApplication);

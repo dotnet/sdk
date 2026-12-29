@@ -60,6 +60,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks
                 if (compilation.TryGetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemSTAThreadAttribute, out var staThreadAttributeType))
                 {
                     var entryPoint = compilation.GetEntryPoint(context.CancellationToken);
+                    var benchmarkAttributeType = compilation.GetOrCreateTypeByMetadataName(WellKnownTypeNames.BenchmarkDotNetAttributesBenchmarkAttribute);
 
                     context.RegisterSymbolAction(context => AnalyzeMethod((IMethodSymbol)context.Symbol, context.ReportDiagnostic, context.CancellationToken), SymbolKind.Method);
 
@@ -75,6 +76,12 @@ namespace Microsoft.NetCore.Analyzers.Tasks
                     {
                         // The two parts of a partial method share their attributes, but only the implementing part can be async.
                         if (method.PartialImplementationPart is not null)
+                        {
+                            return;
+                        }
+
+                        // BenchmarkDotNet copies the attribute to the entry point it generates.
+                        if (method.HasAnyAttribute(benchmarkAttributeType))
                         {
                             return;
                         }
