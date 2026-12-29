@@ -10,21 +10,22 @@ Use a stock .NET 11 SDK on Linux and Python 3. From the SDK checkout:
 
 ```bash
 lab="$PWD/benchmarks/IncrementalBuild"
-cd /tmp # select the installed SDK, not the checkout's global.json
+cd "$(mktemp -d)" # select the installed SDK, not the checkout's global.json
 dotnet build "$lab" -c Release -p:ImportDirectoryBuildProps=false \
   -p:ImportDirectoryBuildTargets=false -p:ImportDirectoryPackagesProps=false
 driver="$lab/bin/Release/net11.0/IncrementalBuild.dll"
 python3 "$lab/measure.py" "$driver" --check --projects 4 --files 12
 python3 "$lab/measure.py" "$driver" --rounds 25 > session.csv
 python3 "$lab/measure.py" "$driver" --journal --rounds 25 > journal.csv
+python3 "$lab/measure.py" "$driver" --journal --hosted --rounds 25 > hosted.csv
 python3 "$lab/measure.py" "$driver" --rounds 25 --baseline mt > msbuild.csv
-dotnet "$driver" /absolute/path/to/App.csproj --journal
+dotnet "$driver" /absolute/path/to/App.csproj --journal --hosted
 ```
 
 Type `build` for the initial SDK Rebuild and again after each edit. Type
 `quit` or close stdin to dispose the private plan. One JSON line per request
 on stdout; read `ExitCode` for build success. Diagnostics go to stderr.
-`planned` used the SDK, `noop` and `compile` did not, `fallback` ran an
+`planned` used the SDK, `noop` and `compile` skipped project builds, `fallback` ran an
 ordinary SDK build. Compiler failure discards the plan. A subsequent request
 must rebuild. Deployment replaces individual files, not the entire tree
 atomically. Do not consume outputs until a successful response.
@@ -46,6 +47,12 @@ inotify on local filesystems. Use only with ordinary writes or atomic saves
 (no mmap writes, links, mount changes, network or virtualized shares).
 `Journal` in the response reports whether it is active. Registration failure
 uses full scans; queue loss or directory changes force a fresh plan.
+
+`--hosted` runs the SDK's Csc task directly in this single-threaded driver,
+instead of launching a compiler client process for each affected project.
+Both paths use shared compilation. `Hosted` reports which path was selected.
+Use the SDK that built the driver; a different compiler path falls back to
+the external client. Do not embed this host in a concurrent process.
 
 `measure.py` generates a fresh temporary workspace. Timings include request
 and reply over stdin/stdout; sample -1 includes session startup, sample 0
@@ -79,5 +86,6 @@ fallbacks, not just wins.
 
 - [001: Retain MSBuild as the planner](decisions/001-planner.md)
 - [002: Drain file notifications at the request boundary](decisions/002-journal.md)
+- [003: Reuse the SDK compiler task and precompute deployment](decisions/003-hosted.md)
 
 See the [benchmark ledger](results/README.md) for raw data and tradeoffs.

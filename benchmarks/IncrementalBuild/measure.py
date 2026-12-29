@@ -91,6 +91,8 @@ def request(process, mode, compilers=None, success=True):
     assert result["Mode"] == mode and (result["ExitCode"] == 0) == success, result
     if args.journal and success and mode != "fallback":
         assert result["Journal"], "Journal inactive; cannot attribute times to journal mode"
+    if args.hosted and success and mode != "fallback":
+        assert result["Hosted"], "Hosted task inactive; cannot attribute times to hosted mode"
     if compilers is not None:
         assert result["Compilers"] == compilers, result
     return result
@@ -204,12 +206,13 @@ if __name__ == "__main__":
     parser.add_argument("--rounds", type=int, default=25)
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--journal", action="store_true")
+    parser.add_argument("--hosted", action="store_true")
     parser.add_argument("--baseline", choices=["default", "mt", "restore"])
     args = parser.parse_args()
     if args.projects != 1 and not 3 <= args.projects <= args.files + 2:
         parser.error("Choose 1 project or at least 3 with a file for every library.")
     if (args.files < 1 or args.rounds < 1 or (args.check and (args.baseline or args.projects == 1))
-            or (args.journal and args.baseline)):
+            or ((args.journal or args.hosted) and args.baseline)):
         parser.error("Positive file and round counts required; --check needs a multi-project driver run.")
 
     driver = args.driver.resolve()
@@ -225,6 +228,8 @@ if __name__ == "__main__":
             measure(app, None, args.rounds, options[args.baseline])
         else:
             switches = ["--journal"] if args.journal else []
+            if args.hosted:
+                switches.append("--hosted")
             with subprocess.Popen(["dotnet", driver, app.entry, *switches], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   cwd=root, text=True) as proc:
                 if args.check:

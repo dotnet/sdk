@@ -7,5 +7,12 @@
   </PropertyGroup>
   <ItemGroup>
     <None Update="Capture.targets" CopyToOutputDirectory="PreserveNewest" />
+    <Reference Include="Microsoft.Build.Framework" HintPath="$(MSBuildToolsPath)/Microsoft.Build.Framework.dll" />
+    <Reference Include="Microsoft.Build.Tasks.Core" HintPath="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll" />
+    <Reference Include="Microsoft.Build.Utilities.Core" HintPath="$(MSBuildToolsPath)/Microsoft.Build.Utilities.Core.dll" />
+    <Reference Include="Microsoft.NET.StringTools" HintPath="$(MSBuildToolsPath)/Microsoft.NET.StringTools.dll" />
+    <!-- Load in place: the task locates its compiler relative to its assembly. -->
+    <Reference Include="Microsoft.Build.Tasks.CodeAnalysis" HintPath="$(RoslynTargetsPath)/Microsoft.Build.Tasks.CodeAnalysis.dll" Private="false" />
+    <AssemblyMetadata Include="CompilerDirectory" Value="$([System.IO.Path]::GetFullPath('$(RoslynTargetsPath)'))" />
   </ItemGroup>
 </Project>

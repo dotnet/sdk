@@ -12,7 +12,12 @@ the workspace filesystem are not the control for these numbers.
 | [CLI -mt --no-restore](mt18.csv) | 18 | 25 | 643 / 862 | 668 / 1011 | 141 |
 | [Full scan](scan18.csv) | 18 | 25 | 14 / 28 | 112 / 151 | 141 |
 | [Journal](journal18.csv) | 18 | 25 | 0.16 / 0.55 | 67 / 79 | 141 |
+| [Journal + hosted task](hosted18.csv) | 18 | 25 | 0.19 / 1.25 | 14 / 19 | 141 |
 | [Full scan](scan200.csv) | 200 | 20 | 84 / 130 | 281 / 367 | 1,597 |
+| [Journal](journal200.csv) | 200 | 20 | 0.23 / 3.36 | 110 / 161 | 1,597 |
+| [Journal](journal1000.csv) | 1,000 | 20 | 0.26 / 2.61 | 396 / 416 | 7,997 |
+| [Journal](journal1.csv) | 1 | 25 | 0.18 / 2.31 | 199 / 327 | 7 |
+| [Journal + hosted task](hosted1.csv) | 1 | 25 | 0.17 / 0.29 | 147 / 199 | 7 |
 
 The first driver (`ccf5594`) met the 18-project gates but missed both at
 200. The next experiment replaced whole-tree validation with a synchronous
@@ -22,6 +27,13 @@ The journal session's first request took 2,248 ms, including SDK Rebuild.
 Do not compare its warm request latency with a cold CLI launch as if both
 had the same lifecycle. CLI row -1 is already primed by `dotnet build`.
 
+At `52d4b02` journal validation brought 200 projects under both targets,
+but the 1,000-project edit still took 416 ms at p95, replacing 2,000 files.
+The flat project had a different bottleneck: one compiler invocation handles
+all 802 sources. Hosting the SDK task and indexing output writes cut the
+18-project edit median to 14 ms, with a small increase in no-op p95. The
+first hosted request cost 2,793 ms. These are file builds, not live updates.
+
 Run [measure.py](../measure.py) as described in the [lab instructions](../README.md).
 The raw CSVs include launch/priming samples, driver-reported time, and
 compiler and deployment counts when available. All sessions ran the app
@@ -29,6 +41,8 @@ after every request; final files were compared with forced SDK rebuilds.
 Wall time excludes app launch and the comparison. The 1- and 18-project
 layouts use the same 802 sources by count, with the entry point referencing
 one generated class per library. Scaling changes the fan-out and entry point.
+For 1,000 projects use `--projects 1000 --files 1000 --rounds 20` (1,002
+sources); 200 projects use `--projects 200 --rounds 20` (802 sources).
 
 ## Other approaches
 

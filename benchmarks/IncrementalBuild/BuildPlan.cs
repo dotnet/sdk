@@ -11,7 +11,10 @@ internal record BuildResult(string Mode, int ExitCode = 0, int? Compilers = null
 internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture) : IDisposable
 {
     private sealed record Action(ProjectGraph Project, string Compiler, string Response,
-        string Assembly, string Reference, string PromotedReference, string Target, HashSet<string> Sources);
+        string Assembly, string Reference, string PromotedReference, string Target, HashSet<string> Sources)
+    {
+        public List<string> Destinations { get; } = [];
+    }
 
     private readonly List<Action> _actions = [];
     private Dictionary<string, byte[]> _snapshot = [];
@@ -19,8 +22,9 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
     private readonly HashSet<string> _externalInputs = [];
 
     public bool UsingJournal => _journal != null;
+    public bool Hosted { get; private set; }
 
-    public static (BuildPlan? Plan, BuildResult Result) Create(string entry, bool journal)
+    public static (BuildPlan? Plan, BuildResult Result) Create(string entry, bool journal, bool hosted)
     {
         List<ProjectGraph>? graph = ProjectGraph.Read(entry);
         if (graph == null)
@@ -64,6 +68,15 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
                 return (null, new("sdk"));
             }
 
+            if (hosted)
+            {
+                string compiler = plan._actions[0].Compiler;
+                plan.Hosted = plan._actions.All(a => a.Compiler == compiler) && CompilerHost.TryLoad(compiler);
+                if (!plan.Hosted)
+                {
+                    Console.Error.WriteLine("Compiler does not match driver SDK. Using the external client.");
+                }
+            }
             keep = true;
             return (plan, new("planned"));
         }
@@ -115,6 +128,20 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
                 fields[5], fields.Skip(6).Where(p => !IsOutput(project, p)).ToHashSet()));
         }
 
+        var actions = _actions.ToDictionary(a => a.Project.FileName);
+        foreach (Action consumer in _actions)
+        {
+            foreach (string producer in consumer.Project.Dependencies.Append(consumer.Project.FileName))
+            {
+                Action action = actions[producer];
+                string destination = Path.Combine(Path.GetDirectoryName(consumer.Target)!, Path.GetFileName(action.Target));
+                if (!_snapshot.ContainsKey(destination) || !_snapshot.ContainsKey(Path.ChangeExtension(destination, ".pdb")))
+                {
+                    return false;
+                }
+                action.Destinations.Add(destination);
+            }
+        }
         return true;
     }
 
@@ -137,6 +164,7 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
         int compilers = 0;
         int copies = 0;
         var contracts = new HashSet<string>();
+        var writes = new HashSet<string>();
         foreach (Action action in _actions)
         {
             if (!action.Sources.Overlaps(changed) && !action.Project.Dependencies.Overlaps(contracts))
@@ -145,33 +173,36 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
             }
 
             compilers++;
-            int code = Run(action.Project.DirectoryPath, action.Compiler, "/shared", "/nologo", "/noconfig",
-                "@" + action.Response);
+            int code = Hosted
+                ? new CompilerHost(action.Project.FileName).Compile(action.Response)
+                : Run(action.Project.DirectoryPath, action.Compiler, "/shared", "/nologo", "/noconfig", "@" + action.Response);
             if (code != 0)
             {
                 return new("compile", code, compilers, copies);
             }
 
+            writes.Add(action.Assembly);
+            writes.Add(Path.ChangeExtension(action.Assembly, ".pdb"));
+            writes.Add(action.Reference);
             if (!File.ReadAllBytes(action.Reference).AsSpan().SequenceEqual(File.ReadAllBytes(action.PromotedReference)))
             {
                 Replace(action.Reference, action.PromotedReference);
+                writes.Add(action.PromotedReference);
                 contracts.Add(action.Project.FileName);
             }
 
-            foreach (Action consumer in _actions)
+            foreach (string destination in action.Destinations)
             {
-                if (consumer != action && !consumer.Project.Dependencies.Contains(action.Project.FileName))
-                {
-                    continue;
-                }
-                string destination = Path.Combine(Path.GetDirectoryName(consumer.Target)!, Path.GetFileName(action.Target));
                 Replace(action.Assembly, destination);
-                Replace(Path.ChangeExtension(action.Assembly, ".pdb"), Path.ChangeExtension(destination, ".pdb"));
+                writes.Add(destination);
+                string pdb = Path.ChangeExtension(destination, ".pdb");
+                Replace(Path.ChangeExtension(action.Assembly, ".pdb"), pdb);
+                writes.Add(pdb);
                 copies += 2;
             }
         }
 
-        if (!ReadChanges(out var written) || written.Any(p => !_actions.Any(a => IsOutput(a.Project, p))))
+        if (!ReadChanges(out var written) || !written.IsSubsetOf(writes))
         {
             Console.Error.WriteLine("Inputs changed during compilation. Retry the build.");
             return new("invalidated", 1, compilers, copies);
