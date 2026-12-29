@@ -237,9 +237,9 @@ The daily [ResourceLock refactoring](../../.github/workflows/resource-lock-refac
 workflow opens one bounded draft PR at a time that removes or locks shared test state.
 
 **Recommended extension:** audit readers as well as writers before raising
-parallelism. The existing audit runs only when a maintainer requests it on a PR
-and covers that PR's changed tests, so it does not by itself audit unchanged
-classes in a project before its parallelism is raised. Prefer injected
+parallelism. The existing audit runs only when a maintainer requests it on a PR.
+It covers that PR's changed tests, or the whole assembly when the PR enables or
+widens parallelism, but nothing requires it for such a PR. Prefer injected
 environment providers for in-process command tests
 and `WithEnvironmentVariable` for subprocesses. Add focused enforcement for
 process environment/CWD mutation, and retain documented exceptions for genuine
@@ -397,7 +397,8 @@ The latest #55636 comment notes that the affected test project was excluded, so
 Hangs are expensive: one stuck test consumes the whole work-item budget and
 hides every later result. [#54781](https://github.com/dotnet/sdk/issues/54781)
 was a hang that was really a failed assertion whose message embedded roughly
-230K lines of diagnostic output.
+230K lines of diagnostic output; it was closed by skipping the hanging variant on
+a servicing branch ([#54452](https://github.com/dotnet/sdk/pull/54452)), not by a fix.
 
 **Recommended extension:** give each platform leg that runs only after merge an
 owner and a triage expectation, or run a small sample of it in PR validation.
@@ -529,10 +530,15 @@ command's own redirected stdout. [#55922](https://github.com/dotnet/sdk/pull/559
 avoided it by running the built assembly with `dotnet exec`. It's counted as a
 product defect.
 
-So tests do the writing, which MSTEST0074 to MSTEST0076 already cover. The gap
-is on the reading side: product code that reads ambient state directly, and
-mutable instance state in shared test helpers. Neither is a direct write in a test
-method, so the MSTest rules can't see them. State on disk, as suspected in
+So tests do the writing. MSTEST0074 to MSTEST0076 cover writes made directly in
+test or fixture methods, which leaves two gaps. The first is writes made through
+ordinary helpers: for example,
+[`WithOptOut`](../../test/Microsoft.DotNet.MSBuildSdkResolver.Tests/GivenACachingWorkloadResolver.cs)
+sets an environment variable in a plain helper, and its callers are locked by
+hand, so the analyzer wouldn't flag a missing lock. The second is the reading
+side: product code that reads ambient state directly, and mutable instance state
+in shared test helpers. None of these is a direct write in a test method, so the
+MSTest rules can't see them. State on disk, as suspected in
 #25175, is outside both the environment rules and the process-level observer;
 it needs resource-specific observation or isolation, as noted for installation
 state in [shared-state observation](#shared-state-observation-with-parallel-tests).
@@ -752,7 +758,7 @@ are suggested responsibilities, not assignments.
 |---|---|---|---|
 | P0 | Trustworthy resolution and observation-health ledger, extending the existing monitor/stale path | SDK test infrastructure and CI monitor maintainers | A zero-hit issue with unhealthy matching or a still-skipped test cannot be reported as fixed; representative false-positive and duplicate fixtures retain the correct outcome |
 | P0 | Diagnose active lifecycle families: signals, telemetry persistence, Aspire shutdown | Owning CLI/watch/telemetry teams | Compare current failure artifacts with prior fixes and consumed versions; reproduce and exercise cancellation/shutdown without changing expected exit codes |
-| P1 | Audit shared-state readers/writers in parallel projects, including unchanged classes that the on-demand per-PR audit and the one-PR-at-a-time ResourceLock workflow have not reached; add the smallest useful enforcement | Shared test harness and affected project owners | Focused stress with affected classes co-scheduled, no environment/CWD leakage, preserved command/snapshot assertions |
+| P1 | Audit shared-state readers/writers in parallel projects, including assemblies whose parallelism was raised without the on-demand audit (which covers the whole assembly only when a maintainer requests it) and classes the one-PR-at-a-time ResourceLock workflow has not reached; add the smallest useful enforcement | Shared test harness and affected project owners | Focused stress with affected classes co-scheduled, no environment/CWD leakage, preserved command/snapshot assertions |
 | P1 | Standard readiness/disposal diagnostics using existing watch/test helpers | Watch and shared harness owners | A delayed-ready or stuck-shutdown scenario fails within a bounded diagnostic deadline with lifecycle state and child-process evidence |
 | P1 | Short-path and timestamp discipline in failing filesystem tests | Build tasks and test harness owners | Repeated incrementality/relocation checks under Windows FullFramework and representative Helix-like depth; input/output timestamps captured on failure |
 | P1 | Owned triage for post-merge-only legs (macOS x64) and per-test hang timeouts below the work-item budget | SDK test infrastructure | A seeded hang produces a dump naming the test well before the work-item timeout; post-merge-only failures are triaged within an agreed window |
