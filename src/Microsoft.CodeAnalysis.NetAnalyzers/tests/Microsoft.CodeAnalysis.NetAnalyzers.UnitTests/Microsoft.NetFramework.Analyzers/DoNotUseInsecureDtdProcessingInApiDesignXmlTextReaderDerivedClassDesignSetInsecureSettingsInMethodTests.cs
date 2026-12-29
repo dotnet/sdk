@@ -48,7 +48,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                 {
                     GetCA3077ConstructorCSharpResultAt(9, 16, "TestClass"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -69,7 +69,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                 {
                     GetCA3077ConstructorBasicResultAt(7, 20, "TestClass"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -90,7 +90,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -106,7 +106,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Class
                     End Namespace
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]

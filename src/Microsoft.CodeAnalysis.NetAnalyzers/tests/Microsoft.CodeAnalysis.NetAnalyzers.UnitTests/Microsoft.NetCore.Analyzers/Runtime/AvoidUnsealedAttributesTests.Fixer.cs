@@ -14,6 +14,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class AvoidUnsealedAttributeFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         #region CodeFix Tests
 
         [TestMethod]
@@ -31,7 +33,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     public sealed class AttributeClass : Attribute
     {
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -49,7 +51,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     Public NotInheritable Class AttributeClass
         Inherits Attribute
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -75,7 +77,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     public sealed class SecondAttribute : Attribute
     {
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -101,7 +103,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     Public NotInheritable Class SecondAttribute
         Inherits Attribute
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         #endregion

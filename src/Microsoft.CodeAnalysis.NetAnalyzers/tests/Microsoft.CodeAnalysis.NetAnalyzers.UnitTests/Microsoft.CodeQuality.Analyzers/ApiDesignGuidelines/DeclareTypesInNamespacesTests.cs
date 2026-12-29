@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class DeclareTypesInNamespacesTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task OuterTypeInGlobalNamespace_Warns()
         {
@@ -23,13 +25,13 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(csCode, csCode);
+            await VerifyCS.VerifyCodeFixAsync(csCode, csCode, TestContext.CancellationToken);
 
             var vbCode = """
                 Public Class [|[MyClass]|]
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(vbCode, vbCode);
+            await VerifyVB.VerifyCodeFixAsync(vbCode, vbCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -41,7 +43,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public class Nested {}
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(csCode, csCode);
+            await VerifyCS.VerifyCodeFixAsync(csCode, csCode, TestContext.CancellationToken);
 
             var vbCode = """
                 Public Class [|[MyClass]|]
@@ -49,7 +51,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Class
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(vbCode, vbCode);
+            await VerifyVB.VerifyCodeFixAsync(vbCode, vbCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -61,7 +63,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public class Nested {}
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(csCode, csCode);
+            await VerifyCS.VerifyCodeFixAsync(csCode, csCode, TestContext.CancellationToken);
 
             var vbCode = """
                 Friend Class [MyClass]
@@ -69,7 +71,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Class
                 End Class
                 """;
-            await VerifyVB.VerifyCodeFixAsync(vbCode, vbCode);
+            await VerifyVB.VerifyCodeFixAsync(vbCode, vbCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -84,7 +86,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyCodeFixAsync(csCode, csCode);
+            await VerifyCS.VerifyCodeFixAsync(csCode, csCode, TestContext.CancellationToken);
 
             var vbCode = """
                 Namespace NS
@@ -94,7 +96,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Class
                 End Namespace
                 """;
-            await VerifyVB.VerifyCodeFixAsync(vbCode, vbCode);
+            await VerifyVB.VerifyCodeFixAsync(vbCode, vbCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -116,7 +118,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 },
                 FixedCode = csCode,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp10,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

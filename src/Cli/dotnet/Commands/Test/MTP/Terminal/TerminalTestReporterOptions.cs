@@ -25,19 +25,28 @@ internal sealed class TerminalTestReporterOptions
     /// </summary>
     public bool ShowAssemblyStartAndComplete { get; init; }
 
+    public bool ContextualModuleOutput { get; init; }
+
+    public Func<string, string?, string>? ModuleDisplayName { get; init; }
+
     /// <summary>
     /// Gets minimum amount of tests to run.
     /// </summary>
     public int MinimumExpectedTests { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether a run with no selected tests is successful.
+    /// Gets a value indicating whether an otherwise-successful zero-test run is expected.
     /// </summary>
     public bool AllowZeroTests { get; init; }
 
+    public bool CollectTestMap { get; init; }
+
+    public TimeSpan HeartbeatSilenceThreshold { get; init; } = TimeSpan.FromSeconds(60);
+
+    public TimeSpan SlowTestThreshold { get; init; } = TimeSpan.FromSeconds(60);
+
     /// <summary>
-    /// Gets a value indicating whether we should write the progress periodically to screen. When ANSI is allowed we update the progress as often as we can.
-    /// When ANSI is not allowed we never have progress.
+    /// Gets whether to show cursor progress or bounded non-cursor progress after visible-output silence.
     /// </summary>
     public bool ShowProgress { get; init; }
 
@@ -50,6 +59,10 @@ internal sealed class TerminalTestReporterOptions
     /// Gets a value indicating the ANSI mode.
     /// </summary>
     public AnsiMode AnsiMode { get; init; }
+
+    public OutputShowMode ShowStdout { get; init; } = OutputShowMode.Failed;
+
+    public OutputShowMode ShowStderr { get; init; } = OutputShowMode.Failed;
 
     /// <summary>
     /// Gets the format used when listing discovered tests ('--list-tests'). Only relevant in discovery mode.
@@ -71,6 +84,20 @@ internal sealed class TerminalTestReporterOptions
     public bool ShowFlakyTests { get; init; } = true;
 
     /// <summary>
+    /// Gets the tracker that receives the optional logical progress snapshots of the test hosts. It is created only for
+    /// a real test run when the terminal or the program status shows progress, and is what makes the SDK advertise
+    /// the capability to test hosts.
+    /// </summary>
+    internal TestProgressTracker? ProgressTracker { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether <see cref="ProgressTracker"/> is consumed only by the live cursor renderer. The
+    /// reporter then drops the tracker unless it actually renders live ANSI progress; otherwise it also feeds the
+    /// program status and is kept.
+    /// </summary>
+    internal bool ProgressTrackerRequiresLiveRenderer { get; init; }
+
+    /// <summary>
     /// Gets a value indicating whether the run-summary verdict and its counts are rendered. Upstream
     /// (Microsoft.Testing.Platform) turns this off for the second and later attempts of its in-process
     /// <c>--retry-failed-tests</c> orchestrator, whose summary would otherwise report the filtered subset that
@@ -80,6 +107,13 @@ internal sealed class TerminalTestReporterOptions
     /// slowest-tests section and the error recaps — is rendered regardless.
     /// </summary>
     public bool ShowRunSummary { get; init; } = true;
+}
+
+internal enum OutputShowMode
+{
+    All,
+    Failed,
+    None,
 }
 
 [Flags]

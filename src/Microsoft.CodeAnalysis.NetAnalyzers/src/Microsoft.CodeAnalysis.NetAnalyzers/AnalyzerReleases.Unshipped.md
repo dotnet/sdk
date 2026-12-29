@@ -13,3 +13,4 @@ CA2027 | Reliability | Info | DoNotUseNonCancelableTaskDelayWithWhenAny, [Docume
 CA2028 | Reliability | Info | AvoidRedundantRegexIsMatchBeforeMatch, [Documentation](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2028)
 CA2029 | Reliability | Warning | DoNotSetApartmentStateOfRunningThread, [Documentation](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2029)
 CA2267 | Usage | Warning | PreferQuotedFileBasedProgramDirective, [Documentation](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2267)
+CA2268 | Usage | Warning | UseMatchingEventSourceEventIdAnalyzer, [Documentation](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2268)

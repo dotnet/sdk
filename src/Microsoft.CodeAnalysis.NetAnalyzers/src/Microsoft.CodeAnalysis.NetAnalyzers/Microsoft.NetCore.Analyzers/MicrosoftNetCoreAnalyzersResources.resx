@@ -1412,14 +1412,20 @@
   <data name="UseRegexIsMatchFix" xml:space="preserve">
     <value>Use 'Regex.IsMatch'</value>
   </data>
-  <data name="ThreadStaticOnNonStaticFieldDescription" xml:space="preserve">
-    <value>'ThreadStatic' only affects static fields. When applied to instance fields, it has no impact on behavior.</value>
+  <data name="AttributeHasNoEffectDescription" xml:space="preserve">
+    <value>Some attributes only take effect in certain places. 'ThreadStatic', 'ContextStatic' and 'FixedAddressValueType' only affect static fields, 'FixedAddressValueType' also needs the field to be of a struct type that is not a primitive or an enum, and 'SuppressGCTransition' only affects P/Invoke methods. Anywhere else they have no impact on behavior.</value>
   </data>
-  <data name="ThreadStaticOnNonStaticFieldMessage" xml:space="preserve">
-    <value>Ensure 'ThreadStatic' is only used with static fields</value>
+  <data name="AttributeHasNoEffectNonStaticFieldMessage" xml:space="preserve">
+    <value>The '[{0}]' attribute has no effect on member '{1}' because it only applies to static fields</value>
   </data>
-  <data name="ThreadStaticOnNonStaticFieldTitle" xml:space="preserve">
-    <value>'ThreadStatic' only affects static fields</value>
+  <data name="AttributeHasNoEffectUnsupportedTypeFieldMessage" xml:space="preserve">
+    <value>The '[{0}]' attribute has no effect on member '{1}' because it only applies to fields of a struct type that is not a primitive or an enum</value>
+  </data>
+  <data name="AttributeHasNoEffectNotPInvokeMessage" xml:space="preserve">
+    <value>The '[{0}]' attribute has no effect on member '{1}' because it only applies to P/Invoke methods</value>
+  </data>
+  <data name="AttributeHasNoEffectTitle" xml:space="preserve">
+    <value>Attribute has no effect</value>
   </data>
   <data name="ThreadStaticInitializedInlineDescription" xml:space="preserve">
     <value>'ThreadStatic' fields should be initialized lazily on use, not with inline initialization nor explicitly in a static constructor, which would only initialize the field on the thread that runs the type's static constructor.</value>
@@ -2361,5 +2367,21 @@ Widening and user defined conversions are not supported with generic types.</val
   <data name="DoNotSetApartmentStateOfRunningThreadDescription" xml:space="preserve">
     <value>The apartment state of a thread can only be set before the thread starts. The 'STAThread' attribute takes effect only on the synchronous entry point of an application; on any other method, including an async 'Main' method, it is ignored and the method runs in the multithreaded apartment. Calling 'SetApartmentState' or 'TrySetApartmentState' on the current thread to request a single-threaded apartment fails because the thread is already running, and in an async method, code after an 'await' can resume on a different thread. To run code in a single-threaded apartment, mark a synchronous 'Main' method with 'STAThread', or call 'SetApartmentState' on a new thread before starting it.</value>
     <comment>{Locked="STAThread"}{Locked="SetApartmentState"}{Locked="TrySetApartmentState"}{Locked="await"}{Locked="Main"}</comment>
+  </data>
+  <data name="UseMatchingEventSourceEventIdTitle" xml:space="preserve">
+    <value>Pass the event ID from EventAttribute to WriteEvent</value>
+    <comment>{Locked="EventAttribute"}{Locked="WriteEvent"}</comment>
+  </data>
+  <data name="UseMatchingEventSourceEventIdMessage" xml:space="preserve">
+    <value>The EventAttribute on this method specifies event ID {0}, but WriteEvent is called with event ID {1}</value>
+    <comment>{Locked="EventAttribute"}{Locked="WriteEvent"}</comment>
+  </data>
+  <data name="UseMatchingEventSourceEventIdDescription" xml:space="preserve">
+    <value>An EventSource event method must pass the same event ID to WriteEvent as the ID specified in its EventAttribute. A mismatched ID causes the event to be written with the wrong metadata or to fail at run time.</value>
+    <comment>{Locked="EventSource"}{Locked="WriteEvent"}{Locked="EventAttribute"}</comment>
+  </data>
+  <data name="UseMatchingEventSourceEventIdCodeFixTitle" xml:space="preserve">
+    <value>Change the WriteEvent event ID to match EventAttribute</value>
+    <comment>{Locked="WriteEvent"}{Locked="EventAttribute"}</comment>
   </data>
 </root>

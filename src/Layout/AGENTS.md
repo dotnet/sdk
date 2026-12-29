@@ -36,6 +36,52 @@ Two families of targets:
 - Producing the laid-out SDK requires the **full repo build** (so the components exist
   to copy), not just this project — see the root build/dogfood instructions.
 
+Downlevel test runtimes are acquired by
+[`eng/restore-toolset.ps1`](../../eng/restore-toolset.ps1) and
+[`.sh`](../../eng/restore-toolset.sh) and overlaid by
+[`OverlaySdkOnLKG.targets`](redist/targets/OverlaySdkOnLKG.targets).
+For stabilized runtimes, the scripts record the build-stamped version in
+`.sdk-runtime-build-version` so a stale runtime is replaced when the build changes.
+The cross-architecture sidecar overlay excludes current-band .NET and ASP.NET Core
+runtimes to avoid overwriting the runtimes staged by the SDK.
+Targeting packs required by offline tests belong in that test-only overlay too,
+not in `BundledLayoutPackage`. Keep their versions aligned with
+`GenerateBundledVersions.targets`.
+Windows GUI tests also need the matching Windows Desktop shared runtime.
+Workload devserver runtimes follow
+[`VersionFeature110ForWorkloads`](../../eng/Versions.props), which can be newer
+than the test targeting packs pinned by
+[`Net110PackageVersion`](../../eng/ManualVersions.props).
+
+### Visual Studio transport symbols
+
+The Visual Studio transport projects must keep `IncludeSymbols` disabled because
+their component projects archive symbols directly through Arcade.
+
+### macOS tool signing
+
+`CreateRoslynAppHosts` (called by `PublishRoslyn`) and `CreateMSBuildAppHost` ad hoc sign the concrete SDK apphosts with
+per-tool `SigningIdentifier` metadata and their existing entitlement files, while
+preserving other signing metadata. Official signing must preserve those identifiers
+and entitlements or explicitly supply the same values. Do not assign a shared
+product identifier to apphost templates.
+Use `CreateRoslynAppHosts` to regenerate apphosts in an existing SDK layout without
+re-copying compiler files from the Roslyn package.
+Identifiers use `com.microsoft.dotnet.<executable-name>` in lowercase, including
+`msbuild`, `vbcscompiler`, and the `dotnet-*` tool names.
+
+`LayoutBundledTools` ad hoc signs the three native `aspnetcoretools` shims after
+copying the selected package into the SDK layout. It preserves existing entitlements,
+requirements, signing flags, hardened runtime version, and launch and library
+constraints while explicitly setting the identifier, without adding JIT
+entitlements to NativeAOT tools. Its file selection is scoped to the selected
+package version and RID (`tools/*/<rid>`).
+The framework directory is `any` for self-contained tools. Selection excludes
+debug-symbol bundles.
+This is an integrated signing experiment: permanent signing belongs in the
+ASP.NET Core publishing targets so standalone packages have the same identities,
+and SDK composition does not replace a producer's official signature.
+
 ### SDK staging incrementality
 
 The targets below manage their own incremental state. When you change these targets,
@@ -82,6 +128,35 @@ from that directory and create the final `fsc` and `fsi` `.runtimeconfig.json` a
 after an earlier pass, so `RetargetTools` must inspect the layout each time it runs.
 [`SdkJsonLayoutTests`](../../test/sdk-tasks.Tests/SdkJsonLayoutTests.cs) covers this behavior.
 
+#### Apphost generation and copy stability
+
+In [`GenerateLayout.targets`](redist/targets/GenerateLayout.targets),
+`_GenerateRoslynAppHosts` batches over the `_RoslynAppHost` inventory from
+[`Directory.Build.props`](Directory.Build.props) using qualified metadata in target-level
+`Inputs`/`Outputs`; `_GenerateMSBuildAppHost` handles MSBuild.
+Both make per-host incremental decisions based on the source files' timestamps, including
+the template, managed assembly, actual SDK task assembly, and HostModel dependency.
+Small per-host fingerprint files capture property and path inputs that MSBuild cannot
+compare directly, including managed package identity and per-tool signing identifiers;
+macOS inputs also include the applicable entitlements. Do not serialize file timestamps
+into these fingerprints.
+A changed fingerprint or missing host triggers regeneration (and signing on macOS), while
+unchanged inputs preserve the host. The shared preparation target fails when the selected
+apphost template is missing. macOS hosts are signed once with final entitlements; the
+writer's preliminary ad-hoc signing is disabled. Signing preserves the upstream metadata
+and uses each host's `SigningIdentifier`. Signing paths and identifiers are passed through
+`Exec`'s task-scoped environment and expanded inside double quotes, rather than interpolated
+into shell source, so literal dollar signs and backticks remain part of the values.
+A failed generation or signing removes the affected host so the next build repairs it.
+`PublishRoslyn` stages compiler files before calling `CreateRoslynAppHosts`. The latter
+also works directly on an existing layout without publishing those files or requiring the
+Roslyn package; both entry points initialize the package path used in host fingerprints.
+`CreateMSBuildAppHost` keeps the optional Windows type-library copy outside the skippable
+generation target. Layout copy producers use `SkipUnchangedFiles`, including the Containers imports,
+while the Containers child `Publish` still runs. Coverage is in
+[`SdkAppHostLayoutTests`](../../test/sdk-tasks.Tests/SdkAppHostLayoutTests.cs); the
+entitlements are declared in `test/UnitTests.proj` for Helix.
+
 ### Workload manifest layout ownership
 
 [`LayoutManifests`](redist/targets/BundledManifests.targets) may only delete the
@@ -93,10 +168,25 @@ destinations retain the supplied version spelling; the package-path resolver in
 [`WorkloadManifestLayout.cs`](../Tasks/sdk-tasks/WorkloadManifestLayout.cs) keeps
 these separate.
 
-Test stale-file cleanup by running `LayoutManifests` directly. A full installer
-build first deletes the whole destination in
-[`LayoutBundledComponents`](redist/targets/GenerateInstallerLayout.targets), which
-hides cleanup bugs.
+Test stale-file cleanup by running `LayoutManifests` directly. When
+[`LayoutBundledComponents`](redist/targets/GenerateInstallerLayout.targets) uses its
+legacy path, a full installer build first deletes the whole destination,
+which hides cleanup bugs.
+
+### Bundled component layout ownership
+
+In [`LayoutBundledComponents`](redist/targets/GenerateInstallerLayout.targets),
+limit stale-file cleanup to files the layout owns: root runtime files and files
+under `host`, `shared`, `packs`, `library-packs`, and `sdk/<version>`. Files directly
+under `sdk` are not owned. When changing an output source or destination, update
+both the expected and existing output inventories and cover stale, missing, and
+unowned files in [`IncrementalLayoutTests`](../../test/sdk-tasks.Tests/IncrementalLayoutTests.cs).
+
+Keep every archive input in both manifests: the combined manifest determines
+whether the archive target runs at all.
+
+Keep test project outputs out of the redist staging tree. The bundled SDK copy
+reads that tree, so test outputs can leak into the SDK and invalidate warm builds.
 
 ### Workload metadata and root shim ownership
 

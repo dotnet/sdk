@@ -12,6 +12,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     [TestClass]
     public class RecommendCaseInsensitiveStringComparison_VisualBasic_Tests : RecommendCaseInsensitiveStringComparison_Base_Tests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         [DynamicData(nameof(DiagnosedAndFixedData))]
         [DynamicData(nameof(DiagnosedAndFixedInvertedData))]
@@ -420,7 +422,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 FixedCode = originalSource
             };
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -458,7 +460,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     VerifyVB.Diagnostic(RecommendCaseInsensitiveStringComparisonAnalyzer.RecommendCaseInsensitiveStringComparisonRule).WithSpan(7, 22, 7, 86).WithArguments("Public Overloads Function StartsWith(value As String) As Boolean"),
                     VerifyVB.Diagnostic(RecommendCaseInsensitiveStringComparisonAnalyzer.RecommendCaseInsensitiveStringComparisonRule).WithSpan(7, 48, 7, 70).WithArguments("Public Overloads Function IndexOf(value As String) As Integer")
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private async Task VerifyFixVisualBasicAsync(string originalSource, string fixedSource)
@@ -470,7 +472,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 MarkupOptions = MarkupOptions.UseFirstDescriptor
             };
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
     }
 }

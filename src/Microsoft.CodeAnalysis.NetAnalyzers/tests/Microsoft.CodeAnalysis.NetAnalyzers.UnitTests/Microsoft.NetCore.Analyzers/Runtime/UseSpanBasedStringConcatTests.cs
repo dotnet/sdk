@@ -21,6 +21,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class UseSpanBasedStringConcatTests
     {
+        public TestContext TestContext { get; set; }
+
         #region Reports Diagnostic
         public static IEnumerable<object[]> Data_SingleViolationInOneBlock_CS
         {
@@ -85,7 +87,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 ExpectedDiagnostics = { VerifyCS.Diagnostic(Rule).WithLocation(0) }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_SingleViolationInOneBlock_VB
@@ -151,7 +153,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 ExpectedDiagnostics = { VerifyVB.Diagnostic(Rule).WithLocation(0) }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_MultipleViolationsInOneBlock_CS
@@ -202,7 +204,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
             test.ExpectedDiagnostics.AddRange(locations.Select(x => VerifyCS.Diagnostic(Rule).WithLocation(x)));
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_MultipleViolationsInOneBlock_VB
@@ -253,7 +255,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
             test.ExpectedDiagnostics.AddRange(locations.Select(x => VerifyVB.Diagnostic(Rule).WithLocation(x)));
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_NestedViolations_CS
@@ -305,7 +307,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 NumberOfFixAllIterations = fixAllIterations
             };
             test.ExpectedDiagnostics.AddRange(locations.Select(x => VerifyCS.Diagnostic(Rule).WithLocation(x)));
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         public static IEnumerable<object[]> Data_NestedViolations_VB
@@ -357,7 +359,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 NumberOfFixAllIterations = fixAllIterations
             };
             test.ExpectedDiagnostics.AddRange(locations.Select(x => VerifyVB.Diagnostic(Rule).WithLocation(x)));
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -373,7 +375,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 ExpectedDiagnostics = { VerifyCS.Diagnostic(Rule).WithLocation(0) }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -389,7 +391,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 ExpectedDiagnostics = { VerifyVB.Diagnostic(Rule).WithLocation(0) }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -402,7 +404,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 ExpectedDiagnostics = { VerifyCS.Diagnostic(Rule).WithLocation(0) }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         //  Visual Basic supports implicit global imports. By default, 'System' is added as a global
@@ -425,7 +427,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 options = options.WithGlobalImports(globalSystemImport);
                 return s.WithProjectCompilationOptions(project.Id, options);
             });
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         //  We must add 'Imports System' if it is not included as a global import.
@@ -439,7 +441,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 ExpectedDiagnostics = { VerifyVB.Diagnostic(Rule).WithLocation(0) }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -460,7 +462,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 ExpectedDiagnostics = { VerifyCS.Diagnostic(Rule).WithLocation(0) }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -481,7 +483,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 ExpectedDiagnostics = { VerifyVB.Diagnostic(Rule).WithLocation(0) }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -519,7 +521,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 ExpectedDiagnostics = { VerifyCS.Diagnostic(Rule).WithLocation(0) }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -562,7 +564,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 ExpectedDiagnostics = { VerifyVB.Diagnostic(Rule).WithLocation(0) }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         //  No C# case because C# has only one concat operator.
@@ -590,7 +592,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 ExpectedDiagnostics = { VerifyVB.Diagnostic(Rule).WithLocation(0) }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -609,7 +611,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 ExpectedDiagnostics = { VerifyCS.Diagnostic(Rule).WithLocation(0) }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -628,7 +630,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 ExpectedDiagnostics = { VerifyVB.Diagnostic(Rule).WithLocation(0) }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
         #endregion
 
@@ -649,7 +651,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = CSUsings + CSWithBody(statements),
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -668,7 +670,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = VBUsings + VBWithBody(statements),
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -685,7 +687,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = CSUsings + CSWithBody(statements),
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -702,7 +704,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = VBUsings + VBWithBody(statements),
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         //  No VB case because VB can't overload operators.
@@ -734,7 +736,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -762,7 +764,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = CSUsings + CSWithBody(statements),
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -791,7 +793,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = VBUsings + VBWithBody(statements),
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -816,7 +818,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp10,
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
         #endregion
 
