@@ -17,11 +17,13 @@ internal sealed class Workload
     public string Source { get; }
     public string Output { get; }
     public int Projects { get; }
+    public bool CommonOutput { get; }
 
-    public Workload(string root, int projects, int files)
+    public Workload(string root, int projects, int files, bool commonOutput)
     {
         Root = root;
         Projects = projects;
+        CommonOutput = commonOutput;
         _framework = $"net{Dotnet("--version").Split('.')[0]}.0";
         string[] libraries = [.. Enumerable.Range(0, Math.Max(0, projects - 2)).Select(i => $"Library{i}")];
         if (libraries.Length > 0)
@@ -34,7 +36,7 @@ internal sealed class Workload
         }
         Entry = Project("App", libraries);
         Source = Path.Combine(root, projects == 1 ? "App" : "Shared", "Value.cs");
-        Output = Path.Combine(root, "App", "bin", "Debug", _framework);
+        Output = commonOutput ? Deployment.SharedDirectory(Entry) : Path.Combine(root, "App", "bin", "Debug", _framework);
         Edit(1);
         for (int i = 0; i < files; i++)
         {
@@ -94,13 +96,17 @@ internal sealed class Workload
         Console.Error.WriteLine($"Matched {after.Count} artifacts against SDK Rebuild.");
     }
 
-    private Dictionary<string, string> Artifacts() =>
-        Directory.EnumerateDirectories(Root).SelectMany(folder =>
-            Directory.EnumerateFiles(Path.Combine(folder, "bin", "Debug"), "*", SearchOption.AllDirectories)
-                .Concat(Directory.EnumerateFiles(Path.Combine(folder, "obj", "Debug", _framework, "ref"), "*.dll")))
-            .ToDictionary(p => p, p => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(p))));
+    private Dictionary<string, string> Artifacts()
+    {
+        var folders = Directory.GetDirectories(Root);
+        IEnumerable<string> outputs = CommonOutput ? [Output] : folders.Select(f => Path.Combine(f, "bin", "Debug"));
+        var references = folders.SelectMany(f => Directory.EnumerateFiles(Path.Combine(f, "obj", "Debug", _framework, "ref"), "*.dll"));
+        return outputs.SelectMany(f => Directory.EnumerateFiles(f, "*", SearchOption.AllDirectories))
+            .Concat(references).ToDictionary(p => p, p => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(p))));
+    }
 
-    public string Sdk(params string[] options) => Dotnet(["build", Entry, "--tl:off", "-v:q", .. options]);
+    public string Sdk(params string[] options) =>
+        Dotnet(["build", Entry, "--tl:off", "-v:q", .. Deployment.LayoutOptions(Entry, CommonOutput), .. options]);
 
     private string Dotnet(params string[] args)
     {

@@ -11,6 +11,7 @@ internal sealed record ProjectGraph(string FileName, HashSet<string> Dependencie
 {
     public string DirectoryPath => Path.GetDirectoryName(FileName)!;
     public string Name => Path.GetFileNameWithoutExtension(FileName);
+    public string? Framework { get; private set; }
 
     // The SDK can derive a resource's manifest name from the first type in its
     // sibling .cs file. A cached compiler command cannot replay that decision.
@@ -84,6 +85,10 @@ internal sealed record ProjectGraph(string FileName, HashSet<string> Dependencie
 
                     if (group.Name == "PropertyGroup")
                     {
+                        if (child.Name == "TargetFramework")
+                        {
+                            project.Framework = child.Value;
+                        }
                         if (child.HasAttributes || child.Name.LocalName is not
                             ("TargetFramework" or "OutputType" or "Nullable" or "ImplicitUsings" or "Optimize"
                             or "AllowUnsafeBlocks" or "LangVersion" or "TreatWarningsAsErrors") ||

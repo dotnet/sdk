@@ -1,5 +1,30 @@
 # Benchmark ledger
 
+## Developer feedback
+
+20 measured rounds each, 18 projects, 802 sources, C# runner. Median / p95
+ms; `through exit` includes starting `dotnet App.dll` and verifying output.
+Each series verified the final artifact set against an SDK Rebuild.
+
+| Edit / configuration | Build | Through exit | Compilers / files replaced per edit |
+| --- | ---: | ---: | ---: |
+| [Body, CLI -mt --no-restore](cs-mt.csv) | 655 / 702 | 679 / 725 | Not instrumented |
+| [Body, hosted + journal](cs-body.csv) | 14.7 / 19.1 | 36.5 / 41.9 | 1 / 36 |
+| [Body, same + common output](common18.csv) | 11.2 / 25.6 | 33.5 / 47.5 | 1 / 2 |
+| [Unused public API, hosted + journal](cs-api.csv) | 315 / 540 | 338 / 579 | 18 / 102 |
+| [Inlined constant, hosted + journal](cs-constant.csv) | 308 / 354 | 331 / 385 | 18 / 102 |
+
+`0a0248b` hosted no-op median / p95: 0.19 / 0.22 ms versus 648 / 759 ms
+for CLI. The hosted first request cost 2,311 ms versus 978 ms for **already
+primed** CLI. At these medians, three subsequent body edits amortize that
+difference even with CLI priming excluded. This does not measure clean CLI
+startup. App launch now costs more than the median body build. Common
+output reduced writes but **regressed p95** in this 18-project sample;
+it is not a universal win. Both public edits still fan out: do not skip
+compilation based on the apparent absence of callers.
+
+## Initial build-only hill climb
+
 2026-12-29, Ubuntu x64, two visible CPUs, local ext4 under `/tmp`, SDK
 11.0.101, MSBuild 18.12.4, Release driver, Debug app. Times are **median /
 nearest-rank p95 in milliseconds**, excluding initialization and round 0.
@@ -79,6 +104,14 @@ Separate [diagnostic passes](diagnostics18/manifest.json) on 18 projects:
 
 ## Other approaches
 
+- [BenchmarkDotNet deployment probes](micro/deployment.csv), `--inProcess
+  --filter '*CopyAnd*' --job Short --invocationCount 2 --unrollFactor 1`.
+  Release 10,240-byte DLL and 14,596-byte PDB from the checkout, destinations
+  on local ext4. At fanout 1,000 reusing producer hashes instead of hashing
+  each destination averaged 440 vs 555 ms and 1.41 vs 2.03 MB allocated.
+  Three iterations, large variance and a different file source from the
+  application benchmark. **Not adopted**: the timing is inconclusive and
+  this would skip independent validation. See [methodology](../Micro/README.md).
 - Initial manual compiler replay: 135 ms median with a known edit. Rejected
   as an acceptance measurement because it did not discover changes.
 - On the earlier flat workload, Roslyn output caching reduced forced exact

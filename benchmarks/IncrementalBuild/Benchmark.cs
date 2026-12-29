@@ -32,7 +32,7 @@ internal static class Benchmark
                 case "--edit" when i + 1 < args.Length && args[i + 1] is "body" or "api" or "constant":
                     edit = args[++i];
                     break;
-                case "--hosted" or "--journal": switches.Add(args[i]); break;
+                case "--hosted" or "--journal" or "--common-output": switches.Add(args[i]); break;
                 case "--baseline" when i + 1 < args.Length:
                     baseline = args[++i] switch
                     {
@@ -47,8 +47,9 @@ internal static class Benchmark
                     return 2;
             }
         }
+        bool commonOutput = switches.Contains("--common-output");
         if (rounds < 1 || files < 1 || (projects != 1 && (projects < 3 || projects - 2 > files)) ||
-            (check && projects == 1) || (baseline != null && (check || switches.Count != 0)) ||
+            (check && projects == 1) || (baseline != null && (check || switches.Any(s => s != "--common-output"))) ||
             (profile == null && collectors != null) || (profile != null && (check || baseline != null || edit != "body")))
         {
             Console.Error.WriteLine("Choose positive counts, 1 or 3+ projects with a file per library, " +
@@ -63,7 +64,7 @@ internal static class Benchmark
         var root = Directory.CreateTempSubdirectory("build-lab-");
         try
         {
-            var app = new Workload(root.FullName, projects, files);
+            var app = new Workload(root.FullName, projects, files, commonOutput);
             if (profile != null)
             {
                 return Diagnostics.Collect(app, switches, rounds, profile, collectors);
@@ -125,6 +126,10 @@ internal static class Benchmark
             if (session != null)
             {
                 result = session.Request(mode, compilers);
+                if (name == "body" && result.Copies != (app.CommonOutput ? 2 : 2 * app.Projects))
+                {
+                    throw new InvalidDataException($"Unexpected deployment count: {result.Copies}.");
+                }
             }
             else
             {
@@ -198,6 +203,13 @@ internal static class Benchmark
         File.WriteAllText(Path.Combine(nested, "Other.cs"), "public class SomethingElse {}");
         session.Request("compile", 1);
         app.Verify();
+        if (app.CommonOutput)
+        {
+            File.WriteAllText(Path.ChangeExtension(app.Entry, ".csproj.user"), "<Project />");
+            session.Request("unsupported", success: false);
+            Console.Error.WriteLine("Common output correctness scenarios passed.");
+            return;
+        }
         EligibilityChecks.Run(app, session);
         string props = Path.Combine(app.Root, "Directory.Build.props");
         File.WriteAllText(props, "<Project />");
@@ -248,7 +260,8 @@ internal sealed class Session(Workload app, List<string> switches, string? threa
         var result = JsonSerializer.Deserialize<BuildResult>(line) ?? throw new InvalidDataException(line);
         if (result.Mode != mode || (result.ExitCode == 0) != success ||
             (compilers != null && result.Compilers != compilers) ||
-            (success && mode != "fallback" &&
+            (success && mode == "compile" && app.CommonOutput && result.Copies != 2 * result.Compilers) ||
+            (success && mode is not "fallback" &&
                 (switches.Contains("--journal") != result.Journal || switches.Contains("--hosted") != result.Hosted)))
         {
             throw new InvalidDataException($"Expected {mode} with {compilers} compilers, success={success}. Got {line}");

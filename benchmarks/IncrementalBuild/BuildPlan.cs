@@ -15,7 +15,7 @@ internal record BuildResult(string Mode, int ExitCode = 0, int? Compilers = null
     public List<Phase>? Phases { get; init; }
 }
 
-internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture) : IDisposable
+internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture, string? sharedDirectory) : IDisposable
 {
     private sealed record Action(ProjectGraph Project, string Compiler, string Response,
         string Assembly, string Reference, string PromotedReference, string Target, HashSet<string> Sources)
@@ -31,27 +31,39 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
     public bool UsingJournal => _journal != null;
     public bool Hosted { get; private set; }
 
-    public static (BuildPlan? Plan, BuildResult Result) Create(string entry, bool journal, bool hosted, PhaseLog? log)
+    public static (BuildPlan? Plan, BuildResult Result) Create(string entry, bool journal, bool hosted, bool commonOutput, PhaseLog? log)
     {
-        List<ProjectGraph>? graph = ProjectGraph.Read(entry);
-        if (graph == null)
+        static (BuildPlan?, BuildResult) Fallback(string entry, bool commonOutput)
         {
+            if (commonOutput)
+            {
+                Console.Error.WriteLine("Unsupported common output graph. Restart without --common-output.");
+                return (null, new("unsupported", 1));
+            }
             return (null, new("fallback", Run(Environment.CurrentDirectory, "build", entry, "--tl:off", "-v:q")));
         }
 
-        var plan = new BuildPlan(graph, Directory.CreateTempSubdirectory("sdk-plan-"));
+        List<ProjectGraph>? graph = ProjectGraph.Read(entry);
+        if (graph == null || (commonOutput && graph.Select(p => p.Framework).Distinct().Count() != 1))
+        {
+            return Fallback(entry, commonOutput);
+        }
+
+        var plan = new BuildPlan(graph, Directory.CreateTempSubdirectory("sdk-plan-"),
+            commonOutput ? SharedDirectory(entry) : null);
         bool keep = false;
         try
         {
             if (!plan.Scan(out var before, inputsOnly: true))
             {
-                return (null, new("fallback", Run(Environment.CurrentDirectory, "build", entry, "--tl:off", "-v:q")));
+                return Fallback(entry, commonOutput);
             }
 
             log?.Mark("discover");
-            int code = Run(Environment.CurrentDirectory, "build", entry, "-t:Rebuild", "--tl:off", "-v:q",
+            int code = Run(Environment.CurrentDirectory, ["build", entry, "-t:Rebuild", "--tl:off", "-v:q",
                 "-p:ProvideCommandLineArgs=true", $"-p:CaptureRoot={plan.CapturePath}",
-                $"-p:CustomAfterMicrosoftCommonTargets={Path.Combine(AppContext.BaseDirectory, "Capture.targets")}");
+                $"-p:CustomAfterMicrosoftCommonTargets={Path.Combine(AppContext.BaseDirectory, "Capture.targets")}",
+                .. LayoutOptions(entry, commonOutput)]);
             log?.Mark("sdk-rebuild");
             if (code != 0)
             {
@@ -114,10 +126,12 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
 
             string[] fields = File.ReadAllLines(prefix + ".plan");
             if (fields.Length < 7 || fields[0] != project.FileName || !File.Exists(fields[1]) ||
-                fields.Skip(2).Take(4).Any(p => !IsOutput(project, p)) ||
+                fields.Skip(2).Take(3).Any(p => !IsOutput(project, p)) ||
+                (sharedDirectory == null ? !IsOutput(project, fields[5]) : Path.GetDirectoryName(fields[5]) != sharedDirectory) ||
                 fields.Skip(2).Any(path => !_snapshot.ContainsKey(path)) ||
                 Path.GetFileName(fields[5]) != project.Name + ".dll" ||
-                !File.Exists(Path.ChangeExtension(fields[2], ".pdb")))
+                !File.Exists(Path.ChangeExtension(fields[2], ".pdb")) ||
+                !_snapshot.ContainsKey(Path.ChangeExtension(fields[5], ".pdb")))
             {
                 return false;
             }
@@ -142,6 +156,11 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
         var actions = _actions.ToDictionary(a => a.Project.FileName);
         foreach (Action consumer in _actions)
         {
+            if (sharedDirectory != null)
+            {
+                consumer.Destinations.Add(consumer.Target);
+                continue;
+            }
             foreach (string producer in consumer.Project.Dependencies.Append(consumer.Project.FileName))
             {
                 Action action = actions[producer];

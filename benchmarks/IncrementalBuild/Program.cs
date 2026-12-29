@@ -16,10 +16,11 @@ if (args is ["report", ..])
 
 bool journal = args.Contains("--journal");
 bool hosted = args.Contains("--hosted");
-if (args.Length == 0 || args.Skip(1).Any(a => a is not ("--journal" or "--hosted")) ||
+bool commonOutput = args.Contains("--common-output");
+if (args.Length == 0 || args.Skip(1).Any(a => a is not ("--journal" or "--hosted" or "--common-output")) ||
     !File.Exists(args[0]) || !args[0].EndsWith(".csproj", StringComparison.Ordinal))
 {
-    Console.Error.WriteLine("Usage: IncrementalBuild <entry.csproj> [--journal] [--hosted] (send build or quit on stdin)");
+    Console.Error.WriteLine("Usage: IncrementalBuild <entry.csproj> [--journal] [--hosted] [--common-output] (send build or quit on stdin)");
     return 2;
 }
 
@@ -50,7 +51,7 @@ try
             {
                 plan?.Dispose();
                 plan = null;
-                (plan, result) = BuildPlan.Create(entry, journal, hosted, log);
+                (plan, result) = BuildPlan.Create(entry, journal, hosted, commonOutput, log);
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Xml.XmlException)

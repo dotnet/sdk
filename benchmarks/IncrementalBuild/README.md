@@ -21,6 +21,7 @@ dotnet "$driver" measure --journal --hosted --rounds 25 > hosted.csv
 dotnet "$driver" measure --rounds 25 --baseline mt > msbuild.csv
 dotnet "$driver" measure --journal --hosted --edit constant > constant.csv
 dotnet "$driver" measure --journal --hosted --edit api > api.csv
+dotnet "$driver" measure --journal --hosted --common-output > common.csv
 dotnet "$driver" report msbuild.csv hosted.csv api.csv constant.csv
 dotnet "$driver" /absolute/path/to/App.csproj --journal --hosted
 ```
@@ -56,6 +57,14 @@ instead of launching a compiler client process for each affected project.
 Both paths use shared compilation. `Hosted` reports which path was selected.
 Use the SDK that built the driver; a different compiler path falls back to
 the external client. Do not embed this host in a concurrent process.
+
+`--common-output` changes the requested files. The app and its dependencies
+share **one** `<entry folder>/bin/BuildLab/` directory, not independent
+per-project output trees. Use a fresh isolated graph with one framework
+and unique names. Only consume the shared directory. The ordinary Debug
+trees, if present, are not maintained. An unsupported graph is an error in
+this mode, not a successful build with a different layout. The CLI control
+and forced rebuild accept the same option. Compare like layouts.
 
 The [C# harness](Benchmark.cs) generates a fresh temporary workspace. Timings include request
 and reply over stdin/stdout; sample -1 includes session startup, sample 0
@@ -137,5 +146,6 @@ fallbacks, not just wins.
 - [002: Drain file notifications at the request boundary](decisions/002-journal.md)
 - [003: Reuse the SDK compiler task and precompute deployment](decisions/003-hosted.md)
 - [004: Model observable values and measure the developer loop](decisions/004-observability.md)
+- [005: Request a common SDK output tree](decisions/005-common-output.md)
 
 See the [benchmark ledger](results/README.md) for raw data and tradeoffs.

@@ -7,6 +7,13 @@ namespace IncrementalBuild;
 
 internal static class Deployment
 {
+    internal static string SharedDirectory(string entry) =>
+        Path.Combine(Path.GetDirectoryName(entry)!, "bin", "BuildLab");
+
+    internal static string[] LayoutOptions(string entry, bool commonOutput) => commonOutput
+        ? ["-p:UseCommonOutputDirectory=true", $"-p:OutDir={SharedDirectory(entry)}{Path.DirectorySeparatorChar}"]
+        : [];
+
     internal static void Replace(string source, string destination)
     {
         string temp = destination + "." + Guid.NewGuid().ToString("N");
