@@ -3,6 +3,7 @@
 
 using System;
 using System.Composition;
+using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
@@ -49,6 +50,11 @@ namespace Microsoft.NetCore.CSharp.Analyzers.Runtime
         protected override SyntaxNode? GetInvocation(SyntaxNode identifier)
         {
             return identifier.Parent?.FirstAncestorOrSelf<InvocationExpressionSyntax>();
+        }
+
+        protected override bool HasNamedArgument(SyntaxNode invocation)
+        {
+            return ((InvocationExpressionSyntax)invocation).ArgumentList.Arguments.Any(argument => argument.NameColon != null);
         }
 
         protected override SyntaxNode AddArgument(SyntaxNode invocation, SyntaxNode argument)

@@ -51,6 +51,48 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 Source("comparisonType:=StringComparison.Ordinal"));
         }
 
+        [TestMethod]
+        public async Task AddedComparisonIsNamedAfterNamedArgumentsCSharpAsync()
+        {
+            await VerifyCS.VerifyCodeFixAsync(
+                """
+                using System;
+                class C
+                {
+                    bool M(string a, string b) => string.[|Equals|](b: b, a: a);
+                }
+                """,
+                """
+                using System;
+                class C
+                {
+                    bool M(string a, string b) => string.Equals(b: b, a: a, comparisonType: StringComparison.Ordinal);
+                }
+                """);
+        }
+
+        [TestMethod]
+        public async Task AddedComparisonIsNamedAfterNamedArgumentsVisualBasicAsync()
+        {
+            await VerifyVB.VerifyCodeFixAsync(
+                """
+                Imports System
+                Class C
+                    Function M(a As String, b As String) As Boolean
+                        Return String.[|Equals|](b:=b, a:=a)
+                    End Function
+                End Class
+                """,
+                """
+                Imports System
+                Class C
+                    Function M(a As String, b As String) As Boolean
+                        Return String.Equals(b:=b, a:=a, comparisonType:=StringComparison.Ordinal)
+                    End Function
+                End Class
+                """);
+        }
+
         #region Code fix tests
 
         [TestMethod]

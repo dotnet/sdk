@@ -81,14 +81,24 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                 return;
             }
 
+            // A positional argument cannot follow named arguments that are out of position.
+            SyntaxNode comparison = CreateOrdinalMemberAccess(editor.Generator, model);
+            SyntaxNode comparisonArgument = HasNamedArgument(invocation)
+                ? editor.Generator.Argument(ComparisonTypeParameterName, RefKind.None, comparison)
+                : editor.Generator.Argument(comparison);
+
             // The new invocation carries over the original's arguments, so it has to be built from the
             // invocation as the fixes before this one left it rather than off the original tree.
             editor.ReplaceNode(
                 invocation,
                 (currentInvocation, generator) => AddArgument(
                     currentInvocation,
-                    generator.Argument(CreateOrdinalMemberAccess(generator, model)).WithAdditionalAnnotations(Formatter.Annotation)));
+                    comparisonArgument.WithAdditionalAnnotations(Formatter.Annotation)));
         }
+
+        private const string ComparisonTypeParameterName = "comparisonType";
+
+        protected abstract bool HasNamedArgument(SyntaxNode invocation);
 
         protected abstract bool IsInArgumentContext(SyntaxNode node);
         protected abstract void FixArgument(SyntaxNode argument, SyntaxEditor editor);

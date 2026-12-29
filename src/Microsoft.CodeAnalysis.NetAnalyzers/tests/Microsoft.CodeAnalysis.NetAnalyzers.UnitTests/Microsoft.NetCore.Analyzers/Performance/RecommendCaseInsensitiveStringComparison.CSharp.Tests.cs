@@ -39,6 +39,30 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
         }
 
         [TestMethod]
+        public async Task EqualityFixKeepsOtherInvocationsAsync()
+        {
+            await VerifyFixCSharpAsync(
+                """
+                    using System;
+
+                    class C
+                    {
+                        bool M(string a, string b) => [|a.Trim() == b.ToLower()|];
+                        bool N(string a, string b, string c) => [|string.Concat(a, b) != (c.ToLower())|];
+                    }
+                    """,
+                """
+                    using System;
+
+                    class C
+                    {
+                        bool M(string a, string b) => a.Trim().Equals(b, StringComparison.CurrentCultureIgnoreCase);
+                        bool N(string a, string b, string c) => !string.Concat(a, b).Equals(c, StringComparison.CurrentCultureIgnoreCase);
+                    }
+                    """);
+        }
+
+        [TestMethod]
         [DynamicData(nameof(DiagnosedAndFixedData))]
         [DynamicData(nameof(DiagnosedAndFixedInvertedData))]
         [DynamicData(nameof(CSharpDiagnosedAndFixedNamedData))]

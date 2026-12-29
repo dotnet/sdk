@@ -35,6 +35,36 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
         }
 
         [TestMethod]
+        public async Task EqualityFixKeepsOtherInvocationsAsync()
+        {
+            await VerifyFixVisualBasicAsync(
+                """
+                Imports System
+                Class C
+                    Function M(a As String, b As String) As Boolean
+                        Return [|a.Trim() = b.ToLower()|]
+                    End Function
+
+                    Function N(a As String, b As String, c As String) As Boolean
+                        Return [|String.Concat(a, b) <> c.ToLower()|]
+                    End Function
+                End Class
+                """,
+                """
+                Imports System
+                Class C
+                    Function M(a As String, b As String) As Boolean
+                        Return a.Trim().Equals(b, StringComparison.CurrentCultureIgnoreCase)
+                    End Function
+
+                    Function N(a As String, b As String, c As String) As Boolean
+                        Return Not String.Concat(a, b).Equals(c, StringComparison.CurrentCultureIgnoreCase)
+                    End Function
+                End Class
+                """);
+        }
+
+        [TestMethod]
         [DynamicData(nameof(DiagnosedAndFixedData))]
         [DynamicData(nameof(DiagnosedAndFixedInvertedData))]
         [DynamicData(nameof(VisualBasicDiagnosedAndFixedNamedData))]

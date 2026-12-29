@@ -45,6 +45,11 @@ Namespace Microsoft.NetCore.VisualBasic.Analyzers.Runtime
             Return identifier.Parent?.FirstAncestorOrSelf(Of InvocationExpressionSyntax)()
         End Function
 
+        Protected Overrides Function HasNamedArgument(invocation As SyntaxNode) As Boolean
+            Dim argumentList = DirectCast(invocation, InvocationExpressionSyntax).ArgumentList
+            Return argumentList IsNot Nothing AndAlso argumentList.Arguments.Any(Function(argument) argument.IsNamed)
+        End Function
+
         Protected Overrides Function AddArgument(invocation As SyntaxNode, argument As SyntaxNode) As SyntaxNode
             Return DirectCast(invocation, InvocationExpressionSyntax).
                 AddArgumentListArguments(CType(argument, ArgumentSyntax)).
