@@ -281,5 +281,91 @@ last line</pre>
                 Directory.Delete(tempDir, recursive: true);
             }
         }
+
+        [TestMethod]
+        public async Task FolderWorkspaceDoesNotFormatWhenOnlyIndentStyleSpaceIsConfigured()
+        {
+            var tempDir = Path.Combine(Path.GetTempPath(), $"dotnet-format-default-ec-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                await File.WriteAllTextAsync(
+                    Path.Combine(tempDir, ".editorconfig"),
+                    """
+                    root = true
+
+                    [*]
+                    indent_style = space
+                    """,
+                    TestContext.CancellationToken);
+
+                var cssPath = Path.Combine(tempDir, "site.css");
+                var original = "body {\n  margin: 0;\n}\n";
+                await File.WriteAllTextAsync(cssPath, original, TestContext.CancellationToken);
+
+                var options = FormatOptions.Instance with
+                {
+                    WorkspaceFilePath = tempDir,
+                    WorkspaceType = WorkspaceType.Folder,
+                    FixCategory = FixCategory.Whitespace,
+                    SaveFormattedFiles = true,
+                };
+
+                var result = await CodeFormatter.FormatWorkspaceAsync(options, NullLogger.Instance, TestContext.CancellationToken);
+
+                Assert.AreEqual(0, result.ExitCode);
+                Assert.AreEqual(0, result.FilesFormatted);
+                Assert.AreEqual(original, await File.ReadAllTextAsync(cssPath, TestContext.CancellationToken));
+            }
+            finally
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+
+        [TestMethod]
+        public void PreservesMultiLineAttributeValuesAndMarkupAfterPreservedRegions()
+        {
+            var htmlInput = """
+<div><textarea>
+text</textarea></div>
+<p>After</p>
+<!--
+comment
+--><div>
+  <span>Inside</span>
+</div>
+""";
+
+            var htmlResult = MarkupDocumentFormatter.FormatMarkup(
+                SourceText.From(htmlInput),
+                indentUnit: "  ",
+                lineEnding: "\n",
+                isHtml: true,
+                TestContext.CancellationToken);
+
+            Assert.AreEqual(htmlInput, htmlResult.ToString());
+
+            var xamlInput = """
+<Grid>
+    <Label
+        Text="First
+Second" />
+    <x:Code><![CDATA[
+        var x = 1;
+    ]]></x:Code>
+    <TextBlock Text="Done" />
+</Grid>
+""";
+
+            var xamlResult = MarkupDocumentFormatter.FormatMarkup(
+                SourceText.From(xamlInput),
+                indentUnit: "    ",
+                lineEnding: "\n",
+                isHtml: false,
+                TestContext.CancellationToken);
+
+            Assert.AreEqual(xamlInput, xamlResult.ToString());
+        }
     }
 }

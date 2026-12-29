@@ -19,44 +19,39 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
             var hasIndentSize = analyzerConfigOptions.TryGetValue("indent_size", out var indentSizeValue) &&
                 !string.Equals(indentSizeValue, "unset", StringComparison.OrdinalIgnoreCase);
 
-            if (!hasIndentStyle && !hasIndentSize)
-            {
-                indentUnit = null;
-                return false;
-            }
-
             if (hasIndentStyle && string.Equals(indentStyle, "tab", StringComparison.OrdinalIgnoreCase))
             {
                 indentUnit = "\t";
                 return true;
             }
 
-            var indentSize = defaultIndentSize;
-            if (hasIndentSize)
+            // Require an explicit indent_size for space-indented files so default templates
+            // like `dotnet new editorconfig` (which only set `indent_style = space` under `[*]`)
+            // do not unexpectedly rewrite web/markup files.
+            if (!hasIndentSize)
             {
-                if (string.Equals(indentSizeValue, "tab", StringComparison.OrdinalIgnoreCase))
+                indentUnit = null;
+                return false;
+            }
+
+            var indentSize = defaultIndentSize;
+            if (string.Equals(indentSizeValue, "tab", StringComparison.OrdinalIgnoreCase))
+            {
+                if (analyzerConfigOptions.TryGetValue("tab_width", out var tabWidthValue) &&
+                    int.TryParse(tabWidthValue, out var tabWidth) &&
+                    tabWidth > 0)
                 {
-                    if (analyzerConfigOptions.TryGetValue("tab_width", out var tabWidthValue) &&
-                        int.TryParse(tabWidthValue, out var tabWidth) &&
-                        tabWidth > 0)
-                    {
-                        indentSize = tabWidth;
-                    }
+                    indentSize = tabWidth;
                 }
-                else if (int.TryParse(indentSizeValue, out var parsedSize) && parsedSize > 0)
-                {
-                    indentSize = parsedSize;
-                }
+            }
+            else if (int.TryParse(indentSizeValue, out var parsedSize) && parsedSize > 0)
+            {
+                indentSize = parsedSize;
             }
 
             indentUnit = new string(' ', indentSize);
             return true;
         }
-
-        public static string GetIndentUnit(AnalyzerConfigOptions analyzerConfigOptions, int defaultIndentSize = 4)
-            => TryGetIndentUnit(analyzerConfigOptions, out var indentUnit, defaultIndentSize)
-                ? indentUnit
-                : new string(' ', defaultIndentSize);
 
         public static string GetLineEnding(AnalyzerConfigOptions analyzerConfigOptions, SourceText sourceText)
         {

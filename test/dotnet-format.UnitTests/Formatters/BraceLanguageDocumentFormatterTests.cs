@@ -281,5 +281,78 @@ function render(items, flag) {
                 Directory.Delete(tempDir, recursive: true);
             }
         }
+
+        [TestMethod]
+        public void NarrowingIndentIsIdempotentAndAlignsCallbackClosers()
+        {
+            var input = """
+function f(x) {
+    if (x) {
+        return 1;
+    }
+}
+setTimeout(() => {
+    doWork();
+}, 100);
+""";
+
+            var expected = """
+function f(x) {
+  if (x) {
+    return 1;
+  }
+}
+setTimeout(() => {
+  doWork();
+}, 100);
+""";
+
+            var firstPass = BraceLanguageDocumentFormatter.FormatBraceLanguage(
+                SourceText.From(input),
+                indentUnit: "  ",
+                lineEnding: "\n",
+                BraceLanguageKind.Script,
+                TestContext.CancellationToken);
+
+            Assert.AreEqual(expected, firstPass.ToString());
+
+            var secondPass = BraceLanguageDocumentFormatter.FormatBraceLanguage(
+                firstPass,
+                indentUnit: "  ",
+                lineEnding: "\n",
+                BraceLanguageKind.Script,
+                TestContext.CancellationToken);
+
+            Assert.AreEqual(expected, secondPass.ToString());
+        }
+
+        [TestMethod]
+        public void PreservesJsxClosingTagsAndMultiStatementSwitchCases()
+        {
+            var input = """
+function renderList(items, x) {
+  switch (x) {
+    case 1:
+      run();
+      break;
+    default:
+      return (
+        <ul>
+          {items.map(item => <li>{item}</li>)}
+        </ul>
+      );
+  }
+}
+""";
+
+            var result = BraceLanguageDocumentFormatter.FormatBraceLanguage(
+                SourceText.From(input),
+                indentUnit: "  ",
+                lineEnding: "\n",
+                BraceLanguageKind.Script,
+                TestContext.CancellationToken);
+
+            Assert.AreEqual(input, result.ToString());
+        }
     }
 }

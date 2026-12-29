@@ -104,6 +104,7 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
             var sb = new StringBuilder(sourceText.Length);
             var depth = 0;
             var indentStack = new Stack<(int contribution, int lineIndex, int actualLineIndent)>();
+            var switchCaseIndents = new Stack<int>();
             var templateBraceDepths = new Stack<int>();
             var inBlockComment = false;
             var previousWasBlank = false;
@@ -123,7 +124,20 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
                 {
                     // Preserve template literal lines verbatim (including blank lines and trailing spaces)
                     sb.Append(rawLine);
-                    ScanLine(trimmed, i, languageKind, ref inBlockComment, templateBraceDepths, indentStack, ref depth);
+                    ScanLine(
+                        trimmed,
+                        i,
+                        languageKind,
+                        previousTrimmed,
+                        rawLine,
+                        indentUnit,
+                        0,
+                        isCaseLabel: false,
+                        switchCaseIndents,
+                        ref inBlockComment,
+                        templateBraceDepths,
+                        indentStack,
+                        ref depth);
 
                     if (i < contentLineCount - 1 || hasTrailingNewline)
                     {
@@ -159,7 +173,20 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
 
                     sb.Append(trimmed);
 
-                    ScanLine(trimmed, i, languageKind, ref inBlockComment, templateBraceDepths, indentStack, ref depth);
+                    ScanLine(
+                        trimmed,
+                        i,
+                        languageKind,
+                        previousTrimmed,
+                        rawLine,
+                        indentUnit,
+                        0,
+                        isCaseLabel: false,
+                        switchCaseIndents,
+                        ref inBlockComment,
+                        templateBraceDepths,
+                        indentStack,
+                        ref depth);
 
                     if (i < contentLineCount - 1 || hasTrailingNewline)
                     {
@@ -174,34 +201,34 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
                 var depthBeforeLine = depth;
                 var existingIndent = GetLeadingWhitespace(rawLine);
                 var existingIndentLevel = GetIndentLevel(existingIndent, indentUnit);
-                var (leadingDepthReduction, poppedOpenerIndent) = ScanLine(
+                var isCaseLabel = languageKind == BraceLanguageKind.Script && IsSwitchCaseLabel(trimmed);
+                var (leadingDepthReduction, poppedOpenerIndent, actualLineIndent) = ScanLine(
                     trimmed,
                     i,
                     languageKind,
+                    previousTrimmed,
+                    existingIndent,
+                    indentUnit,
+                    existingIndentLevel,
+                    isCaseLabel,
+                    switchCaseIndents,
                     ref inBlockComment,
                     templateBraceDepths,
                     indentStack,
-                    ref depth,
-                    existingIndentLevel);
+                    ref depth);
 
                 // If this line opened a multi-line template literal, preserve trailing spaces on the opening line.
                 var endsInTemplateText = IsInTemplateText(templateBraceDepths);
                 var lineBody = endsInTemplateText ? rawLine.TrimStart(' ', '\t') : trimmed;
 
-                var lineIndent = Math.Max(0, depthBeforeLine - leadingDepthReduction);
-                if (poppedOpenerIndent > lineIndent)
-                {
-                    lineIndent = poppedOpenerIndent;
-                }
-
-                if (ShouldPreserveRelativeIndent(languageKind, previousTrimmed, trimmed, existingIndent, indentUnit, lineIndent))
+                if (ShouldPreserveRelativeIndent(languageKind, previousTrimmed, trimmed, existingIndent, indentUnit, actualLineIndent))
                 {
                     sb.Append(existingIndent);
                     sb.Append(lineBody);
                 }
                 else
                 {
-                    sb.Append(FormattingOptionsHelper.RepeatIndent(indentUnit, lineIndent));
+                    sb.Append(FormattingOptionsHelper.RepeatIndent(indentUnit, actualLineIndent));
                     sb.Append(lineBody);
                 }
 
@@ -282,9 +309,11 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
 
             if (languageKind == BraceLanguageKind.Script)
             {
-                // Preserve JSX/TSX tag nesting, case bodies, unbraced control flow, and chained calls
+                // Preserve JSX/TSX tag nesting, `{...}` children, case bodies, unbraced control flow, and chained calls
                 if (currentTrimmed.StartsWith('<') ||
                     currentTrimmed.StartsWith('.') ||
+                    previousTrimmed.StartsWith('<') ||
+                    previousTrimmed.EndsWith('>') ||
                     previousTrimmed.EndsWith(':') ||
                     previousTrimmed.EndsWith(')') ||
                     string.Equals(previousTrimmed, "else", StringComparison.Ordinal) ||
@@ -307,15 +336,35 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
             return false;
         }
 
-        private static (int leadingDepthReduction, int poppedOpenerIndent) ScanLine(
+        private static bool IsSwitchCaseLabel(string trimmed)
+        {
+            if (trimmed.StartsWith("case", StringComparison.Ordinal) &&
+                trimmed.Length > 4 &&
+                (char.IsWhiteSpace(trimmed[4]) || trimmed[4] == '(') &&
+                trimmed.EndsWith(':'))
+            {
+                return true;
+            }
+
+            return trimmed.StartsWith("default", StringComparison.Ordinal) &&
+                   trimmed.EndsWith(':') &&
+                   trimmed[7..^1].Trim().Length == 0;
+        }
+
+        private static (int leadingDepthReduction, int poppedOpenerIndent, int actualLineIndent) ScanLine(
             string line,
             int lineIndex,
             BraceLanguageKind languageKind,
+            string previousTrimmed,
+            string existingIndent,
+            string indentUnit,
+            int existingIndentLevel,
+            bool isCaseLabel,
+            Stack<int> switchCaseIndents,
             ref bool inBlockComment,
             Stack<int> templateBraceDepths,
             Stack<(int contribution, int lineIndex, int actualLineIndent)> indentStack,
-            ref int depth,
-            int existingIndentLevel = 0)
+            ref int depth)
         {
             var isScript = languageKind == BraceLanguageKind.Script;
             var supportsLineComments = languageKind != BraceLanguageKind.Css;
@@ -324,11 +373,49 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
             var depthBeforeLine = depth;
             var readingLeadingClosers = !inBlockComment && !IsInTemplateText(templateBraceDepths);
             var lineAddedIndent = false;
+            var actualLineIndentComputed = false;
+            var actualLineIndent = depthBeforeLine;
             var inSingleQuote = false;
             var inDoubleQuote = false;
             var inRegex = false;
             var regexCharClass = false;
             var canStartRegex = true;
+
+            int ComputeActualLineIndent()
+            {
+                var baseIndent = poppedOpenerIndent >= 0
+                    ? poppedOpenerIndent
+                    : Math.Max(0, depthBeforeLine - leadingDepthReduction);
+
+                while (switchCaseIndents.Count > 0 && baseIndent < switchCaseIndents.Peek())
+                {
+                    switchCaseIndents.Pop();
+                }
+
+                if (isCaseLabel)
+                {
+                    if (switchCaseIndents.Count == 0 || switchCaseIndents.Peek() < baseIndent)
+                    {
+                        switchCaseIndents.Push(baseIndent);
+                    }
+
+                    return baseIndent;
+                }
+
+                if (poppedOpenerIndent < 0 &&
+                    switchCaseIndents.Count > 0 &&
+                    baseIndent >= switchCaseIndents.Peek())
+                {
+                    baseIndent++;
+                }
+
+                if (ShouldPreserveRelativeIndent(languageKind, previousTrimmed, line, existingIndent, indentUnit, baseIndent))
+                {
+                    return Math.Max(baseIndent, existingIndentLevel);
+                }
+
+                return baseIndent;
+            }
 
             for (var i = 0; i < line.Length; i++)
             {
@@ -468,6 +555,14 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
                     }
 
                     readingLeadingClosers = false;
+                    actualLineIndent = ComputeActualLineIndent();
+                    actualLineIndentComputed = true;
+                }
+
+                if (!actualLineIndentComputed && !inBlockComment && !IsInTemplateText(templateBraceDepths))
+                {
+                    actualLineIndent = ComputeActualLineIndent();
+                    actualLineIndentComputed = true;
                 }
 
                 // CSS/SCSS url(...) — skip contents so unquoted https:// is not treated as a comment
@@ -499,6 +594,14 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
                 }
 
                 // Regex literal in JS/TS
+                if (isScript && ch == '<' && i + 1 < line.Length && line[i + 1] == '/')
+                {
+                    // Closing JSX/TSX tag `</...>` must not start a regex literal
+                    canStartRegex = false;
+                    i++;
+                    continue;
+                }
+
                 if (isScript && ch == '/' && canStartRegex)
                 {
                     inRegex = true;
@@ -534,8 +637,7 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
                     }
 
                     var contribution = lineAddedIndent ? 0 : 1;
-                    var openerIndent = Math.Max(depthBeforeLine - leadingDepthReduction, existingIndentLevel);
-                    indentStack.Push((contribution, lineIndex, openerIndent));
+                    indentStack.Push((contribution, lineIndex, actualLineIndent));
                     depth += contribution;
                     lineAddedIndent = true;
                     canStartRegex = true;
@@ -584,7 +686,12 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
                 }
             }
 
-            return (leadingDepthReduction, poppedOpenerIndent);
+            if (!actualLineIndentComputed)
+            {
+                actualLineIndent = ComputeActualLineIndent();
+            }
+
+            return (leadingDepthReduction, poppedOpenerIndent, actualLineIndent);
         }
 
         private static bool IsIdentifierStart(char ch)

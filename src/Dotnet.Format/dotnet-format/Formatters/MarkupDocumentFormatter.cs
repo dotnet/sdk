@@ -107,6 +107,21 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
                         {
                             sb.Append(rawLine);
                         }
+
+                        var closeTagEnd = rawLine.IndexOf('>', closeIdx + closeTag.Length);
+                        if (closeTagEnd >= 0 && closeTagEnd + 1 < rawLine.Length)
+                        {
+                            ApplyRemainderMarkup(
+                                rawLine[(closeTagEnd + 1)..],
+                                isHtml,
+                                ref depth,
+                                ref inOpenTag,
+                                ref openTagName,
+                                ref openTagQuote,
+                                ref inComment,
+                                ref inCdata,
+                                ref rawTextTag);
+                        }
                     }
                     else
                     {
@@ -126,9 +141,24 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
                 if (inComment)
                 {
                     sb.Append(rawLine);
-                    if (rawLine.Contains("-->", StringComparison.Ordinal))
+                    var commentEnd = rawLine.IndexOf("-->", StringComparison.Ordinal);
+                    if (commentEnd >= 0)
                     {
                         inComment = false;
+                        var afterIdx = commentEnd + 3;
+                        if (afterIdx < rawLine.Length)
+                        {
+                            ApplyRemainderMarkup(
+                                rawLine[afterIdx..],
+                                isHtml,
+                                ref depth,
+                                ref inOpenTag,
+                                ref openTagName,
+                                ref openTagQuote,
+                                ref inComment,
+                                ref inCdata,
+                                ref rawTextTag);
+                        }
                     }
 
                     if (i < contentLineCount - 1 || hasTrailingNewline)
@@ -144,9 +174,54 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
                 if (inCdata)
                 {
                     sb.Append(rawLine);
-                    if (rawLine.Contains("]]>", StringComparison.Ordinal))
+                    var cdataEnd = rawLine.IndexOf("]]>", StringComparison.Ordinal);
+                    if (cdataEnd >= 0)
                     {
                         inCdata = false;
+                        var afterIdx = cdataEnd + 3;
+                        if (afterIdx < rawLine.Length)
+                        {
+                            ApplyRemainderMarkup(
+                                rawLine[afterIdx..],
+                                isHtml,
+                                ref depth,
+                                ref inOpenTag,
+                                ref openTagName,
+                                ref openTagQuote,
+                                ref inComment,
+                                ref inCdata,
+                                ref rawTextTag);
+                        }
+                    }
+
+                    if (i < contentLineCount - 1 || hasTrailingNewline)
+                    {
+                        sb.Append(lineEnding);
+                    }
+
+                    previousWasBlank = false;
+                    wroteAnyLine = true;
+                    continue;
+                }
+
+                if (inOpenTag && openTagQuote != '\0')
+                {
+                    // Line starts inside a multi-line quoted attribute value; preserve verbatim.
+                    sb.Append(rawLine);
+                    if (TryFindTagEnd(rawLine, ref openTagQuote, out var tagCloseIdx, out var selfClosing))
+                    {
+                        CompleteOpenTag(
+                            rawLine,
+                            tagCloseIdx,
+                            selfClosing,
+                            isHtml,
+                            ref depth,
+                            ref inOpenTag,
+                            ref openTagName,
+                            ref openTagQuote,
+                            ref inComment,
+                            ref inCdata,
+                            ref rawTextTag);
                     }
 
                     if (i < contentLineCount - 1 || hasTrailingNewline)
@@ -180,36 +255,18 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
                     lineIndent = depth + 1;
                     if (TryFindTagEnd(trimmed, ref openTagQuote, out var tagCloseIdx, out var selfClosing))
                     {
-                        inOpenTag = false;
-                        var isVoid = isHtml && s_htmlVoidTags.Contains(openTagName);
-                        if (!selfClosing && !isVoid)
-                        {
-                            depth++;
-
-                            if (isHtml && s_htmlRawTextTags.Contains(openTagName))
-                            {
-                                var rawClose = $"</{openTagName}";
-                                if (trimmed.IndexOf(rawClose, tagCloseIdx + 1, StringComparison.OrdinalIgnoreCase) < 0)
-                                {
-                                    rawTextTag = openTagName;
-                                }
-                            }
-                        }
-
-                        if (rawTextTag is null && tagCloseIdx + 1 < trimmed.Length)
-                        {
-                            var remainder = trimmed[(tagCloseIdx + 1)..];
-                            var (netDelta, opensMultiLineTag, nextTagName, nextTagQuote, enteredComment, enteredCdata, enteredRawTag) =
-                                AnalyzeMarkupLine(remainder, isHtml);
-
-                            depth = Math.Max(0, depth + netDelta);
-                            inOpenTag = opensMultiLineTag;
-                            openTagName = nextTagName;
-                            openTagQuote = nextTagQuote;
-                            inComment = enteredComment;
-                            inCdata = enteredCdata;
-                            rawTextTag = enteredRawTag;
-                        }
+                        CompleteOpenTag(
+                            trimmed,
+                            tagCloseIdx,
+                            selfClosing,
+                            isHtml,
+                            ref depth,
+                            ref inOpenTag,
+                            ref openTagName,
+                            ref openTagQuote,
+                            ref inComment,
+                            ref inCdata,
+                            ref rawTextTag);
                     }
                 }
                 else
@@ -260,6 +317,73 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
             }
 
             return SourceText.From(newText, sourceText.Encoding, sourceText.ChecksumAlgorithm);
+        }
+
+        private static void CompleteOpenTag(
+            string line,
+            int tagCloseIdx,
+            bool selfClosing,
+            bool isHtml,
+            ref int depth,
+            ref bool inOpenTag,
+            ref string openTagName,
+            ref char openTagQuote,
+            ref bool inComment,
+            ref bool inCdata,
+            ref string? rawTextTag)
+        {
+            inOpenTag = false;
+            var isVoid = isHtml && s_htmlVoidTags.Contains(openTagName);
+            if (!selfClosing && !isVoid)
+            {
+                depth++;
+
+                if (isHtml && s_htmlRawTextTags.Contains(openTagName))
+                {
+                    var rawClose = $"</{openTagName}";
+                    if (line.IndexOf(rawClose, tagCloseIdx + 1, StringComparison.OrdinalIgnoreCase) < 0)
+                    {
+                        rawTextTag = openTagName;
+                    }
+                }
+            }
+
+            if (rawTextTag is null && tagCloseIdx + 1 < line.Length)
+            {
+                ApplyRemainderMarkup(
+                    line[(tagCloseIdx + 1)..],
+                    isHtml,
+                    ref depth,
+                    ref inOpenTag,
+                    ref openTagName,
+                    ref openTagQuote,
+                    ref inComment,
+                    ref inCdata,
+                    ref rawTextTag);
+            }
+        }
+
+        private static void ApplyRemainderMarkup(
+            string remainder,
+            bool isHtml,
+            ref int depth,
+            ref bool inOpenTag,
+            ref string openTagName,
+            ref char openTagQuote,
+            ref bool inComment,
+            ref bool inCdata,
+            ref string? rawTextTag)
+        {
+            var (netDelta, opensMultiLineTag, nextTagName, nextTagQuote, enteredComment, enteredCdata, enteredRawTag) =
+                AnalyzeMarkupLine(remainder, isHtml);
+
+            depth = Math.Max(0, depth + netDelta);
+            inOpenTag = opensMultiLineTag;
+            openTagName = nextTagName;
+            openTagQuote = nextTagQuote;
+            inComment = enteredComment;
+            inCdata = enteredCdata;
+            rawTextTag = enteredRawTag;
         }
 
         private static bool IsWhitespaceSensitiveRawTag(string tagName)
