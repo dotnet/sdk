@@ -755,6 +755,37 @@ public class OrasRegistryAdapterTests
     }
 
     [TestMethod]
+    public async Task CredentialProvider_TreatsMissingAuthFileAsAnonymous()
+    {
+        string missingAuthFile = Path.Combine(Path.GetTempPath(), $"missing-docker-auth-{Guid.NewGuid():N}.json");
+        string? previousFile = Environment.GetEnvironmentVariable("REGISTRY_AUTH_FILE");
+        var previousCredentials = CredentialEnvironmentVariables.ToDictionary(v => v, Environment.GetEnvironmentVariable);
+        try
+        {
+            Environment.SetEnvironmentVariable("REGISTRY_AUTH_FILE", missingAuthFile);
+            foreach (string variable in CredentialEnvironmentVariables)
+            {
+                Environment.SetEnvironmentVariable(variable, null);
+            }
+
+            var provider = new OrasCredentialProvider(RegistryMode.Pull, "registry.example.com");
+            Credential credential = await provider.ResolveCredentialAsync("registry.example.com", TestContext.CancellationToken);
+
+            Assert.AreEqual(string.Empty, credential.Username);
+            Assert.AreEqual(string.Empty, credential.Password);
+            Assert.IsNull(credential.RefreshToken);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("REGISTRY_AUTH_FILE", previousFile);
+            foreach ((string variable, string? value) in previousCredentials)
+            {
+                Environment.SetEnvironmentVariable(variable, value);
+            }
+        }
+    }
+
+    [TestMethod]
     [DataRow("basic-no-credentials", typeof(CredentialRetrievalException), "CONTAINER1008")]
     [DataRow("relative-realm", typeof(InvalidAuthResponseException), "CONTAINER1019")]
     [DataRow("missing-realm", typeof(UnableToAccessRepositoryException), "CONTAINER1016")]

@@ -99,9 +99,10 @@ internal sealed class OrasCredentialProvider(RegistryMode mode, string registryA
         {
             return await CredsProvider.GetCredentialsAsync(registry).ConfigureAwait(false);
         }
-        catch (CredsNotFoundException)
+        catch (Exception e) when (e is CredsNotFoundException or FileNotFoundException)
         {
-            // Public registries may still require an anonymous bearer-token handshake.
+            // Public registries may still require an anonymous bearer-token handshake,
+            // including on machines without a Docker/Podman config file.
             return new DockerCredentials(string.Empty, string.Empty);
         }
         catch (Exception e)
