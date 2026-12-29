@@ -32,7 +32,7 @@ namespace Microsoft.NetCore.CSharp.Analyzers.Performance
             var root = await context.Document.GetRequiredSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
             var semanticModel = await context.Document.GetRequiredSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
 
-            if (TryGetTupleLiteral(root, semanticModel, context.Diagnostics[0], context.CancellationToken, out _, out _))
+            if (TryGetFixableInvocation(root, semanticModel, context.Diagnostics[0], context.CancellationToken, out _))
             {
                 RegisterCodeFix(
                     context,
@@ -45,16 +45,16 @@ namespace Microsoft.NetCore.CSharp.Analyzers.Performance
         {
             var semanticModel = await document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
 
-            if (TryGetTupleLiteral(editor.OriginalRoot, semanticModel, diagnostic, cancellationToken, out var invocation, out var tupleLiteral))
+            if (TryGetFixableInvocation(editor.OriginalRoot, semanticModel, diagnostic, cancellationToken, out var invocation))
             {
-                editor.ReplaceNode(invocation, tupleLiteral);
+                // The arguments can hold another Tuple.Create that is already fixed.
+                editor.ReplaceNode(invocation, (current, _) => GetTupleLiteral((InvocationExpressionSyntax)current));
             }
         }
 
-        private static bool TryGetTupleLiteral(SyntaxNode root, SemanticModel semanticModel, Diagnostic diagnostic, CancellationToken cancellationToken, out InvocationExpressionSyntax invocation, out TupleExpressionSyntax tupleLiteral)
+        private static bool TryGetFixableInvocation(SyntaxNode root, SemanticModel semanticModel, Diagnostic diagnostic, CancellationToken cancellationToken, out InvocationExpressionSyntax invocation)
         {
             invocation = null!;
-            tupleLiteral = null!;
 
             if (!diagnostic.Properties.ContainsKey(PreferValueTupleOverTupleAnalyzer.FixableKey) ||
                 root.SyntaxTree.Options is not CSharpParseOptions { LanguageVersion: >= LanguageVersion.CSharp7 } ||
@@ -77,20 +77,22 @@ namespace Microsoft.NetCore.CSharp.Analyzers.Performance
                 return false;
             }
 
-            var argumentList = node.ArgumentList;
-            var literal = SyntaxFactory.TupleExpression(argumentList.OpenParenToken, argumentList.Arguments, argumentList.CloseParenToken).WithTriviaFrom(node);
-
             // The literal takes the natural types of its elements, which differ from the Tuple's when an argument
             // is converted (Tuple.Create<long, string>(42, "hi")) or has no type of its own (default, new()).
-            if (semanticModel.GetSpeculativeTypeInfo(node.SpanStart, literal, SpeculativeBindingOption.BindAsExpression).Type is not INamedTypeSymbol { IsTupleType: true } literalType ||
+            if (semanticModel.GetSpeculativeTypeInfo(node.SpanStart, GetTupleLiteral(node), SpeculativeBindingOption.BindAsExpression).Type is not INamedTypeSymbol { IsTupleType: true } literalType ||
                 !literalType.TupleElements.Select(element => element.Type).SequenceEqual(operation.TargetMethod.Parameters.Select(parameter => parameter.Type), SymbolEqualityComparer.Default))
             {
                 return false;
             }
 
             invocation = node;
-            tupleLiteral = literal;
             return true;
+        }
+
+        private static TupleExpressionSyntax GetTupleLiteral(InvocationExpressionSyntax invocation)
+        {
+            var argumentList = invocation.ArgumentList;
+            return SyntaxFactory.TupleExpression(argumentList.OpenParenToken, argumentList.Arguments, argumentList.CloseParenToken).WithTriviaFrom(invocation);
         }
     }
 }

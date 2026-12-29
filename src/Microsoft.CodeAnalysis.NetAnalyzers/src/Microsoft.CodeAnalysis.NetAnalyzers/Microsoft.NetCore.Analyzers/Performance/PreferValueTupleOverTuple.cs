@@ -48,7 +48,8 @@ namespace Microsoft.NetCore.Analyzers.Performance
         public override void Initialize(AnalysisContext context)
         {
             context.EnableConcurrentExecution();
-            context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
+            // Uses in generated partial declarations must still disqualify tuples declared in user code.
+            context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.Analyze);
             context.RegisterCompilationStartAction(OnCompilationStart);
         }
 
@@ -78,7 +79,7 @@ namespace Microsoft.NetCore.Analyzers.Performance
                 // of a top-level type waits for its nested types, so they all share the top-level type's nodes.
                 var nodes = graph.GetNodesOf(topLevelType);
 
-                symbolContext.RegisterOperationAction(c => graph.OnValue(c.Operation, nodes),
+                symbolContext.RegisterOperationAction(c => graph.OnValue(c.Operation, c.IsGeneratedCode, nodes),
                     OperationKind.LocalReference, OperationKind.FieldReference, OperationKind.PropertyReference, OperationKind.ParameterReference, OperationKind.Invocation, OperationKind.ObjectCreation);
                 symbolContext.RegisterOperationAction(c => graph.OnVariableDeclarator((IVariableDeclaratorOperation)c.Operation, nodes), OperationKind.VariableDeclarator);
                 symbolContext.RegisterOperationAction(c => graph.OnSimpleAssignment((ISimpleAssignmentOperation)c.Operation, nodes), OperationKind.SimpleAssignment);
@@ -159,7 +160,7 @@ namespace Microsoft.NetCore.Analyzers.Performance
             private bool IsTupleType(ITypeSymbol? type)
                 => type is INamedTypeSymbol { IsGenericType: true } namedType && _tupleTypes.Contains(namedType.OriginalDefinition);
 
-            public void OnValue(IOperation operation, List<Node> nodes)
+            public void OnValue(IOperation operation, bool isGeneratedCode, List<Node> nodes)
             {
                 if (!IsTupleType(operation.Type))
                 {
@@ -200,16 +201,16 @@ namespace Microsoft.NetCore.Analyzers.Performance
                                 return;
 
                             case ISimpleAssignmentOperation assignment when assignment.Target == current:
-                                if (parent.Parent is not (IExpressionStatementOperation or IObjectOrCollectionInitializerOperation))
+                                if (isGeneratedCode || parent.Parent is not (IExpressionStatementOperation or IObjectOrCollectionInitializerOperation))
                                 {
                                     Disqualify(node);
                                 }
 
                                 return;
 
-                            // Values flowing somewhere are linked by the handler of that flow.
+                            // Values flowing somewhere are linked by the handler of that flow. In generated code, neither end can be changed.
                             case ISimpleAssignmentOperation or ISymbolInitializerOperation or IArgumentOperation or IReturnOperation { Kind: OperationKind.Return }:
-                                if (isItemOfValue)
+                                if (isGeneratedCode || isItemOfValue)
                                 {
                                     Disqualify(node);
                                 }
@@ -536,6 +537,9 @@ namespace Microsoft.NetCore.Analyzers.Performance
                     case IMethodSymbol method when method.MethodKind is not (MethodKind.Ordinary or MethodKind.Constructor) || method.PartialDefinitionPart is not null || method.PartialImplementationPart is not null:
                     case IPropertySymbol { IsIndexer: true }:
                     case IFieldSymbol { IsVolatile: true }:
+                    // The generated constructor and Deconstruct of a positional record pass the value on without an operation.
+                    case IMethodSymbol { ContainingType.IsRecord: true } constructor when IsDeclaredBy(constructor, constructor.ContainingType):
+                    case IPropertySymbol { ContainingType.IsRecord: true } property when property.ContainingType.InstanceConstructors.Any(c => c.Parameters.Any(p => IsDeclaredBy(property, p))):
                         return false;
                     default:
                         return symbol.IsInSource() &&
@@ -549,6 +553,10 @@ namespace Microsoft.NetCore.Analyzers.Performance
                             _matchesConfiguredVisibility(symbol);
                 }
             }
+
+            private static bool IsDeclaredBy(ISymbol symbol, ISymbol declaring)
+                => symbol.DeclaringSyntaxReferences is [var reference] &&
+                    declaring.DeclaringSyntaxReferences.Any(r => r.SyntaxTree == reference.SyntaxTree && r.Span == reference.Span);
         }
     }
 }
