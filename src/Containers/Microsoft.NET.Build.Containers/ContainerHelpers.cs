@@ -269,8 +269,8 @@ public static class ContainerHelpers
             ? fullyQualifiedContainerName[(digestSeparator + 1)..]
             : null;
 
-        int lastSlash = nameAndTag.LastIndexOf('/');
-        int tagSeparator = nameAndTag.IndexOf(':', lastSlash + 1);
+        int repoStart = rawRegistry is not null ? firstSlash + 1 : 0;
+        int tagSeparator = nameAndTag.IndexOf(':', repoStart);
         if (tagSeparator >= 0)
         {
             containerTag = nameAndTag[(tagSeparator + 1)..];

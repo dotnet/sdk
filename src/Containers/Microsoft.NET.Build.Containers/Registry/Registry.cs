@@ -847,7 +847,7 @@ internal sealed class Registry
 
     private static bool IsMissingContentLengthOnHead(HttpIOException exception) =>
         exception.HttpRequestError == HttpRequestError.InvalidResponse &&
-        exception.Message.EndsWith("unknown response Content-Length", StringComparison.Ordinal);
+        exception.Message.Contains("unknown response Content-Length", StringComparison.Ordinal);
 
     private bool IsEcrPrematureResponse(HttpRequestException error) =>
         IsAmazonECRRegistry && error.InnerException is IOException io &&

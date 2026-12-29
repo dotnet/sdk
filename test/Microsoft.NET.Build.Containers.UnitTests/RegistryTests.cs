@@ -979,12 +979,14 @@ public class RegistryTests : IDisposable
         {
             if (request.Method == HttpMethod.Head)
             {
-                // Return 200 OK without a Content-Length header.
-                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                // Return 200 OK without a Content-Length header (TryComputeLength returns false).
+                var headResponse = new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     RequestMessage = request,
-                    Content = new StreamContent(Stream.Null),
-                });
+                    Content = new UnknownLengthHttpContent(),
+                };
+                Assert.IsNull(headResponse.Content.Headers.ContentLength);
+                return Task.FromResult(headResponse);
             }
 
             uploadsStarted++;
@@ -1201,6 +1203,18 @@ public class RegistryTests : IDisposable
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             => send(request, cancellationToken);
+    }
+
+    private sealed class UnknownLengthHttpContent : HttpContent
+    {
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+            => Task.CompletedTask;
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
     }
 
     private Registry RegistryWithManifest(Descriptor descriptor, byte[] content)

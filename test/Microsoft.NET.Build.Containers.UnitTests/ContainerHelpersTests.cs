@@ -32,6 +32,8 @@ public class ContainerHelpersTests
     [DataRow("mcr.microsoft.com/dotnet/runtime:6.0@sha256:6cec36412a215aad2a033cfe259890482be0a1dcb680e81fccc393b2d4069455", true, "mcr.microsoft.com", "dotnet/runtime", "6.0", "sha256:6cec36412a215aad2a033cfe259890482be0a1dcb680e81fccc393b2d4069455", true)]
     [DataRow("mcr.microsoft.com/dotnet/runtime:-invalid@sha256:6cec36412a215aad2a033cfe259890482be0a1dcb680e81fccc393b2d4069455", false, null, null, null, null, false)]
     [DataRow("mcr.microsoft.com/dotnet/runtime:6.0:extra@sha256:6cec36412a215aad2a033cfe259890482be0a1dcb680e81fccc393b2d4069455", false, null, null, null, null, false)]
+    [DataRow("mcr.microsoft.com/dotnet:6.0/runtime@sha256:6cec36412a215aad2a033cfe259890482be0a1dcb680e81fccc393b2d4069455", false, null, null, null, null, false)]
+    [DataRow("mcr.microsoft.com/dotnet:6.0/runtime:8.0@sha256:6cec36412a215aad2a033cfe259890482be0a1dcb680e81fccc393b2d4069455", false, null, null, null, null, false)]
     [DataRow("MCR.Microsoft.com/dotnet/runtime:6.0", true, "MCR.Microsoft.com", "dotnet/runtime", "6.0", null, true)]
     [DataRow("MyRegistry.azurecr.io:5000/dotnet/runtime:6.0", true, "MyRegistry.azurecr.io:5000", "dotnet/runtime", "6.0", null, true)]
     [DataRow("MCR.Microsoft.com/DOTNET/runtime:6.0", false, null, null, null, null, false)]

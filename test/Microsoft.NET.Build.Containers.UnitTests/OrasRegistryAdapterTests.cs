@@ -576,6 +576,185 @@ public class OrasRegistryAdapterTests
     }
 
     [TestMethod]
+    public async Task CreateClient_RetriesManifestPutStreamContentAfterTransientFailure()
+    {
+        string host = $"{Guid.NewGuid():N}.example.com";
+        var uri = new Uri($"https://{host}");
+        byte[] manifestBytes = "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",\"size\":2},\"layers\":[]}"u8.ToArray();
+        Descriptor descriptor = Descriptor.Create(manifestBytes, MediaType.ImageManifest);
+        int putAttempts = 0;
+        List<TimeSpan> delays = [];
+        List<byte[]> receivedBodies = [];
+        List<string?> receivedContentTypes = [];
+
+        var transport = new DelegateHandler(async (request, token) =>
+        {
+            Assert.AreEqual(HttpMethod.Put, request.Method);
+            receivedContentTypes.Add(request.Content?.Headers.ContentType?.MediaType);
+            receivedBodies.Add(await request.Content!.ReadAsByteArrayAsync(token));
+
+            if (++putAttempts == 1)
+            {
+                throw new HttpRequestException(
+                    HttpRequestError.ConnectionError,
+                    "Simulated dropped connection on manifest PUT.",
+                    new IOException("Simulated I/O failure.", new SocketException()));
+            }
+
+            var created = new HttpResponseMessage(HttpStatusCode.Created) { RequestMessage = request };
+            created.Headers.Add("Docker-Content-Digest", descriptor.Digest);
+            return created;
+        });
+
+        var settings = new RegistrySettings(TestContext.CancellationToken);
+        var client = OrasRepositoryFactory.CreateClient(
+            host,
+            uri,
+            settings,
+            NullLogger.Instance,
+            RegistryMode.Push,
+            transport,
+            retryDelay: (delay, _) =>
+            {
+                delays.Add(delay);
+                return Task.CompletedTask;
+            });
+        using var registryHttp = client.BaseClient;
+        using var tokenHttp = client.TokenClient;
+        var factory = new OrasRepositoryFactory(uri, client, settings);
+
+        using var stream = new MemoryStream(manifestBytes, writable: false);
+        await factory.Create("app").Manifests.PushAsync(descriptor, stream, "latest", TestContext.CancellationToken);
+
+        Assert.AreEqual(2, putAttempts);
+        Assert.AreSequenceEqual([TimeSpan.FromSeconds(2)], delays);
+        Assert.HasCount(2, receivedBodies);
+        Assert.AreSequenceEqual(manifestBytes, receivedBodies[0]);
+        Assert.AreSequenceEqual(manifestBytes, receivedBodies[1]);
+        Assert.AreEqual(MediaType.ImageManifest, receivedContentTypes[0]);
+        Assert.AreEqual(MediaType.ImageManifest, receivedContentTypes[1]);
+    }
+
+    [TestMethod]
+    public async Task CreateClient_DoesNotRetryNonManifestStreamContent()
+    {
+        string host = $"{Guid.NewGuid():N}.example.com";
+        var uri = new Uri($"https://{host}");
+        int attempts = 0;
+        var expectedFailure = new HttpRequestException(
+            HttpRequestError.ConnectionError,
+            "Simulated dropped connection on blob upload.",
+            new IOException("Simulated I/O failure.", new SocketException()));
+        var transport = new DelegateHandler((_, _) =>
+        {
+            attempts++;
+            throw expectedFailure;
+        });
+
+        var settings = new RegistrySettings(TestContext.CancellationToken);
+        var client = OrasRepositoryFactory.CreateClient(
+            host,
+            uri,
+            settings,
+            NullLogger.Instance,
+            RegistryMode.Push,
+            transport,
+            retryDelay: (_, _) => Task.CompletedTask);
+        using var registryHttp = client.BaseClient;
+        using var tokenHttp = client.TokenClient;
+
+        using var request = new HttpRequestMessage(HttpMethod.Put, new Uri(uri, "/v2/org/manifests/blobs/uploads/session-1"))
+        {
+            Content = new StreamContent(new MemoryStream("blob-payload"u8.ToArray(), writable: false)),
+        };
+
+        HttpRequestException actual = await Assert.ThrowsExactlyAsync<HttpRequestException>(() =>
+            client.BaseClient.SendAsync(request, TestContext.CancellationToken));
+
+        Assert.AreSame(expectedFailure, actual);
+        Assert.AreEqual(1, attempts);
+    }
+
+    [TestMethod]
+    public async Task CreateClient_RetriesManifestPutAfter401AuthChallengeAndTransientFailure()
+    {
+        string host = $"{Guid.NewGuid():N}.example.com";
+        var uri = new Uri($"https://{host}");
+        string realmUrl = $"https://auth.{host}/token";
+        byte[] manifestBytes = "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"config\":{\"mediaType\":\"application/vnd.oci.image.config.v1+json\",\"digest\":\"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",\"size\":2},\"layers\":[]}"u8.ToArray();
+        Descriptor descriptor = Descriptor.Create(manifestBytes, MediaType.ImageManifest);
+        int unauthenticatedPuts = 0;
+        int authenticatedPuts = 0;
+        byte[]? finalBody = null;
+        string? finalContentType = null;
+        List<TimeSpan> delays = [];
+
+        var transport = new DelegateHandler(async (request, token) =>
+        {
+            Assert.AreEqual(HttpMethod.Put, request.Method);
+            byte[] body = await request.Content!.ReadAsByteArrayAsync(token);
+
+            if (request.Headers.Authorization is null)
+            {
+                unauthenticatedPuts++;
+                var challenge = new HttpResponseMessage(HttpStatusCode.Unauthorized) { RequestMessage = request };
+                challenge.Headers.WwwAuthenticate.Add(new AuthenticationHeaderValue("Bearer", $"realm=\"{realmUrl}\",service=\"registry\""));
+                return challenge;
+            }
+
+            Assert.AreEqual("Bearer", request.Headers.Authorization.Scheme);
+            Assert.AreEqual("manifest-token", request.Headers.Authorization.Parameter);
+
+            if (++authenticatedPuts == 1)
+            {
+                throw new HttpRequestException(
+                    HttpRequestError.ConnectionError,
+                    "Simulated dropped connection on authenticated manifest PUT.",
+                    new IOException("Simulated I/O failure.", new SocketException()));
+            }
+
+            finalBody = body;
+            finalContentType = request.Content.Headers.ContentType?.MediaType;
+            var created = new HttpResponseMessage(HttpStatusCode.Created) { RequestMessage = request };
+            created.Headers.Add("Docker-Content-Digest", descriptor.Digest);
+            return created;
+        });
+
+        var settings = new RegistrySettings(TestContext.CancellationToken);
+        var client = OrasRepositoryFactory.CreateClient(
+            host,
+            uri,
+            settings,
+            NullLogger.Instance,
+            RegistryMode.Push,
+            transport,
+            realmHandlerFactory: _ => new DelegateHandler((request, _) =>
+                Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    RequestMessage = request,
+                    Content = new StringContent("{\"token\":\"manifest-token\"}"),
+                })),
+            retryDelay: (delay, _) =>
+            {
+                delays.Add(delay);
+                return Task.CompletedTask;
+            });
+        using var registryHttp = client.BaseClient;
+        using var tokenHttp = client.TokenClient;
+        var factory = new OrasRepositoryFactory(uri, client, settings);
+
+        using var stream = new MemoryStream(manifestBytes, writable: false);
+        await factory.Create("app").Manifests.PushAsync(descriptor, stream, "latest", TestContext.CancellationToken);
+
+        Assert.AreEqual(1, unauthenticatedPuts);
+        Assert.AreEqual(2, authenticatedPuts);
+        Assert.AreSequenceEqual([TimeSpan.FromSeconds(2)], delays);
+        Assert.IsNotNull(finalBody);
+        Assert.AreSequenceEqual(manifestBytes, finalBody);
+        Assert.AreEqual(MediaType.ImageManifest, finalContentType);
+    }
+
+    [TestMethod]
     [DataRow("basic-no-credentials", typeof(CredentialRetrievalException), "CONTAINER1008")]
     [DataRow("relative-realm", typeof(InvalidAuthResponseException), "CONTAINER1019")]
     [DataRow("missing-realm", typeof(UnableToAccessRepositoryException), "CONTAINER1016")]

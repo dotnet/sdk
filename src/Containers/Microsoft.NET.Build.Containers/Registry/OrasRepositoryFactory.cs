@@ -141,10 +141,12 @@ internal sealed class OrasRepositoryFactory : IRepositoryFactory
         : DelegatingHandler(inner)
     {
         private const int MaxRequestRetries = 5;
+        private const long MaxBufferedManifestBytes = 4 * 1024 * 1024;
         private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            await BufferManifestPutContentAsync(request, cancellationToken).ConfigureAwait(false);
             if (!CanReplayRequest(request))
             {
                 return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
@@ -191,6 +193,51 @@ internal sealed class OrasRepositoryFactory : IRepositoryFactory
             }
 
             throw new ApplicationException(Resource.GetString(nameof(Strings.TooManyRetries)), new AggregateException(requestExceptions!));
+        }
+
+        private static async Task BufferManifestPutContentAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.Method != HttpMethod.Put ||
+                request.Content is null ||
+                CanReplayRequest(request) ||
+                request.RequestUri is null ||
+                !IsManifestUploadPath(request.RequestUri) ||
+                request.Content.Headers.ContentLength is not long contentLength ||
+                contentLength < 0 ||
+                contentLength > MaxBufferedManifestBytes)
+            {
+                return;
+            }
+
+            HttpContent originalContent = request.Content;
+            byte[] payload = await originalContent.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false);
+            var buffered = new ByteArrayContent(payload);
+            foreach (KeyValuePair<string, IEnumerable<string>> header in originalContent.Headers)
+            {
+                if (!header.Key.Equals("Content-Length", StringComparison.OrdinalIgnoreCase))
+                {
+                    buffered.Headers.TryAddWithoutValidation(header.Key, header.Value);
+                }
+            }
+
+            // Do not dispose originalContent: ORAS Auth.Client clones requests sharing the
+            // original StreamContent and rewinds it on 401 authentication retries.
+            request.Content = buffered;
+        }
+
+        private static bool IsManifestUploadPath(Uri requestUri)
+        {
+            if (!string.IsNullOrEmpty(requestUri.Query))
+            {
+                return false;
+            }
+
+            string path = requestUri.AbsolutePath;
+            int lastSlash = path.LastIndexOf('/');
+            return lastSlash > 0 &&
+                lastSlash < path.Length - 1 &&
+                path.StartsWith("/v2/", StringComparison.Ordinal) &&
+                path.AsSpan(0, lastSlash).EndsWith("/manifests", StringComparison.Ordinal);
         }
 
         private static bool CanReplayRequest(HttpRequestMessage request) =>
