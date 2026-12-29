@@ -44,9 +44,6 @@ internal sealed class ImageBuilder
             Config = manifest.Config,
             Layers = new List<Descriptor>(manifest.Layers),
             MediaType = manifest.MediaType,
-            ArtifactType = manifest.ArtifactType,
-            Subject = manifest.Subject,
-            Annotations = manifest.Annotations,
         };
         ManifestMediaType = manifestMediaType;
         _baseImageConfig = baseImageConfig;
@@ -96,9 +93,6 @@ internal sealed class ImageBuilder
             SchemaVersion = _manifest.SchemaVersion,
             MediaType = ManifestMediaType,
             Layers = _manifest.Layers,
-            ArtifactType = _manifest.ArtifactType,
-            Subject = _manifest.Subject,
-            Annotations = _manifest.Annotations,
         };
 
         string manifestJson = JsonSerializer.SerializeToNode(newManifest)?.ToJsonString() ?? "";

@@ -30,7 +30,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -45,7 +45,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -67,7 +67,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -85,7 +85,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -99,7 +99,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                 {
                     class TestClass : XmlTextReader {}
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -110,7 +110,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         Inherits XmlTextReader
                     End Class
                 End Namespace
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -128,7 +128,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         public void TestMethod() {}
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -141,7 +141,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """
+                """, TestContext.CancellationToken
             );
         }
     }

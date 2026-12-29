@@ -1,10 +1,11 @@
-﻿// Licensed to the .NET Foundation under one or more agreements.
+// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Globalization;
 using Microsoft.Build.Framework;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.MSBuild;
+using Microsoft.NET.Build.Containers.Credentials;
 using Microsoft.NET.Build.Containers.Resources;
 using ILogger = Microsoft.Extensions.Logging.ILogger;
 
@@ -156,7 +157,7 @@ public sealed partial class CreateNewImage : Microsoft.Build.Utilities.Task, ICa
         CancellationToken cancellationToken)
     {
         RegistryMode sourceRegistryMode = BaseRegistry.Equals(OutputRegistry, StringComparison.InvariantCultureIgnoreCase) ? RegistryMode.PullFromOutput : RegistryMode.Pull;
-        Registry? sourceRegistry = IsLocalPull ? null : new Registry(BaseRegistry, logger, sourceRegistryMode);
+        Registry? sourceRegistry = IsLocalPull ? null : new Registry(BaseRegistry, logger, sourceRegistryMode, cancellationToken);
         SourceImageReference sourceImageReference = new(sourceRegistry, BaseImageName, BaseImageTag, BaseImageDigest);
 
         DestinationImageReference destinationImageReference = DestinationImageReference.CreateFromSettings(
@@ -165,9 +166,10 @@ public sealed partial class CreateNewImage : Microsoft.Build.Utilities.Task, ICa
             msbuildLoggerFactory,
             ArchiveOutputPath,
             OutputRegistry,
-            LocalRegistry);
+            LocalRegistry,
+            cancellationToken);
 
-        var telemetry = new Telemetry(sourceImageReference, destinationImageReference, Log);
+        var telemetry = new Telemetry(sourceImageReference, destinationImageReference, Log, cancellationToken);
 
         ImageBuilder? imageBuilder;
         if (sourceRegistry is { } registry)
@@ -197,6 +199,11 @@ public sealed partial class CreateNewImage : Microsoft.Build.Utilities.Task, ICa
             catch (InvalidAuthResponseException e)
             {
                 Log.LogErrorWithCodeFromResources(nameof(Strings.InvalidRegistryAuthResponse), e.Registry, e.Reason);
+                return !Log.HasLoggedErrors;
+            }
+            catch (CredentialRetrievalException e)
+            {
+                Log.LogErrorFromException(e, showStackTrace: false, showDetail: true, file: null);
                 return !Log.HasLoggedErrors;
             }
             catch (ContainerHttpException e)
@@ -244,7 +251,8 @@ public sealed partial class CreateNewImage : Microsoft.Build.Utilities.Task, ICa
         imageBuilder.ManifestMediaType = ContainerHelpers.GetManifestMediaType(
             imageBuilder.ManifestMediaType,
             requestedImageFormat,
-            destinationImageReference);
+            destinationImageReference,
+            cancellationToken);
         DateTime createdAt = sourceDateEpoch ?? DateTime.UtcNow;
         var userId = imageBuilder.IsWindows ? null : ContainerHelpers.TryParseUserId(ContainerUser);
         Layer newLayer = Layer.FromDirectory(
@@ -253,7 +261,10 @@ public sealed partial class CreateNewImage : Microsoft.Build.Utilities.Task, ICa
             imageBuilder.IsWindows,
             imageBuilder.ManifestMediaType,
             userId,
-            modificationTime: createdAt);
+            modificationTime: createdAt,
+            cancellationToken: cancellationToken,
+            enableInputCache: EnableLayerIncrementalCache && sourceDateEpoch.HasValue,
+            logCache: message => Log.LogMessage(MessageImportance.Low, "{0}", message));
         imageBuilder.AddLayer(newLayer);
         imageBuilder.SetWorkingDirectory(WorkingDirectory);
 

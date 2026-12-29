@@ -2,7 +2,9 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Security;
+using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Logging;
 using Microsoft.NET.Build.Containers.Resources;
@@ -54,20 +56,24 @@ internal sealed class OrasRepositoryFactory : IRepositoryFactory
     });
 
     internal static Client CreateClient(string registryName, Uri baseUri, RegistrySettings settings, ILogger logger, RegistryMode mode,
-        HttpMessageHandler? registryHandler = null, Func<Uri, HttpMessageHandler>? realmHandlerFactory = null)
+        HttpMessageHandler? registryHandler = null, Func<Uri, HttpMessageHandler>? realmHandlerFactory = null,
+        Func<TimeSpan, CancellationToken, Task>? retryDelay = null)
     {
         bool isInsecureRegistry = settings.IsInsecure;
         Client client = new(
-            CreateHttpClient(registryName, baseUri, logger, isInsecureRegistry, allowAutoRedirect: true, registryHandler),
-            CreateHttpClient(registryName, baseUri, logger, isInsecureRegistry, allowAutoRedirect: false),
+            CreateHttpClient(registryName, baseUri, logger, isInsecureRegistry, allowAutoRedirect: true, registryHandler, retryDelay),
+            CreateHttpClient(registryName, baseUri, logger, isInsecureRegistry, allowAutoRedirect: false, registryHandler: null, retryDelay),
             new OrasCredentialProvider(mode, baseUri.Authority),
             accessTokenProvider: null,
             cache: null)
         {
             ClientId = "netsdkcontainers",
             AttemptOAuth2Fallback = true,
-            TokenClient = new HttpClient(new RealmTransportHandler(realmHandlerFactory ??
-                new AuthRealmHandlerFactory(registryName, baseUri, isInsecureRegistry).Create)),
+            TokenClient = new HttpClient(new TransientRetryHandler(
+                new RealmTransportHandler(realmHandlerFactory ??
+                    new AuthRealmHandlerFactory(registryName, baseUri, isInsecureRegistry).Create),
+                logger,
+                retryDelay)),
             RealmValidator = new OrasRealmValidator(registryName, isInsecureRegistry),
         };
         client.SetUserAgent($".NET Container Library v{Constants.Version}");
@@ -75,12 +81,14 @@ internal sealed class OrasRepositoryFactory : IRepositoryFactory
     }
 
     private static HttpClient CreateHttpClient(string registryName, Uri baseUri, ILogger logger, bool isInsecureRegistry,
-        bool allowAutoRedirect, HttpMessageHandler? registryHandler = null)
+        bool allowAutoRedirect, HttpMessageHandler? registryHandler = null,
+        Func<TimeSpan, CancellationToken, Task>? retryDelay = null)
     {
         HttpMessageHandler clientHandler = registryHandler ??
             CreateHttpHandler(registryName, baseUri, isInsecureRegistry, allowAutoRedirect, logger);
 
-        return new HttpClient(new RegistryOriginHandler(registryName, baseUri, isInsecureRegistry, clientHandler))
+        HttpMessageHandler originHandler = new RegistryOriginHandler(registryName, baseUri, isInsecureRegistry, clientHandler);
+        return new HttpClient(new TransientRetryHandler(originHandler, logger, retryDelay, baseUri, registryName, isInsecureRegistry))
         {
             Timeout = s_longRequestTimeout,
         };
@@ -114,6 +122,83 @@ internal sealed class OrasRepositoryFactory : IRepositoryFactory
             sslPolicyErrors == SslPolicyErrors.None || (sender as SslStream)?.TargetHostName == host;
     }
 
+    private static bool IsRegistryOrigin(Uri uri, Uri registryUri, string registryName, bool insecure) =>
+        uri.IdnHost.Equals(registryUri.IdnHost, StringComparison.OrdinalIgnoreCase) &&
+        ((uri.Scheme == registryUri.Scheme && uri.Port == registryUri.Port) ||
+        (insecure && registryUri.Scheme == Uri.UriSchemeHttps && uri.Scheme == Uri.UriSchemeHttp &&
+            uri.Port == (new Uri($"container://{registryName}").Port == -1 ? 80 : registryUri.Port)));
+
+    private sealed class TransientRetryHandler(
+        HttpMessageHandler inner,
+        ILogger logger,
+        Func<TimeSpan, CancellationToken, Task>? delay = null,
+        Uri? registryUri = null,
+        string? registryName = null,
+        bool isInsecureRegistry = false)
+        : DelegatingHandler(inner)
+    {
+        private const int MaxRequestRetries = 5;
+        private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (!CanReplayRequest(request))
+            {
+                return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            }
+
+            AuthenticationHeaderValue? initialAuthorization = request.Headers.Authorization;
+            int retryCount = 0;
+            List<Exception>? requestExceptions = null;
+
+            while (retryCount < MaxRequestRetries)
+            {
+                try
+                {
+                    // Redirects can clear Authorization even on same-origin hops. Restore only
+                    // the caller's existing credential, and only when still targeting the registry.
+                    if (retryCount > 0 && initialAuthorization is not null &&
+                        registryUri is not null && registryName is not null &&
+                        request.RequestUri is not null &&
+                        IsRegistryOrigin(request.RequestUri, registryUri, registryName, isInsecureRegistry))
+                    {
+                        request.Headers.Authorization = initialAuthorization;
+                    }
+
+                    return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+                }
+                catch (HttpRequestException e) when (IsRetryableRequestException(e))
+                {
+                    requestExceptions ??= [];
+                    requestExceptions.Add(e);
+
+                    retryCount++;
+                    Exception retryException = e.GetBaseException();
+                    logger.LogInformation(
+                        "Encountered a HttpRequestException {error} with message \"{message}\". Pausing before retry.",
+                        e.HttpRequestError,
+                        retryException.Message);
+                    logger.LogTrace("Exception details: {ex}", e);
+
+                    if (retryCount < MaxRequestRetries)
+                    {
+                        await _delay(TimeSpan.FromSeconds(Math.Pow(2, retryCount)), cancellationToken).ConfigureAwait(false);
+                    }
+                }
+            }
+
+            throw new ApplicationException(Resource.GetString(nameof(Strings.TooManyRetries)), new AggregateException(requestExceptions!));
+        }
+
+        private static bool CanReplayRequest(HttpRequestMessage request) =>
+            request.Content is null or ByteArrayContent or ReadOnlyMemoryContent;
+
+        private static bool IsRetryableRequestException(HttpRequestException exception) =>
+            exception.HttpRequestError is HttpRequestError.NameResolutionError or HttpRequestError.ConnectionError
+            || exception.InnerException is SocketException
+            || exception.InnerException is IOException { InnerException: SocketException };
+    }
+
     private sealed class RealmTransportHandler(Func<Uri, HttpMessageHandler> create) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -137,21 +222,17 @@ internal sealed class OrasRepositoryFactory : IRepositoryFactory
     private sealed class RegistryOriginHandler(string registryName, Uri registryUri, bool insecure, HttpMessageHandler inner)
         : DelegatingHandler(inner)
     {
-        private bool IsRegistryOrigin(Uri uri) => uri.IdnHost.Equals(registryUri.IdnHost, StringComparison.OrdinalIgnoreCase) &&
-            ((uri.Scheme == registryUri.Scheme && uri.Port == registryUri.Port) ||
-            (insecure && registryUri.Scheme == Uri.UriSchemeHttps && uri.Scheme == Uri.UriSchemeHttp &&
-                uri.Port == (new Uri($"container://{registryName}").Port == -1 ? 80 : registryUri.Port)));
-
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Uri originalUri = request.RequestUri!;
-            if (!IsRegistryOrigin(originalUri))
+            if (!IsRegistryOrigin(originalUri, registryUri, registryName, insecure))
             {
                 request.Headers.Authorization = null;
             }
             var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
             Uri effectiveUri = response.RequestMessage?.RequestUri ?? originalUri;
-            if (response.StatusCode == HttpStatusCode.Unauthorized && !IsRegistryOrigin(effectiveUri) &&
+            if (response.StatusCode == HttpStatusCode.Unauthorized &&
+                !IsRegistryOrigin(effectiveUri, registryUri, registryName, insecure) &&
                 response.Headers.WwwAuthenticate.Any(challenge =>
                     challenge.Scheme.Equals("Basic", StringComparison.OrdinalIgnoreCase) ||
                     challenge.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase)))

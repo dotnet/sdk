@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
     [TestClass]
     public class DoNotInitializeUnnecessarilyTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task NoDiagnosticsAsync()
         {
@@ -71,7 +73,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     public static int? NullableInt32Default = default(int);
                     public static int? NullableInt32Value = 0;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -117,7 +119,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     Public Week2 As System.DayOfWeek = System.DayOfWeek.Sunday
                     Public ReadOnly Property SomeIntProp As Integer = 42
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -149,7 +151,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp8,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -247,7 +249,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         public string SomeStringProp { get; set; }
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -258,7 +260,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     Private Shared SyncObjStatic As Object [|= Nothing|]
                     Private SomeInt As System.Int32 [|= 0|]
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -373,7 +375,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                     }
                     """,
                 LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.Preview,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(5887, "https://github.com/dotnet/roslyn-analyzers/issues/5887")]
@@ -403,7 +405,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         public bool SomeBool { get; set; } = false;
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(5887, "https://github.com/dotnet/roslyn-analyzers/issues/5887")]
@@ -478,10 +480,10 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         public static bool SomeBool { get; set; }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task TestCSAsync(string source, string corrected, params DiagnosticResult[] diagnosticResults)
+        private async Task TestCSAsync(string source, string corrected, params DiagnosticResult[] diagnosticResults)
         {
             var test = new VerifyCS.Test
             {
@@ -491,7 +493,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             };
 
             test.ExpectedDiagnostics.AddRange(diagnosticResults);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
     }
 }

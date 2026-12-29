@@ -33,11 +33,11 @@ public class ImagePublisherTests
         Uri registryUri = new($"https://{registryName}");
         Uri redirectedUri = new("https://storage.invalid/v2/");
         var transport = new RedirectedChallengeHandler(redirectedUri);
-        var settings = new RegistrySettings();
+        var settings = new RegistrySettings(TestContext.CancellationToken);
         var client = OrasRepositoryFactory.CreateClient(registryName, registryUri, settings, NullLogger.Instance,
             localArchive ? RegistryMode.Pull : RegistryMode.Push, transport);
         var factory = new OrasRepositoryFactory(registryUri, client, settings);
-        var registry = new Registry(registryName, NullLogger.Instance, factory, retryDelayProvider: () => TimeSpan.Zero);
+        var registry = new Registry(registryName, NullLogger.Instance, factory, TestContext.CancellationToken, retryDelayProvider: () => TimeSpan.Zero);
         var source = new SourceImageReference(registry, "base/image", "latest", null);
         BuiltImage image = new()
         {
@@ -62,7 +62,7 @@ public class ImagePublisherTests
             DestinationImageReference destination = localArchive
                 ? new(new ArchiveFileRegistry(archivePath), "test/image", ["latest"])
                 : new(registry, "test/image", ["latest"]);
-            var telemetry = new Telemetry(source, destination, task.Log);
+            var telemetry = new Telemetry(source, destination, task.Log, TestContext.CancellationToken);
             if (multiArch)
             {
                 MultiArchImage index = new()
@@ -119,11 +119,11 @@ public class ImagePublisherTests
                 nameof(global::Microsoft.NET.Build.Containers.Resources.Strings.InvalidAuthRealmAllowedAddress),
                 environmentVariable,
                 invalidValue);
-        var settings = new RegistrySettings();
+        var settings = new RegistrySettings(TestContext.CancellationToken);
         var client = OrasRepositoryFactory.CreateClient(registryName, registryUri, settings, NullLogger.Instance,
             localArchive ? RegistryMode.Pull : RegistryMode.Push, transport, _ => throw configError);
         var factory = new OrasRepositoryFactory(registryUri, client, settings);
-        var registry = new Registry(registryName, NullLogger.Instance, factory, retryDelayProvider: () => TimeSpan.Zero);
+        var registry = new Registry(registryName, NullLogger.Instance, factory, TestContext.CancellationToken, retryDelayProvider: () => TimeSpan.Zero);
         var source = new SourceImageReference(registry, "base/image", "latest", null);
         BuiltImage image = new()
         {
@@ -148,7 +148,7 @@ public class ImagePublisherTests
             DestinationImageReference destination = localArchive
                 ? new(new ArchiveFileRegistry(archivePath), "test/image", ["latest"])
                 : new(registry, "test/image", ["latest"]);
-            var telemetry = new Telemetry(source, destination, task.Log);
+            var telemetry = new Telemetry(source, destination, task.Log, TestContext.CancellationToken);
 
             await ImagePublisher.PublishImageAsync(image, source, destination, false, task.Log, telemetry, TestContext.CancellationToken);
 

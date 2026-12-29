@@ -2,11 +2,13 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Sockets;
+using System.Security.Authentication;
 using System.Text;
 using Microsoft.DotNet.Cli.Utils;
 using Microsoft.Extensions.Logging.Abstractions;
-using System.Security.Authentication;
+using Microsoft.NET.Build.Containers.Credentials;
 using Moq;
 using Moq.Protected;
 using OrasProject.Oras.Oci;
@@ -68,7 +70,7 @@ public class OrasRegistryAdapterTests
             using var http = new HttpClient(handler.Object);
             var client = new Client(http, new OrasCredentialProvider(RegistryMode.Push, registryHost));
             var factory = new OrasRepositoryFactory(new Uri($"http://{registryHost}"), client,
-                new RegistrySettings { ForceChunkedUpload = true });
+                new RegistrySettings(TestContext.CancellationToken) { ForceChunkedUpload = true });
             using var content = new MemoryStream();
             await Assert.ThrowsExactlyAsync<AuthenticationException>(() =>
                 factory.Create("app").Blobs.PushAsync(Descriptor.Create([], "application/octet-stream"), content, TestContext.CancellationToken));
@@ -94,7 +96,7 @@ public class OrasRegistryAdapterTests
         int expectedUploadMode,
         int expectedChunkSize)
     {
-        var settings = new RegistrySettings
+        var settings = new RegistrySettings(TestContext.CancellationToken)
         {
             ForceChunkedUpload = forceChunkedUpload,
             ChunkedUploadSizeBytes = configuredChunkSize,
@@ -332,7 +334,7 @@ public class OrasRegistryAdapterTests
                 Environment.SetEnvironmentVariable(ContainerHelpers.PullHostObjectUser, "synthetic-user");
                 Environment.SetEnvironmentVariable(ContainerHelpers.PullHostObjectPass, "synthetic-password");
             }
-            var settings = new RegistrySettings { IsInsecure = true };
+            var settings = new RegistrySettings(TestContext.CancellationToken) { IsInsecure = true };
             var client = OrasRepositoryFactory.CreateClient(host, registryUri, settings, NullLogger.Instance,
                 RegistryMode.Pull, transport.Object, realmFactory.Create);
             using var registryHttp = client.BaseClient;
@@ -358,6 +360,438 @@ public class OrasRegistryAdapterTests
             foreach ((string variable, string? value) in previousCredentials) Environment.SetEnvironmentVariable(variable, value);
             File.Delete(authFile);
         }
+    }
+
+    [TestMethod]
+    [DataRow("name-resolution")]
+    [DataRow("connection")]
+    [DataRow("direct-socket")]
+    [DataRow("nested-socket")]
+    public async Task CreateClient_RetriesRegistryTransportFailuresWithBackoff(string exceptionShape)
+    {
+        HttpRequestException expectedFailure = exceptionShape switch
+        {
+            "name-resolution" => new HttpRequestException(HttpRequestError.NameResolutionError),
+            "connection" => new HttpRequestException(HttpRequestError.ConnectionError),
+            "direct-socket" => new HttpRequestException("Simulated connection failure.", new SocketException()),
+            "nested-socket" => new HttpRequestException(
+                "Simulated connection failure.",
+                new IOException("Simulated I/O failure.", new SocketException())),
+            _ => throw new ArgumentOutOfRangeException(nameof(exceptionShape)),
+        };
+
+        int requestCount = 0;
+        List<TimeSpan> delays = [];
+        var transport = new DelegateHandler((request, _) =>
+        {
+            if (++requestCount == 1)
+            {
+                throw expectedFailure;
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                RequestMessage = request,
+                Content = new ByteArrayContent([]),
+            });
+        });
+
+        string host = $"{Guid.NewGuid():N}.example.com";
+        var uri = new Uri($"https://{host}");
+        var settings = new RegistrySettings(TestContext.CancellationToken);
+        var client = OrasRepositoryFactory.CreateClient(
+            host,
+            uri,
+            settings,
+            NullLogger.Instance,
+            RegistryMode.Pull,
+            transport,
+            retryDelay: (delay, _) =>
+            {
+                delays.Add(delay);
+                return Task.CompletedTask;
+            });
+        using var registryHttp = client.BaseClient;
+        using var tokenHttp = client.TokenClient;
+        var factory = new OrasRepositoryFactory(uri, client, settings);
+
+        bool exists = await factory.Create("app").Blobs.ExistsAsync(
+            Descriptor.Create([], "application/octet-stream"),
+            TestContext.CancellationToken);
+
+        Assert.IsTrue(exists);
+        Assert.AreEqual(2, requestCount);
+        Assert.AreSequenceEqual([TimeSpan.FromSeconds(2)], delays);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task CreateClient_RetriesTokenTransportFailureDuringAuthentication(bool useIdentityToken)
+    {
+        string host = $"{Guid.NewGuid():N}.example.com";
+        var uri = new Uri($"https://{host}");
+        string realmUrl = "https://auth.example.com/token";
+        int tokenRequests = 0;
+        List<TimeSpan> delays = [];
+        string authFile = Path.GetTempFileName();
+        string? previousFile = Environment.GetEnvironmentVariable("REGISTRY_AUTH_FILE");
+        var previousCredentials = CredentialEnvironmentVariables.ToDictionary(v => v, Environment.GetEnvironmentVariable);
+        try
+        {
+            string auth = Convert.ToBase64String(Encoding.UTF8.GetBytes("user:pass"));
+            string identityToken = useIdentityToken ? "refresh-token" : "";
+            await File.WriteAllTextAsync(
+                authFile,
+                $$"""
+                {
+                  "auths": {
+                    "{{host}}": { "auth": "{{auth}}", "identitytoken": "{{identityToken}}" }
+                  }
+                }
+                """,
+                TestContext.CancellationToken);
+            Environment.SetEnvironmentVariable("REGISTRY_AUTH_FILE", authFile);
+            foreach (string variable in CredentialEnvironmentVariables)
+            {
+                Environment.SetEnvironmentVariable(variable, null);
+            }
+
+            var registryTransport = new DelegateHandler((request, _) =>
+            {
+                if (request.Headers.Authorization?.Parameter == "recovered-token")
+                {
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        RequestMessage = request,
+                        Content = new ByteArrayContent([]),
+                    });
+                }
+
+                var challenge = new HttpResponseMessage(HttpStatusCode.Unauthorized) { RequestMessage = request };
+                challenge.Headers.WwwAuthenticate.Add(new AuthenticationHeaderValue("Bearer", $"realm=\"{realmUrl}\",service=\"registry\""));
+                return Task.FromResult(challenge);
+            });
+
+            var settings = new RegistrySettings(TestContext.CancellationToken);
+            var client = OrasRepositoryFactory.CreateClient(
+                host,
+                uri,
+                settings,
+                NullLogger.Instance,
+                RegistryMode.Pull,
+                registryTransport,
+                realmHandlerFactory: _ => new DelegateHandler((request, _) =>
+                {
+                    Assert.AreEqual(useIdentityToken ? HttpMethod.Post : HttpMethod.Get, request.Method);
+                    if (++tokenRequests == 1)
+                    {
+                        throw new HttpRequestException(
+                            HttpRequestError.ConnectionError,
+                            "Simulated token connection failure.",
+                            new IOException("Simulated I/O failure.", new SocketException()));
+                    }
+
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        RequestMessage = request,
+                        Content = new StringContent("{\"token\":\"recovered-token\",\"access_token\":\"recovered-token\"}"),
+                    });
+                }),
+                retryDelay: (delay, _) =>
+                {
+                    delays.Add(delay);
+                    return Task.CompletedTask;
+                });
+            using var registryHttp = client.BaseClient;
+            using var tokenHttp = client.TokenClient;
+            var factory = new OrasRepositoryFactory(uri, client, settings);
+            Descriptor blob = Descriptor.Create([], "application/octet-stream");
+
+            Assert.IsTrue(await factory.Create("app").Blobs.ExistsAsync(blob, TestContext.CancellationToken));
+            Assert.IsTrue(await factory.Create("app").Blobs.ExistsAsync(blob, TestContext.CancellationToken));
+            Assert.AreEqual(2, tokenRequests);
+            Assert.AreSequenceEqual([TimeSpan.FromSeconds(2)], delays);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("REGISTRY_AUTH_FILE", previousFile);
+            foreach ((string variable, string? value) in previousCredentials)
+            {
+                Environment.SetEnvironmentVariable(variable, value);
+            }
+            File.Delete(authFile);
+        }
+    }
+
+    [TestMethod]
+    public async Task CreateClient_StopsRetryingAtLimitAndPreservesFailures()
+    {
+        string host = $"{Guid.NewGuid():N}.example.com";
+        var uri = new Uri($"https://{host}");
+        int attempts = 0;
+        List<TimeSpan> delays = [];
+        var expectedFailure = new HttpRequestException(
+            HttpRequestError.ConnectionError,
+            "Simulated connection failure.",
+            new IOException("Simulated I/O failure.", new SocketException()));
+        var transport = new DelegateHandler((_, _) =>
+        {
+            attempts++;
+            throw expectedFailure;
+        });
+
+        var settings = new RegistrySettings(TestContext.CancellationToken);
+        var client = OrasRepositoryFactory.CreateClient(
+            host,
+            uri,
+            settings,
+            NullLogger.Instance,
+            RegistryMode.Pull,
+            transport,
+            retryDelay: (delay, _) =>
+            {
+                delays.Add(delay);
+                return Task.CompletedTask;
+            });
+        using var registryHttp = client.BaseClient;
+        using var tokenHttp = client.TokenClient;
+        var factory = new OrasRepositoryFactory(uri, client, settings);
+
+        ApplicationException exception = await Assert.ThrowsExactlyAsync<ApplicationException>(() =>
+            factory.Create("app").Blobs.ExistsAsync(
+                Descriptor.Create([], "application/octet-stream"),
+                TestContext.CancellationToken));
+
+        Assert.AreEqual(5, attempts);
+        Assert.AreSequenceEqual(
+            new[] { 2, 4, 8, 16 }.Select(seconds => TimeSpan.FromSeconds(seconds)),
+            delays);
+        AggregateException failures = Assert.IsInstanceOfType<AggregateException>(exception.InnerException);
+        Assert.HasCount(5, failures.InnerExceptions);
+        foreach (Exception failure in failures.InnerExceptions)
+        {
+            Assert.AreSame(expectedFailure, failure);
+        }
+    }
+
+    [TestMethod]
+    [DataRow("basic-no-credentials", typeof(CredentialRetrievalException), "CONTAINER1008")]
+    [DataRow("relative-realm", typeof(InvalidAuthResponseException), "CONTAINER1019")]
+    [DataRow("missing-realm", typeof(UnableToAccessRepositoryException), "CONTAINER1016")]
+    public async Task RegistryTranslatesOrasAuthenticationExceptions(string scenario, Type expectedExceptionType, string expectedCode)
+    {
+        string host = $"{Guid.NewGuid():N}.example.com";
+        var uri = new Uri($"https://{host}");
+        string authFile = Path.GetTempFileName();
+        string? previousFile = Environment.GetEnvironmentVariable("REGISTRY_AUTH_FILE");
+        var previousCredentials = CredentialEnvironmentVariables.ToDictionary(v => v, Environment.GetEnvironmentVariable);
+        try
+        {
+            await File.WriteAllTextAsync(authFile, "{\"auths\":{}}", TestContext.CancellationToken);
+            Environment.SetEnvironmentVariable("REGISTRY_AUTH_FILE", authFile);
+            foreach (string variable in CredentialEnvironmentVariables)
+            {
+                Environment.SetEnvironmentVariable(variable, null);
+            }
+
+            var transport = new DelegateHandler((request, _) =>
+            {
+                var response = new HttpResponseMessage(HttpStatusCode.Unauthorized) { RequestMessage = request };
+                AuthenticationHeaderValue challenge = scenario switch
+                {
+                    "basic-no-credentials" => new AuthenticationHeaderValue("Basic", "realm=\"registry\""),
+                    "relative-realm" => new AuthenticationHeaderValue("Bearer", "realm=\"/relative/token\",service=\"registry\""),
+                    "missing-realm" => new AuthenticationHeaderValue("Bearer", "service=\"registry\""),
+                    _ => throw new ArgumentOutOfRangeException(nameof(scenario)),
+                };
+                response.Headers.WwwAuthenticate.Add(challenge);
+                return Task.FromResult(response);
+            });
+
+            var settings = new RegistrySettings(TestContext.CancellationToken);
+            var client = OrasRepositoryFactory.CreateClient(
+                host,
+                uri,
+                settings,
+                NullLogger.Instance,
+                RegistryMode.Pull,
+                transport);
+            using var registryHttp = client.BaseClient;
+            using var tokenHttp = client.TokenClient;
+            var registry = new Registry(uri, NullLogger.Instance, new OrasRepositoryFactory(uri, client, settings), TestContext.CancellationToken);
+
+            Exception exception = await Assert.ThrowsAsync<Exception>(() =>
+                registry.GetImageManifestAsync("app", "latest", "linux-x64", Mock.Of<IManifestPicker>(), TestContext.CancellationToken));
+
+            Assert.AreEqual(expectedExceptionType, exception.GetType(), exception.ToString());
+            if (exception is InvalidAuthResponseException invalidAuth)
+            {
+                Assert.AreEqual(host, invalidAuth.Registry);
+                Assert.Contains("/relative/token", invalidAuth.Reason);
+            }
+            else if (exception is CredentialRetrievalException)
+            {
+                Assert.Contains(expectedCode, exception.Message);
+                Assert.Contains(host, exception.Message);
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("REGISTRY_AUTH_FILE", previousFile);
+            foreach ((string variable, string? value) in previousCredentials)
+            {
+                Environment.SetEnvironmentVariable(variable, value);
+            }
+            File.Delete(authFile);
+        }
+    }
+
+    [TestMethod]
+    public async Task CachedCredentialsAreNotSentToDifferentOrigin()
+    {
+        string host = $"{Guid.NewGuid():N}.example.com";
+        var uri = new Uri($"https://{host}");
+        string? previousUser = Environment.GetEnvironmentVariable(ContainerHelpers.PullHostObjectUser);
+        string? previousPass = Environment.GetEnvironmentVariable(ContainerHelpers.PullHostObjectPass);
+        try
+        {
+            Environment.SetEnvironmentVariable(ContainerHelpers.PullHostObjectUser, "synthetic-user");
+            Environment.SetEnvironmentVariable(ContainerHelpers.PullHostObjectPass, "synthetic-password");
+
+            var transport = new DelegateHandler((request, _) =>
+            {
+                if (request.RequestUri!.Host == host)
+                {
+                    if (request.Headers.Authorization is not null)
+                    {
+                        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                        {
+                            RequestMessage = request,
+                            Content = new ByteArrayContent([]),
+                        });
+                    }
+
+                    var challenge = new HttpResponseMessage(HttpStatusCode.Unauthorized) { RequestMessage = request };
+                    challenge.Headers.WwwAuthenticate.Add(new AuthenticationHeaderValue("Basic", "realm=\"registry\""));
+                    return Task.FromResult(challenge);
+                }
+
+                Assert.IsNull(request.Headers.Authorization, "Cached credentials must never be sent to another origin.");
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    RequestMessage = request,
+                    Content = new ByteArrayContent([]),
+                });
+            });
+
+            var settings = new RegistrySettings(TestContext.CancellationToken);
+            var client = OrasRepositoryFactory.CreateClient(host, uri, settings, NullLogger.Instance, RegistryMode.Pull, transport);
+            using var registryHttp = client.BaseClient;
+            using var tokenHttp = client.TokenClient;
+
+            using var firstRequest = new HttpRequestMessage(HttpMethod.Get, $"https://{host}/v2/");
+            using var firstResponse = await client.SendAsync(firstRequest, cancellationToken: TestContext.CancellationToken);
+            Assert.AreEqual(HttpStatusCode.OK, firstResponse.StatusCode);
+
+            using var foreignRequest = new HttpRequestMessage(HttpMethod.Get, "https://other.example.com/v2/");
+            foreignRequest.Headers.Authorization = new AuthenticationHeaderValue("Basic", "should-be-stripped");
+            using var foreignResponse = await client.BaseClient.SendAsync(foreignRequest, TestContext.CancellationToken);
+            Assert.AreEqual(HttpStatusCode.OK, foreignResponse.StatusCode);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(ContainerHelpers.PullHostObjectUser, previousUser);
+            Environment.SetEnvironmentVariable(ContainerHelpers.PullHostObjectPass, previousPass);
+        }
+    }
+
+    [TestMethod]
+    public async Task InsecureRegistryAuthenticatesAfterHttpsToHttpFallback()
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(20));
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        string host = $"127.0.0.1:{port}";
+        var uri = new Uri($"https://{host}");
+        string expectedAuth = Convert.ToBase64String(Encoding.UTF8.GetBytes("fallback-user:fallback-pass"));
+        string? previousUser = Environment.GetEnvironmentVariable(ContainerHelpers.PullHostObjectUser);
+        string? previousPass = Environment.GetEnvironmentVariable(ContainerHelpers.PullHostObjectPass);
+
+        Task serve = Task.Run(async () =>
+        {
+            bool authenticated = false;
+            while (!authenticated && !timeout.IsCancellationRequested)
+            {
+                using TcpClient tcp = await listener.AcceptTcpClientAsync(timeout.Token);
+                using NetworkStream stream = tcp.GetStream();
+                byte[] peek = new byte[1];
+                if (await stream.ReadAsync(peek, timeout.Token) != 1)
+                {
+                    continue;
+                }
+
+                // Close TLS ClientHello probes so FallbackToHttpMessageHandler switches to HTTP.
+                if (peek[0] == 0x16)
+                {
+                    continue;
+                }
+
+                using var reader = new StreamReader(stream, Encoding.ASCII, detectEncodingFromByteOrderMarks: false, leaveOpen: true);
+                var requestBuilder = new StringBuilder();
+                requestBuilder.Append((char)peek[0]);
+                string? line;
+                while (!string.IsNullOrEmpty(line = await reader.ReadLineAsync(timeout.Token)))
+                {
+                    requestBuilder.AppendLine(line);
+                }
+
+                string requestText = requestBuilder.ToString();
+                string responseText;
+                if (requestText.Contains($"Authorization: Basic {expectedAuth}", StringComparison.Ordinal))
+                {
+                    authenticated = true;
+                    responseText = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                }
+                else
+                {
+                    responseText = "HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"registry\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+                }
+
+                await stream.WriteAsync(Encoding.ASCII.GetBytes(responseText), timeout.Token);
+            }
+        }, timeout.Token);
+
+        try
+        {
+            Environment.SetEnvironmentVariable(ContainerHelpers.PullHostObjectUser, "fallback-user");
+            Environment.SetEnvironmentVariable(ContainerHelpers.PullHostObjectPass, "fallback-pass");
+            var settings = new RegistrySettings(timeout.Token) { IsInsecure = true };
+            var client = OrasRepositoryFactory.CreateClient(host, uri, settings, NullLogger.Instance, RegistryMode.Pull);
+            using var registryHttp = client.BaseClient;
+            using var tokenHttp = client.TokenClient;
+            var factory = new OrasRepositoryFactory(uri, client, settings);
+
+            bool exists = await factory.Create("app").Blobs.ExistsAsync(
+                Descriptor.Create([], "application/octet-stream"),
+                timeout.Token);
+
+            Assert.IsTrue(exists);
+            await serve;
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(ContainerHelpers.PullHostObjectUser, previousUser);
+            Environment.SetEnvironmentVariable(ContainerHelpers.PullHostObjectPass, previousPass);
+        }
+    }
+
+    private sealed class DelegateHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => send(request, cancellationToken);
     }
 
 }

@@ -34,15 +34,22 @@ feature (`Microsoft.NET.Build.Containers`).
   as insecure; an HTTPS realm is never downgraded to HTTP.
   Authentication requests must not follow redirects because registry credentials can be carried
   in either the `Authorization` header or an OAuth form body.
-  Don't send realm requests via `base.SendAsync`; unit tests that fake a token server pass
-  `realmHandlerFactory` instead.
+  In unit tests that fake a token server, pass `realmHandlerFactory` to
+  `OrasRepositoryFactory.CreateClient`.
 - **Registry credentials are origin-bound.** Attach cached credentials and process
   authentication challenges only for the configured registry origin. After normal registry
   redirects, validate the final response origin before acting on a challenge.
-  [OrasRepositoryFactory.cs](Microsoft.NET.Build.Containers/Registry/OrasRepositoryFactory.cs)
-  checks the effective response origin before ORAS processes authentication challenges.
+  See [OrasRepositoryFactory.cs](Microsoft.NET.Build.Containers/Registry/OrasRepositoryFactory.cs).
+- **Runtime probes and foreground process operations require the task cancellation token.**
+  Propagate `OperationCanceledException`; do not convert cancellation into an unavailable
+  runtime, an insecure-registry result, or another fallback value.
 
 ## Tests
+
+- **Layer-cache hints only reject candidates.** A hit must validate the canonical source
+  tar fingerprint and both compressed and uncompressed cached-blob digests. Keep reuse
+  gated on an explicit epoch and retain the `ContainerLayerNoIncremental` opt-out.
+  See [LayerInputCache.cs](Microsoft.NET.Build.Containers/LayerInputCache.cs).
 
 - Unit: `test/Microsoft.NET.Build.Containers.UnitTests` (MSTest) — run everywhere.
   Credential-redirect regression tests must exercise the real realm transport with explicitly

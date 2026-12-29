@@ -1,0 +1,39 @@
+name: Validate Agent Skill Paths
+
+on:
+  # GitHub can omit changed files when evaluating workflow path filters.
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_SESSIONID: gha-${{ github.repository_id }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+jobs:
+  validate-skill-paths:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # The PR merge base may be older than either tip.
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Check PR skill paths
+        shell: pwsh
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $range = "$env:PR_BASE_SHA...$env:PR_HEAD_SHA"
+          # Treat a rename into a legacy root as an addition at its destination.
+          $legacyAdditions = git diff --name-only --no-renames --diff-filter=A $range -- .github/skills .claude/skills
+          if ($LASTEXITCODE -ne 0) { throw 'Could not check the PR diff for legacy skill paths.' }
+          if ($legacyAdditions) {
+            foreach ($path in $legacyAdditions) {
+              Write-Output "::error::Move '$path' to .agents/skills. New files are not allowed in legacy skill roots."
+            }
+            exit 1
+          }

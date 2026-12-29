@@ -40,7 +40,7 @@ public class RegistryTests : IDisposable
     public void CheckIfGoogleArtifactRegistry(string registryName, bool expectedIsGoogleArtifactRegistry)
     {
         ILogger logger = _loggerFactory.CreateLogger(nameof(CheckIfGoogleArtifactRegistry));
-        Registry registry = new(registryName, logger, RegistryMode.Push);
+        Registry registry = new(registryName, logger, RegistryMode.Push, TestContext.CancellationToken);
         Assert.AreEqual(expectedIsGoogleArtifactRegistry, registry.IsGoogleArtifactRegistry);
     }
 
@@ -48,7 +48,7 @@ public class RegistryTests : IDisposable
     public void DockerIoAlias()
     {
         ILogger logger = _loggerFactory.CreateLogger(nameof(DockerIoAlias));
-        Registry registry = new("docker.io", logger, RegistryMode.Push);
+        Registry registry = new("docker.io", logger, RegistryMode.Push, TestContext.CancellationToken);
         Assert.IsTrue(registry.IsDockerHub);
         Assert.AreEqual("docker.io", registry.RegistryName);
         Assert.AreEqual("registry-1.docker.io", registry.BaseUri.Host);
@@ -81,7 +81,7 @@ public class RegistryTests : IDisposable
         repositoryClient.SetupGet(r => r.Manifests).Returns(manifests.Object);
         Mock<IRepositoryFactory> repositoryFactory = new(MockBehavior.Strict);
         repositoryFactory.Setup(f => f.Create(repository)).Returns(repositoryClient.Object);
-        Registry registry = new("example.com", logger, repositoryFactory.Object);
+        Registry registry = new("example.com", logger, repositoryFactory.Object, TestContext.CancellationToken);
         BuiltImage image = new()
         {
             Config = "{}",
@@ -135,7 +135,7 @@ public class RegistryTests : IDisposable
         Mock<IRepositoryFactory> repositoryFactory = new(MockBehavior.Strict);
         repositoryFactory.Setup(f => f.Create(repository)).Returns(repositoryClient.Object);
 
-        Registry registry = new("example.com", logger, repositoryFactory.Object);
+        Registry registry = new("example.com", logger, repositoryFactory.Object, TestContext.CancellationToken);
         BuiltImage image = new()
         {
             Config = "{}",
@@ -162,9 +162,9 @@ public class RegistryTests : IDisposable
     }
 
     [TestMethod]
-    public async Task PushAsync_UploadsLayersInParallelForAmazonECR()
+    public async Task PushAsync_UploadsLayersSequentiallyForAmazonECR()
     {
-        ILogger logger = _loggerFactory.CreateLogger(nameof(PushAsync_UploadsLayersInParallelForAmazonECR));
+        ILogger logger = _loggerFactory.CreateLogger(nameof(PushAsync_UploadsLayersSequentiallyForAmazonECR));
         const string repository = "msp/test-repository";
         const string configDigest = "sha256:config";
         Descriptor[] layers =
@@ -173,10 +173,9 @@ public class RegistryTests : IDisposable
             new() { MediaType = MediaType.ImageLayerGzip, Size = 1, Digest = "sha256:layer2" },
         ];
 
-        TaskCompletionSource bothMountsStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        TaskCompletionSource releaseMounts = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int concurrentMounts = 0;
         int maximumConcurrentMounts = 0;
+        List<string> mountedDigests = [];
 
         Mock<IBlobStore> blobs = new(MockBehavior.Strict);
         blobs
@@ -199,23 +198,19 @@ public class RegistryTests : IDisposable
                 "base/image",
                 It.IsAny<Func<CancellationToken, Task<Stream>>>(),
                 It.IsAny<CancellationToken>()))
-            .Returns<Descriptor, string, Func<CancellationToken, Task<Stream>>, CancellationToken>(async (_, _, _, _) =>
+            .Returns<Descriptor, string, Func<CancellationToken, Task<Stream>>, CancellationToken>(async (descriptor, _, _, _) =>
             {
                 int currentMounts = Interlocked.Increment(ref concurrentMounts);
                 Interlocked.Exchange(ref maximumConcurrentMounts, Math.Max(Volatile.Read(ref maximumConcurrentMounts), currentMounts));
-                if (currentMounts == layers.Length)
-                {
-                    bothMountsStarted.TrySetResult();
-                }
-
-                await releaseMounts.Task;
+                mountedDigests.Add(descriptor.Digest);
+                await Task.Yield();
                 Interlocked.Decrement(ref concurrentMounts);
             });
 
         Mock<IRepositoryFactory> repositoryFactory = new(MockBehavior.Strict);
         repositoryFactory.Setup(f => f.Create(repository)).Returns(repositoryClient.Object);
 
-        Registry registry = new("123456789012.dkr.ecr.eu-west-1.amazonaws.com", logger, repositoryFactory.Object);
+        Registry registry = new("123456789012.dkr.ecr.eu-west-1.amazonaws.com", logger, repositoryFactory.Object, TestContext.CancellationToken);
         BuiltImage image = new()
         {
             Config = "{}",
@@ -230,18 +225,10 @@ public class RegistryTests : IDisposable
         SourceImageReference source = new(registry, "base/image", "latest", null);
         DestinationImageReference destination = new(registry, repository, ["latest"]);
 
-        Task push = registry.PushAsync(image, source, destination, noCache: true, TestContext.CancellationToken);
-        try
-        {
-            await bothMountsStarted.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.CancellationToken);
-        }
-        finally
-        {
-            releaseMounts.TrySetResult();
-        }
-        await push;
+        await registry.PushAsync(image, source, destination, noCache: true, TestContext.CancellationToken);
 
-        Assert.AreEqual(layers.Length, maximumConcurrentMounts);
+        Assert.AreEqual(1, maximumConcurrentMounts);
+        Assert.AreSequenceEqual(layers.Select(l => l.Digest), mountedDigests);
     }
 
     [TestMethod]
@@ -267,7 +254,7 @@ public class RegistryTests : IDisposable
         Mock<IRepositoryFactory> repositoryFactory = new(MockBehavior.Strict);
         repositoryFactory.Setup(f => f.Create(repository)).Returns(repositoryClient.Object);
 
-        Registry registry = new("public.ecr.aws", logger, repositoryFactory.Object);
+        Registry registry = new("public.ecr.aws", logger, repositoryFactory.Object, TestContext.CancellationToken);
         await registry.PushLayerAsync(layer.Object, repository, CancellationToken.None);
 
         blobs.Verify(b => b.ExistsAsync(descriptor, It.IsAny<CancellationToken>()), Times.Once);
@@ -338,11 +325,11 @@ public class RegistryTests : IDisposable
             }
         }, TestContext.CancellationToken);
 
-        RegistrySettings settings = new()
+        RegistrySettings settings = new(TestContext.CancellationToken)
         {
             IsInsecure = isInsecureRegistry
         };
-        Registry registry = new(registryUri, logger, RegistryMode.Pull, settings: settings);
+        Registry registry = new(registryUri, logger, RegistryMode.Pull, TestContext.CancellationToken, settings);
 
         // Make a request.
         Task getManifest = registry.GetImageManifestAsync(repositoryName: "dotnet/runtime", reference: "latest", runtimeIdentifier: "linux-x64", manifestPicker: null!, cancellationToken: default!);
@@ -419,7 +406,10 @@ public class RegistryTests : IDisposable
             environment["DOTNET_CONTAINER_INSECURE_REGISTRIES"] = insecureRegistriesEnvvar;
         }
 
-        var registrySettings = new RegistrySettings(registryName, new MockEnvironmentProvider(environment));
+        var registrySettings = new RegistrySettings(
+            TestContext.CancellationToken,
+            registryName,
+            new MockEnvironmentProvider(environment));
 
         Assert.AreEqual(expectedInsecure, registrySettings.IsInsecure);
     }
@@ -429,8 +419,9 @@ public class RegistryTests : IDisposable
     [DataRow("SDK_CONTAINER_DEBUG_REGISTRY_FORCE_CHUNKED_UPLOAD")]
     public void ForceChunkedUploadEnvironmentVariablesAreSupported(string variable)
     {
-        var registrySettings = new RegistrySettings(environment: new MockEnvironmentProvider(
-            new Dictionary<string, string> { [variable] = "true" }));
+        var registrySettings = new RegistrySettings(
+            TestContext.CancellationToken,
+            environment: new MockEnvironmentProvider(new Dictionary<string, string> { [variable] = "true" }));
 
         Assert.IsTrue(registrySettings.ForceChunkedUpload);
     }
@@ -440,8 +431,9 @@ public class RegistryTests : IDisposable
     [DataRow("SDK_CONTAINER_REGISTRY_CHUNKED_UPLOAD_SIZE_BYTES")]
     public void ChunkedUploadSizeEnvironmentVariablesAreSupported(string variable)
     {
-        var registrySettings = new RegistrySettings(environment: new MockEnvironmentProvider(
-            new Dictionary<string, string> { [variable] = "1048576" }));
+        var registrySettings = new RegistrySettings(
+            TestContext.CancellationToken,
+            environment: new MockEnvironmentProvider(new Dictionary<string, string> { [variable] = "1048576" }));
 
         Assert.AreEqual(1024 * 1024, registrySettings.ChunkedUploadSizeBytes);
     }
@@ -472,7 +464,7 @@ public class RegistryTests : IDisposable
         var repositoryFactory = new Mock<IRepositoryFactory>(MockBehavior.Strict);
         repositoryFactory.Setup(f => f.Create(repoName)).Returns(repositoryClient.Object);
 
-        Registry registry = new(repoName, logger, repositoryFactory.Object, null, () => TimeSpan.Zero);
+        Registry registry = new(repoName, logger, repositoryFactory.Object, cancellationToken, null, () => TimeSpan.Zero);
 
         string? result = null;
         try
@@ -524,7 +516,7 @@ public class RegistryTests : IDisposable
         var repositoryFactory = new Mock<IRepositoryFactory>(MockBehavior.Strict);
         repositoryFactory.Setup(f => f.Create(repoName)).Returns(repositoryClient.Object);
 
-        Registry registry = new(repoName, logger, repositoryFactory.Object, null, () => TimeSpan.Zero);
+        Registry registry = new(repoName, logger, repositoryFactory.Object, cancellationToken, null, () => TimeSpan.Zero);
 
         // Act & Assert
         await Assert.ThrowsExactlyAsync<UnableToDownloadFromRepositoryException>(async () =>
@@ -587,7 +579,7 @@ public class RegistryTests : IDisposable
         repository.SetupGet(r => r.Blobs).Returns(blobs.Object);
         var factory = new Mock<IRepositoryFactory>(MockBehavior.Strict);
         factory.Setup(f => f.Create("app")).Returns(repository.Object);
-        var registry = new Registry("example.com", _loggerFactory.CreateLogger("tampered-config"), factory.Object);
+        var registry = new Registry("example.com", _loggerFactory.CreateLogger("tampered-config"), factory.Object, TestContext.CancellationToken);
         await Assert.ThrowsExactlyAsync<OrasProject.Oras.Content.Exceptions.MismatchedDigestException>(() =>
             registry.GetImageManifestAsync("app", "latest", "linux-x64", Mock.Of<IManifestPicker>(), TestContext.CancellationToken));
     }
@@ -613,9 +605,74 @@ public class RegistryTests : IDisposable
         repository.SetupGet(r => r.Blobs).Returns(blobs.Object);
         var factory = new Mock<IRepositoryFactory>(MockBehavior.Strict);
         factory.Setup(f => f.Create("app")).Returns(repository.Object);
-        var registry = new Registry("example.com", _loggerFactory.CreateLogger("canceled-download"), factory.Object, retryDelayProvider: () => TimeSpan.Zero);
+        var registry = new Registry("example.com", _loggerFactory.CreateLogger("canceled-download"), factory.Object, TestContext.CancellationToken, retryDelayProvider: () => TimeSpan.Zero);
         await Assert.ThrowsAsync<OperationCanceledException>(() => registry.DownloadBlobAsync("app", descriptor, cancellation.Token));
         Assert.AreEqual(5, calls);
+    }
+
+    [TestMethod]
+    public async Task DownloadBlobRetriesTimeoutWhenCallerDidNotCancel()
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes(Guid.NewGuid().ToString());
+        Descriptor descriptor = Descriptor.Create(bytes, MediaType.ImageLayerGzip);
+        int calls = 0;
+        var blobs = new Mock<IBlobStore>(MockBehavior.Strict);
+        blobs.Setup(b => b.FetchAsync(descriptor, It.IsAny<CancellationToken>())).Returns(() =>
+        {
+            if (++calls == 1)
+            {
+                return Task.FromException<Stream>(new TaskCanceledException("Simulated ConnectTimeout."));
+            }
+
+            return Task.FromResult<Stream>(new MemoryStream(bytes));
+        });
+        var repository = new Mock<IRepository>(MockBehavior.Strict);
+        repository.SetupGet(r => r.Blobs).Returns(blobs.Object);
+        var factory = new Mock<IRepositoryFactory>(MockBehavior.Strict);
+        factory.Setup(f => f.Create("app")).Returns(repository.Object);
+        var registry = new Registry("example.com", _loggerFactory.CreateLogger("timeout-download"), factory.Object, TestContext.CancellationToken, retryDelayProvider: () => TimeSpan.Zero);
+        string? downloaded = null;
+        try
+        {
+            downloaded = await registry.DownloadBlobAsync("app", descriptor, TestContext.CancellationToken);
+            Assert.AreEqual(2, calls);
+            Assert.IsTrue(File.Exists(downloaded));
+        }
+        finally
+        {
+            if (downloaded is not null)
+            {
+                File.Delete(downloaded);
+            }
+        }
+    }
+
+    [TestMethod]
+    public async Task DownloadBlobAsync_PropagatesInvalidAuthResponseWithoutRetry()
+    {
+        const string registryName = "registry.invalid";
+        const string repository = "test/image";
+        var logger = _loggerFactory.CreateLogger(nameof(DownloadBlobAsync_PropagatesInvalidAuthResponseWithoutRetry));
+        var descriptor = new Descriptor
+        {
+            MediaType = MediaType.ImageLayerGzip,
+            Digest = $"sha256:{Guid.NewGuid():N}{Guid.NewGuid():N}",
+            Size = 123,
+        };
+        var expected = new InvalidAuthResponseException(registryName, "authentication challenge came from another origin");
+        var blobs = new Mock<IBlobStore>(MockBehavior.Strict);
+        blobs.Setup(b => b.FetchAsync(descriptor, It.IsAny<CancellationToken>())).ThrowsAsync(expected);
+        var repositoryClient = new Mock<IRepository>(MockBehavior.Strict);
+        repositoryClient.SetupGet(r => r.Blobs).Returns(blobs.Object);
+        var factory = new Mock<IRepositoryFactory>(MockBehavior.Strict);
+        factory.Setup(f => f.Create(repository)).Returns(repositoryClient.Object);
+        var registry = new Registry(registryName, logger, factory.Object, TestContext.CancellationToken, retryDelayProvider: () => TimeSpan.Zero);
+
+        InvalidAuthResponseException actual = await Assert.ThrowsExactlyAsync<InvalidAuthResponseException>(
+            () => registry.DownloadBlobAsync(repository, descriptor, TestContext.CancellationToken));
+
+        Assert.AreSame(expected, actual);
+        blobs.Verify(b => b.FetchAsync(descriptor, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [TestMethod]
@@ -623,8 +680,9 @@ public class RegistryTests : IDisposable
     [DataRow("SDK_CONTAINER_REGISTRY_CHUNKED_UPLOAD_SIZE_BYTES", "-1")]
     public void InvalidChunkSettingReportsTheEnvironmentVariable(string variable, string value)
     {
-        var error = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new RegistrySettings(environment:
-            new MockEnvironmentProvider(new Dictionary<string, string> { [variable] = value })));
+        var error = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new RegistrySettings(
+            TestContext.CancellationToken,
+            environment: new MockEnvironmentProvider(new Dictionary<string, string> { [variable] = value })));
         Assert.Contains(variable, error.Message);
     }
 
@@ -637,7 +695,7 @@ public class RegistryTests : IDisposable
         await File.WriteAllBytesAsync(path, bytes, TestContext.CancellationToken);
         try
         {
-            var registry = new Registry("example.com", _loggerFactory.CreateLogger("cached-blob"), Mock.Of<IRepositoryFactory>());
+            var registry = new Registry("example.com", _loggerFactory.CreateLogger("cached-blob"), Mock.Of<IRepositoryFactory>(), TestContext.CancellationToken);
             Assert.AreEqual(path, await registry.DownloadBlobAsync("app", descriptor, TestContext.CancellationToken));
             using var exclusive = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
             Assert.AreEqual(bytes.Length, exclusive.Length);
@@ -703,11 +761,11 @@ public class RegistryTests : IDisposable
             return response;
         }));
         var destinationFactory = new OrasRepositoryFactory(new Uri("http://destination.example.com"),
-            new OrasProject.Oras.Registry.Remote.PlainClient(client), new RegistrySettings { ForceChunkedUpload = true });
+            new OrasProject.Oras.Registry.Remote.PlainClient(client), new RegistrySettings(TestContext.CancellationToken) { ForceChunkedUpload = true });
         var sourceFactory = new OrasRepositoryFactory(new Uri($"http://{sourceHost}"),
-            new OrasProject.Oras.Registry.Remote.PlainClient(client), new RegistrySettings());
-        var destinationRegistry = new Registry(new Uri("http://destination.example.com"), _loggerFactory.CreateLogger("mount-destination"), destinationFactory);
-        var sourceRegistry = new Registry(new Uri($"http://{sourceHost}"), _loggerFactory.CreateLogger("mount-source"), sourceFactory);
+            new OrasProject.Oras.Registry.Remote.PlainClient(client), new RegistrySettings(TestContext.CancellationToken));
+        var destinationRegistry = new Registry(new Uri("http://destination.example.com"), _loggerFactory.CreateLogger("mount-destination"), destinationFactory, TestContext.CancellationToken);
+        var sourceRegistry = new Registry(new Uri($"http://{sourceHost}"), _loggerFactory.CreateLogger("mount-source"), sourceFactory, TestContext.CancellationToken);
         string manifest = System.Text.Json.JsonSerializer.Serialize(new Manifest { SchemaVersion = 2, Config = config, Layers = [descriptor] });
         var image = new BuiltImage
         {
@@ -783,14 +841,14 @@ public class RegistryTests : IDisposable
             }
             return response;
         });
-        var settings = new RegistrySettings { ForceChunkedUpload = forceChunked };
+        var settings = new RegistrySettings(TestContext.CancellationToken) { ForceChunkedUpload = forceChunked };
         var uri = new Uri($"https://{host}");
         var client = OrasRepositoryFactory.CreateClient(host, uri, settings,
             _loggerFactory.CreateLogger("ecr-client"), RegistryMode.Push, transport);
         using var registryHttp = client.BaseClient;
         using var tokenHttp = client.TokenClient;
         var factory = new OrasRepositoryFactory(uri, client, settings);
-        var registry = new Registry(uri, _loggerFactory.CreateLogger("ecr"), factory);
+        var registry = new Registry(uri, _loggerFactory.CreateLogger("ecr"), factory, TestContext.CancellationToken);
         var layer = new Mock<Layer>();
         layer.SetupGet(item => item.Descriptor).Returns(descriptor);
         layer.Setup(item => item.OpenBackingFile()).Returns(() => new MemoryStream(bytes));
@@ -804,6 +862,147 @@ public class RegistryTests : IDisposable
         Assert.AreEqual(forceChunked ? 1 : 2, sessions);
         Assert.AreEqual(forceChunked ? 0 : 1, monolithicAttempts);
         Assert.AreEqual(1, chunks);
+    }
+
+    [TestMethod]
+    public async Task PushLayerAsync_ReportsBlobUploadFailedOnServerError()
+    {
+        const string host = "registry.example.com";
+        byte[] bytes = "layer payload"u8.ToArray();
+        Descriptor descriptor = Descriptor.Create(bytes, MediaType.ImageLayerGzip);
+        var transport = new MountTestHandler((request, _) =>
+        {
+            HttpResponseMessage response = request.Method == HttpMethod.Head
+                ? new(HttpStatusCode.NotFound) { RequestMessage = request }
+                : new(HttpStatusCode.InternalServerError) { RequestMessage = request };
+            return Task.FromResult(response);
+        });
+        var settings = new RegistrySettings(TestContext.CancellationToken);
+        var uri = new Uri($"https://{host}");
+        var client = OrasRepositoryFactory.CreateClient(host, uri, settings, _loggerFactory.CreateLogger("upload-error"), RegistryMode.Push, transport);
+        using var registryHttp = client.BaseClient;
+        using var tokenHttp = client.TokenClient;
+        var registry = new Registry(uri, _loggerFactory.CreateLogger("upload-error"), new OrasRepositoryFactory(uri, client, settings), TestContext.CancellationToken);
+        var layer = new Mock<Layer>();
+        layer.SetupGet(item => item.Descriptor).Returns(descriptor);
+        layer.Setup(item => item.OpenBackingFile()).Returns(() => new MemoryStream(bytes));
+
+        ContainerHttpException error = await Assert.ThrowsExactlyAsync<ContainerHttpException>(() =>
+            registry.PushLayerAsync(layer.Object, "app", TestContext.CancellationToken));
+
+        Assert.Contains("CONTAINER1001", error.Message);
+        Assert.DoesNotContain("CONTAINER1014", error.Message);
+        Assert.Contains("POST", error.Message);
+        Assert.Contains("InternalServerError", error.Message);
+    }
+
+    [TestMethod]
+    public async Task PushAsync_ReportsBlobUploadFailedOnMountFallbackServerError()
+    {
+        const string host = "registry.example.com";
+        byte[] layer = Encoding.UTF8.GetBytes(Guid.NewGuid().ToString());
+        Descriptor descriptor = Descriptor.Create(layer, MediaType.ImageLayerGzip);
+        Descriptor config = Descriptor.Create("{}"u8.ToArray(), MediaType.ImageConfig);
+        var transport = new MountTestHandler((request, _) =>
+        {
+            string path = request.RequestUri!.AbsolutePath;
+            HttpResponseMessage response = new(HttpStatusCode.Created) { RequestMessage = request };
+            if (request.Method == HttpMethod.Head)
+            {
+                response.StatusCode = path.EndsWith(config.Digest, StringComparison.Ordinal) ? HttpStatusCode.OK : HttpStatusCode.NotFound;
+                response.Content = new ByteArrayContent("{}"u8.ToArray());
+            }
+            else if (request.Method == HttpMethod.Get)
+            {
+                response.StatusCode = HttpStatusCode.OK;
+                response.Content = new ByteArrayContent(layer);
+            }
+            else if (request.Method == HttpMethod.Post)
+            {
+                response.StatusCode = HttpStatusCode.Accepted;
+                response.Headers.Location = new Uri("/upload", UriKind.Relative);
+            }
+            else if (request.Method == HttpMethod.Patch)
+            {
+                response.StatusCode = HttpStatusCode.InternalServerError;
+            }
+
+            return Task.FromResult(response);
+        });
+        var settings = new RegistrySettings(TestContext.CancellationToken) { ForceChunkedUpload = true };
+        var uri = new Uri($"https://{host}");
+        var client = OrasRepositoryFactory.CreateClient(host, uri, settings, _loggerFactory.CreateLogger("mount-error"), RegistryMode.Push, transport);
+        using var registryHttp = client.BaseClient;
+        using var tokenHttp = client.TokenClient;
+        var registry = new Registry(uri, _loggerFactory.CreateLogger("mount-error"), new OrasRepositoryFactory(uri, client, settings), TestContext.CancellationToken);
+        string manifest = System.Text.Json.JsonSerializer.Serialize(new Manifest { SchemaVersion = 2, Config = config, Layers = [descriptor] });
+        var image = new BuiltImage
+        {
+            Config = "{}",
+            ImageDigest = config.Digest,
+            Manifest = manifest,
+            ManifestDigest = DigestUtils.ComputeSha256Digest(manifest),
+            ManifestMediaType = MediaType.ImageManifest,
+            Layers = [descriptor],
+            OS = "linux",
+            Architecture = "amd64",
+        };
+        try
+        {
+            ContainerHttpException error = await Assert.ThrowsExactlyAsync<ContainerHttpException>(() =>
+                registry.PushAsync(
+                    image,
+                    new SourceImageReference(registry, "base/image", "latest", null),
+                    new DestinationImageReference(registry, "app", ["latest"]),
+                    noCache: true,
+                    TestContext.CancellationToken));
+
+            Assert.Contains("CONTAINER1001", error.Message);
+            Assert.DoesNotContain("CONTAINER1014", error.Message);
+            Assert.Contains("PATCH", error.Message);
+            Assert.Contains("InternalServerError", error.Message);
+        }
+        finally
+        {
+            File.Delete(ContentStore.PathForDescriptor(descriptor));
+        }
+    }
+
+    [TestMethod]
+    public async Task BlobExistsHeadWithoutContentLengthIsAccepted()
+    {
+        const string host = "registry.example.com";
+        byte[] bytes = "existing layer payload"u8.ToArray();
+        Descriptor descriptor = Descriptor.Create(bytes, MediaType.ImageLayerGzip);
+        int uploadsStarted = 0;
+        var transport = new MountTestHandler((request, _) =>
+        {
+            if (request.Method == HttpMethod.Head)
+            {
+                // Return 200 OK without a Content-Length header.
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    RequestMessage = request,
+                    Content = new StreamContent(Stream.Null),
+                });
+            }
+
+            uploadsStarted++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError) { RequestMessage = request });
+        });
+        var settings = new RegistrySettings(TestContext.CancellationToken);
+        var uri = new Uri($"https://{host}");
+        var client = OrasRepositoryFactory.CreateClient(host, uri, settings, _loggerFactory.CreateLogger("head-no-length"), RegistryMode.Push, transport);
+        using var registryHttp = client.BaseClient;
+        using var tokenHttp = client.TokenClient;
+        var registry = new Registry(uri, _loggerFactory.CreateLogger("head-no-length"), new OrasRepositoryFactory(uri, client, settings), TestContext.CancellationToken);
+        var layer = new Mock<Layer>();
+        layer.SetupGet(item => item.Descriptor).Returns(descriptor);
+        layer.Setup(item => item.OpenBackingFile()).Returns(() => new MemoryStream(bytes));
+
+        await registry.PushLayerAsync(layer.Object, "app", TestContext.CancellationToken);
+
+        Assert.AreEqual(0, uploadsStarted);
     }
 
     private sealed class MountTestHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
@@ -821,7 +1020,7 @@ public class RegistryTests : IDisposable
         repository.SetupGet(r => r.Manifests).Returns(manifests.Object);
         var factory = new Mock<IRepositoryFactory>(MockBehavior.Strict);
         factory.Setup(f => f.Create("app")).Returns(repository.Object);
-        return new Registry("example.com", _loggerFactory.CreateLogger("metadata"), factory.Object);
+        return new Registry("example.com", _loggerFactory.CreateLogger("metadata"), factory.Object, TestContext.CancellationToken);
     }
 
     private class MockEnvironmentProvider : IEnvironmentProvider

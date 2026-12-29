@@ -3,10 +3,12 @@
 
 using System.Diagnostics;
 using System.Net;
+using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
+using Microsoft.NET.Build.Containers.Credentials;
 using Microsoft.NET.Build.Containers.Resources;
 using NuGet.RuntimeModel;
 using OrasProject.Oras.Exceptions;
@@ -84,23 +86,23 @@ internal sealed class Registry
     /// </summary>
     public string RegistryName { get; }
 
-    internal Registry(string registryName, ILogger logger, IRepositoryFactory repositoryFactory, RegistrySettings? settings = null, Func<TimeSpan>? retryDelayProvider = null) :
-        this(new Uri($"https://{registryName}"), logger, repositoryFactory, settings, retryDelayProvider)
+    internal Registry(string registryName, ILogger logger, IRepositoryFactory repositoryFactory, CancellationToken cancellationToken, RegistrySettings? settings = null, Func<TimeSpan>? retryDelayProvider = null) :
+        this(new Uri($"https://{registryName}"), logger, repositoryFactory, cancellationToken, settings, retryDelayProvider)
     { }
 
-    internal Registry(string registryName, ILogger logger, RegistryMode mode, RegistrySettings? settings = null) :
-        this(new Uri($"https://{registryName}"), logger, new RepositoryFactoryProvider(mode), settings)
+    internal Registry(string registryName, ILogger logger, RegistryMode mode, CancellationToken cancellationToken, RegistrySettings? settings = null) :
+        this(new Uri($"https://{registryName}"), logger, new RepositoryFactoryProvider(mode), cancellationToken, settings)
     { }
 
-    internal Registry(Uri baseUri, ILogger logger, IRepositoryFactory repositoryFactory, RegistrySettings? settings = null, Func<TimeSpan>? retryDelayProvider = null) :
-        this(baseUri, logger, new RepositoryFactoryProvider(repositoryFactory), settings, retryDelayProvider)
+    internal Registry(Uri baseUri, ILogger logger, IRepositoryFactory repositoryFactory, CancellationToken cancellationToken, RegistrySettings? settings = null, Func<TimeSpan>? retryDelayProvider = null) :
+        this(baseUri, logger, new RepositoryFactoryProvider(repositoryFactory), cancellationToken, settings, retryDelayProvider)
     { }
 
-    internal Registry(Uri baseUri, ILogger logger, RegistryMode mode, RegistrySettings? settings = null) :
-        this(baseUri, logger, new RepositoryFactoryProvider(mode), settings)
+    internal Registry(Uri baseUri, ILogger logger, RegistryMode mode, CancellationToken cancellationToken, RegistrySettings? settings = null) :
+        this(baseUri, logger, new RepositoryFactoryProvider(mode), cancellationToken, settings)
     { }
 
-    private Registry(Uri baseUri, ILogger logger, RepositoryFactoryProvider factory, RegistrySettings? settings = null, Func<TimeSpan>? retryDelayProvider = null)
+    private Registry(Uri baseUri, ILogger logger, RepositoryFactoryProvider factory, CancellationToken cancellationToken, RegistrySettings? settings = null, Func<TimeSpan>? retryDelayProvider = null)
     {
         RegistryName = DeriveRegistryName(baseUri);
 
@@ -112,7 +114,7 @@ internal sealed class Registry
         BaseUri = baseUri;
 
         _logger = logger;
-        _settings = settings ?? new RegistrySettings(RegistryName);
+        _settings = settings ?? new RegistrySettings(cancellationToken, RegistryName);
         _repositoryFactory = factory.Create(RegistryName, BaseUri, logger, _settings);
 
         _retryDelayProvider = retryDelayProvider ?? (() => TimeSpan.FromSeconds(1));
@@ -166,6 +168,12 @@ internal sealed class Registry
     }
 
     public bool IsAzureContainerRegistry => RegistryName.EndsWith(".azurecr.io", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Pushing to ECR uses a much larger chunk size. To avoid getting too many socket disconnects trying to do too many
+    /// parallel uploads be more conservative and upload one layer at a time.
+    /// </summary>
+    private bool SupportsParallelUploads => !IsAmazonECRRegistry && _settings.ParallelUploadEnabled;
 
     public async Task<ImageBuilder> GetImageManifestAsync(string repositoryName, string reference, string runtimeIdentifier, IManifestPicker manifestPicker, CancellationToken cancellationToken)
     {
@@ -388,7 +396,11 @@ internal sealed class Registry
                 // Break the loop if successful
                 break;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException and not InvalidAuthResponseException and not InvalidAuthRealmConfigurationException)
+            catch (Exception ex) when (
+                (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                && ex is not InvalidAuthResponseException
+                and not InvalidAuthRealmConfigurationException
+                and not CredentialRetrievalException)
             {
                 retryCount++;
                 if (retryCount >= MaxDownloadRetries)
@@ -510,7 +522,7 @@ internal sealed class Registry
 
         if (!manifestExists)
         {
-            if (_settings.ParallelUploadEnabled)
+            if (SupportsParallelUploads)
             {
                 await Task.WhenAll(builtImage.LayerDescriptors.Select(descriptor => uploadLayerFunc(descriptor))).ConfigureAwait(false);
             }
@@ -574,21 +586,27 @@ internal sealed class Registry
             await _repositoryFactory.Create(repositoryName).Manifests.ResolveAsync(reference, cancellationToken).ConfigureAwait(false);
             return true;
         }
-        catch (HttpRequestException error) when (IsEcrPrematureResponse(error))
-        {
-            throw new ContainerHttpException(Strings.AmazonRegistryFailed, BaseUri.ToString(), error.StatusCode);
-        }
         catch (NotFoundException)
         {
             return false;
         }
-        catch (ResponseException e) when (e.StatusCode is not null && (int)e.StatusCode >= 500)
-        {
-            throw CreateContainerHttpException(Strings.RegistryPullFailed, e);
-        }
-        catch (ResponseException)
+        catch (ResponseException e) when (e.StatusCode is null || (int)e.StatusCode < 500)
         {
             return false;
+        }
+        catch (HttpIOException e) when (IsMissingContentLengthOnHead(e))
+        {
+            return false;
+        }
+        catch (Exception e) when (TryTranslateRegistryException(
+            e,
+            repositoryName,
+            response => CreateContainerHttpException(Strings.RegistryPullFailed, response),
+            Strings.RegistryPullFailed,
+            "ORAS manifest existence check failed.",
+            out Exception? translated))
+        {
+            throw translated!;
         }
     }
 
@@ -601,21 +619,19 @@ internal sealed class Registry
         {
             return await _repositoryFactory.Create(repositoryName).Manifests.FetchAsync(reference, cancellationToken).ConfigureAwait(false);
         }
-        catch (HttpRequestException error) when (IsEcrPrematureResponse(error))
-        {
-            throw new ContainerHttpException(Strings.AmazonRegistryFailed, BaseUri.ToString(), error.StatusCode);
-        }
         catch (NotFoundException)
         {
             throw new RepositoryNotFoundException(RegistryName, repositoryName, reference);
         }
-        catch (ResponseException e) when (e.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        catch (Exception e) when (TryTranslateRegistryException(
+            e,
+            repositoryName,
+            response => CreateContainerHttpException(Strings.RegistryPullFailed, response),
+            Strings.RegistryPullFailed,
+            "ORAS manifest pull failed.",
+            out Exception? translated))
         {
-            throw new UnableToAccessRepositoryException(RegistryName, repositoryName);
-        }
-        catch (ResponseException e)
-        {
-            throw CreateContainerHttpException(Strings.RegistryPullFailed, e);
+            throw translated!;
         }
     }
 
@@ -641,18 +657,15 @@ internal sealed class Registry
         {
             return await _repositoryFactory.Create(repositoryName).Blobs.FetchAsync(descriptor, cancellationToken).ConfigureAwait(false);
         }
-        catch (HttpRequestException error) when (IsEcrPrematureResponse(error))
+        catch (Exception e) when (TryTranslateRegistryException(
+            e,
+            repositoryName,
+            response => CreateContainerHttpException(Strings.RegistryPullFailed, response),
+            Strings.RegistryPullFailed,
+            "ORAS blob pull failed.",
+            out Exception? translated))
         {
-            throw new ContainerHttpException(Strings.AmazonRegistryFailed, BaseUri.ToString(), error.StatusCode);
-        }
-        catch (ResponseException e) when (e.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-        {
-            throw new UnableToAccessRepositoryException(RegistryName, repositoryName);
-        }
-        catch (ResponseException e)
-        {
-            _logger.LogTrace(e, "ORAS blob pull failed.");
-            throw CreateContainerHttpException(Strings.RegistryPullFailed, e);
+            throw translated!;
         }
     }
 
@@ -662,18 +675,19 @@ internal sealed class Registry
         {
             return await _repositoryFactory.Create(repositoryName).Blobs.ExistsAsync(descriptor, cancellationToken).ConfigureAwait(false);
         }
-        catch (HttpRequestException error) when (IsEcrPrematureResponse(error))
+        catch (HttpIOException e) when (IsMissingContentLengthOnHead(e))
         {
-            throw new ContainerHttpException(Strings.AmazonRegistryFailed, BaseUri.ToString(), error.StatusCode);
+            return true;
         }
-        catch (ResponseException e) when (e.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        catch (Exception e) when (TryTranslateRegistryException(
+            e,
+            repositoryName,
+            response => CreateContainerHttpException(Strings.RegistryPullFailed, response),
+            Strings.RegistryPullFailed,
+            "ORAS blob existence check failed.",
+            out Exception? translated))
         {
-            throw new UnableToAccessRepositoryException(RegistryName, repositoryName);
-        }
-        catch (ResponseException e)
-        {
-            _logger.LogTrace(e, "ORAS blob existence check failed.");
-            throw CreateContainerHttpException(Strings.RegistryPullFailed, e);
+            throw translated!;
         }
     }
 
@@ -683,18 +697,15 @@ internal sealed class Registry
         {
             await _repositoryFactory.Create(repositoryName).Blobs.PushAsync(descriptor, content, cancellationToken).ConfigureAwait(false);
         }
-        catch (HttpRequestException error) when (IsEcrPrematureResponse(error))
+        catch (Exception e) when (TryTranslateRegistryException(
+            e,
+            repositoryName,
+            CreateBlobUploadFailedException,
+            Strings.RegistryPullFailed,
+            "ORAS blob push failed.",
+            out Exception? translated))
         {
-            throw new ContainerHttpException(Strings.AmazonRegistryFailed, BaseUri.ToString(), error.StatusCode);
-        }
-        catch (ResponseException e) when (e.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-        {
-            throw new UnableToAccessRepositoryException(RegistryName, repositoryName);
-        }
-        catch (ResponseException e)
-        {
-            _logger.LogTrace(e, "ORAS blob push failed.");
-            throw CreateContainerHttpException(Strings.RegistryPullFailed, e);
+            throw translated!;
         }
     }
 
@@ -718,24 +729,21 @@ internal sealed class Registry
                 },
                 cancellationToken).ConfigureAwait(false);
         }
-        catch (HttpRequestException error) when (IsEcrPrematureResponse(error))
-        {
-            throw new ContainerHttpException(Strings.AmazonRegistryFailed, BaseUri.ToString(), error.StatusCode);
-        }
         catch (ResponseException) when (!contentRequested)
         {
             // Retry a denied/unsupported mount, but never a failed upload in ORAS's 202 fallback.
             await using Stream content = await getContent(cancellationToken).ConfigureAwait(false);
             await PushBlobAsync(destinationRepository, descriptor, content, cancellationToken).ConfigureAwait(false);
         }
-        catch (ResponseException e) when (e.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        catch (Exception e) when (TryTranslateRegistryException(
+            e,
+            destinationRepository,
+            CreateBlobUploadFailedException,
+            Strings.RegistryPullFailed,
+            "ORAS blob mount failed.",
+            out Exception? translated))
         {
-            throw new UnableToAccessRepositoryException(RegistryName, destinationRepository);
-        }
-        catch (ResponseException e)
-        {
-            _logger.LogTrace(e, "ORAS blob mount failed.");
-            throw CreateContainerHttpException(Strings.RegistryPullFailed, e);
+            throw translated!;
         }
     }
 
@@ -751,20 +759,91 @@ internal sealed class Registry
         {
             await _repositoryFactory.Create(repositoryName).Manifests.PushAsync(descriptor, content, reference, cancellationToken).ConfigureAwait(false);
         }
-        catch (HttpRequestException error) when (IsEcrPrematureResponse(error))
+        catch (Exception e) when (TryTranslateRegistryException(
+            e,
+            repositoryName,
+            response => CreateContainerHttpException(Resource.FormatString(nameof(Strings.RegistryPushFailed), response.StatusCode), response),
+            Strings.RegistryPushFailed,
+            "ORAS manifest push failed.",
+            out Exception? translated))
         {
-            throw new ContainerHttpException(Strings.AmazonRegistryFailed, BaseUri.ToString(), error.StatusCode);
-        }
-        catch (ResponseException e) when (e.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-        {
-            throw new UnableToAccessRepositoryException(RegistryName, repositoryName);
-        }
-        catch (ResponseException e)
-        {
-            _logger.LogTrace(e, "ORAS manifest push failed.");
-            throw CreateContainerHttpException(Resource.FormatString(nameof(Strings.RegistryPushFailed), e.StatusCode), e);
+            throw translated!;
         }
     }
+
+    private bool TryTranslateRegistryException(
+        Exception exception,
+        string repositoryName,
+        Func<ResponseException, ContainerHttpException> formatResponseFailure,
+        string fallbackIoMessage,
+        string traceMessage,
+        out Exception? translated)
+    {
+        switch (exception)
+        {
+            case HttpRequestException error when IsEcrPrematureResponse(error):
+                translated = new ContainerHttpException(Strings.AmazonRegistryFailed, BaseUri.ToString(), error.StatusCode);
+                return true;
+            case ResponseException response when response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden:
+                translated = new UnableToAccessRepositoryException(RegistryName, repositoryName);
+                return true;
+            case ResponseException response:
+                _logger.LogTrace(response, traceMessage);
+                translated = formatResponseFailure(response);
+                return true;
+            case AuthenticationException authException when IsMissingCredentialsAuthenticationException(authException):
+                translated = new CredentialRetrievalException(RegistryName, authException);
+                return true;
+            case AuthenticationException authException when TryExtractInvalidRealmUrl(authException.Message, out string? invalidRealm):
+                translated = new InvalidAuthResponseException(
+                    RegistryName,
+                    Resource.FormatString(nameof(Strings.InvalidAuthResponse_RelativeOrUnparseableRealm), invalidRealm!));
+                return true;
+            case AuthenticationException authException:
+                translated = new InvalidAuthResponseException(RegistryName, authException.Message);
+                return true;
+            case KeyNotFoundException:
+                translated = new UnableToAccessRepositoryException(RegistryName, repositoryName);
+                return true;
+            case HttpIOException ioException:
+                _logger.LogTrace(ioException, traceMessage);
+                translated = new ContainerHttpException($"{fallbackIoMessage} ({ioException.Message})", BaseUri.ToString(), statusCode: null);
+                return true;
+            default:
+                translated = null;
+                return false;
+        }
+    }
+
+    private ContainerHttpException CreateBlobUploadFailedException(ResponseException exception)
+    {
+        string requestDescription = exception.Method is not null && exception.RequestUri is not null
+            ? $"{exception.Method} {exception.RequestUri}"
+            : exception.RequestUri?.ToString() ?? BaseUri.ToString();
+        return CreateContainerHttpException(
+            Resource.FormatString(nameof(Strings.BlobUploadFailed), requestDescription, exception.StatusCode),
+            exception);
+    }
+
+    private static bool IsMissingCredentialsAuthenticationException(AuthenticationException exception) =>
+        exception.Message.Contains("username or password", StringComparison.OrdinalIgnoreCase);
+
+    private static bool TryExtractInvalidRealmUrl(string message, out string? invalidRealm)
+    {
+        const string prefix = "Invalid realm URL: '";
+        if (message.StartsWith(prefix, StringComparison.Ordinal) && message.EndsWith('\'') && message.Length > prefix.Length + 1)
+        {
+            invalidRealm = message[prefix.Length..^1];
+            return true;
+        }
+
+        invalidRealm = null;
+        return false;
+    }
+
+    private static bool IsMissingContentLengthOnHead(HttpIOException exception) =>
+        exception.HttpRequestError == HttpRequestError.InvalidResponse &&
+        exception.Message.EndsWith("unknown response Content-Length", StringComparison.Ordinal);
 
     private bool IsEcrPrematureResponse(HttpRequestException error) =>
         IsAmazonECRRegistry && error.InnerException is IOException io &&

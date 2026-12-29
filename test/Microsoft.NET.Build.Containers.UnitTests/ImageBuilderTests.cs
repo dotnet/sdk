@@ -60,6 +60,49 @@ public class ImageBuilderTests
     }
 
     [TestMethod]
+    public void RebuiltManifestDropsBaseSubjectArtifactTypeAndAnnotations()
+    {
+        const string config = """{"architecture":"amd64","os":"linux","config":{},"rootfs":{"type":"layers","diff_ids":[]}}""";
+        var manifest = new Manifest
+        {
+            SchemaVersion = 2,
+            MediaType = MediaType.ImageManifest,
+            ArtifactType = "application/vnd.example.base-artifact+json",
+            Subject = new Descriptor
+            {
+                MediaType = MediaType.ImageManifest,
+                Digest = StaticKnownDigestValue,
+                Size = 42,
+            },
+            Annotations = new Dictionary<string, string>
+            {
+                ["org.opencontainers.image.created"] = "2025-01-01T00:00:00Z",
+                ["org.opencontainers.image.base.digest"] = StaticKnownDigestValue,
+            },
+            Config = new Descriptor
+            {
+                Digest = DigestUtils.FormatSha256Digest(DigestUtils.ComputeSha256(config)),
+                Size = System.Text.Encoding.UTF8.GetByteCount(config),
+                MediaType = MediaType.ImageConfig,
+            },
+            Layers = [],
+        };
+
+        var builder = new ImageBuilder(
+            manifest,
+            StaticKnownDigestValue,
+            manifest.MediaType,
+            new ImageConfig(config),
+            _loggerFactory.CreateLogger(nameof(RebuiltManifestDropsBaseSubjectArtifactTypeAndAnnotations)));
+        BuiltImage image = builder.Build(DateTime.UnixEpoch);
+
+        var rebuilt = System.Text.Json.JsonSerializer.Deserialize<Manifest>(image.Manifest)!;
+        Assert.IsNull(rebuilt.ArtifactType);
+        Assert.IsNull(rebuilt.Subject);
+        Assert.IsNull(rebuilt.Annotations);
+    }
+
+    [TestMethod]
     public void CanAddLabelsToImage()
     {
         string simpleImageConfig =

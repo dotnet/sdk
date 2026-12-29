@@ -2,8 +2,10 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.CommandLine;
+using System.Text.RegularExpressions;
 using Microsoft.DotNet.Cli;
 using Microsoft.DotNet.Cli.CommandLine;
+using Microsoft.DotNet.Cli.Commands.Build;
 using Microsoft.DotNet.Cli.Commands.Run;
 using Microsoft.DotNet.Cli.Commands.Test;
 using Microsoft.DotNet.Cli.Extensions;
@@ -368,6 +370,43 @@ public partial class AotParserTests
     }
 
     [TestMethod]
+    public void InvokeBuildHelp_ShowsPropertyOptionWithoutFallback()
+    {
+        var (exitCode, stdout, stderr) = InvokeWithCapture(["build", "--help"]);
+
+        Assert.AreEqual(0, exitCode);
+        Assert.IsEmpty(stderr);
+        stdout.Should().Contain($"-p, -property <{CommandDefinitionStrings.PropertyArgumentName}>");
+        Regex.Replace(stdout, @"\s+", " ").Should().Contain(CommandDefinitionStrings.PropertyOptionDescription);
+        stdout.Should().NotContain("--restoreProperty");
+        stdout.Should().NotContain("--getProperty");
+        stdout.Should().NotContain("--source");
+    }
+
+    [TestMethod]
+    [DataRow("--property")]
+    [DataRow("-property")]
+    [DataRow("/property")]
+    [DataRow("/p")]
+    [DataRow("-p")]
+    [DataRow("--p")]
+    public void ParseBuildPropertyAliases_PreservesMultipleProperties(string alias)
+    {
+        var result = Parser.Parse(
+            ["build", alias, "First=original;Second=two", $"{alias}:First=updated", "project.csproj"]);
+
+        Assert.IsEmpty(result.Errors);
+        var definition = (BuildCommandDefinition)result.CommandResult.Command;
+        var properties = result.GetValue(definition.ImplicitRestoreOptions.PropertiesOption);
+        Assert.IsNotNull(properties);
+        Assert.HasCount(2, properties);
+        Assert.AreEqual("updated", properties["First"]);
+        Assert.AreEqual("two", properties["Second"]);
+        Assert.AreSequenceEqual(["project.csproj"], result.GetValue(definition.SlnOrProjectOrFileArgument));
+        Assert.ThrowsExactly<CommandNotAvailableInAotException>(() => Parser.Invoke(result));
+    }
+
+    [TestMethod]
     [DataRow("reference", "Add, remove, or list ProjectReferences for a .NET project.")]
     [DataRow("reference add", "Add a project-to-project reference to the project.")]
     [DataRow("reference list", "List all project-to-project references of the project.")]
@@ -575,7 +614,7 @@ public partial class AotParserTests
         var result = Parser.Parse(["msbuild", "--help"]);
         var exception = RecordException(() => Parser.Invoke(result));
 
-        Assert.IsFalse(exception is CommandNotAvailableInAotException);
+        Assert.IsNotInstanceOfType<CommandNotAvailableInAotException>(exception);
     }
 
     [TestMethod]
