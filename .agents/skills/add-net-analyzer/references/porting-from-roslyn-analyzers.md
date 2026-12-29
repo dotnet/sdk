@@ -43,9 +43,11 @@ test project to land in.
 
 ## What reliably breaks on a straight copy
 
-- **Tests are MSTest here, xUnit upstream.** Port the attributes, assertions, and
-  lifecycle hooks to their MSTest equivalents. Two repo-specific mappings:
-  `xunit.TheoryData<...>` maps to the
+- **Tests are MSTest here, xUnit upstream.** The `migrate-xunit-to-mstest` skill in the
+  dotnet/skills marketplace (`dotnet-test-migration` plugin) carries the attribute,
+  assertion, and lifecycle mapping. Map xUnit's `Assert.Throws<T>` to
+  `Assert.ThrowsExactly<T>`; MSTest's `Assert.Throws<T>` also accepts derived types.
+  Two repo-specific mappings: `xunit.TheoryData<...>` maps to the
   `Test.Utilities.TheoryData<...>` shim (up to 4 type args, already an
   `IEnumerable<object[]>` for `[DynamicData]`) rather than to a hand-written sequence, and
   a skipped test cites an issue — `[TestMethod]` + `[Ignore("https://github.com/dotnet/sdk/issues/N")]`.
