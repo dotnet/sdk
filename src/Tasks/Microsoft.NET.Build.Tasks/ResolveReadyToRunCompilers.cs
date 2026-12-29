@@ -235,7 +235,7 @@ namespace Microsoft.NET.Build.Tasks
             }
 
             // Older versions of crossgen2 do not recognize `win` as a valid OS name.
-            if (targetOS.StartsWith("win", StringComparison.Ordinal))
+            if (targetOS.StartsWith("win-", StringComparison.Ordinal))
             {
                 targetOS = "windows";
             }
