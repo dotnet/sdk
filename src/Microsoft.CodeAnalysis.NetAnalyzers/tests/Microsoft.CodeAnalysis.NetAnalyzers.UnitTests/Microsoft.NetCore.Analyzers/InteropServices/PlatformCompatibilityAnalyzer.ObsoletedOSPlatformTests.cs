@@ -14,6 +14,8 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
     [TestClass]
     public partial class PlatformCompatabilityAnalyzerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task ObsoletedMethodsCalledWarns()
         {

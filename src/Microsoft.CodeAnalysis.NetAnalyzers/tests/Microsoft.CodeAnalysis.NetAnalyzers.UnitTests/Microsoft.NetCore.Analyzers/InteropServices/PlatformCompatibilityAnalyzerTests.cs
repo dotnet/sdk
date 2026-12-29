@@ -4113,7 +4113,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                         {s_msBuildPlatforms}
                         """) },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(51652, "https://github.com/dotnet/roslyn/issues/51652")]
@@ -4569,10 +4569,10 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
             return test;
         }
 
-        private static async Task VerifyAnalyzerCSAsync(string sourceCode, params DiagnosticResult[] expectedDiagnostics)
+        private async Task VerifyAnalyzerCSAsync(string sourceCode, params DiagnosticResult[] expectedDiagnostics)
             => await VerifyAnalyzerCSAsync(sourceCode, "build_property.TargetFramework = net5\nbuild_property.TargetFrameworkIdentifier = .NETCoreApp\nbuild_property.TargetFrameworkVersion = v5.0", expectedDiagnostics);
 
-        private static async Task VerifyAnalyzerCSAsync(string sourceCode, string editorconfigText, params DiagnosticResult[] expectedDiagnostics)
+        private async Task VerifyAnalyzerCSAsync(string sourceCode, string editorconfigText, params DiagnosticResult[] expectedDiagnostics)
         {
             var test = PopulateTestCs(sourceCode, expectedDiagnostics);
             test.TestState.AnalyzerConfigFiles.Add(("/.editorconfig", $"""
@@ -4582,10 +4582,10 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                 {editorconfigText}
 
                 """));
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyAnalyzerCSAsync(string sourceCode, string editorconfigText)
+        private async Task VerifyAnalyzerCSAsync(string sourceCode, string editorconfigText)
         {
             var test = PopulateTestCs(sourceCode);
             test.TestState.AnalyzerConfigFiles.Add(("/.editorconfig", $"""
@@ -4595,13 +4595,13 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                 {editorconfigText}
 
                 """));
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyAnalyzerVBAsync(string sourceCode, params DiagnosticResult[] expectedDiagnostics)
+        private async Task VerifyAnalyzerVBAsync(string sourceCode, params DiagnosticResult[] expectedDiagnostics)
             => await VerifyAnalyzerVBAsync(sourceCode, "build_property.TargetFramework = net5\nbuild_property.TargetFrameworkIdentifier = .NETCoreApp\nbuild_property.TargetFrameworkVersion = v5.0", expectedDiagnostics);
 
-        private static async Task VerifyAnalyzerVBAsync(string sourceCode, string editorconfigText, params DiagnosticResult[] expectedDiagnostics)
+        private async Task VerifyAnalyzerVBAsync(string sourceCode, string editorconfigText, params DiagnosticResult[] expectedDiagnostics)
         {
             var test = PopulateTestVb(sourceCode, expectedDiagnostics);
             test.TestState.AnalyzerConfigFiles.Add(("/.editorconfig", $"""
@@ -4611,7 +4611,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                 {editorconfigText}
 
                 """));
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         private static VerifyVB.Test PopulateTestVb(string sourceCode, params DiagnosticResult[] expected)

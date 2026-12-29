@@ -14,6 +14,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class PreferTypedStringBuilderAppendOverloadsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         [DataRow("int", true)]
         [DataRow("Int32", true)]
@@ -68,7 +70,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                                 }
                                             }
                                             
-                            """);
+                            """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -118,7 +120,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                                     sb.Insert(42, value)
                                                 End Sub
                                             End Class
-                            """);
+                            """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -177,7 +179,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                          Prop => default;
                                         }
                                         
-                        """);
+                        """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -223,7 +225,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         );
                                         }
 
-                        """);
+                        """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -246,7 +248,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         """ + value + """
                         );
                                         }
-                        """);
+                        """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -302,7 +304,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                 ).ToString());
                                                     }
                                                 }
-                                """);
+                                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -328,7 +330,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     private static void Append(string value) { }
                                     private static void Append(int value) { }
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -358,7 +360,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         }
                                     }
 
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -392,7 +394,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         }
                                     }
 
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -410,7 +412,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         sb.Append(new string(chars));
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
         }
     }
 }

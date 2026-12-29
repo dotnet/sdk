@@ -14,6 +14,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class ExceptionsShouldBePublicFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestCSharpNonPublicExceptionAsync()
         {
@@ -33,7 +35,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(original, expected);
+            await VerifyCS.VerifyCodeFixAsync(original, expected, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -61,7 +63,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(original, expected);
+            await VerifyCS.VerifyCodeFixAsync(original, expected, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -83,7 +85,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 End Class
                 """;
 
-            await VerifyVB.VerifyCodeFixAsync(original, expected);
+            await VerifyVB.VerifyCodeFixAsync(original, expected, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -109,7 +111,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 End Class
                 """;
 
-            await VerifyVB.VerifyCodeFixAsync(original, expected);
+            await VerifyVB.VerifyCodeFixAsync(original, expected, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -139,7 +141,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(original, expected);
+            await VerifyCS.VerifyCodeFixAsync(original, expected, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -169,7 +171,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 End Class
                 """;
 
-            await VerifyVB.VerifyCodeFixAsync(original, expected);
+            await VerifyVB.VerifyCodeFixAsync(original, expected, TestContext.CancellationToken);
         }
     }
 }

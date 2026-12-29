@@ -14,6 +14,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class SpecifyCultureForToLowerAndToUpperFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA1311_FixToLowerCSharpAsync_SpecifyCurrentCulture()
         {
@@ -51,7 +53,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { fixedSource } },
                 CodeActionIndex = 0,
                 CodeActionEquivalenceKey = nameof(MicrosoftNetCoreAnalyzersResources.SpecifyCurrentCulture),
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -87,7 +89,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { fixedSource } },
                 CodeActionIndex = 1,
                 CodeActionEquivalenceKey = nameof(MicrosoftNetCoreAnalyzersResources.UseInvariantVersion),
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -122,7 +124,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { fixedSource } },
                 CodeActionIndex = 0,
                 CodeActionEquivalenceKey = nameof(MicrosoftNetCoreAnalyzersResources.SpecifyCurrentCulture),
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -159,7 +161,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { fixedSource } },
                 CodeActionIndex = 0,
                 CodeActionEquivalenceKey = nameof(MicrosoftNetCoreAnalyzersResources.SpecifyCurrentCulture),
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -191,7 +193,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { fixedSource } },
                 CodeActionIndex = 1,
                 CodeActionEquivalenceKey = nameof(MicrosoftNetCoreAnalyzersResources.UseInvariantVersion),
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -227,7 +229,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { fixedSource } },
                 CodeActionIndex = 1,
                 CodeActionEquivalenceKey = nameof(MicrosoftNetCoreAnalyzersResources.UseInvariantVersion),
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -267,7 +269,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { fixedSource } },
                 CodeActionIndex = 0,
                 CodeActionEquivalenceKey = nameof(MicrosoftNetCoreAnalyzersResources.SpecifyCurrentCulture),
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -303,7 +305,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { fixedSource } },
                 CodeActionIndex = 1,
                 CodeActionEquivalenceKey = nameof(MicrosoftNetCoreAnalyzersResources.UseInvariantVersion),
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -338,7 +340,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { fixedSource } },
                 CodeActionIndex = 0,
                 CodeActionEquivalenceKey = nameof(MicrosoftNetCoreAnalyzersResources.SpecifyCurrentCulture),
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -375,7 +377,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { fixedSource } },
                 CodeActionIndex = 0,
                 CodeActionEquivalenceKey = nameof(MicrosoftNetCoreAnalyzersResources.SpecifyCurrentCulture),
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -407,7 +409,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { fixedSource } },
                 CodeActionIndex = 1,
                 CodeActionEquivalenceKey = nameof(MicrosoftNetCoreAnalyzersResources.UseInvariantVersion),
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -443,7 +445,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { fixedSource } },
                 CodeActionIndex = 1,
                 CodeActionEquivalenceKey = nameof(MicrosoftNetCoreAnalyzersResources.UseInvariantVersion),
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -481,7 +483,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { fixedSource } },
                 CodeActionIndex = 0,
                 CodeActionEquivalenceKey = nameof(MicrosoftNetCoreAnalyzersResources.SpecifyCurrentCulture),
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -515,7 +517,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { fixedSource } },
                 CodeActionIndex = 1,
                 CodeActionEquivalenceKey = nameof(MicrosoftNetCoreAnalyzersResources.UseInvariantVersion),
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -549,7 +551,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { fixedSource } },
                 CodeActionIndex = 0,
                 CodeActionEquivalenceKey = nameof(MicrosoftNetCoreAnalyzersResources.SpecifyCurrentCulture),
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -579,7 +581,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 FixedState = { Sources = { fixedSource } },
                 CodeActionIndex = 1,
                 CodeActionEquivalenceKey = nameof(MicrosoftNetCoreAnalyzersResources.UseInvariantVersion),
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

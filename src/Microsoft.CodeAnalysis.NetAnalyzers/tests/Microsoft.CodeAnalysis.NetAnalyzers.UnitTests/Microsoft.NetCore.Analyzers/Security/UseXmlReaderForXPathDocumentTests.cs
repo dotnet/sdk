@@ -12,6 +12,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class UseXmlReaderForXPathDocumentTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestStreamParameterDiagnosticAsync()
         {
@@ -28,7 +30,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var obj = new XPathDocument(stream);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 19, "XPathDocument", "XPathDocument"));
         }
 
@@ -47,7 +49,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var obj = new XPathDocument(uri);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 19, "XPathDocument", "XPathDocument"));
         }
 
@@ -67,7 +69,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var obj = new XPathDocument(uri, space);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 19, "XPathDocument", "XPathDocument"));
         }
 
@@ -87,7 +89,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var obj = new XPathDocument(reader);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 19, "XPathDocument", "XPathDocument"));
         }
 
@@ -106,7 +108,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var obj = new XPathDocument(reader);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -124,7 +126,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var obj = new XPathDocument(reader, space);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)
