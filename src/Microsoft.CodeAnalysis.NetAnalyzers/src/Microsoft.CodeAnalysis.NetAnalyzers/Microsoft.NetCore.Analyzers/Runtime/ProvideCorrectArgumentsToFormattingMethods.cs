@@ -444,7 +444,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                 {
                     if (IsCompositeFormatString(parameter))
                     {
-                        formatInfo = AddFormatInfo(method, parameter.Ordinal, parameter.Ordinal + 1);
+                        formatInfo = AddFormatInfo(method, parameter.Ordinal, SkipFormatProvider(method.Parameters, parameter.Ordinal + 1));
                         return true;
                     }
                 }
@@ -452,14 +452,18 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                 // An instance extension-block member's receiver is not in its parameter list.
                 if (!method.IsStatic && method.ContainingType?.ExtensionParameter() is { } receiver && IsCompositeFormatString(receiver))
                 {
-                    bool hasProvider = !method.Parameters.IsEmpty && SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, _formatProvider);
-                    formatInfo = AddFormatInfo(method, formatIndex: null, firstArgumentIndex: hasProvider ? 1 : 0);
+                    formatInfo = AddFormatInfo(method, formatIndex: null, firstArgumentIndex: SkipFormatProvider(method.Parameters, 0));
                     return true;
                 }
 
                 formatInfo = null;
                 return false;
             }
+
+            private int SkipFormatProvider(ImmutableArray<IParameterSymbol> parameters, int index) =>
+                index < parameters.Length && SymbolEqualityComparer.Default.Equals(parameters[index].Type, _formatProvider)
+                    ? index + 1
+                    : index;
 
             private bool TryGetFormatInfoByParameterName(IMethodSymbol method, [NotNullWhen(returnValue: true)] out Info? formatInfo)
             {

@@ -98,14 +98,26 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
             //  Whether an argument at a particular parameter ordinal is a Substring call.
             Span<bool> isSubstringLookup = stackalloc bool[method.Parameters.Length];
+            Span<bool> isStringRangeSliceLookup = stackalloc bool[method.Parameters.Length];
+            var canConvertConcatRangeSlice = method.Name == nameof(string.Concat) &&
+                method.ContainingType.SpecialType == SpecialType.System_String &&
+                invocation.SemanticModel!.Compilation.ClassifyCommonConversion(symbols.StringType, symbols.ReadOnlySpanOfCharType).IsImplicit;
             int substringCalls = 0;
             foreach (var argument in invocation.Arguments)
             {
-                if (symbols.IsAnySubstringInvocation(argument.Value.WalkDownConversion(c => c.IsImplicit)) &&
-                    argument.Parameter != null)
+                if (argument.Parameter == null)
+                    continue;
+
+                var value = argument.Value.WalkDownConversion(c => c.IsImplicit);
+                if (symbols.IsAnySubstringInvocation(value))
                 {
                     isSubstringLookup[argument.Parameter.Ordinal] = true;
                     ++substringCalls;
+                }
+                else if (canConvertConcatRangeSlice && value is IImplicitIndexerReferenceOperation
+                    { Instance.Type.SpecialType: SpecialType.System_String, Argument: IRangeOperation })
+                {
+                    isStringRangeSliceLookup[argument.Parameter.Ordinal] = true;
                 }
             }
 
@@ -119,7 +131,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
             var candidates = GetAllAccessibleOverloadsAtInvocationCallSite(invocation, cancellationToken);
             foreach (var candidate in candidates)
             {
-                int quality = EvaluateCandidateQuality(symbols, isSubstringLookup, invocation, candidate);
+                int quality = EvaluateCandidateQuality(symbols, isSubstringLookup, isStringRangeSliceLookup, invocation, candidate);
 
                 //  Reject candidates that do not replace at least one Substring call.
                 if (quality < 1)
@@ -143,7 +155,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime
             //  Returns a number indicating how good the candidate method is. 
             //  If the candidate is valid, the number of Substring calls that can be replaced with AsSpan calls is returned.
             //  If the candidate is invalid, -1 is returned.
-            static int EvaluateCandidateQuality(in RequiredSymbols symbols, ReadOnlySpan<bool> isSubstringLookup, IInvocationOperation invocation, IMethodSymbol candidate)
+            static int EvaluateCandidateQuality(in RequiredSymbols symbols, ReadOnlySpan<bool> isSubstringLookup,
+                ReadOnlySpan<bool> isStringRangeSliceLookup, IInvocationOperation invocation, IMethodSymbol candidate)
             {
                 var method = invocation.TargetMethod;
 
@@ -160,6 +173,14 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                     }
 
                     var oldParameter = method.Parameters[parameter.Ordinal];
+                    // The string slice can remain unchanged and convert to the span-based Concat overload.
+                    // CA1831 can then offer to remove its allocation.
+                    if (isStringRangeSliceLookup[parameter.Ordinal] && oldParameter.Type.SpecialType == SpecialType.System_String &&
+                        SymbolEqualityComparer.Default.Equals(parameter.Type, symbols.ReadOnlySpanOfCharType))
+                    {
+                        continue;
+                    }
+
                     if (!SymbolEqualityComparer.Default.Equals(parameter.Type, oldParameter.Type))
                     {
                         return -1;

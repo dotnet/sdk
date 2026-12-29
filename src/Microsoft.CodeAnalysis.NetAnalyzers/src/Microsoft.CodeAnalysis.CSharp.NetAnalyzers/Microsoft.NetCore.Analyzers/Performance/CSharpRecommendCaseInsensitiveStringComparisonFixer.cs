@@ -3,7 +3,6 @@
 
 using System.Collections.Generic;
 using System.Composition;
-using System.Diagnostics;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -20,13 +19,13 @@ namespace Microsoft.NetCore.CSharp.Analyzers.Performance
     {
         protected override IEnumerable<SyntaxNode> GetNewArgumentsForInvocation(SyntaxGenerator generator,
             string caseChangingApproachValue, IInvocationOperation mainInvocationOperation, INamedTypeSymbol stringComparisonType,
-            string? leftOffendingMethod, string? rightOffendingMethod, out SyntaxNode? mainInvocationInstance)
+            string? leftOffendingMethod, string? rightOffendingMethod, out SyntaxNode invocationTarget)
         {
             InvocationExpressionSyntax invocationExpression = (InvocationExpressionSyntax)mainInvocationOperation.Syntax;
 
-            mainInvocationInstance = null;
+            invocationTarget = invocationExpression.Expression;
 
-            if (invocationExpression.Expression is MemberAccessExpressionSyntax memberAccessExpression)
+            if (leftOffendingMethod != null && invocationTarget is MemberAccessExpressionSyntax memberAccessExpression)
             {
                 ExpressionSyntax internalExpression = memberAccessExpression.Expression;
                 while (internalExpression is ParenthesizedExpressionSyntax parenthesizedExpression)
@@ -34,17 +33,16 @@ namespace Microsoft.NetCore.CSharp.Analyzers.Performance
                     internalExpression = parenthesizedExpression.Expression;
                 }
 
-                if (leftOffendingMethod != null &&
-                    internalExpression is InvocationExpressionSyntax internalInvocationExpression &&
-                    internalInvocationExpression.Expression is MemberAccessExpressionSyntax internalMemberAccessExpression &&
-                    internalMemberAccessExpression.Name.Identifier.Text == leftOffendingMethod)
+                if (internalExpression is InvocationExpressionSyntax internalInvocationExpression)
                 {
-                    // We know we have an instance invocation that is an offending method, retrieve just the instance
-                    mainInvocationInstance = internalMemberAccessExpression.Expression;
-                }
-                else
-                {
-                    mainInvocationInstance = memberAccessExpression.Expression;
+                    invocationTarget = internalInvocationExpression.Expression switch
+                    {
+                        MemberAccessExpressionSyntax access when access.Name.Identifier.ValueText == leftOffendingMethod
+                            => memberAccessExpression.WithExpression(access.Expression),
+                        MemberBindingExpressionSyntax binding when binding.Name.Identifier.ValueText == leftOffendingMethod
+                            => binding.WithName(memberAccessExpression.Name),
+                        _ => invocationTarget
+                    };
                 }
             }
 
@@ -104,8 +102,6 @@ namespace Microsoft.NetCore.CSharp.Analyzers.Performance
 
                 arguments.Add(newArgumentNode.WithTriviaFrom(arg.Syntax));
             }
-
-            Debug.Assert(mainInvocationInstance != null);
 
             SyntaxNode stringComparisonArgument = GetNewStringComparisonArgument(generator, stringComparisonType, caseChangingApproachValue, isAnyArgumentNamed);
 

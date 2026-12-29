@@ -389,6 +389,45 @@ public class CultureInfoTestClass2
         }
 
         [TestMethod]
+        [WorkItem(5839, "https://github.com/dotnet/roslyn-analyzers/issues/5839")]
+        public async Task ResourceManagerLookupUsesDefaultUICulture_CSharpAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System.Globalization;
+                using System.Resources;
+
+                public class C
+                {
+                    public void ReadResources(ResourceManager resources)
+                    {
+                        _ = resources.GetString("Name");
+                        _ = resources.GetObject("Icon");
+                        _ = [|GetString("Name")|];
+                    }
+
+                    private static string GetString(string name) => name;
+                    private static string GetString(string name, CultureInfo culture) => name;
+                }
+                """);
+        }
+
+        [TestMethod]
+        [WorkItem(5839, "https://github.com/dotnet/roslyn-analyzers/issues/5839")]
+        public async Task ResourceManagerLookupUsesDefaultUICulture_VisualBasicAsync()
+        {
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Imports System.Resources
+
+                Public Class C
+                    Public Sub ReadResources(resources As ResourceManager)
+                        Dim name = resources.GetString("Name")
+                        Dim icon = resources.GetObject("Icon")
+                    End Sub
+                End Class
+                """);
+        }
+
+        [TestMethod]
         public async Task CA1304_NoDiagnostics_CSharpAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(@"

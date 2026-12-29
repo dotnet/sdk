@@ -27,7 +27,7 @@ namespace Microsoft.NetCore.Analyzers.Performance
 
         protected abstract IEnumerable<SyntaxNode> GetNewArgumentsForInvocation(SyntaxGenerator generator,
             string caseChangingApproachValue, IInvocationOperation mainInvocationOperation, INamedTypeSymbol stringComparisonType,
-            string? leftOffendingMethod, string? rightOffendingMethod, out SyntaxNode? mainInvocationInstance);
+            string? leftOffendingMethod, string? rightOffendingMethod, out SyntaxNode invocationExpression);
 
         protected abstract IEnumerable<SyntaxNode> GetNewArgumentsForBinary(SyntaxGenerator generator, SyntaxNode rightNode, SyntaxNode typeMemberAccess);
 
@@ -125,7 +125,8 @@ namespace Microsoft.NetCore.Analyzers.Performance
             else if (operation is IBinaryOperation binaryOperation &&
                      binaryOperation.LeftOperand != null && binaryOperation.RightOperand != null)
             {
-                Task<Document> createChangedDocument(CancellationToken _) => FixBinaryAsync(generator, doc, root, binaryOperation, stringComparisonType, caseChangingApproachValue!);
+                Task<Document> createChangedDocument(CancellationToken _) => FixBinaryAsync(generator, doc, root, binaryOperation, stringComparisonType,
+                    caseChangingApproachValue!, leftOffendingMethod, rightOffendingMethod);
 
                 string title = MicrosoftNetCoreAnalyzersResources.RecommendCaseInsensitiveStringEqualsCodeFixTitle;
 
@@ -172,26 +173,18 @@ namespace Microsoft.NetCore.Analyzers.Performance
 
             IEnumerable<SyntaxNode> newArguments = GetNewArgumentsForInvocation(generator,
                 caseChangingApproachValue, mainInvocation, stringComparisonType,
-                leftOffendingMethod, rightOffendingMethod, out SyntaxNode? mainInvocationInstance);
+                leftOffendingMethod, rightOffendingMethod, out SyntaxNode invocationExpression);
 
-            SyntaxNode stringMemberAccessExpression = generator.MemberAccessExpression(mainInvocationInstance, mainInvocation.TargetMethod.Name);
-
-            SyntaxNode newInvocation = generator.InvocationExpression(stringMemberAccessExpression, newArguments).WithTriviaFrom(mainInvocation.Syntax);
-
+            SyntaxNode newInvocation = generator.InvocationExpression(invocationExpression, newArguments);
             SyntaxNode newRoot = generator.ReplaceNode(root, mainInvocation.Syntax, newInvocation.WithTriviaFrom(mainInvocation.Syntax));
             return Task.FromResult(doc.WithSyntaxRoot(newRoot));
         }
 
         private Task<Document> FixBinaryAsync(SyntaxGenerator generator, Document doc, SyntaxNode root, IBinaryOperation binaryOperation,
-            INamedTypeSymbol stringComparisonType, string caseChangingApproachValue)
+            INamedTypeSymbol stringComparisonType, string caseChangingApproachValue, string? leftOffendingMethod, string? rightOffendingMethod)
         {
-            SyntaxNode leftNode = binaryOperation.LeftOperand is IInvocationOperation leftInvocation ?
-                leftInvocation.Instance!.Syntax :
-                binaryOperation.LeftOperand.Syntax;
-
-            SyntaxNode rightNode = binaryOperation.RightOperand is IInvocationOperation rightInvocation ?
-                rightInvocation.Instance!.Syntax :
-                binaryOperation.RightOperand.Syntax;
+            SyntaxNode leftNode = GetComparedNode(binaryOperation.LeftOperand, leftOffendingMethod);
+            SyntaxNode rightNode = GetComparedNode(binaryOperation.RightOperand, rightOffendingMethod);
 
             SyntaxNode memberAccess = generator.MemberAccessExpression(leftNode, RCISCAnalyzer.StringEqualsMethodName).WithTriviaFrom(leftNode);
 
@@ -211,6 +204,14 @@ namespace Microsoft.NetCore.Analyzers.Performance
             SyntaxNode newRoot = generator.ReplaceNode(root, binaryOperation.Syntax, replacement.WithTriviaFrom(binaryOperation.Syntax));
             return Task.FromResult(doc.WithSyntaxRoot(newRoot));
         }
+
+        // Only a case conversion reported by the analyzer is removed; any other operand is compared as written.
+        private static SyntaxNode GetComparedNode(IOperation operand, string? offendingMethod)
+            => offendingMethod != null &&
+               operand.WalkDownParentheses() is IInvocationOperation { Instance: { } instance } invocation &&
+               invocation.TargetMethod.Name == offendingMethod
+                ? instance.Syntax
+                : operand.Syntax;
 
         protected static SyntaxNode GetNewStringComparisonArgument(SyntaxGenerator generator,
             INamedTypeSymbol stringComparisonType, string caseChangingApproachValue, bool isAnyArgumentNamed)

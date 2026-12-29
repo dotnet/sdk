@@ -42,11 +42,20 @@ namespace Microsoft.NetCore.Analyzers.Runtime
             var cultureInfoType = context.Compilation.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemGlobalizationCultureInfo);
             if (cultureInfoType != null)
             {
+                var resourceManagerType = context.Compilation.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemResourcesResourceManager);
+
                 context.RegisterOperationAction(oaContext =>
                 {
                     var invocationExpression = (IInvocationOperation)oaContext.Operation;
                     var targetMethod = invocationExpression.TargetMethod;
                     if (targetMethod.ContainingType == null || targetMethod.ContainingType.IsErrorType() || targetMethod.IsGenericMethod)
+                    {
+                        return;
+                    }
+
+                    // These resource lookups use the current UI culture by design.
+                    if (targetMethod.Name is "GetObject" or "GetString" &&
+                        SymbolEqualityComparer.Default.Equals(targetMethod.ContainingType, resourceManagerType))
                     {
                         return;
                     }

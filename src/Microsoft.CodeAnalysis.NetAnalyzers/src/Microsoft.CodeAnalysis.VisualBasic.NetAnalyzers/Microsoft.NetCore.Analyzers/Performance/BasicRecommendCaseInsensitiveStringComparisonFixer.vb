@@ -16,11 +16,11 @@ Namespace Microsoft.NetCore.VisualBasic.Analyzers.Performance
 
         Protected Overrides Function GetNewArgumentsForInvocation(generator As SyntaxGenerator,
                 caseChangingApproachValue As String, mainInvocationOperation As IInvocationOperation, stringComparisonType As INamedTypeSymbol,
-                leftOffendingMethod As String, rightOffendingMethod As String, ByRef mainInvocationInstance As SyntaxNode) As IEnumerable(Of SyntaxNode)
+                leftOffendingMethod As String, rightOffendingMethod As String, ByRef invocationTarget As SyntaxNode) As IEnumerable(Of SyntaxNode)
 
             Dim invocationExpression As InvocationExpressionSyntax = TryCast(mainInvocationOperation.Syntax, InvocationExpressionSyntax)
 
-            mainInvocationInstance = Nothing
+            invocationTarget = invocationExpression.Expression
 
             Dim memberAccessExpression As MemberAccessExpressionSyntax = TryCast(invocationExpression.Expression, MemberAccessExpressionSyntax)
             If memberAccessExpression IsNot Nothing Then
@@ -45,9 +45,7 @@ Namespace Microsoft.NetCore.VisualBasic.Analyzers.Performance
                    internalMemberAccessExpression.Name.Identifier.Text IsNot Nothing AndAlso
                    internalMemberAccessExpression.Name.Identifier.Text = leftOffendingMethod Then
 
-                    mainInvocationInstance = internalMemberAccessExpression.Expression
-                Else
-                    mainInvocationInstance = memberAccessExpression.Expression
+                    invocationTarget = memberAccessExpression.WithExpression(internalMemberAccessExpression.Expression)
                 End If
 
             End If
@@ -127,8 +125,6 @@ Namespace Microsoft.NetCore.VisualBasic.Analyzers.Performance
                 arguments.Add(newArgumentNode.WithTriviaFrom(arg.Syntax))
 
             Next
-
-            Debug.Assert(mainInvocationInstance IsNot Nothing)
 
             Dim stringComparisonArgument As SyntaxNode = GetNewStringComparisonArgument(generator, stringComparisonType, caseChangingApproachValue, isAnyArgumentNamed)
 

@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using Analyzer.Utilities;
@@ -331,17 +332,28 @@ namespace Microsoft.NetCore.Analyzers.Runtime
             var literals = new StringBuilder();
             foreach (string literal in literalValues.Order())
             {
-                // sanitize the literal to ensure it's not multi-line
-                // replace any newline characters with a space
-                var sanitizedLiteral = literal.Replace((char)13, ' ');
-                sanitizedLiteral = sanitizedLiteral.Replace((char)10, ' ');
-
                 if (literals.Length > 0)
                 {
                     literals.Append(", ");
                 }
 
-                literals.Append(sanitizedLiteral);
+                for (int i = 0; i < literal.Length; i++)
+                {
+                    char ch = literal[i];
+                    if (!char.IsSurrogate(ch))
+                    {
+                        literals.Append(ch is '\r' or '\n' ? ' ' : ch);
+                    }
+                    else if (char.IsSurrogatePair(literal, i))
+                    {
+                        literals.Append(ch).Append(literal[++i]);
+                    }
+                    else
+                    {
+                        // Keep the diagnostic valid Unicode when serialized (for example, in SARIF).
+                        literals.Append(@"\u").Append(((int)ch).ToString("X4", CultureInfo.InvariantCulture));
+                    }
+                }
             }
 
             return literals.ToString();

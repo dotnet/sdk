@@ -323,6 +323,14 @@ namespace Microsoft.NetCore.Analyzers.Performance
                 return;
             }
 
+            // Comparing different casing forms of the same reference is not a case-insensitive comparison.
+            if (IsSameReference(
+                    leftOffendingMethodName != null ? leftInvocation?.Instance : binaryOperation.LeftOperand,
+                    rightOffendingMethodName != null ? rightInvocation?.Instance : binaryOperation.RightOperand))
+            {
+                return;
+            }
+
             ImmutableDictionary<string, string?> dict = new Dictionary<string, string?>()
                 {
                     { LeftOffendingMethodName, leftOffendingMethodName },
@@ -331,6 +339,21 @@ namespace Microsoft.NetCore.Analyzers.Performance
 
             context.ReportDiagnostic(binaryOperation.CreateDiagnostic(RecommendCaseInsensitiveStringEqualsRule, dict));
         }
+
+        private static bool IsSameReference(IOperation? left, IOperation? right)
+            => (left?.WalkDownParentheses(), right?.WalkDownParentheses()) switch
+            {
+                (ILocalReferenceOperation a, ILocalReferenceOperation b) => SymbolEqualityComparer.Default.Equals(a.Local, b.Local),
+                (IParameterReferenceOperation a, IParameterReferenceOperation b) => SymbolEqualityComparer.Default.Equals(a.Parameter, b.Parameter),
+                (IFieldReferenceOperation a, IFieldReferenceOperation b) => SymbolEqualityComparer.Default.Equals(a.Field, b.Field) &&
+                    (a.Field.IsStatic || IsSameReference(a.Instance, b.Instance)),
+                (IPropertyReferenceOperation { Arguments.IsEmpty: true } a, IPropertyReferenceOperation { Arguments.IsEmpty: true } b) =>
+                    SymbolEqualityComparer.Default.Equals(a.Property, b.Property) &&
+                    (a.Property.IsStatic || IsSameReference(a.Instance, b.Instance)),
+                (IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance },
+                 IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance }) => true,
+                _ => false,
+            };
 
         private static bool TryGetInvocationWithoutParentheses(IOperation? operation,
             [NotNullWhen(returnValue: true)] out IInvocationOperation? diagnosableInvocation)

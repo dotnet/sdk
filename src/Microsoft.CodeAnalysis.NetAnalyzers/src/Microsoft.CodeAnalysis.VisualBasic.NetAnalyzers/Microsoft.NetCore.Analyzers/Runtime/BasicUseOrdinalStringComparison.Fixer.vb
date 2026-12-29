@@ -16,7 +16,6 @@ Namespace Microsoft.NetCore.VisualBasic.Analyzers.Runtime
 
         Protected Overrides Function IsInArgumentContext(node As SyntaxNode) As Boolean
             Return node.IsKind(SyntaxKind.SimpleArgument) AndAlso
-                   Not DirectCast(node, SimpleArgumentSyntax).IsNamed AndAlso
                    DirectCast(node, SimpleArgumentSyntax).Expression.IsKind(SyntaxKind.SimpleMemberAccessExpression)
         End Function
 
@@ -44,6 +43,11 @@ Namespace Microsoft.NetCore.VisualBasic.Analyzers.Runtime
 
         Protected Overrides Function GetInvocation(identifier As SyntaxNode) As SyntaxNode
             Return identifier.Parent?.FirstAncestorOrSelf(Of InvocationExpressionSyntax)()
+        End Function
+
+        Protected Overrides Function HasNamedArgument(invocation As SyntaxNode) As Boolean
+            Dim argumentList = DirectCast(invocation, InvocationExpressionSyntax).ArgumentList
+            Return argumentList IsNot Nothing AndAlso argumentList.Arguments.Any(Function(argument) argument.IsNamed)
         End Function
 
         Protected Overrides Function AddArgument(invocation As SyntaxNode, argument As SyntaxNode) As SyntaxNode

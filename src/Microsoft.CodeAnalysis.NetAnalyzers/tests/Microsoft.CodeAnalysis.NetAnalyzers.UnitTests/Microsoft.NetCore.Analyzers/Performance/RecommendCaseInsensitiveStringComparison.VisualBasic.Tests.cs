@@ -13,6 +13,58 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     public class RecommendCaseInsensitiveStringComparison_VisualBasic_Tests : RecommendCaseInsensitiveStringComparison_Base_Tests
     {
         [TestMethod]
+        public async Task FixRemovesCaseConversionInConditionalAccessAsync()
+        {
+            await VerifyFixVisualBasicAsync(
+                """
+                Imports System
+                Class C
+                    Function M(value As String) As Boolean?
+                        Return value?[|.ToLower().Contains("courier")|]
+                    End Function
+                End Class
+                """,
+                """
+                Imports System
+                Class C
+                    Function M(value As String) As Boolean?
+                        Return value?.Contains("courier", StringComparison.CurrentCultureIgnoreCase)
+                    End Function
+                End Class
+                """);
+        }
+
+        [TestMethod]
+        public async Task EqualityFixKeepsOtherInvocationsAsync()
+        {
+            await VerifyFixVisualBasicAsync(
+                """
+                Imports System
+                Class C
+                    Function M(a As String, b As String) As Boolean
+                        Return [|a.Trim() = b.ToLower()|]
+                    End Function
+
+                    Function N(a As String, b As String, c As String) As Boolean
+                        Return [|String.Concat(a, b) <> c.ToLower()|]
+                    End Function
+                End Class
+                """,
+                """
+                Imports System
+                Class C
+                    Function M(a As String, b As String) As Boolean
+                        Return a.Trim().Equals(b, StringComparison.CurrentCultureIgnoreCase)
+                    End Function
+
+                    Function N(a As String, b As String, c As String) As Boolean
+                        Return Not String.Concat(a, b).Equals(c, StringComparison.CurrentCultureIgnoreCase)
+                    End Function
+                End Class
+                """);
+        }
+
+        [TestMethod]
         [DynamicData(nameof(DiagnosedAndFixedData))]
         [DynamicData(nameof(DiagnosedAndFixedInvertedData))]
         [DynamicData(nameof(VisualBasicDiagnosedAndFixedNamedData))]
@@ -378,6 +430,36 @@ Class C
 End Class";
 
             await VerifyFixVisualBasicAsync(originalCode, originalCode);
+        }
+
+        [TestMethod]
+        [WorkItem(7758, "https://github.com/dotnet/roslyn-analyzers/issues/7758")]
+        public async Task ComparingCasingOfSameReference_NoDiagnostic()
+        {
+            await VerifyNoDiagnosticVisualBasicAsync("""
+                Imports System.Globalization
+
+                Class C
+                    Public Property Name As String
+
+                    Public Function IsLowercase(value As String) As Boolean
+                        Return (value).ToLower(CultureInfo.InvariantCulture) = VALUE
+                    End Function
+
+                    Public Function HasLowercase(value As String) As Boolean
+                        Dim local As String = value
+                        Return local <> local.ToUpperInvariant()
+                    End Function
+
+                    Public Function IsNameNotLowercase(item As C) As Boolean
+                        Return item.Name <> item.Name.ToLowerInvariant()
+                    End Function
+
+                    Public Function HasNoCasedLetters(value As String) As Boolean
+                        Return value.ToLowerInvariant() = value.ToUpperInvariant()
+                    End Function
+                End Class
+                """);
         }
 
         private async Task VerifyNoDiagnosticVisualBasicAsync(string originalSource)
