@@ -67,6 +67,8 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                 var coClassAttributeSymbol = wellKnownTypeProvider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemRuntimeInteropServicesCoClassAttribute);
                 var designerAttributeSymbol = wellKnownTypeProvider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemComponentModelDesignerAttribute);
                 var debuggerTypeProxyAttributeSymbol = wellKnownTypeProvider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemDiagnosticsDebuggerTypeProxyAttribute);
+                var modelBinderAttributeSymbol = wellKnownTypeProvider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemWebHttpModelBinderAttribute);
+                var fromUriAttributeSymbol = wellKnownTypeProvider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemWebHttpFromUriAttribute);
 
                 var instantiatingAttributeChecker = new List<(Func<INamedTypeSymbol, bool> isAttributeTarget, Func<AttributeData, Compilation, INamedTypeSymbol?> findTypeOrDefault)>
                 {
@@ -76,6 +78,40 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                 };
 
                 RegisterLanguageSpecificChecks(startContext, instantiatedTypes);
+
+                if (modelBinderAttributeSymbol?.GetMembers("BinderType").OfType<IPropertySymbol>().FirstOrDefault() is { } binderTypeProperty)
+                {
+                    startContext.RegisterOperationAction(context =>
+                    {
+                        if (((IAttributeOperation)context.Operation).Operation is not IObjectCreationOperation { Type: { } attributeType } creation ||
+                            (!SymbolEqualityComparer.Default.Equals(attributeType, modelBinderAttributeSymbol) &&
+                             !SymbolEqualityComparer.Default.Equals(attributeType, fromUriAttributeSymbol)))
+                        {
+                            return;
+                        }
+
+                        var binderType = creation.Arguments.FirstOrDefault()?.Value;
+                        if (creation.Initializer is { } initializer)
+                        {
+                            foreach (var operation in initializer.Initializers)
+                            {
+                                if (operation is ISimpleAssignmentOperation { Target: IPropertyReferenceOperation property } assignment &&
+                                    SymbolEqualityComparer.Default.Equals(property.Property, binderTypeProperty))
+                                {
+                                    // Named arguments initialize the property after the constructor runs.
+                                    binderType = assignment.Value;
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (binderType?.WalkDownConversion() is ITypeOfOperation { TypeOperand: INamedTypeSymbol namedType } &&
+                            SymbolEqualityComparer.Default.Equals(namedType.ContainingAssembly, compilation.Assembly))
+                        {
+                            instantiatedTypes.TryAdd(namedType, null);
+                        }
+                    }, OperationKind.Attribute);
+                }
 
                 startContext.RegisterOperationAction(context =>
                 {
@@ -148,14 +184,21 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                     var expr = (IInvocationOperation)context.Operation;
                     var methodType = expr.TargetMethod;
 
-                    if (!methodType.IsGenericMethod)
+                    if (methodType.IsGenericMethod)
                     {
-                        return;
+                        var generics = methodType.TypeParameters.Zip(methodType.TypeArguments, (parameter, argument) => (parameter, argument));
+                        ProcessGenericTypes(generics, instantiatedTypes);
                     }
 
-                    var generics = methodType.TypeParameters.Zip(methodType.TypeArguments, (parameter, argument) => (parameter, argument));
-                    ProcessGenericTypes(generics, instantiatedTypes);
+                    // Static members such as Factory<T>.Create() can rely on the containing type's arguments.
+                    ProcessContainingTypeArguments(methodType.ContainingType, instantiatedTypes);
                 }, OperationKind.Invocation);
+
+                startContext.RegisterOperationAction(context =>
+                {
+                    // Covers Factory<T>.Instance and method groups such as Factory<T>.Create.
+                    ProcessContainingTypeArguments(((IMemberReferenceOperation)context.Operation).Member.ContainingType, instantiatedTypes);
+                }, OperationKind.FieldReference, OperationKind.PropertyReference, OperationKind.MethodReference, OperationKind.EventReference);
 
                 startContext.RegisterCompilationEndAction(context =>
                 {
@@ -367,6 +410,22 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
         }
 
         /// <summary>
+        /// Applies <see cref="ProcessGenericTypes"/> to the type arguments of a referenced member's constructed containing types.
+        /// </summary>
+        private void ProcessContainingTypeArguments(INamedTypeSymbol? containingType, ConcurrentDictionary<INamedTypeSymbol, object?> instantiatedTypes)
+        {
+            for (; containingType != null; containingType = containingType.ContainingType)
+            {
+                // A generic type referring to its own members passes its own type parameters, which proves nothing about other types.
+                if (containingType.IsGenericType && !containingType.IsUnboundGenericType &&
+                    !SymbolEqualityComparer.Default.Equals(containingType, containingType.OriginalDefinition))
+                {
+                    ProcessGenericTypes(containingType.TypeParameters.Zip(containingType.TypeArguments, (parameter, argument) => (parameter, argument)), instantiatedTypes);
+                }
+            }
+        }
+
+        /// <summary>
         /// If a type is passed a generic argument to another type or a method that specifies that the type must have a constructor,
         /// we presume that the method will be constructing the type, and add it to the list of instantiated types.
         /// </summary>
@@ -418,7 +477,18 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                         }
                     }
                 }
+                else if (typeArg is INamedTypeSymbol { TypeKind: TypeKind.Class } classArgument &&
+                         typeParam.ConstraintTypes.OfType<INamedTypeSymbol>().Any(constraint =>
+                             constraint.TypeKind == TypeKind.Interface &&
+                             (HasStaticInterfaceMembers(constraint) || constraint.AllInterfaces.Any(HasStaticInterfaceMembers))))
+                {
+                    // This type can be needed for static interface dispatch without being instantiated.
+                    instantiatedTypes.TryAdd(classArgument, null);
+                }
             }
+
+            static bool HasStaticInterfaceMembers(INamedTypeSymbol type)
+                => type.GetMembers().Any(member => member.IsStatic && (member.IsAbstract || member.IsVirtual));
         }
 
         private static bool IsTypeInCurrentAssembly(string typeName, Compilation compilation, out INamedTypeSymbol? namedType)

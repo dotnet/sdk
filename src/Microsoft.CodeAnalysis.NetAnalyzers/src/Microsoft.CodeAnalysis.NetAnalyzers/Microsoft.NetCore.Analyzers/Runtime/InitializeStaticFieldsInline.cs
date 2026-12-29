@@ -1,7 +1,9 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
+using System.Linq;
 using System.Threading;
 using Analyzer.Utilities;
 using Analyzer.Utilities.Extensions;
@@ -63,6 +65,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
                 var isStaticCtorMandatory = new AtomicBoolean();
                 var initializesStaticField = false;
+                var assigningLocalFunctions = new ConcurrentDictionary<IMethodSymbol, bool>(SymbolEqualityComparer.Default);
+                var delegateLocalFunctions = new ConcurrentDictionary<IMethodSymbol, bool>(SymbolEqualityComparer.Default);
                 context.RegisterOperationAction(context =>
                 {
                     var assignment = (IAssignmentOperation)context.Operation;
@@ -78,6 +82,13 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                         else
                         {
                             initializesStaticField = true;
+                            for (var parent = assignment.Parent; parent != null; parent = parent.Parent)
+                            {
+                                if (parent is ILocalFunctionOperation localFunction)
+                                {
+                                    assigningLocalFunctions.TryAdd(localFunction.Symbol, true);
+                                }
+                            }
                         }
                     }
                 }, OperationKind.SimpleAssignment);
@@ -87,9 +98,22 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                     isStaticCtorMandatory.Value = true;
                 }, OperationKind.EventAssignment);
 
+                context.RegisterOperationAction(context =>
+                {
+                    if (context.Operation is IDelegateCreationOperation
+                        {
+                            Target: IMethodReferenceOperation { Method: { MethodKind: MethodKind.LocalFunction } localFunction }
+                        })
+                    {
+                        delegateLocalFunctions.TryAdd(localFunction.OriginalDefinition, true);
+                    }
+                }, OperationKind.DelegateCreation);
+
                 context.RegisterOperationBlockEndAction(context =>
                 {
-                    if (initializesStaticField && !isStaticCtorMandatory.Value)
+                    // Like a lambda, a local function used as a delegate needs the static constructor only if it assigns a static field.
+                    if (initializesStaticField && !isStaticCtorMandatory.Value &&
+                        !delegateLocalFunctions.Keys.Any(assigningLocalFunctions.ContainsKey))
                     {
                         context.ReportDiagnostic(
                             method.CreateDiagnostic(

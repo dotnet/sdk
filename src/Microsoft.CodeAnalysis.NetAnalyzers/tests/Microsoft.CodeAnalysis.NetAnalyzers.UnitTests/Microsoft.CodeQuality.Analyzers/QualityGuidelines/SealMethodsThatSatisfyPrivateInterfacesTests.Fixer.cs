@@ -2,12 +2,13 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Threading.Tasks;
+using Test.Utilities;
 using VerifyCS = Test.Utilities.CSharpCodeFixVerifier<
     Microsoft.CodeQuality.Analyzers.QualityGuidelines.SealMethodsThatSatisfyPrivateInterfacesAnalyzer,
     Microsoft.CodeQuality.Analyzers.QualityGuidelines.SealMethodsThatSatisfyPrivateInterfacesFixer>;
 using VerifyVB = Test.Utilities.VisualBasicCodeFixVerifier<
     Microsoft.CodeQuality.Analyzers.QualityGuidelines.SealMethodsThatSatisfyPrivateInterfacesAnalyzer,
-    Microsoft.CodeQuality.Analyzers.QualityGuidelines.SealMethodsThatSatisfyPrivateInterfacesFixer>;
+    Microsoft.CodeQuality.VisualBasic.Analyzers.QualityGuidelines.BasicSealMethodsThatSatisfyPrivateInterfacesFixer>;
 
 namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
 {
@@ -107,6 +108,87 @@ public abstract class C : IFace
     {
     }
 }");
+        }
+
+        [TestMethod]
+        public async Task TestCSharp_AbstractPropertyChangedToNotAbstractAsync()
+        {
+            await VerifyCS.VerifyCodeFixAsync("""
+                internal interface IFace
+                {
+                    int P { get; set; }
+                }
+
+                public abstract class C : IFace
+                {
+                    public abstract int [|P|] { [|get|]; [|set|]; }
+                }
+                """,
+                """
+                internal interface IFace
+                {
+                    int P { get; set; }
+                }
+
+                public abstract class C : IFace
+                {
+                    public int P { get; set; }
+                }
+                """);
+        }
+
+        [TestMethod]
+        public async Task TestCSharp_AbstractGetOnlyPropertyChangedToNotAbstractAsync()
+        {
+            await VerifyCS.VerifyCodeFixAsync("""
+                internal interface IFace
+                {
+                    int P { get; }
+                }
+
+                public abstract class C : IFace
+                {
+                    public abstract int [|P|] { [|get|]; }
+                }
+                """,
+                """
+                internal interface IFace
+                {
+                    int P { get; }
+                }
+
+                public abstract class C : IFace
+                {
+                    public int P { get; }
+                }
+                """);
+        }
+
+        [TestMethod]
+        public async Task TestCSharp_VirtualGetOnlyPropertyChangedToNotVirtualAsync()
+        {
+            await VerifyCS.VerifyCodeFixAsync("""
+                internal interface IFace
+                {
+                    int P { get; }
+                }
+
+                public class C : IFace
+                {
+                    public virtual int [|P|] { [|get|] { return 0; } }
+                }
+                """,
+                """
+                internal interface IFace
+                {
+                    int P { get; }
+                }
+
+                public class C : IFace
+                {
+                    public int P { get { return 0; } }
+                }
+                """);
         }
 
         [TestMethod]
@@ -472,7 +554,7 @@ Public Class C
 End Class");
         }
 
-        [TestMethod, Ignore("https://github.com/dotnet/roslyn-analyzers/issues/2285")]
+        [TestMethod, WorkItem(2285, "https://github.com/dotnet/roslyn-analyzers/issues/2285")]
         public async Task TestBasic_AbstractMethodChangedToNotAbstractAsync()
         {
             await VerifyVB.VerifyCodeFixAsync(
@@ -483,7 +565,7 @@ End Interface
 Public MustInherit Class C
     Implements IFace
 
-    Public MustOverride Sub [|M|]() Implements IFace.M
+    Public MustOverride Sub [|M|]() Implements IFace.M ' interface method
 End Class",
 
 @"Friend Interface IFace
@@ -493,9 +575,38 @@ End Interface
 Public MustInherit Class C
     Implements IFace
 
-    Public Sub M() Implements IFace.M
+    Public Sub M() Implements IFace.M ' interface method
     End Sub
 End Class");
+        }
+
+        [TestMethod]
+        public async Task TestBasic_AbstractFunctionChangedToNotAbstractAsync()
+        {
+            await VerifyVB.VerifyCodeFixAsync("""
+                Friend Interface IFace
+                    Function GetValue() As Integer
+                End Interface
+
+                Public MustInherit Class C
+                    Implements IFace
+
+                    Public MustOverride Function [|GetValue|]() As Integer Implements IFace.GetValue
+                End Class
+                """,
+                """
+                Friend Interface IFace
+                    Function GetValue() As Integer
+                End Interface
+
+                Public MustInherit Class C
+                    Implements IFace
+
+                    Public Function GetValue() As Integer Implements IFace.GetValue
+                        Throw New System.NotImplementedException()
+                    End Function
+                End Class
+                """);
         }
     }
 }

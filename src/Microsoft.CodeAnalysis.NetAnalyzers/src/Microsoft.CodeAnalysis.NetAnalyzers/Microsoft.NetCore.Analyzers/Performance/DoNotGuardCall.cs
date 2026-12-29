@@ -198,7 +198,9 @@ namespace Microsoft.NetCore.Analyzers.Performance
                     method.OriginalDefinition.ReturnType.IsAssignableTo(interfaceMethod.ReturnType, compilation);
             }
 
-            var originalDefinitions = method.GetOriginalDefinitions().WhereAsArray(m => method.ReturnType.IsAssignableTo(m.ReturnType, compilation));
+            // Immutable collections expose concrete-returning methods alongside their explicit interface implementations.
+            var originalDefinitions = method.GetOriginalDefinitions(requireInterfaceImplementationMatch: false)
+                .WhereAsArray(m => method.ReturnType.IsAssignableTo(m.ReturnType, compilation));
 
             // For both branches use the original definition as the interface method is non-constructed.
             if (originalDefinitions.Length == 0)

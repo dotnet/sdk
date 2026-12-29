@@ -98,6 +98,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
                 [CollectionSuffix] = ImmutableArray.CreateRange(new[] { "System.Collections.IEnumerable" }),
                 [DictionarySuffix] = ImmutableArray.CreateRange(new[] { "System.Collections.IDictionary", "System.Collections.Generic.IDictionary`2", "System.Collections.Generic.IReadOnlyDictionary`2" }),
                 [EventArgsSuffix] = ImmutableArray.CreateRange(new[] { "System.EventArgs" }),
+                [EventHandlerSuffix] = ImmutableArray.Create("System.MulticastDelegate"),
                 [ExceptionSuffix] = ImmutableArray.CreateRange(new[] { "System.Exception" }),
                 [PermissionSuffix] = ImmutableArray.CreateRange(new[] { "System.Security.IPermission" }),
                 [StreamSuffix] = ImmutableArray.CreateRange(new[] { "System.IO.Stream" }),
@@ -111,7 +112,6 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
             new Dictionary<string, ImmutableArray<string>>
             {
                 [DelegateSuffix] = ImmutableArray.CreateRange(new[] { "System.Delegate", "System.MulticastDelegate" }),
-                [EventHandlerSuffix] = ImmutableArray.CreateRange(new[] { "System.EventHandler" }),
                 [EnumSuffix] = ImmutableArray.CreateRange(new[] { "System.Enum" })
             });
 

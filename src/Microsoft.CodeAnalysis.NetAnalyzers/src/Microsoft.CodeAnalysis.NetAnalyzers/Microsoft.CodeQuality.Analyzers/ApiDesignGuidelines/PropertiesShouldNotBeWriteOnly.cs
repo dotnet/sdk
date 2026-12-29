@@ -86,8 +86,15 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
             {
                 return AddGetterRule;
             }
+
+            // A required init accessor supplies a construction-time value, like a constructor parameter.
+            if (property.IsRequired && property.SetMethod?.IsInitOnly == true)
+            {
+                return null;
+            }
+
             // Otherwise if there is a setter, check for its relative accessibility
-            else if (!property.IsReadOnly && (property.GetMethod!.DeclaredAccessibility < property.SetMethod!.DeclaredAccessibility))
+            if (!property.IsReadOnly && (property.GetMethod!.DeclaredAccessibility < property.SetMethod!.DeclaredAccessibility))
             {
                 return MakeMoreAccessibleRule;
             }

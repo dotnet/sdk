@@ -800,7 +800,7 @@ namespace Analyzer.Utilities.Extensions
                 containingType.DerivesFrom(icriticalNotifyCompletionType);
         }
 
-        public static ImmutableArray<IMethodSymbol> GetOriginalDefinitions(this IMethodSymbol methodSymbol)
+        public static ImmutableArray<IMethodSymbol> GetOriginalDefinitions(this IMethodSymbol methodSymbol, bool requireInterfaceImplementationMatch)
         {
             ImmutableArray<IMethodSymbol>.Builder originalDefinitionsBuilder = ImmutableArray.CreateBuilder<IMethodSymbol>();
 
@@ -822,7 +822,8 @@ namespace Analyzer.Utilities.Extensions
                 .OfType<IMethodSymbol>()
                 .Where(m => methodSymbol.Parameters.Length == m.Parameters.Length
                             && methodSymbol.Arity == m.Arity
-                            && typeSymbol.FindImplementationForInterfaceMember(m) != null));
+                            && typeSymbol.FindImplementationForInterfaceMember(m) is { } implementation
+                            && (!requireInterfaceImplementationMatch || SymbolEqualityComparer.Default.Equals(methodSymbol, implementation))));
 
             return originalDefinitionsBuilder.ToImmutable();
         }
