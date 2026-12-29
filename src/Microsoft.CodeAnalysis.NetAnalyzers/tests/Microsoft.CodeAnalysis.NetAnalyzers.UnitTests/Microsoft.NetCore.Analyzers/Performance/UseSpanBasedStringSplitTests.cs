@@ -161,6 +161,23 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
         }
 
         [TestMethod]
+        public Task CSharp_SplitInLambdaNestedInExpressionTree_NoDiagnostic()
+        {
+            const string code = """
+                using System;
+                using System.Linq;
+                using System.Linq.Expressions;
+
+                public class C
+                {
+                    public Expression<Func<string[], bool>> M() => items => items.Any(s => s.Split(new[] { ',' }, 2)[0] == "a");
+                }
+                """;
+
+            return VerifyCSharpAsync(code);
+        }
+
+        [TestMethod]
         public Task CSharp_SpanBasedSplitUnavailable_NoDiagnostic()
         {
             // MemoryExtensions.Split(ReadOnlySpan<char>, Span<Range>, ...) was added in .NET 8.

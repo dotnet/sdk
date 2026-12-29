@@ -128,7 +128,7 @@ namespace Microsoft.NetCore.Analyzers.Performance
                     !invocation.Arguments.TryGetArgumentForParameterAtIndex(1, out var countArgument) ||
                     IsUnboundedCount(countArgument.Value) ||
                     // Expression trees cannot contain ref structs such as Span<Range> (CS8640).
-                    invocation.IsWithinExpressionTree(linqExpressionType))
+                    IsWithinExpressionTree(invocation, linqExpressionType))
                 {
                     return;
                 }
@@ -152,6 +152,29 @@ namespace Microsoft.NetCore.Analyzers.Performance
 
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Unlike <c>IOperationExtensions.IsWithinExpressionTree</c>, which only looks at the nearest lambda, this checks
+        /// every enclosing lambda, so a delegate lambda nested inside an expression tree is covered too.
+        /// </summary>
+        private static bool IsWithinExpressionTree(IOperation operation, INamedTypeSymbol? linqExpressionType)
+        {
+            if (linqExpressionType is null)
+            {
+                return false;
+            }
+
+            for (IOperation? ancestor = operation.Parent; ancestor is not null; ancestor = ancestor.Parent)
+            {
+                if (ancestor is IAnonymousFunctionOperation &&
+                    linqExpressionType.Equals(ancestor.Parent?.Type?.OriginalDefinition, SymbolEqualityComparer.Default))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
