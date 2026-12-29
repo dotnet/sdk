@@ -323,9 +323,8 @@ namespace Microsoft.NetCore.Analyzers.Performance
                 return;
             }
 
-            // Comparing a string with its own normalized form tests its casing.
-            if ((leftOffendingMethodName != null) != (rightOffendingMethodName != null) &&
-                IsSameReference(
+            // Comparing different casing forms of the same reference is not a case-insensitive comparison.
+            if (IsSameReference(
                     leftOffendingMethodName != null ? leftInvocation?.Instance : binaryOperation.LeftOperand,
                     rightOffendingMethodName != null ? rightInvocation?.Instance : binaryOperation.RightOperand))
             {
@@ -348,6 +347,9 @@ namespace Microsoft.NetCore.Analyzers.Performance
                 (IParameterReferenceOperation a, IParameterReferenceOperation b) => SymbolEqualityComparer.Default.Equals(a.Parameter, b.Parameter),
                 (IFieldReferenceOperation a, IFieldReferenceOperation b) => SymbolEqualityComparer.Default.Equals(a.Field, b.Field) &&
                     (a.Field.IsStatic || IsSameReference(a.Instance, b.Instance)),
+                (IPropertyReferenceOperation { Arguments.IsEmpty: true } a, IPropertyReferenceOperation { Arguments.IsEmpty: true } b) =>
+                    SymbolEqualityComparer.Default.Equals(a.Property, b.Property) &&
+                    (a.Property.IsStatic || IsSameReference(a.Instance, b.Instance)),
                 (IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance },
                  IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance }) => true,
                 _ => false,

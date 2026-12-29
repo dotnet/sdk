@@ -404,12 +404,14 @@ End Class";
 
         [TestMethod]
         [WorkItem(7758, "https://github.com/dotnet/roslyn-analyzers/issues/7758")]
-        public async Task CaseConversionComparedWithOriginalString_NoDiagnostic()
+        public async Task ComparingCasingOfSameReference_NoDiagnostic()
         {
             await VerifyNoDiagnosticVisualBasicAsync("""
                 Imports System.Globalization
 
                 Class C
+                    Public Property Name As String
+
                     Public Function IsLowercase(value As String) As Boolean
                         Return (value).ToLower(CultureInfo.InvariantCulture) = VALUE
                     End Function
@@ -417,6 +419,14 @@ End Class";
                     Public Function HasLowercase(value As String) As Boolean
                         Dim local As String = value
                         Return local <> local.ToUpperInvariant()
+                    End Function
+
+                    Public Function IsNameNotLowercase(item As C) As Boolean
+                        Return item.Name <> item.Name.ToLowerInvariant()
+                    End Function
+
+                    Public Function HasNoCasedLetters(value As String) As Boolean
+                        Return value.ToLowerInvariant() = value.ToUpperInvariant()
                     End Function
                 End Class
                 """);

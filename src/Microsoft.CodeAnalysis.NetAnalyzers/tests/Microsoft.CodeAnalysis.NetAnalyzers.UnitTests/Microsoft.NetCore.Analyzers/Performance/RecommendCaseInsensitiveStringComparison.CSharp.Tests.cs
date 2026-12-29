@@ -497,7 +497,7 @@ class C
 
         [TestMethod]
         [WorkItem(7758, "https://github.com/dotnet/roslyn-analyzers/issues/7758")]
-        public async Task CaseConversionComparedWithOriginalString_NoDiagnostic()
+        public async Task ComparingCasingOfSameReference_NoDiagnostic()
         {
             await VerifyNoDiagnosticCSharpAsync("""
                 using System.Globalization;
@@ -505,6 +505,7 @@ class C
                 class C
                 {
                     private readonly string _name = "NAME";
+                    public string Name { get; set; }
 
                     public bool IsLowercase(string value) =>
                         (value).ToLower(CultureInfo.InvariantCulture) == value;
@@ -516,6 +517,10 @@ class C
                     }
 
                     public bool IsNameLowercase() => _name.ToLowerInvariant() == this._name;
+
+                    public bool IsNameNotLowercase(C item) => item.Name != item.Name.ToLowerInvariant();
+
+                    public bool HasNoCasedLetters(string value) => value.ToLowerInvariant() == value.ToUpperInvariant();
                 }
                 """);
         }
