@@ -27,6 +27,8 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.PointsToAnalysis
             private readonly PooledDictionary<IOperation, ImmutableHashSet<AbstractLocation>.Builder> _escapedOperationLocationsBuilder;
             private readonly PooledDictionary<IOperation, ImmutableHashSet<AbstractLocation>.Builder> _escapedReturnValueLocationsBuilder;
             private readonly PooledDictionary<AnalysisEntity, ImmutableHashSet<AbstractLocation>.Builder> _escapedEntityLocationsBuilder;
+            private PooledDictionary<IOperation, ImmutableHashSet<AbstractLocation>.Builder>? _escapingDelegateLocationsBuilder;
+            private PooledDictionary<IOperation, ImmutableHashSet<AbstractLocation>.Builder>? _capturedReferenceLocationsBuilder;
 
             public PointsToDataFlowOperationVisitor(
                 TrackedEntitiesBuilder trackedEntitiesBuilder,
@@ -55,6 +57,16 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.PointsToAnalysis
 
             public ImmutableDictionary<AnalysisEntity, ImmutableHashSet<AbstractLocation>> GetEscapedLocationsThroughEntitiesMap()
                 => GetEscapedAbstractLocationsMapAndFreeBuilder(_escapedEntityLocationsBuilder);
+
+            public ImmutableDictionary<IOperation, ImmutableHashSet<AbstractLocation>> GetEscapingDelegateLocationsMap()
+                => _escapingDelegateLocationsBuilder is { } builder
+                    ? GetEscapedAbstractLocationsMapAndFreeBuilder(builder)
+                    : ImmutableDictionary<IOperation, ImmutableHashSet<AbstractLocation>>.Empty;
+
+            public ImmutableDictionary<IOperation, ImmutableHashSet<AbstractLocation>> GetCapturedReferenceLocationsMap()
+                => _capturedReferenceLocationsBuilder is { } builder
+                    ? GetEscapedAbstractLocationsMapAndFreeBuilder(builder)
+                    : ImmutableDictionary<IOperation, ImmutableHashSet<AbstractLocation>>.Empty;
 
             private static ImmutableDictionary<T, ImmutableHashSet<AbstractLocation>> GetEscapedAbstractLocationsMapAndFreeBuilder<T>(
                 PooledDictionary<T, ImmutableHashSet<AbstractLocation>.Builder> escapedLocationsBuilder)
@@ -165,7 +177,18 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.PointsToAnalysis
 
             protected override PointsToAbstractValue GetPointsToAbstractValue(IOperation operation) => base.GetCachedAbstractValue(operation);
 
-            protected override PointsToAbstractValue GetAbstractDefaultValue(ITypeSymbol? type) => !PointsToAnalysis.ShouldBeTracked(type, IsDisposable) ? PointsToAbstractValue.NoLocation : PointsToAbstractValue.NullLocation;
+            protected override PointsToAbstractValue GetAbstractDefaultValue(ITypeSymbol? type)
+            {
+                if (!PointsToAnalysis.ShouldBeTracked(type, IsDisposable))
+                {
+                    return PointsToAbstractValue.NoLocation;
+                }
+
+                // A type parameter that can be a value type does not necessarily box to null.
+                return type is ITypeParameterSymbol { IsReferenceType: false }
+                    ? PointsToAbstractValue.Unknown
+                    : PointsToAbstractValue.NullLocation;
+            }
 
             protected override bool HasAnyAbstractValue(PointsToAnalysisData data) => data.HasAnyAbstractValue;
 
@@ -294,6 +317,68 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.PointsToAnalysis
                 return PointsToAbstractValue.Create(location, mayBeNull: true);
             }
 
+            private protected override ImmutableHashSet<AbstractLocation> GetEscapingDelegateLocations(IOperation escape, IOperation instance)
+            {
+                if (!HasEscapedLambdasOrLocalFunctions)
+                {
+                    return ImmutableHashSet<AbstractLocation>.Empty;
+                }
+
+                foreach (var location in GetPointsToAbstractValue(instance).Locations)
+                {
+                    if (location.IsNull || location.IsNoLocation)
+                    {
+                        continue;
+                    }
+
+                    var instanceLocation = PointsToAbstractValue.Create(location, mayBeNull: false);
+                    foreach (var member in GetChildAnalysisEntities(instanceLocation))
+                    {
+                        if (member.Type.TypeKind == TypeKind.Delegate)
+                        {
+                            foreach (var delegateLocation in GetAbstractValue(member).Locations)
+                            {
+                                if (delegateLocation.Creation is IDelegateCreationOperation { Target: IFlowAnonymousFunctionOperation or
+                                    IMethodReferenceOperation { Method.MethodKind: MethodKind.LocalFunction } })
+                                {
+                                    _escapingDelegateLocationsBuilder ??= PooledDictionary<IOperation, ImmutableHashSet<AbstractLocation>.Builder>.GetInstance();
+                                    if (!_escapingDelegateLocationsBuilder.TryGetValue(escape, out var locations))
+                                    {
+                                        locations = ImmutableHashSet.CreateBuilder<AbstractLocation>();
+                                        _escapingDelegateLocationsBuilder.Add(escape, locations);
+                                    }
+
+                                    locations.Add(delegateLocation);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                return _escapingDelegateLocationsBuilder != null && _escapingDelegateLocationsBuilder.TryGetValue(escape, out var escapedLocations)
+                    ? escapedLocations.ToImmutable()
+                    : ImmutableHashSet<AbstractLocation>.Empty;
+            }
+
+            private protected override ImmutableHashSet<AbstractLocation> GetCapturedReferenceLocations(IOperation escape, AnalysisEntity capturedEntity)
+            {
+                var locations = GetAbstractValue(capturedEntity).Locations;
+                if (locations.IsEmpty)
+                {
+                    return locations;
+                }
+
+                _capturedReferenceLocationsBuilder ??= PooledDictionary<IOperation, ImmutableHashSet<AbstractLocation>.Builder>.GetInstance();
+                if (!_capturedReferenceLocationsBuilder.TryGetValue(escape, out var builder))
+                {
+                    builder = ImmutableHashSet.CreateBuilder<AbstractLocation>();
+                    _capturedReferenceLocationsBuilder.Add(escape, builder);
+                }
+
+                builder.UnionWith(locations);
+                return locations;
+            }
+
             protected override void PostProcessArgument(IArgumentOperation operation, bool isEscaped)
             {
                 base.PostProcessArgument(operation, isEscaped);
@@ -399,8 +484,32 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.PointsToAnalysis
                 ref PredicateValueKind predicateValueKind,
                 PointsToAnalysisData targetAnalysisData)
             {
-                if (IsValidValueForPredicateAnalysis(value) &&
-                    AnalysisEntityFactory.TryCreate(target, out var targetEntity) &&
+                if (!IsValidValueForPredicateAnalysis(value))
+                {
+                    return false;
+                }
+
+                if (ContainsNarrowingTryCast(target))
+                {
+                    // A try cast can produce null without changing the operand's null state.
+                    // Use the value of the conversion, but don't update the operand's entity.
+                    if (value != NullAbstractValue.Null)
+                    {
+                        return false;
+                    }
+
+                    var targetNullState = GetNullAbstractValue(target);
+                    if (IsValidValueForPredicateAnalysis(targetNullState))
+                    {
+                        predicateValueKind = (targetNullState == NullAbstractValue.Null) == equals
+                            ? PredicateValueKind.AlwaysTrue
+                            : PredicateValueKind.AlwaysFalse;
+                    }
+
+                    return true;
+                }
+
+                if (AnalysisEntityFactory.TryCreate(target, out var targetEntity) &&
                     ShouldBeTracked(targetEntity))
                 {
                     // Comparison with a non-null value guarantees that we can infer result in only one of the branches.
@@ -428,6 +537,22 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.PointsToAnalysis
                 }
 
                 return false;
+
+                static bool ContainsNarrowingTryCast(IOperation operation)
+                {
+                    operation = operation.WalkDownParentheses();
+                    while (operation is IConversionOperation conversion)
+                    {
+                        if (conversion.IsTryCast && !conversion.Conversion.IsImplicit)
+                        {
+                            return true;
+                        }
+
+                        operation = conversion.Operand.WalkDownParentheses();
+                    }
+
+                    return false;
+                }
             }
 
             private static void SetValueForNullCompareFromPredicate(
@@ -1167,6 +1292,16 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.PointsToAnalysis
 
             public override PointsToAbstractValue GetAssignedValueForPattern(IIsPatternOperation operation, PointsToAbstractValue operandValue)
             {
+                // A union case pattern binds the contained value, not the union itself.
+                if (operation.Pattern is not IDeclarationPatternOperation { MatchesNull: true } &&
+                    operation.Value.Type is { } inputType &&
+                    (inputType.HasAnyAttribute(WellKnownTypeProvider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemRuntimeCompilerServicesUnionAttribute)) ||
+                        (WellKnownTypeProvider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemRuntimeCompilerServicesIUnion) is { } unionInterface &&
+                            inputType.AllInterfaces.Contains(unionInterface, SymbolEqualityComparer.Default))))
+                {
+                    return PointsToAbstractValue.Unknown;
+                }
+
                 var value = base.GetAssignedValueForPattern(operation, operandValue);
 
                 ConversionInference? inference = null;

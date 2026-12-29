@@ -83,6 +83,48 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         }
 
         [TestMethod]
+        [WorkItem(51887, "https://github.com/dotnet/sdk/issues/51887")]
+        public async Task ExtensionReceiver_IsAParameter()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp14,
+                TestCode = """
+                    using System;
+
+                    public static class Extensions
+                    {
+                        extension(string input)
+                        {
+                            public void Check(int minimum)
+                            {
+                                if (input.Length < minimum)
+                                    throw new ArgumentException("Input is too short.", nameof(input));
+                            }
+
+                            public void CheckReceiverOnly()
+                            {
+                                throw {|#0:new ArgumentNullException("wrong")|};
+                            }
+
+                            public static void CheckStatic(int minimum)
+                            {
+                                throw {|#1:new ArgumentNullException("input")|};
+                            }
+                        }
+                    }
+                    """,
+                ExpectedDiagnostics =
+                {
+                    VerifyCS.Diagnostic(InstantiateArgumentExceptionsCorrectlyAnalyzer.RuleIncorrectParameterName)
+                        .WithLocation(0).WithArguments("CheckReceiverOnly", "wrong", "paramName", "ArgumentNullException"),
+                    VerifyCS.Diagnostic(InstantiateArgumentExceptionsCorrectlyAnalyzer.RuleIncorrectParameterName)
+                        .WithLocation(1).WithArguments("CheckStatic", "input", "paramName", "ArgumentNullException"),
+                },
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
         public async Task ArgumentNullException_NameofNonParameter_WarnsAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(@"

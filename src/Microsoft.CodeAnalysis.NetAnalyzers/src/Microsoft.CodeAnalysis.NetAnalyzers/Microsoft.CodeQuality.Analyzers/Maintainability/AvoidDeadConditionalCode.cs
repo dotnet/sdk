@@ -57,6 +57,8 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
 
         protected abstract bool IsSwitchArmExpressionWithWhenClause(SyntaxNode node);
 
+        protected virtual bool IsSubsequentSwitchArmExpression(SyntaxNode node) => false;
+
         public override void Initialize(AnalysisContext context)
         {
             context.EnableConcurrentExecution();
@@ -85,9 +87,13 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                                 op.Kind == OperationKind.Coalesce ||
                                 op.Kind == OperationKind.ConditionalAccess ||
                                 op.Kind == OperationKind.IsNull ||
-                                op.Kind == OperationKind.IsPattern)
-                                && (op.Parent is not IArgumentOperation { Parent: IInvocationOperation invocation } ||
-                                    !debugAssertMethods.Contains(invocation.TargetMethod, SymbolEqualityComparer.Default));
+                                op.Kind == OperationKind.IsPattern ||
+                                GetNullableHasValueInstance(op) != null)
+                                && !IsDebugAssertArgument(op);
+
+                        bool IsDebugAssertArgument(IOperation op) =>
+                            op.Parent is IArgumentOperation { Parent: IInvocationOperation invocation } &&
+                            debugAssertMethods.Contains(invocation.TargetMethod, SymbolEqualityComparer.Default);
 
                         if (HasAnalyzableOperation(operationRoot))
                         {
@@ -123,6 +129,12 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                                         continue;
                                     }
 
+                                    // Assertions are exempt even when another operation in the block triggers analysis.
+                                    if (IsDebugAssertArgument(operation))
+                                    {
+                                        continue;
+                                    }
+
                                     switch (operation.Kind)
                                     {
                                         case OperationKind.BinaryOperator:
@@ -131,6 +143,20 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                                             if (predicateKind != PredicateValueKind.Unknown &&
                                                 (binaryOperation.LeftOperand is not IBinaryOperation leftBinary || GetPredicateKind(leftBinary) == PredicateValueKind.Unknown) &&
                                                 (binaryOperation.RightOperand is not IBinaryOperation rightBinary || GetPredicateKind(rightBinary) == PredicateValueKind.Unknown))
+                                            {
+                                                ReportAlwaysTrueFalseOrNullDiagnostic(operation, predicateKind);
+                                            }
+
+                                            break;
+
+                                        case OperationKind.PropertyReference when GetNullableHasValueInstance(operation) is { } nullableInstance:
+                                            predicateKind = pointsToAnalysisResult[nullableInstance].NullState switch
+                                            {
+                                                NullAbstractValue.Null => PredicateValueKind.AlwaysFalse,
+                                                NullAbstractValue.NotNull => PredicateValueKind.AlwaysTrue,
+                                                _ => PredicateValueKind.Unknown,
+                                            };
+                                            if (predicateKind != PredicateValueKind.Unknown)
                                             {
                                                 ReportAlwaysTrueFalseOrNullDiagnostic(operation, predicateKind);
                                             }
@@ -149,12 +175,10 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                                         case OperationKind.IsPattern:
                                             predicateKind = GetPredicateKind(operation);
 
-                                            // We bail out for lowered IsPatternOperation generated for a switch arm expression with a when clause.
-                                            // We currently perform syntactic checks as the switch arm and when clause are split into
-                                            // multiple basic blocks and control flow branches during CFG generation.
-                                            // TODO: Consider if we can harden this validation without relying on syntactic checks.
+                                            // A lowered pattern test can omit the arm's guard or only be true because an earlier arm did not match.
                                             if (predicateKind != PredicateValueKind.Unknown &&
-                                                !IsSwitchArmExpressionWithWhenClause(operation.Syntax))
+                                                !IsSwitchArmExpressionWithWhenClause(operation.Syntax) &&
+                                                (predicateKind != PredicateValueKind.AlwaysTrue || !IsSubsequentSwitchArmExpression(operation.Syntax)))
                                             {
                                                 ReportAlwaysTrueFalseOrNullDiagnostic(operation, predicateKind);
                                             }
@@ -177,6 +201,19 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
 
                                                 default:
                                                     continue;
+                                            }
+
+                                            // Coalescing to the underlying type's default is a way to unwrap a nullable value.
+                                            if (predicateKind == PredicateValueKind.AlwaysFalse &&
+                                                ((IIsNullOperation)operation).Operand.Type.GetNullableValueTypeUnderlyingType() is { } underlyingType &&
+                                                cfg.OriginalOperation.SemanticModel?.GetOperation(operation.Syntax, operationBlockContext.CancellationToken).WalkUpParentheses() is { } originalValue &&
+                                                originalValue.Parent is ICoalesceOperation coalesce &&
+                                                coalesce.Value == originalValue &&
+                                                SymbolEqualityComparer.Default.Equals(coalesce.WhenNull.Type, underlyingType) &&
+                                                coalesce.WhenNull.WalkDownConversion(static conversion => conversion.IsImplicit && !conversion.Conversion.IsUserDefined) is IDefaultValueOperation fallback &&
+                                                SymbolEqualityComparer.Default.Equals(fallback.Type, underlyingType))
+                                            {
+                                                continue;
                                             }
 
                                             // Skip IsNull operations in compiler generated finally region for using statement
@@ -281,5 +318,15 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                 });
             });
         }
+
+        private static IOperation? GetNullableHasValueInstance(IOperation operation) =>
+            operation is IPropertyReferenceOperation
+            {
+                Property:
+                {
+                    Name: nameof(Nullable<int>.HasValue),
+                    ContainingType.OriginalDefinition.SpecialType: SpecialType.System_Nullable_T,
+                },
+            } property ? property.Instance : null;
     }
 }

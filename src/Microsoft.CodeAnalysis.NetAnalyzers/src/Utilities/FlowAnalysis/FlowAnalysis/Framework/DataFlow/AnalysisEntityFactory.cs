@@ -247,10 +247,14 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                     type = variableDeclarator.Symbol.Type;
                     break;
 
-                case IDeclarationPatternOperation declarationPattern:
-                    var declaredLocal = declarationPattern.DeclaredSymbol as ILocalSymbol;
+                case IDeclarationPatternOperation { DeclaredSymbol: ILocalSymbol declaredLocal }:
                     symbol = declaredLocal;
-                    type = declaredLocal?.Type;
+                    type = declaredLocal.Type;
+                    break;
+
+                case IRecursivePatternOperation { DeclaredSymbol: ILocalSymbol recursiveLocal }:
+                    symbol = recursiveLocal;
+                    type = recursiveLocal.Type;
                     break;
 
                 default:

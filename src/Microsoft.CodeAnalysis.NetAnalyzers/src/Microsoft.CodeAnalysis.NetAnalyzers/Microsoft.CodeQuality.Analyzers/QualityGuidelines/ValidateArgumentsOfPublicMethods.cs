@@ -45,7 +45,8 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines
                 {
                     // Analyze externally visible methods with reference type parameters.
                     if (operationBlockContext.OwningSymbol is not IMethodSymbol containingMethod ||
-                        !containingMethod.Parameters.Any(p => p.Type.IsReferenceType) ||
+                        !(containingMethod.Parameters.Any(p => p.Type.IsReferenceType) ||
+                            containingMethod.GetExtensionBlockReceiver()?.Type.IsReferenceType == true) ||
                         !operationBlockContext.Options.MatchesConfiguredVisibility(Rule, containingMethod, operationBlockContext.Compilation) ||
                         operationBlockContext.Options.IsConfiguredToSkipAnalysis(Rule, containingMethod, operationBlockContext.Compilation))
                     {
@@ -103,8 +104,8 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines
                             SyntaxNode node = kvp.Value;
 
                             // Check if user has configured to skip extension method 'this' parameter analysis.
-                            if (containingMethod.IsExtensionMethod &&
-                                Equals(containingMethod.Parameters[0], parameter))
+                            if (containingMethod.IsExtensionMethod && Equals(containingMethod.Parameters[0], parameter) ||
+                                Equals(containingMethod.GetExtensionBlockReceiver(), parameter))
                             {
                                 bool excludeThisParameterOption = operationBlockContext.Options.GetBoolOptionValue(
                                     optionName: EditorConfigOptionNames.ExcludeExtensionMethodThisParameter,

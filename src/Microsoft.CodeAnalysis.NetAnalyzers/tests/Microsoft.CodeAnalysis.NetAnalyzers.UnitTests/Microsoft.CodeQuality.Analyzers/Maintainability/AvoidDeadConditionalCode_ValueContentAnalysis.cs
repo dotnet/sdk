@@ -13,6 +13,9 @@ using CSharpLanguageVersion = Microsoft.CodeAnalysis.CSharp.LanguageVersion;
 using VerifyCS = Test.Utilities.CSharpCodeFixVerifier<
     Microsoft.CodeQuality.CSharp.Analyzers.Maintainability.CSharpAvoidDeadConditionalCode,
     Microsoft.CodeAnalysis.Testing.EmptyCodeFixProvider>;
+using VerifyVB = Test.Utilities.VisualBasicCodeFixVerifier<
+    Microsoft.CodeQuality.VisualBasic.Analyzers.Maintainability.BasicAvoidDeadConditionalCode,
+    Microsoft.CodeAnalysis.Testing.EmptyCodeFixProvider>;
 
 namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
 {
@@ -117,6 +120,46 @@ Module Test
 End Module",
             // Test0.vb(6,16): warning CA1508: 'param3 = 3' is always 'True'. Remove or refactor the condition(s) to avoid dead code.
             GetBasicResultAt(6, 16, "param3 = 3", "True"));
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod, WorkItem(6401, "https://github.com/dotnet/roslyn-analyzers/issues/6401")]
+        public async Task NumericConstantConvertedToLong_CSharpAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                class C
+                {
+                    bool Known()
+                    {
+                        const long value = 10;
+                        return {|#0:value + 50 == value|};
+                    }
+
+                    bool Unknown(long value) => value + 50 == 10;
+                }
+                """,
+                VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule)
+                    .WithLocation(0).WithArguments("value + 50 == value", "false"));
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod, WorkItem(6401, "https://github.com/dotnet/roslyn-analyzers/issues/6401")]
+        public async Task NumericConstantConvertedToLong_VisualBasicAsync()
+        {
+            await VerifyBasicAnalyzerAsync("""
+                Class C
+                    Function Known() As Boolean
+                        Const value As Long = 10
+                        Return {|#0:value + 50 = value|}
+                    End Function
+
+                    Function Unknown(value As Long) As Boolean
+                        Return value + 50 = 10
+                    End Function
+                End Class
+                """,
+                VerifyVB.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule)
+                    .WithLocation(0).WithArguments("value + 50 = value", "False"));
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
@@ -3753,6 +3796,66 @@ public static class C
     }
 }
 ");
+        }
+
+        [TestMethod]
+        [WorkItem(6991, "https://github.com/dotnet/roslyn-analyzers/issues/6991")]
+        public async Task NegativeConstantIsDistinctFromItsOperand_CSharpAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                class C
+                {
+                    public static bool IsNegative(string value)
+                    {
+                        int sign = 1;
+                        if (string.CompareOrdinal(value, 0, "-", 0, 1) == 0)
+                            sign = -1;
+
+                        return sign == -1;
+                    }
+
+                    public static bool IsPositiveOne()
+                    {
+                        int sign = 1;
+                        return {|#0:sign == -1|};
+                    }
+
+                    public static bool HasNegativeSign()
+                    {
+                        int sign = 1;
+                        int negated = -sign;
+                        return negated == 1;
+                    }
+                }
+                """, VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule).WithLocation(0).WithArguments("sign == -1", "false"));
+        }
+
+        [TestMethod]
+        [WorkItem(6991, "https://github.com/dotnet/roslyn-analyzers/issues/6991")]
+        public async Task NegativeConstantIsDistinctFromItsOperand_VisualBasicAsync()
+        {
+            await VerifyBasicAnalyzerAsync("""
+                Class C
+                    Public Shared Function IsNegative(value As String) As Boolean
+                        Dim sign As Integer = 1
+                        If String.CompareOrdinal(value, 0, "-", 0, 1) = 0 Then
+                            sign = -1
+                        End If
+                        Return sign = -1
+                    End Function
+
+                    Public Shared Function IsPositiveOne() As Boolean
+                        Dim sign As Integer = 1
+                        Return {|#0:sign = -1|}
+                    End Function
+
+                    Public Shared Function HasNegativeSign() As Boolean
+                        Dim sign As Integer = 1
+                        Dim negated As Integer = -sign
+                        Return negated = 1
+                    End Function
+                End Class
+                """, VerifyVB.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule).WithLocation(0).WithArguments("sign = -1", "False"));
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]

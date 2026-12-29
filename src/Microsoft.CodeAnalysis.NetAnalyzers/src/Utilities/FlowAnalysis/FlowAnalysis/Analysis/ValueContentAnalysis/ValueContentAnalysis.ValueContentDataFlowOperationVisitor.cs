@@ -64,9 +64,9 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.ValueContentAnalysis
                 => CurrentAnalysisData.TryGetValue(analysisEntity, out var value) ? value : ValueDomain.UnknownOrMayBeValue;
 
             protected override ValueContentAbstractValue GetAbstractDefaultValue(ITypeSymbol? type)
-                => type != null && !type.CanHoldNullValue() ?
-                   ValueContentAbstractValue.DoesNotContainLiteralOrNonLiteralState :
-                   ValueContentAbstractValue.ContainsNullLiteralState;
+                => type != null && (!type.CanHoldNullValue() || type is ITypeParameterSymbol { IsReferenceType: false })
+                    ? ValueContentAbstractValue.MayBeContainsNonLiteralState
+                    : ValueContentAbstractValue.ContainsNullLiteralState;
 
             protected override bool HasAnyAbstractValue(ValueContentAnalysisData data)
                 => data.HasAnyAbstractValue;
@@ -218,6 +218,22 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.ValueContentAnalysis
                 }
 
                 return ValueDomain.UnknownOrMayBeValue;
+            }
+
+            public override ValueContentAbstractValue VisitConversion(IConversionOperation operation, object? argument)
+            {
+                // Use the converted constant rather than a value boxed as the operand type.
+                return operation.Conversion.IsNumeric && operation.ConstantValue.HasValue
+                    ? DefaultVisit(operation, argument)
+                    : base.VisitConversion(operation, argument);
+            }
+
+            public override ValueContentAbstractValue VisitUnaryOperatorCore(IUnaryOperation operation, object? argument)
+            {
+                // Use the compiler's folded value for negation rather than the operand's value.
+                return operation.OperatorKind == UnaryOperatorKind.Minus
+                    ? DefaultVisit(operation, argument)
+                    : base.VisitUnaryOperatorCore(operation, argument);
             }
 
             public override ValueContentAbstractValue VisitBinaryOperatorCore(IBinaryOperation operation, object? argument)

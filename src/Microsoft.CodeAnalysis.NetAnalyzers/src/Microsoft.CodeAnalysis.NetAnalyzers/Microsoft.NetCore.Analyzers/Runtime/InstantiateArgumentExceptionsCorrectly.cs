@@ -142,7 +142,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime
              context.Options.MatchesConfiguredVisibility(RuleIncorrectParameterName, owningSymbol, context.Compilation,
                  defaultRequiredVisibility: SymbolVisibilityGroup.All);
 
-        private static bool HasParameters(ISymbol owningSymbol) => !owningSymbol.GetParameters().IsEmpty;
+        private static bool HasParameters(ISymbol owningSymbol) =>
+            !owningSymbol.GetParameters().IsEmpty || owningSymbol.GetExtensionBlockReceiver() is not null;
 
         private static Diagnostic? CheckArgument(
             ISymbol targetSymbol,
@@ -247,24 +248,16 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
         private static bool MatchesParameterCore(ISymbol? symbol, string stringArgumentValue, bool strict)
         {
+            if (symbol.GetExtensionBlockReceiver() is { } receiver && MatchesParameterName(receiver.Name, stringArgumentValue, strict))
+            {
+                return true;
+            }
+
             foreach (IParameterSymbol parameter in symbol.GetParameters())
             {
-                // If the parameter name matches exactly, it's a match.
-                if (parameter.Name == stringArgumentValue)
+                if (MatchesParameterName(parameter.Name, stringArgumentValue, strict))
                 {
                     return true;
-                }
-
-                if (!strict)
-                {
-                    // If the string argument begins with the parameter name followed by punctuation, it's also considered a match.
-                    // e.g. "arg.Length", "arg[0]", etc.
-                    if (stringArgumentValue.Length > parameter.Name.Length &&
-                        stringArgumentValue.StartsWith(parameter.Name, StringComparison.Ordinal) &&
-                        char.IsPunctuation(stringArgumentValue, parameter.Name.Length))
-                    {
-                        return true;
-                    }
                 }
             }
 
@@ -284,6 +277,13 @@ namespace Microsoft.NetCore.Analyzers.Runtime
 
             return false;
         }
+
+        private static bool MatchesParameterName(string parameterName, string stringArgumentValue, bool strict) =>
+            stringArgumentValue == parameterName ||
+            // A parameter name followed by punctuation is also valid for paramName (e.g. "arg.Length").
+            (!strict && stringArgumentValue.Length > parameterName.Length &&
+                stringArgumentValue.StartsWith(parameterName, StringComparison.Ordinal) &&
+                char.IsPunctuation(stringArgumentValue, parameterName.Length));
 
         private static bool MatchesAssociatedSymbol(ISymbol targetSymbol, string stringArgument)
             => targetSymbol.IsAccessorMethod() &&

@@ -13,5 +13,9 @@ namespace Microsoft.CodeQuality.CSharp.Analyzers.Maintainability
     {
         protected override bool IsSwitchArmExpressionWithWhenClause(SyntaxNode node)
             => node is SwitchExpressionArmSyntax switchArm && switchArm.WhenClause != null;
+
+        protected override bool IsSubsequentSwitchArmExpression(SyntaxNode node)
+            => node is SwitchExpressionArmSyntax { Parent: SwitchExpressionSyntax switchExpression } switchArm &&
+                switchExpression.Arms[0] != switchArm;
     }
 }

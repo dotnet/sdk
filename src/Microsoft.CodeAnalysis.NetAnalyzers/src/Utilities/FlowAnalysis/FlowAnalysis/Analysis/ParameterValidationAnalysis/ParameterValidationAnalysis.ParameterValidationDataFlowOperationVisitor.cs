@@ -60,10 +60,19 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.ParameterValidationAnalys
 
             private bool IsTrackedLocation(AbstractLocation location)
             {
-                return CurrentAnalysisData.ContainsKey(location) ||
-                    location.Symbol is IParameterSymbol parameter &&
-                    parameter.Type.IsReferenceType &&
-                    Equals(parameter.ContainingSymbol, GetBottomOfStackOwningSymbol());
+                if (CurrentAnalysisData.ContainsKey(location))
+                {
+                    return true;
+                }
+
+                if (location.Symbol is not IParameterSymbol parameter || !parameter.Type.IsReferenceType)
+                {
+                    return false;
+                }
+
+                var owningSymbol = GetBottomOfStackOwningSymbol();
+                return Equals(parameter.ContainingSymbol, owningSymbol) ||
+                    Equals(parameter, owningSymbol.GetExtensionBlockReceiver());
 
                 ISymbol GetBottomOfStackOwningSymbol()
                 {
