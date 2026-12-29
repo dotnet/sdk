@@ -1,6 +1,7 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.CommandLine.Completions;
 using Microsoft.DotNet.Cli.Commands.Hidden.Complete;
 using Microsoft.DotNet.Cli.NuGetPackageDownloader;
 
@@ -11,6 +12,36 @@ namespace Microsoft.DotNet.Tests.Commands
     {
         public CompleteCommandTests()
         {
+        }
+
+        [TestMethod]
+        [DataRow("ordinary ' \" $ ` \\ label", "ordinary ' \" $ ` \\ label")]
+        [DataRow("line\r\nbreak", "line break")]
+        [DataRow("carriage\rreturn", "carriage return")]
+        [DataRow("line\nfeed", "line feed")]
+        [DataRow("tab\tvalue", "tab value")]
+        [DataRow("a\r\nb\rc\nd\te", "a b c d e")]
+        [DataRow("\r\n\r\n\t", "   ")]
+        [DataRow("", "")]
+        public void CompletionOutputPreservesOneRecordPerLabel(string label, string expected)
+        {
+            var reporter = new BufferedReporter();
+
+            CompleteCommand.WriteCompletions(
+                [new CompletionItem(label, insertText: "different insertion"), new CompletionItem("next")],
+                reporter);
+
+            reporter.Lines.Should().Equal(expected, "next");
+        }
+
+        [TestMethod]
+        public void EmptyCompletionsProduceNoOutput()
+        {
+            var reporter = new BufferedReporter();
+
+            CompleteCommand.WriteCompletions([], reporter);
+
+            reporter.Lines.Should().BeEmpty();
         }
 
         [TestMethod]
