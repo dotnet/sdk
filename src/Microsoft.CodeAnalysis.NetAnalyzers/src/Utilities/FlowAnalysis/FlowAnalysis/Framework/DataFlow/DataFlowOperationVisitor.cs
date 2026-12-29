@@ -1912,11 +1912,16 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             Debug.Assert(operation.IsComparisonOperator());
             Debug.Assert(FlowBranchConditionKind != ControlFlowConditionKind.None);
 
-            // User-defined equality need not follow built-in value or null comparison rules.
-            if (operation.OperatorMethod?.ContainingType.SpecialType == SpecialType.None)
+            // User-defined equality need not follow built-in value comparison rules, but comparing to null remains a null check.
+            if (operation.OperatorMethod?.ContainingType.SpecialType == SpecialType.None &&
+                !IsNullConstant(operation.LeftOperand) &&
+                !IsNullConstant(operation.RightOperand))
             {
                 return PredicateValueKind.Unknown;
             }
+
+            static bool IsNullConstant(IOperation operand)
+                => operand.ConstantValue is { HasValue: true, Value: null };
 
             var leftType = operation.LeftOperand.Type;
             var leftConstantValueOpt = operation.LeftOperand.ConstantValue;
@@ -2282,7 +2287,15 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         protected virtual void ApplyInterproceduralAnalysisResult(TAnalysisData resultData, bool isLambdaOrLocalFunction, bool hasDelegateTypeArgument, TAnalysisResult analysisResult, bool initialDataIsTrimmed)
             => CurrentAnalysisData = resultData;
 
-        private void ApplyInterproceduralAnalysisDataForUnhandledThrowOperations(Dictionary<ThrownExceptionInfo, TAnalysisData> interproceduralUnhandledThrowOperationsData)
+        /// <summary>
+        /// Removes state from an interprocedural exception path that the caller cannot observe,
+        /// such as objects created by the callee that are never returned to the caller when it throws.
+        /// </summary>
+        protected virtual void RemoveCalleeOnlyDataFromUnhandledExceptionData(TAnalysisData analysisDataAtException, IOperation invocation)
+        {
+        }
+
+        private void ApplyInterproceduralAnalysisDataForUnhandledThrowOperations(Dictionary<ThrownExceptionInfo, TAnalysisData> interproceduralUnhandledThrowOperationsData, IOperation invocation)
         {
             if (interproceduralUnhandledThrowOperationsData.Count == 0)
             {
@@ -2298,6 +2311,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 
                 // Used cloned analysis data
                 var clonedAnalysisDataAtException = GetClonedAnalysisData(analysisDataAtException);
+                RemoveCalleeOnlyDataFromUnhandledExceptionData(clonedAnalysisDataAtException, invocation);
 
                 ApplyInterproceduralAnalysisDataForUnhandledThrowOperation(adjustedExceptionInfo, clonedAnalysisDataAtException);
             }
@@ -2457,7 +2471,7 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                     // Apply any interprocedural analysis data for unhandled exceptions paths.
                     if (analysisResult.AnalysisDataForUnhandledThrowOperations is Dictionary<ThrownExceptionInfo, TAnalysisData> interproceduralUnhandledThrowOperationsDataOpt)
                     {
-                        ApplyInterproceduralAnalysisDataForUnhandledThrowOperations(interproceduralUnhandledThrowOperationsDataOpt);
+                        ApplyInterproceduralAnalysisDataForUnhandledThrowOperations(interproceduralUnhandledThrowOperationsDataOpt, originalOperation);
                     }
 
                     if (analysisResult.TaskWrappedValuesMap is Dictionary<PointsToAbstractValue, TAbstractAnalysisValue> taskWrappedValuesMap)

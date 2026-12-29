@@ -80,6 +80,25 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
         }
 
         [TestMethod]
+        public async Task RepeatedNullCheckWithUserDefinedEqualityOperatorAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+
+                public class C
+                {
+                    public static int M(Type type)
+                    {
+                        if (type == null)
+                            return 0;
+
+                        return {|#0:type == null|} ? 1 : 2;
+                    }
+                }
+                """, VerifyCS.Diagnostic(AvoidDeadConditionalCode.AlwaysTrueFalseOrNullRule).WithLocation(0).WithArguments("type == null", "false"));
+        }
+
+        [TestMethod]
         [WorkItem(57085, "https://github.com/dotnet/sdk/issues/57085")]
         public async Task DeclarationPatternOnUnionCanMatchEitherCaseAsync()
         {

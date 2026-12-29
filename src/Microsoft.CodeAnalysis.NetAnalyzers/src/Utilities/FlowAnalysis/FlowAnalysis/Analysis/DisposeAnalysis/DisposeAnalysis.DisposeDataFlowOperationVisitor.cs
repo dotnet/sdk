@@ -213,6 +213,18 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.DisposeAnalysis
             protected override bool Equals(DisposeAnalysisData value1, DisposeAnalysisData value2)
                 => EqualsHelper(value1, value2);
 
+            protected override void RemoveCalleeOnlyDataFromUnhandledExceptionData(DisposeAnalysisData analysisDataAtException, IOperation invocation)
+            {
+                // The caller never receives objects allocated by a callee that throws; the callee owns them.
+                foreach (var location in analysisDataAtException.Keys.ToArray())
+                {
+                    if (location.CreationCallStack.Contains(invocation))
+                    {
+                        analysisDataAtException.Remove(location);
+                    }
+                }
+            }
+
             #region Visitor methods
             public override DisposeAbstractValue DefaultVisit(IOperation operation, object? argument)
             {

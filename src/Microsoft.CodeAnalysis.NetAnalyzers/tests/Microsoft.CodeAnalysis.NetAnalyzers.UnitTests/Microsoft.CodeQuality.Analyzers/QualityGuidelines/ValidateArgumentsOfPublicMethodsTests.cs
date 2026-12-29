@@ -153,6 +153,25 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
         }
 
         [TestMethod]
+        public async Task NullCheckWithUserDefinedEqualityOperatorValidatesArgumentAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+                using System.Diagnostics;
+
+                public class C
+                {
+                    public string AssertNotNull(Type type, Version version)
+                    {
+                        Debug.Assert(type != null);
+                        Debug.Assert(null != version);
+                        return type.Name + version.Major;
+                    }
+                }
+                """);
+        }
+
+        [TestMethod]
         [WorkItem(6990, "https://github.com/dotnet/roslyn-analyzers/issues/6990")]
         public async Task NotNullWhenValidatesTheMatchingBranchVisualBasicAsync()
         {
