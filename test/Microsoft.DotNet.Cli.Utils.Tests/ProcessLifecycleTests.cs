@@ -393,17 +393,25 @@ public class ProcessLifecycleTests : SdkTest
 
         using Process reaperParent = StartChild(
             ProcessLifecycleTestMode.ReaperParent,
-            testDirectory.Path);
+            testDirectory.Path,
+            redirectStandardOutput: true);
+        Task<string> reaperParentOutput = reaperParent.StandardOutput.ReadToEndAsync(TestContext.CancellationToken);
 
         WaitForMarker(testDirectory.Path, "reaper-ready");
         reaperParent.SafeHandle.Signal(PosixSignal.SIGTERM).Should().BeTrue();
         WaitForMarker(testDirectory.Path, "forwarded");
         reaperParent.WaitForExit(s_waitTimeout).Should().BeTrue();
         reaperParent.ExitCode.Should().Be(43);
+        reaperParentOutput.Wait(s_waitTimeout, TestContext.CancellationToken).Should().BeTrue();
+        reaperParentOutput.Result.Should().MatchRegex(
+            @"Forwarded SIGTERM to child process \d+, which exited after \d+ ms\. Exit code: 43\.");
 
         using Process uncooperativeReaperParent = StartChild(
             ProcessLifecycleTestMode.UncooperativeReaperParent,
-            testDirectory.Path);
+            testDirectory.Path,
+            redirectStandardOutput: true);
+        Task<string> uncooperativeReaperParentOutput =
+            uncooperativeReaperParent.StandardOutput.ReadToEndAsync(TestContext.CancellationToken);
 
         WaitForMarker(testDirectory.Path, "reaper-ready");
         Stopwatch stopwatch = Stopwatch.StartNew();
@@ -411,6 +419,30 @@ public class ProcessLifecycleTests : SdkTest
         uncooperativeReaperParent.WaitForExit(s_waitTimeout).Should().BeTrue();
         uncooperativeReaperParent.ExitCode.Should().NotBe(0);
         stopwatch.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(2));
+        uncooperativeReaperParentOutput.Wait(s_waitTimeout, TestContext.CancellationToken).Should().BeTrue();
+        uncooperativeReaperParentOutput.Result.Should().MatchRegex(
+            @"Forwarded SIGTERM to child process \d+, which did not exit within 1000 ms\. " +
+            @"Killed it and its descendants\. Exit code: 137, terminated by SIGKILL\.");
+    }
+
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    public void BlockedVerboseOutputDoesNotPreventExitAfterReapingChild()
+    {
+        var testDirectory = TestAssetsManager.CreateTestDirectory();
+        using Process reaperParent = StartChild(ProcessLifecycleTestMode.BlockedOutputReaperParent, testDirectory.Path);
+        try
+        {
+            WaitForMarker(testDirectory.Path, "reaper-ready");
+            reaperParent.SafeHandle.Signal(PosixSignal.SIGTERM).Should().BeTrue();
+            WaitForMarker(testDirectory.Path, "blocked-before-exit");
+            reaperParent.WaitForExit(s_waitTimeout).Should().BeTrue();
+            reaperParent.ExitCode.Should().Be(43);
+        }
+        finally
+        {
+            StopChild(reaperParent);
+        }
     }
 
     [TestMethod]
@@ -512,12 +544,23 @@ public class ProcessLifecycleTests : SdkTest
     }
 
     private static Process StartChild(ProcessLifecycleTestMode childMode, string testDirectory, params string[] additionalArguments)
+        => StartChild(childMode, testDirectory, redirectStandardOutput: false, additionalArguments);
+
+    private static Process StartChild(
+        ProcessLifecycleTestMode childMode,
+        string testDirectory,
+        bool redirectStandardOutput,
+        params string[] additionalArguments)
     {
         string markerPath = GetMarkerPath(testDirectory);
         File.Delete(markerPath);
         File.Delete(markerPath + ".signal-1");
         File.Delete(markerPath + ".signal-2");
         Process process = CreateChildProcess(childMode, testDirectory, additionalArguments);
+
+        // The verbose output shows how the child's own child process was terminated.
+        process.StartInfo.Environment["DOTNET_CLI_CONTEXT_VERBOSE"] = bool.TrueString;
+        process.StartInfo.RedirectStandardOutput = redirectStandardOutput;
         process.Start();
         return process;
     }

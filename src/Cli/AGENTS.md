@@ -48,7 +48,9 @@ before bounded forceful termination.
 `ProcessReaper.cs` owns child-process signal forwarding and cleanup; do not add a
 competing command-line termination handler for those signals. In particular, `Command`
 must not kill the child when SIGTERM triggers forceful cancellation; it keeps waiting so
-the reaper's process-exit handler can forward SIGTERM before escalating. MSBuild operations use a
+the reaper's process-exit handler can forward SIGTERM before escalating. Console output from
+that handler must follow the signal, wait, and kill, and must be bounded, because a blocked
+write would otherwise keep the CLI from exiting. MSBuild operations use a
 two-second soft-cancellation override so submissions and loggers, including binary
 loggers, can finish cancellation cleanup; a second Ctrl+C or SIGTERM still bypasses it.
 MTP test execution suspends the automatic deadline while running test applications so

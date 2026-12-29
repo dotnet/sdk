@@ -32,6 +32,10 @@ internal class ProcessReaper : IDisposable
 {
 #if !TARGET_WINDOWS && NET
     private static readonly TimeSpan s_forcefulSigTermGracePeriod = TimeSpan.FromSeconds(1);
+
+    // Spent only when the write is blocked. Long enough for a busy machine to schedule the write,
+    // and together with the grace period shorter than the 5 seconds dotnet-watch waits before SIGKILL.
+    private static readonly TimeSpan s_exitDiagnosticTimeout = TimeSpan.FromSeconds(2);
 #endif
     private readonly Process _process;
 
@@ -224,7 +228,7 @@ internal class ProcessReaper : IDisposable
 
                     // The child shares this process's output, so the diagnostic names it. It is
                     // written last, so a blocked console write can't delay the signal, the wait
-                    // or the kill.
+                    // or the kill, and can delay the exit only briefly.
                     int processId = _process.Id;
                     string diagnostic;
 
@@ -265,19 +269,59 @@ internal class ProcessReaper : IDisposable
                         Environment.ExitCode = exitStatus.ExitCode;
                     }
 
-                    Reporter.Verbose.WriteLine(diagnostic);
+                    // The exit code alone can't tell a child that handled SIGTERM from one that the
+                    // signal terminated: both can report 143.
+                    string terminatedBy = exitStatus.Signal is { } signal ? $", terminated by {signal}" : "";
+                    WriteVerboseBeforeExit($"{diagnostic} Exit code: {exitStatus.ExitCode}{terminatedBy}.");
                 }
                 catch (InvalidOperationException)
                 {
                     // The process hasn't started yet, or no exit code is available;
                     // nothing to signal or wait for.
                 }
-                catch (Win32Exception)
+                catch (Win32Exception ex)
                 {
                     // The signal could not be delivered (for example, insufficient
                     // permissions). Don't wait on a process we couldn't signal.
+                    WriteVerboseBeforeExit($"Exception forwarding SIGTERM to child process {_process.Id}:\n{ex}");
                 }
             }
+        }
+
+        /// <summary>
+        ///  Writes a verbose message without letting a blocked write keep this process from exiting.
+        /// </summary>
+        /// <remarks>
+        ///  <para>
+        ///   The write blocks if nothing reads this process's output, or if another thread is blocked
+        ///   in a <see cref="Reporter"/> write and so holds the lock that all reporters share.
+        ///  </para>
+        /// </remarks>
+        private static void WriteVerboseBeforeExit(string message)
+        {
+            // Checked here because the null reporter used otherwise takes the shared lock too.
+            if (!CommandLoggingContext.IsVerbose)
+            {
+                return;
+            }
+
+            Thread writer = new(() =>
+            {
+                try
+                {
+                    Reporter.Verbose.WriteLine(message);
+                }
+                catch (IOException)
+                {
+                    // The output is gone. An unhandled exception here would replace the exit code.
+                }
+            })
+            {
+                IsBackground = true
+            };
+
+            writer.Start();
+            writer.Join(s_exitDiagnosticTimeout);
         }
     }
 #endif

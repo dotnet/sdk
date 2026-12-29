@@ -144,7 +144,7 @@ public class Command(Process? process, bool trimTrailingNewlines = false, IDicti
                             TerminateProcess(reaper, _process);
 
                             // Log after killing, so a blocked console write can't delay the kill.
-                            if (_logProcess)
+                            if (_logProcess && CommandLoggingContext.IsVerbose)
                             {
                                 Reporter.Verbose.WriteLine($"Killed child process {_process.Id} because cancellation was requested.");
                             }

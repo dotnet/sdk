@@ -50,6 +50,14 @@ public static partial class ProcessLifecycleTestApp
             return 0;
         }
 
+        if (childMode == ProcessLifecycleTestMode.BlockedOutputReaperParent)
+        {
+            CommandLoggingContext.SetVerbose(true);
+            Reporter.SetVerbose(new BlockingReporter(markerPath, "blocked-before-exit"));
+            RunReaperParent(args, markerPath, childMode);
+            return 0;
+        }
+
         if (childMode is ProcessLifecycleTestMode.SignalChild or ProcessLifecycleTestMode.DelayedSignalChild)
         {
             // A delay longer than Command's termination polling interval exposes any premature kill.
@@ -186,7 +194,7 @@ public static partial class ProcessLifecycleTestApp
         if (childMode == ProcessLifecycleTestMode.BlockedBeforeAppStart)
         {
             CommandLoggingContext.SetVerbose(true);
-            Reporter.SetVerbose(new BlockingReporter(markerPath));
+            Reporter.SetVerbose(new BlockingReporter(markerPath, "blocked-before-app-start"));
             using Process app = CreateChildProcess(args, ProcessLifecycleTestMode.CooperativeApp);
             return new Command(app).ExecuteSignalOwningChildProcess(cancellationToken).ExitCode;
         }
@@ -220,11 +228,11 @@ public static partial class ProcessLifecycleTestApp
         writer.Write(value);
     }
 
-    private sealed class BlockingReporter(string markerPath) : IReporter
+    private sealed class BlockingReporter(string markerPath, string blockedMarker) : IReporter
     {
         public void Write(string message)
         {
-            WriteMarker(markerPath, "blocked-before-app-start");
+            WriteMarker(markerPath, blockedMarker);
             Thread.Sleep(Timeout.Infinite);
         }
 
@@ -239,9 +247,9 @@ public static partial class ProcessLifecycleTestApp
     {
         using Process signalChild = CreateChildProcess(
             args,
-            childMode is ProcessLifecycleTestMode.ReaperParent or ProcessLifecycleTestMode.LifecycleReaperParent
-                ? ProcessLifecycleTestMode.SignalChild
-                : ProcessLifecycleTestMode.IgnoringSignalChild);
+            childMode == ProcessLifecycleTestMode.UncooperativeReaperParent
+                ? ProcessLifecycleTestMode.IgnoringSignalChild
+                : ProcessLifecycleTestMode.SignalChild);
         using ProcessReaper reaper = ProcessReaper.Create(signalChild);
 
         signalChild.Start();
