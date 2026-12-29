@@ -89,11 +89,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             IList<IOperationProvider> operations = new List<IOperationProvider>(ops);
 
             Assert.ContainsSingle(operations);
-            Assert.IsTrue(operations[0] is Conditional);
-
-            Conditional? conditionalOp = operations[0] as Conditional;
-            Assert.IsNotNull(conditionalOp);
-            Assert.ContainsSingle(conditionalOp!.Tokens.ActionableIfTokens);
+            var conditionalOp = Assert.IsInstanceOfType<Conditional>(operations[0]);
+            Assert.ContainsSingle(conditionalOp.Tokens.ActionableIfTokens);
             Assert.AreEqual("<!--#if", conditionalOp.Tokens.ActionableIfTokens[0].Value);
 
             Assert.HasCount(2, conditionalOp.Tokens.ActionableElseTokens);
@@ -119,11 +116,8 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             IList<IOperationProvider> operations = new List<IOperationProvider>(ops);
 
             Assert.ContainsSingle(operations);
-            Assert.IsTrue(operations[0] is Conditional);
-
-            Conditional? conditionalOp = operations[0] as Conditional;
-            Assert.IsNotNull(conditionalOp);
-            Assert.ContainsSingle(conditionalOp!.Tokens.ActionableIfTokens);
+            var conditionalOp = Assert.IsInstanceOfType<Conditional>(operations[0]);
+            Assert.ContainsSingle(conditionalOp.Tokens.ActionableIfTokens);
             Assert.AreEqual("<!--#if", conditionalOp.Tokens.ActionableIfTokens[0].Value);
 
             Assert.HasCount(2, conditionalOp.Tokens.ActionableElseTokens);
@@ -149,12 +143,9 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             IList<IOperationProvider> operations = new List<IOperationProvider>(ops);
 
             Assert.HasCount(3, operations);
-            Assert.IsTrue(operations[0] is Conditional);
+            var conditionalOp = Assert.IsInstanceOfType<Conditional>(operations[0]);
 
-            Conditional? conditionalOp = operations[0] as Conditional;
-            Assert.IsNotNull(conditionalOp);
-
-            Assert.ContainsSingle(conditionalOp!.Tokens.IfTokens);
+            Assert.ContainsSingle(conditionalOp.Tokens.IfTokens);
             Assert.AreEqual("//#if", conditionalOp.Tokens.IfTokens[0].Value);
 
             Assert.HasCount(2, conditionalOp.Tokens.ElseIfTokens);
@@ -189,12 +180,9 @@ namespace Microsoft.TemplateEngine.Orchestrator.RunnableProjects.UnitTests.Templ
             IList<IOperationProvider> operations = new List<IOperationProvider>(ops);
 
             Assert.HasCount(2, operations);  // conditional & pseudo comment balancer
-            Assert.IsTrue(operations[0] is Conditional);
+            var conditionalOp = Assert.IsInstanceOfType<Conditional>(operations[0]);
 
-            Conditional? conditionalOp = operations[0] as Conditional;
-            Assert.IsNotNull(conditionalOp);
-
-            Assert.HasCount(2, conditionalOp!.Tokens.EndIfTokens);
+            Assert.HasCount(2, conditionalOp.Tokens.EndIfTokens);
             Assert.Contains("#endif", conditionalOp.Tokens.EndIfTokens.Select(x => x.Value));
             Assert.Contains("/*#endif", conditionalOp.Tokens.EndIfTokens.Select(x => x.Value));
 
