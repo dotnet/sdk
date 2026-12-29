@@ -55,9 +55,9 @@ public class Program
             Reporter.Verbose.WriteLine($"Telemetry is: {(TelemetryInstance.Enabled ? "Enabled" : "Disabled")}");
         }
 
-        if (TelemetryInstance.Enabled && s_mainActivity is not null)
+        if (TelemetryInstance.Enabled && s_mainActivity is not null && PathUtilities.TryGetCurrentDirectory() is { } currentDirectory)
         {
-            s_globalJsonState = NativeWrapper.NETCoreSdkResolverNativeWrapper.GetGlobalJsonState(Environment.CurrentDirectory);
+            s_globalJsonState = NativeWrapper.NETCoreSdkResolverNativeWrapper.GetGlobalJsonState(currentDirectory);
             s_mainActivity.AddTag("dotnet.globalJson", s_globalJsonState);
         }
 

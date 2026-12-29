@@ -33,7 +33,7 @@ internal abstract partial class TestCommandDefinition : Command
 
     public static TestCommandDefinition Create()
 #pragma warning disable SDKCLI0001 // Baseline: runner selection reads the process environment during parser construction.
-        => Create(Environment.CurrentDirectory, Environment.GetEnvironmentVariable(TestRunnerEnvironmentVariableName));
+        => Create(PathUtilities.TryGetCurrentDirectory(), Environment.GetEnvironmentVariable(TestRunnerEnvironmentVariableName));
 #pragma warning restore SDKCLI0001
 
     internal static TestCommandDefinition Create(string startDirectory)
@@ -41,7 +41,7 @@ internal abstract partial class TestCommandDefinition : Command
         => Create(startDirectory, Environment.GetEnvironmentVariable(TestRunnerEnvironmentVariableName));
 #pragma warning restore SDKCLI0001
 
-    internal static TestCommandDefinition Create(string startDirectory, string? testRunnerEnvironmentValue)
+    internal static TestCommandDefinition Create(string? startDirectory, string? testRunnerEnvironmentValue)
     {
         // The DOTNET_TEST_RUNNER environment variable lets users pick a runner without editing
         // (or carrying multiple) global.json files. When set to a recognized value it takes
@@ -83,7 +83,7 @@ internal abstract partial class TestCommandDefinition : Command
         return null;
     }
 
-    private static string? TryGetRunnerNameFromGlobalJson(string startDirectory)
+    private static string? TryGetRunnerNameFromGlobalJson(string? startDirectory)
     {
         string? globalJsonPath = GetGlobalJsonPath(startDirectory);
         if (globalJsonPath is null)

@@ -34,6 +34,29 @@ namespace Microsoft.DotNet.Tests
                     .And.HaveStdOutContaining(string.Format(LocalizableStrings.NoExecutableFoundMatchingCommand, "dotnet-crash"));
         }
 
+        // Windows does not allow deleting a directory that a process is using as its current directory.
+        [TestMethod]
+        [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+        [DataRow("0")]
+        [DataRow("1")]
+        public void GivenADeletedCurrentDirectoryItExecutesVersionCommandSuccessfully(string enableAot)
+        {
+            string directory = Path.Combine(TestAssetsManager.CreateTestDirectory(identifier: enableAot).Path, "deleted");
+            Directory.CreateDirectory(directory);
+
+            new RunExeCommand(Log, "/bin/sh", "-c", "cd \"$1\" && rmdir \"$1\" && exec \"$2\" --version",
+                    "sh", directory, SdkTestContext.Current.ToolsetUnderTest.DotNetHostPath)
+                .WithEnvironmentVariable("DOTNET_CLI_ENABLEAOT", enableAot)
+                // Collecting telemetry properties also reads the current directory.
+                .WithEnvironmentVariable("DOTNET_CLI_TELEMETRY_OPTOUT", "false")
+                .WithEnvironmentVariable("DOTNET_CLI_TELEMETRY_DISABLE_TRACE_EXPORT", "true")
+                .Execute()
+                .Should().Pass()
+                    .And.NotHaveStdErrContaining("Exception");
+
+            Directory.Exists(directory).Should().BeFalse();
+        }
+
         [TestMethod]
         [DataRow("")]
         [DataRow(null)]
