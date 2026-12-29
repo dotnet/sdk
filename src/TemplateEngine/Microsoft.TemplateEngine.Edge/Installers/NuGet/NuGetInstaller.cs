@@ -279,9 +279,19 @@ namespace Microsoft.TemplateEngine.Edge.Installers.NuGet
             }
             catch (InvalidNuGetSourceException e)
             {
-                string message = e.SourcesList == null || !e.SourcesList.Any()
-                    ? LocalizableStrings.NuGetInstaller_InstallResult_Error_InvalidSources_None
-                    : string.Format(LocalizableStrings.NuGetInstaller_InstallResult_Error_InvalidSources, string.Join(", ", e.SourcesList));
+                string message;
+                if (e.PackageSourceMappingConflict)
+                {
+                    message = e.Message;
+                }
+                else if (e.SourcesList == null || !e.SourcesList.Any())
+                {
+                    message = LocalizableStrings.NuGetInstaller_InstallResult_Error_InvalidSources_None;
+                }
+                else
+                {
+                    message = string.Format(LocalizableStrings.NuGetInstaller_InstallResult_Error_InvalidSources, string.Join(", ", e.SourcesList));
+                }
 
                 return InstallResult.CreateFailure(
                         installRequest,

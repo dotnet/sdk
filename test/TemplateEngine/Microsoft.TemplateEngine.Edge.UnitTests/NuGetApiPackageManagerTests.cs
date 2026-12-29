@@ -436,6 +436,41 @@ namespace Microsoft.TemplateEngine.Edge.UnitTests
         }
 
         [TestMethod]
+        public void LoadNuGetSources_InstallWithAdditionalSourceAndPackageSourceMapping_Throws()
+        {
+            IEngineEnvironmentSettings engineEnvironmentSettings = s_environmentSettingsHelper.CreateEnvironment(virtualize: true);
+            NuGetApiPackageManager packageManager = new NuGetApiPackageManager(engineEnvironmentSettings);
+            ISettings settings = CreateSettingsWithPackageSourceMapping();
+
+            Action action = () => packageManager.LoadNuGetSources(
+                "Contoso.Templates",
+                new[] { "https://additional.test/v3/index.json" },
+                settings,
+                rejectAdditionalSourcesWithMapping: true);
+
+            InvalidNuGetSourceException exception = action.Should().Throw<InvalidNuGetSourceException>().Which;
+            exception.PackageSourceMappingConflict.Should().BeTrue();
+            exception.Message.Should().Be(LocalizableStrings.NuGetInstaller_Error_CannotUseAddSourceWithSourceMapping);
+        }
+
+        [TestMethod]
+        public void LoadNuGetSources_InstallWithAdditionalSourceAndNoPackageSourceMapping_Allows()
+        {
+            IEngineEnvironmentSettings engineEnvironmentSettings = s_environmentSettingsHelper.CreateEnvironment(virtualize: true);
+            NuGetApiPackageManager packageManager = new NuGetApiPackageManager(engineEnvironmentSettings);
+            ISettings settings = CreateSettingsWithPackageSourceMapping(includePackageSourceMapping: false);
+
+            IEnumerable<PackageSource> sources = packageManager.LoadNuGetSources(
+                "Contoso.Templates",
+                new[] { "https://additional.test/v3/index.json" },
+                settings,
+                rejectAdditionalSourcesWithMapping: true);
+
+            sources.Should().ContainSingle()
+                .Which.Source.Should().Be("https://additional.test/v3/index.json");
+        }
+
+        [TestMethod]
         public void LoadNuGetSources_ConfiguredAdditionalSource_DoesNotBypassPackageSourceMapping()
         {
             IEngineEnvironmentSettings engineEnvironmentSettings = s_environmentSettingsHelper.CreateEnvironment(virtualize: true);

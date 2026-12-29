@@ -15,6 +15,7 @@ namespace Microsoft.TemplateEngine.Edge.UnitTests.Mocks
         internal const string DefaultFeed = "test_feed";
         private readonly NuGetPackageInfo? _downloadResult;
         internal const string PackageSourceMappingMatchNotFound = "PackageSourceMappingMatchNotFound";
+        internal const string PackageSourceMappingConflict = "PackageSourceMappingConflict";
         private readonly PackageManager? _packageManager;
         private readonly string? _packageToPack;
 
@@ -48,6 +49,10 @@ namespace Microsoft.TemplateEngine.Edge.UnitTests.Mocks
                 case nameof(DownloadException): throw new DownloadException(identifier, version ?? string.Empty, new[] { DefaultFeed });
                 case nameof(PackageNotFoundException): throw new PackageNotFoundException(identifier, new[] { DefaultFeed });
                 case PackageSourceMappingMatchNotFound: throw new PackageNotFoundException(identifier, new[] { DefaultFeed }, packageSourceMappingMatchNotFound: true);
+                case PackageSourceMappingConflict:
+                    throw new InvalidNuGetSourceException(
+                        LocalizableStrings.NuGetInstaller_Error_CannotUseAddSourceWithSourceMapping,
+                        packageSourceMappingConflict: true);
                 case nameof(VulnerablePackageException) when version == "12.0.3":
                     throw new VulnerablePackageException("Test Message", identifier, version, GetMockVulnerabilities());
                 case nameof(Exception): throw new Exception("Generic error");

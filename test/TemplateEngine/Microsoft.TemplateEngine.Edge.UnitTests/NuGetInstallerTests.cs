@@ -305,6 +305,27 @@ namespace Microsoft.TemplateEngine.Edge.UnitTests
         }
 
         [TestMethod]
+        public async Task Install_RemotePackage_AdditionalSourceWithPackageSourceMapping_ReturnsSpecificError()
+        {
+            MockManagedTemplatePackageProvider provider = new MockManagedTemplatePackageProvider();
+            IEngineEnvironmentSettings engineEnvironmentSettings = s_environmentSettingsHelper.CreateEnvironment(virtualize: true);
+            MockPackageManager mockPackageManager = new MockPackageManager();
+            NuGetInstaller installer = new NuGetInstaller(
+                new MockInstallerFactory(),
+                engineEnvironmentSettings,
+                s_environmentSettingsHelper.CreateTemporaryFolder(),
+                mockPackageManager,
+                mockPackageManager);
+            InstallRequest request = new InstallRequest(MockPackageManager.PackageSourceMappingConflict);
+
+            InstallResult installResult = await installer.InstallAsync(request, provider, CancellationToken.None);
+
+            installResult.Success.Should().BeFalse();
+            installResult.Error.Should().Be(InstallerErrorCode.InvalidSource);
+            installResult.ErrorMessage.Should().Be(LocalizableStrings.NuGetInstaller_Error_CannotUseAddSourceWithSourceMapping);
+        }
+
+        [TestMethod]
         public async Task Install_RemotePackage_HandleVulnerablePackage()
         {
             MockInstallerFactory factory = new MockInstallerFactory();

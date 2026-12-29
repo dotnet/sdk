@@ -268,6 +268,9 @@
   <data name="NuGetInstaller_Error_PackageSourceMappingMatchNotFound" xml:space="preserve">
     <value>Package source mapping is enabled, but no source was found for package {0}.</value>
   </data>
+  <data name="NuGetInstaller_Error_CannotUseAddSourceWithSourceMapping" xml:space="preserve">
+    <value>The --add-source option cannot be combined with package source mapping. To use an additional source, update your NuGet configuration file's source mapping settings. Learn more: https://aka.ms/nuget-package-source-mapping</value>
+  </data>
   <data name="NuGetInstaller_Error_FileAlreadyExists" xml:space="preserve">
     <value>File {0} already exists.</value>
   </data>
