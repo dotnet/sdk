@@ -811,6 +811,76 @@ End Class
                 """, TestContext.CancellationToken);
         }
 
+        // Regression test for https://github.com/dotnet/sdk/issues/56540.
+        // The non-local disposable arguments to ConnectAsync, combined with awaiting that task's local
+        // and a later Dispose call on a local, caused the crash. The tuple state and Task.WhenAny mirror
+        // the reported scenario but are not required to trigger it.
+        [TestMethod]
+        public async Task TupleStateWithWhenAnyAndForeachDispose_NoDiagnosticAsync()
+        {
+            await new VerifyCS.Test
+            {
+                LanguageVersion = Microsoft.CodeAnalysis.CSharp.LanguageVersion.CSharp9,
+                TestCode = """
+                    using System;
+                    using System.IO;
+                    using System.Threading;
+                    using System.Threading.Tasks;
+
+                    class C
+                    {
+                        public async Task M()
+                        {
+                            var toServerReader = new object();
+                            var toServerWriter = new Endpoint();
+                            var fromServerReader = new Endpoint();
+                            var fromServerWriter = new object();
+                            IDisposable[] streams = new[] { toServerWriter.AsStream(), fromServerReader.AsStream() };
+
+                            var server = Task.Factory.StartNew(
+                                static state =>
+                                {
+                                    var (serverRoot, input, output) = ((string, object, object))state;
+                                    RunServer(serverRoot, input, output);
+                                },
+                                ("root", toServerReader, fromServerWriter),
+                                CancellationToken.None,
+                                TaskCreationOptions.LongRunning,
+                                TaskScheduler.Default);
+
+                            var connecting = ConnectAsync(toServerWriter.AsStream(), fromServerReader.AsStream());
+
+                            if (await Task.WhenAny(connecting, server) == server)
+                            {
+                                await server;
+                            }
+
+                            await connecting;
+                            foreach (var stream in streams)
+                            {
+                                stream.Dispose();
+                            }
+                        }
+
+                        private static async Task<string> ConnectAsync(Stream output, Stream input)
+                        {
+                            await Task.Yield();
+                            return "connected";
+                        }
+
+                        private static void RunServer(string root, object input, object output)
+                        {
+                        }
+
+                        private sealed class Endpoint
+                        {
+                            public Stream AsStream() => new MemoryStream();
+                        }
+                    }
+                    """
+            }.RunAsync(TestContext.CancellationToken);
+        }
+
         #endregion No Diagnostic
     }
 }
