@@ -1,0 +1,13 @@
+template,source,sdk,variant,round,build_ms,through_response_ms
+blazor-20-constant,Shared/Value.cs,11.0.101,journal-hosted,-1,4676.295,5584.012
+blazor-20-constant,Shared/Value.cs,11.0.101,journal-hosted,0,897.292,1707.497
+blazor-20-constant,Shared/Value.cs,11.0.101,journal-hosted,1,976.645,2088.773
+blazor-20-constant,Shared/Value.cs,11.0.101,journal-hosted,2,1028.513,1835.124
+blazor-20-constant,Shared/Value.cs,11.0.101,journal-hosted,3,611.939,1136.940
+blazor-20-constant,Shared/Value.cs,11.0.101,journal-hosted,4,573.237,1102.132
+blazor-20-constant,Shared/Value.cs,11.0.101,journal-hosted,5,524.726,966.841
+blazor-20-constant,Shared/Value.cs,11.0.101,journal-hosted,6,537.938,990.361
+blazor-20-constant,Shared/Value.cs,11.0.101,journal-hosted,7,532.705,954.527
+blazor-20-constant,Shared/Value.cs,11.0.101,journal-hosted,8,510.691,986.528
+blazor-20-constant,Shared/Value.cs,11.0.101,journal-hosted,9,568.419,1017.375
+blazor-20-constant,Shared/Value.cs,11.0.101,journal-hosted,10,577.223,1038.364

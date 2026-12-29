@@ -12,10 +12,13 @@ namespace IncrementalBuild;
 
 internal static class PackageInputs
 {
+    private const string WebAssets = "Microsoft.AspNetCore.App.Internal.Assets/11.0.1";
+
     // Only these reviewed package contents may introduce analyzers, SDK imports
     // or RID assets. The package ID alone doesn't constrain what the targets do.
     private static readonly Dictionary<string, string> s_reviewed = new()
     {
+        [WebAssets] = "zg+7eHdQl5MJqpSFvLN/SyfuxiMo7nM3QZY9KnOU8J1uZQ6aPToYYr58Qrmhp4pVHfxvpms5dP4dkSwsIZvO9g==",
         ["Microsoft.AspNetCore.OpenApi/11.0.1"] = "irgiFC7FDQQ9vCesP2UCAeg1KnaPEzLxiQEvKhMUAAwVvac6DEewMzMegTIzspRn0GntGTBg8TSXb+dwzDOWnw==",
         ["Microsoft.Extensions.Configuration.Binder/11.0.1"] = "H3EzAXLouOgHWykxMOhZso9g4+VR1nn/Wut0xzNerVdNDtaypiIFw6lCV+mChstHLv09LMvrtAV93VRRj2HPSw==",
         ["Microsoft.Extensions.Configuration.UserSecrets/11.0.1"] = "HOKyZ1ndHCQZTuFhxf+dWKkzA+Os0sbLl25N70tKSXldJI3VOUx2gSAdwrXwwbdcH/nVr6pugvZhWgNmRyhrLQ==",
@@ -70,9 +73,11 @@ internal static class PackageInputs
                 string? type = library.Value.GetProperty("type").GetString();
                 bool reviewed = type == "package" && s_reviewed.TryGetValue(library.Name, out string? hash) &&
                     library.Value.GetProperty("sha512").GetString() == hash;
+                bool webAssets = reviewed && library.Name == WebAssets;
                 if (entry.GetProperty("type").GetString() != type ||
                     entry.EnumerateObject().Any(p => p.Name is not ("type" or "dependencies" or "compile" or "runtime") &&
                         !(reviewed && p.Name is "frameworkReferences" or "runtimeTargets") &&
+                        !(webAssets && p.Name == "buildMultiTargeting") &&
                         !(p.Name == "build" && (reviewed || p.Value.EnumerateObject().All(f => f.Name.EndsWith("/_._", StringComparison.Ordinal)))) &&
                         !(type == "project" && p.Name == "framework")))
                 {
@@ -115,7 +120,7 @@ internal static class PackageInputs
                     }
                 }
                 resolved.Add(library.Name);
-                if (reviewed && library.Name == "Microsoft.AspNetCore.Components.Analyzers/11.0.1")
+                if (webAssets || (reviewed && library.Name == "Microsoft.AspNetCore.Components.Analyzers/11.0.1"))
                 {
                     continue;
                 }

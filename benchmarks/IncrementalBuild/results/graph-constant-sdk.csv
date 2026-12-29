@@ -1,0 +1,13 @@
+template,source,sdk,variant,round,build_ms,through_response_ms
+blazor-20-constant,Shared/Value.cs,11.0.101,sdk,-1,3740.766,4464.480
+blazor-20-constant,Shared/Value.cs,11.0.101,sdk,0,2018.451,2445.015
+blazor-20-constant,Shared/Value.cs,11.0.101,sdk,1,1798.911,2262.707
+blazor-20-constant,Shared/Value.cs,11.0.101,sdk,2,1766.518,2242.977
+blazor-20-constant,Shared/Value.cs,11.0.101,sdk,3,1845.518,2302.796
+blazor-20-constant,Shared/Value.cs,11.0.101,sdk,4,1579.485,2065.830
+blazor-20-constant,Shared/Value.cs,11.0.101,sdk,5,1653.997,2085.648
+blazor-20-constant,Shared/Value.cs,11.0.101,sdk,6,1693.960,2221.091
+blazor-20-constant,Shared/Value.cs,11.0.101,sdk,7,1775.948,2253.332
+blazor-20-constant,Shared/Value.cs,11.0.101,sdk,8,2413.742,3028.572
+blazor-20-constant,Shared/Value.cs,11.0.101,sdk,9,2320.262,2765.155
+blazor-20-constant,Shared/Value.cs,11.0.101,sdk,10,2302.735,2824.889

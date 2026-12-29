@@ -25,7 +25,7 @@ internal sealed class Workload
     public bool CommonOutput { get; }
     public string Expected => (_expected * _factor + _localDelta).ToString();
 
-    public Workload(string workspace, int projects, int files, bool commonOutput, int groups)
+    public Workload(string workspace, int projects, int files, bool commonOutput, int groups, bool libraryEntry = false)
     {
         Root = groups == 0 ? workspace : Directory.CreateDirectory(Path.Combine(workspace, "original")).FullName;
         OriginalProjects = projects;
@@ -43,7 +43,7 @@ internal sealed class Workload
                 Project(library, ["Shared"]);
             }
         }
-        Entry = Project("App", libraries);
+        Entry = Project("App", libraries, executable: !libraryEntry);
         Source = Path.Combine(Root, projects == 1 ? "App" : "Shared", "Value.cs");
         Edit(1);
         for (int i = 0; i < files; i++)
@@ -54,7 +54,9 @@ internal sealed class Workload
         }
         _factor = Math.Max(1, libraries.Length);
         string calls = string.Join("+", Enumerable.Range(0, _factor).Select(i => $"C{i}.F()"));
-        File.WriteAllText(Path.Combine(Root, "App", "Program.cs"), $"System.Console.WriteLine({calls});");
+        File.WriteAllText(Path.Combine(Root, "App", "Program.cs"), libraryEntry
+            ? $"public static class Totals {{ public static int Read() => {calls}; }}"
+            : $"System.Console.WriteLine({calls});");
         if (groups > 0)
         {
             long start = Stopwatch.GetTimestamp();
@@ -67,12 +69,12 @@ internal sealed class Workload
         Output = commonOutput ? Deployment.SharedDirectory(Entry) : Path.Combine(Root, "App", "bin", "Debug", _framework);
     }
 
-    private string Project(string name, string[] references)
+    private string Project(string name, string[] references, bool executable = false)
     {
         string folder = Directory.CreateDirectory(Path.Combine(Root, name)).FullName;
         string path = Path.Combine(folder, name + ".csproj");
         string items = string.Concat(references.Select(p => $"<ProjectReference Include=\"../{p}/{p}.csproj\" />"));
-        string output = name == "App" ? "<OutputType>Exe</OutputType>" : "";
+        string output = executable ? "<OutputType>Exe</OutputType>" : "";
         File.WriteAllText(path, $"""
             <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>{output}<TargetFramework>{_framework}</TargetFramework></PropertyGroup><ItemGroup>{items}</ItemGroup></Project>
             """);

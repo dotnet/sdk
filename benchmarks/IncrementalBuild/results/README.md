@@ -1,5 +1,60 @@
 # Benchmark ledger
 
+Start with the [executive report](../EXECUTIVE.md) for the decision and
+[installation instructions](../README.md#try-fastbuild-on-your-app) to try it.
+These experiments measure different waits. Compare **within a row or paired
+series**, not across sections.
+
+| Question | What the clock includes |
+| --- | --- |
+| [Does it work across project boundaries?](#multi-project-blazor) | Shared library, Razor component and constant edits through a verified response in a 20-project app. |
+| [What does a web developer wait for?](#web-applications) | Build request to files, then through a verified response from a new server. No watcher. |
+| [How fast is an actual save?](#save-to-answer) | File replacement, watcher, build and first console answer. Both watchers restart. |
+| [Does it pay back startup cost?](#first-use-and-warm-use-together) | Initial plan vs first CLI build, then repeated builds through verified process exit. |
+| [What happens at 1,000 projects?](#materialization-at-scale) | Build and exit with normal vs shared outputs. [Grouping](#source-grouping) changes assembly identities. |
+| [Where did the time go?](#attribution-not-latency) | Traces and counters from separate instrumented runs, not timing samples. |
+
+In the raw web and build CSVs, `-1` is first use, `0` is warmup and positive
+rounds make up the warm results. **Through** times already include build
+time. Don't add the columns. To isolate startup, subtract the two times
+*in each row* before computing a percentile.
+
+## Multi-project Blazor
+
+Preview 3, SDK 11.0.101 on Linux x64, two CPUs. [The harness](../AppMatrix.cs)
+adds a stock Blazor Server host and a package-backed Razor class library
+to the [18-project workload](../Workload.cs), using its entry as a library.
+The component renders the sum of calls into all 16 consumers of the shared
+library. This is a generated application, not a production repository.
+Run `apps --graph shared --rounds 10`, then add `--baseline`; repeat with
+`component` and `constant`. Each pair ran session first, then ordinary
+`dotnet build` (no restore on edits, no explicit `-mt`). Fresh workspace
+per series, normal per-project outputs. Server and package caches may be warm.
+
+Median / nearest-rank p95 ms, ten measured edits after one warmup, so
+p95 is the maximum. Clock starts after writing the edit and stops at files
+or the first correct response. No watcher delay or process shutdown.
+
+| Edit | SDK build | Session build | SDK through HTTP | Session through HTTP | Session compilers |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Shared method | [1,244 / 1,534](graph-shared-sdk.csv) | [25 / 42](graph-shared-session.csv) | 1,709 / 2,058 | 705 / 799 | 1 |
+| Razor component | [1,909 / 2,305](graph-component-sdk.csv) | [40 / 77](graph-component-session.csv) | 2,543 / 3,053 | 549 / 942 | 1 |
+| Inlined constant | [1,787 / 2,414](graph-constant-sdk.csv) | [571 / 1,029](graph-constant-session.csv) | 2,258 / 3,029 | 1,028 / 2,089 | 20 |
+
+First request through HTTP (one observation per series) ranged from
+3.90-4.65 s for the SDK and 3.69-5.58 s for the session. No consistent
+first-use win. Median session launch plus request time alone was 674 ms
+for the shared edit, 512 ms for the component and 468 ms for the constant.
+Treat variation in startup as noise, not an effect of which file changed.
+
+The first attempt **did not accelerate**: preview 2 rejected the implicit
+Blazor asset package when inspecting a graph with explicit library packages.
+[Decision 009](../decisions/009-web.md) records the fix. All six completed
+series checked every rendered answer and matched 225 files across the 20
+projects against a deleted-output SDK Rebuild after the last edit. The six
+manifest copies were independently checked against initial SDK bytes after
+each edit. This tests optimized builds and fresh launches, not live updates.
+
 ## Web applications
 
 SDK 11.0.101, Linux x64, two CPUs. Run `apps --packages --rounds 10`

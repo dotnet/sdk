@@ -1,0 +1,13 @@
+template,source,sdk,variant,round,build_ms,through_response_ms
+blazor-20-component,Widgets/Component1.razor,11.0.101,journal-hosted,-1,3069.465,3690.584
+blazor-20-component,Widgets/Component1.razor,11.0.101,journal-hosted,0,79.013,540.813
+blazor-20-component,Widgets/Component1.razor,11.0.101,journal-hosted,1,77.231,653.936
+blazor-20-component,Widgets/Component1.razor,11.0.101,journal-hosted,2,30.820,543.814
+blazor-20-component,Widgets/Component1.razor,11.0.101,journal-hosted,3,46.935,551.621
+blazor-20-component,Widgets/Component1.razor,11.0.101,journal-hosted,4,41.538,521.624
+blazor-20-component,Widgets/Component1.razor,11.0.101,journal-hosted,5,54.369,942.371
+blazor-20-component,Widgets/Component1.razor,11.0.101,journal-hosted,6,48.700,797.046
+blazor-20-component,Widgets/Component1.razor,11.0.101,journal-hosted,7,31.312,495.259
+blazor-20-component,Widgets/Component1.razor,11.0.101,journal-hosted,8,38.865,493.279
+blazor-20-component,Widgets/Component1.razor,11.0.101,journal-hosted,9,36.290,721.900
+blazor-20-component,Widgets/Component1.razor,11.0.101,journal-hosted,10,35.091,545.561

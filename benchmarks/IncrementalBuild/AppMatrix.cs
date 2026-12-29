@@ -15,27 +15,32 @@ internal static class AppMatrix
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         int rounds = 10;
         bool baseline = false, packages = false;
+        string? graphEdit = null;
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
             {
                 case "--baseline": baseline = true; break;
                 case "--packages": packages = true; break;
+                case "--graph" when ++i < args.Length && args[i] is "shared" or "component" or "constant":
+                    graphEdit = args[i];
+                    break;
                 case "--rounds" when ++i < args.Length && int.TryParse(args[i], out rounds) && rounds > 0: break;
                 default:
-                    Console.Error.WriteLine("Usage: dotnet fastbuild apps [--rounds N] [--baseline] [--packages]");
+                    Console.Error.WriteLine("Usage: dotnet fastbuild apps [--rounds N] [--baseline] [--packages] [--graph shared|component|constant]");
                     return 2;
             }
         }
 
         using var http = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false });
         Console.WriteLine("template,source,sdk,variant,round,build_ms,through_response_ms");
-        foreach (string template in new[] { "web", "webapi", "mvc", "webapp", "blazor" })
+        string[] templates = graphEdit == null ? ["web", "webapi", "mvc", "webapp", "blazor"] : ["blazor"];
+        foreach (string template in templates)
         {
             DirectoryInfo root = Directory.CreateTempSubdirectory("fastbuild-app-");
             try
             {
-                Measure(root.FullName, template, rounds, baseline, packages && template == "webapi", http);
+                Measure(root.FullName, template, rounds, baseline, packages && template == "webapi", graphEdit, http);
             }
             catch (Exception e) when (e is InvalidDataException or IOException or InvalidOperationException or
                 TimeoutException or OperationCanceledException or HttpRequestException or JsonException)
@@ -51,8 +56,29 @@ internal static class AppMatrix
         return 0;
     }
 
-    private static void Measure(string root, string template, int rounds, bool baseline, bool packages, HttpClient http)
+    private static Workload AddGraph(string workspace, string entry)
     {
+        var graph = new Workload(workspace, 18, 800, commonOutput: false, groups: 0, libraryEntry: true);
+        Command(workspace, "new", "razorclasslib", "-n", "Widgets", "--no-restore");
+        string widgets = Path.Combine(workspace, "Widgets", "Widgets.csproj");
+        AddReference(entry, "../Widgets/Widgets.csproj");
+        AddReference(widgets, "../App/App.csproj");
+        File.AppendAllText(Path.Combine(workspace, "MatrixSite", "Components", "Pages", "Home.razor"),
+            "\n<Widgets.Component1 />\n");
+        File.WriteAllText(Path.Combine(workspace, "Widgets", "Component1.razor"), "<p>original:@(Totals.Read()):end</p>");
+        return graph;
+
+        static void AddReference(string project, string include)
+        {
+            var xml = XDocument.Load(project);
+            xml.Root!.Add(new XElement("ItemGroup", new XElement("ProjectReference", new XAttribute("Include", include))));
+            xml.Save(project);
+        }
+    }
+
+    private static void Measure(string workspace, string template, int rounds, bool baseline, bool packages, string? graphEdit, HttpClient http)
+    {
+        string root = Directory.CreateDirectory(Path.Combine(workspace, "MatrixSite")).FullName;
         string sdk = Command(root, "--version").Trim();
         string[] options = template switch
         {
@@ -62,15 +88,14 @@ internal static class AppMatrix
         };
         Command(root, ["new", template, "-n", "MatrixSite", "-o", ".", "--no-https", "--no-restore", .. options]);
         string entry = Path.Combine(root, "MatrixSite.csproj");
-        XDocument project = XDocument.Load(entry);
-        if (project.Descendants("PackageReference").Any() != packages || project.Descendants("ProjectReference").Any())
+        XDocument site = XDocument.Load(entry);
+        if (site.Descendants("PackageReference").Any() != packages || site.Descendants("ProjectReference").Any())
         {
             throw new InvalidDataException("Unexpected template dependencies.");
         }
-        string framework = project.Descendants("TargetFramework").Single().Value;
+        string framework = site.Descendants("TargetFramework").Single().Value;
         string output = Path.Combine(root, "bin", "Debug", framework);
         string target = Path.Combine(output, "MatrixSite.dll");
-        string reference = Path.Combine(root, "obj", "Debug", framework, "ref", "MatrixSite.dll");
         (string source, string text) = template switch
         {
             "web" => ("Program.cs", "Hello World!"),
@@ -80,25 +105,70 @@ internal static class AppMatrix
             "blazor" => ("Components/Pages/Home.razor", "Hello, world!"),
             _ => throw new ArgumentException(template)
         };
-        string path = Path.Combine(root, source);
+        Workload? graph = graphEdit == null ? null : AddGraph(workspace, entry);
+        string[] projects = Directory.GetDirectories(workspace).Where(dir => Directory.EnumerateFiles(dir, "*.csproj").Any()).ToArray();
+        if (projects.Length != (graph == null ? 1 : 20))
+        {
+            throw new InvalidDataException($"Unexpected project count: {projects.Length}.");
+        }
+        if (graph != null)
+        {
+            packages = true;
+            source = graphEdit == "component" ? "Widgets/Component1.razor" : "Shared/Value.cs";
+            text = "original";
+        }
+        string path = Path.Combine(graph == null ? root : workspace, source);
         string original = File.ReadAllText(path);
         string route = template == "webapi" ? "/weatherforecast" : "/";
         string expected = template == "webapi" ? "\"summary\":" : text;
+        if (graph != null)
+        {
+            expected = $"original:{graph.Expected}:end";
+        }
+        string scenario = graph != null ? $"blazor-20-{graphEdit}" : packages ? "webapi-openapi" : template;
         string variant = baseline ? "sdk" : "journal-hosted";
-        string[] manifests = ["MatrixSite.staticwebassets.endpoints.json", "MatrixSite.staticwebassets.runtime.json"];
-        string[] ManifestHashes() => [.. manifests.Select(name => Convert.ToHexString(Deployment.Digest(Path.Combine(output, name))))];
+        string Bin(string project) => Path.Combine(project, "bin", "Debug", framework);
+        var manifests = new List<string>();
+        AddManifests(output, "MatrixSite");
+        if (graph != null)
+        {
+            AddManifests(output, "Widgets");
+            AddManifests(Bin(Path.Combine(workspace, "Widgets")), "Widgets");
+        }
+        void AddManifests(string directory, string name)
+        {
+            manifests.Add(Path.Combine(directory, $"{name}.staticwebassets.endpoints.json"));
+            manifests.Add(Path.Combine(directory, $"{name}.staticwebassets.runtime.json"));
+        }
+        string[] ManifestHashes() => [.. manifests.Select(path => Convert.ToHexString(Deployment.Digest(path)))];
         string[] initial = [];
-        List<string> rows = [];
+        List<(int Round, decimal Build, decimal Response)> rows = [];
         Process? session = null;
         try
         {
             for (int round = -1; round <= rounds; round++)
             {
-                if (round >= 0)
+                if (round >= 0 && graph != null && graphEdit != "component")
+                {
+                    if (graphEdit == "constant")
+                    {
+                        graph.Edit(1, 11 + round);
+                    }
+                    else
+                    {
+                        graph.Edit(2 + round);
+                    }
+                    expected = $"original:{graph.Expected}:end";
+                }
+                else if (round >= 0)
                 {
                     expected = $"fastbuild-{round}-";
                     string edit = template == "webapi" ? $"\"{expected}\" + {text}" : expected;
                     File.WriteAllText(path, original.Replace(text, edit));
+                    if (graph != null)
+                    {
+                        expected += $":{graph.Expected}:end";
+                    }
                 }
 
                 var timer = Stopwatch.StartNew();
@@ -114,7 +184,8 @@ internal static class AppMatrix
                     string line = ReadLine(session, CancellationToken.None);
                     string mode = round < 0 ? "planned" : "compile";
                     if (JsonSerializer.Deserialize<BuildResult>(line) is not { ExitCode: 0, Hosted: true, Journal: true } result ||
-                        result.Mode != mode || result.Target != target || (round >= 0 && result.Compilers != 1))
+                        result.Mode != mode || result.Target != target ||
+                        (round >= 0 && result.Compilers != (graphEdit == "constant" ? projects.Length : 1)))
                     {
                         throw new InvalidDataException($"Expected hosted journal {mode}, got {line}");
                     }
@@ -131,7 +202,7 @@ internal static class AppMatrix
                 {
                     throw new InvalidDataException("A source edit changed static web asset manifests.");
                 }
-                rows.Add($"{(packages ? "webapi-openapi" : template)},{source},{sdk},{variant},{round},{build:F3},{timer.Elapsed.TotalMilliseconds:F3}");
+                rows.Add((round, decimal.Round((decimal)build, 3), decimal.Round((decimal)timer.Elapsed.TotalMilliseconds, 3)));
             }
             if (session != null)
             {
@@ -154,12 +225,16 @@ internal static class AppMatrix
         }
 
         // Only publish completed series with matching deployed files and promoted reference.
-        Dictionary<string, string> Artifacts() => Directory.EnumerateFiles(Path.Combine(root, "bin"), "*", SearchOption.AllDirectories)
-            .Where(p => !manifests.Contains(Path.GetFileName(p)))
-            .Append(reference).ToDictionary(p => p, p => Convert.ToHexString(Deployment.Digest(p)));
+        Dictionary<string, string> Artifacts() => projects.SelectMany(project => Directory.EnumerateFiles(Bin(project), "*", SearchOption.AllDirectories)
+            .Where(p => !manifests.Contains(p))
+            .Append(Path.Combine(project, "obj", "Debug", framework, "ref", Path.GetFileName(project) + ".dll")))
+            .ToDictionary(p => p, p => Convert.ToHexString(Deployment.Digest(p)));
         var before = Artifacts();
-        Directory.Delete(Path.Combine(root, "bin"), true);
-        Directory.Delete(Path.Combine(root, "obj"), true);
+        foreach (string project in projects)
+        {
+            Directory.Delete(Path.Combine(project, "bin"), true);
+            Directory.Delete(Path.Combine(project, "obj"), true);
+        }
         Command(root, "build", "-t:Rebuild", "--tl:off", "-v:q");
         var after = Artifacts();
         string[] diff = [.. before.Keys.Union(after.Keys).Where(p => before.GetValueOrDefault(p) != after.GetValueOrDefault(p))];
@@ -167,8 +242,14 @@ internal static class AppMatrix
         {
             throw new InvalidDataException($"SDK Rebuild mismatch: {string.Join(", ", diff)}");
         }
-        Console.Error.WriteLine($"{template}: matched {after.Count} artifacts against SDK Rebuild.");
-        rows.ForEach(Console.WriteLine);
+        Console.Error.WriteLine($"{scenario}: matched {after.Count} artifacts against SDK Rebuild.");
+        var warm = rows.Where(r => r.Round > 0);
+        Console.Error.WriteLine($"{scenario} {variant} ({rounds} edits, median / p95 ms): " +
+            $"build {Comparison.Distribution(warm.Select(r => r.Build))}, through HTTP {Comparison.Distribution(warm.Select(r => r.Response))}");
+        foreach (var row in rows)
+        {
+            Console.WriteLine($"{scenario},{source},{sdk},{variant},{row.Round},{row.Build:F3},{row.Response:F3}");
+        }
     }
 
     private static void VerifyResponse(string root, string target, string route, string expected, HttpClient http, Stopwatch timer)

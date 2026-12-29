@@ -17,7 +17,7 @@ lab="$PWD/benchmarks/IncrementalBuild"
 cd "$(mktemp -d)" # avoid the SDK checkout's global.json
 dotnet pack "$lab" -c Release -o "$PWD/feed" -p:ImportDirectoryBuildProps=false \
   -p:ImportDirectoryBuildTargets=false -p:ImportDirectoryPackagesProps=false
-dotnet tool install IncrementalBuild.Lab@0.1.0-preview.2 --source "$PWD/feed" --tool-path "$PWD/tools"
+dotnet tool install IncrementalBuild.Lab@0.1.0-preview.3 --source "$PWD/feed" --tool-path "$PWD/tools"
 export PATH="$PWD/tools:$PATH"
 dotnet fastbuild dev /path/to/App.csproj --watch --run
 ```
@@ -71,9 +71,10 @@ trusted external package cache. Restore must select the requested versions.
 All projects' assets must pass inspection, including transitive dependencies.
 Unknown package build hooks, generators, analyzers, content and native assets
 aren't supported. The reviewed exceptions are pinned to the NuGet content
-hashes used by .NET SDK 11.0.101's Web API, Razor component library and
-Worker templates. An update may disable replay. Restart after changes to
-package sources, resolution or cache.
+hashes used by .NET SDK 11.0.101's Web API, Razor component library, Blazor
+and Worker templates. The SDK's own implicit Blazor assets package is
+checked even without `--packages`. An update may disable replay. Restart
+after changes to package sources, resolution or cache.
 
 ## Run the experiments
 
@@ -87,6 +88,10 @@ dotnet build "$lab" -c Release -p:ImportDirectoryBuildProps=false \
 driver="$lab/bin/Release/net11.0/IncrementalBuild.dll"
 dotnet "$driver" apps --packages --rounds 10 > web-session.csv
 dotnet "$driver" apps --packages --rounds 10 --baseline > web-sdk.csv
+for edit in shared component constant; do
+  dotnet "$driver" apps --graph "$edit" --rounds 10 > "graph-$edit-session.csv"
+  dotnet "$driver" apps --graph "$edit" --rounds 10 --baseline > "graph-$edit-sdk.csv"
+done
 dotnet "$driver" measure --check --projects 4 --files 12 --journal --hosted
 dotnet "$driver" measure --rounds 25 > session.csv
 dotnet "$driver" measure --journal --rounds 25 > journal.csv
@@ -165,10 +170,16 @@ between saves is outside the timer; output is withheld until SDK parity.
 
 The [web matrix](AppMatrix.cs) uses five real SDK templates on Linux.
 `--packages` keeps the default Web API OpenAPI dependency; omit it for
-`--no-openapi`. Each edit must produce a new marker in a loopback HTTP
-response. The build timer ends before launch. The second timer includes
+`--no-openapi`. Alternatively, `--graph` creates a Blazor server, a
+package-backed Razor component library and the 18-project C# workload
+with its console entry converted to a library. It implicitly enables
+package replay. Edit the shared method (`shared`), library markup
+(`component`) or an inlined value (`constant`). Each edit must produce a
+new marker in a loopback HTTP response. The build timer ends before launch.
+The second timer includes
 startup and the first response. Both exclude editing, verification against
-a clean build and process shutdown. This CSV is separate from `report`.
+a clean build and process shutdown. Warm medians and p95 go to stderr;
+the raw CSV on stdout is separate from `report`.
 
 The [C# harness](Benchmark.cs) generates a fresh temporary workspace. Timings include request
 and reply over stdin/stdout; sample -1 includes session startup, sample 0

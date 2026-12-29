@@ -1,13 +1,31 @@
 # Faster .NET builds: executive report
 
-**Decision: keep MSBuild for compatibility, but stop running it for every
-edit.** Preview 2 extends the fast path to ASP.NET Core, Razor, Blazor
-Server, Worker services and selected NuGet graphs. It is not a replacement
-for `dotnet build`.
+**FastBuild is an opt-in development loop, not a new MSBuild or a new
+compiler.** It runs the real SDK once, then replaces repeated project builds
+with a small scheduler for supported C# and Razor edits. Installing it
+doesn't change `dotnet build`, IDE builds, CI or publishing.
 
 **Try it:** [install the local tool](README.md#try-fastbuild-on-your-app)
 and run `dotnet fastbuild dev App.csproj --watch --run --packages`. This is a real
 edit, build and restart loop. No migration or patched SDK is required.
+
+## What gets cached?
+
+The [session](BuildPlan.cs) keeps a recipe, not a library of previously
+built binaries. MSBuild resolves the graph, references and generated files.
+We [capture](Capture.targets) each compiler invocation and index where
+its outputs belong. A brand-new edit benefits even on its first occurrence.
+
+| Request | What runs |
+| --- | --- |
+| Open a session | SDK restore and Rebuild, then capture and validate the plan |
+| Nothing changed | Check the filesystem journal or scan contents. No evaluation, targets or compilation |
+| Edit a method body | Invoke the SDK's Csc task and Roslyn server for that project. Copy DLL/PDB to consumers. Skip recompiling them if the reference assembly is unchanged |
+| Change a public constant | Recompile consumers too. Roslyn still compiles entire affected projects |
+| Change the project, settings or static assets | Replan through the SDK. Unsupported graphs get no fast path |
+
+Quitting drops the plan. There's no shared cache across machines or sessions.
+`--run` starts a **new process** after a successful edit, not Hot Reload.
 
 ## The goal
 
@@ -18,12 +36,28 @@ moves the wait into startup is not a win.
 
 ## Where we are
 
+**Preview 3: a 20-project Blazor app.** A package-backed Razor library
+renders a result from 18 generated C# projects. Median milliseconds across
+[ten edits per case](results/README.md#multi-project-blazor). Both sides
+start a fresh server; the HTTP columns include the build.
+
+| Edit | SDK build | FastBuild | SDK through HTTP | FastBuild through HTTP |
+| --- | ---: | ---: | ---: | ---: |
+| Shared method | 1,244 | 25 | 1,709 | 705 |
+| Razor library component | 1,909 | 40 | 2,543 | 549 |
+| Inlined constant | 1,787 | 571 | 2,258 | 1,028 |
+
+The shared edit compiled one project, the constant all 20. For a shared
+edit, even a zero-cost build would still leave **674 ms median** in server
+startup and the request. That's why the next experiment is a live update,
+not shaving a few milliseconds off compilation.
+
 **Web apps now work without converting projects.** On [five SDK web
 templates](results/README.md#web-applications), warm builds took 47-97 ms
 median instead of 345-395 ms. Through the first correct HTTP response the
 improvement was smaller: 30-50%. Restarting the application now takes most
 of the time. First use was slower for four templates and OpenAPI's worst
-sample regressed. Next target: avoid restarting the server for eligible edits.
+sample regressed.
 
 **Save to visible result: 52 ms median, 66 ms p95** in the installed
 FastBuild tool versus 3,351 ms median, 3,962 ms p95 for `dotnet watch

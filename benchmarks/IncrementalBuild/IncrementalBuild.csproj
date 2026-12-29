@@ -7,7 +7,7 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>dotnet-fastbuild</ToolCommandName>
     <PackageId>IncrementalBuild.Lab</PackageId>
-    <Version>0.1.0-preview.2</Version>
+    <Version>0.1.0-preview.3</Version>
     <Description>Experimental incremental build sessions for local C# projects.</Description>
     <DefaultItemExcludes>$(DefaultItemExcludes);Micro/**;results/**</DefaultItemExcludes>
   </PropertyGroup>

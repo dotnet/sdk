@@ -80,7 +80,8 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture,
             {
                 return (null, new("sdk", code));
             }
-            if (graph.Any(p => p.HasPackages) && graph.Any(p => !PackageInputs.CanReplay(p.FileName)))
+            // The SDK can inject the Blazor assets package without a PackageReference.
+            if (graph.Any(p => p.HasPackages || !p.PlainSdk) && graph.Any(p => !PackageInputs.CanReplay(p.FileName)))
             {
                 Console.Error.WriteLine("Unsupported restored package inputs. Not retaining the plan.");
                 return (null, new("sdk"));

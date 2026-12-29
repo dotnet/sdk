@@ -19,7 +19,7 @@ internal static class Comparison
     private sealed record Series(string Name, int Projects, string Edit, bool Cli, Sample Initial,
         Summary Noops, Summary Edits, Work? Workload, string? Variant);
 
-    private sealed record Stats(decimal Median, decimal P95)
+    internal sealed record Stats(decimal Median, decimal P95)
     {
         public override string ToString() => $"{Median:0.#####} / {P95:0.#####}";
     }
@@ -201,7 +201,7 @@ internal static class Comparison
                 ? value : throw Error($"Expected nonnegative milliseconds (up to four decimal places) in {column}.");
     }
 
-    private static Stats Distribution(IEnumerable<decimal> values)
+    internal static Stats Distribution(IEnumerable<decimal> values)
     {
         decimal[] sorted = values.Order().ToArray();
         int n = sorted.Length;

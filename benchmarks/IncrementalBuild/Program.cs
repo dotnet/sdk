@@ -10,7 +10,7 @@ const string Help = """
     Usage:
       dotnet fastbuild dev [app.csproj] [--watch] [--run] [--scan] [--packages | --common-output] [--parallel]
       dotnet fastbuild group <app.csproj> <new directory> <group count>
-      dotnet fastbuild apps [--rounds N] [--baseline] [--packages]
+      dotnet fastbuild apps [--rounds N] [--baseline] [--packages] [--graph shared|component|constant]
       dotnet fastbuild measure --feedback [--baseline watch] [--projects N] [--files N] [--rounds N]
       dotnet fastbuild measure [--projects N] [--files N] [--groups N] [--rounds N] [--edit body|library|api|constant]
                                [--journal] [--hosted] [--common-output] [--parallel] [--check]
