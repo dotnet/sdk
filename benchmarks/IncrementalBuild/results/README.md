@@ -7,6 +7,7 @@ series**, not across sections.
 
 | Question | What the clock includes |
 | --- | --- |
+| [Can ordinary builds skip work?](#ordinary-sdk-and-msbuild) | Real SDK targets and matched MSBuild engines, without FastBuild. |
 | [Does it work across project boundaries?](#multi-project-blazor) | Shared library, Razor component and constant edits through a verified response in a 20-project app. |
 | [What does a web developer wait for?](#web-applications) | Build request to files, then through a verified response from a new server. No watcher. |
 | [How fast is an actual save?](#save-to-answer) | File replacement, watcher, build and first console answer. Both watchers restart. |
@@ -18,6 +19,61 @@ In the raw web and build CSVs, `-1` is first use, `0` is warmup and positive
 rounds make up the warm results. **Through** times already include build
 time. Don't add the columns. To isolate startup, subtract the two times
 *in each row* before computing a percentile.
+
+## Ordinary SDK and MSBuild
+
+**No general wall-time win demonstrated.** No compiler replay, grouping,
+shared outputs or application changes. These are separate experiments.
+
+**SDK task dispatch.** An [isolated target change](https://github.com/dotnet/sdk/commit/e533704526c6fab3f63d848eab996d378da3e721)
+skips `GetPackageDirectory` for empty inputs. The [task](../../../src/Tasks/Microsoft.NET.Build.Tasks/GetPackageDirectory.cs)
+would just return the empty array. `-clp:PerformanceSummary` on SDK
+11.0.101 showed 10 to 1 calls per C#, VB or F# library, 10 to 5 on MVC,
+and 20 to 6 on a console app with a library. On a private copy of the
+repository's pinned SDK 12 bootstrap, the original target matched the
+checkout baseline byte for byte. Replacing just this file took a net11.0
+console from 10 to 5 calls. The targeting, app host, runtime and framework
+reference item queries matched, as did all five published files after a
+rebuild. The full SDK redist restore was blocked by NuGet audit feed
+errors NU1900 and NU1905; these are isolated layout checks, not the SDK suite.
+
+In a separate timing pair using the same 18-project command and Debug
+control engine described below, the [guarded SDK](sdk-packs-guard.csv)
+ran first, then the [control](sdk-control.csv). Median / p95 no-op was
+1,299 / 2,312 ms versus 1,042 / 1,128 ms; body edit was 1,424 / 2,583 ms
+versus 1,078 / 1,145 ms. Both matched 141 artifacts. The sequential runs
+cannot isolate a small effect from warmup or machine drift. **Do not
+promote:** the lower task count is real, but the developer waited longer.
+
+**Server correctness.** Build a console project, run a build with
+`-p:NetCoreRoot=<parent-of-project>/` and
+`-p:NetCoreTargetingPackRoot=<actual-dotnet-root>/packs`, then build
+normally on the same server. Change the console message and build normally
+again. Stock SDK 11.0.101 skipped Csc and printed the previous message.
+`MSBUILDUSESERVER=0` recovered the new answer. With the
+[narrower registration](https://github.com/dotnet/msbuild/commit/a1502f3683db9d585fa432b98a3a539820aa5a08)
+in the experimental engine, the edit invoked Csc once, the following
+no-op zero times, and both runs printed the new message.
+
+**[Batching analysis](https://github.com/dotnet/msbuild/commit/c4d7fd0ca73533f9abe5c106069f0a6dc6e079b7).**
+Two private SDK 11.0.101 layouts on Linux, two
+CPUs, local Debug builds of MSBuild based on `17f1463`, same classifier
+change in both. Only `Microsoft.Build.dll` differed. From outside the
+checkout with the appropriate SDK first on `PATH`, run
+`dotnet IncrementalBuild.dll measure --baseline fresh --projects 18 --files 800 --rounds 10`.
+This calls ordinary `dotnet build -mt`, with restore on first use and
+`--no-restore` afterward. The control ran first. Both checked every answer
+and matched 141 files against their own SDK Rebuild.
+
+| Engine | First build (one sample) | No-op median / p95 | Body median / p95 |
+| --- | ---: | ---: | ---: |
+| [Control](engine-control.csv) | 2,996 ms | 1,066 / 1,952 ms | 1,157 / 1,409 ms |
+| [Skip analysis when batching is impossible](engine-batching.csv) | 4,177 ms | 1,134 / 1,640 ms | 1,145 / 1,331 ms |
+
+Median no-op regressed, body edits were nearly flat and both cohorts
+warmed up substantially. At ten samples p95 is the maximum. Do not
+promote this change or compare these Debug engines to release SDK numbers.
+See [decision 010](../decisions/010-engine.md).
 
 ## Multi-project Blazor
 

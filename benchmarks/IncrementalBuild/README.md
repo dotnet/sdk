@@ -3,9 +3,11 @@
 Start with the [executive report](EXECUTIVE.md) for the goal, measured
 progress, limitations and next decisions.
 
-An opt-in experiment for the edit/build/run loop. The unit of work is a
-compiler invocation and its output copies, not a project build. No change to
-`dotnet build`, project files, or default SDK behavior.
+FastBuild is an opt-in experiment for the edit/build/run loop. The unit of
+work is a compiler invocation and its output copies, not a project build.
+Installing it does not change `dotnet build` or project files. The separate
+[SDK and engine experiments](results/README.md#ordinary-sdk-and-msbuild)
+measure ordinary builds without FastBuild.
 
 ## Try FastBuild on your app
 
@@ -296,5 +298,6 @@ fallbacks, not just wins.
 - [007: Deliver a local tool and measure the actual save loop](decisions/007-developer-loop.md)
 - [008: Keep concurrent compiler replay opt-in](decisions/008-parallel.md)
 - [009: Replay web compiler inputs, not the static asset pipeline](decisions/009-web.md)
+- [010: Keep build semantics in the SDK and engine](decisions/010-engine.md)
 
 See the [benchmark ledger](results/README.md) for raw data and tradeoffs.

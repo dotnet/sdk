@@ -36,6 +36,14 @@ moves the wait into startup is not a win.
 
 ## Where we are
 
+**Ordinary builds, separate from FastBuild.** We dropped the hand-written
+compiler frontend. The [SDK and MSBuild experiments](results/README.md#ordinary-sdk-and-msbuild)
+fixed a stale build under a custom SDK root. Skipping empty package
+lookups and unnecessary batching analysis did **not** produce a clear
+end-to-end win. Both performance experiments stay on separate branches.
+None of these changes explains the much larger preview
+numbers below. [Decision 010](decisions/010-engine.md) explains the boundary.
+
 **Preview 3: a 20-project Blazor app.** A package-backed Razor library
 renders a result from 18 generated C# projects. Median milliseconds across
 [ten edits per case](results/README.md#multi-project-blazor). Both sides
@@ -49,8 +57,8 @@ start a fresh server; the HTTP columns include the build.
 
 The shared edit compiled one project, the constant all 20. For a shared
 edit, even a zero-cost build would still leave **674 ms median** in server
-startup and the request. That's why the next experiment is a live update,
-not shaving a few milliseconds off compilation.
+startup and the request. This is the case for measuring live updates
+separately from optimizations to ordinary builds.
 
 **Web apps now work without converting projects.** On [five SDK web
 templates](results/README.md#web-applications), warm builds took 47-97 ms
