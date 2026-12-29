@@ -533,56 +533,43 @@ Copyright (c) .NET Foundation. All rights reserved.
   </Target>
 
   <!--
-    Keep the metadata used to identify deps.json / runtimeconfig.json files copied from referenced
-    projects (see AddDepsJsonAndRuntimeConfigToCopyItemsForReferencingProjects) when MSBuild trims
-    item metadata in GetCopyToOutputDirectoryItems, so that
-    _RemoveDepsJsonAndRuntimeConfigFromNonReferencedProjects can filter them out.
+    Keep the metadata used by _RemoveDepsJsonAndRuntimeConfigFromNonReferencedProjects when MSBuild
+    trims item metadata in GetCopyToOutputDirectoryItems. ReferenceOutputAssembly and OutputItemType
+    are copied by the MSBuild task from the ProjectReference to the items it returns.
     -->
   <Target Name="_KeepDepsJsonOrRuntimeConfigMetadataForGetCopyToOutputDirectoryItems"
           AfterTargets="_PopulateCommonStateForGetCopyToOutputDirectoryItems">
     <PropertyGroup Condition="'$(_GCTODIKeepMetadata)' != ''">
-      <_GCTODIKeepMetadata>$(_GCTODIKeepMetadata);IsDepsJsonOrRuntimeConfig;MSBuildSourceProjectFile</_GCTODIKeepMetadata>
+      <_GCTODIKeepMetadata>$(_GCTODIKeepMetadata);IsDepsJsonOrRuntimeConfig;ReferenceOutputAssembly;OutputItemType</_GCTODIKeepMetadata>
     </PropertyGroup>
   </Target>
 
   <!--
-    Remove deps.json / runtimeconfig.json files that were copied from a referenced Exe project
-    when the ProjectReference sets ReferenceOutputAssembly=false, matching the behavior for the
-    referenced project's assembly itself. See https://github.com/dotnet/sdk/issues/23420.
+    Remove deps.json / runtimeconfig.json files coming from a ProjectReference with
+    ReferenceOutputAssembly=false, matching the behavior for the referenced project's assembly
+    itself. See https://github.com/dotnet/sdk/issues/23420.
+
+    The files are kept if OutputItemType is set, because the referenced project's assembly may then
+    be copied even though it isn't referenced (for example OutputItemType=Content), and it needs
+    these files to run.
+
+    The MSBuild task doesn't overwrite metadata an item already has, so for transitive items the
+    metadata describes the reference to the project that produced the file. This means the files are
+    also removed for A -> B -> C where B -> C sets ReferenceOutputAssembly=false, but C's files still
+    reach A if only A -> B sets it.
     -->
   <Target Name="_RemoveDepsJsonAndRuntimeConfigFromNonReferencedProjects"
-          AfterTargets="GetCopyToOutputDirectoryItems"
-          Condition="'@(ProjectReference)' != ''">
+          AfterTargets="GetCopyToOutputDirectoryItems">
 
     <ItemGroup>
-      <_ProjectReferencesWithReferenceOutputAssemblyFalse Include="@(ProjectReference)"
-                                                          Condition="'%(ProjectReference.ReferenceOutputAssembly)' == 'false'" />
-      <_DepsJsonOrRuntimeConfigToRemove Include="@(_SourceItemsToCopyToOutputDirectory)"
-                                        Condition="'%(_SourceItemsToCopyToOutputDirectory.IsDepsJsonOrRuntimeConfig)' == 'true'" />
-      <_DepsJsonOrRuntimeConfigToRemove Include="@(_SourceItemsToCopyToOutputDirectoryAlways)"
-                                        Condition="'%(_SourceItemsToCopyToOutputDirectoryAlways.IsDepsJsonOrRuntimeConfig)' == 'true'" />
-      <_DepsJsonOrRuntimeConfigToRemove Include="@(_SourceItemsToCopyToOutputDirectoryIfDifferent)"
-                                        Condition="'%(_SourceItemsToCopyToOutputDirectoryIfDifferent.IsDepsJsonOrRuntimeConfig)' == 'true'" />
-      <_DepsJsonOrRuntimeConfigToRemove Include="@(AllItemsFullPathWithTargetPath)"
-                                        Condition="'%(AllItemsFullPathWithTargetPath.IsDepsJsonOrRuntimeConfig)' == 'true'" />
-    </ItemGroup>
-
-    <JoinItems Left="@(_ProjectReferencesWithReferenceOutputAssemblyFalse)"
-               LeftKey="FullPath"
-               Right="@(_DepsJsonOrRuntimeConfigToRemove)"
-               RightKey="MSBuildSourceProjectFile"
-               ItemSpecToUse="Right"
-               RightMetadata="*"
-               Condition="'@(_ProjectReferencesWithReferenceOutputAssemblyFalse)' != '' and '@(_DepsJsonOrRuntimeConfigToRemove)' != ''">
-      <Output TaskParameter="JoinResult" ItemName="_DepsJsonOrRuntimeConfigItemsToRemove" />
-    </JoinItems>
-
-    <ItemGroup Condition="'@(_DepsJsonOrRuntimeConfigItemsToRemove)' != ''">
-      <_SourceItemsToCopyToOutputDirectory Remove="@(_DepsJsonOrRuntimeConfigItemsToRemove)" />
-      <_SourceItemsToCopyToOutputDirectoryAlways Remove="@(_DepsJsonOrRuntimeConfigItemsToRemove)" />
-      <_SourceItemsToCopyToOutputDirectoryIfDifferent Remove="@(_DepsJsonOrRuntimeConfigItemsToRemove)" />
-      <AllItemsFullPathWithTargetPath Remove="@(_DepsJsonOrRuntimeConfigItemsToRemove)" />
-      <_DepsJsonOrRuntimeConfigItemsToRemove Remove="@(_DepsJsonOrRuntimeConfigItemsToRemove)" />
+      <_SourceItemsToCopyToOutputDirectory Remove="@(_SourceItemsToCopyToOutputDirectory)"
+                                           Condition="'%(_SourceItemsToCopyToOutputDirectory.IsDepsJsonOrRuntimeConfig)' == 'true' and '%(_SourceItemsToCopyToOutputDirectory.ReferenceOutputAssembly)' == 'false' and '%(_SourceItemsToCopyToOutputDirectory.OutputItemType)' == ''" />
+      <_SourceItemsToCopyToOutputDirectoryAlways Remove="@(_SourceItemsToCopyToOutputDirectoryAlways)"
+                                                 Condition="'%(_SourceItemsToCopyToOutputDirectoryAlways.IsDepsJsonOrRuntimeConfig)' == 'true' and '%(_SourceItemsToCopyToOutputDirectoryAlways.ReferenceOutputAssembly)' == 'false' and '%(_SourceItemsToCopyToOutputDirectoryAlways.OutputItemType)' == ''" />
+      <_SourceItemsToCopyToOutputDirectoryIfDifferent Remove="@(_SourceItemsToCopyToOutputDirectoryIfDifferent)"
+                                                      Condition="'%(_SourceItemsToCopyToOutputDirectoryIfDifferent.IsDepsJsonOrRuntimeConfig)' == 'true' and '%(_SourceItemsToCopyToOutputDirectoryIfDifferent.ReferenceOutputAssembly)' == 'false' and '%(_SourceItemsToCopyToOutputDirectoryIfDifferent.OutputItemType)' == ''" />
+      <AllItemsFullPathWithTargetPath Remove="@(AllItemsFullPathWithTargetPath)"
+                                      Condition="'%(AllItemsFullPathWithTargetPath.IsDepsJsonOrRuntimeConfig)' == 'true' and '%(AllItemsFullPathWithTargetPath.ReferenceOutputAssembly)' == 'false' and '%(AllItemsFullPathWithTargetPath.OutputItemType)' == ''" />
     </ItemGroup>
 
   </Target>
