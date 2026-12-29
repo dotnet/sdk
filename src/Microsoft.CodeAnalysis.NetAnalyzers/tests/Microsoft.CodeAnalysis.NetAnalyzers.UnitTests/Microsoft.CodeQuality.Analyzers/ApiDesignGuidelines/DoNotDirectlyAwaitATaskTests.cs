@@ -433,6 +433,38 @@ public class C
         }
 
         [TestMethod]
+        public async Task CSharpAsyncDisposalFixRejectsMutableStructAsync()
+        {
+            const string Source = """
+                using System;
+                using System.Threading.Tasks;
+
+                public struct Scope : IAsyncDisposable
+                {
+                    public ValueTask DisposeAsync() => default;
+                }
+
+                public class C
+                {
+                    private static Scope Create() => default;
+
+                    public async Task Declaration()
+                    {
+                        await using var scope = [|Create()|];
+                    }
+                }
+                """;
+
+            await new VerifyCS.Test
+            {
+                LanguageVersion = LanguageVersion.CSharp8,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestCode = Source,
+                FixedState = { Sources = { Source }, MarkupHandling = MarkupMode.Allow },
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
         public async Task CSharpAsyncDisposalDoesNotReplaceDifferentDisposePatternAsync()
         {
             const string Source = """
