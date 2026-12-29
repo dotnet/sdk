@@ -42,6 +42,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     public sealed class ByProperty(Resource resource) { public Resource Value { get; } = resource; }
                     public sealed class ByField<T>(T resource) { public readonly object Value = (object)resource; }
                     public sealed class Guarded(Resource resource) { public object Value { get; } = resource ?? throw new ArgumentNullException(nameof(resource)); }
+                    public sealed class WithFallback(Resource resource) { public Resource Value { get; } = resource ?? new Resource(); }
                     public sealed class ByTryCast(IDisposable resource) { public MemoryStream Value { get; } = resource as MemoryStream; }
                     public sealed class Reassigned(Resource resource)
                     {
@@ -70,6 +71,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         public static PartiallyStored E() => new(used: {|#0:new Resource()|}, stored: new Resource());
                         public static Explicit F() => new(new Resource());
                         public static Guarded G() => new(new Resource());
+                        public static WithFallback J() => new(new Resource());
                         public static ByTryCast H() => new({|#1:new Resource()|});
                         public static Reassigned I() => new({|#2:new Resource()|});
                     }

@@ -490,8 +490,8 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.DisposeAnalysis
                                 value = conversion.Operand;
                                 break;
 
-                            case ICoalesceOperation { ValueConversion: { Exists: true, IsUserDefined: false } } coalesce
-                                when coalesce.WhenNull.WalkDownConversion() is IThrowOperation:
+                            // A tracked argument is not null, so the coalesced value is the argument itself.
+                            case ICoalesceOperation { ValueConversion: { Exists: true, IsUserDefined: false } } coalesce:
                                 value = coalesce.Value;
                                 break;
 

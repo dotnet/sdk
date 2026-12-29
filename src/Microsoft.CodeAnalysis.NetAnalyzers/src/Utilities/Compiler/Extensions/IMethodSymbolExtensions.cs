@@ -552,10 +552,8 @@ namespace Analyzer.Utilities.Extensions
 
 #if HAS_IOPERATION
         /// <summary>
-        /// PERF: Cache from method symbols to their topmost block operations to enable interprocedural flow analysis
-        /// across analyzers and analyzer callbacks to re-use the operations, semanticModel and control flow graph.
+        /// Returns true if <paramref name="method"/> is a C# primary constructor, which is declared on its containing type.
         /// </summary>
-        /// <remarks>Also see <see cref="IOperationExtensions.s_operationToCfgCache"/></remarks>
         public static bool IsPrimaryConstructor(this IMethodSymbol method)
             => method.MethodKind == MethodKind.Constructor &&
                method.Language == LanguageNames.CSharp &&
@@ -564,6 +562,11 @@ namespace Analyzer.Utilities.Extensions
                    r.SyntaxTree == method.DeclaringSyntaxReferences[0].SyntaxTree &&
                    r.Span == method.DeclaringSyntaxReferences[0].Span);
 
+        /// <summary>
+        /// PERF: Cache from method symbols to their topmost block operations to enable interprocedural flow analysis
+        /// across analyzers and analyzer callbacks to re-use the operations, semanticModel and control flow graph.
+        /// </summary>
+        /// <remarks>Also see <see cref="IOperationExtensions.s_operationToCfgCache"/></remarks>
         private static readonly BoundedCache<Compilation, ConcurrentDictionary<IMethodSymbol, IBlockOperation?>> s_methodToTopmostOperationBlockCache
             = new();
 
