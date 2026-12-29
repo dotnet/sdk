@@ -1348,6 +1348,15 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
              ConcurrentDictionary<ISymbol, PlatformAttributes> platformSpecificMembers, ImmutableArray<string> msBuildPlatforms,
              ITypeSymbol? notSupportedExceptionType, bool crossPlatform, SmallDictionary<string, (string relatedPlatform, bool isSubset)> relatedPlatforms)
         {
+            var symbol = GetOperationSymbol(operation);
+            var compoundAssignment = operation as ICompoundAssignmentOperation;
+            var inConversion = compoundAssignment?.InConversion.MethodSymbol;
+            var outConversion = compoundAssignment?.OutConversion.MethodSymbol;
+            if (symbol is null && inConversion is null && outConversion is null)
+            {
+                return;
+            }
+
             if (operation.Parent is IArgumentOperation argumentOperation && UsedInCreatingNotSupportedException(argumentOperation, notSupportedExceptionType))
             {
                 return;
@@ -1359,12 +1368,9 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
                 return;
             }
 
-            CheckOperationSymbol(GetOperationSymbol(operation));
-            if (operation is ICompoundAssignmentOperation compoundAssignment)
-            {
-                CheckOperationSymbol(compoundAssignment.InConversion.MethodSymbol);
-                CheckOperationSymbol(compoundAssignment.OutConversion.MethodSymbol);
-            }
+            CheckOperationSymbol(symbol);
+            CheckOperationSymbol(inConversion);
+            CheckOperationSymbol(outConversion);
 
             void CheckOperationSymbol(ISymbol? symbol)
             {

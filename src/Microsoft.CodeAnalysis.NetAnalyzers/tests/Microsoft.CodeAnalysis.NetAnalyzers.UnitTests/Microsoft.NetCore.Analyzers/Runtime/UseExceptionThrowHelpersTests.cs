@@ -958,10 +958,11 @@ class C
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
                 TestCode = """
                     using System;
+                    using System.Runtime.InteropServices;
 
                     class C
                     {
-                        void M(float single, double value, double other)
+                        void M(float single, double value, double other, Half half, Half halfLimit, NFloat native, NFloat nativeLimit)
                         {
                             if (single < 0)
                                 throw new ArgumentOutOfRangeException(nameof(single));
@@ -971,6 +972,45 @@ class C
                                 throw new ArgumentOutOfRangeException(nameof(value));
                             if (value == other)
                                 throw new ArgumentOutOfRangeException(nameof(value));
+                            if (half < halfLimit)
+                                throw new ArgumentOutOfRangeException(nameof(half));
+                            if (native < nativeLimit)
+                                throw new ArgumentOutOfRangeException(nameof(native));
+                        }
+                    }
+                    """,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        public async Task ArgumentOutOfRangeExceptionThrowIf_FloatingPointZero()
+        {
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestCode = """
+                    using System;
+
+                    class C
+                    {
+                        void M(float single, double value)
+                        {
+                            {|CA1512:if (single == 0)
+                                throw new ArgumentOutOfRangeException(nameof(single));|}
+                            {|CA1512:if (value == 0)
+                                throw new ArgumentOutOfRangeException(nameof(value));|}
+                        }
+                    }
+                    """,
+                FixedCode = """
+                    using System;
+
+                    class C
+                    {
+                        void M(float single, double value)
+                        {
+                            ArgumentOutOfRangeException.ThrowIfZero(single);
+                            ArgumentOutOfRangeException.ThrowIfZero(value);
                         }
                     }
                     """,

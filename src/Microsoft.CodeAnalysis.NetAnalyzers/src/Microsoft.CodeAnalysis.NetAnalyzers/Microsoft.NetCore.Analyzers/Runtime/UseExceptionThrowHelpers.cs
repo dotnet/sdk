@@ -101,6 +101,9 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                     return;
                 }
 
+                var half = context.Compilation.GetOrCreateTypeByMetadataName("System.Half");
+                var nfloat = context.Compilation.GetOrCreateTypeByMetadataName("System.Runtime.InteropServices.NFloat");
+
                 // Get other required helper methods. Some diagnostics don't require these, but we also don't care
                 // about reporting those on targets that don't have these, as they've been around forever.
                 INamedTypeSymbol stringType = context.Compilation.GetSpecialType(SpecialType.System_String);
@@ -265,11 +268,14 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                                 }
                             }
 
-                            static bool AvoidComparing(IParameterReferenceOperation p, string? methodName) =>
+                            bool AvoidComparing(IParameterReferenceOperation p, string? methodName) =>
                                 p.Type.IsNullableValueType() ||
                                 p.Type?.TypeKind == TypeKind.Enum ||
-                                // NaN does not behave the same under comparison operators and the helpers' generic comparisons.
-                                (p.Type?.SpecialType is SpecialType.System_Single or SpecialType.System_Double && methodName != "ThrowIfZero");
+                                // Unless comparing with zero for equality, either operand can be NaN and the helper can behave differently.
+                                (methodName != "ThrowIfZero" && p.Type is { } type &&
+                                    (type.SpecialType is SpecialType.System_Single or SpecialType.System_Double ||
+                                     SymbolEqualityComparer.Default.Equals(type, half) ||
+                                     SymbolEqualityComparer.Default.Equals(type, nfloat)));
                         }
 
                         return;
