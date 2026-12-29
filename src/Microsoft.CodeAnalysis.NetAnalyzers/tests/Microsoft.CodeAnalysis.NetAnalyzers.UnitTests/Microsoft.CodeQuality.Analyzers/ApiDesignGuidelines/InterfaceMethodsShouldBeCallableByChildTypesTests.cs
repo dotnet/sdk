@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class InterfaceMethodsShouldBeCallableByChildTypesTests
     {
+        public TestContext TestContext { get; set; }
+
         #region Verifiers
 
         private static DiagnosticResult CSharpResult(int line, int column, string className, string methodName)
@@ -138,7 +140,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             CSharpResult(17, 21, "ImplementsGeneral", "IGeneral.DoSomething"),
             CSharpResult(25, 9, "ImplementsGeneral", "IGeneral.get_Item"),
             CSharpResult(35, 9, "ImplementsGeneral", "IGeneral.get_Name"),
@@ -206,7 +208,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             CSharpResult(19, 31, "ImplementsNestedGeneral", "NestedExplicitInterfaceImplementation.INestedGeneral.DoSomething"),
             CSharpResult(27, 13, "ImplementsNestedGeneral", "NestedExplicitInterfaceImplementation.INestedGeneral.get_Item"),
             CSharpResult(37, 13, "ImplementsNestedGeneral", "NestedExplicitInterfaceImplementation.INestedGeneral.get_Name"),
@@ -359,7 +361,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -390,7 +392,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     private int DoSomething() => 0;
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             CSharpResult(11, 21, "ImplementsGeneral", "IGeneral.DoSomething"),
             CSharpResult(21, 21, "ImplementsGeneralThree", "IGeneral.DoSomething"));
         }
@@ -430,7 +432,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     object IGeneral.DoSomething() { return null; }
                 }
                 """,
-                LanguageVersion.CSharp8).RunAsync(CancellationToken.None);
+                LanguageVersion.CSharp8).RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -475,7 +477,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     string Name => "name";
                 }
                 """,
-                LanguageVersion.CSharp8).RunAsync(CancellationToken.None);
+                LanguageVersion.CSharp8).RunAsync(TestContext.CancellationToken);
         }
 
         #endregion
@@ -585,7 +587,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Property
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             BasicResult(17, 22, "ImplementsGeneral", "IGeneral_DoSomething"),
             BasicResult(30, 9, "ImplementsGeneral", "get_IGeneral_Item"),
             BasicResult(38, 9, "ImplementsGeneral", "get_IGeneral_Name"),
@@ -657,7 +659,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Class
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             BasicResult(17, 26, "ImplementsNestedGeneral", "INestedGeneral_DoSomething"),
             BasicResult(29, 13, "ImplementsNestedGeneral", "get_INestedGeneral_Item"),
             BasicResult(37, 13, "ImplementsNestedGeneral", "get_INestedGeneral_Name"),
@@ -812,7 +814,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         End Event
                     End Class
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion

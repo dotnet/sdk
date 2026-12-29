@@ -3,6 +3,7 @@
 
 using Microsoft.DotNet.Cli.Commands;
 using Microsoft.DotNet.Cli.Commands.Run;
+using Microsoft.DotNet.Cli.MSBuild.Tests;
 using Microsoft.DotNet.Cli.Utils;
 using Microsoft.DotNet.ProjectTools;
 
@@ -35,6 +36,22 @@ public sealed class RunCommandTests : SdkTest
             applicationArgs: applicationArgs ?? [],
             readCodeFromStdin: false,
             environmentVariables: new Dictionary<string, string>());
+
+    [TestMethod]
+    public void VirtualProjectBuildRejectsCancellationBeforeStarting()
+    {
+        var testDirectory = TestAssetsManager.CreateTestDirectory();
+        var sourceFile = Path.Join(testDirectory.Path, "Program.cs");
+        File.WriteAllText(sourceFile, "Console.WriteLine();");
+        var command = new VirtualProjectBuildingCommand(
+            sourceFile,
+            MSBuildArgs.FromOtherArgs([]),
+            TestCommandServices.CreateNonLLM());
+        using var cancellationSource = CancellationTokenSource.CreateLinkedTokenSource(TestContext.CancellationToken);
+        cancellationSource.Cancel();
+
+        Assert.ThrowsExactly<OperationCanceledException>(() => command.Execute(cancellationSource.Token));
+    }
 
     [TestMethod]
     public void EnvironmentVariableExpansion_Project()
@@ -223,7 +240,7 @@ public sealed class RunCommandTests : SdkTest
         };
 
         var runCommand = CreateRunCommand(projectPath);
-        var command = (Command)runCommand.GetTargetCommand(model, projectFactory: null, cachedRunProperties: null, runPropertiesFromEvaluation: false, logger: null);
+        var command = runCommand.GetTargetCommand(model, projectFactory: null, cachedRunProperties: null, runPropertiesFromEvaluation: false, logger: null);
 
         Assert.AreEqual("executable", command.StartInfo.FileName);
         Assert.AreEqual(dir, command.StartInfo.WorkingDirectory);
@@ -248,7 +265,7 @@ public sealed class RunCommandTests : SdkTest
         };
 
         var runCommand = CreateRunCommand(projectPath, noLaunchProfileArguments: true);
-        var command = (Command)runCommand.GetTargetCommand(model, projectFactory: null, cachedRunProperties: null, runPropertiesFromEvaluation: false, logger: null);
+        var command = runCommand.GetTargetCommand(model, projectFactory: null, cachedRunProperties: null, runPropertiesFromEvaluation: false, logger: null);
 
         Assert.AreEqual("", command.StartInfo.Arguments);
     }
@@ -271,7 +288,7 @@ public sealed class RunCommandTests : SdkTest
         };
 
         var runCommand = CreateRunCommand(projectPath, applicationArgs: ["app 1", "app 2"]);
-        var command = (Command)runCommand.GetTargetCommand(model, projectFactory: null, cachedRunProperties: null, runPropertiesFromEvaluation: false, logger: null);
+        var command = runCommand.GetTargetCommand(model, projectFactory: null, cachedRunProperties: null, runPropertiesFromEvaluation: false, logger: null);
 
         Assert.AreEqual("\"app 1\" \"app 2\"", command.StartInfo.Arguments);
     }
@@ -391,7 +408,7 @@ public sealed class RunCommandTests : SdkTest
             DefaultAppHostRuntimeIdentifier: string.Empty,
             TargetFrameworkVersion: string.Empty);
 
-        var command = (Command)runCommand.GetTargetCommand(
+        var command = runCommand.GetTargetCommand(
             launchSettings: null,
             projectFactory: null,
             cachedRunProperties: runProperties,

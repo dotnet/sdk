@@ -13,6 +13,8 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
     [TestClass]
     public class MissingShebangInFileBasedProgramTests
     {
+        public TestContext TestContext { get; set; }
+
         private const string GlobalConfig = "is_global = true\r\nbuild_property.EntryPointFilePath = Test0.cs";
 
         [TestMethod]
@@ -40,7 +42,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     },
                 },
                 SolutionTransforms = { EnableFileBasedProgramFeature },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -58,7 +60,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     },
                     AnalyzerConfigFiles = { ("/.globalconfig", GlobalConfig) },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -73,7 +75,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                         System.Console.WriteLine("hello");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -87,7 +89,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     Sources = { ("Test0.cs", """class Program { static void Main() { } }""") },
                     AnalyzerConfigFiles = { ("/.globalconfig", GlobalConfig) },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -128,7 +130,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 },
                 CodeFixTestBehaviors = CodeFixTestBehaviors.SkipLocalDiagnosticCheck,
                 SolutionTransforms = { EnableFileBasedProgramFeature },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -152,7 +154,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     AnalyzerConfigFiles = { ("/.globalconfig", GlobalConfig) },
                 },
                 SolutionTransforms = { EnableFileBasedProgramFeature },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -178,7 +180,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     AnalyzerConfigFiles = { ("/.globalconfig", GlobalConfig) },
                 },
                 SolutionTransforms = { EnableFileBasedProgramFeature },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -196,7 +198,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     },
                     AnalyzerConfigFiles = { ("/.globalconfig", "is_global = true\r\nbuild_property.EntryPointFilePath = ") },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -214,7 +216,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     },
                     AnalyzerConfigFiles = { ("/.globalconfig", GlobalConfig) },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -236,7 +238,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     },
                     AnalyzerConfigFiles = { ("/.globalconfig", GlobalConfig) },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -263,7 +265,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     },
                 },
                 SolutionTransforms = { EnableFileBasedProgramFeature },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -294,7 +296,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     },
                 },
                 SolutionTransforms = { EnableFileBasedProgramFeature },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private static Solution EnableFileBasedProgramFeature(Solution solution, ProjectId projectId)

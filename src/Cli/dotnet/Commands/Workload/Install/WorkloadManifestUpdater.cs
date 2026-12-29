@@ -29,7 +29,7 @@ internal partial class WorkloadManifestUpdater
     ///  <see cref="FileBasedInstaller"/>/<see cref="NetSdkMsiInstallerClient"/> installer or, on Windows,
     ///  any elevated MSI IPC).
     /// </summary>
-    private static WorkloadAdvertisingManifestUpdater GetAdvertisingUpdaterInstance(string userProfileDir, string workingDirectory)
+    private static WorkloadAdvertisingManifestUpdater GetAdvertisingUpdaterInstance(string userProfileDir, string workingDirectory, DirectoryPath tempPackagesDir)
     {
         var reporter = new NullReporter();
         var dotnetPath = Path.GetDirectoryName(Environment.ProcessPath);
@@ -37,7 +37,6 @@ internal partial class WorkloadManifestUpdater
         var sdkFeatureBand = new SdkFeatureBand(sdkVersion);
         var workloadManifestProvider = new SdkDirectoryWorkloadManifestProvider(dotnetPath, sdkVersion, userProfileDir, SdkDirectoryWorkloadManifestProvider.GetGlobalJsonPath(workingDirectory));
         var workloadResolver = WorkloadResolver.Create(workloadManifestProvider, dotnetPath, sdkVersion, userProfileDir);
-        var tempPackagesDir = new DirectoryPath(TemporaryDirectory.CreateSubdirectory());
         // NuGet verification uses ShouldVerifySignatures() (respects registry policy and host
         // signing status, but not --skip-sign-check since this is a background operation).
         // MSI verification is intentionally disabled — this updater only downloads advertising
@@ -74,14 +73,26 @@ internal partial class WorkloadManifestUpdater
         return new WorkloadAdvertisingManifestUpdater(reporter, workloadResolver, nugetPackageDownloader, userProfileDir, workloadRecordRepo, manifestInstaller, sdkFeatureBand: sdkFeatureBand);
     }
 
-    public static async Task BackgroundUpdateAdvertisingManifestsAsync(string userProfileDir, string workingDirectory = null)
+    public static async Task BackgroundUpdateAdvertisingManifestsAsync(
+        string userProfileDir,
+        string workingDirectory,
+        CancellationToken cancellationToken)
     {
         try
         {
-            var advertisingUpdater = GetAdvertisingUpdaterInstance(userProfileDir, workingDirectory ?? Directory.GetCurrentDirectory());
-            await advertisingUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync();
+            // This runs for every build, run, test and publish. Return before building the updater, and its temp
+            // directory, unless updates are enabled and the sentinel says one is due.
+            if (!WorkloadAdvertisingManifestUpdater.BackgroundUpdateIsDue(userProfileDir, new SdkFeatureBand(Product.Version), Environment.GetEnvironmentVariable))
+            {
+                return;
+            }
+
+            // The directory must not outlive the update check.
+            using var tempPackagesDir = new TemporaryDirectory();
+            var advertisingUpdater = GetAdvertisingUpdaterInstance(userProfileDir, workingDirectory ?? Directory.GetCurrentDirectory(), new DirectoryPath(tempPackagesDir.DirectoryPath));
+            await advertisingUpdater.BackgroundUpdateAdvertisingManifestsWhenRequiredAsync(cancellationToken);
         }
-        catch (Exception)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Never surface messages on background updates
         }

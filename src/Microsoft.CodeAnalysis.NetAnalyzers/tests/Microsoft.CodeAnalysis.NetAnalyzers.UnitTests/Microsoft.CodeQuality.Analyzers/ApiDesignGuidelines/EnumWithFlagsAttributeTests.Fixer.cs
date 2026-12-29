@@ -14,6 +14,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class EnumWithFlagsAttributeFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharp_EnumWithFlagsAttributes_SimpleCaseAsync()
         {
@@ -56,7 +58,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 """;
 
             // Verify fixes for CA1027
-            await VerifyCS.VerifyCodeFixAsync(code, expected);
+            await VerifyCS.VerifyCodeFixAsync(code, expected, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -97,7 +99,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 """;
 
             // Verify fixes for CA1027
-            await VerifyVB.VerifyCodeFixAsync(code, expected);
+            await VerifyVB.VerifyCodeFixAsync(code, expected, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -129,7 +131,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 """;
 
             // Verify fixes for CA1027
-            await VerifyCS.VerifyCodeFixAsync(code, expected);
+            await VerifyCS.VerifyCodeFixAsync(code, expected, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -159,7 +161,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 """;
 
             // Verify fixes for CA1027
-            await VerifyVB.VerifyCodeFixAsync(code, expected);
+            await VerifyVB.VerifyCodeFixAsync(code, expected, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -210,7 +212,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 """;
 
             // Verify fixes for CA1027
-            await VerifyCS.VerifyCodeFixAsync(code, expected);
+            await VerifyCS.VerifyCodeFixAsync(code, expected, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -240,7 +242,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 """;
 
             // Verify fixes for CA2217
-            await VerifyCS.VerifyCodeFixAsync(code, expected);
+            await VerifyCS.VerifyCodeFixAsync(code, expected, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -289,7 +291,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 """;
 
             // Verify fixes for CA1027
-            await VerifyVB.VerifyCodeFixAsync(code, expected);
+            await VerifyVB.VerifyCodeFixAsync(code, expected, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -315,7 +317,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 """;
 
             // Verify fixes for CA2217
-            await VerifyVB.VerifyCodeFixAsync(code, expected);
+            await VerifyVB.VerifyCodeFixAsync(code, expected, TestContext.CancellationToken);
         }
     }
 }

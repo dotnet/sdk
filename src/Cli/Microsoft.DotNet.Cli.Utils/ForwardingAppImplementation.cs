@@ -64,9 +64,9 @@ internal class ForwardingAppImplementation
         _allArgs = allArgs.ToArray();
     }
 
-    public int Execute()
+    public int Execute(CancellationToken cancellationToken)
     {
-        return GetProcessStartInfo().Execute();
+        return GetProcessStartInfo().Execute(cancellationToken);
     }
 
     public ProcessStartInfo GetProcessStartInfo()
@@ -75,7 +75,6 @@ internal class ForwardingAppImplementation
         {
             FileName = GetHostExeName(),
             Arguments = ArgumentEscaper.EscapeAndConcatenateArgArrayForProcessStart(_allArgs),
-            UseShellExecute = false
         };
 
         foreach (var entry in _environmentVariables)

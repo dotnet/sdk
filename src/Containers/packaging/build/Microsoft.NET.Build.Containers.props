@@ -17,4 +17,5 @@
     <UsingTask TaskName="$(MSBuildThisFileName).Tasks.CreateImageIndex" AssemblyFile="$(ContainerCustomTasksAssembly)" Runtime="NET" />
     <UsingTask TaskName="$(MSBuildThisFileName).Tasks.ParseContainerProperties" AssemblyFile="$(ContainerCustomTasksAssembly)" Runtime="NET" />
     <UsingTask TaskName="$(MSBuildThisFileName).Tasks.ComputeDotnetBaseImageAndTag" AssemblyFile="$(ContainerCustomTasksAssembly)" Runtime="NET" />
+    <UsingTask TaskName="$(MSBuildThisFileName).Tasks.SerializeContainerItems" AssemblyFile="$(ContainerCustomTasksAssembly)" Runtime="NET" />
 </Project>

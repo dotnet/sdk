@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class UseEventsWhereAppropriateTests
     {
+        public TestContext TestContext { get; set; }
+
         #region No Diagnostic Tests
 
         [WorkItem(380, "https://github.com/dotnet/roslyn-analyzers/issues/380")]
@@ -47,7 +49,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -73,7 +75,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     Public Sub Remover()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [WorkItem(380, "https://github.com/dotnet/roslyn-analyzers/issues/380")]
@@ -106,7 +108,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     void FireOnSomething_InterfaceMethod2();
                 }
                 #pragma warning restore CA1030
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -131,7 +133,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 	Sub FireOnSomething_InterfaceMethod2()
                 End Interface
                 #Enable Warning CA1030
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [WorkItem(380, "https://github.com/dotnet/roslyn-analyzers/issues/380")]
@@ -191,7 +193,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public abstract void RemoveOnSomething();
                 }
                 #pragma warning restore CA1030
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -243,7 +245,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 	Public MustOverride Overloads Sub RemoveOnSomething()
                 End Class
                 #Enable Warning CA1030
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -294,7 +296,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     // Abstract method.
                     internal abstract void RemoveOnSomething_AbstractMethod();
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Friend Interface InterfaceWithViolations
@@ -332,7 +334,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     ' Abstract method.
                     Friend MustOverride Sub RemoveOnSomething_AbstractMethod()
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion
@@ -379,7 +381,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public abstract void RemoveOnSomething_AbstractMethod();
                 }
 
-                """,
+                """, TestContext.CancellationToken,
       // Test0.cs(7,10): warning CA1030: Consider making 'FireOnSomething_InterfaceMethod1' an event.
       GetCSharpResultAt(7, 10, "FireOnSomething_InterfaceMethod1"),
       // Test0.cs(8,10): warning CA1030: Consider making 'FireOnSomething_InterfaceMethod2' an event.
@@ -427,7 +429,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 	Public MustOverride Sub RemoveOnSomething_AbstractMethod()
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
       // Test0.vb(4,6): warning CA1030: Consider making 'FireOnSomething_InterfaceMethod1' an event.
       GetBasicResultAt(4, 6, "FireOnSomething_InterfaceMethod1"),
       // Test0.vb(5,6): warning CA1030: Consider making 'FireOnSomething_InterfaceMethod2' an event.
@@ -471,7 +473,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public void Remove_OnFileEvent() { }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
       // Test0.cs(4,17): warning CA1030: Consider making 'Fire' an event.
       GetCSharpResultAt(4, 17, "Fire"),
       // Test0.cs(6,17): warning CA1030: Consider making 'Raise' an event.
@@ -517,7 +519,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 	End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
       // Test0.vb(3,13): warning CA1030: Consider making 'Fire' an event.
       GetBasicResultAt(3, 13, "Fire"),
       // Test0.vb(6,13): warning CA1030: Consider making 'Raise' an event.
@@ -562,7 +564,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public void remove_onFileEvent() { }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
       // Test0.cs(4,17): warning CA1030: Consider making 'fire' an event.
       GetCSharpResultAt(4, 17, "fire"),
       // Test0.cs(6,17): warning CA1030: Consider making 'raise' an event.
@@ -608,7 +610,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 	End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
       // Test0.vb(3,13): warning CA1030: Consider making 'fire' an event.
       GetBasicResultAt(3, 13, "fire"),
       // Test0.vb(6,13): warning CA1030: Consider making 'raise' an event.

@@ -42,8 +42,16 @@ feature (`Microsoft.NET.Build.Containers`).
   [AuthHandshakeMessageHandler.cs](Microsoft.NET.Build.Containers/AuthHandshakeMessageHandler.cs)
   allows one completed authentication acquisition per request; transport failures before
   acquisition remain retryable within the existing retry budget.
+- **Runtime probes and foreground process operations require the task cancellation token.**
+  Propagate `OperationCanceledException`; do not convert cancellation into an unavailable
+  runtime, an insecure-registry result, or another fallback value.
 
 ## Tests
+
+- **Layer-cache hints only reject candidates.** A hit must validate the canonical source
+  tar fingerprint and both compressed and uncompressed cached-blob digests. Keep reuse
+  gated on an explicit epoch and retain the `ContainerLayerNoIncremental` opt-out.
+  See [LayerInputCache.cs](Microsoft.NET.Build.Containers/LayerInputCache.cs).
 
 - Unit: `test/Microsoft.NET.Build.Containers.UnitTests` (MSTest) — run everywhere.
   Credential-redirect regression tests must exercise the real realm transport with explicitly

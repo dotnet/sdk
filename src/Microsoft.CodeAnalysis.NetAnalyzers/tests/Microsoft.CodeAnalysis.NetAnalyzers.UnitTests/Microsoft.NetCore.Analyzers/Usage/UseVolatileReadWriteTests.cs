@@ -18,6 +18,8 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
     [TestClass]
     public sealed class UseVolatileReadWriteTests
     {
+        public TestContext TestContext { get; set; }
+
         private const string CsharpSystemThreadingThread = """
                                                            namespace System.Threading
                                                            {
@@ -912,7 +914,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 },
                 LanguageVersion = LanguageVersion.CSharp8,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -955,10 +957,10 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     new DiagnosticResult("SYSLIB0054", DiagnosticSeverity.Warning).WithLocation(1)
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyCsharpAsync(string code, string fixedCode)
+        private async Task VerifyCsharpAsync(string code, string fixedCode)
         {
             await new VerifyCS.Test
             {
@@ -976,10 +978,10 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                 },
                 LanguageVersion = LanguageVersion.CSharp8,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyVisualBasicAsync(string code, string fixedCode)
+        private async Task VerifyVisualBasicAsync(string code, string fixedCode)
         {
             await new VerifyVB.Test
             {
@@ -996,7 +998,7 @@ namespace Microsoft.NetCore.Analyzers.Usage.UnitTests
                     new DiagnosticResult("SYSLIB0054", DiagnosticSeverity.Warning).WithLocation(0)
                 },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

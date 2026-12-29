@@ -33,6 +33,106 @@ namespace Microsoft.DotNet.Cli.Test.Tests
                     """new SkippedTestNodeStateProperty("OK skipped too!")"""));
         }
 
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void RunNoBuildWithInvocationLifetimeMetadata_DoesNotActivateCoordination(bool handlersDeclared)
+        {
+            TestAsset testInstance = TestAssetsManager.CopyTestAsset("TestProjectWithTests", Guid.NewGuid().ToString())
+                .WithSource();
+            string programPath = Path.Join(testInstance.Path, "Program.cs");
+            File.WriteAllText(
+                programPath,
+                File.ReadAllText(programPath).Replace(
+                    "var testApplicationBuilder =",
+                    """
+                    if (Environment.GetEnvironmentVariable("TESTINGPLATFORM_INVOCATIONLIFETIME_ROLE") is not null
+                        || Environment.GetEnvironmentVariable("TESTINGPLATFORM_INVOCATIONLIFETIME_COORDINATED") is not null)
+                    {
+                        throw new InvalidOperationException("Unexpected invocation lifetime coordination.");
+                    }
+                    var testApplicationBuilder =
+                    """,
+                    StringComparison.Ordinal));
+            new BuildCommand(testInstance).Execute().Should().Pass();
+
+            // Change only evaluated metadata after building: it cannot prove that the runnable binary is current.
+            if (handlersDeclared)
+            {
+                testInstance.WithProjectChanges(project =>
+                {
+                    var ns = project.Root!.Name.Namespace;
+                    project.Root.Add(
+                        new XElement(ns + "PropertyGroup",
+                            new XElement(ns + "TestingPlatformInvocationLifetimeCoordinationSupported", "true")),
+                        new XElement(ns + "ItemGroup",
+                            new XElement(ns + "TestingPlatformInvocationLifetimeHandler", new XAttribute("Include", "Sql"))));
+                });
+            }
+
+            CommandResult result = new DotnetTestCommand(Log, disableNewOutput: false)
+                .WithWorkingDirectory(testInstance.Path)
+                .WithEnvironmentVariable("DOTNET_CLI_UI_LANGUAGE", "en")
+                .Execute("--project", "TestProject.csproj", "--no-build");
+
+            result.ExitCode.Should().Be(TestExitCode.Success);
+            result.StdOut.Should().NotBeNull();
+            Regex.Matches(result.StdOut!, Regex.Escape(CliCommandStrings.InvocationLifetimeNoBuild))
+                .Count.Should().Be(handlersDeclared ? 1 : 0);
+            result.StdOut.Should().NotContain("Unexpected invocation lifetime coordination.")
+                .And.NotContain("Invocation lifetime setup");
+        }
+
+        [TestMethod]
+        [DataRow("--no-dependencies", true)]
+        [DataRow("--property:BuildProjectReferences=false", true)]
+        [DataRow("--no-dependencies", false)]
+        public void RunWithoutBuildingProjectReferencesAndInvocationLifetimeMetadata_DoesNotActivateCoordination(string option, bool handlersDeclared)
+        {
+            TestAsset testInstance = TestAssetsManager.CopyTestAsset("TestProjectWithTests", Guid.NewGuid().ToString() + handlersDeclared)
+                .WithSource();
+            string programPath = Path.Join(testInstance.Path, "Program.cs");
+            File.WriteAllText(
+                programPath,
+                File.ReadAllText(programPath).Replace(
+                    "var testApplicationBuilder =",
+                    """
+                    if (Environment.GetEnvironmentVariable("TESTINGPLATFORM_INVOCATIONLIFETIME_ROLE") is not null
+                        || Environment.GetEnvironmentVariable("TESTINGPLATFORM_INVOCATIONLIFETIME_COORDINATED") is not null)
+                    {
+                        throw new InvalidOperationException("Unexpected invocation lifetime coordination.");
+                    }
+                    var testApplicationBuilder =
+                    """,
+                    StringComparison.Ordinal));
+            if (handlersDeclared)
+            {
+                testInstance.WithProjectChanges(project =>
+                {
+                    var ns = project.Root!.Name.Namespace;
+                    project.Root.Add(
+                        new XElement(ns + "PropertyGroup",
+                            new XElement(ns + "TestingPlatformInvocationLifetimeCoordinationSupported", "true")),
+                        new XElement(ns + "ItemGroup",
+                            new XElement(ns + "TestingPlatformInvocationLifetimeHandler", new XAttribute("Include", "Sql"))));
+                });
+            }
+
+            // The test project itself is built, but outputs of its project references would be reused as-is.
+            CommandResult result = new DotnetTestCommand(Log, disableNewOutput: false)
+                .WithWorkingDirectory(testInstance.Path)
+                .WithEnvironmentVariable("DOTNET_CLI_UI_LANGUAGE", "en")
+                .Execute("--project", "TestProject.csproj", option);
+
+            result.ExitCode.Should().Be(TestExitCode.Success);
+            result.StdOut.Should().NotBeNull();
+            Regex.Matches(result.StdOut!, Regex.Escape(CliCommandStrings.InvocationLifetimeNoDependencies))
+                .Count.Should().Be(handlersDeclared ? 1 : 0);
+            result.StdOut.Should().NotContain(CliCommandStrings.InvocationLifetimeNoBuild)
+                .And.NotContain("Unexpected invocation lifetime coordination.")
+                .And.NotContain("Invocation lifetime setup");
+        }
+
         [DataRow(TestingConstants.Debug)]
         [DataRow(TestingConstants.Release)]
         [TestMethod]
@@ -102,46 +202,7 @@ namespace Microsoft.DotNet.Cli.Test.Tests
                 .WithSource();
             string programPath = Path.Join(testInstance.Path, "Program.cs");
             string feature = collectTestMap ? "RefreshMappingsOrchestrator" : "RunAffectedTestsOrchestrator";
-            string program = File.ReadAllText(programPath).Replace(
-                "var testApplicationBuilder = await TestApplication.CreateBuilderAsync(args);",
-                $$"""
-                var testApplicationBuilder = await TestApplication.CreateBuilderAsync(args);
-                var extension = new NoSelectionExtension("{{feature}}", {{orchestratorExitCode}});
-                testApplicationBuilder.CommandLine.AddProvider(() => extension);
-                testApplicationBuilder.TestHostOrchestrator.AddTestHostOrchestrator(_ => extension);
-                """,
-                StringComparison.Ordinal);
-            File.WriteAllText(
-                programPath,
-                """
-                #pragma warning disable TPEXP
-                using Microsoft.Testing.Platform.CommandLine;
-                using Microsoft.Testing.Platform.Extensions;
-                using Microsoft.Testing.Platform.Extensions.CommandLine;
-                using Microsoft.Testing.Platform.Extensions.TestHostOrchestrator;
-
-                """ + Environment.NewLine + program + Environment.NewLine + """
-                public sealed class NoSelectionExtension(string feature, int exitCode)
-                    : ITestHostExecutionOrchestrator, ICommandLineOptionsProvider
-                {
-                    public string Uid => feature;
-                    public string Version => "1.0.0";
-                    public string DisplayName => feature;
-                    public string Description => feature;
-                    public Task<bool> IsEnabledAsync() => Task.FromResult(true);
-                    public Task<int> OrchestrateTestHostExecutionAsync(CancellationToken cancellationToken)
-                        => Task.FromResult(exitCode);
-                    public IReadOnlyCollection<CommandLineOption> GetCommandLineOptions() =>
-                    [
-                        new("affected-tests", "Select affected tests.", ArgumentArity.Zero, isHidden: false),
-                        new("collect-test-map", "Collect test mappings.", ArgumentArity.Zero, isHidden: false),
-                    ];
-                    public Task<ValidationResult> ValidateOptionArgumentsAsync(CommandLineOption commandOption, string[] arguments)
-                        => ValidationResult.ValidTask;
-                    public Task<ValidationResult> ValidateCommandLineOptionsAsync(ICommandLineOptions commandLineOptions)
-                        => ValidationResult.ValidTask;
-                }
-                """);
+            AddAffectedTestsExtension(programPath, feature, orchestratorExitCode, orchestrate: true);
 
             CommandResult result = new DotnetTestCommand(Log, disableNewOutput: false)
                 .WithWorkingDirectory(testInstance.Path)
@@ -184,6 +245,86 @@ namespace Microsoft.DotNet.Cli.Test.Tests
             }
 
             result.ExitCode.Should().Be(expectedExitCode);
+        }
+
+        [TestMethod]
+        public void ParallelAffectedRun_ShowsSelectedOutModuleWithoutCountingItAsASkippedTest()
+        {
+            TestAsset testInstance = TestAssetsManager.CopyTestAsset("MultiTestProjectSolutionWithTests", Guid.NewGuid().ToString())
+                .WithSource();
+            AddAffectedTestsExtension(Path.Combine(testInstance.Path, "TestProject", "Program.cs"),
+                "RunAffectedTestsOrchestrator", TestExitCode.Success, orchestrate: true);
+            AddAffectedTestsExtension(Path.Combine(testInstance.Path, "OtherTestProject", "Program.cs"),
+                "RunAffectedTestsOrchestrator", TestExitCode.Success, orchestrate: false);
+
+            CommandResult result = new DotnetTestCommand(Log, disableNewOutput: false)
+                .WithWorkingDirectory(testInstance.Path)
+                .WithEnvironmentVariable("TF_BUILD", "true")
+                .WithEnvironmentVariable(TestCommandDefinition.MicrosoftTestingPlatform.EnableAffectedTestsEnvironmentVariable, "1")
+                .Execute("--solution", "MultiTestProjectSolutionWithTests.sln", "-c", TestingConstants.Debug,
+                    "--affected-tests", "--no-ansi", "--no-progress",
+                    "--max-parallel-test-modules", "2");
+
+            result.ExitCode.Should().Be(TestExitCode.Success);
+            if (!SdkTestContext.IsLocalized())
+            {
+                string output = result.StdOut ?? string.Empty;
+                output.Should().Contain($"[TestProject {ToolsetInfo.CurrentTargetFramework}")
+                    .And.Contain($"[OtherTestProject {ToolsetInfo.CurrentTargetFramework}")
+                    .And.Contain("skipped (No affected tests selected)")
+                    .And.Contain("total: 2")
+                    .And.Contain("skipped: 1")
+                    .And.NotContain("Handshake failures:");
+                output.LastIndexOf("Test run summary: Passed!", StringComparison.Ordinal)
+                    .Should().BeGreaterThan(output.LastIndexOf("No affected tests selected", StringComparison.Ordinal));
+            }
+        }
+
+        private static void AddAffectedTestsExtension(string programPath, string feature, int orchestratorExitCode, bool orchestrate)
+        {
+            string registerOrchestrator = orchestrate
+                ? "testApplicationBuilder.TestHostOrchestrator.AddTestHostOrchestrator(_ => extension);"
+                : string.Empty;
+            string program = File.ReadAllText(programPath).Replace(
+                "var testApplicationBuilder = await TestApplication.CreateBuilderAsync(args);",
+                $$"""
+                var testApplicationBuilder = await TestApplication.CreateBuilderAsync(args);
+                var extension = new NoSelectionExtension("{{feature}}", {{orchestratorExitCode}});
+                testApplicationBuilder.CommandLine.AddProvider(() => extension);
+                {{registerOrchestrator}}
+                """,
+                StringComparison.Ordinal);
+            File.WriteAllText(
+                programPath,
+                """
+                #pragma warning disable TPEXP
+                using Microsoft.Testing.Platform.CommandLine;
+                using Microsoft.Testing.Platform.Extensions;
+                using Microsoft.Testing.Platform.Extensions.CommandLine;
+                using Microsoft.Testing.Platform.Extensions.TestHostOrchestrator;
+
+                """ + Environment.NewLine + program + Environment.NewLine + """
+                public sealed class NoSelectionExtension(string feature, int exitCode)
+                    : ITestHostExecutionOrchestrator, ICommandLineOptionsProvider
+                {
+                    public string Uid => feature;
+                    public string Version => "1.0.0";
+                    public string DisplayName => feature;
+                    public string Description => feature;
+                    public Task<bool> IsEnabledAsync() => Task.FromResult(true);
+                    public Task<int> OrchestrateTestHostExecutionAsync(CancellationToken cancellationToken)
+                        => Task.FromResult(exitCode);
+                    public IReadOnlyCollection<CommandLineOption> GetCommandLineOptions() =>
+                    [
+                        new("affected-tests", "Select affected tests.", ArgumentArity.Zero, isHidden: false),
+                        new("collect-test-map", "Collect test mappings.", ArgumentArity.Zero, isHidden: false),
+                    ];
+                    public Task<ValidationResult> ValidateOptionArgumentsAsync(CommandLineOption commandOption, string[] arguments)
+                        => ValidationResult.ValidTask;
+                    public Task<ValidationResult> ValidateCommandLineOptionsAsync(ICommandLineOptions commandLineOptions)
+                        => ValidationResult.ValidTask;
+                }
+                """);
         }
 
         [TestMethod]

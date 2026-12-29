@@ -25,7 +25,7 @@ internal sealed class PackCommandDefinition : Command
     {
         Description = CommandDefinitionStrings.PackCmdOutputDirDescription,
         HelpName = CommandDefinitionStrings.PackCmdOutputDir
-    }.ForwardAsSingle(o => $"-property:PackageOutputPath={CommandDirectoryContext.GetFullPath(o)}");
+    }.ForwardAsPathProperty("PackageOutputPath");
 
     public readonly Option<bool> NoBuildOption = new Option<bool>("--no-build")
     {
@@ -66,6 +66,8 @@ internal sealed class PackCommandDefinition : Command
     public readonly Option<string[]> TargetOption = CreateTargetOption();
 
     public readonly Option<Utils.VerbosityOptions?> VerbosityOption = CommonOptions.CreateVerbosityOption();
+
+    public readonly Option<IEnumerable<string>> LoggerOption = CommonOptions.CreateLoggerOption();
 
     public readonly Option<string> ArtifactsPathOption = CommonOptions.CreateArtifactsPathOption();
     public readonly Option<bool> InteractiveOption = CommonOptions.CreateInteractiveMsBuildForwardOption();
@@ -113,6 +115,7 @@ internal sealed class PackCommandDefinition : Command
         Options.Add(InteractiveOption);
         Options.Add(NoRestoreOption);
         Options.Add(VerbosityOption);
+        Options.Add(LoggerOption);
         Options.Add(VersionSuffixOption);
         Options.Add(VersionOption);
         Options.Add(ConfigurationOption);

@@ -287,5 +287,21 @@ namespace Microsoft.TemplateEngine.Cli.UnitTests.ParserTests
             Assert.HasCount(expectedIdentities.Length, templateCommands);
             Assert.AreSequenceEqual(expectedIdentities.OrderBy(s => s), templateCommands.Select(templateCommand => templateCommand.Template.Identity).OrderBy(s => s));
         }
+
+        [TestMethod]
+        [DataRow("new buildprops")]
+        [DataRow("new create buildprops")]
+        public async Task Instantiate_DoesNotLeaveTemplateSubcommandAttached(string commandLine)
+        {
+            ICliTemplateEngineHost host = CliTestHostFactory.GetVirtualHost(additionalComponents: BuiltInTemplatePackagesProviderFactory.GetComponents(RepoTemplatePackages));
+            var myCommand = CliTestHostFactory.CreateNewCommand(host);
+            ParseResult parseResult = myCommand.Parse($"{commandLine} --dry-run --no-update-check --debug:ephemeral-hive");
+            Command newOrInstantiateCommand = parseResult.CommandResult.Command;
+            Command[] subcommandsBefore = newOrInstantiateCommand.Subcommands.ToArray();
+
+            Assert.AreEqual(0, await parseResult.InvokeAsync(cancellationToken: TestContext.CancellationToken));
+
+            Assert.AreSequenceEqual(subcommandsBefore, newOrInstantiateCommand.Subcommands.ToArray());
+        }
     }
 }
