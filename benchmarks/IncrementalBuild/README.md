@@ -1,5 +1,8 @@
 # Incremental build lab
 
+Start with the [executive report](EXECUTIVE.md) for the goal, measured
+progress, limitations and next decisions.
+
 An opt-in experiment for the edit/build/run loop. The unit of work is a
 compiler invocation and its output copies, not a project build. No change to
 `dotnet build`, project files, or default SDK behavior.
