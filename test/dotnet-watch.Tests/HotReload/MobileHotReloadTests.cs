@@ -1,6 +1,7 @@
 ﻿// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
 namespace Microsoft.DotNet.Watch.UnitTests;
@@ -20,10 +21,14 @@ public class MobileHotReloadTests : DotNetWatchTestBase
     {
         var testAsset = TestAssets.CopyTestAsset("WatchMobileApp")
             .WithSource();
+        var programPath = Path.Combine(testAsset.Path, "Program.cs");
+        AddInitializationHandler(programPath);
 
         App.Start(testAsset, []);
 
+        await App.WaitUntilOutputContains("<Connection established>");
         await App.WaitUntilOutputContains("Started");
+        App.AssertOutputDoesNotContain("Failed to establish connection: ");
         await App.WaitUntilOutputContains(MessageDescriptor.WaitingForChanges);
 
         // Verify the app is detected as requiring WebSocket transport with a dynamically assigned port
@@ -32,12 +37,74 @@ public class MobileHotReloadTests : DotNetWatchTestBase
         await App.WaitUntilOutputContains("WebSocket client connected");
 
         // Apply a hot reload change
-        var programPath = Path.Combine(testAsset.Path, "Program.cs");
         UpdateSourceFile(programPath, src => src.Replace(
             """Console.WriteLine(".");""",
             """Console.WriteLine("Changed!");"""));
 
         await App.AssertOutputLineStartsWith("Changed!");
+        await App.WaitUntilOutputContains("Exception from 'InitializationHandler.OnInitialized': System.InvalidOperationException: Handler failed");
+    }
+
+    [TestMethod]
+    [DataRow("ws://127.0.0.1:0", null)]
+    [DataRow("http://127.0.0.1:0", "Invalid DOTNET_WATCH_HOTRELOAD_WEBSOCKET_ENDPOINT")]
+    public void ReportsInitializationFailureWithoutWatch(string endpoint, string? expectedReason)
+    {
+        var testAsset = TestAssets.CopyTestAsset("WatchMobileApp", identifier: expectedReason == null ? "Unavailable" : "InvalidEndpoint").WithSource();
+        var programPath = Path.Combine(testAsset.Path, "Program.cs");
+        AddInitializationHandler(programPath);
+        File.WriteAllText(programPath, File.ReadAllText(programPath).Replace("while (true)", "while (args.Length == 0)"));
+
+        var watchDirectory = Path.GetDirectoryName(typeof(HotReloadAppModel).Assembly.Location)!;
+        var hookPath = Path.Combine(watchDirectory, "hotreload", "net10.0", "Microsoft.Extensions.DotNetDeltaApplier.dll");
+        using var rsa = RSA.Create(2048);
+        var result = new DotnetCommand(Logger, "run",
+            "-e", $"DOTNET_STARTUP_HOOKS={hookPath}",
+            "-e", $"DOTNET_WATCH_HOTRELOAD_WEBSOCKET_ENDPOINT={endpoint}",
+            "-e", $"DOTNET_WATCH_HOTRELOAD_WEBSOCKET_KEY={Convert.ToBase64String(rsa.ExportSubjectPublicKeyInfo())}",
+            "--", "exit")
+        {
+            WorkingDirectory = testAsset.Path,
+        }.Execute();
+
+        Assert.AreEqual(0, result.ExitCode);
+        var output = result.StdOut;
+        Assert.IsNotNull(output);
+        Assert.DoesNotContain("<Connection established>", output);
+        const string prefix = "Failed to establish connection: ";
+        var failure = Assert.ContainsSingle(output.Split(Environment.NewLine).Where(line => line.StartsWith(prefix, StringComparison.Ordinal)));
+        Assert.IsFalse(string.IsNullOrWhiteSpace(failure[prefix.Length..]));
+        if (expectedReason != null)
+        {
+            Assert.StartsWith(prefix + expectedReason, failure);
+        }
+
+        Assert.Contains($"{failure}{Environment.NewLine}Started", output);
+    }
+
+    private static void AddInitializationHandler(string programPath)
+    {
+        var source = File.ReadAllText(programPath).Replace("// <metadata update handler placeholder>", """
+            [assembly: System.Reflection.Metadata.MetadataUpdateHandler(typeof(InitializationHandler))]
+            """) + """
+
+            class InitializationHandler
+            {
+                private static void OnInitialized(string? errorMessage)
+                {
+                    if (errorMessage != null)
+                    {
+                        Console.WriteLine($"Failed to establish connection: {errorMessage}");
+                        return;
+                    }
+
+                    Console.WriteLine("<Connection established>");
+                    throw new InvalidOperationException("Handler failed");
+                }
+            }
+            """;
+
+        File.WriteAllText(programPath, source);
     }
 
     [TestMethod]
