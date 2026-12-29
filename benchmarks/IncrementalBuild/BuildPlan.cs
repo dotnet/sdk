@@ -15,8 +15,12 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
 
     private readonly List<Action> _actions = [];
     private Dictionary<string, byte[]> _snapshot = [];
+    private DirectoryJournal? _journal;
+    private readonly HashSet<string> _externalInputs = [];
 
-    public static (BuildPlan? Plan, BuildResult Result) Create(string entry)
+    public bool UsingJournal => _journal != null;
+
+    public static (BuildPlan? Plan, BuildResult Result) Create(string entry, bool journal)
     {
         List<ProjectGraph>? graph = ProjectGraph.Read(entry);
         if (graph == null)
@@ -41,6 +45,12 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
                 return (null, new("sdk", code));
             }
 
+            if (journal && OperatingSystem.IsLinux() &&
+                System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture is
+                    System.Runtime.InteropServices.Architecture.X64 or System.Runtime.InteropServices.Architecture.Arm64)
+            {
+                plan._journal = new();
+            }
             if (!plan.Scan(out plan._snapshot) || !plan.Scan(out var after, inputsOnly: true) ||
                 Changes(before, after).Any())
             {
@@ -88,6 +98,19 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
                 return false;
             }
 
+            // MSBuild returns each source as an unquoted item. Response files tokenize
+            // whitespace again; leave switches with their own internal quotes intact.
+            string[] arguments = File.ReadAllLines(prefix + ".rsp");
+            for (int i = 0; i < arguments.Length; i++)
+            {
+                string argument = arguments[i];
+                if (!argument.Contains('"') && argument.Any(char.IsWhiteSpace))
+                {
+                    arguments[i] = $"\"{argument}\"";
+                }
+            }
+            File.WriteAllLines(prefix + ".rsp", arguments);
+
             _actions.Add(new(project, fields[1], prefix + ".rsp", fields[2], fields[3], fields[4],
                 fields[5], fields.Skip(6).Where(p => !IsOutput(project, p)).ToHashSet()));
         }
@@ -97,17 +120,16 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
 
     public BuildResult Execute()
     {
-        if (!Scan(out var current))
+        if (!ReadChanges(out var changed))
         {
             return new("plan");
         }
 
-        var changed = Changes(_snapshot, current).ToHashSet();
         if (changed.Count == 0)
         {
             return new("noop", 0, 0, 0);
         }
-        if (changed.Any(path => !current.ContainsKey(path) || !_actions.Any(a => a.Sources.Contains(path))))
+        if (changed.Any(path => !_snapshot.ContainsKey(path) || !_actions.Any(a => a.Sources.Contains(path))))
         {
             return new("plan");
         }
@@ -149,13 +171,56 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
             }
         }
 
-        if (!Scan(out var final) || Changes(current, final).Any(p => !_actions.Any(a => IsOutput(a.Project, p))))
+        if (!ReadChanges(out var written) || written.Any(p => !_actions.Any(a => IsOutput(a.Project, p))))
         {
             Console.Error.WriteLine("Inputs changed during compilation. Retry the build.");
             return new("invalidated", 1, compilers, copies);
         }
-        _snapshot = final;
         return new("compile", 0, compilers, copies);
+    }
+
+    private bool ReadChanges(out HashSet<string> changed)
+    {
+        changed = [];
+        if (_journal == null)
+        {
+            if (!Scan(out var current))
+            {
+                return false;
+            }
+            changed = Changes(_snapshot, current).ToHashSet();
+            _snapshot = current;
+            return true;
+        }
+
+        var paths = new HashSet<string>(_externalInputs);
+        if (!_journal.Drain(paths))
+        {
+            Console.Error.WriteLine("Directory structure or watch continuity changed; discarding plan.");
+            return false;
+        }
+        foreach (string path in paths)
+        {
+            if (!File.Exists(path))
+            {
+                if (_snapshot.ContainsKey(path) || Directory.Exists(path))
+                {
+                    return false;
+                }
+                continue; // a transient file, e.g. a completed atomic copy
+            }
+            if (!_snapshot.TryGetValue(path, out var previous) || new FileInfo(path).LinkTarget != null)
+            {
+                return false;
+            }
+            byte[] digest = Digest(path);
+            if (!digest.AsSpan().SequenceEqual(previous))
+            {
+                _snapshot[path] = digest;
+                changed.Add(path);
+            }
+        }
+        return true;
     }
 
     private static void Replace(string source, string destination)
@@ -179,21 +244,30 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
     private bool Scan(out Dictionary<string, byte[]> snapshot, bool inputsOnly = false)
     {
         snapshot = [];
+        var ancestors = new HashSet<string>();
         foreach (ProjectGraph project in graph)
         {
-            for (var dir = new DirectoryInfo(project.DirectoryPath); dir != null; dir = dir.Parent)
+            var projectDirectory = new DirectoryInfo(project.DirectoryPath);
+            for (var dir = projectDirectory; dir != null && ancestors.Add(dir.FullName); dir = dir.Parent)
             {
-                if (dir.LinkTarget != null || File.Exists(Path.Combine(dir.FullName, "Directory.Build.props")) ||
-                    File.Exists(Path.Combine(dir.FullName, "Directory.Build.targets")) ||
-                    File.Exists(Path.Combine(dir.FullName, "Directory.Packages.props")))
+                if (dir.LinkTarget != null)
                 {
                     return false;
                 }
-                foreach (string name in new[] { "global.json", ".editorconfig", ".globalconfig", "NuGet.Config", "NuGet.config" })
+                foreach (string name in new[] { "global.json", ".editorconfig", ".globalconfig", "NuGet.Config",
+                    "NuGet.config", "nuget.config", "Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props" })
                 {
                     string path = Path.Combine(dir.FullName, name);
+                    if (dir != projectDirectory)
+                    {
+                        _externalInputs.Add(path);
+                    }
                     if (File.Exists(path))
                     {
+                        if (name.StartsWith("Directory.", StringComparison.Ordinal) || new FileInfo(path).LinkTarget != null)
+                        {
+                            return false;
+                        }
                         snapshot[path] = Digest(path);
                     }
                 }
@@ -203,6 +277,12 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
             pending.Push(project.DirectoryPath);
             while (pending.TryPop(out string? folder))
             {
+                if (!inputsOnly && _journal != null && !_journal.Watch(folder))
+                {
+                    Console.Error.WriteLine("Could not watch all project directories. Using full scans.");
+                    _journal.Dispose();
+                    _journal = null;
+                }
                 foreach (string path in Directory.EnumerateFileSystemEntries(folder))
                 {
                     FileAttributes attributes = File.GetAttributes(path);
@@ -254,5 +334,9 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
         return process.ExitCode;
     }
 
-    public void Dispose() => capture.Delete(recursive: true);
+    public void Dispose()
+    {
+        _journal?.Dispose();
+        capture.Delete(recursive: true);
+    }
 }

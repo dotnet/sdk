@@ -16,8 +16,9 @@ dotnet build "$lab" -c Release -p:ImportDirectoryBuildProps=false \
 driver="$lab/bin/Release/net11.0/IncrementalBuild.dll"
 python3 "$lab/measure.py" "$driver" --check --projects 4 --files 12
 python3 "$lab/measure.py" "$driver" --rounds 25 > session.csv
+python3 "$lab/measure.py" "$driver" --journal --rounds 25 > journal.csv
 python3 "$lab/measure.py" "$driver" --rounds 25 --baseline mt > msbuild.csv
-dotnet "$driver" /absolute/path/to/App.csproj
+dotnet "$driver" /absolute/path/to/App.csproj --journal
 ```
 
 Type `build` for the initial SDK Rebuild and again after each edit. Type
@@ -39,6 +40,12 @@ within a session. Restart the process when these change. Concurrent edits
 during a request, nonstandard filesystems, hard links, publishing, analysis
 reports and faithful replay of prior warnings on no-ops are out of scope.
 No persistent cache or shared endpoint.
+
+Default validation reads file contents. `--journal` opts into Linux x64/arm64
+inotify on local filesystems. Use only with ordinary writes or atomic saves
+(no mmap writes, links, mount changes, network or virtualized shares).
+`Journal` in the response reports whether it is active. Registration failure
+uses full scans; queue loss or directory changes force a fresh plan.
 
 `measure.py` generates a fresh temporary workspace. Timings include request
 and reply over stdin/stdout; sample -1 includes session startup, sample 0
@@ -71,3 +78,6 @@ fallbacks, not just wins.
 ## Decision log
 
 - [001: Retain MSBuild as the planner](decisions/001-planner.md)
+- [002: Drain file notifications at the request boundary](decisions/002-journal.md)
+
+See the [benchmark ledger](results/README.md) for raw data and tradeoffs.

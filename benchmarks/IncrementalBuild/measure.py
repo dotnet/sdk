@@ -89,6 +89,8 @@ def request(process, mode, compilers=None, success=True):
         raise RuntimeError(f"Session terminated: {process.poll()}")
     result = json.loads(line)
     assert result["Mode"] == mode and (result["ExitCode"] == 0) == success, result
+    if args.journal and success and mode != "fallback":
+        assert result["Journal"], "Journal inactive; cannot attribute times to journal mode"
     if compilers is not None:
         assert result["Compilers"] == compilers, result
     return result
@@ -111,6 +113,13 @@ def exercise(app, process):
     app.edit(2, 11, "public static int Unused() => 0;")
     request(process, "compile", app.count)
     app.verify()
+    replacement = app.source.with_suffix(".tmp")
+    replacement.write_text(app.source.read_text().replace("=> 2;", "=> 3;"))
+    replacement.replace(app.source)
+    app.expected += 1
+    request(process, "compile", 1)
+    app.verify()
+    app.parity()
     (app.output / "Shared.dll").unlink()
     request(process, "planned")
     app.verify()
@@ -122,6 +131,8 @@ def exercise(app, process):
     extra = app.entry.parent / "New File.cs"
     extra.write_text("class Added {}")
     request(process, "planned")
+    extra.write_text("class Modified {}")
+    request(process, "compile", 1)
     app.edit(4)
     request(process, "compile", 1)
     app.verify()
@@ -133,6 +144,17 @@ def exercise(app, process):
     request(process, "compile", 1)
     app.verify()
     app.parity()
+    nested = app.entry.parent / "Subfolder"
+    nested.mkdir()
+    (nested / "Other.cs").write_text("public class Other {}")
+    request(process, "planned")
+    (nested / "Other.cs").write_text("public class SomethingElse {}")
+    request(process, "compile", 1)
+    app.verify()
+    props = app.root / "Directory.Build.props"
+    props.write_text("<Project />")
+    request(process, "fallback")
+    props.unlink()
     marker = app.entry.parent / "executed.txt"
     app.entry.write_text(app.entry.read_text().replace("</Project>",
         '<Target Name="Custom" AfterTargets="Build"><WriteLinesToFile File="executed.txt" '
@@ -144,7 +166,7 @@ def exercise(app, process):
 
 
 def measure(app, process, rounds, baseline):
-    writer = csv.writer(sys.stdout)
+    writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(["projects", "round", "case", "wall_ms", "driver_ms", "compilers", "copies"])
     samples = {}
 
@@ -181,11 +203,13 @@ if __name__ == "__main__":
     parser.add_argument("--files", type=int, default=800)
     parser.add_argument("--rounds", type=int, default=25)
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--journal", action="store_true")
     parser.add_argument("--baseline", choices=["default", "mt", "restore"])
     args = parser.parse_args()
     if args.projects != 1 and not 3 <= args.projects <= args.files + 2:
         parser.error("Choose 1 project or at least 3 with a file for every library.")
-    if args.files < 1 or args.rounds < 1 or (args.check and (args.baseline or args.projects == 1)):
+    if (args.files < 1 or args.rounds < 1 or (args.check and (args.baseline or args.projects == 1))
+            or (args.journal and args.baseline)):
         parser.error("Positive file and round counts required; --check needs a multi-project driver run.")
 
     driver = args.driver.resolve()
@@ -200,7 +224,8 @@ if __name__ == "__main__":
             options = {"default": ["--no-restore"], "mt": ["-mt", "--no-restore"], "restore": ["-mt"]}
             measure(app, None, args.rounds, options[args.baseline])
         else:
-            with subprocess.Popen(["dotnet", driver, app.entry], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            switches = ["--journal"] if args.journal else []
+            with subprocess.Popen(["dotnet", driver, app.entry, *switches], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   cwd=root, text=True) as proc:
                 if args.check:
                     exercise(app, proc)

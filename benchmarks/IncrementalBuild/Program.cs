@@ -5,9 +5,10 @@ using System.Diagnostics;
 using System.Text.Json;
 using IncrementalBuild;
 
-if (args.Length != 1 || !File.Exists(args[0]) || !args[0].EndsWith(".csproj", StringComparison.Ordinal))
+bool journal = args is [_, "--journal"];
+if ((!journal && args.Length != 1) || !File.Exists(args[0]) || !args[0].EndsWith(".csproj", StringComparison.Ordinal))
 {
-    Console.Error.WriteLine("Usage: IncrementalBuild <entry.csproj> (send build or quit on stdin)");
+    Console.Error.WriteLine("Usage: IncrementalBuild <entry.csproj> [--journal] (send build or quit on stdin)");
     return 2;
 }
 
@@ -33,7 +34,7 @@ try
             {
                 plan?.Dispose();
                 plan = null;
-                (plan, result) = BuildPlan.Create(entry);
+                (plan, result) = BuildPlan.Create(entry, journal);
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Xml.XmlException)
@@ -50,7 +51,7 @@ try
 
         Console.WriteLine(JsonSerializer.Serialize(new
         {
-            result.Mode, result.ExitCode, result.Compilers, result.Copies,
+            result.Mode, result.ExitCode, result.Compilers, result.Copies, Journal = plan?.UsingJournal ?? false,
             Milliseconds = watch.Elapsed.TotalMilliseconds
         }));
     }
