@@ -76,6 +76,8 @@ internal sealed class ContainerRuntimeOperations
                 throw;
             }
 
+            // If output reached EOF before the process exited, cancellation returns a canceled status instead of throwing.
+            cancellationToken.ThrowIfCancellationRequested();
             if (output.ExitStatus.ExitCode != 0)
             {
                 throw new DockerLoadException(Resource.FormatString(nameof(Strings.ImageLoadFailed), output.StandardError));
@@ -109,13 +111,13 @@ internal sealed class ContainerRuntimeOperations
                     .ConfigureAwait(false);
             }
 
-            (int exitCode, string stderr) = await RunProcessAsync(
+            ProcessTextOutput output = await Process.RunAndCaptureTextAsync(
                 commandPath,
                 getArguments(archivePath),
                 cancellationToken).ConfigureAwait(false);
-            if (exitCode != 0)
+            if (output.ExitStatus.ExitCode != 0)
             {
-                throw new DockerLoadException(Resource.FormatString(nameof(Strings.ImageLoadFailed), stderr));
+                throw new DockerLoadException(Resource.FormatString(nameof(Strings.ImageLoadFailed), output.StandardError));
             }
         }
         finally
@@ -136,19 +138,25 @@ internal sealed class ContainerRuntimeOperations
 
     internal static async Task<bool> TryRunCommandAsync(string command, string arguments, CancellationToken cancellationToken)
     {
+        using SafeFileHandle nullHandle = File.OpenNullHandle();
+        ProcessStartInfo startInfo = new(command, arguments)
+        {
+            StandardOutputHandle = nullHandle,
+            StandardErrorHandle = nullHandle
+        };
+
+        ProcessExitStatus status;
         try
         {
-            (int exitCode, _) = await RunProcessAsync(command, arguments, cancellationToken);
-            return exitCode == 0;
+            status = await Process.RunAsync(startInfo, cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch
+        catch (Exception e) when (e is not OperationCanceledException)
         {
             return false;
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return status.ExitCode == 0;
     }
 
     internal string FindFullCommandPath(string command)
@@ -179,30 +187,6 @@ internal sealed class ContainerRuntimeOperations
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
-        return await RunProcessAsync(startInfo, cancellationToken).ConfigureAwait(false);
-    }
-
-    private static async Task<(int ExitCode, string StandardError)> RunProcessAsync(
-        string commandPath,
-        IEnumerable<string> arguments,
-        CancellationToken cancellationToken)
-    {
-        ProcessStartInfo startInfo = new(commandPath)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
-        foreach (string argument in arguments)
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-        return await RunProcessAsync(startInfo, cancellationToken).ConfigureAwait(false);
-    }
-
-    private static async Task<(int ExitCode, string StandardError)> RunProcessAsync(
-        ProcessStartInfo startInfo,
-        CancellationToken cancellationToken)
-    {
         ProcessTextOutput output = await Process.RunAndCaptureTextAsync(startInfo, cancellationToken).ConfigureAwait(false);
         return (output.ExitStatus.ExitCode, output.StandardError);
     }

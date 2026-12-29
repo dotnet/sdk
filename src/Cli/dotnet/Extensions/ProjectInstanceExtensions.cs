@@ -2,7 +2,6 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using Microsoft.Build.Execution;
-using NuGet.Frameworks;
 
 namespace Microsoft.DotNet.Cli.Extensions;
 
@@ -58,17 +57,16 @@ public static class ProjectInstanceExtensions
             .Distinct();
     }
 
-    public static IEnumerable<NuGetFramework> GetTargetFrameworks(this ProjectInstance projectInstance)
+    /// <summary>
+    /// Returns the distinct, unparsed values of the TargetFramework and TargetFrameworks properties.
+    /// A value may be a TargetFramework alias rather than a framework name.
+    /// </summary>
+    public static IEnumerable<string> GetTargetFrameworkValues(this ProjectInstance projectInstance)
     {
-        var targetFrameworksStrings = projectInstance
-                .GetPropertyCommaSeparatedValues("TargetFramework")
-                .Union(projectInstance.GetPropertyCommaSeparatedValues("TargetFrameworks"))
-                .Select((value) => value.ToLower());
-
-        var uniqueTargetFrameworkStrings = new HashSet<string>(targetFrameworksStrings);
-
-        return uniqueTargetFrameworkStrings
-            .Select((frameworkString) => NuGetFramework.Parse(frameworkString));
+        return projectInstance
+            .GetPropertyCommaSeparatedValues("TargetFramework")
+            .Concat(projectInstance.GetPropertyCommaSeparatedValues("TargetFrameworks"))
+            .Distinct(StringComparer.OrdinalIgnoreCase);
     }
 
     public static IEnumerable<string> GetPropertyCommaSeparatedValues(this ProjectInstance projectInstance, string propertyName)

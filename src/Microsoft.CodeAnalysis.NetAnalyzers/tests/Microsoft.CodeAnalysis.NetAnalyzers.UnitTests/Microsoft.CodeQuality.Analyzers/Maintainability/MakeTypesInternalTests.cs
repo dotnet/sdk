@@ -20,6 +20,8 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     [TestClass]
     public sealed class MakeTypesInternalTests
     {
+        public TestContext TestContext { get; set; }
+
         private static readonly IEnumerable<OutputKind> ExecutableOutputKinds =
         [
             OutputKind.ConsoleApplication,
@@ -625,7 +627,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                 },
                 LanguageVersion = LanguageVersion.CSharp10
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -655,7 +657,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                              """)
                     }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -691,7 +693,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                 },
                 LanguageVersion = LanguageVersion.CSharp10
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -715,7 +717,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                              """)
                     }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -777,7 +779,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     OutputKind = outputKind,
                 },
                 LanguageVersion = LanguageVersion.CSharp14
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private Task VerifyCsAsync(OutputKind outputKind, string testCode, string fixedCode = null)
@@ -788,7 +790,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 FixedCode = fixedCode!,
                 TestState = { OutputKind = outputKind },
                 LanguageVersion = LanguageVersion.CSharp10
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private Task VerifyVbAsync(OutputKind outputKind, string testCode, string fixedCode = null)
@@ -798,7 +800,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 TestCode = testCode,
                 FixedCode = fixedCode!,
                 TestState = { OutputKind = outputKind }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

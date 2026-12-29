@@ -5,7 +5,10 @@ repositories rather than consumed as a NuGet package. Today the tracked set is
 the **`dotnet test` ↔ [Microsoft.Testing.Platform](https://github.com/microsoft/testfx)
 shared source**: the named-pipe wire contract and the terminal reporter that the
 `dotnet test` command hard-forks from
-[`microsoft/testfx`](https://github.com/microsoft/testfx).
+[`microsoft/testfx`](https://github.com/microsoft/testfx). One of those files,
+`FileUtilities.cs`, also mirrors the path case-sensitivity rule from
+[`dotnet/runtime`](https://github.com/dotnet/runtime), so its entry tracks both
+upstreams.
 
 We deliberately **copy** these files instead of referencing a source-only NuGet
 (`Microsoft.Testing.Platform.Internal.DotnetTest`) because a source-only package
@@ -28,9 +31,9 @@ differ".
 
 > **Source of truth.** For the shared `dotnet test` source, `microsoft/testfx`
 > is the source of truth. It enumerates the exact same set of files via
-> `src/Platform/Microsoft.Testing.Platform/ServerMode/DotnetTest/IPC/DotnetTestProtocolContract.props`
+> `src/MTP/Microsoft.Testing.Platform/ServerMode/DotnetTest/IPC/DotnetTestProtocolContract.props`
 > and
-> `src/Platform/Microsoft.Testing.Platform/OutputDevice/Terminal/TerminalReporterContract.props`,
+> `src/MTP/Microsoft.Testing.Platform/OutputDevice/Terminal/TerminalReporterContract.props`,
 > so testfx contributors can see which files are consumed here.
 
 ## Files involved

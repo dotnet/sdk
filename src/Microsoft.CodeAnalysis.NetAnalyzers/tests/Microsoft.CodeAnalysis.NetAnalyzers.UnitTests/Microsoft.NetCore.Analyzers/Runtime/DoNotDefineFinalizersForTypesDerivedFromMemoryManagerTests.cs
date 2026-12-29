@@ -14,6 +14,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class DoNotDefineFinalizersForTypesDerivedFromMemoryManagerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task ClassNotDerivedFromMemoryManagerOKAsync()
         {
@@ -27,7 +29,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         private void TestMethod() { }
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Imports System
@@ -38,7 +40,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         End Sub
                                     End Class
                                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -61,7 +63,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         }
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Imports System
@@ -76,7 +78,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         End Sub
                                     End Class
                                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -92,7 +94,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     {
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Imports System
@@ -104,7 +106,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     End Class
                                 End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -135,7 +137,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         protected override void Dispose(bool disposing) { }
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Imports System
@@ -159,7 +161,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         End Sub
                                     End Class
                                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -193,7 +195,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         protected override void Dispose(bool disposing) { }
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Imports System
@@ -221,7 +223,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         End Sub
                                     End Class
                                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
     }
 }
