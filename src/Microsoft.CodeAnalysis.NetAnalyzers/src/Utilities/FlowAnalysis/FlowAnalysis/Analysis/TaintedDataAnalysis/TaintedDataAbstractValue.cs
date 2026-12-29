@@ -43,8 +43,8 @@ namespace Analyzer.Utilities.FlowAnalysis.Analysis.TaintedDataAnalysis
         protected override bool ComputeEqualsByHashCodeParts(CacheBasedEquatable<TaintedDataAbstractValue> obj)
         {
             var other = (TaintedDataAbstractValue)obj;
-            return HashUtilities.Combine(SourceOrigins) == HashUtilities.Combine(other.SourceOrigins)
-                && Kind.GetHashCode() == other.Kind.GetHashCode();
+            return Kind == other.Kind
+                && SourceOrigins.SetEqualsSet(other.SourceOrigins);
         }
 
         /// <summary>

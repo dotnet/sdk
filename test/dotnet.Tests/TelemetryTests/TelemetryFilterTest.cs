@@ -56,9 +56,9 @@ public class TelemetryFilterTests : SdkTest
     public void SubLevelCommandNameShouldBeSentToTelemetry()
     {
         // Use a fresh DotNetCommandDefinition to avoid test pollution from
-        // other tests that may have dynamically added template names (e.g. "console")
-        // as subcommands to the static Parser.RootCommand's "new" command.
-        // See InstantiateCommand.ExecuteAsync which mutates the static parser tree.
+        // other tests that may run a template (e.g. "console") in-process.
+        // InstantiateCommand temporarily attaches the template as a subcommand of the
+        // static Parser.RootCommand's "new" command while it runs.
         var rootCommand = new DotNetCommandDefinition();
         // Remove the built-in VersionOption that conflicts with the SDK's custom --version option.
         // In production, Parser.NormalizeRootOptions handles this, but it's private.

@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public partial class MarkISerializableTypesWithSerializableTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA2237SerializableMissingAttrAsync()
         {
@@ -30,7 +32,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new NotImplementedException();
                                     }
                                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA2237CSharpResultAt(4, 30, "CA2237SerializableMissingAttr"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -47,7 +49,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new NotImplementedException()
                                     End Sub
                                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetCA2237BasicResultAt(4, 30, "CA2237SerializableMissingAttr"));
         }
 
@@ -64,7 +66,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new NotImplementedException();
                                     }
                                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Imports System
@@ -79,7 +81,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                         throw new NotImplementedException()
                                     End Sub
                                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -96,7 +98,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     }
                                 }
                                 public class Base { }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                                 Imports System
@@ -114,7 +116,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                 End Class
                                 Public Class Base
                                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -133,7 +135,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                 }
                                 [Serializable]
                                 public class BaseAttr { }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA2237CSharpResultAt(4, 30, "CA2237SerializableWithBaseAttr"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -154,7 +156,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                 <Serializable>
                                 Public Class BaseWithAttr
                                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetCA2237BasicResultAt(4, 30, "CA2237SerializableWithBaseAttr"));
         }
 
@@ -175,7 +177,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     string Name { get; }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -190,7 +192,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Inherits ISerializable
                     ReadOnly Property Name() As String
                 End Interface
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6916, "https://github.com/dotnet/roslyn-analyzers/issues/6916")]
@@ -210,7 +212,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -228,7 +230,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         throw new NotImplementedException()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCA2237CSharpResultAt(int line, int column, string objectName) =>

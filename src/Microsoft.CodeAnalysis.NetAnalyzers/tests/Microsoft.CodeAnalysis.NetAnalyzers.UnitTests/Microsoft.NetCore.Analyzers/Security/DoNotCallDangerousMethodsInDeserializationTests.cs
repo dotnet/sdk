@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotCallDangerousMethodsInDeserializationTests
     {
+        public TestContext TestContext { get; set; }
+
 #if NETCOREAPP
         private const string NullableSuffixOnNetCoreApp = "?";
 #else
@@ -42,7 +44,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.WriteAllBytes("C:\\", bytes);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 12,
                 19,
@@ -68,7 +70,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 12,
                 13,
@@ -98,7 +100,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.WriteAllBytes("C:\\", bytes);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 12,
                 19,
@@ -124,7 +126,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 12,
                 13,
@@ -155,7 +157,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.WriteAllBytes("C:\\", bytes);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 19,
@@ -182,7 +184,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 13,
                 13,
@@ -220,7 +222,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.WriteAllBytes("C:\\", bytes);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 12,
                 19,
@@ -253,7 +255,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 12,
                 13,
@@ -296,7 +298,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 12,
                 19,
@@ -333,7 +335,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 12,
                 13,
@@ -365,7 +367,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.WriteAllBytes(path, bytes);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 17,
@@ -397,7 +399,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.WriteAllBytes(path, bytes);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -423,7 +425,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 12,
                 20,
@@ -455,7 +457,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.WriteAllLines(path, strings, Encoding.ASCII);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -484,7 +486,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 13,
                 20,
@@ -516,7 +518,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.WriteAllText(path, contents);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -545,7 +547,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 12,
                 20,
@@ -577,7 +579,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.Copy(sourceFileName, destFileName);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -606,7 +608,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 12,
                 20,
@@ -638,7 +640,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.Move(sourceFileName, destFileName);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -668,7 +670,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 12,
                 20,
@@ -700,7 +702,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.AppendAllLines(path, strings);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -728,7 +730,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 12,
                 20,
@@ -760,7 +762,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.AppendAllText(path, contents);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -788,7 +790,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 12,
                 20,
@@ -819,7 +821,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.AppendText(path);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -846,7 +848,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 12,
                 20,
@@ -877,7 +879,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.Delete(path);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -904,7 +906,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 12,
                 20,
@@ -935,7 +937,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Directory.Delete(path);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -962,7 +964,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 12,
                 20,
@@ -992,7 +994,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new FileInfo("fileName").Delete();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -1018,7 +1020,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 12,
                 20,
@@ -1048,7 +1050,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new DirectoryInfo("path").Delete();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -1074,7 +1076,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 12,
                 20,
@@ -1120,7 +1122,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         LogStore.Delete(path);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 28,
                 35,
@@ -1159,7 +1161,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 24,
                 20,
@@ -1190,7 +1192,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var modules = assem.GetLoadedModules();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -1217,7 +1219,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 13,
                 20,
@@ -1250,7 +1252,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var assem = Assembly.Load(an);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -1280,7 +1282,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 13,
                 20,
@@ -1311,7 +1313,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var assem = Assembly.LoadFile(fileName);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -1339,7 +1341,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 13,
                 20,
@@ -1370,7 +1372,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var assem = Assembly.LoadFrom(assemblyName);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -1398,7 +1400,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 13,
                 20,
@@ -1431,7 +1433,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var module = assem.LoadModule(moduleName, rawModule);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -1461,7 +1463,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 13,
                 20,
@@ -1492,7 +1494,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var assem = Assembly.LoadWithPartialName(partialName);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -1519,7 +1521,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 13,
                 20,
@@ -1550,7 +1552,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var assem = Assembly.ReflectionOnlyLoad(rawAssembly);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -1577,7 +1579,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 13,
                 20,
@@ -1608,7 +1610,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var assem = Assembly.ReflectionOnlyLoadFrom(assemblyName);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -1636,7 +1638,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 13,
                 20,
@@ -1667,7 +1669,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var assem = Assembly.UnsafeLoadFrom(assemblyName);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 35,
@@ -1695,7 +1697,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 13,
                 20,
@@ -1738,7 +1740,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         member.TestGenericMethod();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 26,
                 35,
@@ -1784,7 +1786,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         member.TestInterfaceMethod();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 29,
                 35,
@@ -1825,7 +1827,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         TestAnotherClass.staticDelegateField();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 24,
                 35,
@@ -1868,7 +1870,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         testAnotherClass.delegateField();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 19,
                 35,
@@ -1914,7 +1916,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         member.TestAbstractMethod();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 29,
                 35,
@@ -1943,7 +1945,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.WriteAllBytes("C:\\", bytes);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 11,
                 6,
@@ -1968,7 +1970,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 11,
                 33,
@@ -2020,7 +2022,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Dispose(false);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 13,
                 17,
@@ -2067,7 +2069,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 23,
                 20,
@@ -2111,7 +2113,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.WriteAllBytes("C:\\", bytes);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 21,
                 6,
@@ -2145,7 +2147,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(
                 20,
                 33,
@@ -2177,7 +2179,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2198,7 +2200,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2224,7 +2226,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2245,7 +2247,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2271,7 +2273,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2292,7 +2294,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2314,7 +2316,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.WriteAllBytes("C:\\", bytes);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2332,7 +2334,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2353,7 +2355,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.WriteAllBytes("C:\\", bytes);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2371,7 +2373,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2393,7 +2395,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.WriteAllBytes("C:\\", bytes);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2413,7 +2415,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2430,7 +2432,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2452,7 +2454,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.WriteAllBytes("C:\\", bytes);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2470,7 +2472,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2493,7 +2495,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.WriteAllBytes("C:\\", bytes);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2511,7 +2513,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2537,7 +2539,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2558,7 +2560,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2589,7 +2591,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         File.WriteAllBytes("C:\\", bytes);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2615,7 +2617,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2660,7 +2662,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2695,7 +2697,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2735,7 +2737,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         disposed = true;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2766,7 +2768,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2806,7 +2808,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         disposed = true;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2836,7 +2838,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2888,7 +2890,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         member.TestGenericMethod();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2946,7 +2948,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         member.TestInterfaceMethod();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3004,7 +3006,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         member.TestAbstractMethod();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3033,7 +3035,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(
                 12,
                 19,
@@ -3065,7 +3067,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)

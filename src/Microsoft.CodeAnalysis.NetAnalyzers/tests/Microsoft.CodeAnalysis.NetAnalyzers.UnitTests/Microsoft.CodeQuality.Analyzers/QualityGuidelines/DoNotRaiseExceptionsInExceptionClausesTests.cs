@@ -15,6 +15,8 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
     [TestClass]
     public class DoNotRaiseExceptionsInExceptionClausesTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharpSimpleCaseAsync()
         {
@@ -46,7 +48,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetCSharpResultAt(22, 13));
         }
 
@@ -72,7 +74,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetBasicResultAt(13, 13));
         }
 
@@ -110,7 +112,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 }
 
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(code,
+            await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetCSharpResultAt(15, 17),
                 GetCSharpResultAt(19, 17),
                 GetCSharpResultAt(23, 17),
@@ -141,7 +143,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                 End Class
 
                 """;
-            await VerifyVB.VerifyAnalyzerAsync(code,
+            await VerifyVB.VerifyAnalyzerAsync(code, TestContext.CancellationToken,
                 GetBasicResultAt(9, 17),
                 GetBasicResultAt(11, 17),
                 GetBasicResultAt(13, 17),

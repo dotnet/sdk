@@ -51,9 +51,11 @@ internal sealed class RunApiCommand(ParseResult parseResult) : CommandBase(parse
                 }
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (
+            cancellationToken.IsCancellationRequested &&
+            !ProcessLifecycle.IsSignalTerminationRequested)
         {
-            // The stdin read was cancelled (e.g. Ctrl+C/SIGTERM); exit the loop gracefully.
+            // A standalone caller cancelled the stdin read; exit the loop gracefully.
         }
 
         return 0;
@@ -152,7 +154,7 @@ internal abstract class RunApiInput
                 buildCommand.CreateProjectInstance,
                 expandExecutableProfile: true,
                 out _);
-            var targetCommand = (Utils.Command)runCommand.GetTargetCommand(result.Profile, buildCommand.CreateProjectInstance, cachedRunProperties: null, runPropertiesFromEvaluation: false, logger: null);
+            var targetCommand = runCommand.GetTargetCommand(result.Profile, buildCommand.CreateProjectInstance, cachedRunProperties: null, runPropertiesFromEvaluation: false, logger: null);
 
             return new RunApiOutput.RunCommand
             {

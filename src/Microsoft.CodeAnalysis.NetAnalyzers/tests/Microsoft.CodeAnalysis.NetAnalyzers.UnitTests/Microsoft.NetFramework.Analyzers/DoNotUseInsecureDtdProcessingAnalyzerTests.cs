@@ -14,7 +14,9 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
 {
     public partial class DoNotUseInsecureDtdProcessingAnalyzerTests
     {
-        private static async Task VerifyCSharpAnalyzerAsync(
+        public TestContext TestContext { get; set; }
+
+        private async Task VerifyCSharpAnalyzerAsync(
             ReferenceAssemblies referenceAssemblies,
             string source,
             params DiagnosticResult[] expected)
@@ -30,10 +32,10 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
 
             csharpTest.ExpectedDiagnostics.AddRange(expected);
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyVisualBasicAnalyzerAsync(
+        private async Task VerifyVisualBasicAnalyzerAsync(
             ReferenceAssemblies referenceAssemblies,
             string source,
             params DiagnosticResult[] expected)
@@ -49,7 +51,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
 
             visualBasicTest.ExpectedDiagnostics.AddRange(expected);
 
-            await visualBasicTest.RunAsync(CancellationToken.None);
+            await visualBasicTest.RunAsync(TestContext.CancellationToken);
         }
     }
 }
