@@ -1308,7 +1308,7 @@
     <value>Use StringBuilder.Append(char, int) overload</value>
   </data>
   <data name="PreferStringContainsOverIndexOfDescription" xml:space="preserve">
-    <value>Calls to 'string.IndexOf' where the result is used to check for the presence/absence of a substring can be replaced by 'string.Contains'.</value>
+    <value>Calls to 'string.IndexOf' where the result is used to check for the presence/absence of a substring can be replaced by 'string.Contains'. The same applies to 'IndexOf', 'IndexOfAny' and 'IndexOfAnyExcept' on spans.</value>
   </data>
   <data name="PreferStringContainsOverIndexOfMessage" xml:space="preserve">
     <value>Use '{0}' instead of '{1}' to improve readability</value>

@@ -28,8 +28,9 @@ namespace Microsoft.NetCore.Analyzers.Runtime
             CancellationToken cancellationToken = context.CancellationToken;
             SyntaxNode root = await doc.GetRequiredSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
             SemanticModel semanticModel = await doc.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+            SyntaxNode expression = root.FindNode(context.Span, getInnermostNodeForTie: true);
 
-            if (GetSpanIndexOfComparison(semanticModel, root.FindNode(context.Span), cancellationToken) is (_, IInvocationOperation spanIndexOfOperation, _))
+            if (GetSpanIndexOfComparison(semanticModel, expression, cancellationToken) is (_, IInvocationOperation spanIndexOfOperation, _))
             {
                 RegisterCodeFix(
                     context,
@@ -38,7 +39,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                 return;
             }
 
-            if (GetIndexOfComparison(semanticModel, root.FindNode(context.Span), cancellationToken) is null)
+            if (GetIndexOfComparison(semanticModel, expression, cancellationToken) is null)
             {
                 return;
             }
@@ -52,7 +53,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
         protected sealed override async Task ApplyFixAsync(Document document, Diagnostic diagnostic, SyntaxEditor editor, CancellationToken cancellationToken)
         {
             SemanticModel semanticModel = await document.GetRequiredSemanticModelAsync(cancellationToken).ConfigureAwait(false);
-            SyntaxNode expression = editor.OriginalRoot.FindNode(diagnostic.Location.SourceSpan);
+            SyntaxNode expression = editor.OriginalRoot.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
 
             if (GetSpanIndexOfComparison(semanticModel, expression, cancellationToken) is (SyntaxNode spanComparison, IInvocationOperation spanIndexOfOperation, bool negateSpanComparison))
             {
@@ -64,7 +65,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                 {
                     SyntaxNode invocation = spanIndexOfOperation.Syntax;
                     int argumentsStart = spanIndexOfOperation.Arguments.Where(argument => argument.ArgumentKind != ArgumentKind.DefaultValue).Min(argument => argument.Syntax.SpanStart);
-                    SyntaxToken methodName = invocation.DescendantTokens().Last(token => token.Span.End <= argumentsStart && token.ValueText == spanIndexOfOperation.TargetMethod.Name);
+                    SyntaxToken methodName = invocation.DescendantTokens().Last(token => token.Span.End <= argumentsStart && string.Equals(token.ValueText, spanIndexOfOperation.TargetMethod.Name, StringComparison.OrdinalIgnoreCase));
                     int methodNameOffset = methodName.SpanStart - invocation.SpanStart;
 
                     editor.TrackNode(invocation);

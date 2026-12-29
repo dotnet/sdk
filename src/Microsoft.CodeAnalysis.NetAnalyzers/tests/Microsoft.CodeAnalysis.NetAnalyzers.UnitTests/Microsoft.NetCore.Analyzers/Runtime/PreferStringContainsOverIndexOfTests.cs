@@ -1474,6 +1474,7 @@ End Namespace";
         [DataRow("str.AsSpan().IndexOfAny(\"a\"c, \"b\"c) >= 0", "str.AsSpan().ContainsAny(\"a\"c, \"b\"c)")]
         [DataRow("MemoryExtensions.IndexOf(str.AsSpan(), \"a\"c) >= 0", "MemoryExtensions.Contains(str.AsSpan(), \"a\"c)")]
         [DataRow("MemoryExtensions.IndexOf(str.AsSpan(), \"a\"c) = -1", "Not MemoryExtensions.Contains(str.AsSpan(), \"a\"c)")]
+        [DataRow("MemoryExtensions.indexof(str.AsSpan(), \"a\"c) >= 0", "MemoryExtensions.Contains(str.AsSpan(), \"a\"c)")]
         public async Task SpanIndexOfComparedWithZero_OffersContainsVBAsync(string condition, string fixedCondition)
         {
             const string template = """
@@ -1492,6 +1493,77 @@ End Namespace";
                 TestCode = template.Replace("{0}", "{|CA2249:" + condition + "|}"),
                 FixedCode = template.Replace("{0}", fixedCondition),
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        [DataRow("span.IndexOf('a') >= 0", "span.Contains('a')")]
+        [DataRow("span.IndexOf('a') is < 0", "!span.Contains('a')")]
+        [DataRow("str.IndexOf('a') == -1", "!str.Contains('a')")]
+        public async Task IndexOfComparisonAsArgument_OffersContainsAsync(string condition, string fixedCondition)
+        {
+            const string template = """
+                using System;
+                using System.Diagnostics;
+
+                class TestClass
+                {
+                    void TestMethod(ReadOnlySpan<char> span, string str) => Debug.Assert({0});
+                }
+                """;
+
+            await new VerifyCS.Test
+            {
+                TestCode = template.Replace("{0}", "{|CA2249:" + condition + "|}"),
+                FixedCode = template.Replace("{0}", fixedCondition),
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp9,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        [DataRow("str.AsSpan().IndexOf(\"a\"c) >= 0", "str.AsSpan().Contains(\"a\"c)")]
+        [DataRow("str.IndexOf(\"a\"c) = -1", "Not str.Contains(\"a\"c)")]
+        public async Task IndexOfComparisonAsArgument_OffersContainsVBAsync(string condition, string fixedCondition)
+        {
+            const string template = """
+                Imports System
+                Imports System.Diagnostics
+
+                Class TestClass
+                    Sub TestMethod(str As String)
+                        Debug.Assert({0})
+                    End Sub
+                End Class
+                """;
+
+            await new VerifyVB.Test
+            {
+                TestCode = template.Replace("{0}", "{|CA2249:" + condition + "|}"),
+                FixedCode = template.Replace("{0}", fixedCondition),
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        public async Task ArrayIndexOfBoundToSpan_OffersContainsAsync()
+        {
+            const string template = """
+                using System;
+                using System.Linq;
+
+                class TestClass
+                {
+                    bool TestMethod(int[] array) => {0};
+                }
+                """;
+
+            await new VerifyCS.Test
+            {
+                TestCode = template.Replace("{0}", "{|CA2249:array.IndexOf(5) == -1|}"),
+                FixedCode = template.Replace("{0}", "!array.Contains(5)"),
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp14,
             }.RunAsync(CancellationToken.None);
         }
 
