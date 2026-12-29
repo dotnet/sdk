@@ -340,5 +340,6 @@ fallbacks, not just wins.
 - [008: Keep concurrent compiler replay opt-in](decisions/008-parallel.md)
 - [009: Replay web compiler inputs, not the static asset pipeline](decisions/009-web.md)
 - [010: Keep build semantics in the SDK and engine](decisions/010-engine.md)
+- [011: Index the ordinary scheduler, not project outputs](decisions/011-scheduler.md)
 
 See the [benchmark ledger](results/README.md) for raw data and tradeoffs.

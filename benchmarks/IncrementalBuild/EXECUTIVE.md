@@ -1,5 +1,14 @@
 # Faster .NET builds: executive report
 
+**Ordinary builds now have a separate [MSBuild scheduler experiment](https://github.com/dotnet/msbuild/commit/366acf9f2d8894aff047f24c09efcf8018de06f9).**
+On a fresh 1,000-project build with no running build or compiler server,
+time through verified exit fell from **116.30 to 100.75 seconds** in one
+pair. All 7,997 checked files matched. That is a promising observation,
+not a repeatable speedup yet, and still far above the 40-second goal.
+At 18 projects, four cold pairs were effectively tied. See the
+[paired results](results/README.md#ordinary-build-scheduler) before
+comparing this with the much larger development-loop gains.
+
 **FastBuild is an opt-in development loop, not a new MSBuild or a new
 compiler.** It runs the real SDK once, then replaces repeated project builds
 with a small scheduler for supported C# and Razor edits. Installing it
@@ -127,8 +136,10 @@ session, not a faster cold CLI. Both build real files and launch a new app.
 
 ## What's not solved
 
-- **First use:** about 75 seconds for 1,000 projects. A short-lived CI job
-  or a new agent workspace cannot count on amortizing that cost.
+- **First use:** the earlier 75-second session startup and the new
+  process-cold CLI comparison use different engines and server lifetimes.
+  The scheduler avoids repeated searches, not the underlying evaluations,
+  target executions or compilations. No general cold-build win yet.
 - **Public changes:** adding an unused public method and changing an inlined
   constant both recompile all 18 projects. Only the latter changes the
   calculation. We cannot safely skip consumers based on yesterday's calls.
@@ -142,7 +153,7 @@ session, not a faster cold CLI. Both build real files and launch a new app.
 
 | Experiment | Gate to advance | Guardrail |
 | --- | --- | --- |
-| Address first use without migration | Cut first verified run below 40 seconds on the original 1,000-project graph | Preserve all assembly identities. Compare complete output trees. |
+| Address first use without migration | Repeat cold measurements in reverse order, then cut first verified run below 40 seconds on the original 1,000-project graph | Preserve all assembly identities. Compare complete output trees and measure scheduler CPU separately. |
 | Prototype live updates | Under 50 ms p95 from save until a running app observes an eligible edit | Separate from durable builds; unsupported edits must restart or fail explicitly. |
 | Validate Roslyn dependency predictions in shadow mode | Identify reusable work on unused additions without missing a single affected lookup | Still compile all consumers; compare diagnostics and behavior including overloads and inlined constants. |
 | Try larger repositories | Measure coverage, memory and edit latency on multi-project, package-heavy services | Report the fallback reasons; don't generalize template speedups. |

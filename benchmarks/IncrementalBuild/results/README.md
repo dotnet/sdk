@@ -7,6 +7,7 @@ series**, not across sections.
 
 | Question | What the clock includes |
 | --- | --- |
+| [Does scheduling help first use?](#ordinary-build-scheduler) | Alternating ordinary CLI builds with empty output trees; a separate cohort starts fresh build and compiler processes. |
 | [Can ordinary builds skip work?](#ordinary-sdk-and-msbuild) | Real SDK targets and matched MSBuild engines, without FastBuild. |
 | [Does it work across project boundaries?](#multi-project-blazor) | Shared library, Razor component and constant edits through a verified response in a 20-project app. |
 | [What does a web developer wait for?](#web-applications) | Build request to files, then through a verified response from a new server. No watcher. |
@@ -19,6 +20,62 @@ In the raw web and build CSVs, `-1` is first use, `0` is warmup and positive
 rounds make up the warm results. **Through** times already include build
 time. Don't add the columns. To isolate startup, subtract the two times
 *in each row* before computing a percentile.
+
+## Ordinary build scheduler
+
+**Keep testing, don't promote yet.** No FastBuild, migration, shared
+output directory or pre-existing `bin`/`obj`. Each side ran `dotnet build
+-mt` with implicit restore and real SDK targets, then launched the app and
+checked its answer. [Decision 011](../decisions/011-scheduler.md) covers
+the changes to queue searches and worker load accounting.
+
+| Projects | Starting state | Pairs | Control build | Candidate build | Candidate faster |
+| ---: | --- | ---: | ---: | ---: | ---: |
+| 18 | Fresh tree, servers reusable | 6 | 2,248 ms | 1,542 ms | 5/6 |
+| 200 | Fresh tree, servers reusable | 4 | 12,892 ms | 11,992 ms | 4/4 |
+| 18 | Fresh tree and processes | 4 | 9,431 ms | 9,377 ms | 2/4 |
+| 1,000 | Fresh tree and processes | 1 | 116,067 ms | 100,582 ms | 1/1 |
+
+[Build timings](scheduler-first-use.csv) are medians, except the single
+1,000-project pair. The 200-project median of within-pair reductions was
+6.7%. The 18-project reusable-server control varied from 1.86 to 5.63 s;
+the apparent gain did not repeat with cold processes. The 1,000-project
+control ran first. Through verified exit it took 116.30 s vs 100.75 s;
+all 7,997 `bin` files and promoted reference assemblies checked across
+the two builds matched byte for byte. This misses the 40 s goal. These
+small cohorts on a shared two-CPU Linux machine are not tail estimates.
+
+**Where the work remains.** [Separate instrumented pairs](scheduler-work.csv)
+on 18 projects had identical counts with and without the scheduler patch:
+
+| Case | Evaluations | Project calls | Targets | Tasks | Csc |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First build including restore | 37 | 222 | 3,108 | 2,116 | 18 |
+| First build after separate restore | 18 | 133 | 2,452 | 1,617 | 18 |
+| No-op including restore | 37 | 222 | 3,108 | 2,005 | 0 |
+| No-op without restore | 18 | 133 | 2,452 | 1,506 | 0 |
+| Shared body edit without restore | 18 | 133 | 2,452 | 1,525 | 1 |
+
+On the **control engine** alone, `-graphBuild` increased first-build
+project calls from 222 to 239 without removing evaluations, tasks or
+compilations. `RestoreUseStaticGraphEvaluation=true` brought the parent
+logger down to 19 evaluations and 1,619 tasks, but `RestoreTaskEx` runs
+restore separately. That is not evidence that the missing work disappeared.
+Don't use instrumented single samples for speed comparisons.
+
+**Reproduction.** The [paired driver](../README.md#compare-ordinary-builds)
+alternated order by round. SDK 11.0.101 with matched local Release builds
+of MSBuild [control](https://github.com/dotnet/msbuild/commit/a1502f3683db9d585fa432b98a3a539820aa5a08)
+and [candidate](https://github.com/dotnet/msbuild/commit/366acf9f2d8894aff047f24c09efcf8018de06f9).
+Only `Microsoft.Build.dll` differed (SHA-256 prefixes `7586065D0EA7`
+and `03CE33AA44C3`). These are not timings of the shipping engine.
+Use the default 800 generated library files and 18 projects, then
+`--projects 200 --first-only` and `--projects 1000 --files 1000 --cold`.
+`--cold` disables MSBuild server and node reuse and uses a unique compiler
+pipe per build. It does not evict OS or package caches. No timing includes
+output hashing. The paired CSVs here are extracts from captured command
+output after the temporary files were lost. Blank fields were not retained.
+No uninstrumented no-op or edit aggregate is inferred from partial rows.
 
 ## Ordinary SDK and MSBuild
 
