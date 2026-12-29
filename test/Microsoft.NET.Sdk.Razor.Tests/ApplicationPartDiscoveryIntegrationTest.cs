@@ -112,6 +112,14 @@ namespace Microsoft.NET.Sdk.Razor.Tests
 
             designTimeBuild.GetValues().Should().NotContain(value => value.EndsWith("AppWithP2PReference.MvcApplicationPartsAssemblyInfo.cs", StringComparison.OrdinalIgnoreCase));
 
+            // The IDE must rerun design-time builds once a build creates the file.
+            var designTimeBuildInputs = new GetValuesCommand(Log, Path.Combine(projectDirectory.Path, "AppWithP2PReference"), DefaultTfm, "AdditionalDesignTimeBuildInput", GetValuesCommand.ValueType.Item)
+            {
+                ShouldCompile = false,
+            };
+            designTimeBuildInputs.ExecuteWithoutRestore(GetDesignTimeBuildArguments()).Should().Pass();
+            designTimeBuildInputs.GetValues().Should().Contain(value => value.EndsWith("AppWithP2PReference.MvcApplicationPartsAssemblyInfo.cs", StringComparison.OrdinalIgnoreCase));
+
             var build = new BuildCommand(projectDirectory, "AppWithP2PReference");
             string intermediateOutputPath = build.GetIntermediateDirectory(DefaultTfm, "Debug").ToString();
             File.Exists(Path.Combine(intermediateOutputPath, "AppWithP2PReference.MvcApplicationPartsAssemblyInfo.cs")).Should().BeFalse();

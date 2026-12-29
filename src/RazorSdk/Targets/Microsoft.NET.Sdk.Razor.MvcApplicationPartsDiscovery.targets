@@ -33,6 +33,14 @@ Copyright (c) .NET Foundation. All rights reserved.
     <_MvcApplicationPartCacheFile>$(IntermediateOutputPath)$(TargetName).MvcApplicationPartsAssemblyInfo.cache</_MvcApplicationPartCacheFile>
   </PropertyGroup>
 
+  <!--
+    The design-time Compile list depends on whether a build has generated this file, so ask the IDE
+    to rerun design-time builds when the file is created or deleted.
+  -->
+  <ItemGroup Condition="'$(GenerateMvcApplicationPartsAssemblyAttributes)' == 'true' AND '$(DesignTimeBuild)' == 'true'">
+    <AdditionalDesignTimeBuildInput Include="$(_MvcApplicationPartAttributeGeneratedFile)" ContentSensitive="false" />
+  </ItemGroup>
+
   <Target
     Name="_DiscoverMvcApplicationParts"
     Inputs="$(ProjectAssetsFile);$(MSBuildAllProjects)"
