@@ -1,6 +1,7 @@
 ﻿// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis.Testing;
 using Test.Utilities;
@@ -16,6 +17,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class SpecifyStringComparisonTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA1307_CA1310_StringCompareTests_CSharpAsync()
         {
@@ -43,7 +46,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return 0;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
 GetCA1310CSharpResultsAt(11, 18, $"string.Compare({StringArgType}, {StringArgType})",
                                  "StringComparisonTests.StringCompare()",
                                  $"string.Compare({StringArgType}, {StringArgType}, System.StringComparison)"),
@@ -76,7 +79,7 @@ GetCA1310CSharpResultsAt(14, 18, $"string.Compare({StringArgType}, int, {StringA
                         return strA.StartsWith(strB);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
 GetCA1310CSharpResultsAt(11, 18, "string.EndsWith(string)",
                                  "StringComparisonTests.StringWith()",
                                  "string.EndsWith(string, System.StringComparison)"),
@@ -102,7 +105,7 @@ GetCA1310CSharpResultsAt(12, 16, "string.StartsWith(string)",
                         return strA.StartsWith(chB);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 #endif
 
@@ -126,7 +129,7 @@ GetCA1310CSharpResultsAt(12, 16, "string.StartsWith(string)",
                         return strA.{{method}}("", 0, 1);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
 GetCA1310CSharpResultsAt(10, 18, $"string.{method}(string)",
                                 "StringComparisonTests.StringIndexOf()",
                                 $"string.{method}(string, System.StringComparison)"),
@@ -155,7 +158,7 @@ GetCA1310CSharpResultsAt(12, 16, $"string.{method}(string, int, int)",
                         return strA.IndexOf(chA, 0, 1);
                     }
                 }
-                """
+                """, TestContext.CancellationToken
 #if NETCOREAPP  // 'string.IndexOf(char, System.StringComparison)' overload does not exist in .NET Framework
 , GetCA1307CSharpResultsAt(9, 18, "string.IndexOf(char)",
                                 "StringComparisonTests.StringIndexOf(string, char)",
@@ -180,7 +183,7 @@ GetCA1310CSharpResultsAt(12, 16, $"string.{method}(string, int, int)",
                         return strA.LastIndexOf(chA, 0, 1);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
 #if NETCOREAPP
@@ -201,7 +204,7 @@ GetCA1310CSharpResultsAt(12, 16, $"string.{method}(string, int, int)",
                         return strA.Contains(p);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
 GetCA1307CSharpResultsAt(9, 16, $"string.Contains({firstParamType})",
                                  $"StringContainsTests.StringContains(string, {firstParamType})",
                                  $"string.Contains({firstParamType}, System.StringComparison)"));
@@ -223,7 +226,7 @@ GetCA1307CSharpResultsAt(9, 16, $"string.Contains({firstParamType})",
                         return strA.GetHashCode();
                     }
                 }
-                """
+                """, TestContext.CancellationToken
 #if NETCOREAPP  // 'string.GetHashCode(System.StringComparison)' overload does not exist in .NET Framework
 , GetCA1307CSharpResultsAt(9, 16, "string.GetHashCode()",
                                  "StringGetHashCodeTests.StringGetHashCode(string)",
@@ -258,7 +261,7 @@ GetCA1307CSharpResultsAt(9, 16, $"string.Contains({firstParamType})",
                             return "".CompareTo(new object());
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
 GetCA1310CSharpResultsAt(11, 22, $"string.CompareTo({StringArgType})",
                                  "StringComparisonTests.StringCompareTo()",
                                  $"string.Compare({StringArgType}, {StringArgType}, System.StringComparison)"),
@@ -295,7 +298,7 @@ GetCA1310CSharpResultsAt(12, 20, $"string.CompareTo({ObjectArgType})",
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
 GetCA1307CSharpResultsAt(9, 9, "StringComparisonTests.DoNothing(string)",
                                "StringComparisonTests.NonString()",
                                "StringComparisonTests.DoNothing<T>(string, System.StringComparison)"));
@@ -328,7 +331,7 @@ GetCA1307CSharpResultsAt(9, 9, "StringComparisonTests.DoNothing(string)",
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
 GetCA1307CSharpResultsAt(9, 9, $"StringComparisonTests.DoNothing({firstParamType})",
                                  $"StringComparisonTests.NonString({firstParamType})",
                                  $"StringComparisonTests.DoNothing({firstParamType}, System.StringComparison)"));
@@ -366,7 +369,7 @@ GetCA1307CSharpResultsAt(9, 9, $"StringComparisonTests.DoNothing({firstParamType
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -388,7 +391,7 @@ GetCA1307CSharpResultsAt(9, 9, $"StringComparisonTests.DoNothing({firstParamType
                         Return 0
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
 GetCA1310BasicResultsAt(9, 18, "String.Compare(String, String)",
                                "StringComparisonTests.StringCompare()",
                                "String.Compare(String, String, System.StringComparison)"),
@@ -419,7 +422,7 @@ GetCA1310BasicResultsAt(12, 18, "String.Compare(String, Integer, String, Integer
                         Return strA.StartsWith(strB)
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
 GetCA1310BasicResultsAt(9, 17, "String.EndsWith(String)",
                                "StringComparisonTests.StringWith()",
                                "String.EndsWith(String, System.StringComparison)"),
@@ -444,7 +447,7 @@ GetCA1310BasicResultsAt(10, 16, "String.StartsWith(String)",
                         Return strA.IndexOf("", 0, 1)
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
 GetCA1310BasicResultsAt(8, 18, "String.IndexOf(String)",
                                "StringComparisonTests.StringIndexOf()",
                                "String.IndexOf(String, System.StringComparison)"),
@@ -472,7 +475,7 @@ GetCA1310BasicResultsAt(10, 16, "String.IndexOf(String, Integer, Integer)",
                         Return "".CompareTo(New Object())
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
 GetCA1310BasicResultsAt(9, 18, "String.CompareTo(String)",
                                "StringComparisonTests.StringCompareTo()",
                                "String.Compare(String, String, System.StringComparison)"),
@@ -505,7 +508,7 @@ GetCA1310BasicResultsAt(10, 16, "String.CompareTo(Object)",
                     Public Sub DoNothing(Of T)(str As String, strCompare As StringComparison)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
 GetCA1307BasicResultsAt(7, 9, "StringComparisonTests.DoNothing(String)",
                               "StringComparisonTests.NonString()",
                               "StringComparisonTests.DoNothing(Of T)(String, System.StringComparison)"));
@@ -531,7 +534,7 @@ GetCA1307BasicResultsAt(7, 9, "StringComparisonTests.DoNothing(String)",
                     public bool M(string s) => false;
                     public bool M(string s, StringComparison sc) => false;
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3492, "https://github.com/dotnet/roslyn-analyzers/issues/3492")]
@@ -556,7 +559,7 @@ GetCA1307BasicResultsAt(7, 9, "StringComparisonTests.DoNothing(String)",
                     public bool M(string s) => false;
                     public bool M(string s, StringComparison sc) => false;
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1310CSharpResultsAt(12, 50,
                     "string.StartsWith(string)",
                     "C.DoSomething(System.Linq.IQueryable<System.Collections.Generic.IEnumerable<C>>)",
@@ -589,7 +592,7 @@ GetCA1307BasicResultsAt(7, 9, "StringComparisonTests.DoNothing(String)",
                     public bool M(string s) => false;
                     public bool M(string s, StringComparison sc) => false;
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1310CSharpResultsAt(12, 54,
                     "string.StartsWith(string)",
                     "C.DoSomething(System.Linq.IQueryable<C>)",
@@ -623,7 +626,7 @@ GetCA1307BasicResultsAt(7, 9, "StringComparisonTests.DoNothing(String)",
 
                     private void F(Expression<Func<C, bool>> e) {}
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6943, "https://github.com/dotnet/roslyn-analyzers/issues/6943")]
@@ -645,7 +648,7 @@ GetCA1307BasicResultsAt(7, 9, "StringComparisonTests.DoNothing(String)",
                     private static void M(string s, StringComparison c) { }
                     public static void M(string s) { }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -663,7 +666,7 @@ GetCA1307BasicResultsAt(7, 9, "StringComparisonTests.DoNothing(String)",
                     Public Shared Sub M(s As String)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6943, "https://github.com/dotnet/roslyn-analyzers/issues/6943")]
@@ -685,7 +688,7 @@ GetCA1307BasicResultsAt(7, 9, "StringComparisonTests.DoNothing(String)",
                     public void M(string s, StringComparison c) { }
                     public static void M(string s) { }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -703,7 +706,7 @@ GetCA1307BasicResultsAt(7, 9, "StringComparisonTests.DoNothing(String)",
                     Public Shared Sub M(s As String)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6943, "https://github.com/dotnet/roslyn-analyzers/issues/6943")]
@@ -726,7 +729,7 @@ GetCA1307BasicResultsAt(7, 9, "StringComparisonTests.DoNothing(String)",
                     protected static void M(string s, StringComparison c) { }
                     public static void M(string s) { }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1307CSharpResultsAt(8, 9, "F.M(string)",
                     "G.DoSomething()",
                     "F.M(string, System.StringComparison)"));
@@ -750,7 +753,7 @@ GetCA1307BasicResultsAt(7, 9, "StringComparisonTests.DoNothing(String)",
                     Public Shared Sub M(s As String)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1307BasicResultsAt(8, 9, "F.M(String)",
                 "G.DoSomething()",
                 "F.M(String, System.StringComparison)"));
@@ -775,7 +778,7 @@ GetCA1307BasicResultsAt(7, 9, "StringComparisonTests.DoNothing(String)",
                     private void M(string s, StringComparison c) { }
                     public void M(string s) { }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -795,7 +798,7 @@ GetCA1307BasicResultsAt(7, 9, "StringComparisonTests.DoNothing(String)",
                     Public Sub M(s As String)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6943, "https://github.com/dotnet/roslyn-analyzers/issues/6943")]
@@ -818,7 +821,7 @@ GetCA1307BasicResultsAt(7, 9, "StringComparisonTests.DoNothing(String)",
                     protected void M(string s, StringComparison c) { }
                     public void M(string s) { }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1307CSharpResultsAt(8, 9, "F.M(string)",
                     "G.DoSomething()",
                     "F.M(string, System.StringComparison)"));
@@ -842,7 +845,7 @@ GetCA1307BasicResultsAt(7, 9, "StringComparisonTests.DoNothing(String)",
                     Public Sub M(s As String)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetCA1307BasicResultsAt(8, 9, "F.M(String)",
                     "G.DoSomething()",
                     "F.M(String, System.StringComparison)"));
@@ -867,7 +870,7 @@ GetCA1307BasicResultsAt(7, 9, "StringComparisonTests.DoNothing(String)",
                     public static void M(string s, StringComparison c) { }
                     public void M(string s) { }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -887,7 +890,239 @@ GetCA1307BasicResultsAt(7, 9, "StringComparisonTests.DoNothing(String)",
                     Public Sub M(s As String)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
+        }
+
+        [TestMethod]
+        [DataRow("public", "public", "<T>", "(Of T)")]
+        [DataRow("internal", "public", "<T>", "(Of T)")]
+        [DataRow("public", "private", "<T>", "(Of T)")]
+        [DataRow("private", "public", "<T1, T2>", "(Of T1, T2)")]
+        [DataRow("private", "internal", "<T1, T2>", "(Of T1, T2)")]
+        [DataRow("private", "private", null, null)]
+        public async Task CA1307_SeveralMatchingOverloads_ReportsFirstAccessibleAsync(string firstAccessibility, string secondAccessibility, string expectedCSharpTypeParameters, string expectedBasicTypeParameters)
+        {
+            var vbFirstAccessibility = firstAccessibility == "internal" ? "Friend" : char.ToUpperInvariant(firstAccessibility[0]) + firstAccessibility.Substring(1);
+            var vbSecondAccessibility = secondAccessibility == "internal" ? "Friend" : char.ToUpperInvariant(secondAccessibility[0]) + secondAccessibility.Substring(1);
+
+            await VerifyCS.VerifyAnalyzerAsync($$"""
+                using System;
+
+                public class G
+                {
+                    public void DoSomething(F f)
+                    {
+                        f.M("");
+                    }
+                }
+
+                public class F
+                {
+                    public void M(string s) { }
+                    {{firstAccessibility}} void M<T>(string s, StringComparison c) { }
+                    {{secondAccessibility}} void M<T1, T2>(string s, StringComparison c) { }
+                }
+                """, TestContext.CancellationToken,
+                expectedCSharpTypeParameters is null
+                    ? Array.Empty<DiagnosticResult>()
+                    : new[] { GetCA1307CSharpResultsAt(7, 9, "F.M(string)", "G.DoSomething(F)", $"F.M{expectedCSharpTypeParameters}(string, System.StringComparison)") });
+
+            await VerifyVB.VerifyAnalyzerAsync($"""
+                Imports System
+
+                Public Class G
+                    Public Sub DoSomething(f As F)
+                        f.M("")
+                    End Sub
+                End Class
+
+                Public Class F
+                    Public Sub M(s As String)
+                    End Sub
+
+                    {vbFirstAccessibility} Sub M(Of T)(s As String, c As StringComparison)
+                    End Sub
+
+                    {vbSecondAccessibility} Sub M(Of T1, T2)(s As String, c As StringComparison)
+                    End Sub
+                End Class
+                """, TestContext.CancellationToken,
+                expectedBasicTypeParameters is null
+                    ? Array.Empty<DiagnosticResult>()
+                    : new[] { GetCA1307BasicResultsAt(5, 9, "F.M(String)", "G.DoSomething(F)", $"F.M{expectedBasicTypeParameters}(String, System.StringComparison)") });
+        }
+
+        [TestMethod]
+        public async Task CA1307_MatchingOverloadsWithDifferentStaticness_ReportsFirstWithSameStaticnessAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+
+                public class G
+                {
+                    public void DoSomething(F f)
+                    {
+                        f.M("");
+                        F.S("");
+                    }
+                }
+
+                public class F
+                {
+                    public void M(string s) { }
+                    public static void M<T>(string s, StringComparison c) { }
+                    public void M<T1, T2>(string s, StringComparison c) { }
+
+                    public static void S(string s) { }
+                    public void S<T>(string s, StringComparison c) { }
+                    public static void S<T1, T2>(string s, StringComparison c) { }
+                }
+                """, TestContext.CancellationToken,
+                GetCA1307CSharpResultsAt(7, 9, "F.M(string)", "G.DoSomething(F)", "F.M<T1, T2>(string, System.StringComparison)"),
+                GetCA1307CSharpResultsAt(8, 9, "F.S(string)", "G.DoSomething(F)", "F.S<T1, T2>(string, System.StringComparison)"));
+        }
+
+        [TestMethod]
+        public async Task CA1307_MatchingOverloadOnlyWithDifferentStaticness_NoDiagnosticAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+
+                public class G
+                {
+                    public void DoSomething(F f)
+                    {
+                        f.M("");
+                        F.S("");
+                    }
+                }
+
+                public class F
+                {
+                    public void M(string s) { }
+                    public void M(int i) { }
+                    public static void M(string s, StringComparison c) { }
+
+                    public static void S(string s) { }
+                    public static void S(int i) { }
+                    public void S(string s, StringComparison c) { }
+                }
+                """, TestContext.CancellationToken);
+        }
+
+        [TestMethod]
+        public async Task CA1307_LocalFunction_OnlyMatchingMemberIsAccessible_NoDiagnosticAsync()
+        {
+            // The local function is not one of the type's members, so the only accessible method named M
+            // is the overload itself.
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+
+                public class C
+                {
+                    public void DoSomething()
+                    {
+                        M("");
+
+                        void M(string s) { }
+                    }
+
+                    public void M(string s, StringComparison c) { }
+                }
+                """, TestContext.CancellationToken);
+        }
+
+        [TestMethod]
+        public async Task CA1307_LocalFunction_AnotherMemberIsAccessible_DiagnosticAsync()
+        {
+            // This pins the existing behavior, which is a false positive: the members of the containing type are
+            // not overloads of the local function. When https://github.com/dotnet/sdk/issues/57624 is fixed,
+            // this test should expect no diagnostic.
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+
+                public class C
+                {
+                    public void DoSomething()
+                    {
+                        M("");
+
+                        void M(string s) { }
+                    }
+
+                    public void M(int i) { }
+                    public void M(string s, StringComparison c) { }
+                }
+                """, TestContext.CancellationToken,
+                GetCA1307CSharpResultsAt(7, 9, "M(string)", "C.DoSomething()", "C.M(string, System.StringComparison)"));
+        }
+
+        [TestMethod]
+        public async Task CA1307_LocalFunction_OtherMemberHasDifferentStaticness_NoDiagnosticAsync()
+        {
+            // Only methods with the same IsStatic value as the target count, so the overload is the only one.
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+
+                public class C
+                {
+                    public void DoSomething()
+                    {
+                        M("");
+
+                        void M(string s) { }
+                    }
+
+                    public static void M(int i) { }
+                    public void M(string s, StringComparison c) { }
+                }
+                """, TestContext.CancellationToken);
+        }
+
+        [TestMethod]
+        public async Task CA1307_GenericContainingType_DiagnosticAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+
+                public class G
+                {
+                    public void DoSomething(F<int> f)
+                    {
+                        f.M("");
+                    }
+                }
+
+                public class F<T>
+                {
+                    public void M(string s) { }
+                    public void M(string s, StringComparison c) { }
+                }
+                """, TestContext.CancellationToken,
+                GetCA1307CSharpResultsAt(7, 9, "F<int>.M(string)", "G.DoSomething(F<int>)", "F<int>.M(string, System.StringComparison)"));
+        }
+
+        [TestMethod]
+        public async Task CA1307_ExtensionMethod_DiagnosticAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+
+                public static class Ext
+                {
+                    public static void M(this string s, int i) { }
+                    public static void M(this string s, int i, StringComparison c) { }
+                }
+
+                public class G
+                {
+                    public void DoSomething(string s)
+                    {
+                        s.M(1);
+                    }
+                }
+                """, TestContext.CancellationToken,
+                GetCA1307CSharpResultsAt(13, 9, "Ext.M(string, int)", "G.DoSomething(string)", "Ext.M(string, int, System.StringComparison)"));
         }
 
         private static DiagnosticResult GetCA1307CSharpResultsAt(int line, int column, string arg1, string arg2, string arg3) =>

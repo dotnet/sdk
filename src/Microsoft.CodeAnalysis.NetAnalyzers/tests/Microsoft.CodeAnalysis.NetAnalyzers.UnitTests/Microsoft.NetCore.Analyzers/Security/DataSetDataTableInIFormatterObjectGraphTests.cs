@@ -14,6 +14,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DataSetDataTableInIFormatterObjectGraphTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task BinaryFormatter_Cast_DiagnosticAsync()
         {
@@ -255,7 +257,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 GetCSharpResultAt(17, 28, "DataTable", "DataTable FooClass.DT"));
         }
 
-        private static async Task VerifyCSharpAnalyzerAsync(string source, params DiagnosticResult[] expected)
+        private async Task VerifyCSharpAnalyzerAsync(string source, params DiagnosticResult[] expected)
         {
             var csharpTest = new VerifyCS.Test
             {
@@ -270,7 +272,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
             csharpTest.ExpectedDiagnostics.AddRange(expected);
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)

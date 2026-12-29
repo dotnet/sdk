@@ -4812,8 +4812,8 @@
         },
         "CA2259": {
           "id": "CA2259",
-          "shortDescription": "'ThreadStatic' only affects static fields",
-          "fullDescription": "'ThreadStatic' only affects static fields. When applied to instance fields, it has no impact on behavior.",
+          "shortDescription": "Attribute has no effect",
+          "fullDescription": "Some attributes only take effect in certain places. 'ThreadStatic', 'ContextStatic' and 'FixedAddressValueType' only affect static fields, 'FixedAddressValueType' also needs the field to be of a struct type that is not a primitive or an enum, and 'SuppressGCTransition' only affects P/Invoke methods. Anywhere else they have no impact on behavior.",
           "defaultLevel": "warning",
           "helpUri": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2259",
           "properties": {
@@ -4900,6 +4900,26 @@
             "category": "Usage",
             "isEnabledByDefault": true,
             "typeName": "DoNotCompareSpanToNullAnalyzer",
+            "languages": [
+              "C#",
+              "Visual Basic"
+            ],
+            "tags": [
+              "Telemetry",
+              "EnabledRuleInAggressiveMode"
+            ]
+          }
+        },
+        "CA2268": {
+          "id": "CA2268",
+          "shortDescription": "Pass the event ID from EventAttribute to WriteEvent",
+          "fullDescription": "An EventSource event method must pass the same event ID to WriteEvent as the ID specified in its EventAttribute. A mismatched ID causes the event to be written with the wrong metadata or to fail at run time.",
+          "defaultLevel": "warning",
+          "helpUri": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2268",
+          "properties": {
+            "category": "Usage",
+            "isEnabledByDefault": true,
+            "typeName": "UseMatchingEventSourceEventIdAnalyzer",
             "languages": [
               "C#",
               "Visual Basic"

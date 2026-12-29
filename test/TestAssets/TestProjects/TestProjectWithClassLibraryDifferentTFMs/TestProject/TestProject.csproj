@@ -3,6 +3,7 @@
 
 	<PropertyGroup>
 		<OutputType>Exe</OutputType>
+		<IsTestingPlatformApplication>true</IsTestingPlatformApplication>
 		<TargetFramework>$(CurrentTargetFramework)</TargetFramework>
 		<ImplicitUsings>enable</ImplicitUsings>
 		<Nullable>enable</Nullable>
