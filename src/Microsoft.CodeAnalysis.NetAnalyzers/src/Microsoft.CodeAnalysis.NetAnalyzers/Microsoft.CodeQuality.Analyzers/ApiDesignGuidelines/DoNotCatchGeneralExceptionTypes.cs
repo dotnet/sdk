@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Immutable;
+using System.Linq;
 using System.Threading;
 using Analyzer.Utilities;
 using Analyzer.Utilities.Extensions;
@@ -46,18 +47,22 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
         protected override Func<ICatchClauseOperation, bool>? CreateExceptionPropagationPredicate(Compilation compilation)
         {
             var taskType = compilation.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemThreadingTasksTask);
-            return taskType is null ? null : ReturnsFaultedTask;
+            var valueTaskType = compilation.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemThreadingTasksValueTask);
+            return taskType is null && valueTaskType is null ? null : ReturnsFaultedTask;
 
             bool ReturnsFaultedTask(ICatchClauseOperation catchClause)
             {
+                // Statements such as logging may precede the final return, but no other return may swallow the exception.
                 return catchClause.Locals is [var exception] &&
-                    catchClause.Handler.Operations is [IReturnOperation { ReturnedValue: { } returnValue }] &&
+                    catchClause.Handler.Operations is [.., IReturnOperation { ReturnedValue: { } returnValue } finalReturn] &&
+                    !catchClause.Handler.Descendants().Any(operation => operation is IReturnOperation && operation != finalReturn) &&
                     returnValue.WalkDownConversion(static c => c.IsImplicit && c.Conversion.IsReference) is IInvocationOperation
                     {
                         TargetMethod: { Name: nameof(System.Threading.Tasks.Task.FromException), IsStatic: true } targetMethod,
                         Arguments: [{ Value: { } exceptionArgument }],
                     } &&
-                    SymbolEqualityComparer.Default.Equals(targetMethod.ContainingType, taskType) &&
+                    (SymbolEqualityComparer.Default.Equals(targetMethod.ContainingType, taskType) ||
+                        SymbolEqualityComparer.Default.Equals(targetMethod.ContainingType, valueTaskType)) &&
                     exceptionArgument.WalkDownConversion(static c => c.IsImplicit && c.Conversion.IsReference) is ILocalReferenceOperation reference &&
                     SymbolEqualityComparer.Default.Equals(reference.Local, exception) &&
                     // An async return wraps the faulted task as a successful result.

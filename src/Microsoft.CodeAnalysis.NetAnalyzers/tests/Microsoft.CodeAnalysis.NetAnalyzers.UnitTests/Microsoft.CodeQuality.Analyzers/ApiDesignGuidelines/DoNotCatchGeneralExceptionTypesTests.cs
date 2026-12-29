@@ -1,7 +1,9 @@
 ﻿// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.CodeAnalysis.Testing;
 using Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines;
 using Test.Utilities;
 using VerifyCS = Test.Utilities.CSharpCodeFixVerifier<
@@ -72,6 +74,62 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                     End Function
                 End Class
                 """);
+        }
+
+        [TestMethod, WorkItem(3748, "https://github.com/dotnet/roslyn-analyzers/issues/3748")]
+        public async Task CSharp_ReturningFaultedTaskAfterOtherStatementsPropagatesTheCaughtExceptionAsync()
+        {
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
+                TestCode = """
+                    using System;
+                    using System.Threading.Tasks;
+
+                    class C
+                    {
+                        public Task LogThenPropagate()
+                        {
+                            try { return Work(); }
+                            catch (Exception ex)
+                            {
+                                Log(ex);
+                                return Task.FromException(ex);
+                            }
+                        }
+
+                        public ValueTask PropagateValueTask()
+                        {
+                            try { return new ValueTask(Work()); }
+                            catch (Exception ex) { return ValueTask.FromException(ex); }
+                        }
+
+                        public ValueTask<int> PropagateGenericValueTask()
+                        {
+                            try { return new ValueTask<int>(0); }
+                            catch (Exception ex)
+                            {
+                                Log(ex);
+                                return ValueTask.FromException<int>(ex);
+                            }
+                        }
+
+                        public Task SwallowConditionally(bool propagate)
+                        {
+                            try { return Work(); }
+                            [|catch|] (Exception ex)
+                            {
+                                if (!propagate) return Task.CompletedTask;
+                                return Task.FromException(ex);
+                            }
+                        }
+
+                        private static void Log(Exception ex) { }
+
+                        private static Task Work() => throw new InvalidOperationException();
+                    }
+                    """,
+            }.RunAsync(CancellationToken.None);
         }
 
         [TestMethod]
