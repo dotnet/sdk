@@ -552,6 +552,17 @@ namespace Analyzer.Utilities.Extensions
 
 #if HAS_IOPERATION
         /// <summary>
+        /// Returns true if <paramref name="method"/> is a C# primary constructor, which is declared on its containing type.
+        /// </summary>
+        public static bool IsPrimaryConstructor(this IMethodSymbol method)
+            => method.MethodKind == MethodKind.Constructor &&
+               method.Language == LanguageNames.CSharp &&
+               method.DeclaringSyntaxReferences.Length == 1 &&
+               method.ContainingType.DeclaringSyntaxReferences.Any(r =>
+                   r.SyntaxTree == method.DeclaringSyntaxReferences[0].SyntaxTree &&
+                   r.Span == method.DeclaringSyntaxReferences[0].Span);
+
+        /// <summary>
         /// PERF: Cache from method symbols to their topmost block operations to enable interprocedural flow analysis
         /// across analyzers and analyzer callbacks to re-use the operations, semanticModel and control flow graph.
         /// </summary>
@@ -571,6 +582,12 @@ namespace Analyzer.Utilities.Extensions
             IBlockOperation? ComputeTopmostOperationBlock(IMethodSymbol unused)
             {
                 if (!SymbolEqualityComparer.Default.Equals(method.ContainingAssembly, compilation.Assembly))
+                {
+                    return null;
+                }
+
+                // A primary constructor is declared on the type. Its members' blocks belong to other symbols.
+                if (method.IsPrimaryConstructor())
                 {
                     return null;
                 }
