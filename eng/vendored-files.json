@@ -630,7 +630,7 @@
     {
       "id": "dotnet-test-terminal-silence-heartbeat",
       "local_path": "src/Cli/dotnet/Commands/Test/MTP/Terminal/SilenceDrivenHeartbeatRenderer.cs",
-      "notes": "Visible-output silence, cumulative results, completion age, and exponential slow-test reporting. SDK adapts namespace/resources and retains GetRunningTasks(1).FirstOrDefault() semantics rather than importing unrelated allocation optimizations. Slow-test descriptions use the shared target/process/runtime display helper. Unlike upstream's global gate, the SDK checks each module's threshold before skipping it, so a zero reporter fallback cannot suppress a module with a positive threshold or disable the heartbeat.",
+      "notes": "Visible-output silence, cumulative results, completion age, and exponential slow-test reporting. SDK adapts namespace/resources and retains GetRunningTasks(1).FirstOrDefault() semantics rather than importing unrelated allocation optimizations. Slow-test descriptions use the shared target/process/runtime display helper. Unlike upstream's global gate, the SDK checks each module's threshold before skipping it, so a zero reporter fallback cannot suppress a module with a positive threshold.",
       "sources": [
         {
           "repo": "microsoft/testfx",
