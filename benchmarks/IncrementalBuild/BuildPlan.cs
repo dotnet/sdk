@@ -10,6 +10,7 @@ internal record BuildResult(string Mode, int ExitCode = 0, int? Compilers = null
 {
     public bool Journal { get; init; }
     public bool Hosted { get; init; }
+    public string? Target { get; init; }
     public double Milliseconds { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public List<Phase>? Phases { get; init; }
@@ -24,14 +25,18 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture,
     }
 
     private readonly List<Action> _actions = [];
+    private Action[][] _levels = [];
+    private CompilerPool? _pool;
     private Dictionary<string, byte[]> _snapshot = [];
     private DirectoryJournal? _journal;
     private readonly HashSet<string> _externalInputs = [];
 
     public bool UsingJournal => _journal != null;
     public bool Hosted { get; private set; }
+    public string? Target => _actions[^1].Project.Executable ? _actions[^1].Target : null;
 
-    public static (BuildPlan? Plan, BuildResult Result) Create(string entry, bool journal, bool hosted, bool commonOutput, PhaseLog? log)
+    public static (BuildPlan? Plan, BuildResult Result) Create(string entry, bool journal, bool hosted, bool commonOutput,
+        bool parallel, bool packages, PhaseLog? log)
     {
         static (BuildPlan?, BuildResult) Fallback(string entry, bool commonOutput)
         {
@@ -43,7 +48,7 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture,
             return (null, new("fallback", Run(Environment.CurrentDirectory, "build", entry, "--tl:off", "-v:q")));
         }
 
-        List<ProjectGraph>? graph = ProjectGraph.Read(entry);
+        List<ProjectGraph>? graph = ProjectGraph.Read(entry, allowPackages: packages);
         if (graph == null || (commonOutput && graph.Select(p => p.Framework).Distinct().Count() != 1))
         {
             return Fallback(entry, commonOutput);
@@ -68,6 +73,11 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture,
             if (code != 0)
             {
                 return (null, new("sdk", code));
+            }
+            if (graph.Any(p => p.HasPackages) && graph.Any(p => !PackageInputs.CanReplay(p.FileName)))
+            {
+                Console.Error.WriteLine("Unsupported restored package inputs. Not retaining the plan.");
+                return (null, new("sdk"));
             }
 
             if (journal && OperatingSystem.IsLinux() &&
@@ -99,6 +109,7 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture,
                     Console.Error.WriteLine("Compiler does not match driver SDK. Using the external client.");
                 }
             }
+            plan.Schedule(parallel && plan.Hosted);
             log?.Mark("load-plan");
             keep = true;
             return (plan, new("planned"));
@@ -113,6 +124,25 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture,
     }
 
     private string CapturePath => capture.FullName;
+
+    private void Schedule(bool parallel)
+    {
+        if (!parallel)
+        {
+            _levels = [.. _actions.Select(a => new[] { a })];
+            return;
+        }
+
+        _pool = new CompilerPool(2);
+        // ProjectGraph is dependency-first. Within a level no action reads another's outputs.
+        var depths = new Dictionary<string, int>();
+        foreach (Action action in _actions)
+        {
+            depths.Add(action.Project.FileName, action.Project.Dependencies.Count == 0
+                ? 0 : 1 + action.Project.Dependencies.Max(p => depths[p]));
+        }
+        _levels = [.. _actions.GroupBy(a => depths[a.Project.FileName]).OrderBy(g => g.Key).Select(g => g.ToArray())];
+    }
 
     private bool LoadActions()
     {
@@ -196,24 +226,51 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture,
         int copies = 0;
         var contracts = new HashSet<string>();
         var writes = new HashSet<string>();
-        foreach (Action action in _actions)
+        foreach (Action[] level in _levels)
         {
-            if (!action.Sources.Overlaps(changed) && !action.Project.Dependencies.Overlaps(contracts))
+            if (level.Length == 1 && !Affected(level[0]))
             {
                 continue;
             }
-
-            compilers++;
+            Action[] batch = level.Length == 1 ? level : [.. level.Where(Affected)];
+            if (batch.Length == 0)
+            {
+                continue;
+            }
+            compilers += batch.Length;
             log?.Mark("schedule");
-            int code = Hosted
-                ? new CompilerHost(action.Project.FileName).Compile(action.Response)
-                : Run(action.Project.DirectoryPath, action.Compiler, "/shared", "/nologo", "/noconfig", "@" + action.Response);
-            log?.Mark("compile", action.Project.Name);
+            int code = batch.Length == 1
+                ? Compile(batch[0])
+                : _pool!.Compile(batch.Select(a => (a.Project.FileName, a.Response)).ToArray()).FirstOrDefault(c => c != 0);
+            log?.Mark("compile", batch.Length == 1 ? batch[0].Project.Name : $"batch of {batch.Length}");
             if (code != 0)
             {
                 return new("compile", code, compilers, copies);
             }
+            foreach (Action action in batch)
+            {
+                Deploy(action);
+            }
+        }
 
+        log?.Mark("schedule");
+        if (!ReadChanges(out var written) || !written.IsSubsetOf(writes))
+        {
+            Console.Error.WriteLine("Inputs changed during compilation. Retry the build.");
+            return new("invalidated", 1, compilers, copies);
+        }
+        log?.Mark("validate");
+        return new("compile", 0, compilers, copies);
+
+        bool Affected(Action action) =>
+            action.Sources.Overlaps(changed) || action.Project.Dependencies.Overlaps(contracts);
+
+        int Compile(Action action) => Hosted
+            ? new CompilerHost(action.Project.FileName).Compile(action.Response)
+            : Run(action.Project.DirectoryPath, action.Compiler, "/shared", "/nologo", "/noconfig", "@" + action.Response);
+
+        void Deploy(Action action)
+        {
             writes.Add(action.Assembly);
             writes.Add(Path.ChangeExtension(action.Assembly, ".pdb"));
             writes.Add(action.Reference);
@@ -236,15 +293,6 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture,
             }
             log?.Mark("deploy", action.Project.Name);
         }
-
-        log?.Mark("schedule");
-        if (!ReadChanges(out var written) || !written.IsSubsetOf(writes))
-        {
-            Console.Error.WriteLine("Inputs changed during compilation. Retry the build.");
-            return new("invalidated", 1, compilers, copies);
-        }
-        log?.Mark("validate");
-        return new("compile", 0, compilers, copies);
     }
 
     private bool ReadChanges(out HashSet<string> changed)

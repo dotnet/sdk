@@ -9,8 +9,9 @@ internal static class Comparison
 {
     private const string Header = "projects,round,case,wall_ms,driver_ms,compilers,copies";
     private const string ThroughRunHeader = Header + ",through_run_ms";
-    internal const string CurrentHeader = ThroughRunHeader + ",files,layout,variant,rounds,sdk";
-    private sealed record Work(int Files, string Layout, string Sdk);
+    private const string TaggedHeader = ThroughRunHeader + ",files,layout,variant,rounds,sdk";
+    internal const string CurrentHeader = TaggedHeader + ",original_projects,migration_ms";
+    private sealed record Work(int Files, string Layout, string Sdk, int OriginalProjects);
     private sealed record Sample(decimal Build, decimal? ThroughRun);
     private sealed record Summary(int N, Stats Build, Stats? ThroughRun);
     private sealed record Series(string Name, int Projects, string Edit, bool Cli, Sample Initial,
@@ -56,7 +57,8 @@ internal static class Comparison
 
     private static Series Read(string name, string[] lines)
     {
-        bool current = lines.FirstOrDefault() == CurrentHeader;
+        bool migration = lines.FirstOrDefault() == CurrentHeader;
+        bool current = migration || lines.FirstOrDefault() == TaggedHeader;
         bool throughRun = current || lines.FirstOrDefault() == ThroughRunHeader;
         if (!throughRun && lines.FirstOrDefault() != Header)
         {
@@ -101,7 +103,7 @@ internal static class Comparison
                 throw Error($"Truncated CSV: missing {request}.");
             }
             string[] fields = lines[line - 1].Split(',');
-            int width = current ? 13 : throughRun ? 8 : 7;
+            int width = migration ? 15 : current ? 13 : throughRun ? 8 : 7;
             if (fields.Length != width)
             {
                 throw Error($"Expected {width} fields for {request}, got {fields.Length}.");
@@ -117,13 +119,17 @@ internal static class Comparison
                 if (current)
                 {
                     metadata = fields[8..];
-                    workload = new(Count(fields[8], "files"), fields[9], fields[12]);
+                    int original = migration ? Count(fields[13], "original_projects") : projects;
+                    workload = new(Count(fields[8], "files"), fields[9], fields[12], original);
                     variant = fields[10];
                     rounds = Count(fields[11], "rounds");
-                    if (workload.Files < Math.Max(1, projects - 2) || workload.Layout is not ("common" or "default") ||
+                    if (original < projects || (original > projects && projects < 3) ||
+                        (migration && Time(fields[14], "migration_ms") > Time(fields[3], "wall_ms")) ||
+                        workload.Files < Math.Max(1, original - 2) || workload.Layout is not ("common" or "default") ||
                         string.IsNullOrWhiteSpace(workload.Sdk) || (cli
                             ? variant is not ("mt" or "restore" or "default" or "fresh")
-                            : variant is not ("journal-hosted" or "scan-hosted" or "journal-external" or "scan-external")))
+                            : variant is not ("journal-hosted" or "scan-hosted" or "journal-external" or "scan-external"
+                                or "journal-hosted-parallel" or "scan-hosted-parallel")))
                     {
                         throw Error("Invalid workload, layout, SDK or variant.");
                     }
@@ -209,6 +215,7 @@ internal static class Comparison
 
             Session: cold driver and SDK Rebuild. Only the legacy seven-column timer excludes process launch.
             CLI fresh: initial build includes implicit restore. Other CLI controls are already primed.
+            Project counts shown as input -> compiled indicate source migration, included in first use.
             Each CLI request starts a process. Shared caches and servers may already be warm.
 
             | Variant | Lifecycle | Layout | Projects | Edit | Build ms | Through app exit ms |
@@ -216,7 +223,9 @@ internal static class Comparison
             """);
         foreach (Series s in series)
         {
-            Console.WriteLine($"| {s.Name} | {(s.Cli ? "CLI" : "Session")} {s.Variant} | {s.Workload?.Layout ?? "unknown"} | {s.Projects} | {s.Edit} | " +
+            string projects = s.Workload is { } work && work.OriginalProjects != s.Projects
+                ? $"{work.OriginalProjects} -> {s.Projects}" : s.Projects.ToString();
+            Console.WriteLine($"| {s.Name} | {(s.Cli ? "CLI" : "Session")} {s.Variant} | {s.Workload?.Layout ?? "unknown"} | {projects} | {s.Edit} | " +
                 $"{s.Initial.Build} | {s.Initial.ThroughRun?.ToString() ?? "—"} |");
         }
 

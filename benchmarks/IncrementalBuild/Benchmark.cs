@@ -12,11 +12,11 @@ internal static class Benchmark
     public static int Run(string[] args)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-        int projects = 18, files = 800, rounds = 25;
+        int projects = 18, files = 800, rounds = 25, groups = 0;
         string edit = "body";
         string? profile = null;
         string[]? collectors = null;
-        bool check = false;
+        bool check = false, feedback = false;
         List<string> switches = [];
         string? baseline = null;
         for (int i = 0; i < args.Length; i++)
@@ -26,14 +26,16 @@ internal static class Benchmark
                 case "--projects" when i + 1 < args.Length && int.TryParse(args[i + 1], out projects): i++; break;
                 case "--files" when i + 1 < args.Length && int.TryParse(args[i + 1], out files): i++; break;
                 case "--rounds" when i + 1 < args.Length && int.TryParse(args[i + 1], out rounds): i++; break;
+                case "--groups" when i + 1 < args.Length && int.TryParse(args[i + 1], out groups) && groups > 0: i++; break;
                 case "--check": check = true; break;
+                case "--feedback": feedback = true; break;
                 case "--profile" when i + 1 < args.Length: profile = Path.GetFullPath(args[++i]); break;
                 case "--collect" when i + 1 < args.Length: collectors = args[++i].Split(','); break;
                 case "--edit" when i + 1 < args.Length && args[i + 1] is "body" or "api" or "constant":
                     edit = args[++i];
                     break;
-                case "--hosted" or "--journal" or "--common-output": switches.Add(args[i]); break;
-                case "--baseline" when i + 1 < args.Length && args[i + 1] is "default" or "mt" or "restore" or "fresh":
+                case "--hosted" or "--journal" or "--common-output" or "--parallel": switches.Add(args[i]); break;
+                case "--baseline" when i + 1 < args.Length && args[i + 1] is "default" or "mt" or "restore" or "fresh" or "watch":
                     baseline = args[++i];
                     break;
                 default:
@@ -43,11 +45,16 @@ internal static class Benchmark
         }
         bool commonOutput = switches.Contains("--common-output");
         if (rounds < 1 || files < 1 || (projects != 1 && (projects < 3 || projects - 2 > files)) ||
-            (check && projects == 1) || (baseline != null && (check || switches.Any(s => s != "--common-output"))) ||
+            (groups != 0 && groups >= projects - 2) || (check && projects == 1) ||
+            (feedback && (check || profile != null || edit != "body" || groups != 0 || switches.Count > 0 ||
+                baseline is not (null or "watch"))) || (!feedback && baseline == "watch") ||
+            (switches.Contains("--parallel") && !switches.Contains("--hosted")) ||
+            (baseline != null && (check || switches.Any(s => s != "--common-output"))) ||
             (profile == null && collectors != null) || (profile != null && (check || baseline != null || edit != "body")))
         {
             Console.Error.WriteLine("Choose positive counts, 1 or 3+ projects with a file per library, " +
-                "and a multi-project session for --check. Baselines cannot use session options. " +
+                "fewer groups than libraries, and a multi-project session for --check. Baselines cannot use session options. " +
+                "--parallel requires --hosted. --feedback measures default dev settings or --baseline watch. " +
                 "--collect requires --profile; profiling requires a body-edit session without --check.");
             return 2;
         }
@@ -58,7 +65,11 @@ internal static class Benchmark
         var root = Directory.CreateTempSubdirectory("build-lab-");
         try
         {
-            var app = new Workload(root.FullName, projects, files, commonOutput);
+            var app = new Workload(root.FullName, projects, files, commonOutput, groups);
+            if (feedback)
+            {
+                return Feedback.Measure(app, rounds, baseline == "watch");
+            }
             if (profile != null)
             {
                 return Diagnostics.Collect(app, switches, rounds, profile, collectors);
@@ -96,7 +107,7 @@ internal static class Benchmark
         Console.WriteLine(Comparison.CurrentHeader);
         string layout = app.CommonOutput ? "common" : "default";
         string variant = baseline ?? session!.Variant;
-        string metadata = $"{app.Files},{layout},{variant},{rounds},{app.SdkVersion}";
+        string metadata = $"{app.Files},{layout},{variant},{rounds},{app.SdkVersion},{app.OriginalProjects},{app.MigrationMilliseconds:F3}";
         Dictionary<string, List<double>> samples = new() { ["noop"] = [], [edit] = [], ["through_run"] = [] };
         Record(-1, "initial", "planned", null);
         for (int i = 0; i <= rounds; i++)
@@ -140,9 +151,10 @@ internal static class Benchmark
                     _ => throw new InvalidOperationException("Unknown CLI baseline.")
                 });
             }
-            double elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            double migration = index == -1 ? app.MigrationMilliseconds : 0;
+            double elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds + migration;
             app.Verify();
-            double throughRun = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            double throughRun = Stopwatch.GetElapsedTime(start).TotalMilliseconds + migration;
             // An interrupted or parity-failing series must not look complete to the report.
             if (index == rounds && name == edit)
             {
@@ -182,6 +194,21 @@ internal static class Benchmark
         app.Edit(3, 11, extra, atomic: true);
         session.Request("compile", 1);
         app.Verify();
+        if (app.Projects >= 4 && session.Variant.EndsWith("-parallel", StringComparison.Ordinal))
+        {
+            string consumer = Directory.GetFiles(app.Root, "C0.cs", SearchOption.AllDirectories).Single();
+            string original = File.ReadAllText(consumer);
+            File.WriteAllText(consumer, "#error broken consumer");
+            app.Edit(3, 12, extra);
+            var failure = session.Request("compile", app.Projects - 1, success: false);
+            if (failure.Copies != (app.CommonOutput ? 2 : 2 * app.Projects))
+            {
+                throw new InvalidDataException("Failed consumer batch deployed outputs.");
+            }
+            File.WriteAllText(consumer, original);
+            session.Request("planned");
+            app.Verify();
+        }
         app.Parity();
         File.Delete(Path.Combine(app.Output, "Shared.dll"));
         session.Request("planned");
@@ -243,7 +270,7 @@ internal sealed class Session(Workload app, List<string> switches, string? threa
     private Process? _process;
     public int Id => (_process ?? throw new InvalidOperationException("Start the session first.")).Id;
     public string Variant => (switches.Contains("--journal") ? "journal" : "scan") +
-        (switches.Contains("--hosted") ? "-hosted" : "-external");
+        (switches.Contains("--hosted") ? "-hosted" : "-external") + (switches.Contains("--parallel") ? "-parallel" : "");
 
     public BuildResult Request(string mode, int? compilers = null, bool success = true, bool profile = false)
     {

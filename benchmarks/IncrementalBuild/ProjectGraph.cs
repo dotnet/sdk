@@ -12,6 +12,8 @@ internal sealed record ProjectGraph(string FileName, HashSet<string> Dependencie
     public string DirectoryPath => Path.GetDirectoryName(FileName)!;
     public string Name => Path.GetFileNameWithoutExtension(FileName);
     public string? Framework { get; private set; }
+    public bool Executable { get; private set; }
+    public bool HasPackages { get; private set; }
 
     // The SDK can derive a resource's manifest name from the first type in its
     // sibling .cs file. A cached compiler command cannot replay that decision.
@@ -23,7 +25,7 @@ internal sealed record ProjectGraph(string FileName, HashSet<string> Dependencie
         path.Length > 0 && path == path.Trim() &&
         path.IndexOfAny([';', '$', '%', '@', '*', '?', '"', '\n', '\r']) < 0;
 
-    public static List<ProjectGraph>? Read(string entry)
+    public static List<ProjectGraph>? Read(string entry, bool allowPackages = false)
     {
         var graph = new List<ProjectGraph>();
         var visited = new HashSet<string>();
@@ -68,6 +70,7 @@ internal sealed record ProjectGraph(string FileName, HashSet<string> Dependencie
                 return false;
             }
 
+            var packages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (XElement group in root.Elements())
             {
                 if (group.HasAttributes || group.Name.Namespace != XNamespace.None ||
@@ -89,6 +92,10 @@ internal sealed record ProjectGraph(string FileName, HashSet<string> Dependencie
                         {
                             project.Framework = child.Value;
                         }
+                        if (child.Name == "OutputType")
+                        {
+                            project.Executable = child.Value.Equals("Exe", StringComparison.OrdinalIgnoreCase);
+                        }
                         if (child.HasAttributes || child.Name.LocalName is not
                             ("TargetFramework" or "OutputType" or "Nullable" or "ImplicitUsings" or "Optimize"
                             or "AllowUnsafeBlocks" or "LangVersion" or "TreatWarningsAsErrors") ||
@@ -96,6 +103,17 @@ internal sealed record ProjectGraph(string FileName, HashSet<string> Dependencie
                         {
                             return false;
                         }
+                    }
+                    else if (allowPackages && child.Name == "PackageReference")
+                    {
+                        if (child.Attributes().Count() != 2 || !string.IsNullOrWhiteSpace(child.Value) ||
+                            (string?)child.Attribute("Include") is not string id ||
+                            (string?)child.Attribute("Version") is not string version ||
+                            !PackageInputs.IsPinned(id, version) || !packages.Add(id))
+                        {
+                            return false;
+                        }
+                        project.HasPackages = true;
                     }
                     else
                     {

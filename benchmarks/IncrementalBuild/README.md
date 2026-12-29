@@ -7,7 +7,56 @@ An opt-in experiment for the edit/build/run loop. The unit of work is a
 compiler invocation and its output copies, not a project build. No change to
 `dotnet build`, project files, or default SDK behavior.
 
-## Run it
+## Try FastBuild on your app
+
+Use the installed .NET 11 SDK on Linux. No patched SDK, service installation
+or project edits required. From the root of this branch:
+
+```bash
+lab="$PWD/benchmarks/IncrementalBuild"
+cd "$(mktemp -d)" # avoid the SDK checkout's global.json
+dotnet pack "$lab" -c Release -o "$PWD/feed" -p:ImportDirectoryBuildProps=false \
+  -p:ImportDirectoryBuildTargets=false -p:ImportDirectoryPackagesProps=false
+dotnet tool install IncrementalBuild.Lab@0.1.0-preview.1 --source "$PWD/feed" --tool-path "$PWD/tools"
+export PATH="$PWD/tools:$PATH"
+dotnet fastbuild dev /path/to/App.csproj --watch --run
+```
+
+If you already have the `.nupkg`, use its containing directory as `--source`
+and start at `dotnet tool install`. Use a fresh private tools directory. This
+is not a package on NuGet.org. To try a known supported app, run these in
+the same shell instead of the last line:
+
+```bash
+dotnet new console -o Demo
+cd Demo
+dotnet fastbuild dev --watch --run
+```
+
+Change the message in `Program.cs` and save. Look for **Fast compile** and
+the new message. The first request is an SDK Rebuild. `--watch` triggers
+rebuilds on local project/source changes. `--run` starts a new console
+process, **not** Hot Reload. It gets no stdin, launch profile or arguments;
+the session stops its direct child on failure, restart or exit. Use Ctrl+C
+to stop watching. Omit `--run` for a library. Omit `--watch` for manual
+builds: Enter rebuilds, `q` quits. Linux uses the journal by default; use
+`--scan` to hash every file on each request. Both use the hosted compiler
+when the selected SDK matches.
+
+**SDK fallback** or **no plan** means there is no acceleration or automatic
+launch. Watch only covers discovered project directories. Restart for changes
+outside those directories, including parent configuration. For unsupported
+apps, use `dotnet watch` instead. Use an isolated checkout: the initial
+Rebuild replaces Debug outputs. Don't build into them concurrently from an IDE.
+
+`--packages` opts into [a small subset of managed NuGet packages](PackageInputs.cs)
+in the normal output layout. Use explicit literal versions and an immutable,
+trusted external package cache. Restore must select the requested versions.
+All projects' assets must pass inspection, including transitive dependencies.
+Package build hooks, generators, analyzers, content and native assets aren't
+supported. Restart after changes to package sources, resolution or cache.
+
+## Run the experiments
 
 Use a stock .NET 11 SDK on Linux. From the SDK checkout:
 
@@ -25,8 +74,12 @@ dotnet "$driver" measure --rounds 25 --baseline mt > msbuild.csv
 dotnet "$driver" measure --rounds 25 --baseline fresh > fresh.csv
 dotnet "$driver" measure --journal --hosted --edit constant > constant.csv
 dotnet "$driver" measure --journal --hosted --edit api > api.csv
+dotnet "$driver" measure --journal --hosted --edit api --parallel > parallel.csv
+dotnet "$driver" measure --projects 1000 --files 1000 --groups 8 --journal --hosted --common-output > grouped.csv
 dotnet "$driver" measure --journal --hosted --common-output > common.csv
 dotnet "$driver" report fresh.csv hosted.csv common.csv api.csv constant.csv
+dotnet "$driver" measure --feedback --rounds 20 > saves.csv
+dotnet "$driver" measure --feedback --baseline watch --rounds 20 > restarts.csv
 dotnet "$driver" /absolute/path/to/App.csproj --journal --hosted
 ```
 
@@ -56,11 +109,13 @@ inotify on local filesystems. Use only with ordinary writes or atomic saves
 `Journal` in the response reports whether it is active. Registration failure
 uses full scans; queue loss or directory changes force a fresh plan.
 
-`--hosted` runs the SDK's Csc task directly in this single-threaded driver,
+`--hosted` runs the SDK's Csc task directly in the driver,
 instead of launching a compiler client process for each affected project.
 Both paths use shared compilation. `Hosted` reports which path was selected.
-Use the SDK that built the driver; a different compiler path falls back to
-the external client. Do not embed this host in a concurrent process.
+Use the SDK version that built the driver; a different compiler path falls
+back to the external client. `--parallel` experiments with two concurrent
+hosted Csc tasks on independent projects with separate working directories.
+The default is serial. A failed batch is not deployed.
 
 `--common-output` changes the requested files. The app and its dependencies
 share **one** `<entry folder>/bin/BuildLab/` directory, not independent
@@ -69,6 +124,22 @@ and unique names. Only consume the shared directory. The ordinary Debug
 trees, if present, are not maintained. An unsupported graph is an error in
 this mode, not a successful build with a different layout. The CLI control
 and forced rebuild accept the same option. Compare like layouts.
+
+`dotnet fastbuild group App/App.csproj ../grouped 8` copies a simple graph
+into a new directory. It expects sibling, source-only SDK projects with
+only TargetFramework, optional OutputType and direct App -> libraries ->
+shared references. Review the result: **assembly identities change**. Edits
+are not synchronized between the two trees. `measure --groups N` applies
+that migration to generated inputs; `original_projects` records input size,
+`projects` counts compiled projects. `migration_ms` is metadata repeated on
+each row, charged only to the initial request.
+
+`measure --feedback` is a separate Linux watch scorecard. It times atomic
+save through the expected console answer, including watcher delay, build
+and fresh process startup. `--baseline watch` runs `dotnet watch` without
+Hot Reload. Both use native notifications. Its standalone CSV isn't a
+`report` input. Round -1 includes startup, 0 is warmup. The 200 ms pause
+between saves is outside the timer; output is withheld until SDK parity.
 
 The [C# harness](Benchmark.cs) generates a fresh temporary workspace. Timings include request
 and reply over stdin/stdout; sample -1 includes session startup, sample 0
@@ -179,5 +250,6 @@ fallbacks, not just wins.
 - [003: Reuse the SDK compiler task and precompute deployment](decisions/003-hosted.md)
 - [004: Model observable values and measure the developer loop](decisions/004-observability.md)
 - [005: Request a common SDK output tree](decisions/005-common-output.md)
+- [006: Treat source grouping as migration](decisions/006-grouping.md)
 
 See the [benchmark ledger](results/README.md) for raw data and tradeoffs.

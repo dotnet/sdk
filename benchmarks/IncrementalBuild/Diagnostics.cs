@@ -89,7 +89,7 @@ internal static class Diagnostics
             }
             File.WriteAllText(Path.Combine(output, "manifest.json"), JsonSerializer.Serialize(new
             {
-                app.Projects, app.Files, app.SdkVersion, rounds, switches, collectors, status,
+                app.OriginalProjects, app.Projects, app.MigrationMilliseconds, app.Files, app.SdkVersion, rounds, switches, collectors, status,
                 Runtime = Environment.Version.ToString(), Environment.ProcessorCount,
                 OS = Environment.OSVersion.ToString()
             }, new JsonSerializerOptions { WriteIndented = true }));

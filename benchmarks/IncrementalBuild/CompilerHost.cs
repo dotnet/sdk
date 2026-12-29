@@ -10,12 +10,14 @@ using Microsoft.CodeAnalysis.BuildTasks;
 
 namespace IncrementalBuild;
 
-// One request at a time, in a dedicated process. The SDK's own task handles
-// compiler-server protocol negotiation, diagnostics and tool fallback.
+// The SDK's own task handles compiler-server protocol negotiation, diagnostics
+// and tool fallback. Each task resolves relative paths in its own project.
 internal sealed class CompilerHost(string project) : IBuildEngine
 {
-    private static readonly string s_directory = typeof(CompilerHost).Assembly
-        .GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "CompilerDirectory").Value!;
+    private static readonly string s_directory = Path.GetFullPath(Path.Combine(
+        System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..", "sdk",
+        typeof(CompilerHost).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+            .Single(a => a.Key == "CompilerSdkVersion").Value!, "Roslyn"));
 
     internal static string ServerPath => Path.Combine(s_directory, "bincore", "VBCSCompiler.dll");
 
@@ -34,25 +36,17 @@ internal sealed class CompilerHost(string project) : IBuildEngine
 
     public int Compile(string response)
     {
-        string original = Environment.CurrentDirectory;
-        try
+        var task = new Csc
         {
-            Environment.CurrentDirectory = Path.GetDirectoryName(project)!;
-            var task = new Csc
-            {
-                BuildEngine = this,
-                NoConfig = true,
-                NoLogo = true,
-                ResponseFiles = [new TaskItem(response)],
-                SharedCompilationId = Environment.GetEnvironmentVariable("BUILD_LAB_COMPILER_PIPE"),
-                UseSharedCompilation = true
-            };
-            return task.Execute() ? 0 : 1;
-        }
-        finally
-        {
-            Environment.CurrentDirectory = original;
-        }
+            BuildEngine = this,
+            TaskEnvironment = TaskEnvironment.CreateWithProjectDirectoryAndEnvironment(Path.GetDirectoryName(project)!),
+            NoConfig = true,
+            NoLogo = true,
+            ResponseFiles = [new TaskItem(response)],
+            SharedCompilationId = Environment.GetEnvironmentVariable("BUILD_LAB_COMPILER_PIPE"),
+            UseSharedCompilation = true
+        };
+        return task.Execute() ? 0 : 1;
     }
 
     public bool ContinueOnError => false;
@@ -66,7 +60,7 @@ internal sealed class CompilerHost(string project) : IBuildEngine
         Console.Error.WriteLine($"{e.File}({e.LineNumber},{e.ColumnNumber}): warning {e.Code}: {e.Message}");
     public void LogMessageEvent(BuildMessageEventArgs e)
     {
-        if (e.Importance == MessageImportance.High)
+        if (e.Importance == MessageImportance.High && e is not TaskCommandLineEventArgs)
         {
             Console.Error.WriteLine(e.Message);
         }

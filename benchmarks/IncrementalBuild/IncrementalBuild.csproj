@@ -4,16 +4,21 @@
     <TargetFramework>net$(NETCoreAppMaximumVersion)</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>dotnet-fastbuild</ToolCommandName>
+    <PackageId>IncrementalBuild.Lab</PackageId>
+    <Version>0.1.0-preview.1</Version>
+    <Description>Experimental incremental build sessions for local C# projects.</Description>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Micro/**;results/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="Micro/**/*.cs" />
-    <None Update="Capture.targets" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Capture.targets" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Reference Include="Microsoft.Build.Framework" HintPath="$(MSBuildToolsPath)/Microsoft.Build.Framework.dll" />
     <Reference Include="Microsoft.Build.Tasks.Core" HintPath="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll" />
     <Reference Include="Microsoft.Build.Utilities.Core" HintPath="$(MSBuildToolsPath)/Microsoft.Build.Utilities.Core.dll" />
     <Reference Include="Microsoft.NET.StringTools" HintPath="$(MSBuildToolsPath)/Microsoft.NET.StringTools.dll" />
     <!-- Load in place: the task locates its compiler relative to its assembly. -->
     <Reference Include="Microsoft.Build.Tasks.CodeAnalysis" HintPath="$(RoslynTargetsPath)/Microsoft.Build.Tasks.CodeAnalysis.dll" Private="false" />
-    <AssemblyMetadata Include="CompilerDirectory" Value="$([System.IO.Path]::GetFullPath('$(RoslynTargetsPath)'))" />
+    <AssemblyMetadata Include="CompilerSdkVersion" Value="$(NETCoreSdkVersion)" />
   </ItemGroup>
 </Project>

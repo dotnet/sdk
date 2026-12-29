@@ -20,8 +20,10 @@ set avoids the previous quadratic search and no longer permits arbitrary
 changes elsewhere under bin or obj. Keep physical per-project copies for
 now so a successful result can be compared against a regular build.
 
-Tradeoffs: the driver depends on SDK-local task assemblies and a serial host
-that temporarily selects the project's working directory. The compiler is
+Tradeoffs: the driver depends on SDK-local task assemblies. The original
+serial host temporarily changed the process working directory. The packaged
+tool instead supplies the project directory via each task's `TaskEnvironment`
+and locates the matching SDK relative to the installed runtime. The compiler is
 still out of process. This is not Roslyn method-level incremental compilation.
 The two changes were measured together; the results do not isolate each
 change's contribution. See the [ledger](../results/README.md).

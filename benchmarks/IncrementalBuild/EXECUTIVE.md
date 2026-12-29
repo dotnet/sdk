@@ -4,6 +4,10 @@
 edit.** The prototype can do this today for a narrow set of C# applications.
 It is not ready to replace `dotnet build`.
 
+**Try it:** [install the local tool](README.md#try-fastbuild-on-your-app)
+and run `dotnet fastbuild dev App.csproj --watch --run`. This is a real
+edit, build and restart loop. No migration or patched SDK is required.
+
 ## The goal
 
 Make a developer's wait proportional to the change, not the size of the
@@ -41,6 +45,22 @@ session, not a faster cold CLI. Both build real files and launch a new app.
    that to two. [Build time fell from 184 to 16 ms](results/README.md#materialization-at-scale),
    but time through app exit fell only from 313 to 151 ms. Starting the app
    now accounts for most of the wait.
+4. **Move boundaries only with consent.** [Copying 998 libraries into one
+   group](results/README.md#source-grouping) brought first use from 77.9 s
+   to **1.49 s** including migration. The same 998 calls ran. A shared edit
+   reached exit in 54 ms median / 60 ms p95. This changes assembly identity;
+   it is not a transparent optimization. Three of five group counts missed
+   the 100 ms p95 goal.
+
+## Where the five bets stand
+
+| Bet | Working now | Still missing |
+| --- | --- | --- |
+| A. Compile the build plan | Capture SDK compiler actions, references and destinations once | Plans across restarts, arbitrary targets and Precompute integration |
+| B. Persistent workspace | One resident session, indexed outputs, change journal, stdin protocol | Shared IDE/CLI service, durable snapshots and multiple writers |
+| C. Different output contracts | Runnable Debug files, optional common output, watch and restart | Live deltas in the app, full build/pack/publish compatibility |
+| D. Incremental Roslyn | Reference-byte pruning and shared compiler, separate delta feasibility experiment | Semantic lookup tracking and reusing binding, lowering and IL |
+| E. Migration | Source grouping tool, mutation checks and SDK rebuild comparison | Automated migration of SDK tasks, packages and custom extensions |
 
 ## What's not solved
 
@@ -49,15 +69,17 @@ session, not a faster cold CLI. Both build real files and launch a new app.
 - **Public changes:** adding an unused public method and changing an inlined
   constant both recompile all 18 projects. Only the latter changes the
   calculation. We cannot safely skip consumers based on yesterday's calls.
-- **Compatibility:** these are controlled, package-free graphs on a two-CPU
-  Linux machine. Packages, custom targets, multi-targeting, source generators
-  and real repository churn are not proven. There is no production rollout.
+- **Compatibility:** timings use controlled graphs on a two-CPU Linux host.
+  An opt-in managed package path ran a template console app and library
+  using a locally built NuGet package. A library edit changed the answer
+  from 42 to 43 with one compilation; 14 files matched SDK Rebuild. This
+  doesn't establish coverage of web apps, complex packages or large repos.
 
 ## Next decisions
 
 | Experiment | Gate to advance | Guardrail |
 | --- | --- | --- |
-| Group small libraries into fewer compilation units | Under 10 seconds to first verified run on the 1,000-project input; warm body p95 below 100 ms through exit | Explicit source migration, not a transparent build optimization. Check the original app's answer and rebuild the migrated graph with the SDK. |
+| Select useful assembly boundaries | Keep first run under 10 seconds and body p95 below 100 ms when editing **inside** groups too | Compare against the same app, not fewer call sites. |
 | Compile independent consumers concurrently | Reduce median public-edit feedback by 20% without worsening p95 on the same machine | Same outputs, compiler count, errors and dependency order. Keep serial if it loses. |
 | Try representative repositories | Publish eligible vs fallback counts, memory, first use and repeated edits | Don't generalize synthetic speedups. Require no stale successes. |
 

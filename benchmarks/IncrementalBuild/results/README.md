@@ -1,5 +1,31 @@
 # Benchmark ledger
 
+## Source grouping
+
+Same 1,000-project input, 1,002 C# files and 998 calls from the entry point.
+Linux x64, SDK 11.0.101, two CPUs, local ext4, journal + hosted compiler,
+common output. Each first use is a single new workspace, including the
+measured source migration. Warm values are median / p95 of 20 edits.
+All times in ms through verified process exit. No reset of machine caches.
+
+| Library groups | Projects built | Migration | First use | Shared body | Inlined constant | Files checked |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Unchanged](shared1000.csv) | 1,000 | 0 | 77,868 | 151 / 179 | not run | 4,003 |
+| [1](g1.csv) | 3 | 121 | 1,490 | 54 / 60 | [409 / 660](g1-constant.csv) | 15 |
+| [4](g4.csv) | 6 | 146 | 1,829 | 57 / 115 | not run | 27 |
+| [8](g8.csv) | 10 | 154 | 2,266 | 54 / 109 | [318 / 627](g8-constant.csv) | 43 |
+| [16](g16.csv) | 18 | 117 | 2,541 | 53 / 112 | not run | 75 |
+| [32](g32.csv) | 34 | 114 | 3,955 | 52 / 86 | [1,406 / 2,559](g32-constant.csv) | 139 |
+
+Run `measure --projects 1000 --files 1000 --journal --hosted --common-output
+--rounds 20 --groups 8` and repeat with `--edit constant`. First-use and
+migration columns come from the body series. Other processes on the shared
+host were not isolated. The 32-group constant run was particularly noisy;
+don't pick an optimum from this sweep. The original common-output series
+predates this iteration. File parity is with a forced SDK rebuild of the
+same migrated graph, **not** equality with the 1,000 original assemblies.
+See [decision 006](../decisions/006-grouping.md).
+
 ## First use and warm use together
 
 Fresh generated output trees, 18 projects, 802 sources, 20 warm pairs per

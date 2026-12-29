@@ -17,14 +17,18 @@ internal sealed class Workload
     public string Source { get; }
     public string Output { get; }
     public int Projects { get; }
+    public int OriginalProjects { get; }
+    public double MigrationMilliseconds { get; }
     public int Files { get; }
     public string SdkVersion { get; }
     public bool CommonOutput { get; }
+    public string Expected => (_expected * _factor).ToString();
 
-    public Workload(string root, int projects, int files, bool commonOutput)
+    public Workload(string workspace, int projects, int files, bool commonOutput, int groups)
     {
-        Root = root;
-        Projects = projects;
+        Root = groups == 0 ? workspace : Directory.CreateDirectory(Path.Combine(workspace, "original")).FullName;
+        OriginalProjects = projects;
+        Projects = groups == 0 ? projects : groups + 2;
         Files = files;
         CommonOutput = commonOutput;
         SdkVersion = Run("dotnet", ["--version"]).Trim();
@@ -39,18 +43,27 @@ internal sealed class Workload
             }
         }
         Entry = Project("App", libraries);
-        Source = Path.Combine(root, projects == 1 ? "App" : "Shared", "Value.cs");
-        Output = commonOutput ? Deployment.SharedDirectory(Entry) : Path.Combine(root, "App", "bin", "Debug", _framework);
+        Source = Path.Combine(Root, projects == 1 ? "App" : "Shared", "Value.cs");
         Edit(1);
         for (int i = 0; i < files; i++)
         {
             string folder = projects == 1 ? "App" : libraries[i % libraries.Length];
-            File.WriteAllText(Path.Combine(root, folder, $"C{i}.cs"),
+            File.WriteAllText(Path.Combine(Root, folder, $"C{i}.cs"),
                 $"public static class C{i} {{ public static int F() => Value.Read() + Value.K; }}");
         }
         _factor = Math.Max(1, libraries.Length);
         string calls = string.Join("+", Enumerable.Range(0, _factor).Select(i => $"C{i}.F()"));
-        File.WriteAllText(Path.Combine(root, "App", "Program.cs"), $"System.Console.WriteLine({calls});");
+        File.WriteAllText(Path.Combine(Root, "App", "Program.cs"), $"System.Console.WriteLine({calls});");
+        if (groups > 0)
+        {
+            long start = Stopwatch.GetTimestamp();
+            Root = Path.Combine(workspace, "grouped");
+            Entry = GroupProjects.Migrate(Entry, Root, groups);
+            Source = Path.Combine(Root, "Shared", "Value.cs");
+            MigrationMilliseconds = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            Console.Error.WriteLine($"Migrated {projects} projects to {Projects} in {MigrationMilliseconds:F1} ms.");
+        }
+        Output = commonOutput ? Deployment.SharedDirectory(Entry) : Path.Combine(Root, "App", "bin", "Debug", _framework);
     }
 
     private string Project(string name, string[] references)
@@ -80,7 +93,7 @@ internal sealed class Workload
     public void Verify()
     {
         string actual = Run("dotnet", [Path.Combine(Output, "App.dll")]).Trim();
-        if (actual != (_expected * _factor).ToString())
+        if (actual != Expected)
         {
             throw new InvalidDataException($"Expected {_expected * _factor}, got {actual}");
         }
