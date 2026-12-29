@@ -471,11 +471,15 @@ namespace Microsoft.NET.Build.Tests
 
         [TestMethod]
         [RequiresMSBuildVersion("17.12.0")]
-        [DataRow("latest", "All", "", true)]
-        [DataRow("latest", "All", "Default", false)]
-        [DataRow("latest-all", "", "Default", false)]
+        [DataRow("latest", "All", "", "", true, true)]
+        [DataRow("latest", "All", "", "Default", false, true)]
+        [DataRow("latest-all", "", "", "Default", false, true)]
+        [DataRow("latest", "All", "latest", "", true, true)]
+        [DataRow("latest-all", "", "latest", "", true, true)]
+        [DataRow("latest-none", "", "", "All", true, false)]
         public void It_overrides_the_analysis_mode_for_one_category(
-            string analysisLevel, string analysisMode, string performanceMode, bool expectPerformanceWarning)
+            string analysisLevel, string analysisMode, string performanceLevel, string performanceMode,
+            bool expectPerformanceWarning, bool expectGlobalizationWarning)
         {
             var testProject = new TestProject
             {
@@ -496,15 +500,25 @@ namespace Microsoft.NET.Build.Tests
                 {
                     ["AnalysisLevel"] = analysisLevel,
                     ["AnalysisMode"] = analysisMode,
+                    ["AnalysisLevelPerformance"] = performanceLevel,
                     ["AnalysisModePerformance"] = performanceMode,
                     ["CodeAnalysisTreatWarningsAsErrors"] = "false",
                 },
             };
 
-            var asset = TestAssetsManager.CreateTestProject(testProject, identifier: $"{analysisLevel}-{analysisMode}-{performanceMode}");
+            var asset = TestAssetsManager.CreateTestProject(testProject, identifier: $"{analysisLevel}-{analysisMode}-{performanceLevel}-{performanceMode}");
             var result = new BuildCommand(asset).Execute();
 
-            result.Should().Pass().And.HaveStdOutContaining("warning CA1305:");
+            result.Should().Pass();
+            if (expectGlobalizationWarning)
+            {
+                result.Should().HaveStdOutContaining("warning CA1305:");
+            }
+            else
+            {
+                result.Should().NotHaveStdOutContaining("CA1305:");
+            }
+
             if (expectPerformanceWarning)
             {
                 result.Should().HaveStdOutContaining("warning CA1847:");

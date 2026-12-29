@@ -1450,6 +1450,7 @@ namespace GenerateDocumentationAndConfigFiles
                 var packagePropertySuffix = packageName.Replace(".", string.Empty, StringComparison.Ordinal);
                 var trimmedPackageName = packagePropertySuffix;
                 var useCategoryConfigsProperty = $"_UseCategoryAnalyzerConfigs_{packagePropertySuffix}";
+                var inheritAnalysisMode = string.Empty;
                 var categorySelectionProperties = string.Empty;
                 var itemCondition = string.Empty;
 
@@ -1468,6 +1469,10 @@ namespace GenerateDocumentationAndConfigFiles
                     afterTargets += $@"AfterTargets=""AddGlobalAnalyzerConfigForPackage_{trimmedPackageName}"" ";
 
                     trimmedPackageName += category;
+                    inheritAnalysisMode = $"""
+
+                          <_GlobalAnalyzerConfigAnalysisMode_{trimmedPackageName} Condition="'$(_GlobalAnalyzerConfigAnalysisMode_{trimmedPackageName})' == ''">$(_GlobalAnalyzerConfigAnalysisMode_{packagePropertySuffix})</_GlobalAnalyzerConfigAnalysisMode_{trimmedPackageName}>
+                    """;
                     categorySelectionProperties = $"""
 
                           <!-- If there is no usable category override, use the same release and mode as the aggregate config. -->
@@ -1498,7 +1503,7 @@ namespace GenerateDocumentationAndConfigFiles
                           <_GlobalAnalyzerConfigAnalysisMode_{trimmedPackageName}>$({analysisLevelSuffixPropName})</_GlobalAnalyzerConfigAnalysisMode_{trimmedPackageName}>
                           <_GlobalAnalyzerConfigAnalysisMode_{trimmedPackageName} Condition="'$(_GlobalAnalyzerConfigAnalysisMode_{trimmedPackageName})' == ''">$({analysisModePropName})</_GlobalAnalyzerConfigAnalysisMode_{trimmedPackageName}>
                           <_GlobalAnalyzerConfigAnalysisMode_{trimmedPackageName} Condition="'$(_GlobalAnalyzerConfigAnalysisMode_{trimmedPackageName})' == 'AllEnabledByDefault'">{nameof(AnalysisMode.All)}</_GlobalAnalyzerConfigAnalysisMode_{trimmedPackageName}>
-                          <_GlobalAnalyzerConfigAnalysisMode_{trimmedPackageName} Condition="'$(_GlobalAnalyzerConfigAnalysisMode_{trimmedPackageName})' == 'AllDisabledByDefault'">{nameof(AnalysisMode.None)}</_GlobalAnalyzerConfigAnalysisMode_{trimmedPackageName}>
+                          <_GlobalAnalyzerConfigAnalysisMode_{trimmedPackageName} Condition="'$(_GlobalAnalyzerConfigAnalysisMode_{trimmedPackageName})' == 'AllDisabledByDefault'">{nameof(AnalysisMode.None)}</_GlobalAnalyzerConfigAnalysisMode_{trimmedPackageName}>{inheritAnalysisMode}
                           <_GlobalAnalyzerConfigAnalysisMode_{trimmedPackageName} Condition="'$(_GlobalAnalyzerConfigAnalysisMode_{trimmedPackageName})' == ''">{nameof(AnalysisMode.Default)}</_GlobalAnalyzerConfigAnalysisMode_{trimmedPackageName}>
 
                           <!-- Default 'EffectiveCodeAnalysisTreatWarningsAsErrors' to 'CodeAnalysisTreatWarningsAsErrors' for escalating relevant code analysis warnings to errors. -->
