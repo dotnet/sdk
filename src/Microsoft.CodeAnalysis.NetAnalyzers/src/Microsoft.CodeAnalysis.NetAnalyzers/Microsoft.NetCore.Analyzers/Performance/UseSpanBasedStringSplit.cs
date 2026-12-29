@@ -118,6 +118,7 @@ namespace Microsoft.NetCore.Analyzers.Performance
             }
 
             var lookup = countedSplitMethods.ToImmutable();
+            var linqExpressionType = context.Compilation.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemLinqExpressionsExpression1);
 
             context.RegisterOperationAction(context =>
             {
@@ -125,7 +126,9 @@ namespace Microsoft.NetCore.Analyzers.Performance
 
                 if (!lookup.TryGetValue(invocation.TargetMethod, out var replacement) ||
                     !invocation.Arguments.TryGetArgumentForParameterAtIndex(1, out var countArgument) ||
-                    IsUnboundedCount(countArgument.Value))
+                    IsUnboundedCount(countArgument.Value) ||
+                    // Expression trees cannot contain ref structs such as Span<Range> (CS8640).
+                    invocation.IsWithinExpressionTree(linqExpressionType))
                 {
                     return;
                 }

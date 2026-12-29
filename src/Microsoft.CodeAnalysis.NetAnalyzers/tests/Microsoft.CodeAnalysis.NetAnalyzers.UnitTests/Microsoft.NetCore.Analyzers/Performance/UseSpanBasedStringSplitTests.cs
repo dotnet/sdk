@@ -144,6 +144,23 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
         }
 
         [TestMethod]
+        public Task CSharp_SplitInExpressionTree_NoDiagnostic()
+        {
+            // Expression trees cannot contain the Span<Range> that the span-based replacement requires.
+            const string code = """
+                using System;
+                using System.Linq.Expressions;
+
+                public class C
+                {
+                    public Expression<Func<string, string>> M() => s => s.Split(new[] { ',' }, 2)[0];
+                }
+                """;
+
+            return VerifyCSharpAsync(code);
+        }
+
+        [TestMethod]
         public Task CSharp_SpanBasedSplitUnavailable_NoDiagnostic()
         {
             // MemoryExtensions.Split(ReadOnlySpan<char>, Span<Range>, ...) was added in .NET 8.
