@@ -536,7 +536,9 @@ namespace Microsoft.NetCore.Analyzers.Performance
                         return !parameter.HasExplicitDefaultValue && parameter.ContainingSymbol is IMethodSymbol containingMethod && CanChangeType(containingMethod);
                     case IMethodSymbol method when method.MethodKind is not (MethodKind.Ordinary or MethodKind.Constructor) || method.PartialDefinitionPart is not null || method.PartialImplementationPart is not null:
                     case IPropertySymbol { IsIndexer: true }:
-                    case IFieldSymbol { IsVolatile: true }:
+                    // Assigning a value tuple isn't atomic, so another thread could see items from two different values.
+                    case IFieldSymbol { IsReadOnly: false }:
+                    case IPropertySymbol { SetMethod.IsInitOnly: false }:
                     // The generated constructor and Deconstruct of a positional record pass the value on without an operation.
                     case IMethodSymbol { ContainingType.IsRecord: true } constructor when IsDeclaredBy(constructor, constructor.ContainingType):
                     case IPropertySymbol { ContainingType.IsRecord: true } property when property.ContainingType.InstanceConstructors.Any(c => c.Parameters.Any(p => IsDeclaredBy(property, p))):

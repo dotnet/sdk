@@ -253,11 +253,12 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 class C
                 {
                     private readonly Tuple<int, string> [|_pair|];
-                    private Tuple<int, int> [|Point|] { get; set; } = [|new Tuple<int, int>(0, 0)|];
+                    private Tuple<int, int> [|Point|] { get; } = [|new Tuple<int, int>(0, 0)|];
 
                     C()
                     {
                         _pair = [|Tuple.Create(1, "a")|];
+                        Point = [|Tuple.Create(3, 4)|];
                     }
 
                     private static Tuple<int, int> [|MinMax|](int[] values) => [|Tuple.Create(values.Min(), values.Max())|];
@@ -267,8 +268,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     int M(int[] values)
                     {
                         var range = MinMax(values);
-                        Point = [|Tuple.Create(range.Item1, range.Item2)|];
-                        return Sum([|Tuple.Create(1, 2)|]) + _pair.Item1 + Point.Item2;
+                        return Sum([|Tuple.Create(range.Item1, range.Item2)|]) + _pair.Item1 + Point.Item2;
                     }
                 }
                 """);
@@ -282,7 +282,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
 
                 class C
                 {
-                    private static Tuple<int, int> [|s_pair|] = [|Tuple.Create(1, 2)|];
+                    private static readonly Tuple<int, int> [|s_pair|] = [|Tuple.Create(1, 2)|];
 
                     class Nested
                     {
@@ -300,9 +300,9 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
 
                 public class C
                 {
-                    public Tuple<int, int> Field = Tuple.Create(1, 2);
+                    public readonly Tuple<int, int> Field = Tuple.Create(1, 2);
                     protected Tuple<int, int> Property { get; } = Tuple.Create(1, 2);
-                    internal Tuple<int, int> InternalField = Tuple.Create(1, 2);
+                    internal readonly Tuple<int, int> InternalField = Tuple.Create(1, 2);
 
                     public Tuple<int, int> Get() => Tuple.Create(1, 2);
 
@@ -357,8 +357,10 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
 
                 class C
                 {
-                    private Tuple<int, int> _pair = Tuple.Create(1, 2);
-                    private Tuple<int, int> _other;
+                    private readonly Tuple<int, int> _pair = Tuple.Create(1, 2);
+                    private readonly Tuple<int, int> _other;
+
+                    C() => _other ??= Tuple.Create(1, 2);
 
                     int M()
                     {
@@ -366,7 +368,6 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         var t2 = Tuple.Create(1, 2);
                         var t3 = Tuple.Create(1, 2);
                         var t4 = Tuple.Create(1, 2);
-                        _other ??= Tuple.Create(1, 2);
                         if (t1 == null || t2 is null || _pair != null)
                         {
                             return 0;
@@ -416,18 +417,22 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
 
                 class C
                 {
-                    private Tuple<int, int> _fromList;
-                    private Tuple<int, int> _passedOn = Tuple.Create(1, 2);
+                    private readonly Tuple<int, int> _fromList;
+                    private readonly Tuple<int, int> _passedOn = Tuple.Create(1, 2);
 
-                    public Tuple<int, int> Exposed { get; set; }
+                    public Tuple<int, int> Exposed { get; }
+
+                    C(List<Tuple<int, int>> list)
+                    {
+                        _fromList = list[0];
+                        Exposed = Tuple.Create(1, 2);
+                    }
 
                     Task<Tuple<int, int>> M(List<Tuple<int, int>> list, Dictionary<string, Tuple<int, int>> map)
                     {
                         list.Add(Tuple.Create(1, 2));
-                        _fromList = list[0];
                         map.TryGetValue("a", out var found);
                         Tuple<int, int> local = found;
-                        Exposed = Tuple.Create(1, 2);
                         Use(_passedOn);
                         Func<Tuple<int, int>> lambda = () => Tuple.Create(1, 2);
                         Func<Tuple<int, int>> methodGroup = Get;
@@ -473,8 +478,37 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
         }
 
         [TestMethod]
+        public async Task ReassignableFieldsAndProperties_NotReported()
+        {
+            await VerifyCSAsync("""
+                using System;
+
+                class C
+                {
+                    private static Tuple<string, int> s_last = Tuple.Create("", 0);
+
+                    private Tuple<int, int> Size { get; set; } = Tuple.Create(1, 2);
+
+                    static int GetAndCacheLength(string text)
+                    {
+                        var last = s_last;
+                        if (last.Item1 != text)
+                        {
+                            last = Tuple.Create(text, text.Length);
+                            s_last = last;
+                        }
+
+                        return last.Item2;
+                    }
+
+                    int M() => Size.Item1;
+                }
+                """);
+        }
+
+        [TestMethod]
         [DataRow("bool IsLoaded() => _range != null;")]
-        [DataRow("void Reload() => _range = Tuple.Create(3, 4);")]
+        [DataRow("C(int start) => _range = Tuple.Create(start, 4);")]
         [DataRow("void Copy() { Tuple<int, int> range = _range; Console.WriteLine(range.Item1); }")]
         public async Task GeneratedCode_UseThatCannotChange_NotReported(string generatedMember)
         {
@@ -483,9 +517,9 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
 
                 partial class C
                 {
-                    private Tuple<int, int> _range;
+                    private readonly Tuple<int, int> _range;
 
-                    void Load() => _range = Tuple.Create(1, 2);
+                    C() => _range = Tuple.Create(1, 2);
                 }
                 """, generatedSource: $$"""
                 // <auto-generated/>
@@ -506,9 +540,9 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
 
                 partial class C
                 {
-                    private Tuple<int, int> [|_range|];
+                    private readonly Tuple<int, int> [|_range|];
 
-                    void Load() => _range = [|Tuple.Create(1, 2)|];
+                    C() => _range = [|Tuple.Create(1, 2)|];
                 }
                 """, generatedSource: """
                 // <auto-generated/>
@@ -561,9 +595,11 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 {
                     private record R(int Id)
                     {
-                        private Tuple<int, int> [|_range|] = [|Tuple.Create(1, 2)|];
+                        private readonly Tuple<int, int> [|_range|] = [|Tuple.Create(1, 2)|];
 
-                        public int Read() => _range.Item1 + First([|Tuple.Create(3, 4)|]);
+                        private Tuple<int, int> [|Size|] { get; init; } = [|Tuple.Create(5, 6)|];
+
+                        public int Read() => _range.Item1 + Size.Item2 + First([|Tuple.Create(3, 4)|]);
 
                         private static int First(Tuple<int, int> [|pair|]) => pair.Item1;
                     }
