@@ -1,0 +1,258 @@
+// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
+
+using System.Diagnostics;
+using System.Security.Cryptography;
+
+namespace IncrementalBuild;
+
+internal record BuildResult(string Mode, int ExitCode = 0, int? Compilers = null, int? Copies = null);
+
+internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture) : IDisposable
+{
+    private sealed record Action(ProjectGraph Project, string Compiler, string Response,
+        string Assembly, string Reference, string PromotedReference, string Target, HashSet<string> Sources);
+
+    private readonly List<Action> _actions = [];
+    private Dictionary<string, byte[]> _snapshot = [];
+
+    public static (BuildPlan? Plan, BuildResult Result) Create(string entry)
+    {
+        List<ProjectGraph>? graph = ProjectGraph.Read(entry);
+        if (graph == null)
+        {
+            return (null, new("fallback", Run(Environment.CurrentDirectory, "build", entry, "--tl:off", "-v:q")));
+        }
+
+        var plan = new BuildPlan(graph, Directory.CreateTempSubdirectory("sdk-plan-"));
+        bool keep = false;
+        try
+        {
+            if (!plan.Scan(out var before, inputsOnly: true))
+            {
+                return (null, new("fallback", Run(Environment.CurrentDirectory, "build", entry, "--tl:off", "-v:q")));
+            }
+
+            int code = Run(Environment.CurrentDirectory, "build", entry, "-t:Rebuild", "--tl:off", "-v:q",
+                "-p:ProvideCommandLineArgs=true", $"-p:CaptureRoot={plan.CapturePath}",
+                $"-p:CustomAfterMicrosoftCommonTargets={Path.Combine(AppContext.BaseDirectory, "Capture.targets")}");
+            if (code != 0)
+            {
+                return (null, new("sdk", code));
+            }
+
+            if (!plan.Scan(out plan._snapshot) || !plan.Scan(out var after, inputsOnly: true) ||
+                Changes(before, after).Any())
+            {
+                Console.Error.WriteLine("Inputs changed during planning. Retry the build.");
+                return (null, new("invalidated", 1));
+            }
+
+            if (!plan.LoadActions())
+            {
+                Console.Error.WriteLine("Unsupported compiler layout. Not retaining the plan.");
+                return (null, new("sdk"));
+            }
+
+            keep = true;
+            return (plan, new("planned"));
+        }
+        finally
+        {
+            if (!keep)
+            {
+                plan.Dispose();
+            }
+        }
+    }
+
+    private string CapturePath => capture.FullName;
+
+    private bool LoadActions()
+    {
+        foreach (ProjectGraph project in graph)
+        {
+            string prefix = Path.Combine(CapturePath, project.Name);
+            if (!File.Exists(prefix + ".plan") || !File.Exists(prefix + ".rsp"))
+            {
+                return false;
+            }
+
+            string[] fields = File.ReadAllLines(prefix + ".plan");
+            if (fields.Length < 7 || fields[0] != project.FileName || !File.Exists(fields[1]) ||
+                fields.Skip(2).Take(4).Any(p => !IsOutput(project, p)) ||
+                fields.Skip(2).Any(path => !_snapshot.ContainsKey(path)) ||
+                Path.GetFileName(fields[5]) != project.Name + ".dll" ||
+                !File.Exists(Path.ChangeExtension(fields[2], ".pdb")))
+            {
+                return false;
+            }
+
+            _actions.Add(new(project, fields[1], prefix + ".rsp", fields[2], fields[3], fields[4],
+                fields[5], fields.Skip(6).Where(p => !IsOutput(project, p)).ToHashSet()));
+        }
+
+        return true;
+    }
+
+    public BuildResult Execute()
+    {
+        if (!Scan(out var current))
+        {
+            return new("plan");
+        }
+
+        var changed = Changes(_snapshot, current).ToHashSet();
+        if (changed.Count == 0)
+        {
+            return new("noop", 0, 0, 0);
+        }
+        if (changed.Any(path => !current.ContainsKey(path) || !_actions.Any(a => a.Sources.Contains(path))))
+        {
+            return new("plan");
+        }
+
+        int compilers = 0;
+        int copies = 0;
+        var contracts = new HashSet<string>();
+        foreach (Action action in _actions)
+        {
+            if (!action.Sources.Overlaps(changed) && !action.Project.Dependencies.Overlaps(contracts))
+            {
+                continue;
+            }
+
+            compilers++;
+            int code = Run(action.Project.DirectoryPath, action.Compiler, "/shared", "/nologo", "/noconfig",
+                "@" + action.Response);
+            if (code != 0)
+            {
+                return new("compile", code, compilers, copies);
+            }
+
+            if (!File.ReadAllBytes(action.Reference).AsSpan().SequenceEqual(File.ReadAllBytes(action.PromotedReference)))
+            {
+                Replace(action.Reference, action.PromotedReference);
+                contracts.Add(action.Project.FileName);
+            }
+
+            foreach (Action consumer in _actions)
+            {
+                if (consumer != action && !consumer.Project.Dependencies.Contains(action.Project.FileName))
+                {
+                    continue;
+                }
+                string destination = Path.Combine(Path.GetDirectoryName(consumer.Target)!, Path.GetFileName(action.Target));
+                Replace(action.Assembly, destination);
+                Replace(Path.ChangeExtension(action.Assembly, ".pdb"), Path.ChangeExtension(destination, ".pdb"));
+                copies += 2;
+            }
+        }
+
+        if (!Scan(out var final) || Changes(current, final).Any(p => !_actions.Any(a => IsOutput(a.Project, p))))
+        {
+            Console.Error.WriteLine("Inputs changed during compilation. Retry the build.");
+            return new("invalidated", 1, compilers, copies);
+        }
+        _snapshot = final;
+        return new("compile", 0, compilers, copies);
+    }
+
+    private static void Replace(string source, string destination)
+    {
+        string temp = destination + "." + Guid.NewGuid().ToString("N");
+        try
+        {
+            File.Copy(source, temp);
+            File.Move(temp, destination, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temp);
+        }
+    }
+
+    private static bool IsOutput(ProjectGraph project, string path) =>
+        path.StartsWith(Path.Combine(project.DirectoryPath, "bin") + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+        path.StartsWith(Path.Combine(project.DirectoryPath, "obj") + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+
+    private bool Scan(out Dictionary<string, byte[]> snapshot, bool inputsOnly = false)
+    {
+        snapshot = [];
+        foreach (ProjectGraph project in graph)
+        {
+            for (var dir = new DirectoryInfo(project.DirectoryPath); dir != null; dir = dir.Parent)
+            {
+                if (dir.LinkTarget != null || File.Exists(Path.Combine(dir.FullName, "Directory.Build.props")) ||
+                    File.Exists(Path.Combine(dir.FullName, "Directory.Build.targets")) ||
+                    File.Exists(Path.Combine(dir.FullName, "Directory.Packages.props")))
+                {
+                    return false;
+                }
+                foreach (string name in new[] { "global.json", ".editorconfig", ".globalconfig", "NuGet.Config", "NuGet.config" })
+                {
+                    string path = Path.Combine(dir.FullName, name);
+                    if (File.Exists(path))
+                    {
+                        snapshot[path] = Digest(path);
+                    }
+                }
+            }
+
+            var pending = new Stack<string>();
+            pending.Push(project.DirectoryPath);
+            while (pending.TryPop(out string? folder))
+            {
+                foreach (string path in Directory.EnumerateFileSystemEntries(folder))
+                {
+                    FileAttributes attributes = File.GetAttributes(path);
+                    if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    {
+                        return false;
+                    }
+                    if (inputsOnly && IsOutput(project, path))
+                    {
+                        continue;
+                    }
+                    if ((attributes & FileAttributes.Directory) != 0)
+                    {
+                        if (Path.GetFileName(path) != ".git")
+                        {
+                            pending.Push(path);
+                        }
+                    }
+                    else
+                    {
+                        snapshot[path] = Digest(path);
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    private static byte[] Digest(string path)
+    {
+        using var file = File.OpenRead(path);
+        return SHA256.HashData(file);
+    }
+
+    private static IEnumerable<string> Changes(Dictionary<string, byte[]> old, Dictionary<string, byte[]> next) =>
+        old.Keys.Union(next.Keys).Where(p => !old.TryGetValue(p, out var a) ||
+            !next.TryGetValue(p, out var b) || !a.AsSpan().SequenceEqual(b));
+
+    private static int Run(string directory, params string[] args)
+    {
+        var start = new ProcessStartInfo("dotnet") { WorkingDirectory = directory, RedirectStandardOutput = true };
+        foreach (string arg in args)
+        {
+            start.ArgumentList.Add(arg);
+        }
+        using var process = Process.Start(start)!;
+        process.StandardOutput.BaseStream.CopyTo(Console.OpenStandardError());
+        process.WaitForExit();
+        return process.ExitCode;
+    }
+
+    public void Dispose() => capture.Delete(recursive: true);
+}

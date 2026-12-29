@@ -1,0 +1,14 @@
+<Project>
+  <Target Name="_CaptureIncrementalBuild" AfterTargets="CoreCompile"
+          Condition="'@(CscCommandLineArgs)' != ''">
+    <!-- /noconfig is only legal on the command line, not inside an rsp. -->
+    <ItemGroup>
+      <_ReplayArgument Include="@(CscCommandLineArgs)" Exclude="/noconfig" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(CaptureRoot)/$(MSBuildProjectName).rsp"
+                      Lines="@(_ReplayArgument)" Overwrite="true" />
+    <WriteLinesToFile File="$(CaptureRoot)/$(MSBuildProjectName).plan"
+                      Lines="$(MSBuildProjectFullPath);$(RoslynTargetsPath)/bincore/csc.dll;@(IntermediateAssembly->'%(FullPath)');@(IntermediateRefAssembly->'%(FullPath)');$(TargetRefPath);$(TargetPath);@(Compile->'%(FullPath)')"
+                      Overwrite="true" />
+  </Target>
+</Project>

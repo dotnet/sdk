@@ -4,6 +4,52 @@ An opt-in experiment for the edit/build/run loop. The unit of work is a
 compiler invocation and its output copies, not a project build. No change to
 `dotnet build`, project files, or default SDK behavior.
 
+## Run it
+
+Use a stock .NET 11 SDK on Linux and Python 3. From the SDK checkout:
+
+```bash
+lab="$PWD/benchmarks/IncrementalBuild"
+cd /tmp # select the installed SDK, not the checkout's global.json
+dotnet build "$lab" -c Release -p:ImportDirectoryBuildProps=false \
+  -p:ImportDirectoryBuildTargets=false -p:ImportDirectoryPackagesProps=false
+driver="$lab/bin/Release/net11.0/IncrementalBuild.dll"
+python3 "$lab/measure.py" "$driver" --check --projects 4 --files 12
+python3 "$lab/measure.py" "$driver" --rounds 25 > session.csv
+python3 "$lab/measure.py" "$driver" --rounds 25 --baseline mt > msbuild.csv
+dotnet "$driver" /absolute/path/to/App.csproj
+```
+
+Type `build` for the initial SDK Rebuild and again after each edit. Type
+`quit` or close stdin to dispose the private plan. One JSON line per request
+on stdout; read `ExitCode` for build success. Diagnostics go to stderr.
+`planned` used the SDK, `noop` and `compile` did not, `fallback` ran an
+ordinary SDK build. Compiler failure discards the plan. A subsequent request
+must rebuild. Deployment replaces individual files, not the entire tree
+atomically. Do not consume outputs until a successful response.
+
+Use a **trusted, isolated, single-writer workspace**, not a production build.
+The contract is runnable Debug files for a local SDK console or library
+graph with ordinary project references, one directory per project, default
+output layout, no packages, custom imports, resources or build extensions.
+`ProjectGraph.cs` lists the supported XML subset. Unsupported project syntax
+or Directory.Build customizations use normal builds. Do not change the SDK,
+Git revision, host environment, user-level configuration or installed packs
+within a session. Restart the process when these change. Concurrent edits
+during a request, nonstandard filesystems, hard links, publishing, analysis
+reports and faithful replay of prior warnings on no-ops are out of scope.
+No persistent cache or shared endpoint.
+
+`measure.py` generates a fresh temporary workspace. Timings include request
+and reply over stdin/stdout; sample -1 includes session startup, sample 0
+warms up the edit loop, positive rounds count toward nearest-rank p95.
+Each request runs the resulting app outside the timer. The final files under
+bin and promoted reference assemblies are compared against SDK Rebuild.
+`--baseline default` and `--baseline mt` exclude restore after setup;
+`--baseline restore` includes implicit restore with `-mt`. Baselines launch
+the CLI per request, not an in-process engine. `--projects 1` uses one flat
+project. Use `--files` to change the number of generated library files.
+
 ## Scorecard
 
 | Gate | Acceptance criterion |
