@@ -12995,6 +12995,61 @@ class Test
             }.RunAsync(CancellationToken.None);
         }
 
+        [TestMethod]
+        public async Task ExceptionPathFromLocalFunction_KeepsObjectCreatedInLocalFunction_DiagnosticAsync()
+        {
+            // Local functions are only analyzed as part of their caller, so their exception paths must keep the objects they create.
+            await new VerifyCS.Test
+            {
+                TestState =
+                {
+                    Sources =
+                    {
+                        """
+                        using System;
+
+                        class A : IDisposable
+                        {
+                            public void Dispose() { }
+                        }
+
+                        class Test
+                        {
+                            void M1(bool flag)
+                            {
+                                try
+                                {
+                                    CreateAndMaybeThrow(flag);
+                                }
+                                catch (Exception)
+                                {
+                                }
+
+                                void CreateAndMaybeThrow(bool f)
+                                {
+                                    var a = new A();
+                                    if (f)
+                                        throw new InvalidOperationException();
+                                    a.Dispose();
+                                }
+                            }
+                        }
+                        """
+                    },
+                    AnalyzerConfigFiles = { ("/.editorconfig", """
+                        root = true
+
+                        [*]
+                        dotnet_code_quality.dispose_analysis_kind = AllPaths
+                        """) },
+                    ExpectedDiagnostics =
+                    {
+                        GetCSharpNotDisposedOnExceptionPathsResultAt(22, 21, "new A()"),
+                    },
+                },
+            }.RunAsync(CancellationToken.None);
+        }
+
         // A delegate invocation with several known targets must analyze each target with its own interprocedural results.
         // Before the fix, every target was analyzed with the results of one target, chosen by hash set order, so the
         // object was reported as not disposed or not at all, varying between runs, instead of as maybe disposed.
