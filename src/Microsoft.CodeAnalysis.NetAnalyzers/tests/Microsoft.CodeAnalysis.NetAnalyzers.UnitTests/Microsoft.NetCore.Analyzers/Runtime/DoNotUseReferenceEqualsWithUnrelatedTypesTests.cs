@@ -310,6 +310,73 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         }
 
         [TestMethod]
+        [DataRow("Integer()", "UInteger()")]
+        [DataRow("SByte()", "Byte()")]
+        [DataRow("DayOfWeek()", "Integer()")]
+        [DataRow("DayOfWeek()", "ConsoleColor()")]
+        [DataRow("Integer()()", "UInteger()()")]
+        [DataRow("Integer()", "IList(Of UInteger)")]
+        public async Task ArraysTheRuntimeCanReinterpret_VisualBasic_NoDiagnosticAsync(string left, string right)
+        {
+            await VerifyVB.VerifyAnalyzerAsync($$"""
+                Imports System
+                Imports System.Collections.Generic
+
+                Class C
+                    Function M(x As {{left}}, y As {{right}}) As Boolean
+                        Return ReferenceEquals(x, y)
+                    End Function
+                End Class
+                """, TestContext.CancellationToken);
+        }
+
+        [TestMethod]
+        [DataRow("Integer()", "Long()")]
+        [DataRow("Char()", "UShort()")]
+        [DataRow("Boolean()", "Byte()")]
+        public async Task ArraysTheRuntimeCannotReinterpret_VisualBasic_DiagnosticAsync(string left, string right)
+        {
+            await VerifyVB.VerifyAnalyzerAsync($$"""
+                Imports System
+                Imports System.Collections.Generic
+
+                Class C
+                    Function M(x As {{left}}, y As {{right}}) As Boolean
+                        Return [|ReferenceEquals(x, y)|]
+                    End Function
+                End Class
+                """, TestContext.CancellationToken);
+        }
+
+        [TestMethod]
+        public async Task BaseClassConvertibleToItsTypeArgument_VisualBasic_NoDiagnosticAsync()
+        {
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Class Node(Of T)
+                    Public Value As T
+
+                    Public Shared Widening Operator CType(node As Node(Of T)) As T
+                        Return node.Value
+                    End Operator
+                End Class
+
+                Class Leaf
+                    Inherits Node(Of Leaf)
+                End Class
+
+                Class C
+                    Function M1(node As Node(Of Leaf), leaf As Leaf) As Boolean
+                        Return ReferenceEquals(node, leaf)
+                    End Function
+
+                    Function M2(node As Node(Of Leaf), leaf As Leaf) As Boolean
+                        Return ReferenceEquals(leaf, node)
+                    End Function
+                End Class
+                """, TestContext.CancellationToken);
+        }
+
+        [TestMethod]
         public async Task TypeParametersAndDynamic_NoDiagnosticAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync("""
