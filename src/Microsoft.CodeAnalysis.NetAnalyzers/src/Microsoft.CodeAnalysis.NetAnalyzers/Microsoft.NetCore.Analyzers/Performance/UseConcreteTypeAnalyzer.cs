@@ -124,7 +124,9 @@ namespace Microsoft.NetCore.Analyzers.Performance
             context.RegisterCompilationStartAction(context =>
             {
                 var voidType = context.Compilation.GetSpecialType(SpecialType.System_Void);
-                var publicOrInternalColl = Collector.GetInstance(voidType, symbol => symbol.IsInSource() && context.Options.MatchesConfiguredVisibility(UseConcreteTypeForMethodReturn, symbol, context.Compilation, SymbolVisibilityGroup.Private));
+                // Object disqualifies unknown assignments without treating them as null.
+                var objectType = context.Compilation.GetSpecialType(SpecialType.System_Object);
+                var publicOrInternalColl = Collector.GetInstance(voidType, objectType, symbol => symbol.IsInSource() && context.Options.MatchesConfiguredVisibility(UseConcreteTypeForMethodReturn, symbol, context.Compilation, SymbolVisibilityGroup.Private));
 
                 context.RegisterSymbolStartAction(context =>
                 {
@@ -135,7 +137,7 @@ namespace Microsoft.NetCore.Analyzers.Performance
                         return;
                     }
 
-                    var coll = Collector.GetInstance(voidType, symbol => symbol.IsInSource() && context.Options.MatchesConfiguredVisibility(UseConcreteTypeForMethodReturn, symbol, context.Compilation, SymbolVisibilityGroup.Private));
+                    var coll = Collector.GetInstance(voidType, objectType, symbol => symbol.IsInSource() && context.Options.MatchesConfiguredVisibility(UseConcreteTypeForMethodReturn, symbol, context.Compilation, SymbolVisibilityGroup.Private));
 
                     // we accumulate a bunch of info in the collector object
                     context.RegisterOperationAction(context => coll.HandleInvocation((IInvocationOperation)context.Operation), OperationKind.Invocation);
@@ -356,6 +358,14 @@ namespace Microsoft.NetCore.Analyzers.Performance
                     return;
                 }
 
+                if (affectedSymbol is not ILocalSymbol &&
+                    ContainsFileLocalType(toType) &&
+                    !IsWithinFileLocalType(affectedSymbol.ContainingType))
+                {
+                    // file-local types cannot be used in member signatures of non-file-local types
+                    return;
+                }
+
                 if (!HasEquivalentOrGreaterVisibilityToSymbol(compilation, toType, affectedSymbol))
                 {
                     // the suggested type must have equal or greater visibility than the affected symbol.
@@ -397,6 +407,32 @@ namespace Microsoft.NetCore.Analyzers.Performance
 
                 // final check
                 return compilation.IsSymbolAccessibleWithin(type, affectedSymbol.ContainingAssembly);
+            }
+
+            static bool ContainsFileLocalType(ITypeSymbol type) => type switch
+            {
+                INamedTypeSymbol namedType =>
+                    namedType.IsFileLocal ||
+                    namedType.TypeArguments.Any(ContainsFileLocalType) ||
+                    (namedType.ContainingType is { } containingType && ContainsFileLocalType(containingType)),
+                IArrayTypeSymbol arrayType => ContainsFileLocalType(arrayType.ElementType),
+                IPointerTypeSymbol pointerType => ContainsFileLocalType(pointerType.PointedAtType),
+                _ => false,
+            };
+
+            static bool IsWithinFileLocalType(INamedTypeSymbol? type)
+            {
+                while (type != null)
+                {
+                    if (type.IsFileLocal)
+                    {
+                        return true;
+                    }
+
+                    type = type.ContainingType;
+                }
+
+                return false;
             }
 
             bool CanUpgrade(IMethodSymbol methodSym) => !coll.MethodsAssignedToDelegate.ContainsKey(methodSym);

@@ -131,8 +131,11 @@ public class PackCommand(
         if (parseResult.GetValue(definition.IncludeSymbolsOption))
             packArgs.Symbols = true;
 
-        var configuration = parseResult.GetValue(definition.ConfigurationOption) ?? "Debug";
-        packArgs.Properties["configuration"] = configuration;
+        if (parseResult.HasOption(definition.ConfigurationOption) || globalProperties?.ContainsKey("Configuration") != true)
+        {
+            var configuration = parseResult.GetValue(definition.ConfigurationOption) ?? "Debug";
+            packArgs.Properties["configuration"] = configuration;
+        }
 
         var packCommandRunner = new PackCommandRunner(packArgs, null);
         if (!packCommandRunner.RunPackageBuild())

@@ -456,8 +456,7 @@ static unsafe partial class NativeEntryPoint
         {
             try
             {
-                Microsoft.DotNet.Cli.Utils.Command command = CommandFactoryUsingResolver.CreateOrThrow(commandName, commandSpec);
-                exitCode = command.Execute(cancellationToken).ExitCode;
+                exitCode = CommandFactoryUsingResolver.ExecuteExternalCommand(commandName, commandSpec, cancellationToken);
                 success = true;
                 return true;
             }

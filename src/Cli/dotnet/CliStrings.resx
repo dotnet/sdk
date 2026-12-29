@@ -501,6 +501,9 @@ setx PATH "%PATH%;{0}"
     <value>Failed to validate package signing.
 {0}</value>
   </data>
+  <data name="PackageNotSignedByMicrosoft" xml:space="preserve">
+    <value>The package is not signed with a recognized Microsoft first-party certificate.</value>
+  </data>
   <data name="FieldCommandsIsMissing" xml:space="preserve">
     <value>Missing 'commands' entry.</value>
   </data>

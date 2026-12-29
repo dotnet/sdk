@@ -23,6 +23,8 @@ namespace Microsoft.DotNet.Cli.Commands.Test.IPC.Serializers;
  * DisplayMessageSerializer: 12
  * WaitForServerControlRequestSerializer: 13
  * ServerControlMessageSerializer: 14
+ * Reserved: 19 (testfx private controller pipe)
+ * TestProgressSnapshotSerializer: 20
  */
 
 internal static class RegisterSerializers
@@ -41,5 +43,6 @@ internal static class RegisterSerializers
         namedPipeBase.RegisterSerializer(new DisplayMessageSerializer(), typeof(DisplayMessage));
         namedPipeBase.RegisterSerializer(new WaitForServerControlRequestSerializer(), typeof(WaitForServerControlRequest));
         namedPipeBase.RegisterSerializer(new ServerControlMessageSerializer(), typeof(ServerControlMessage));
+        namedPipeBase.RegisterSerializer(new TestProgressSnapshotSerializer(), typeof(TestProgressSnapshot));
     }
 }

@@ -193,9 +193,8 @@ public class Program
             return fileBasedAppExitCode;
         }
 
-        var resolvedCommand = CommandFactoryUsingResolver.CreateOrThrow(commandName, resolvedCommandSpec);
         using var __ = Activities.Source.StartActivity("execute-extensible-command");
-        return resolvedCommand.Execute(cancellationToken).ExitCode;
+        return CommandFactoryUsingResolver.ExecuteExternalCommand(commandName, resolvedCommandSpec, cancellationToken);
     }
 
     private static int? TryRunFileBasedApp(ParseResult parseResult)

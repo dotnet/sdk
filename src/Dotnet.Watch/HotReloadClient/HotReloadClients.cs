@@ -220,9 +220,26 @@ internal sealed class HotReloadClients(
         return Task.WhenAll(applyTasks);
     }
 
+    public Task ReportUpdateStartedAsync(CancellationToken applyOperationCancellationToken)
+        => Task.WhenAll(clients.Select(c => c.ReportUpdateStartedAsync(applyOperationCancellationToken)));
+
+    /// <summary>
+    /// Reports diagnostics to the browser (if available) and queues them to the agents. An empty list clears earlier diagnostics.
+    /// </summary>
+    /// <param name="applyOperationCancellationToken">Cancellation token for the agent request. Should trigger on process termination.</param>
     /// <param name="cancellationToken">Cancellation token. The cancellation should trigger on process terminatation.</param>
-    public ValueTask ReportCompilationErrorsInApplicationAsync(ImmutableArray<string> compilationErrors, CancellationToken cancellationToken)
-        => browserRefreshServer?.ReportCompilationErrorsInBrowserAsync(compilationErrors, cancellationToken) ?? ValueTask.CompletedTask;
+    public async Task ReportDiagnosticsAsync(ImmutableArray<(string message, HotReloadDiagnosticKind kind)> diagnostics, CancellationToken applyOperationCancellationToken, CancellationToken cancellationToken)
+    {
+        if (browserRefreshServer != null)
+        {
+            await browserRefreshServer.ReportDiagnosticsAsync(diagnostics, cancellationToken);
+        }
+
+        await ReportDiagnosticsToAgentsAsync(diagnostics, applyOperationCancellationToken);
+    }
+
+    public Task ReportDiagnosticsToAgentsAsync(ImmutableArray<(string message, HotReloadDiagnosticKind kind)> diagnostics, CancellationToken applyOperationCancellationToken)
+        => Task.WhenAll(clients.Select(c => c.ReportDiagnosticsAsync(diagnostics, applyOperationCancellationToken)));
 
     /// <summary>
     /// Returns union of capabilities reported by each agent.

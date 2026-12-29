@@ -6,7 +6,7 @@ using TestNodeInfoEntry = (int Passed, int Skipped, int Failed, int LastAttemptN
 
 namespace Microsoft.DotNet.Cli.Commands.Test.Terminal;
 
-internal sealed class TestProgressState(long id, string assembly, string? targetFramework, string? architecture, IStopwatch stopwatch, bool isDiscovery)
+internal sealed class TestProgressState(long id, string assembly, string? targetFramework, string? architecture, IStopwatch stopwatch, bool isDiscovery, string? runtimeFramework = null)
 {
     private readonly Lock _lock = new();
     private readonly Dictionary<string, TestNodeInfoEntry> _testUidToResults = new();
@@ -48,6 +48,7 @@ internal sealed class TestProgressState(long id, string assembly, string? target
     /// </summary>
     private int _retriedExecutions;
     private int _tryCount;
+    private TestProgressUnits? _progressUnits;
     private TestNodeResultsState? _testNodeResultsState;
     private bool _success;
 
@@ -58,6 +59,8 @@ internal sealed class TestProgressState(long id, string assembly, string? target
     public string? TargetFramework { get; } = targetFramework;
 
     public string? Architecture { get; } = architecture;
+
+    public string? RuntimeFramework { get; } = runtimeFramework;
 
     public IStopwatch Stopwatch { get; } = stopwatch;
 
@@ -195,6 +198,28 @@ internal sealed class TestProgressState(long id, string assembly, string? target
 
     public long Version { get; internal set; }
 
+    /// <summary>
+    /// Gets or sets the logical work units the module reported through optional progress snapshots, shown next to the
+    /// module. Units are not results: a folded data-driven test is one unit however many results it produces.
+    /// </summary>
+    public TestProgressUnits? ProgressUnits
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _progressUnits;
+            }
+        }
+
+        internal set
+        {
+            lock (_lock)
+            {
+                _progressUnits = value;
+            }
+        }
+    }
     public List<DiscoveredTestInfo> DiscoveredTestNames
     {
         get

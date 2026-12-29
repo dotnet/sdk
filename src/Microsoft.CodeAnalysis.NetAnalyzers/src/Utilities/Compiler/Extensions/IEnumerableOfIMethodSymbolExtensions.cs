@@ -49,39 +49,39 @@ namespace Analyzer.Utilities.Extensions
                     return false;
                 }
 
-                // The expected method overload should either have the expectedParameterType parameter as the first argument or as the last argument
-                // Assume expectedParameterType is the last parameter so j, which is the index of the parameter
-                // in candidateMethod to compare against selectedOverload's parameter is set to 0
-                int j = 0;
-
-                if (!trailingOnly && candidateMethod.Parameters.First().Type.Equals(expectedParameterType) && candidateMethod.Parameters[0].RefKind == RefKind.None)
+                // The expected method overload should either have the expectedParameterType parameter as the first argument or as the last argument.
+                // When both the first and the last parameters have that type, either position can be the extra one, so try the leading
+                // position first and then the trailing one.
+                if (!trailingOnly &&
+                    IsExpectedParameter(candidateMethod.Parameters[0]) &&
+                    HasSelectedOverloadParametersAt(candidateMethod, offset: 1))
                 {
-                    // If expectedParameterType is the first parameter then the parameters to compare in candidateMethod against selectedOverload
-                    // is offset by 1
-                    j = 1;
-                }
-                else
-                {
-                    var lastParameter = candidateMethod.Parameters.Last();
-                    if (!lastParameter.Type.Equals(expectedParameterType) || lastParameter.RefKind != RefKind.None)
-                    {
-                        // expectedParameterType is neither the first parameter nor the last parameter
-                        return false;
-                    }
+                    return true;
                 }
 
-                for (int i = 0; i < selectedOverload.Parameters.Length; i++, j++)
+                return IsExpectedParameter(candidateMethod.Parameters[^1]) &&
+                    HasSelectedOverloadParametersAt(candidateMethod, offset: 0);
+            });
+
+            bool IsExpectedParameter(IParameterSymbol parameter)
+                => parameter.Type.Equals(expectedParameterType) && parameter.RefKind == RefKind.None;
+
+            // Whether the parameters of candidateMethod, starting at offset, match all the parameters of selectedOverload
+            bool HasSelectedOverloadParametersAt(IMethodSymbol candidateMethod, int offset)
+            {
+                for (int i = 0; i < selectedOverload.Parameters.Length; i++)
                 {
-                    if (!selectedOverload.Parameters[i].Type.Equals(candidateMethod.Parameters[j].Type) ||
-                        selectedOverload.Parameters[i].IsParams != candidateMethod.Parameters[j].IsParams ||
-                        selectedOverload.Parameters[i].RefKind != candidateMethod.Parameters[j].RefKind)
+                    var candidateParameter = candidateMethod.Parameters[i + offset];
+                    if (!selectedOverload.Parameters[i].Type.Equals(candidateParameter.Type) ||
+                        selectedOverload.Parameters[i].IsParams != candidateParameter.IsParams ||
+                        selectedOverload.Parameters[i].RefKind != candidateParameter.RefKind)
                     {
                         return false;
                     }
                 }
 
                 return true;
-            });
+            }
         }
 
         /// <summary>

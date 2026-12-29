@@ -224,7 +224,10 @@ internal sealed class RunningProjectsManager(ProcessRunner processRunner, ILogge
                 return;
             }
 
-            await runningProject.Clients.ReportCompilationErrorsInApplicationAsync([rudeEditMessage, MessageDescriptor.RestartingApplication.GetMessage()], cancellationToken);
+            await runningProject.Clients.ReportDiagnosticsAsync(
+                [(rudeEditMessage, HotReloadDiagnosticKind.RudeEditError), (MessageDescriptor.RestartingApplication.GetMessage(), HotReloadDiagnosticKind.RudeEditError)],
+                runningProject.Process.ExitedCancellationToken,
+                cancellationToken);
 
             // Terminate the process.
             await runningProject.Process.TerminateAsync();

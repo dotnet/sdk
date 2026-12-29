@@ -772,6 +772,94 @@ End Namespace",
             await vbTest.RunAsync(CancellationToken.None);
         }
 
+        [TestMethod]
+        public async Task CA1304_MethodOverloadHasCultureInfoAsFirstAndLastArgument_CSharpAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System.Globalization;
+
+                public class CultureInfoTestClass2
+                {
+                    public static void Method(CultureInfo provider)
+                    {
+                        MethodOverloadHasCultureInfoAsFirstAndLastArgument(provider, "aaa");
+                    }
+
+                    public static void MethodOverloadHasCultureInfoAsFirstAndLastArgument(CultureInfo provider, string format)
+                    {
+                    }
+
+                    public static void MethodOverloadHasCultureInfoAsFirstAndLastArgument(CultureInfo provider, string format, CultureInfo provider2)
+                    {
+                    }
+                }
+                """,
+            GetCSharpResultAt(7, 9, "CultureInfoTestClass2.MethodOverloadHasCultureInfoAsFirstAndLastArgument(CultureInfo, string)", "CultureInfoTestClass2.Method(CultureInfo)", "CultureInfoTestClass2.MethodOverloadHasCultureInfoAsFirstAndLastArgument(CultureInfo, string, CultureInfo)"));
+        }
+
+        [TestMethod]
+        public async Task CA1304_MethodOverloadHasCultureInfoAsFirstAndLastArgument_VisualBasicAsync()
+        {
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Imports System.Globalization
+
+                Public Class CultureInfoTestClass2
+                    Public Shared Sub Method(provider As CultureInfo)
+                        MethodOverloadHasCultureInfoAsFirstAndLastArgument(provider, "aaa")
+                    End Sub
+
+                    Public Shared Sub MethodOverloadHasCultureInfoAsFirstAndLastArgument(provider As CultureInfo, format As String)
+                    End Sub
+
+                    Public Shared Sub MethodOverloadHasCultureInfoAsFirstAndLastArgument(provider As CultureInfo, format As String, provider2 As CultureInfo)
+                    End Sub
+                End Class
+                """,
+            GetBasicResultAt(5, 9, "CultureInfoTestClass2.MethodOverloadHasCultureInfoAsFirstAndLastArgument(CultureInfo, String)", "CultureInfoTestClass2.Method(CultureInfo)", "CultureInfoTestClass2.MethodOverloadHasCultureInfoAsFirstAndLastArgument(CultureInfo, String, CultureInfo)"));
+        }
+
+        [TestMethod]
+        public async Task CA1304_MethodOverloadsHaveCultureInfoAddedFirstOrLast_PrefersLast_CSharpAsync()
+        {
+            // Both overloads match: the first one by its leading parameter, the second one by its trailing parameter.
+            // The analyzer prefers the overload whose last parameter is CultureInfo.
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System.Globalization;
+
+                public class CultureInfoTestClass2
+                {
+                    public static void Method(CultureInfo provider)
+                    {
+                        M(provider, "aaa");
+                    }
+
+                    public static void M(CultureInfo provider, string format) { }
+                    public static void M(CultureInfo provider2, CultureInfo provider, string format) { }
+                    public static void M(CultureInfo provider, string format, CultureInfo provider2) { }
+                }
+                """,
+            GetCSharpResultAt(7, 9, "CultureInfoTestClass2.M(CultureInfo, string)", "CultureInfoTestClass2.Method(CultureInfo)", "CultureInfoTestClass2.M(CultureInfo, string, CultureInfo)"));
+        }
+
+        [TestMethod]
+        public async Task CA1304_MethodOverloadHasCultureInfoAsFirstAndLastArgument_OtherParametersDiffer_NoDiagnostic_CSharpAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System.Globalization;
+
+                public class CultureInfoTestClass2
+                {
+                    public static void Method(CultureInfo provider)
+                    {
+                        M(provider, 1);
+                    }
+
+                    public static void M(CultureInfo provider, int value) { }
+                    public static void M(CultureInfo provider, string format, CultureInfo provider2) { }
+                }
+                """);
+        }
+
         private static DiagnosticResult GetCSharpResultAt(int line, int column, string invocation, string containingMethod, string preferredOverload) =>
 #pragma warning disable RS0030 // Do not use banned APIs
             VerifyCS.Diagnostic()

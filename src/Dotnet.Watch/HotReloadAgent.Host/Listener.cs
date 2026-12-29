@@ -108,6 +108,14 @@ internal sealed class Listener(Transport transport, IHotReloadAgent agent, int p
                     await ReadAndApplyStaticAssetUpdateAsync(request.Stream, cancellationToken).ConfigureAwait(false);
                     break;
 
+                case RequestType.ReportDiagnostics:
+                    await ReadAndReportDiagnosticsAsync(request.Stream, cancellationToken).ConfigureAwait(false);
+                    break;
+
+                case RequestType.ReportUpdateStarted:
+                    await ReadAndReportUpdateStartedAsync(request.Stream, cancellationToken).ConfigureAwait(false);
+                    break;
+
                 case RequestType.InitialUpdatesCompleted when initialUpdates:
                     return;
 
@@ -181,6 +189,33 @@ internal sealed class Listener(Transport transport, IHotReloadAgent agent, int p
         // Updating static asset only invokes ContentUpdate metadata update handlers.
         // Failures of these handlers are reported to the log and ignored.
         // Therefore, this request always succeeds.
+        await SendResponseAsync(new UpdateResponse(logEntries, success: true), cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask ReadAndReportDiagnosticsAsync(Stream stream, CancellationToken cancellationToken)
+    {
+        var request = await ReportDiagnosticsRequest.ReadAsync(stream, cancellationToken).ConfigureAwait(false);
+
+        try
+        {
+            agent.ReportDiagnostics(request.Diagnostics);
+        }
+        catch (Exception e)
+        {
+            agent.Reporter.Report($"Failed to report diagnostics: {e.Message}", AgentMessageSeverity.Error);
+        }
+
+        var logEntries = agent.Reporter.GetAndClearLogEntries(request.ResponseLoggingLevel);
+
+        // Handler failures are logged and do not fail the request.
+        await SendResponseAsync(new UpdateResponse(logEntries, success: true), cancellationToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask ReadAndReportUpdateStartedAsync(Stream stream, CancellationToken cancellationToken)
+    {
+        var request = await ReportUpdateStartedRequest.ReadAsync(stream, cancellationToken).ConfigureAwait(false);
+        agent.ReportUpdateStarted();
+        var logEntries = agent.Reporter.GetAndClearLogEntries(request.ResponseLoggingLevel);
         await SendResponseAsync(new UpdateResponse(logEntries, success: true), cancellationToken).ConfigureAwait(false);
     }
 

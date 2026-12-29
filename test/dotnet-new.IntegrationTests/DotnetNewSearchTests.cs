@@ -829,6 +829,12 @@ For more information, run:
                     continue;
                 }
 
+                // author can be shortened so the author criteria might be truncated.
+                if (columnsNames.Contains("Author") && tableOutput[i][tableOutput[0].IndexOf("Author")].EndsWith("..."))
+                {
+                    continue;
+                }
+
                 // tags can be shortened so the tag criteria might be truncated.
                 if (columnsNames.Contains("Tags") && tableOutput[i][tableOutput[0].IndexOf("Tags")].EndsWith("..."))
                 {

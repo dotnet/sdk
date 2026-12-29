@@ -2612,7 +2612,7 @@ TaskCompletionSource has constructors that take TaskCreationOptions that control
 
 ## [CA2249](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2249): Consider using 'string.Contains' instead of 'string.IndexOf'
 
-Calls to 'string.IndexOf' where the result is used to check for the presence/absence of a substring can be replaced by 'string.Contains'.
+Calls to 'string.IndexOf' where the result is used to check for the presence/absence of a substring can be replaced by 'string.Contains'. The same applies to 'IndexOf', 'IndexOfAny' and 'IndexOfAnyExcept' on spans.
 
 |Item|Value|
 |-|-|

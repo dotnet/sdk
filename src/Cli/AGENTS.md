@@ -40,13 +40,19 @@ the automatic deadline, but the override must never suppress an explicit forcefu
 Child processes observe cooperative signals directly and are killed only when forceful
 cancellation is requested. While a lifecycle-managed external process is running,
 `Command` suspends the automatic soft-cancellation deadline so the child can finish
-gracefully; a second Ctrl+C or SIGTERM still forces termination. System.CommandLine may
-wrap the lifecycle token before it reaches a command action, so process termination must
-use lifecycle initialization state rather than token identity to distinguish lifecycle
-cancellation from standalone library callers. On Unix, forward SIGTERM to the child
-before bounded forceful termination.
+gracefully; a second Ctrl+C or SIGTERM still forces termination. Use
+[`ExecuteSignalOwningChildProcess`](Microsoft.DotNet.Cli.Utils/Command.cs) only for the
+final launch of a child that owns cooperative shutdown, such as a tool or the bundled
+watcher. It preserves the child's exit code by keeping the automatic deadline disarmed
+after the child exits; preparation, restore, and unrelated external launchers keep their
+existing cancellation behavior. System.CommandLine may wrap the lifecycle token before
+it reaches a command action, so process termination must use lifecycle initialization
+state rather than token identity to distinguish lifecycle cancellation from standalone
+library callers. On Unix, forward SIGTERM to the child before bounded forceful termination.
 `ProcessReaper.cs` owns child-process signal forwarding and cleanup; do not add a
-competing command-line termination handler for those signals. MSBuild operations use a
+competing command-line termination handler for those signals. In particular, `Command`
+must not kill the child when SIGTERM triggers forceful cancellation; it keeps waiting so
+the reaper's process-exit handler can forward SIGTERM before escalating. MSBuild operations use a
 two-second soft-cancellation override so submissions and loggers, including binary
 loggers, can finish cancellation cleanup; a second Ctrl+C or SIGTERM still bypasses it.
 MTP test execution suspends the automatic deadline while running test applications so
@@ -186,3 +192,91 @@ controller-only or mixed partial handshakes, and explicit handshake rejections m
 gain that exemption. Rejection and partial-handshake state must survive later accepted
 handshakes. Keep these boundaries covered by
 [`TestApplicationHandlerTests`](../../test/dotnet.Tests/CommandTests/Test/TestApplicationHandlerTests.cs).
+
+## MTP program status
+
+[`ProgramStatusReporter`](dotnet/Commands/Test/MTP/ProgramStatusReporter.cs) owns the sole
+OSC 7501 root record (`app=dotnet-test`) for MTP-mode `dotnet test`; test applications must
+not report it. It carries no `id`, and `progress` only from the run-wide percentage described in
+[MTP test progress](#mtp-test-progress). `MicrosoftTestingPlatformTestCommand.Run` reports
+`working` before build/setup and `done`/`error` only from the final aggregate exit code;
+user interruption (Ctrl+C, SIGTERM, forced exits via `ProcessExit`) reports `idle`, while
+policy cancellations such as timeouts keep their nonzero code and report `error`. It is
+written only to an interactive ANSI terminal and is suppressed for `--help`, `--no-ansi`,
+`--no-progress`, JSON discovery, CI, and LLM environments. It is SDK-owned, not part of the
+vendored `Terminal` folder. Keep this covered by
+[`ProgramStatusReporterTests`](../../test/dotnet.Tests/CommandTests/Test/ProgramStatusReporterTests.cs).
+
+## MTP test progress
+
+Optional, framework-owned determinate progress for native MTP-mode `dotnet test` only; VSTest
+is unchanged. The producer (Microsoft.Testing.Platform, from `TestProgressMessage`) sends
+[`TestProgressSnapshot`](dotnet/Commands/Test/MTP/IPC/Models/TestProgressSnapshot.cs)
+(serializer id **20**) only after the SDK's handshake reply advertises
+`HandshakeMessagePropertyNames.TestProgressSupported` (**25**). The SDK advertises it only for a
+`TestHost` handshake in run mode when a tracker exists, and the tracker exists only when something
+can consume it: the program status with progress effectively enabled (a `--no-progress` or
+`--progress off` forwarded to test applications suppresses the percentage but not the root state
+records, which follow `dotnet test`'s own options) or the live cursor renderer, which
+`TerminalTestReporter` verifies (redirected output, `--no-ansi`, CI and `--no-progress` drop the
+tracker). Serializer id 19 belongs to the test host controller's private pipe in testfx and must
+never be reused here. These ids, field numbers and the `TestProgressSnapshot` wire files were reserved
+jointly with testfx and defined in the SDK first (`eng/vendored-files.json` records them as
+"SDK-defined ahead of upstream"): upstream must adopt the identical ids and fields before any
+baseline bump.
+
+- A snapshot is cumulative per test host instance and session: `completed`/`total` are logical
+  units, not result counts (two folded parents can produce eight results), a sealed total never
+  changes, and completed never decreases. All six fields are required.
+  [`TestApplicationHandler.OnTestProgressReceived`](dotnet/Commands/Test/MTP/TestApplicationHandler.cs)
+  must never throw because `TestApplication.OnRequest` fails fast on any exception; it ignores
+  and traces invalid, stale (before session start or after session end), regressing or
+  conflicting snapshots.
+- No snapshot means unknown, never zero, even on exit code 0 or 8: it is not evidence of an
+  empty selection. An empty plan must be an explicit sealed `(0, 0)` snapshot.
+- [`TestProgressTracker`](dotnet/Commands/Test/MTP/TestProgressTracker.cs) is the pure state
+  machine. Per-module `completed/total` is shown only for sealed plans and is dropped, never
+  truncated, when the frame is narrow. The run-wide percentage is `floor(100 * Σcompleted /
+  Σtotal)` over raw counts (never an average of module percentages), capped at 99 and
+  monotonic, and is determinate only while **every** selected module was launched, is a direct
+  first-attempt test host (no orchestrator of any kind, exactly one instance, no retry), and has a
+  sealed plan; once lost it never returns. The roster guarantee holds because MSBuild
+  evaluation completes before `evaluatedModules` is fixed and there is one
+  `TestApplication`/handler per module; a module that was never launched keeps it
+  indeterminate. Sharding and custom orchestrators are indeterminate because MTP has no roster
+  signal for them.
+- Retry policy is a documented implementation assumption, not a confirmed cross-process
+  aggregation design: any orchestrator, including `RetryOrchestrator`, clears/never shows the root
+  percentage, the per-module display resets for each attempt, and it never implies completion.
+- Cancellation freezes the percentage; the final `done`/`error`/`idle` state still comes only
+  from `ProgramStatusReporter`. The tracker invokes its callbacks outside its lock, so they can
+  reach `ProgramStatusReporter.ReportProgress` out of order: a `null` (the percentage was lost for
+  good) must win over any numeric value delivered after it, even when no value was ever written.
+  Keep this covered by
+  [`TestProgressTests`](../../test/dotnet.Tests/CommandTests/Test/TestProgressTests.cs).
+- With `DOTNET_CLI_TEST_TRACEFILE` set, every received snapshot is traced as
+  `TestProgressSnapshot: ...`, and ignored ones add an `Ignoring test progress snapshot ...` line
+  with the reason; use it to confirm what a producer actually sent.
+
+## MTP module identity
+
+Keep the assembly target framework separate from its executing runtime.
+[`TestApplicationHandler`](dotnet/Commands/Test/MTP/TestApplicationHandler.cs) prefers
+the evaluated project's `TargetFramework`, then optional handshake `TargetFramework`
+metadata (field 21). Missing target metadata stays unknown; never infer it from the
+runtime or output directory. Handshake `Framework` (field 2) remains runtime information,
+and `Architecture` identifies the executing process, not the assembly's AnyCPU setting.
+
+The shared
+[`TestFrameworkDisplay`](dotnet/Commands/Test/MTP/Terminal/TestFrameworkDisplay.cs)
+keeps matching runs compact (`net481|x64`) and labels a differing runtime separately
+(`net472|x64, runtime: net481`). Ignore modern .NET servicing patches and target platform
+suffixes only for comparison; preserve the full target in output and distinguish
+`net48` from `net481`. Unknown targets use an explicit runtime annotation, not a
+runtime-derived target. Keep start, results, completion, summaries and progress consistent,
+and omit secondary runtime information before primary identity in narrow cursor frames.
+
+[`ArtifactPostProcessingManager`](dotnet/Commands/Test/MTP/ArtifactPostProcessingManager.cs)
+can learn capabilities from a controller before the target is known. Fill only a missing
+target when later handshake metadata arrives, even if capabilities are not repeated;
+preserve an already known target.

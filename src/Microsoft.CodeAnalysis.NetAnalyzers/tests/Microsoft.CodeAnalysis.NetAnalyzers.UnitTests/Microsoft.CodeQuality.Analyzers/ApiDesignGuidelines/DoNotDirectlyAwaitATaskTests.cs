@@ -96,6 +96,129 @@ public class C
             await VerifyCS.VerifyCodeFixAsync(code, fixedCode);
         }
 
+        [TestMethod, WorkItem(57450, "https://github.com/dotnet/sdk/issues/57450")]
+        public Task CSharpAsyncDisposable_UsingExpressionAsync()
+        {
+            static string Source(string resource, string nestedAwait) => $$"""
+                using System;
+                using System.Runtime.CompilerServices;
+                using System.Threading.Tasks;
+
+                public struct PatternDisposable
+                {
+                    public ConfiguredValueTaskAwaitable DisposeAsync() => default;
+                }
+
+                public class C
+                {
+                    public async Task M<T>(IAsyncDisposable resource, Task<T> pending, T synchronous)
+                        where T : IAsyncDisposable, IDisposable
+                    {
+                        await using ({{resource}} /* keep */) { }
+                        await using ({{nestedAwait}}) { }
+                        await using (resource.ConfigureAwait(false)) { }
+                        await using ((IAsyncDisposable)null) { }
+                        await using (new PatternDisposable()) { }
+                        using (synchronous) { }
+                    }
+                }
+                """;
+
+            return new VerifyCS.Test
+            {
+                TestCode = Source("[|resource|]", "[|await [|pending|]|]"),
+                FixedCode = Source("resource.ConfigureAwait(false)", "(await pending.ConfigureAwait(false)).ConfigureAwait(false)"),
+                LanguageVersion = LanguageVersion.CSharp8,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(57450, "https://github.com/dotnet/sdk/issues/57450")]
+        [DataRow("", "System.Threading.Tasks.TaskAsyncEnumerableExtensions", "System.Threading.Tasks.TaskAsyncEnumerableExtensions.ConfigureAwait(choice ? resource : other, false)")]
+        [DataRow("using System.Threading.Tasks;", "TaskAsyncEnumerableExtensions", "(choice ? resource : other).ConfigureAwait(false)")]
+        public Task CSharpAsyncDisposable_UsingExpressionWithUnavailableOrShadowedExtensionAsync(string tasksImport, string extensionClass, string fixedConditional)
+        {
+            string Source(string resource, string conditional) => $$"""
+                using System;
+                {{tasksImport}}
+
+                public class Resource : IAsyncDisposable
+                {
+                    public System.Threading.Tasks.ValueTask DisposeAsync() => default;
+                    public int ConfigureAwait(bool _) => 0;
+                }
+
+                public class C
+                {
+                    public async System.Threading.Tasks.Task M(Resource resource, IAsyncDisposable other, bool choice)
+                    {
+                        await using ({{resource}}) { }
+                        await using ({{conditional}}) { }
+                    }
+                }
+                """;
+
+            return new VerifyCS.Test
+            {
+                TestCode = Source("[|resource|]", "[|choice ? resource : other|]"),
+                FixedCode = Source($"{extensionClass}.ConfigureAwait(resource, false)", fixedConditional),
+                LanguageVersion = LanguageVersion.CSharp8,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(57450, "https://github.com/dotnet/sdk/issues/57450")]
+        public Task CSharpAsyncDisposable_UsingExpressionThatCanBeNull_NoFixAsync()
+        {
+            static string Source(string resource, string coalesced, string checkedNullable) => $$"""
+                using System;
+                using System.Threading.Tasks;
+
+                public struct S : IAsyncDisposable
+                {
+                    public ValueTask DisposeAsync() => default;
+                }
+
+                public class C
+                {
+                    public IAsyncDisposable Resource { get; }
+
+                    public async Task M(IAsyncDisposable resource, object service, C other, S? maybe, bool owns)
+                    {
+                        await using ({{resource}}) { }
+                        await using ([|service as IAsyncDisposable|]) { }
+                        await using ([|other?.Resource|]) { }
+                        await using ([|maybe|]) { }
+                        await using ([|owns ? resource : null|]) { }
+                        await using ({{coalesced}}) { }
+                    }
+
+                #nullable enable
+                    public async Task WithNullableAnnotations(IAsyncDisposable? nullable)
+                    {
+                        await using ([|nullable|]) { }
+                        if (nullable is not null)
+                        {
+                            await using ({{checkedNullable}}) { }
+                        }
+                    }
+                }
+                """;
+
+            return new VerifyCS.Test
+            {
+                TestCode = Source("[|resource|]", "[|(service as IAsyncDisposable) ?? resource|]", "[|nullable|]"),
+                FixedState =
+                {
+                    MarkupHandling = MarkupMode.Allow,
+                    Sources = { Source("resource.ConfigureAwait(false)", "((service as IAsyncDisposable) ?? resource).ConfigureAwait(false)", "nullable.ConfigureAwait(false)") },
+                },
+                NumberOfFixAllIterations = -2,
+                LanguageVersion = LanguageVersion.CSharp9,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
+            }.RunAsync(CancellationToken.None);
+        }
+
         [TestMethod]
         [WorkItem(4888, "https://github.com/dotnet/roslyn-analyzers/issues/4888")]
         public async Task CSharpAsyncDisposableAsync()

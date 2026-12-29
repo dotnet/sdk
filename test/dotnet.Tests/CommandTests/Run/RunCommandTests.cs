@@ -12,6 +12,23 @@ namespace Microsoft.DotNet.Cli.Run.Tests;
 [TestClass]
 public sealed class RunCommandTests : SdkTest
 {
+    [TestMethod]
+    [DataRow(null)]
+    [DataRow("explicit-extensions-path")]
+    public void EvaluationPreservesMSBuildExtensionsPathProperty(string? extensionsPath)
+    {
+        var properties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (extensionsPath is not null)
+        {
+            properties["MSBuildExtensionsPath"] = extensionsPath;
+        }
+
+        var result = CommonRunHelpers.GetGlobalPropertiesFromArgs(MSBuildArgs.FromProperties(new(properties)));
+
+        result.TryGetValue("MSBuildExtensionsPath", out string? actual).Should().Be(extensionsPath is not null);
+        actual.Should().Be(extensionsPath);
+    }
+
     // The same syntax works on Windows and Unix ($VAR does not get expanded Unix).
     private static string EnvironmentVariableReference(string name)
         => $"%{name}%";
@@ -114,6 +131,9 @@ public sealed class RunCommandTests : SdkTest
             """);
 
         new DotnetCommand(Log, "run")
+        {
+            EnvironmentToRemove = { "MSBUILD_EXE_PATH", "MSBuildSDKsPath", "MSBuildExtensionsPath" }
+        }
             .WithWorkingDirectory(testProjectDirectory)
             .Execute()
             .Should().Pass()
@@ -239,7 +259,7 @@ public sealed class RunCommandTests : SdkTest
         };
 
         var runCommand = CreateRunCommand(projectPath);
-        var command = (Command)runCommand.GetTargetCommand(model, projectFactory: null, cachedRunProperties: null, runPropertiesFromEvaluation: false, logger: null);
+        var command = runCommand.GetTargetCommand(model, projectFactory: null, cachedRunProperties: null, runPropertiesFromEvaluation: false, logger: null);
 
         Assert.AreEqual("executable", command.StartInfo.FileName);
         Assert.AreEqual(dir, command.StartInfo.WorkingDirectory);
@@ -264,7 +284,7 @@ public sealed class RunCommandTests : SdkTest
         };
 
         var runCommand = CreateRunCommand(projectPath, noLaunchProfileArguments: true);
-        var command = (Command)runCommand.GetTargetCommand(model, projectFactory: null, cachedRunProperties: null, runPropertiesFromEvaluation: false, logger: null);
+        var command = runCommand.GetTargetCommand(model, projectFactory: null, cachedRunProperties: null, runPropertiesFromEvaluation: false, logger: null);
 
         Assert.AreEqual("", command.StartInfo.Arguments);
     }
@@ -287,7 +307,7 @@ public sealed class RunCommandTests : SdkTest
         };
 
         var runCommand = CreateRunCommand(projectPath, applicationArgs: ["app 1", "app 2"]);
-        var command = (Command)runCommand.GetTargetCommand(model, projectFactory: null, cachedRunProperties: null, runPropertiesFromEvaluation: false, logger: null);
+        var command = runCommand.GetTargetCommand(model, projectFactory: null, cachedRunProperties: null, runPropertiesFromEvaluation: false, logger: null);
 
         Assert.AreEqual("\"app 1\" \"app 2\"", command.StartInfo.Arguments);
     }
@@ -407,7 +427,7 @@ public sealed class RunCommandTests : SdkTest
             DefaultAppHostRuntimeIdentifier: string.Empty,
             TargetFrameworkVersion: string.Empty);
 
-        var command = (Command)runCommand.GetTargetCommand(
+        var command = runCommand.GetTargetCommand(
             launchSettings: null,
             projectFactory: null,
             cachedRunProperties: runProperties,

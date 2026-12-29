@@ -687,6 +687,75 @@ public class TargetsTests
         computedBaseImageTag.Should().BeEquivalentTo(expectedImage);
     }
 
+    [DataRow("10.0.100", "v10.0", false, false, false, "", "mcr.microsoft.com/dotnet/nightly/runtime:10.0")]
+    [DataRow("10.0.100", "v10.0", true, false, false, "", "mcr.microsoft.com/dotnet/nightly/aspnet:10.0")]
+    [DataRow("10.0.100", "v10.0", false, true, false, "", "mcr.microsoft.com/dotnet/nightly/runtime-deps:10.0")]
+    [DataRow("10.0.100", "v10.0", false, true, true, "", "mcr.microsoft.com/dotnet/nightly/runtime-deps:10.0-noble-chiseled-extra")]
+    [DataRow("8.0.300", "v8.0", false, true, false, "noble-chiseled", "mcr.microsoft.com/dotnet/nightly/runtime-deps:8.0-noble-chiseled-extra")]
+    [DataRow("11.0.100-preview.1", "v11.0", false, false, false, "", "mcr.microsoft.com/dotnet/nightly/runtime:11.0.0-preview.1")]
+    [DataRow("11.0.100-alpha.1.12345.6", "v11.0", false, false, false, "", "mcr.microsoft.com/dotnet/nightly/runtime:11.0-preview")]
+    [TestMethod]
+    public void UseNightlyBaseImagesSelectsNightlyRepositories(string sdkVersion, string tfm, bool isAspNet, bool selfContained, bool aot, string containerFamily, string expectedImage)
+    {
+        var (project, logger, d) = ProjectInitializer.InitProject(new()
+        {
+            ["NetCoreSdkVersion"] = sdkVersion,
+            ["TargetFrameworkVersion"] = tfm,
+            [KnownStrings.Properties.ContainerRuntimeIdentifier] = "linux-x64",
+            [KnownStrings.Properties.ContainerFamily] = containerFamily,
+            [KnownStrings.Properties.ContainerUseNightlyBaseImages] = true.ToString(),
+            [KnownStrings.Properties.PublishSelfContained] = selfContained.ToString(),
+            [KnownStrings.Properties.PublishAot] = aot.ToString(),
+            [KnownStrings.Properties.InvariantGlobalization] = false.ToString(),
+        }, bonusItems: isAspNet ? new()
+        {
+            [KnownStrings.Items.FrameworkReference] = KnownFrameworkReferences.WebApp
+        } : null, projectName: $"{nameof(UseNightlyBaseImagesSelectsNightlyRepositories)}_{sdkVersion}_{tfm}_{isAspNet}_{selfContained}_{aot}_{containerFamily}");
+        using var _ = d;
+        var instance = project.CreateProjectInstance(global::Microsoft.Build.Execution.ProjectInstanceSettings.None);
+        instance.Build(new[] { ComputeContainerBaseImage }, null, null, out var outputs).Should().BeTrue(String.Join(Environment.NewLine, logger.Errors));
+        var computedBaseImageTag = instance.GetProperty(ContainerBaseImage)?.EvaluatedValue;
+        computedBaseImageTag.Should().BeEquivalentTo(expectedImage);
+    }
+
+    [DataRow("", "mcr.microsoft.com/dotnet/runtime:10.0")]
+    [DataRow("false", "mcr.microsoft.com/dotnet/runtime:10.0")]
+    [TestMethod]
+    public void NightlyBaseImagesAreNotUsedByDefault(string useNightly, string expectedImage)
+    {
+        var (project, logger, d) = ProjectInitializer.InitProject(new()
+        {
+            ["NetCoreSdkVersion"] = "10.0.100",
+            ["TargetFrameworkVersion"] = "v10.0",
+            [KnownStrings.Properties.ContainerRuntimeIdentifier] = "linux-x64",
+            [KnownStrings.Properties.ContainerUseNightlyBaseImages] = useNightly,
+        }, projectName: $"{nameof(NightlyBaseImagesAreNotUsedByDefault)}_{useNightly}");
+        using var _ = d;
+        var instance = project.CreateProjectInstance(global::Microsoft.Build.Execution.ProjectInstanceSettings.None);
+        instance.Build(new[] { ComputeContainerBaseImage }, null, null, out var outputs).Should().BeTrue(String.Join(Environment.NewLine, logger.Errors));
+        var computedBaseImageTag = instance.GetProperty(ContainerBaseImage)?.EvaluatedValue;
+        computedBaseImageTag.Should().BeEquivalentTo(expectedImage);
+    }
+
+    [TestMethod]
+    public void UseNightlyBaseImagesDoesNotAffectUserSpecifiedBaseImage()
+    {
+        var expectedImage = "mcr.microsoft.com/dotnet/runtime:10.0-noble";
+        var (project, logger, d) = ProjectInitializer.InitProject(new()
+        {
+            ["NetCoreSdkVersion"] = "10.0.100",
+            ["TargetFrameworkVersion"] = "v10.0",
+            [KnownStrings.Properties.ContainerRuntimeIdentifier] = "linux-x64",
+            [KnownStrings.Properties.ContainerBaseImage] = expectedImage,
+            [KnownStrings.Properties.ContainerUseNightlyBaseImages] = true.ToString(),
+        }, projectName: $"{nameof(UseNightlyBaseImagesDoesNotAffectUserSpecifiedBaseImage)}");
+        using var _ = d;
+        var instance = project.CreateProjectInstance(global::Microsoft.Build.Execution.ProjectInstanceSettings.None);
+        instance.Build(new[] { ComputeContainerBaseImage }, null, null, out var outputs).Should().BeTrue(String.Join(Environment.NewLine, logger.Errors));
+        var computedBaseImageTag = instance.GetProperty(ContainerBaseImage)?.EvaluatedValue;
+        computedBaseImageTag.Should().BeEquivalentTo(expectedImage);
+    }
+
     [TestMethod]
     public void AspNetFDDAppsGetAspNetBaseImage()
     {

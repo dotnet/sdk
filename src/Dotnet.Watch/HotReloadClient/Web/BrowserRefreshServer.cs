@@ -638,10 +638,13 @@ internal partial class BrowserRefreshServer(
         return SendAsync(JsonRefreshBrowserRequest.Message, cancellationToken);
     }
 
-    public ValueTask ReportCompilationErrorsInBrowserAsync(ImmutableArray<string> compilationErrors, CancellationToken cancellationToken)
+    public ValueTask ReportDiagnosticsAsync(ImmutableArray<(string message, HotReloadDiagnosticKind kind)> diagnostics, CancellationToken cancellationToken)
     {
         logger.Log(LogEvents.UpdatingDiagnostics);
-        return SendJsonMessageAsync(new JsonReportDiagnosticsRequest { Diagnostics = compilationErrors }, cancellationToken);
+        return SendJsonMessageAsync(new JsonReportDiagnosticsRequest
+        {
+            Diagnostics = diagnostics.Select(static d => new JsonDiagnostic { Message = d.message, Kind = (int)d.kind })
+        }, cancellationToken);
     }
 
     public async ValueTask UpdateStaticAssetsAsync(IEnumerable<string> relativeUrls, CancellationToken cancellationToken)
@@ -677,7 +680,13 @@ internal partial class BrowserRefreshServer(
     {
         public string Type => "ReportDiagnostics";
 
-        public IEnumerable<string> Diagnostics { get; init; }
+        public IEnumerable<JsonDiagnostic> Diagnostics { get; init; }
+    }
+
+    private readonly struct JsonDiagnostic
+    {
+        public string Message { get; init; }
+        public int Kind { get; init; }
     }
 
     private readonly struct JasonUpdateStaticFileRequest

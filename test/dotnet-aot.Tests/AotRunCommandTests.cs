@@ -9,6 +9,7 @@ using Microsoft.DotNet.Cli.Commands.Run;
 using Microsoft.DotNet.Cli.Utils;
 using Microsoft.DotNet.FileBasedPrograms;
 using Microsoft.DotNet.ProjectTools;
+using Microsoft.VisualStudio.TestTools.UnitTesting.Combinatorial;
 
 namespace Microsoft.DotNet.Cli.Tests;
 
@@ -42,12 +43,63 @@ public class AotRunCommandTests
                     _ =>
                     {
                         launcherCalled = true;
-                        return 0;
+                        return (0, false);
                     },
                     cancellationSource.Token,
                     fixture.TestDirectory));
 
             Assert.IsFalse(launcherCalled);
+        }
+        finally
+        {
+            DeleteFixture(fixture);
+        }
+    }
+
+    [TestMethod]
+    [CombinatorialData]
+    public void PostLaunchCancellationPreservesOnlySignalOwningChildExitCode(bool handledCooperativeSignal)
+    {
+        var fixture = CreateFixture();
+        try
+        {
+            WriteLaunchSettings(fixture, """
+                {
+                    "profiles": {
+                        "ExecutableProfile": {
+                            "commandName": "Executable",
+                            "executablePath": "fixture-app"
+                        }
+                    }
+                }
+                """);
+            var parseResult = Parser.Parse([
+                "run",
+                "--file", fixture.EntryPointPath,
+                "--no-build",
+                "--launch-profile", "ExecutableProfile",
+            ]);
+            using var cancellationSource = new CancellationTokenSource();
+
+            int Execute() => AotRunCommand.Execute(
+                parseResult,
+                _ =>
+                {
+                    cancellationSource.Cancel();
+                    return (3, handledCooperativeSignal);
+                },
+                cancellationSource.Token,
+                fixture.TestDirectory);
+
+            if (handledCooperativeSignal)
+            {
+                Assert.AreEqual(3, Execute());
+            }
+            else
+            {
+                var exception = Assert.ThrowsExactly<OperationCanceledException>(() => Execute());
+                Assert.AreEqual(cancellationSource.Token, exception.CancellationToken);
+            }
         }
         finally
         {
@@ -94,7 +146,7 @@ public class AotRunCommandTests
                 value =>
                 {
                     invocation = value;
-                    return 17;
+                    return (17, false);
                 },
                 TestContext.CancellationToken,
                 fixture.TestDirectory);
@@ -145,7 +197,7 @@ public class AotRunCommandTests
                 value =>
                 {
                     invocation = value;
-                    return 17;
+                    return (17, false);
                 },
                 TestContext.CancellationToken,
                 fixture.TestDirectory);
@@ -312,7 +364,7 @@ public class AotRunCommandTests
                 value =>
                 {
                     invocation = value;
-                    return 17;
+                    return (17, false);
                 },
                 TestContext.CancellationToken,
                 fixture.TestDirectory);
@@ -459,7 +511,7 @@ public class AotRunCommandTests
                 value =>
                 {
                     invocation = value;
-                    return 17;
+                    return (17, false);
                 },
                 TestContext.CancellationToken,
                 fixture.TestDirectory);
@@ -513,7 +565,7 @@ public class AotRunCommandTests
                 value =>
                 {
                     invocation = value;
-                    return 17;
+                    return (17, false);
                 },
                 cancellationToken: TestContext.CancellationToken);
 
