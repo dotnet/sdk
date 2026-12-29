@@ -19,10 +19,11 @@ dotnet "$driver" measure --rounds 25 > session.csv
 dotnet "$driver" measure --journal --rounds 25 > journal.csv
 dotnet "$driver" measure --journal --hosted --rounds 25 > hosted.csv
 dotnet "$driver" measure --rounds 25 --baseline mt > msbuild.csv
+dotnet "$driver" measure --rounds 25 --baseline fresh > fresh.csv
 dotnet "$driver" measure --journal --hosted --edit constant > constant.csv
 dotnet "$driver" measure --journal --hosted --edit api > api.csv
 dotnet "$driver" measure --journal --hosted --common-output > common.csv
-dotnet "$driver" report msbuild.csv hosted.csv api.csv constant.csv
+dotnet "$driver" report fresh.csv hosted.csv common.csv api.csv constant.csv
 dotnet "$driver" /absolute/path/to/App.csproj --journal --hosted
 ```
 
@@ -72,7 +73,10 @@ warms up the edit loop, positive rounds count toward nearest-rank p95.
 Each request runs the resulting app outside the timer. The final files under
 bin and promoted reference assemblies are compared against SDK Rebuild.
 `--baseline default` and `--baseline mt` exclude restore after setup;
-`--baseline restore` includes implicit restore with `-mt`. Baselines launch
+`--baseline restore` includes implicit restore with `-mt`. All three are
+primed first. `--baseline fresh` measures the initial `-mt` build including
+restore on an empty output tree, then `-mt --no-restore` for warm requests.
+The machine's compiler server, package and OS caches may be warm. Baselines launch
 the CLI per request, not an in-process engine. `--projects 1` uses one flat
 project. Use `--files` to change the number of generated library files.
 `--edit body` (default) changes one method; `api` changes an unused public
@@ -80,6 +84,11 @@ method name and `constant` changes an inlined value. Each is a separate run.
 `wall_ms` ends at the build response. `through_run_ms` starts at the same
 instant and ends after launching the app with `dotnet`, waiting for exit
 and checking its answer. Neither includes writing the edit.
+CSV rows include file count, layout, variant, requested rounds and SDK.
+The last row is emitted only after parity succeeds. `report` rejects incomplete
+current-format runs and pairs sessions with the first CLI control matching
+the workload, layout and SDK. It can read the older seven- and eight-column
+files, but won't infer missing controls or calculate break-even for them.
 
 ## Explain where time went
 
@@ -89,12 +98,13 @@ environment and project data. Don't publish them.
 
 ```bash
 dotnet "$driver" measure --journal --hosted --profile "$PWD/profiles" --rounds 20
-dotnet-trace report profiles/trace/driver.nettrace topN
+dotnet-trace report profiles/trace/process.nettrace topN
+dotnet-trace report profiles/compiler-trace/process.nettrace topN
 dotnet "$driver" measure --journal --hosted --profile "$PWD/large" \
   --projects 200 --rounds 20 --collect phases,msbuild
 ```
 
-`--collect` defaults to all rows below. Each runs separately, **not** as
+`--collect` defaults to all applicable rows below. Each runs separately, **not** as
 simultaneous probes. The [collector](Diagnostics.cs) starts fresh sessions
 against the same generated source tree; the MSBuild pass uses the CLI
 instead. `manifest.json` records settings and pass status. A missing tool,
@@ -111,11 +121,18 @@ host-wide perf recording or automatic installation.
 | `perf` | Linux `perf stat`: task-clock, context switches, migrations and faults. No hardware PMU required. |
 | `strace` | Linux `strace -f -c` syscall aggregate, not filenames. Expect large perturbation. |
 | `ebpf` | Linux `bpftrace`: open/read/write/rename/unlink entry counts on the driver's uniquely labeled main thread, not all threads. Requires syscall tracepoints and BPF permission. |
+| `compiler-trace`, `compiler-counters`, `compiler-perf` | With `--hosted` only: the same EventPipe and perf probes on a [private Roslyn process](ProfileCompiler.cs), after warmup. |
 
 Put requested tools on `PATH`. External tools attach to **our warm driver**
-after its first edit, then detach at exit. They include idle time during app
-verification and shutdown work. They do not profile the separate compiler
-server, SDK startup or application process. Do not sum these independent
+or, with `compiler-`, its dedicated compiler after the first edit. They
+include idle time during app verification and shutdown work. Neither
+includes SDK startup or application process activity. `resources.json`
+records process CPU deltas across the warm pairs and end-of-loop working
+sets (not peaks). Compiler fields are null outside the private-server passes.
+The compiler probes require .NET 11's named server and log support. They
+check that warmup and every edit reached that server and issue a scoped
+shutdown. No other server is profiled or shut down. A logged private server
+is not the same workload as the normal shared compiler. Do not sum independent
 passes or substitute them for uninstrumented wall time. For narrow
 implementation questions use [BenchmarkDotNet](Micro/README.md); remeasure
 the complete workflow before accepting an optimization.

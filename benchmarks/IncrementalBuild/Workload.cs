@@ -17,14 +17,18 @@ internal sealed class Workload
     public string Source { get; }
     public string Output { get; }
     public int Projects { get; }
+    public int Files { get; }
+    public string SdkVersion { get; }
     public bool CommonOutput { get; }
 
     public Workload(string root, int projects, int files, bool commonOutput)
     {
         Root = root;
         Projects = projects;
+        Files = files;
         CommonOutput = commonOutput;
-        _framework = $"net{Dotnet("--version").Split('.')[0]}.0";
+        SdkVersion = Dotnet("--version").Trim();
+        _framework = $"net{SdkVersion.Split('.')[0]}.0";
         string[] libraries = [.. Enumerable.Range(0, Math.Max(0, projects - 2)).Select(i => $"Library{i}")];
         if (libraries.Length > 0)
         {

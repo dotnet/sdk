@@ -8,10 +8,13 @@ namespace IncrementalBuild;
 internal static class Comparison
 {
     private const string Header = "projects,round,case,wall_ms,driver_ms,compilers,copies";
+    private const string ThroughRunHeader = Header + ",through_run_ms";
+    internal const string CurrentHeader = ThroughRunHeader + ",files,layout,variant,rounds,sdk";
+    private sealed record Work(int Files, string Layout, string Sdk);
     private sealed record Sample(decimal Build, decimal? ThroughRun);
     private sealed record Summary(int N, Stats Build, Stats? ThroughRun);
     private sealed record Series(string Name, int Projects, string Edit, bool Cli, Sample Initial,
-        Summary Noops, Summary Edits);
+        Summary Noops, Summary Edits, Work? Workload, string? Variant);
 
     private sealed record Stats(decimal Median, decimal P95)
     {
@@ -53,16 +56,21 @@ internal static class Comparison
 
     private static Series Read(string name, string[] lines)
     {
-        bool throughRun = lines.FirstOrDefault() == Header + ",through_run_ms";
+        bool current = lines.FirstOrDefault() == CurrentHeader;
+        bool throughRun = current || lines.FirstOrDefault() == ThroughRunHeader;
         if (!throughRun && lines.FirstOrDefault() != Header)
         {
-            throw new InvalidDataException($"Line 1: expected {Header} with optional ,through_run_ms.");
+            throw new InvalidDataException($"Line 1: expected {CurrentHeader} or a legacy lab header.");
         }
 
         int line = 1;
         int projects = 0;
         bool cli = false;
         string? edit = null;
+        Work? workload = null;
+        string? variant = null;
+        string[]? metadata = null;
+        int rounds = 0;
         Sample initial = Next(-1, "initial");
         List<Sample> noops = [], edits = [];
         for (int round = 0; round <= 1 || line < lines.Length; round++)
@@ -75,7 +83,11 @@ internal static class Comparison
                 edits.Add(change);
             }
         }
-        return new(name, projects, edit!, cli, initial, Summarize(noops), Summarize(edits));
+        if (current && noops.Count != rounds)
+        {
+            throw Error($"Expected {rounds} measured rounds; found {noops.Count}.");
+        }
+        return new(name, projects, edit!, cli, initial, Summarize(noops), Summarize(edits), workload, variant);
 
         Summary Summarize(List<Sample> samples) => new(samples.Count, Distribution(samples.Select(s => s.Build)),
             throughRun ? Distribution(samples.Select(s => s.ThroughRun!.Value)) : null);
@@ -89,7 +101,7 @@ internal static class Comparison
                 throw Error($"Truncated CSV: missing {request}.");
             }
             string[] fields = lines[line - 1].Split(',');
-            int width = throughRun ? 8 : 7;
+            int width = current ? 13 : throughRun ? 8 : 7;
             if (fields.Length != width)
             {
                 throw Error($"Expected {width} fields for {request}, got {fields.Length}.");
@@ -102,6 +114,24 @@ internal static class Comparison
                     throw Error("Expected 1 or at least 3 projects.");
                 }
                 cli = fields[4].Length == 0;
+                if (current)
+                {
+                    metadata = fields[8..];
+                    workload = new(Count(fields[8], "files"), fields[9], fields[12]);
+                    variant = fields[10];
+                    rounds = Count(fields[11], "rounds");
+                    if (workload.Files < Math.Max(1, projects - 2) || workload.Layout is not ("common" or "default") ||
+                        string.IsNullOrWhiteSpace(workload.Sdk) || (cli
+                            ? variant is not ("mt" or "restore" or "default" or "fresh")
+                            : variant is not ("journal-hosted" or "scan-hosted" or "journal-external" or "scan-external")))
+                    {
+                        throw Error("Invalid workload, layout, SDK or variant.");
+                    }
+                }
+            }
+            else if (current && !fields.AsSpan(8).SequenceEqual(metadata))
+            {
+                throw Error("Workload metadata changed during the run.");
             }
             if (fields[0] != projects.ToString() || fields[1] != round.ToString() ||
                 (expected == null ? fields[2] is not ("body" or "api" or "constant") : fields[2] != expected))
@@ -138,6 +168,11 @@ internal static class Comparison
             {
                 int compilers = fields[2] switch { "noop" => 0, "body" => 1, _ => projects };
                 int copies = Count(fields[6], "copies");
+                if (workload != null && (workload.Layout == "common" ? copies != 2 * compilers :
+                    fields[2] == "body" && copies != 2 * projects))
+                {
+                    throw Error($"Unexpected deployment count for {workload.Layout} layout.");
+                }
                 if (Count(fields[5], "compilers") != compilers || (compilers == 0 && copies != 0))
                 {
                     throw Error($"Expected {compilers} compilers for {fields[2]} and no copies for no-ops.");
@@ -172,17 +207,16 @@ internal static class Comparison
 
             ## First request (round -1, n=1)
 
-            Session: cold driver and SDK Rebuild. The eight-column timer includes process launch;
-            the legacy seven-column timer starts after launch.
-            CLI: already primed by an unmeasured build; each request starts a new CLI process.
-            These are different lifecycles, not comparable cold starts.
+            Session: cold driver and SDK Rebuild. Only the legacy seven-column timer excludes process launch.
+            CLI fresh: initial build includes implicit restore. Other CLI controls are already primed.
+            Each CLI request starts a process. Shared caches and servers may already be warm.
 
-            | Variant | Lifecycle | Projects | Edit | Build ms | Through app exit ms |
-            |---|---|---:|---|---:|---:|
+            | Variant | Lifecycle | Layout | Projects | Edit | Build ms | Through app exit ms |
+            |---|---|---|---:|---|---:|---:|
             """);
         foreach (Series s in series)
         {
-            Console.WriteLine($"| {s.Name} | {(s.Cli ? "CLI" : "Session")} | {s.Projects} | {s.Edit} | " +
+            Console.WriteLine($"| {s.Name} | {(s.Cli ? "CLI" : "Session")} {s.Variant} | {s.Workload?.Layout ?? "unknown"} | {s.Projects} | {s.Edit} | " +
                 $"{s.Initial.Build} | {s.Initial.ThroughRun?.ToString() ?? "—"} |");
         }
 
@@ -199,8 +233,7 @@ internal static class Comparison
         foreach (Series s in series)
         {
             Series? baseline = s.Cli ? null : series.FirstOrDefault(b => b.Cli &&
-                b.Projects == s.Projects && b.Edit == s.Edit &&
-                b.Initial.ThroughRun.HasValue == s.Initial.ThroughRun.HasValue);
+                b.Projects == s.Projects && b.Edit == s.Edit && s.Workload != null && b.Workload == s.Workload);
             Row($"noop ({s.Edit})", s.Noops, baseline?.Noops);
             Row(s.Edit, s.Edits, baseline?.Edits);
 
@@ -216,10 +249,9 @@ internal static class Comparison
 
             Break-even estimates warm requests of just that case, or none if there is no saving:
             `ceil(max(0, session initial − CLI initial) / (CLI median − session median))`.
-            Uses the first CLI file matching
-            project count, edit class and CSV version. Neither warmup nor CLI priming is charged.
-            Check expected round count, final parity, source count, SDK, flags and environment separately;
-            CSVs cannot establish those controls. Do not generalize across workloads or edit classes.
+            Uses the first CLI file matching project and file counts, edit class, SDK and layout.
+            No automatic pairing for legacy CSVs lacking metadata. Neither warmup nor CLI priming is charged.
+            Verify final parity and environment separately. Do not generalize across workloads or edit classes.
             """);
     }
 

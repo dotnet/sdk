@@ -45,7 +45,15 @@ diagnostic passes](../README.md#explain-where-time-went) for MSBuild,
 managed runtime and OS attribution. Never pool profiler timings with
 latency samples. Use BenchmarkDotNet for isolated mechanisms only.
 
+Driver-only CPU and memory miss the out-of-process compiler. For an
+explicit compiler profile, start a [private server](../ProfileCompiler.cs)
+with a random name and use the SDK
+[task's `SharedCompilationId`](https://github.com/dotnet/roslyn/blob/main/src/Compilers/Core/MSBuildTask/ManagedCompiler.cs)
+to route the edits. Never find a process by name or shut down the machine's
+build servers. Validate the number of completed requests in the
+[server log](https://github.com/dotnet/roslyn/blob/main/src/Compilers/Server/VBCSCompiler/BuildServerController.cs);
+an idle trace after a client fell back would be misleading.
+
 Limitations: generated graphs are controls, not a stand-in for real solutions.
 Before expanding eligibility, also measure first open, restore, source and
-project changes, errors and recovery on representative repositories, and
-account for compiler-server CPU and resident memory outside the driver.
+project changes, errors and recovery on representative repositories.

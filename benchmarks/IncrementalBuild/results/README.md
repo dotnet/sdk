@@ -1,5 +1,25 @@
 # Benchmark ledger
 
+## First use and warm use together
+
+Fresh generated output trees, 18 projects, 802 sources, 20 warm pairs per
+variant. SDK 11.0.101, Linux x64, two CPUs, local ext4. Milliseconds from
+request through verified app exit. Initial numbers are single observations;
+warm pairs are median / nearest-rank p95. Server and OS caches were not reset.
+
+| Lifecycle | First request | No-op | Body edit |
+| --- | ---: | ---: | ---: |
+| [CLI -mt, restore on first use](fresh18.csv) | 1,926 | 648 / 911 | 677 / 1,077 |
+| [Resident journal + hosted, default layout](resident18.csv) | 2,259 | 21.6 / 25.2 | 35.7 / 44.9 |
+
+The session costs 332 ms more on first use in this sample. At these medians
+one subsequent method edit saves 642 ms, enough to repay it. This is not a
+claim about a cold machine. Both alternatives pay to launch the app. The
+warm build-only body medians were 654 and 14.2 ms. Reproduce with `--baseline
+fresh` and `--journal --hosted`, each with `--rounds 20`, then `report` on
+the two CSVs. New files include workload metadata; automatic comparison
+requires the same graph size, source count, SDK, edit and output layout.
+
 ## Developer feedback
 
 20 measured rounds each, 18 projects, 802 sources, C# runner. Median / p95
@@ -22,6 +42,22 @@ startup. App launch now costs more than the median body build. Common
 output reduced writes but **regressed p95** in this 18-project sample;
 it is not a universal win. Both public edits still fan out: do not skip
 compilation based on the apparent absence of callers.
+
+### Materialization at scale
+
+At `1ec6544`, `--journal --hosted --common-output --rounds 20`, same
+project/file counts as the original scale series and a separately verified
+SDK rebuild **using that layout**. Every shared edit deployed two files.
+
+| Projects | Initial build | No-op | Body | Through exit | Files compared |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| [18](common18.csv) | 2,332 | 0.21 / 0.28 | 11 / 26 | 34 / 48 | 75 |
+| [200](common200.csv) | 16,297 | 0.18 / 0.61 | 13 / 18 | 74 / 83 | 803 |
+| [1,000](common1000.csv) | 74,421 | 0.21 / 0.31 | 16 / 33 | 148 / 178 | 4,003 |
+
+At 1,000 projects, launching and executing the app now dominates feedback.
+This workload actually calls a method in each library; this is not a
+measurement of empty process startup. Keep the >70 s initial build visible.
 
 ## Initial build-only hill climb
 

@@ -17,6 +17,8 @@ internal sealed class CompilerHost(string project) : IBuildEngine
     private static readonly string s_directory = typeof(CompilerHost).Assembly
         .GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == "CompilerDirectory").Value!;
 
+    internal static string ServerPath => Path.Combine(s_directory, "bincore", "VBCSCompiler.dll");
+
     public static bool TryLoad(string compiler)
     {
         string task = Path.Combine(s_directory, "Microsoft.Build.Tasks.CodeAnalysis.dll");
@@ -42,6 +44,7 @@ internal sealed class CompilerHost(string project) : IBuildEngine
                 NoConfig = true,
                 NoLogo = true,
                 ResponseFiles = [new TaskItem(response)],
+                SharedCompilationId = Environment.GetEnvironmentVariable("BUILD_LAB_COMPILER_PIPE"),
                 UseSharedCompilation = true
             };
             return task.Execute() ? 0 : 1;

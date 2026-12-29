@@ -27,14 +27,16 @@ internal sealed class PhaseLog
 internal static class Diagnostics
 {
     private static readonly string[] s_collectors = ["phases", "msbuild", "trace", "counters", "perf", "strace", "ebpf"];
+    private static readonly string[] s_compilerCollectors = ["compiler-trace", "compiler-counters", "compiler-perf"];
 
     public static int Collect(Workload app, List<string> switches, int rounds, string output, string[]? collectors)
     {
-        collectors ??= s_collectors;
-        if (collectors.Except(s_collectors).Any() || collectors.Distinct().Count() != collectors.Length ||
+        string[] available = switches.Contains("--hosted") ? [.. s_collectors, .. s_compilerCollectors] : s_collectors;
+        collectors ??= available;
+        if (collectors.Except(available).Any() || collectors.Distinct().Count() != collectors.Length ||
             Path.Exists(output))
         {
-            Console.Error.WriteLine($"Use a new output directory and distinct collectors from {string.Join(",", s_collectors)}.");
+            Console.Error.WriteLine($"Use a new output directory and distinct collectors from {string.Join(",", available)}.");
             return 2;
         }
         if (OperatingSystem.IsLinux())
@@ -72,7 +74,7 @@ internal static class Diagnostics
             }
             File.WriteAllText(Path.Combine(output, "manifest.json"), JsonSerializer.Serialize(new
             {
-                app.Projects, rounds, switches, collectors, status,
+                app.Projects, app.Files, app.SdkVersion, rounds, switches, collectors, status,
                 Runtime = Environment.Version.ToString(), Environment.ProcessorCount,
                 OS = Environment.OSVersion.ToString()
             }, new JsonSerializerOptions { WriteIndented = true }));
@@ -83,7 +85,8 @@ internal static class Diagnostics
     private static void ProfileSession(Workload app, List<string> switches, int rounds, string directory, string name)
     {
         string tag = "lab" + Guid.NewGuid().ToString("N")[..12];
-        using var session = new Session(app, switches, name == "ebpf" ? tag : null);
+        using var server = name.StartsWith("compiler-", StringComparison.Ordinal) ? new ProfileCompiler(directory) : null;
+        using var session = new Session(app, switches, name == "ebpf" ? tag : null, server?.Pipe);
         app.Edit(1);
         bool phases = name == "phases";
         List<object> events = [];
@@ -91,12 +94,18 @@ internal static class Diagnostics
         rows.WriteLine("round,case,driver_ms,compilers,copies");
         Request(-1, "planned", null);
         app.Verify();
+        server?.Start();
         app.Edit(2);
         Request(0, "compile", 1);
         app.Verify();
 
-        using var collector = phases ? null : new Collector(name, directory, session.Id, tag);
+        using var collector = phases ? null : new Collector(server == null ? name : name["compiler-".Length..],
+            directory, server?.Id ?? session.Id, tag);
         collector?.Attach();
+        using var driver = Process.GetProcessById(session.Id);
+        using var compiler = server == null ? null : Process.GetProcessById(server.Id);
+        TimeSpan driverStart = driver.TotalProcessorTime;
+        TimeSpan? compilerStart = compiler?.TotalProcessorTime;
         for (int i = 1; i <= rounds; i++)
         {
             Request(i, "noop", 0);
@@ -104,7 +113,17 @@ internal static class Diagnostics
             Request(i, "compile", 1);
             app.Verify();
         }
+        driver.Refresh();
+        compiler?.Refresh();
+        File.WriteAllText(Path.Combine(directory, "resources.json"), JsonSerializer.Serialize(new
+        {
+            DriverCpuMs = (driver.TotalProcessorTime - driverStart).TotalMilliseconds,
+            DriverWorkingSetBytes = driver.WorkingSet64,
+            CompilerCpuMs = (compiler?.TotalProcessorTime - compilerStart)?.TotalMilliseconds,
+            CompilerWorkingSetBytes = compiler?.WorkingSet64
+        }));
         session.Dispose();
+        server?.Shutdown(rounds + 1);
         collector?.Finish();
         if (phases)
         {
@@ -147,7 +166,7 @@ internal sealed class Collector(string name, string directory, int pid, string t
         }
         string[] command = name switch
         {
-            "trace" => ["dotnet-trace", "collect", "-p", id, "--profile", "dotnet-common,dotnet-sampled-thread-time", "-o", "driver.nettrace"],
+            "trace" => ["dotnet-trace", "collect", "-p", id, "--profile", "dotnet-common,dotnet-sampled-thread-time", "-o", "process.nettrace"],
             "counters" => ["dotnet-counters", "collect", "-p", id, "--counters", "System.Runtime", "-o", "runtime.csv"],
             "strace" => ["strace", "-f", "-c", "-p", id, "-o", "syscalls.txt"],
             "perf" => ["perf", "stat", "-p", id, "-x,", "-e", "task-clock,context-switches,cpu-migrations,page-faults", "-o", "perf.csv"],
@@ -213,7 +232,7 @@ internal sealed class Collector(string name, string directory, int pid, string t
         _tool.WaitForExit(); // Drain both redirected streams.
         bool hasData = name switch
         {
-            "trace" => new FileInfo(Path.Combine(directory, "driver.nettrace")).Length > 0,
+            "trace" => new FileInfo(Path.Combine(directory, "process.nettrace")).Length > 0,
             "counters" => File.ReadLines(Path.Combine(directory, "runtime.csv")).Skip(1).Any(),
             "strace" => File.ReadAllText(Path.Combine(directory, "syscalls.txt")).Contains("total"),
             "perf" => File.ReadLines(Path.Combine(directory, "perf.csv")).Any(l => l.Contains(",task-clock,") && char.IsDigit(l[0])),

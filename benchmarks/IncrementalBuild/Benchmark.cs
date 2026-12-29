@@ -18,7 +18,7 @@ internal static class Benchmark
         string[]? collectors = null;
         bool check = false;
         List<string> switches = [];
-        string[]? baseline = null;
+        string? baseline = null;
         for (int i = 0; i < args.Length; i++)
         {
             switch (args[i])
@@ -33,14 +33,8 @@ internal static class Benchmark
                     edit = args[++i];
                     break;
                 case "--hosted" or "--journal" or "--common-output": switches.Add(args[i]); break;
-                case "--baseline" when i + 1 < args.Length:
-                    baseline = args[++i] switch
-                    {
-                        "default" => ["--no-restore"],
-                        "mt" => ["-mt", "--no-restore"],
-                        "restore" => ["-mt"],
-                        _ => throw new ArgumentException("Use --baseline default, mt or restore.")
-                    };
+                case "--baseline" when i + 1 < args.Length && args[i + 1] is "default" or "mt" or "restore" or "fresh":
+                    baseline = args[++i];
                     break;
                 default:
                     Console.Error.WriteLine($"Invalid benchmark argument: {args[i]}");
@@ -71,7 +65,10 @@ internal static class Benchmark
             }
             if (baseline != null)
             {
-                app.Sdk();
+                if (baseline != "fresh")
+                {
+                    app.Sdk();
+                }
                 Measure(app, null, baseline, rounds, edit);
             }
             else
@@ -94,9 +91,12 @@ internal static class Benchmark
         }
     }
 
-    private static void Measure(Workload app, Session? session, string[]? baseline, int rounds, string edit)
+    private static void Measure(Workload app, Session? session, string? baseline, int rounds, string edit)
     {
-        Console.WriteLine("projects,round,case,wall_ms,driver_ms,compilers,copies,through_run_ms");
+        Console.WriteLine(Comparison.CurrentHeader);
+        string layout = app.CommonOutput ? "common" : "default";
+        string variant = baseline ?? session!.Variant;
+        string metadata = $"{app.Files},{layout},{variant},{rounds},{app.SdkVersion}";
         Dictionary<string, List<double>> samples = new() { ["noop"] = [], [edit] = [], ["through_run"] = [] };
         Record(-1, "initial", "planned", null);
         for (int i = 0; i <= rounds; i++)
@@ -117,8 +117,6 @@ internal static class Benchmark
             double p95 = values[(int)Math.Ceiling(.95 * rounds) - 1];
             Console.Error.WriteLine($"{name}: n={rounds} median={median:F2} ms p95={p95:F2} ms");
         }
-        app.Parity();
-
         void Record(int index, string name, string mode, int? compilers)
         {
             long start = Stopwatch.GetTimestamp();
@@ -133,12 +131,24 @@ internal static class Benchmark
             }
             else
             {
-                app.Sdk(baseline!);
+                app.Sdk(baseline switch
+                {
+                    "default" => ["--no-restore"],
+                    "restore" => ["-mt"],
+                    "fresh" when index == -1 => ["-mt"],
+                    "mt" or "fresh" => ["-mt", "--no-restore"],
+                    _ => throw new InvalidOperationException("Unknown CLI baseline.")
+                });
             }
             double elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
             app.Verify();
             double throughRun = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-            Console.WriteLine($"{app.Projects},{index},{name},{elapsed:F3},{result?.Milliseconds},{result?.Compilers},{result?.Copies},{throughRun:F3}");
+            // An interrupted or parity-failing series must not look complete to the report.
+            if (index == rounds && name == edit)
+            {
+                app.Parity();
+            }
+            Console.WriteLine($"{app.Projects},{index},{name},{elapsed:F3},{result?.Milliseconds},{result?.Compilers},{result?.Copies},{throughRun:F3},{metadata}");
             if (index > 0)
             {
                 samples[name].Add(elapsed);
@@ -228,10 +238,12 @@ internal static class Benchmark
     }
 }
 
-internal sealed class Session(Workload app, List<string> switches, string? threadTag = null) : IDisposable
+internal sealed class Session(Workload app, List<string> switches, string? threadTag = null, string? compilerPipe = null) : IDisposable
 {
     private Process? _process;
     public int Id => (_process ?? throw new InvalidOperationException("Start the session first.")).Id;
+    public string Variant => (switches.Contains("--journal") ? "journal" : "scan") +
+        (switches.Contains("--hosted") ? "-hosted" : "-external");
 
     public BuildResult Request(string mode, int? compilers = null, bool success = true, bool profile = false)
     {
@@ -251,6 +263,10 @@ internal sealed class Session(Workload app, List<string> switches, string? threa
             if (threadTag != null)
             {
                 start.Environment["BUILD_LAB_THREAD"] = threadTag;
+            }
+            if (compilerPipe != null)
+            {
+                start.Environment["BUILD_LAB_COMPILER_PIPE"] = compilerPipe;
             }
             _process = Process.Start(start)!;
         }
