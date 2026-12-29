@@ -55,6 +55,28 @@ one generated class per library. Scaling changes the fan-out and entry point.
 For 1,000 projects use `--projects 1000 --files 1000 --rounds 20` (1,002
 sources); 200 projects use `--projects 200 --rounds 20` (802 sources).
 
+## Attribution, not latency
+
+Separate [diagnostic passes](diagnostics18/manifest.json) on 18 projects:
+
+- [MSBuild](diagnostics18/summary.json) evaluated 18 projects and ran
+  2,452 targets, 1,506 tasks and zero Csc calls on a no-op. A method edit
+  ran 1,525 tasks and one Csc. The logger's inclusive times overlap.
+- Across 20 warm pairs the [driver](diagnostics18/phases.csv) spent 221 ms
+  in compilation (including the server round trip), 51 ms deploying and
+  20 ms validating. Validation allocated 1.91 MB in the driver. Detection
+  across all 40 requests took 3.7 ms. Profiling changes these costs.
+- [strace](diagnostics18/syscalls.txt) counted 720 `copy_file_range` and
+  720 `rename` calls, plus 720 failed `unlink` attempts. The independent
+  [eBPF](diagnostics18/ebpf.txt) main-thread pass also observed 720 renames.
+  That's 36 deployed files per edit for one changed project. Test changing
+  the output contract before tuning the copy loop.
+- [perf](diagnostics18/perf.csv) measured 243 ms driver task-clock.
+  [Runtime counters](diagnostics18/runtime.csv) sampled a 77-81 MB working
+  set, not a peak or total for all processes. EventPipe sampled stacks
+  showed mostly waiting, including time between requests. Hardware cycles
+  and instructions weren't available on this VM; no hardware PMU claim.
+
 ## Other approaches
 
 - Initial manual compiler replay: 135 ms median with a known edit. Rejected

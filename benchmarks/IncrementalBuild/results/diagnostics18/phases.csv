@@ -1,0 +1,7 @@
+"phase","occurrences","total_us","allocated_bytes"
+"compile",20,221477,587296
+"contract",20,860,193760
+"deploy",20,50599,569840
+"detect",40,3725,54560
+"schedule",40,383,20480
+"validate",20,20467,1912800

@@ -21,6 +21,7 @@ dotnet "$driver" measure --journal --hosted --rounds 25 > hosted.csv
 dotnet "$driver" measure --rounds 25 --baseline mt > msbuild.csv
 dotnet "$driver" measure --journal --hosted --edit constant > constant.csv
 dotnet "$driver" measure --journal --hosted --edit api > api.csv
+dotnet "$driver" report msbuild.csv hosted.csv api.csv constant.csv
 dotnet "$driver" /absolute/path/to/App.csproj --journal --hosted
 ```
 
@@ -71,6 +72,45 @@ method name and `constant` changes an inlined value. Each is a separate run.
 instant and ends after launching the app with `dotnet`, waiting for exit
 and checking its answer. Neither includes writing the edit.
 
+## Explain where time went
+
+Run profiles separately from the scorecard. Use a **new local directory**
+outside the checkout. Raw traces, logs and binlogs may include local paths,
+environment and project data. Don't publish them.
+
+```bash
+dotnet "$driver" measure --journal --hosted --profile "$PWD/profiles" --rounds 20
+dotnet-trace report profiles/trace/driver.nettrace topN
+dotnet "$driver" measure --journal --hosted --profile "$PWD/large" \
+  --projects 200 --rounds 20 --collect phases,msbuild
+```
+
+`--collect` defaults to all rows below. Each runs separately, **not** as
+simultaneous probes. The [collector](Diagnostics.cs) starts fresh sessions
+against the same generated source tree; the MSBuild pass uses the CLI
+instead. `manifest.json` records settings and pass status. A missing tool,
+denied attach or empty capture fails the run after attempting other passes.
+Use `--collect` to request only available tools. No privilege escalation,
+host-wide perf recording or automatic installation.
+
+| Pass | Output and scope |
+| --- | --- |
+| `phases` | `timeline.json` for a local Chrome trace viewer. Request, planning, compilation, reference check, deployment and validation with driver allocation deltas. |
+| `msbuild` | `-mt --no-restore` no-op and edit after priming: binlogs, evaluation TSVs, performance summaries and [aggregate counts](MSBuildDiagnostics.cs). Durations overlap. |
+| `trace` | `dotnet-trace` 11: sampled thread time and runtime events, including waits. Not CPU percentages. |
+| `counters` | `dotnet-counters` 11: `System.Runtime` CSV at one-second intervals. Use enough rounds to cover several samples. |
+| `perf` | Linux `perf stat`: task-clock, context switches, migrations and faults. No hardware PMU required. |
+| `strace` | Linux `strace -f -c` syscall aggregate, not filenames. Expect large perturbation. |
+| `ebpf` | Linux `bpftrace`: open/read/write/rename/unlink entry counts on the driver's uniquely labeled main thread, not all threads. Requires syscall tracepoints and BPF permission. |
+
+Put requested tools on `PATH`. External tools attach to **our warm driver**
+after its first edit, then detach at exit. They include idle time during app
+verification and shutdown work. They do not profile the separate compiler
+server, SDK startup or application process. Do not sum these independent
+passes or substitute them for uninstrumented wall time. For narrow
+implementation questions use [BenchmarkDotNet](Micro/README.md); remeasure
+the complete workflow before accepting an optimization.
+
 ## Scorecard
 
 | Gate | Acceptance criterion |
@@ -96,5 +136,6 @@ fallbacks, not just wins.
 - [001: Retain MSBuild as the planner](decisions/001-planner.md)
 - [002: Drain file notifications at the request boundary](decisions/002-journal.md)
 - [003: Reuse the SDK compiler task and precompute deployment](decisions/003-hosted.md)
+- [004: Model observable values and measure the developer loop](decisions/004-observability.md)
 
 See the [benchmark ledger](results/README.md) for raw data and tradeoffs.

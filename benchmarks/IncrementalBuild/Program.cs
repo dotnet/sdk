@@ -9,6 +9,10 @@ if (args is ["measure", ..])
 {
     return Benchmark.Run(args[1..]);
 }
+if (args is ["report", ..])
+{
+    return Comparison.Run(args[1..]);
+}
 
 bool journal = args.Contains("--journal");
 bool hosted = args.Contains("--hosted");
@@ -21,27 +25,32 @@ if (args.Length == 0 || args.Skip(1).Any(a => a is not ("--journal" or "--hosted
 
 string entry = Path.GetFullPath(args[0]);
 Environment.CurrentDirectory = Path.GetDirectoryName(entry)!;
+if (OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("BUILD_LAB_THREAD") is string tag)
+{
+    File.WriteAllText("/proc/thread-self/comm", tag);
+}
 BuildPlan? plan = null;
 try
 {
     while (Console.ReadLine() is { } request && request != "quit")
     {
-        if (request != "build")
+        if (request is not ("build" or "profile"))
         {
             Console.Error.WriteLine("Expected build or quit.");
             return 2;
         }
 
         var watch = Stopwatch.StartNew();
+        PhaseLog? log = request == "profile" ? new() : null;
         BuildResult result;
         try
         {
-            result = plan?.Execute() ?? new("plan");
+            result = plan?.Execute(log) ?? new("plan");
             if (result.Mode == "plan")
             {
                 plan?.Dispose();
                 plan = null;
-                (plan, result) = BuildPlan.Create(entry, journal, hosted);
+                (plan, result) = BuildPlan.Create(entry, journal, hosted, log);
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Xml.XmlException)
@@ -59,7 +68,7 @@ try
         Console.WriteLine(JsonSerializer.Serialize(result with
         {
             Journal = plan?.UsingJournal ?? false, Hosted = plan?.Hosted ?? false,
-            Milliseconds = watch.Elapsed.TotalMilliseconds
+            Milliseconds = watch.Elapsed.TotalMilliseconds, Phases = log?.Phases
         }));
     }
 }

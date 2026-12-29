@@ -1,0 +1,58 @@
+{
+  "ProjectCount": 18,
+  "Scope": "Instrumented dotnet build -mt --no-restore. CliWallMs excludes verification. InclusiveMs sums rounded MSBuild PerformanceSummary rows; times are nonexclusive and overlap across nesting and parallel work. Csc and Copy are included in Tasks. Copy calls count task invocations, not files copied.",
+  "Noop": {
+    "CliWallMs": 1247.2419,
+    "ProjectEvaluations": {
+      "Calls": 18,
+      "InclusiveMs": 964
+    },
+    "Projects": {
+      "Calls": 133,
+      "InclusiveMs": 1818
+    },
+    "Targets": {
+      "Calls": 2452,
+      "InclusiveMs": 1846
+    },
+    "Tasks": {
+      "Calls": 1506,
+      "InclusiveMs": 1525
+    },
+    "Csc": {
+      "Calls": 0,
+      "InclusiveMs": 0
+    },
+    "Copy": {
+      "Calls": 53,
+      "InclusiveMs": 11
+    }
+  },
+  "Body": {
+    "CliWallMs": 1304.4956,
+    "ProjectEvaluations": {
+      "Calls": 18,
+      "InclusiveMs": 989
+    },
+    "Projects": {
+      "Calls": 133,
+      "InclusiveMs": 2115
+    },
+    "Targets": {
+      "Calls": 2452,
+      "InclusiveMs": 2050
+    },
+    "Tasks": {
+      "Calls": 1525,
+      "InclusiveMs": 1812
+    },
+    "Csc": {
+      "Calls": 1,
+      "InclusiveMs": 15
+    },
+    "Copy": {
+      "Calls": 53,
+      "InclusiveMs": 13
+    }
+  }
+}

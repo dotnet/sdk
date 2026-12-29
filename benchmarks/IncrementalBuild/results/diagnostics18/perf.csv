@@ -1,0 +1,6 @@
+# started on Tue Dec 29 10:03:03 2026
+
+242.92,msec,task-clock,242919889,100.00,0.243,CPUs utilized
+626,,context-switches,242919889,100.00,2.577,K/sec
+111,,cpu-migrations,242919889,100.00,456.941,/sec
+1846,,page-faults,242919889,100.00,7.599,K/sec

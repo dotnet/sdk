@@ -2,7 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Diagnostics;
-using System.Security.Cryptography;
+using static IncrementalBuild.Deployment;
 
 namespace IncrementalBuild;
 
@@ -11,6 +11,8 @@ internal record BuildResult(string Mode, int ExitCode = 0, int? Compilers = null
     public bool Journal { get; init; }
     public bool Hosted { get; init; }
     public double Milliseconds { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<Phase>? Phases { get; init; }
 }
 
 internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture) : IDisposable
@@ -29,7 +31,7 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
     public bool UsingJournal => _journal != null;
     public bool Hosted { get; private set; }
 
-    public static (BuildPlan? Plan, BuildResult Result) Create(string entry, bool journal, bool hosted)
+    public static (BuildPlan? Plan, BuildResult Result) Create(string entry, bool journal, bool hosted, PhaseLog? log)
     {
         List<ProjectGraph>? graph = ProjectGraph.Read(entry);
         if (graph == null)
@@ -46,9 +48,11 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
                 return (null, new("fallback", Run(Environment.CurrentDirectory, "build", entry, "--tl:off", "-v:q")));
             }
 
+            log?.Mark("discover");
             int code = Run(Environment.CurrentDirectory, "build", entry, "-t:Rebuild", "--tl:off", "-v:q",
                 "-p:ProvideCommandLineArgs=true", $"-p:CaptureRoot={plan.CapturePath}",
                 $"-p:CustomAfterMicrosoftCommonTargets={Path.Combine(AppContext.BaseDirectory, "Capture.targets")}");
+            log?.Mark("sdk-rebuild");
             if (code != 0)
             {
                 return (null, new("sdk", code));
@@ -67,6 +71,7 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
                 return (null, new("invalidated", 1));
             }
 
+            log?.Mark("snapshot");
             if (!plan.LoadActions())
             {
                 Console.Error.WriteLine("Unsupported compiler layout. Not retaining the plan.");
@@ -82,6 +87,7 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
                     Console.Error.WriteLine("Compiler does not match driver SDK. Using the external client.");
                 }
             }
+            log?.Mark("load-plan");
             keep = true;
             return (plan, new("planned"));
         }
@@ -150,13 +156,14 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
         return true;
     }
 
-    public BuildResult Execute()
+    public BuildResult Execute(PhaseLog? log)
     {
         if (!ReadChanges(out var changed))
         {
             return new("plan");
         }
 
+        log?.Mark("detect");
         if (changed.Count == 0)
         {
             return new("noop", 0, 0, 0);
@@ -178,9 +185,11 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
             }
 
             compilers++;
+            log?.Mark("schedule");
             int code = Hosted
                 ? new CompilerHost(action.Project.FileName).Compile(action.Response)
                 : Run(action.Project.DirectoryPath, action.Compiler, "/shared", "/nologo", "/noconfig", "@" + action.Response);
+            log?.Mark("compile", action.Project.Name);
             if (code != 0)
             {
                 return new("compile", code, compilers, copies);
@@ -196,6 +205,7 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
                 contracts.Add(action.Project.FileName);
             }
 
+            log?.Mark("contract", action.Project.Name);
             foreach (string destination in action.Destinations)
             {
                 Replace(action.Assembly, destination);
@@ -205,13 +215,16 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
                 writes.Add(pdb);
                 copies += 2;
             }
+            log?.Mark("deploy", action.Project.Name);
         }
 
+        log?.Mark("schedule");
         if (!ReadChanges(out var written) || !written.IsSubsetOf(writes))
         {
             Console.Error.WriteLine("Inputs changed during compilation. Retry the build.");
             return new("invalidated", 1, compilers, copies);
         }
+        log?.Mark("validate");
         return new("compile", 0, compilers, copies);
     }
 
@@ -257,20 +270,6 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
             }
         }
         return true;
-    }
-
-    private static void Replace(string source, string destination)
-    {
-        string temp = destination + "." + Guid.NewGuid().ToString("N");
-        try
-        {
-            File.Copy(source, temp);
-            File.Move(temp, destination, overwrite: true);
-        }
-        finally
-        {
-            File.Delete(temp);
-        }
     }
 
     private static bool IsOutput(ProjectGraph project, string path) =>
@@ -339,18 +338,16 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture)
                     }
                     else
                     {
+                        if (!ProjectGraph.IsSupportedInput(path))
+                        {
+                            return false;
+                        }
                         snapshot[path] = Digest(path);
                     }
                 }
             }
         }
         return true;
-    }
-
-    private static byte[] Digest(string path)
-    {
-        using var file = File.OpenRead(path);
-        return SHA256.HashData(file);
     }
 
     private static IEnumerable<string> Changes(Dictionary<string, byte[]> old, Dictionary<string, byte[]> next) =>

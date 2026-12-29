@@ -12,15 +12,36 @@ internal sealed record ProjectGraph(string FileName, HashSet<string> Dependencie
     public string DirectoryPath => Path.GetDirectoryName(FileName)!;
     public string Name => Path.GetFileNameWithoutExtension(FileName);
 
+    // The SDK can derive a resource's manifest name from the first type in its
+    // sibling .cs file. A cached compiler command cannot replay that decision.
+    public static bool IsSupportedInput(string path) =>
+        !path.EndsWith(".resx", StringComparison.OrdinalIgnoreCase) &&
+        !path.EndsWith(".csproj.user", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsLiteralPath(string path) =>
+        path.Length > 0 && path == path.Trim() &&
+        path.IndexOfAny([';', '$', '%', '@', '*', '?', '"', '\n', '\r']) < 0;
+
     public static List<ProjectGraph>? Read(string entry)
     {
         var graph = new List<ProjectGraph>();
         var visited = new HashSet<string>();
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (!Visit(entry) || graph.Any(p => graph.Any(q =>
-            q != p && q.DirectoryPath.StartsWith(p.DirectoryPath + Path.DirectorySeparatorChar, StringComparison.Ordinal))))
+        var directories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!Visit(entry))
         {
             return null;
+        }
+
+        foreach (string directory in directories)
+        {
+            for (string? parent = Path.GetDirectoryName(directory); parent != null; parent = Path.GetDirectoryName(parent))
+            {
+                if (directories.Contains(parent))
+                {
+                    return null;
+                }
+            }
         }
 
         return graph;
@@ -33,8 +54,8 @@ internal sealed record ProjectGraph(string FileName, HashSet<string> Dependencie
             }
 
             var project = new ProjectGraph(path, []);
-            if (!names.Add(project.Name) || !File.Exists(path) || !path.EndsWith(".csproj", StringComparison.Ordinal)
-                || path.IndexOfAny([';', '$', '%', '*', '?', '"', '\n', '\r']) >= 0)
+            if (!names.Add(project.Name) || !directories.Add(project.DirectoryPath) ||
+                !File.Exists(path) || !path.EndsWith(".csproj", StringComparison.Ordinal) || !IsLiteralPath(path))
             {
                 return false;
             }
@@ -73,8 +94,11 @@ internal sealed record ProjectGraph(string FileName, HashSet<string> Dependencie
                     }
                     else
                     {
+                        // Reject item lists and expressions before ".." normalization
+                        // can erase them and leave a different, apparently valid path.
                         if (child.Name != "ProjectReference" || child.Attributes().Count() != 1 ||
-                            (string?)child.Attribute("Include") is not { Length: > 0 } include)
+                            !string.IsNullOrWhiteSpace(child.Value) ||
+                            (string?)child.Attribute("Include") is not string include || !IsLiteralPath(include))
                         {
                             return false;
                         }

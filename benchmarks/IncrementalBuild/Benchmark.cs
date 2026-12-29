@@ -14,6 +14,8 @@ internal static class Benchmark
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         int projects = 18, files = 800, rounds = 25;
         string edit = "body";
+        string? profile = null;
+        string[]? collectors = null;
         bool check = false;
         List<string> switches = [];
         string[]? baseline = null;
@@ -25,6 +27,8 @@ internal static class Benchmark
                 case "--files" when i + 1 < args.Length && int.TryParse(args[i + 1], out files): i++; break;
                 case "--rounds" when i + 1 < args.Length && int.TryParse(args[i + 1], out rounds): i++; break;
                 case "--check": check = true; break;
+                case "--profile" when i + 1 < args.Length: profile = Path.GetFullPath(args[++i]); break;
+                case "--collect" when i + 1 < args.Length: collectors = args[++i].Split(','); break;
                 case "--edit" when i + 1 < args.Length && args[i + 1] is "body" or "api" or "constant":
                     edit = args[++i];
                     break;
@@ -44,10 +48,12 @@ internal static class Benchmark
             }
         }
         if (rounds < 1 || files < 1 || (projects != 1 && (projects < 3 || projects - 2 > files)) ||
-            (check && projects == 1) || (baseline != null && (check || switches.Count != 0)))
+            (check && projects == 1) || (baseline != null && (check || switches.Count != 0)) ||
+            (profile == null && collectors != null) || (profile != null && (check || baseline != null || edit != "body")))
         {
             Console.Error.WriteLine("Choose positive counts, 1 or 3+ projects with a file per library, " +
-                "and a multi-project session for --check. Baselines cannot use session options.");
+                "and a multi-project session for --check. Baselines cannot use session options. " +
+                "--collect requires --profile; profiling requires a body-edit session without --check.");
             return 2;
         }
 
@@ -58,6 +64,10 @@ internal static class Benchmark
         try
         {
             var app = new Workload(root.FullName, projects, files);
+            if (profile != null)
+            {
+                return Diagnostics.Collect(app, switches, rounds, profile, collectors);
+            }
             if (baseline != null)
             {
                 app.Sdk();
@@ -188,6 +198,7 @@ internal static class Benchmark
         File.WriteAllText(Path.Combine(nested, "Other.cs"), "public class SomethingElse {}");
         session.Request("compile", 1);
         app.Verify();
+        EligibilityChecks.Run(app, session);
         string props = Path.Combine(app.Root, "Directory.Build.props");
         File.WriteAllText(props, "<Project />");
         session.Request("fallback");
@@ -205,11 +216,12 @@ internal static class Benchmark
     }
 }
 
-internal sealed class Session(Workload app, List<string> switches) : IDisposable
+internal sealed class Session(Workload app, List<string> switches, string? threadTag = null) : IDisposable
 {
     private Process? _process;
+    public int Id => (_process ?? throw new InvalidOperationException("Start the session first.")).Id;
 
-    public BuildResult Request(string mode, int? compilers = null, bool success = true)
+    public BuildResult Request(string mode, int? compilers = null, bool success = true, bool profile = false)
     {
         if (_process == null)
         {
@@ -224,9 +236,13 @@ internal sealed class Session(Workload app, List<string> switches) : IDisposable
             {
                 start.ArgumentList.Add(option);
             }
+            if (threadTag != null)
+            {
+                start.Environment["BUILD_LAB_THREAD"] = threadTag;
+            }
             _process = Process.Start(start)!;
         }
-        _process.StandardInput.WriteLine("build");
+        _process.StandardInput.WriteLine(profile ? "profile" : "build");
         _process.StandardInput.Flush();
         string line = _process.StandardOutput.ReadLine() ?? throw new EndOfStreamException("Build session terminated.");
         var result = JsonSerializer.Deserialize<BuildResult>(line) ?? throw new InvalidDataException(line);
@@ -245,6 +261,7 @@ internal sealed class Session(Workload app, List<string> switches) : IDisposable
         if (_process != null)
         {
             using var process = _process;
+            _process = null;
             process.StandardInput.Close();
             if (!process.WaitForExit(15000))
             {

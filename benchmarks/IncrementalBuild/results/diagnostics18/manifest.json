@@ -1,0 +1,29 @@
+{
+  "Projects": 18,
+  "rounds": 20,
+  "switches": [
+    "--journal",
+    "--hosted"
+  ],
+  "collectors": [
+    "phases",
+    "msbuild",
+    "trace",
+    "counters",
+    "perf",
+    "strace",
+    "ebpf"
+  ],
+  "status": {
+    "phases": "collected",
+    "msbuild": "collected",
+    "trace": "collected",
+    "counters": "collected",
+    "perf": "collected",
+    "strace": "collected",
+    "ebpf": "collected"
+  },
+  "Runtime": "11.0.1",
+  "ProcessorCount": 2,
+  "OS": "Unix 6.12.121.1"
+}
