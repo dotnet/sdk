@@ -1,0 +1,121 @@
+// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
+
+using System.Diagnostics;
+using System.Security.Cryptography;
+
+namespace IncrementalBuild;
+
+internal sealed class Workload
+{
+    private readonly string _framework;
+    private readonly int _factor;
+    private int _expected;
+
+    public string Root { get; }
+    public string Entry { get; }
+    public string Source { get; }
+    public string Output { get; }
+    public int Projects { get; }
+
+    public Workload(string root, int projects, int files)
+    {
+        Root = root;
+        Projects = projects;
+        _framework = $"net{Dotnet("--version").Split('.')[0]}.0";
+        string[] libraries = [.. Enumerable.Range(0, Math.Max(0, projects - 2)).Select(i => $"Library{i}")];
+        if (libraries.Length > 0)
+        {
+            Project("Shared", []);
+            foreach (string library in libraries)
+            {
+                Project(library, ["Shared"]);
+            }
+        }
+        Entry = Project("App", libraries);
+        Source = Path.Combine(root, projects == 1 ? "App" : "Shared", "Value.cs");
+        Output = Path.Combine(root, "App", "bin", "Debug", _framework);
+        Edit(1);
+        for (int i = 0; i < files; i++)
+        {
+            string folder = projects == 1 ? "App" : libraries[i % libraries.Length];
+            File.WriteAllText(Path.Combine(root, folder, $"C{i}.cs"),
+                $"public static class C{i} {{ public static int F() => Value.Read() + Value.K; }}");
+        }
+        _factor = Math.Max(1, libraries.Length);
+        string calls = string.Join("+", Enumerable.Range(0, _factor).Select(i => $"C{i}.F()"));
+        File.WriteAllText(Path.Combine(root, "App", "Program.cs"), $"System.Console.WriteLine({calls});");
+    }
+
+    private string Project(string name, string[] references)
+    {
+        string folder = Directory.CreateDirectory(Path.Combine(Root, name)).FullName;
+        string path = Path.Combine(folder, name + ".csproj");
+        string items = string.Concat(references.Select(p => $"<ProjectReference Include=\"../{p}/{p}.csproj\" />"));
+        string output = name == "App" ? "<OutputType>Exe</OutputType>" : "";
+        File.WriteAllText(path, $"""
+            <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup>{output}<TargetFramework>{_framework}</TargetFramework></PropertyGroup><ItemGroup>{items}</ItemGroup></Project>
+            """);
+        return path;
+    }
+
+    public void Edit(int value, int constant = 10, string extra = "", bool atomic = false)
+    {
+        _expected = value + constant;
+        string path = atomic ? Path.ChangeExtension(Source, ".tmp") : Source;
+        File.WriteAllText(path, $"public static class Value {{ public const int K = {constant}; " +
+            $"public static int Read() => {value}; {extra} }}\n");
+        if (atomic)
+        {
+            File.Move(path, Source, overwrite: true);
+        }
+    }
+
+    public void Verify()
+    {
+        string actual = Dotnet(Path.Combine(Output, "App.dll")).Trim();
+        if (actual != (_expected * _factor).ToString())
+        {
+            throw new InvalidDataException($"Expected {_expected * _factor}, got {actual}");
+        }
+    }
+
+    public void Parity()
+    {
+        var before = Artifacts();
+        Sdk("-t:Rebuild");
+        Verify();
+        var after = Artifacts();
+        var diff = before.Keys.Union(after.Keys).Where(p => before.GetValueOrDefault(p) != after.GetValueOrDefault(p));
+        if (after.Count == 0 || diff.Any())
+        {
+            throw new InvalidDataException($"Artifact mismatch: {string.Join(", ", diff)}");
+        }
+        Console.Error.WriteLine($"Matched {after.Count} artifacts against SDK Rebuild.");
+    }
+
+    private Dictionary<string, string> Artifacts() =>
+        Directory.EnumerateDirectories(Root).SelectMany(folder =>
+            Directory.EnumerateFiles(Path.Combine(folder, "bin", "Debug"), "*", SearchOption.AllDirectories)
+                .Concat(Directory.EnumerateFiles(Path.Combine(folder, "obj", "Debug", _framework, "ref"), "*.dll")))
+            .ToDictionary(p => p, p => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(p))));
+
+    public string Sdk(params string[] options) => Dotnet(["build", Entry, "--tl:off", "-v:q", .. options]);
+
+    private string Dotnet(params string[] args)
+    {
+        var start = new ProcessStartInfo("dotnet") { WorkingDirectory = Root, RedirectStandardOutput = true };
+        foreach (string arg in args)
+        {
+            start.ArgumentList.Add(arg);
+        }
+        using var process = Process.Start(start)!;
+        string output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        if (process.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"dotnet {string.Join(' ', args)} exited {process.ExitCode}: {output}");
+        }
+        return output;
+    }
+}

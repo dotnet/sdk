@@ -1,0 +1,260 @@
+// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
+
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json;
+
+namespace IncrementalBuild;
+
+internal static class Benchmark
+{
+    public static int Run(string[] args)
+    {
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        int projects = 18, files = 800, rounds = 25;
+        string edit = "body";
+        bool check = false;
+        List<string> switches = [];
+        string[]? baseline = null;
+        for (int i = 0; i < args.Length; i++)
+        {
+            switch (args[i])
+            {
+                case "--projects" when i + 1 < args.Length && int.TryParse(args[i + 1], out projects): i++; break;
+                case "--files" when i + 1 < args.Length && int.TryParse(args[i + 1], out files): i++; break;
+                case "--rounds" when i + 1 < args.Length && int.TryParse(args[i + 1], out rounds): i++; break;
+                case "--check": check = true; break;
+                case "--edit" when i + 1 < args.Length && args[i + 1] is "body" or "api" or "constant":
+                    edit = args[++i];
+                    break;
+                case "--hosted" or "--journal": switches.Add(args[i]); break;
+                case "--baseline" when i + 1 < args.Length:
+                    baseline = args[++i] switch
+                    {
+                        "default" => ["--no-restore"],
+                        "mt" => ["-mt", "--no-restore"],
+                        "restore" => ["-mt"],
+                        _ => throw new ArgumentException("Use --baseline default, mt or restore.")
+                    };
+                    break;
+                default:
+                    Console.Error.WriteLine($"Invalid benchmark argument: {args[i]}");
+                    return 2;
+            }
+        }
+        if (rounds < 1 || files < 1 || (projects != 1 && (projects < 3 || projects - 2 > files)) ||
+            (check && projects == 1) || (baseline != null && (check || switches.Count != 0)))
+        {
+            Console.Error.WriteLine("Choose positive counts, 1 or 3+ projects with a file per library, " +
+                "and a multi-project session for --check. Baselines cannot use session options.");
+            return 2;
+        }
+
+        Environment.SetEnvironmentVariable("DOTNET_ADD_GLOBAL_TOOLS_TO_PATH", "0");
+        Environment.SetEnvironmentVariable("DOTNET_CLI_TELEMETRY_OPTOUT", "1");
+        Environment.SetEnvironmentVariable("DOTNET_NOLOGO", "1");
+        var root = Directory.CreateTempSubdirectory("build-lab-");
+        try
+        {
+            var app = new Workload(root.FullName, projects, files);
+            if (baseline != null)
+            {
+                app.Sdk();
+                Measure(app, null, baseline, rounds, edit);
+            }
+            else
+            {
+                using var session = new Session(app, switches);
+                if (check)
+                {
+                    Check(app, session);
+                }
+                else
+                {
+                    Measure(app, session, null, rounds, edit);
+                }
+            }
+            return 0;
+        }
+        finally
+        {
+            root.Delete(recursive: true);
+        }
+    }
+
+    private static void Measure(Workload app, Session? session, string[]? baseline, int rounds, string edit)
+    {
+        Console.WriteLine("projects,round,case,wall_ms,driver_ms,compilers,copies,through_run_ms");
+        Dictionary<string, List<double>> samples = new() { ["noop"] = [], [edit] = [], ["through_run"] = [] };
+        Record(-1, "initial", "planned", null);
+        for (int i = 0; i <= rounds; i++)
+        {
+            Record(i, "noop", "noop", 0);
+            switch (edit)
+            {
+                case "body": app.Edit(100 + i); break;
+                case "api": app.Edit(1, extra: $"public static int Unused{i}() => 0;"); break;
+                case "constant": app.Edit(1, constant: 100 + i); break;
+            }
+            Record(i, edit, "compile", edit == "body" ? 1 : app.Projects);
+        }
+        foreach (var (name, values) in samples)
+        {
+            values.Sort();
+            double median = (values[(rounds - 1) / 2] + values[rounds / 2]) / 2;
+            double p95 = values[(int)Math.Ceiling(.95 * rounds) - 1];
+            Console.Error.WriteLine($"{name}: n={rounds} median={median:F2} ms p95={p95:F2} ms");
+        }
+        app.Parity();
+
+        void Record(int index, string name, string mode, int? compilers)
+        {
+            long start = Stopwatch.GetTimestamp();
+            BuildResult? result = null;
+            if (session != null)
+            {
+                result = session.Request(mode, compilers);
+            }
+            else
+            {
+                app.Sdk(baseline!);
+            }
+            double elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            app.Verify();
+            double throughRun = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            Console.WriteLine($"{app.Projects},{index},{name},{elapsed:F3},{result?.Milliseconds},{result?.Compilers},{result?.Copies},{throughRun:F3}");
+            if (index > 0)
+            {
+                samples[name].Add(elapsed);
+                if (name == edit)
+                {
+                    samples["through_run"].Add(throughRun);
+                }
+            }
+        }
+    }
+
+    private static void Check(Workload app, Session session)
+    {
+        session.Request("planned");
+        app.Verify();
+        session.Request("noop", 0);
+        DateTime stamp = File.GetLastWriteTimeUtc(app.Source);
+        app.Edit(2);
+        File.SetLastWriteTimeUtc(app.Source, stamp);
+        session.Request("compile", 1);
+        app.Verify();
+        File.SetLastWriteTimeUtc(app.Source, DateTime.UtcNow);
+        session.Request("noop", 0);
+        const string extra = "public static int Unused() => 0;";
+        app.Edit(2, extra: extra);
+        session.Request("compile", app.Projects);
+        app.Verify();
+        app.Edit(2, 11, extra);
+        session.Request("compile", app.Projects);
+        app.Verify();
+        app.Edit(3, 11, extra, atomic: true);
+        session.Request("compile", 1);
+        app.Verify();
+        app.Parity();
+        File.Delete(Path.Combine(app.Output, "Shared.dll"));
+        session.Request("planned");
+        app.Verify();
+        File.WriteAllText(app.Source, "not valid C#");
+        session.Request("compile", 1, success: false);
+        app.Edit(3);
+        session.Request("planned");
+        app.Verify();
+        string added = Path.Combine(Path.GetDirectoryName(app.Entry)!, "New File.cs");
+        File.WriteAllText(added, "class Added {}");
+        session.Request("planned");
+        File.WriteAllText(added, "class Modified {}");
+        session.Request("compile", 1);
+        app.Edit(4);
+        session.Request("compile", 1);
+        app.Verify();
+        File.Delete(added);
+        session.Request("planned");
+        File.WriteAllText(app.Entry, File.ReadAllText(app.Entry).Replace("<PropertyGroup>", "<PropertyGroup><Optimize>true</Optimize>"));
+        session.Request("planned");
+        app.Edit(5);
+        session.Request("compile", 1);
+        app.Verify();
+        app.Parity();
+        string nested = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(app.Entry)!, "Subfolder")).FullName;
+        File.WriteAllText(Path.Combine(nested, "Other.cs"), "public class Other {}");
+        session.Request("planned");
+        File.WriteAllText(Path.Combine(nested, "Other.cs"), "public class SomethingElse {}");
+        session.Request("compile", 1);
+        app.Verify();
+        string props = Path.Combine(app.Root, "Directory.Build.props");
+        File.WriteAllText(props, "<Project />");
+        session.Request("fallback");
+        File.Delete(props);
+        File.WriteAllText(app.Entry, File.ReadAllText(app.Entry).Replace("</Project>", """
+            <Target Name="Custom" AfterTargets="Build"><WriteLinesToFile File="executed.txt" Lines="executed" /></Target></Project>
+            """));
+        session.Request("fallback");
+        session.Request("fallback");
+        if (!File.ReadAllLines(Path.Combine(Path.GetDirectoryName(app.Entry)!, "executed.txt")).SequenceEqual(["executed", "executed"]))
+        {
+            throw new InvalidDataException("Custom target did not run twice.");
+        }
+        Console.Error.WriteLine("Correctness scenarios passed.");
+    }
+}
+
+internal sealed class Session(Workload app, List<string> switches) : IDisposable
+{
+    private Process? _process;
+
+    public BuildResult Request(string mode, int? compilers = null, bool success = true)
+    {
+        if (_process == null)
+        {
+            var start = new ProcessStartInfo("dotnet")
+            {
+                WorkingDirectory = app.Root,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                ArgumentList = { typeof(Session).Assembly.Location, app.Entry }
+            };
+            foreach (string option in switches)
+            {
+                start.ArgumentList.Add(option);
+            }
+            _process = Process.Start(start)!;
+        }
+        _process.StandardInput.WriteLine("build");
+        _process.StandardInput.Flush();
+        string line = _process.StandardOutput.ReadLine() ?? throw new EndOfStreamException("Build session terminated.");
+        var result = JsonSerializer.Deserialize<BuildResult>(line) ?? throw new InvalidDataException(line);
+        if (result.Mode != mode || (result.ExitCode == 0) != success ||
+            (compilers != null && result.Compilers != compilers) ||
+            (success && mode != "fallback" &&
+                (switches.Contains("--journal") != result.Journal || switches.Contains("--hosted") != result.Hosted)))
+        {
+            throw new InvalidDataException($"Expected {mode} with {compilers} compilers, success={success}. Got {line}");
+        }
+        return result;
+    }
+
+    public void Dispose()
+    {
+        if (_process != null)
+        {
+            using var process = _process;
+            process.StandardInput.Close();
+            if (!process.WaitForExit(15000))
+            {
+                process.Kill();
+                throw new TimeoutException("Build session did not stop.");
+            }
+            if (process.ExitCode != 0)
+            {
+                throw new InvalidOperationException($"Session exited {process.ExitCode}.");
+            }
+        }
+    }
+}

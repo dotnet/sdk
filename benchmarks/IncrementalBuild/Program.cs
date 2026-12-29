@@ -5,6 +5,11 @@ using System.Diagnostics;
 using System.Text.Json;
 using IncrementalBuild;
 
+if (args is ["measure", ..])
+{
+    return Benchmark.Run(args[1..]);
+}
+
 bool journal = args.Contains("--journal");
 bool hosted = args.Contains("--hosted");
 if (args.Length == 0 || args.Skip(1).Any(a => a is not ("--journal" or "--hosted")) ||
@@ -51,10 +56,9 @@ try
             plan = null;
         }
 
-        Console.WriteLine(JsonSerializer.Serialize(new
+        Console.WriteLine(JsonSerializer.Serialize(result with
         {
-            result.Mode, result.ExitCode, result.Compilers, result.Copies, Journal = plan?.UsingJournal ?? false,
-            Hosted = plan?.Hosted ?? false,
+            Journal = plan?.UsingJournal ?? false, Hosted = plan?.Hosted ?? false,
             Milliseconds = watch.Elapsed.TotalMilliseconds
         }));
     }

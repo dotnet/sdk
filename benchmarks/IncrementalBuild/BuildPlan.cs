@@ -6,7 +6,12 @@ using System.Security.Cryptography;
 
 namespace IncrementalBuild;
 
-internal record BuildResult(string Mode, int ExitCode = 0, int? Compilers = null, int? Copies = null);
+internal record BuildResult(string Mode, int ExitCode = 0, int? Compilers = null, int? Copies = null)
+{
+    public bool Journal { get; init; }
+    public bool Hosted { get; init; }
+    public double Milliseconds { get; init; }
+}
 
 internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture) : IDisposable
 {

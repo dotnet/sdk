@@ -6,6 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="Micro/**/*.cs" />
     <None Update="Capture.targets" CopyToOutputDirectory="PreserveNewest" />
     <Reference Include="Microsoft.Build.Framework" HintPath="$(MSBuildToolsPath)/Microsoft.Build.Framework.dll" />
     <Reference Include="Microsoft.Build.Tasks.Core" HintPath="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll" />

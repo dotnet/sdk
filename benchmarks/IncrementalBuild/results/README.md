@@ -15,7 +15,9 @@ the workspace filesystem are not the control for these numbers.
 | [Journal + hosted task](hosted18.csv) | 18 | 25 | 0.19 / 1.25 | 14 / 19 | 141 |
 | [Full scan](scan200.csv) | 200 | 20 | 84 / 130 | 281 / 367 | 1,597 |
 | [Journal](journal200.csv) | 200 | 20 | 0.23 / 3.36 | 110 / 161 | 1,597 |
+| [Journal + hosted task](hosted200.csv) | 200 | 20 | 0.20 / 1.36 | 50 / 66 | 1,597 |
 | [Journal](journal1000.csv) | 1,000 | 20 | 0.26 / 2.61 | 396 / 416 | 7,997 |
+| [Journal + hosted task](hosted1000.csv) | 1,000 | 20 | 0.26 / 1.32 | 188 / 209 | 7,997 |
 | [Journal](journal1.csv) | 1 | 25 | 0.18 / 2.31 | 199 / 327 | 7 |
 | [Journal + hosted task](hosted1.csv) | 1 | 25 | 0.17 / 0.29 | 147 / 199 | 7 |
 
@@ -34,7 +36,16 @@ all 802 sources. Hosting the SDK task and indexing output writes cut the
 18-project edit median to 14 ms, with a small increase in no-op p95. The
 first hosted request cost 2,793 ms. These are file builds, not live updates.
 
-Run [measure.py](../measure.py) as described in the [lab instructions](../README.md).
+At `0d33985` the hosted configuration met both warm gates at all four scales.
+The first requests for 1 / 18 / 200 / 1,000 projects took 0.76 / 2.79 /
+17.21 / 78.80 seconds. **The first build is not solved.** The 1,000-project
+run still copies 2,000 files per edit. It overlapped some tooling setup on
+this shared host; repeated controlled runs are needed for small differences.
+
+These first series used the original runner at `0d33985`. The replacement
+[C# harness](../Benchmark.cs) includes session process creation inside the
+initial timer and adds a separate time through application exit. See the
+[lab instructions](../README.md).
 The raw CSVs include launch/priming samples, driver-reported time, and
 compiler and deployment counts when available. All sessions ran the app
 after every request; final files were compared with forced SDK rebuilds.
