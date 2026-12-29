@@ -26,8 +26,8 @@ Register-ArgumentCompleter -Native -CommandName 'mycommand' -ScriptBlock {
                 [CompletionResult]::new('--dollar', '--dollar', [CompletionResultType]::ParameterName, "Text with `$dollar sign")
                 [CompletionResult]::new('--backtick', '--backtick', [CompletionResultType]::ParameterName, "Text with ``backtick`` char")
                 [CompletionResult]::new('--double', '--double', [CompletionResultType]::ParameterName, "Text with `"double`" quote")
-                [CompletionResult]::new('--single', '--single', [CompletionResultType]::ParameterName, "Text with 'single' quotes")
-                [CompletionResult]::new('subcmd', 'subcmd', [CompletionResultType]::ParameterValue, "Subcmd: `“curly`” `„low`“ `$dollar ``backtick`` `"double`" and 'single'")
+                [CompletionResult]::new('--single', '--single', [CompletionResultType]::ParameterName, "Text with `'single`' quotes")
+                [CompletionResult]::new('subcmd', 'subcmd', [CompletionResultType]::ParameterValue, "Subcmd: `“curly`” `„low`“ `$dollar ``backtick`` `"double`" and `'single`'")
             )
             $completions += $staticCompletions
             break
