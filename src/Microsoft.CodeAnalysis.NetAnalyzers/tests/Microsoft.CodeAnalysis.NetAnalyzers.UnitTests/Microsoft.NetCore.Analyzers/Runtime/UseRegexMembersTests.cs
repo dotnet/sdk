@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class UseRegexMembersTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task Regex_MatchToIsMatch_CSharpAsync()
         {
@@ -115,7 +117,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     void Use(string something, bool success) {}
                     void Use(string something, bool success, double somethingElse) { }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -148,7 +150,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Return Regex.IsMatch("input", "pattern")
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -227,7 +229,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     void Use(int count) {}
                 }
                 """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -248,7 +250,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -275,7 +277,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return r.IsMatch(r.IsMatch("input").ToString());
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -298,7 +300,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Return r.IsMatch(r.IsMatch("input").ToString())
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
     }
 }

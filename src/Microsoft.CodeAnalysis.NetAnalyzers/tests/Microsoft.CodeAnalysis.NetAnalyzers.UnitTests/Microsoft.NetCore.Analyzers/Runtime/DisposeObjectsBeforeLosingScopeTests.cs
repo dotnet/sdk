@@ -26,6 +26,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public partial class DisposeObjectsBeforeLosingScopeTests
     {
+        public TestContext TestContext { get; set; }
+
         private static DiagnosticResult GetCSharpResultAt(int line, int column, DiagnosticDescriptor rule, params string[] arguments)
 #pragma warning disable RS0030 // Do not use banned APIs
            => VerifyCS.Diagnostic(rule)
@@ -103,7 +105,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -120,7 +122,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -145,7 +147,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(15,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(15, 17, "new A()"));
 
@@ -164,7 +166,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Dim a As New A()
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(12,18): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A()' before all references to it are out of scope.
             GetBasicResultAt(12, 18, "New A()"));
         }
@@ -195,7 +197,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -217,7 +219,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -243,7 +245,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(16,13): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(16, 13, "new A()"));
 
@@ -263,7 +265,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a = New A()
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(13,13): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A()' before all references to it are out of scope.
             GetBasicResultAt(13, 13, "New A()"));
         }
@@ -289,7 +291,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -306,7 +308,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -331,7 +333,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(15,13): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(15, 13, "new A()"));
 
@@ -350,7 +352,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a = New A()
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(12,13): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A()' before all references to it are out of scope.
             GetBasicResultAt(12, 13, "New A()"));
         }
@@ -376,7 +378,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a2 = new A();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -392,7 +394,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a = New A()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -441,7 +443,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(32,12): warning CA2000: Call System.IDisposable.Dispose on object created by 'out a' before all references to it are out of scope.
             GetCSharpResultAt(32, 12, "out a"),
             // Test0.cs(34,12): warning CA2000: Call System.IDisposable.Dispose on object created by 'out a' before all references to it are out of scope.
@@ -501,7 +503,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a3.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -532,7 +534,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return _map.TryGetValue(i, out var value);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2245, "https://github.com/dotnet/roslyn-analyzers/issues/2245")]
@@ -561,7 +563,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         M(out _a);  // This is considered as an escape of interprocedural disposable creation.
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2245, "https://github.com/dotnet/roslyn-analyzers/issues/2245")]
@@ -597,7 +599,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         value.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2245, "https://github.com/dotnet/roslyn-analyzers/issues/2245")]
@@ -624,7 +626,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(15,40): warning CA2000: Call System.IDisposable.Dispose on object created by 'out IDisposable value' before all references to it are out of scope.
             GetCSharpResultAt(15, 40, "out IDisposable value"));
         }
@@ -655,7 +657,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(16,13): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(16, 13, "new A()"),
             // Test0.cs(19,13): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
@@ -680,7 +682,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a = New A()
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(13,13): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A()' before all references to it are out of scope.
             GetBasicResultAt(13, 13, "New A()"),
             // Test0.vb(16,13): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A()' before all references to it are out of scope.
@@ -714,7 +716,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         this.a = new A();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -737,7 +739,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Me.a = New A()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -767,7 +769,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         this.a = new A();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -790,7 +792,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Me.a = New A()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -835,7 +837,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -867,7 +869,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -913,7 +915,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         this.a = a;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -948,7 +950,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Me.a = a
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -998,7 +1000,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(17,36): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A(1)' before all references to it are out of scope.
             GetCSharpResultAt(17, 36, "new A(1)"),
             // Test0.cs(18,61): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A(2)' before all references to it are out of scope.
@@ -1045,7 +1047,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(16,36): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A(1)' before all references to it are out of scope.
             GetBasicResultAt(16, 36, "new A(1)"),
             // Test0.vb(17,61): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A(2)' before all references to it are out of scope.
@@ -1093,7 +1095,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -1124,7 +1126,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2136, "https://github.com/dotnet/roslyn-analyzers/issues/2136")]
@@ -1167,7 +1169,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         this.a = a;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -1199,7 +1201,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Me.a = a
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2136, "https://github.com/dotnet/roslyn-analyzers/issues/2136")]
@@ -1246,7 +1248,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(16,36): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A(1)' before all references to it are out of scope.
             GetCSharpResultAt(16, 36, "new A(1)"),
             // Test0.cs(17,51): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A(2)' before all references to it are out of scope.
@@ -1288,7 +1290,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(15,49): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetBasicResultAt(15, 49, "new A(1)"),
             // Test0.vb(16,51): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
@@ -1358,7 +1360,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 });
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             source = """
 
@@ -1408,7 +1410,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 });
             }
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1471,7 +1473,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 });
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             source = """
 
@@ -1519,7 +1521,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 });
             }
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1404, "https://github.com/dotnet/roslyn-analyzers/issues/1404")]
@@ -1627,7 +1629,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 });
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             source = """
 
@@ -1711,7 +1713,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 });
             }
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1404, "https://github.com/dotnet/roslyn-analyzers/issues/1404#issuecomment-446715696")]
@@ -1743,7 +1745,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Sub Dispose() Implements IDisposable.Dispose
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1404, "https://github.com/dotnet/roslyn-analyzers/issues/1404#issuecomment-446715696")]
@@ -1813,7 +1815,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 });
             }
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1847,7 +1849,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose(true);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -1873,7 +1875,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose(true)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1907,7 +1909,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Close();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -1933,7 +1935,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Close()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1796, "https://github.com/dotnet/roslyn-analyzers/issues/1796")]
@@ -1963,7 +1965,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         await a.DisposeAsync();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -1992,7 +1994,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Await a.DisposeAsync()
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3042, "https://github.com/dotnet/roslyn-analyzers/issues/3042")]
@@ -2022,7 +2024,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -2046,7 +2048,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Function
                     End Class
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3042, "https://github.com/dotnet/roslyn-analyzers/issues/3042")]
@@ -2081,7 +2083,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     GetCSharpResultAt(17, 17, "new AsyncDisposable()"),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -2109,7 +2111,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     GetBasicResultAt(15, 17, "New AsyncDisposable()"),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3042, "https://github.com/dotnet/roslyn-analyzers/issues/3042")]
@@ -2148,7 +2150,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -2182,7 +2184,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Function
                     End Class
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3042, "https://github.com/dotnet/roslyn-analyzers/issues/3042")]
@@ -2221,7 +2223,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     GetCSharpResultAt(21, 17, "new AsyncDisposableAndDisposable()"),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -2253,7 +2255,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     GetBasicResultAt(19, 17, "New AsyncDisposableAndDisposable()"),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6765, "https://github.com/dotnet/roslyn-analyzers/issues/6765")]
@@ -2303,7 +2305,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6765, "https://github.com/dotnet/roslyn-analyzers/issues/6765")]
@@ -2353,7 +2355,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     // /0/Test0.cs(26,18): warning CA2000: Call System.IDisposable.Dispose on object created by 'new AsyncDisposableAndDisposable()' before all references to it are out of scope
                     GetCSharpResultAt(26, 18, "new AsyncDisposableAndDisposable()")
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3305, "https://github.com/dotnet/roslyn-analyzers/issues/3305")]
@@ -2386,7 +2388,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     GetCSharpResultAt(15, 17, "new RefStructDisposable()"),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3305, "https://github.com/dotnet/roslyn-analyzers/issues/3305")]
@@ -2419,7 +2421,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     GetCSharpResultAt(15, 17, "new RefStructDisposable()"),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3305, "https://github.com/dotnet/roslyn-analyzers/issues/3305")]
@@ -2447,7 +2449,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2471,7 +2473,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a[0] = new A();     // TODO: https://github.com/dotnet/roslyn-analyzers/issues/1577
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2489,7 +2491,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a(0) = New A()     ' TODO: https://github.com/dotnet/roslyn-analyzers/issues/1577
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2514,7 +2516,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a[0].Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2533,7 +2535,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a(0).Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2558,7 +2560,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a[i].Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2577,7 +2579,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a(i).Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2603,7 +2605,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a[i].Dispose();     // We don't know the points to value of a[i], so don't flag 'new A()'
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2623,7 +2625,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a(i).Dispose()      ' We don't know the points to value of a(i), so don't flag 'New A()'
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2647,7 +2649,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         A[] a = new A[] { new A() };   // TODO: https://github.com/dotnet/roslyn-analyzers/issues/1577
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2664,7 +2666,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Dim a As A() = New A() {New A()}    ' TODO: https://github.com/dotnet/roslyn-analyzers/issues/1577
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(37528, "https://github.com/dotnet/roslyn/issues/37528")]
@@ -2688,7 +2690,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         A[] a = new A[] { new A(), new A() };   // TODO: https://github.com/dotnet/roslyn-analyzers/issues/1577
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2705,7 +2707,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Dim a As A() = New A() {New A(), New A()}    ' TODO: https://github.com/dotnet/roslyn-analyzers/issues/1577
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2730,7 +2732,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a[0].Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2748,7 +2750,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a(0).Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(37528, "https://github.com/dotnet/roslyn/issues/37528")]
@@ -2774,7 +2776,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a[1].Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2793,7 +2795,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a(1).Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2818,7 +2820,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a[i].Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -2836,7 +2838,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a(i).Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2882,7 +2884,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         {editorConfigFile}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -2915,7 +2917,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         {editorConfigFile}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2962,7 +2964,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         {editorConfigFile}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -2996,7 +2998,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         {editorConfigFile}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3043,7 +3045,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         {editorConfigFile}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -3077,7 +3079,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         {editorConfigFile}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3157,7 +3159,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         {editorConfigFile}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -3236,7 +3238,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         {editorConfigFile}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3317,7 +3319,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         {editorConfigFile}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -3389,7 +3391,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         {editorConfigFile}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3416,7 +3418,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         var a = new Test { a = { X = 0 } };
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -3436,7 +3438,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Dim a = New Test With {.a = New A() With { .X = 1 }}
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3460,7 +3462,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         var a = new A();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -3477,7 +3479,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Dim a As New A()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3509,7 +3511,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -3534,7 +3536,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3565,7 +3567,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(20,22): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(20, 22, "new A()"),
             // Test0.cs(21,18): warning CA2000: Call System.IDisposable.Dispose on object created by 'new B()' before all references to it are out of scope.
@@ -3592,7 +3594,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Dim a As A = DirectCast(New B(), A)     ' Explicit conversion from B to A
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(17,29): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A()' before all references to it are out of scope.
             GetBasicResultAt(17, 29, "New A()"),
             // Test0.vb(18,33): warning CA2000: Call System.IDisposable.Dispose on object created by 'New B()' before all references to it are out of scope.
@@ -3645,7 +3647,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         B b = (B)new A();   // Explicit user defined conversion
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -3680,7 +3682,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Dim b As B = CType(New A(), B)  ' Explicit user defined conversion
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3711,7 +3713,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a = null;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -3734,7 +3736,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a = Nothing
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3768,7 +3770,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
                     public abstract void M3(ref A a);
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -3794,7 +3796,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
                     Public MustOverride Sub M3(ByRef a as A)
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3827,7 +3829,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(16,15): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(16, 15, "new A()"),
             // Test0.cs(17,12): warning CA2000: Call System.IDisposable.Dispose on object created by 'out a' before all references to it are out of scope.
@@ -3855,7 +3857,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         A a = default(A);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -3872,7 +3874,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Dim a As A = Nothing
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3901,7 +3903,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         d.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -3923,7 +3925,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         d.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3953,7 +3955,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(15,20): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(15, 20, "new A()"));
 
@@ -3977,7 +3979,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         c.Dispose()
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(12,28): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A()' before all references to it are out of scope.
             GetBasicResultAt(12, 28, "New A()"));
         }
@@ -4013,7 +4015,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -4037,7 +4039,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End While
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1648, "https://github.com/dotnet/roslyn-analyzers/issues/1648")]
@@ -4069,7 +4071,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(17,15): warning CA2000: Use recommended dispose pattern to ensure that object created by 'new A(1)' is disposed on all paths. If possible, wrap the creation within a 'using' statement or a 'using' declaration. Otherwise, use a try-finally pattern, with a dedicated local variable declared before the try region and an unconditional Dispose invocation on non-null value in the 'finally' region, say 'x?.Dispose()'. If the object is explicitly disposed within the try region or the dispose ownership is transferred to another object or method, assign 'null' to the local variable just after such an operation to prevent double dispose in 'finally'.
             GetCSharpMayBeNotDisposedResultAt(17, 15, "new A(1)"),
             // Test0.cs(21,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A(2)' before all references to it are out of scope.
@@ -4098,7 +4100,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End While
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(16,18): warning CA2000: Use recommended dispose pattern to ensure that object created by 'New A(1)' is disposed on all paths. If possible, wrap the creation within a 'using' statement or a 'using' declaration. Otherwise, use a try-finally pattern, with a dedicated local variable declared before the try region and an unconditional Dispose invocation on non-null value in the 'finally' region, say 'x?.Dispose()'. If the object is explicitly disposed within the try region or the dispose ownership is transferred to another object or method, assign 'null' to the local variable just after such an operation to prevent double dispose in 'finally'.
             GetBasicMayBeNotDisposedResultAt(16, 18, "New A(1)"),
             // Test0.vb(19,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A(2)' before all references to it are out of scope.
@@ -4149,7 +4151,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(29,21): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A(3)' before all references to it are out of scope.
             GetCSharpResultAt(29, 21, "new A(3)"));
 
@@ -4173,7 +4175,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End While
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(13,18): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A()' before all references to it are out of scope.
             GetBasicResultAt(13, 18, "New A()"));
         }
@@ -4208,7 +4210,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         } while (true);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -4232,7 +4234,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Loop
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4263,7 +4265,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(20,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A(2)' before all references to it are out of scope.
             GetCSharpResultAt(20, 17, "new A(2)"));
 
@@ -4289,7 +4291,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Loop While True
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(18,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A(2)' before all references to it are out of scope.
             GetBasicResultAt(18, 17, "New A(2)"));
         }
@@ -4337,7 +4339,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(36,23): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A(4)' before all references to it are out of scope.
             GetCSharpResultAt(36, 23, "new A(4)"));
 
@@ -4361,7 +4363,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Loop
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(13,18): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A()' before all references to it are out of scope.
             GetBasicResultAt(13, 18, "New A()"));
         }
@@ -4400,7 +4402,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(16,15): warning CA2000: Use recommended dispose pattern to ensure that object created by 'new A(1)' is disposed on all paths. If possible, wrap the creation within a 'using' statement or a 'using' declaration. Otherwise, use a try-finally pattern, with a dedicated local variable declared before the try region and an unconditional Dispose invocation on non-null value in the 'finally' region, say 'x?.Dispose()'. If the object is explicitly disposed within the try region or the dispose ownership is transferred to another object or method, assign 'null' to the local variable just after such an operation to prevent double dispose in 'finally'.
             GetCSharpMayBeNotDisposedResultAt(16, 15, "new A(1)"),
             // Test0.cs(25,17): warning CA2000: Use recommended dispose pattern to ensure that object created by 'new A(2)' is disposed on all paths. If possible, wrap the creation within a 'using' statement or a 'using' declaration. Otherwise, use a try-finally pattern, with a dedicated local variable declared before the try region and an unconditional Dispose invocation on non-null value in the 'finally' region, say 'x?.Dispose()'. If the object is explicitly disposed within the try region or the dispose ownership is transferred to another object or method, assign 'null' to the local variable just after such an operation to prevent double dispose in 'finally'.
@@ -4431,7 +4433,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Next
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(15,18): warning CA2000: Use recommended dispose pattern to ensure that object created by 'New A(1)' is disposed on all paths. If possible, wrap the creation within a 'using' statement or a 'using' declaration. Otherwise, use a try-finally pattern, with a dedicated local variable declared before the try region and an unconditional Dispose invocation on non-null value in the 'finally' region, say 'x?.Dispose()'. If the object is explicitly disposed within the try region or the dispose ownership is transferred to another object or method, assign 'null' to the local variable just after such an operation to prevent double dispose in 'finally'.
             GetBasicMayBeNotDisposedResultAt(15, 18, "New A(1)"),
             // Test0.vb(21,17): warning CA2000: Use recommended dispose pattern to ensure that object created by 'New A(2)' is disposed on all paths. If possible, wrap the creation within a 'using' statement or a 'using' declaration. Otherwise, use a try-finally pattern, with a dedicated local variable declared before the try region and an unconditional Dispose invocation on non-null value in the 'finally' region, say 'x?.Dispose()'. If the object is explicitly disposed within the try region or the dispose ownership is transferred to another object or method, assign 'null' to the local variable just after such an operation to prevent double dispose in 'finally'.
@@ -4467,7 +4469,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(17,15): warning CA2000: Use recommended dispose pattern to ensure that object created by 'new A(1)' is disposed on all paths. If possible, wrap the creation within a 'using' statement or a 'using' declaration. Otherwise, use a try-finally pattern, with a dedicated local variable declared before the try region and an unconditional Dispose invocation on non-null value in the 'finally' region, say 'x?.Dispose()'. If the object is explicitly disposed within the try region or the dispose ownership is transferred to another object or method, assign 'null' to the local variable just after such an operation to prevent double dispose in 'finally'.
             GetCSharpMayBeNotDisposedResultAt(17, 15, "new A(1)"),
             // Test0.cs(21,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A(2)' before all references to it are out of scope.
@@ -4496,7 +4498,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Next
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(16,18): warning CA2000: Use recommended dispose pattern to ensure that object created by 'New A(1)' is disposed on all paths. If possible, wrap the creation within a 'using' statement or a 'using' declaration. Otherwise, use a try-finally pattern, with a dedicated local variable declared before the try region and an unconditional Dispose invocation on non-null value in the 'finally' region, say 'x?.Dispose()'. If the object is explicitly disposed within the try region or the dispose ownership is transferred to another object or method, assign 'null' to the local variable just after such an operation to prevent double dispose in 'finally'.
             GetBasicMayBeNotDisposedResultAt(16, 18, "New A(1)"),
             // Test0.vb(19,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A(2)' before all references to it are out of scope.
@@ -4532,7 +4534,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(18,25): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(18, 25, "new A()"));
 
@@ -4556,7 +4558,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Next
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(13,18): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A()' before all references to it are out of scope.
             GetBasicResultAt(13, 18, "New A()"));
         }
@@ -4601,7 +4603,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         b.Dispose();         // b points to either instance created in if or else.
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -4634,7 +4636,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         b.Dispose()          ' b points to either instance created in if or else.
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4693,7 +4695,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         b.Dispose();         // b points to either instance created in outer if or outer else or innermost if or innermost else.
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -4735,7 +4737,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         b.Dispose()          ' b points to either instance created in outer if or outer else or innermost if or innermost else.
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -4807,7 +4809,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(32,16): warning CA2000: Call System.IDisposable.Dispose on object created by 'new B()' before all references to it are out of scope.
             GetCSharpResultAt(32, 16, "new B()"),
             // Test0.cs(37,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'new C()' before all references to it are out of scope.
@@ -4872,7 +4874,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         b.Dispose()         ' b points to either a1 or d.
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(29,23): warning CA2000: Call System.IDisposable.Dispose on object created by 'New B()' before all references to it are out of scope.
             GetBasicResultAt(29, 23, "New B()"),
             // Test0.vb(34,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'New C()' before all references to it are out of scope.
@@ -4970,7 +4972,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(31,16): warning CA2000: Call System.IDisposable.Dispose on object created by 'new B()' before all references to it are out of scope.
             GetCSharpResultAt(31, 16, "new B()"),
             // Test0.cs(32,16): warning CA2000: Call System.IDisposable.Dispose on object created by 'new C()' before all references to it are out of scope.
@@ -5046,7 +5048,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         b.Dispose()
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.vb(29,23): warning CA2000: Call System.IDisposable.Dispose on object created by 'New B()' before all references to it are out of scope.
                 GetBasicResultAt(29, 23, "New B()"),
                 // Test0.vb(30,23): warning CA2000: Call System.IDisposable.Dispose on object created by 'New C()' before all references to it are out of scope.
@@ -5096,7 +5098,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -5124,7 +5126,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Using
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2201, "https://github.com/dotnet/roslyn-analyzers/issues/2201")]
@@ -5148,7 +5150,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.IO
@@ -5162,7 +5164,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Try
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2201, "https://github.com/dotnet/roslyn-analyzers/issues/2201")]
@@ -5191,7 +5193,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.IO
@@ -5208,7 +5210,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Try
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -5253,7 +5255,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         yield return new A();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -5286,7 +5288,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Yield New A
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -5319,7 +5321,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return new A() as I;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -5346,7 +5348,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Return TryCast(New A(), I)
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2583, "https://github.com/dotnet/roslyn-analyzers/issues/2583")]
@@ -5376,7 +5378,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
                     private MyResult CreateResponse() { return new MyResult(); }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2583, "https://github.com/dotnet/roslyn-analyzers/issues/2583")]
@@ -5408,7 +5410,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
                     private MyResult CreateResponse2() { return new MyResult(); }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2583, "https://github.com/dotnet/roslyn-analyzers/issues/2583")]
@@ -5436,7 +5438,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return null;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -5469,7 +5471,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(17,13): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(17, 13, "new A()"));
 
@@ -5504,7 +5506,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         MyLocalFunction();    // This should change state of 'a' to be Disposed.
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             // VB has no local functions.
         }
@@ -5539,7 +5541,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(20,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(20, 17, "new A()"));
 
@@ -5576,7 +5578,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(23,25): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(23, 25, "new A()"));
 
@@ -5611,7 +5613,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(18,19): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(18, 19, "new A()"));
 
@@ -5647,7 +5649,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(18,19): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(18, 19, "new A()"));
 
@@ -5683,7 +5685,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(21,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'MyLocalFunction(/*1*/)' before all references to it are out of scope.
             GetCSharpResultAt(21, 17, "MyLocalFunction(/*1*/)"),
             // Test0.cs(22,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'MyLocalFunction(/*2*/)' before all references to it are out of scope.
@@ -5719,7 +5721,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             // VB has no local functions.
         }
@@ -5755,7 +5757,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(17,25): warning CA2000: Call System.IDisposable.Dispose on object created by 'ref a1' before all references to it are out of scope.
             GetCSharpResultAt(17, 25, "ref a1"),
             // Test0.cs(17,33): warning CA2000: Call System.IDisposable.Dispose on object created by 'out a2' before all references to it are out of scope.
@@ -5795,7 +5797,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         };
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             // VB has no local functions.
         }
@@ -5833,7 +5835,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(16,25): warning CA2000: Call System.IDisposable.Dispose on object created by 'ref /*1*/a1' before all references to it are out of scope.
             GetCSharpResultAt(16, 25, "ref /*1*/a1"),
             // Test0.cs(16,38): warning CA2000: Call System.IDisposable.Dispose on object created by 'out /*1*/a2' before all references to it are out of scope.
@@ -5878,7 +5880,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(17,26): warning CA2000: Call System.IDisposable.Dispose on object created by 'ref /*1*/a1' before all references to it are out of scope.
             GetCSharpResultAt(17, 26, "ref /*1*/a1"),
             // Test0.cs(17,39): warning CA2000: Call System.IDisposable.Dispose on object created by 'out /*1*/a2' before all references to it are out of scope.
@@ -5923,7 +5925,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(17,26): warning CA2000: Call System.IDisposable.Dispose on object created by 'ref /*1*/a1' before all references to it are out of scope.
             GetCSharpResultAt(17, 26, "ref /*1*/a1"),
             // Test0.cs(17,39): warning CA2000: Call System.IDisposable.Dispose on object created by 'out /*1*/a2' before all references to it are out of scope.
@@ -5962,7 +5964,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(17,13): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(17, 13, "new A()"));
 
@@ -5988,7 +5990,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         myLambda()      ' This should not change state of 'a'.
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(14,13): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A()' before all references to it are out of scope.
             GetBasicResultAt(14, 13, "New A()"));
         }
@@ -6022,7 +6024,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         myLambda();    // This should change state of 'a' to be Disposed.
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -6045,7 +6047,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         myLambda()      '  This should change state of 'a' to be Disposed.
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -6079,7 +6081,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(21,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(21, 17, "new A()"));
 
@@ -6105,7 +6107,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         myLambda()      ' This should change state of 'a' to be NotDisposed and fire a diagnostic.
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(16,49): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A()' before all references to it are out of scope.
             GetBasicResultAt(16, 49, "New A()"));
         }
@@ -6140,7 +6142,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(23,18): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(23, 18, "new A()"));
 
@@ -6166,7 +6168,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         myLambda(New A())      ' This should change state of 'a' to be NotDisposed and fire a diagnostic.
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(19,18): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A()' before all references to it are out of scope.
             GetBasicResultAt(19, 18, "New A()"));
         }
@@ -6199,7 +6201,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(18,19): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(18, 19, "new A()"));
         }
@@ -6233,7 +6235,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(18,19): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(18, 19, "new A()"));
         }
@@ -6267,7 +6269,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(21,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'myLambda(/*1*/)' before all references to it are out of scope.
             GetCSharpResultAt(21, 17, "myLambda(/*1*/)"),
             // Test0.cs(22,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'myLambda(/*1*/)' before all references to it are out of scope.
@@ -6301,7 +6303,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -6336,7 +6338,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(24,20): warning CA2000: Call System.IDisposable.Dispose on object created by 'ref a1' before all references to it are out of scope.
             GetCSharpResultAt(24, 20, "ref a1"),
             // Test0.cs(24,28): warning CA2000: Call System.IDisposable.Dispose on object created by 'out a2' before all references to it are out of scope.
@@ -6375,7 +6377,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -6412,7 +6414,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(23,20): warning CA2000: Call System.IDisposable.Dispose on object created by 'ref /*1*/a1' before all references to it are out of scope.
             GetCSharpResultAt(23, 20, "ref /*1*/a1"),
             // Test0.cs(23,33): warning CA2000: Call System.IDisposable.Dispose on object created by 'out /*1*/a2' before all references to it are out of scope.
@@ -6455,7 +6457,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(29,21): warning CA2000: Call System.IDisposable.Dispose on object created by 'ref /*1*/a1' before all references to it are out of scope.
             GetCSharpResultAt(29, 21, "ref /*1*/a1"),
             // Test0.cs(29,34): warning CA2000: Call System.IDisposable.Dispose on object created by 'out /*1*/a2' before all references to it are out of scope.
@@ -6498,7 +6500,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(29,21): warning CA2000: Call System.IDisposable.Dispose on object created by 'ref /*1*/a1' before all references to it are out of scope.
             GetCSharpResultAt(29, 21, "ref /*1*/a1"),
             // Test0.cs(29,34): warning CA2000: Call System.IDisposable.Dispose on object created by 'out /*1*/a2' before all references to it are out of scope.
@@ -6528,7 +6530,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
                     void M2(Action disposeCallback) => disposeCallback();
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -6553,7 +6555,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
                     void M2(Action disposeCallback) => disposeCallback();
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -6588,7 +6590,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         """
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -6614,7 +6616,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Local();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -6643,7 +6645,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Local();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -6717,7 +6719,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 });
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -6749,7 +6751,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     void M2() { }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(17,13): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(17, 13, "new A()"));
 
@@ -6776,7 +6778,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Sub M2()
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(14,13): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A()' before all references to it are out of scope.
             GetBasicResultAt(14, 13, "New A()"));
         }
@@ -6810,7 +6812,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     void M2(A a) { }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(17,13): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(17, 13, "new A()"));
 
@@ -6837,7 +6839,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Sub M2(a As A)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(14,13): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A()' before all references to it are out of scope.
             GetBasicResultAt(14, 13, "New A()"));
         }
@@ -6868,7 +6870,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
                     void M2(A a) => a.Dispose();
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -6892,7 +6894,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose()
                     End Sub
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -6919,7 +6921,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         b.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -6938,7 +6940,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         b.Dispose()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -6971,7 +6973,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(23,15): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A(d)' before all references to it are out of scope.
             GetCSharpResultAt(23, 15, "new A(d)"));
         }
@@ -7005,7 +7007,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -7025,7 +7027,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(9,20): warning CA2000: Call System.IDisposable.Dispose on object created by 'File.Open(filePath, fileMode)' before all references to it are out of scope.
             GetCSharpResultAt(9, 20, "File.Open(filePath, fileMode)"),
             // Test0.cs(10,21): warning CA2000: Call System.IDisposable.Dispose on object created by 'File.CreateText(filePath)' before all references to it are out of scope.
@@ -7043,7 +7045,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(7,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'File.Open(filePath, fileMode)' before all references to it are out of scope.
             GetBasicResultAt(7, 17, "File.Open(filePath, fileMode)"),
             // Test0.vb(8,18): warning CA2000: Call System.IDisposable.Dispose on object created by 'File.CreateText(filePath)' before all references to it are out of scope.
@@ -7069,7 +7071,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -7084,7 +7086,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Using
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -7121,7 +7123,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
 
             // Test0.cs(20,15): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(20, 15, "new A()"));
@@ -7151,7 +7153,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Sub M2(a As A)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(16,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A()' before all references to it are out of scope.
             GetBasicResultAt(16, 17, "New A()"));
         }
@@ -7183,7 +7185,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
 
             // Test0.cs(16,12): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(16, 12, "new A()"));
@@ -7207,7 +7209,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Public Sub M2(a As A)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(13,12): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A()' before all references to it are out of scope.
             GetBasicResultAt(13, 12, "New A()"));
         }
@@ -7242,7 +7244,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(21,9): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(21, 9, "new A()"),
             // Test0.cs(22,9): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
@@ -7272,7 +7274,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Dim x = New A().X
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -7338,7 +7340,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -7388,7 +7390,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Try
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -7515,7 +7517,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(92,18): warning CA2000: Use recommended dispose pattern to ensure that object created by 'new FileStream(filePath + filePath, fileMode)' is disposed on all paths. If possible, wrap the creation within a 'using' statement or a 'using' declaration. Otherwise, use a try-finally pattern, with a dedicated local variable declared before the try region and an unconditional Dispose invocation on non-null value in the 'finally' region, say 'x?.Dispose()'. If the object is explicitly disposed within the try region or the dispose ownership is transferred to another object or method, assign 'null' to the local variable just after such an operation to prevent double dispose in 'finally'.
             GetCSharpMayBeNotDisposedResultAt(92, 18, "new FileStream(filePath + filePath, fileMode)"));
 
@@ -7610,7 +7612,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(70,18): warning CA2000: Use recommended dispose pattern to ensure that object created by 'New FileStream(filePath + filePath, fileMode)' is disposed on all paths. If possible, wrap the creation within a 'using' statement or a 'using' declaration. Otherwise, use a try-finally pattern, with a dedicated local variable declared before the try region and an unconditional Dispose invocation on non-null value in the 'finally' region, say 'x?.Dispose()'. If the object is explicitly disposed within the try region or the dispose ownership is transferred to another object or method, assign 'null' to the local variable just after such an operation to prevent double dispose in 'finally'.
             GetBasicMayBeNotDisposedResultAt(70, 18, "New FileStream(filePath + filePath, fileMode)"));
         }
@@ -7768,7 +7770,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         GetCSharpMayBeNotDisposedOnExceptionPathsResultAt(92, 30, "new ResourceReader(stream)"),
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -7886,7 +7888,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         GetBasicMayBeNotDisposedOnExceptionPathsResultAt(70, 30, "New ResourceReader(stream)"),
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1580, "https://github.com/dotnet/roslyn-analyzers/issues/1580")]
@@ -8013,7 +8015,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(92,18): warning CA2000: Use recommended dispose pattern to ensure that object created by 'new FileStream(filePath + filePath, fileMode)' is disposed on all paths. If possible, wrap the creation within a 'using' statement or a 'using' declaration. Otherwise, use a try-finally pattern, with a dedicated local variable declared before the try region and an unconditional Dispose invocation on non-null value in the 'finally' region, say 'x?.Dispose()'. If the object is explicitly disposed within the try region or the dispose ownership is transferred to another object or method, assign 'null' to the local variable just after such an operation to prevent double dispose in 'finally'.
             GetCSharpMayBeNotDisposedResultAt(92, 18, "new FileStream(filePath + filePath, fileMode)"));
 
@@ -8109,7 +8111,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(71,18): warning CA2000: Use recommended dispose pattern to ensure that object created by 'New FileStream(filePath + filePath, fileMode)' is disposed on all paths. If possible, wrap the creation within a 'using' statement or a 'using' declaration. Otherwise, use a try-finally pattern, with a dedicated local variable declared before the try region and an unconditional Dispose invocation on non-null value in the 'finally' region, say 'x?.Dispose()'. If the object is explicitly disposed within the try region or the dispose ownership is transferred to another object or method, assign 'null' to the local variable just after such an operation to prevent double dispose in 'finally'.
             GetBasicMayBeNotDisposedResultAt(71, 18, "New FileStream(filePath + filePath, fileMode)"));
         }
@@ -8214,7 +8216,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
             };
             csharpTest.ExpectedDiagnostics.AddRange(builder);
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             source = """
 
@@ -8298,7 +8300,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
             };
             vbTest.ExpectedDiagnostics.AddRange(builder);
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -8381,7 +8383,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(15,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(15, 17, "new A()"),
             // Test0.cs(28,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
@@ -8449,7 +8451,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(14,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A()' before all references to it are out of scope.
             GetBasicResultAt(14, 17, "New A()"),
             // Test0.vb(23,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'New A()' before all references to it are out of scope.
@@ -8530,7 +8532,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -8581,7 +8583,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Throw New NotImplementedException()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1597, "https://github.com/dotnet/roslyn-analyzers/issues/1597")]
@@ -8606,7 +8608,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         {|CS1525:=|} x{|CS1002:|}
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1597, "https://github.com/dotnet/roslyn-analyzers/issues/1597")]
@@ -8639,7 +8641,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -8670,7 +8672,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return new A();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -8693,7 +8695,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Return New A()
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1602, "https://github.com/dotnet/roslyn-analyzers/issues/1602")]
@@ -8749,7 +8751,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     Sources = { source },
                     AnalyzerConfigFiles = { ("/.editorconfig", GetEditorConfigContent(analysisKind)) },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -8771,7 +8773,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         t = null;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -8790,7 +8792,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         t = Nothing
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -8824,7 +8826,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return a;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -8852,7 +8854,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Return a
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -8885,7 +8887,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -8912,7 +8914,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Return
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -8979,7 +8981,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(20,20): warning CA2000: Use recommended dispose pattern to ensure that object created by 'new A(1)' is disposed on all paths. If possible, wrap the creation within a 'using' statement or a 'using' declaration. Otherwise, use a try-finally pattern, with a dedicated local variable declared before the try region and an unconditional Dispose invocation on non-null value in the 'finally' region, say 'x?.Dispose()'. If the object is explicitly disposed within the try region or the dispose ownership is transferred to another object or method, assign 'null' to the local variable just after such an operation to prevent double dispose in 'finally'.
             GetCSharpMayBeNotDisposedResultAt(20, 20, "new A(1)"),
             // Test0.cs(33,17): warning CA2000: Use recommended dispose pattern to ensure that object created by 'new A(2)' is disposed on all paths. If possible, wrap the creation within a 'using' statement or a 'using' declaration. Otherwise, use a try-finally pattern, with a dedicated local variable declared before the try region and an unconditional Dispose invocation on non-null value in the 'finally' region, say 'x?.Dispose()'. If the object is explicitly disposed within the try region or the dispose ownership is transferred to another object or method, assign 'null' to the local variable just after such an operation to prevent double dispose in 'finally'.
@@ -9039,7 +9041,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(21,27): warning CA2000: Use recommended dispose pattern to ensure that object created by 'New A(1)' is disposed on all paths. If possible, wrap the creation within a 'using' statement or a 'using' declaration. Otherwise, use a try-finally pattern, with a dedicated local variable declared before the try region and an unconditional Dispose invocation on non-null value in the 'finally' region, say 'x?.Dispose()'. If the object is explicitly disposed within the try region or the dispose ownership is transferred to another object or method, assign 'null' to the local variable just after such an operation to prevent double dispose in 'finally'.
             GetBasicMayBeNotDisposedResultAt(21, 27, "New A(1)"),
             // Test0.vb(29,17): warning CA2000: Use recommended dispose pattern to ensure that object created by 'New A(2)' is disposed on all paths. If possible, wrap the creation within a 'using' statement or a 'using' declaration. Otherwise, use a try-finally pattern, with a dedicated local variable declared before the try region and an unconditional Dispose invocation on non-null value in the 'finally' region, say 'x?.Dispose()'. If the object is explicitly disposed within the try region or the dispose ownership is transferred to another object or method, assign 'null' to the local variable just after such an operation to prevent double dispose in 'finally'.
@@ -9117,7 +9119,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(39,21): warning CA2000: Call System.IDisposable.Dispose on object created by 'new B()' before all references to it are out of scope.
             GetCSharpResultAt(39, 21, "new B()"));
 
@@ -9171,7 +9173,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(31,21): warning CA2000: Call System.IDisposable.Dispose on object created by 'New B()' before all references to it are out of scope.
             GetBasicResultAt(31, 21, "New B()"));
         }
@@ -9205,7 +9207,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return b;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -9231,7 +9233,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Return b
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1571, "https://github.com/dotnet/roslyn-analyzers/issues/1571")]
@@ -9320,7 +9322,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         {editorConfigFile}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1571, "https://github.com/dotnet/roslyn-analyzers/issues/1571")]
@@ -9426,7 +9428,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 });
             }
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1571, "https://github.com/dotnet/roslyn-analyzers/issues/1571")]
@@ -9482,7 +9484,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         arg = a3;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1571, "https://github.com/dotnet/roslyn-analyzers/issues/1571")]
@@ -9571,7 +9573,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 });
             }
 
-            await csTest.RunAsync(CancellationToken.None);
+            await csTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1571, "https://github.com/dotnet/roslyn-analyzers/issues/1571")]
@@ -9628,7 +9630,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 });
             }
 
-            await csTest.RunAsync(CancellationToken.None);
+            await csTest.RunAsync(TestContext.CancellationToken);
 
             var vbCode = """
 
@@ -9676,7 +9678,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 });
             }
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1571, "https://github.com/dotnet/roslyn-analyzers/issues/1571")]
@@ -9719,7 +9721,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 },
                 LanguageVersion = CSharpLanguageVersion.CSharp7_3
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -9756,7 +9758,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 },
                 LanguageVersion = VisualBasicLanguageVersion.VisualBasic15_3
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1571, "https://github.com/dotnet/roslyn-analyzers/issues/1571")]
@@ -9792,7 +9794,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 },
                 LanguageVersion = CSharpLanguageVersion.CSharp7_3
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -9823,7 +9825,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 },
                 LanguageVersion = VisualBasicLanguageVersion.VisualBasic15_3
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1571, "https://github.com/dotnet/roslyn-analyzers/issues/1571")]
@@ -9900,7 +9902,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 },
                 LanguageVersion = CSharpLanguageVersion.CSharp7_3
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1571, "https://github.com/dotnet/roslyn-analyzers/issues/1571")]
@@ -9928,7 +9930,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         var a = new A(1);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(19,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A(1)' before all references to it are out of scope.
             GetCSharpResultAt(19, 17, "new A(1)"));
         }
@@ -9957,7 +9959,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         a.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -10220,7 +10222,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -10418,7 +10420,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End Try
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -10750,7 +10752,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         GetCSharpMayBeNotDisposedResultAt(242, 15, "new A(11)"),
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -11000,7 +11002,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         GetBasicMayBeNotDisposedResultAt(174, 22, "New A(11)"),
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -11044,7 +11046,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -11116,7 +11118,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         param1 = context;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -11189,7 +11191,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 });
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -11229,7 +11231,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(20,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'Create()' before all references to it are out of scope.
             GetCSharpResultAt(20, 17, "Create()"));
         }
@@ -11273,7 +11275,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(22,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'Create()' before all references to it are out of scope.
             GetCSharpResultAt(22, 17, "Create()"));
         }
@@ -11311,7 +11313,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(21,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(21, 17, "new A()"));
         }
@@ -11336,7 +11338,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(8,18): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(8, 18, "new A()"));
         }
@@ -11378,7 +11380,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     public static bool ExtensionMethod(this A a, int i) => i != 0;
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(17,18): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
             GetCSharpResultAt(17, 18, "new A()"));
         }
@@ -11462,7 +11464,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2212, "https://github.com/dotnet/roslyn-analyzers/issues/2212")]
@@ -11483,7 +11485,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return Task.FromResult(new C());
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
                 Imports System.Threading.Tasks
@@ -11498,7 +11500,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Return Task.FromResult(New C())
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2212, "https://github.com/dotnet/roslyn-analyzers/issues/2212")]
@@ -11526,7 +11528,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(18,23): warning CA2000: Call System.IDisposable.Dispose on object created by 'M1_Task()' before all references to it are out of scope.
             GetCSharpResultAt(18, 23, "M1_Task()"));
 
@@ -11549,7 +11551,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Dim c = Await M1_Task().ConfigureAwait(False)
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             // Test0.vb(16,23): warning CA2000: Call System.IDisposable.Dispose on object created by 'M1_Task()' before all references to it are out of scope.
             GetBasicResultAt(16, 23, "M1_Task()"));
         }
@@ -11578,7 +11580,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         var c = await M1_Task().ConfigureAwait(false);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -11600,7 +11602,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Dim c = Await M1_Task().ConfigureAwait(False)
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2347, "https://github.com/dotnet/roslyn-analyzers/issues/2347")]
@@ -11628,7 +11630,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         c.Dispose();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2347, "https://github.com/dotnet/roslyn-analyzers/issues/2347")]
@@ -11656,7 +11658,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         var c = await M1_Task(null).ConfigureAwait(false);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(19,23): warning CA2000: Call System.IDisposable.Dispose on object created by 'M1_Task(null)' before all references to it are out of scope.
             GetCSharpResultAt(19, 23, "M1_Task(null)"));
         }
@@ -11684,7 +11686,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return x;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2361, "https://github.com/dotnet/roslyn-analyzers/issues/2361")]
@@ -11697,7 +11699,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     Stream M() => File.OpenRead("C:/somewhere/");
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2361, "https://github.com/dotnet/roslyn-analyzers/issues/2361")]
@@ -11716,7 +11718,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         var stream = GetStream();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(10,22): warning CA2000: Call System.IDisposable.Dispose on object created by 'GetStream()' before all references to it are out of scope.
             GetCSharpResultAt(10, 22, "GetStream()"));
         }
@@ -11745,7 +11747,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(10,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'new C()' before all references to it are out of scope.
             GetCSharpResultAt(10, 17, "new C()"));
         }
@@ -11773,7 +11775,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2497, "https://github.com/dotnet/roslyn-analyzers/issues/2497")]
@@ -11805,7 +11807,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2497, "https://github.com/dotnet/roslyn-analyzers/issues/2497")]
@@ -11831,7 +11833,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2506, "https://github.com/dotnet/roslyn-analyzers/issues/2506")]
@@ -11850,7 +11852,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         if({|CS1525:)|}{|CS1002:|}{|CS1525:|}
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2506, "https://github.com/dotnet/roslyn-analyzers/issues/2506")]
@@ -11875,7 +11877,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         if({|CS1525:)|}{|CS1002:|}{|CS1525:|}
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(10,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'new C()' before all references to it are out of scope.
             GetCSharpResultAt(10, 17, "new C()"));
         }
@@ -11905,7 +11907,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
                     int M2() => 0;
                 }
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(16,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A(' before all references to it are out of scope.
             GetCSharpResultAt(16, 17, "new A("));
         }
@@ -11950,7 +11952,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         {editorConfigText}
                         """) }
 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -12006,7 +12008,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         {editorConfigText}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -12042,7 +12044,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return thing;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -12078,7 +12080,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return thing;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -12114,7 +12116,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return thing;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(13,17): warning CA2000: Use recommended dispose pattern to ensure that object created by 'GetThing()' is disposed on all paths. If possible, wrap the creation within a 'using' statement or a 'using' declaration. Otherwise, use a try-finally pattern, with a dedicated local variable declared before the try region and an unconditional Dispose invocation on non-null value in the 'finally' region, say 'x?.Dispose()'. If the object is explicitly disposed within the try region or the dispose ownership is transferred to another object or method, assign 'null' to the local variable just after such an operation to prevent double dispose in 'finally'.
             GetCSharpMayBeNotDisposedResultAt(13, 17, "GetThing()"));
         }
@@ -12152,7 +12154,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return thing;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(13,17): warning CA2000: Use recommended dispose pattern to ensure that object created by 'GetThing()' is disposed on all paths. If possible, wrap the creation within a 'using' statement or a 'using' declaration. Otherwise, use a try-finally pattern, with a dedicated local variable declared before the try region and an unconditional Dispose invocation on non-null value in the 'finally' region, say 'x?.Dispose()'. If the object is explicitly disposed within the try region or the dispose ownership is transferred to another object or method, assign 'null' to the local variable just after such an operation to prevent double dispose in 'finally'.
             GetCSharpMayBeNotDisposedResultAt(13, 17, "GetThing()"));
         }
@@ -12176,7 +12178,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         await stream.FlushAsync();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -12199,7 +12201,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         await stream.FlushAsync();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -12222,7 +12224,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         await stream.FlushAsync();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(11,30): warning CA2000: Call System.IDisposable.Dispose on object created by 'GetStreamAsync()' before all references to it are out of scope.
             GetCSharpResultAt(11, 30, "GetStreamAsync()"));
         }
@@ -12281,7 +12283,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 });
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var vbTest = new VerifyVB.Test
             {
@@ -12325,7 +12327,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 });
             }
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -12383,7 +12385,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 });
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var vbTest = new VerifyVB.Test
             {
@@ -12432,7 +12434,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 });
             }
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -12474,7 +12476,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return myDisposable.IsItFalse();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             // Test0.cs(31,28): warning CA2000: Call System.IDisposable.Dispose on object created by 'CreateMyDisposable()' before all references to it are out of scope.
             GetCSharpResultAt(31, 28, "CreateMyDisposable()"));
         }
@@ -12520,7 +12522,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 },
                 LanguageVersion = CSharpLanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -12563,7 +12565,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 },
                 LanguageVersion = CSharpLanguageVersion.CSharp8
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -12616,7 +12618,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         {editorConfigFile}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -12669,7 +12671,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         {editorConfigFile}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -12723,7 +12725,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         {editorConfigFile}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -12787,7 +12789,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return d;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3085, "https://github.com/dotnet/roslyn-analyzers/issues/3085")]
@@ -12854,7 +12856,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 csharpTest.ExpectedDiagnostics.Add(GetCSharpResultAt(22, 21, "new B()"));
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var vbTest = new VerifyVB.Test
             {
@@ -12906,7 +12908,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 vbTest.ExpectedDiagnostics.Add(GetBasicResultAt(18, 22, "New B()"));
             }
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3297, "https://github.com/dotnet/roslyn-analyzers/issues/3297")]
@@ -12938,7 +12940,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 // Test0.cs(16,17): warning CA2000: Call System.IDisposable.Dispose on object created by 'new A()' before all references to it are out of scope.
                 GetCSharpResultAt(16, 17, "new A()"),
 
@@ -12960,7 +12962,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         var x = new StringReader("abc");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.IO
@@ -12970,7 +12972,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Dim x = new StringReader("abc")
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3212, "https://github.com/dotnet/roslyn-analyzers/issues/3212")]
@@ -13012,7 +13014,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         {editorConfigText}
                         """) },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -13045,7 +13047,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         {editorConfigText}
                         """) },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, Ignore("The throw statement prevents the analysis"), WorkItem(3356, "https://github.com/dotnet/roslyn-analyzers/issues/3356")]
@@ -13069,7 +13071,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         throw new Exception();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(15, 17, "new A()"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -13087,7 +13089,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         'Throw New Exception()
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(12, 18, "New A()"));
         }
 
@@ -13115,7 +13117,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(15, 17, "new A()"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -13135,7 +13137,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         If a Is Nothing Then Throw New Exception()
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(12, 18, "New A()"));
         }
 
@@ -13172,7 +13174,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                     """,
                 LanguageVersion = CSharpLanguageVersion.CSharp8,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3873, "https://github.com/dotnet/roslyn-analyzers/issues/3873")]
@@ -13210,7 +13212,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         public Dictionary<string, IDisposable> Dictionary { get; set; }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3873, "https://github.com/dotnet/roslyn-analyzers/issues/3873")]
@@ -13241,7 +13243,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         return disposables[0] ?? new Process();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4147, "https://github.com/dotnet/roslyn-analyzers/issues/4147")]
@@ -13259,7 +13261,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                             return;
                         }
                     }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [WorkItem(4981, "https://github.com/dotnet/roslyn-analyzers/issues/4981")]
@@ -13295,7 +13297,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = code,
                 FixedCode = code,
                 LanguageVersion = CSharpLanguageVersion.CSharp9,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

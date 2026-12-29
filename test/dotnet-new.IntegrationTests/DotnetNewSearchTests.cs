@@ -29,13 +29,14 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
                 .ExitWith(0)
                 .And.NotHaveStdErr()
                 .And.HaveStdOutContaining("Searching for the templates...")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutContaining("These templates matched your input: 'console'")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Language\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
@@ -57,9 +58,35 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute()
                 .Should().Fail()
                 .And.HaveStdErrContaining("Search failed: template name is too short, minimum 2 characters are required.");
+        }
+
+        [TestMethod]
+        public void RejectsInsecureHttpSource()
+        {
+            string workingDirectory = TestAssetsManager.CreateTestDirectory().Path;
+            string configPath = Path.Combine(workingDirectory, "NuGet.config");
+            File.WriteAllText(
+                configPath,
+                """
+                <?xml version="1.0" encoding="utf-8"?>
+                <configuration>
+                  <packageSources>
+                    <add key="insecure" value="http://example.test/v3/index.json" allowInsecureConnections="false" />
+                  </packageSources>
+                </configuration>
+                """);
+
+            new DotnetNewCommand(_log, "search", "console", "--configfile", configPath)
+                .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
+                .WithWorkingDirectory(workingDirectory)
+                .Execute()
+                .Should().Fail()
+                .And.HaveStdErrContaining("allowInsecureConnections");
         }
 
         [TestMethod]
@@ -72,6 +99,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute()
                 .Should().Fail()
                 .And.HaveStdErrContaining($"No templates found matching: {criteria}.");
@@ -85,13 +113,14 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
                 .ExitWith(0)
                 .And.NotHaveStdErr()
                 .And.HaveStdOutContaining("Searching for the templates...")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Author\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
                 .And.HaveStdOutContaining("   dotnet new install [<package>...]");
@@ -114,13 +143,14 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
                 .ExitWith(0)
                 .And.NotHaveStdErr()
                 .And.HaveStdOutContaining("Searching for the templates...")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
                 .And.HaveStdOutContaining("   dotnet new install [<package>...]");
 
@@ -141,13 +171,14 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
                 .ExitWith(0)
                 .And.NotHaveStdErr()
                 .And.HaveStdOutContaining("Searching for the templates...")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutContaining("These templates matched your input: 'console', --tag='Common'")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Tags\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
@@ -172,13 +203,14 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
                 .ExitWith(0)
                 .And.NotHaveStdErr()
                 .And.HaveStdOutContaining("Searching for the templates...")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutContaining("These templates matched your input: --tag='Common'")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Tags\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
@@ -201,6 +233,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .WithDebug()
                 .Execute();
 
@@ -208,7 +241,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
                 .ExitWith(0)
                 .And.NotHaveStdErr()
                 .And.HaveStdOutContaining("Searching for the templates...")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutContaining("These templates matched your input: 'func', --author='micro'")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Author\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
@@ -232,6 +265,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .WithDebug()
                 .Execute();
 
@@ -240,7 +274,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
                 .And.NotHaveStdErr()
                 .And.HaveStdOutContaining("Searching for the templates...")
                 .And.HaveStdOutContaining("These templates matched your input: --author='micro'")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Author\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
                 .And.HaveStdOutContaining("   dotnet new install [<package>...]");
@@ -264,6 +298,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -271,7 +306,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
                 .And.NotHaveStdErr()
                 .And.HaveStdOutContaining("Searching for the templates...")
                 .And.HaveStdOutContaining("These templates matched your input: 'console', --language='Q#'")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Language\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
                 .And.HaveStdOutContaining("   dotnet new install [<package>...]");
@@ -297,6 +332,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -304,7 +340,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
                 .And.NotHaveStdErr()
                 .And.HaveStdOutContaining("Searching for the templates...")
                 .And.HaveStdOutContaining($"These templates matched your input: {optionName}='Q#'")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Language\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
                 .And.HaveStdOutContaining("   dotnet new install [<package>...]");
@@ -326,7 +362,9 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         public void CanFilterType(string testCase)
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
-                .WithCustomHive(_sharedHome.HomeDirectory).WithDebug()
+                .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
+                .WithDebug()
                 .Execute();
 
             commandResult.Should()
@@ -334,7 +372,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
                 .And.NotHaveStdErr()
                 .And.HaveStdOutContaining("Searching for the templates...")
                 .And.HaveStdOutContaining("These templates matched your input: 'console', --type='item'")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Type\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
                 .And.HaveStdOutContaining("   dotnet new install [<package>...]");
@@ -357,7 +395,9 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         public void CanFilterType_WithoutName(string testCase)
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
-                .WithCustomHive(_sharedHome.HomeDirectory).WithDebug()
+                .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
+                .WithDebug()
                 .Execute();
 
             commandResult.Should()
@@ -365,7 +405,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
                 .And.NotHaveStdErr()
                 .And.HaveStdOutContaining("Searching for the templates...")
                 .And.HaveStdOutContaining("These templates matched your input: --type='item'")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Type\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
                 .And.HaveStdOutContaining("   dotnet new install [<package>...]");
@@ -389,6 +429,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -396,7 +437,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
                 .And.NotHaveStdErr()
                 .And.HaveStdOutContaining("Searching for the templates...")
                 .And.HaveStdOutContaining("These templates matched your input: 'console', --package='core'")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Language\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
                 .And.HaveStdOutContaining("   dotnet new install [<package>...]");
@@ -420,6 +461,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -427,7 +469,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
                 .And.NotHaveStdErr()
                 .And.HaveStdOutContaining("Searching for the templates...")
                 .And.HaveStdOutContaining("These templates matched your input: --package='core'")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Language\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
                 .And.HaveStdOutContaining("   dotnet new install [<package>...]");
@@ -449,6 +491,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, testCase.Split(" "))
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .WithEnvironmentVariable("DOTNET_CLI_UI_LANGUAGE", "en-US")
                 .Execute();
 
@@ -456,7 +499,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
                 .ExitWith(0)
                 .And.NotHaveStdErr()
                 .And.HaveStdOutContaining("Searching for the templates...")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Language\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads");
 
             List<List<string>> tableOutput = ParseTableOutput(commandResult.StdOut, expectedColumns: new[] { "Template Name", "Short Name", "Language", "Package Name / Owners", "Trusted", "Downloads" });
@@ -500,12 +543,13 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, "con", "--search", "--framework")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
                 .ExitWith(0)
                 .And.HaveStdOutContaining("Searching for the templates...")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutContaining("These templates matched your input: 'con', --framework")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Language\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
@@ -521,12 +565,13 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
 
             commandResult = new DotnetNewCommand(_log, "con", "--search", "-f")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
                 .ExitWith(0)
                 .And.HaveStdOutContaining("Searching for the templates...")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutContaining("These templates matched your input: 'con', -f")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Language\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
@@ -541,12 +586,13 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
 
             commandResult = new DotnetNewCommand(_log, "--search", "-f")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
                 .ExitWith(0)
                 .And.HaveStdOutContaining("Searching for the templates...")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutContaining("These templates matched your input: -f")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Language\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
@@ -567,13 +613,14 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, "con", "--search", "--langVersion")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .WithDebug()
                 .Execute();
 
             commandResult.Should()
                 .ExitWith(0)
                 .And.HaveStdOutContaining("Searching for the templates...")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutContaining("These templates matched your input: 'con', --langVersion")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Author\\s+Language\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
@@ -588,13 +635,14 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
 
             commandResult = new DotnetNewCommand(_log, "--search", "--langVersion")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .WithDebug()
                 .Execute();
 
             commandResult.Should()
                 .ExitWith(0)
                 .And.HaveStdOutContaining("Searching for the templates...")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutContaining("These templates matched your input: --langVersion")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Author\\s+Language\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
@@ -615,13 +663,14 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, "con", "--search", "--langVersion", "smth")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .WithDebug()
                 .Execute();
 
             commandResult.Should()
                 .ExitWith(0)
                 .And.HaveStdOutContaining("Searching for the templates...")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutContaining("These templates matched your input: 'con', --langVersion")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Language\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
@@ -636,13 +685,14 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
 
             commandResult = new DotnetNewCommand(_log, "--search", "--langVersion", "smth")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .WithDebug()
                 .Execute();
 
             commandResult.Should()
                 .ExitWith(0)
                 .And.HaveStdOutContaining("Searching for the templates...")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutContaining("These templates matched your input: --langVersion")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Language\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
@@ -663,13 +713,14 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, "con", "--search", "-f", "netcoreapp3.1")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .WithDebug()
                 .Execute();
 
             commandResult.Should()
                 .ExitWith(0)
                 .And.HaveStdOutContaining("Searching for the templates...")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutContaining("These templates matched your input: 'con', -f='netcoreapp3.1'")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Language\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
@@ -684,13 +735,14 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
 
             commandResult = new DotnetNewCommand(_log, "--search", "-f", "net5.0")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .WithDebug()
                 .Execute();
 
             commandResult.Should()
                 .ExitWith(0)
                 .And.HaveStdOutContaining("Searching for the templates...")
-                .And.HaveStdOutContaining("Matches from template source: NuGet.org")
+                .And.HaveStdOutContaining("Matches from template source: .NET template catalog")
                 .And.HaveStdOutContaining("These templates matched your input: -f='net5.0'")
                 .And.HaveStdOutMatching("Template Name\\s+Short Name\\s+Language\\s+Package Name \\/ Owners\\s+Trusted\\s+Downloads")
                 .And.HaveStdOutContaining("To use the template, run the following command to install the package:")
@@ -711,18 +763,21 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             new DotnetNewCommand(_log, "--search", "--unknown")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute()
                 .Should().Fail()
                 .And.HaveStdErrContaining("No templates found matching: --unknown.");
 
             new DotnetNewCommand(_log, "con", "--search", "--unknown")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute()
                 .Should().Fail()
                 .And.HaveStdErrContaining("No templates found matching: 'con', --unknown.");
 
             new DotnetNewCommand(_log, "con", "--search", "--unknown", "--language", "C#")
               .WithCustomHive(_sharedHome.HomeDirectory)
+              .WithTestSearchCache()
               .Execute()
               .Should().Fail()
               .And.HaveStdErrContaining("No templates found matching: 'con', language='C#', --unknown.");
@@ -736,10 +791,12 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult1 = new DotnetNewCommand(_log, command1.Split())
              .WithCustomHive(_sharedHome.HomeDirectory)
+             .WithTestSearchCache()
              .Execute();
 
             CommandResult commandResult2 = new DotnetNewCommand(_log, command2.Split())
                .WithCustomHive(_sharedHome.HomeDirectory)
+               .WithTestSearchCache()
                .Execute();
 
             Assert.AreEqual(commandResult1.StdOut, commandResult2.StdOut);
@@ -759,6 +816,7 @@ namespace Microsoft.DotNet.Cli.New.IntegrationTests
         {
             CommandResult commandResult = new DotnetNewCommand(_log, command.Split())
              .WithCustomHive(_sharedHome.HomeDirectory)
+             .WithTestSearchCache()
              .Execute();
 
             commandResult.Should().Fail();
@@ -785,6 +843,7 @@ For more information, run:
 
             CommandResult commandResult = new DotnetNewCommand(_log, "--search", "console")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -799,6 +858,7 @@ For more information, run:
         {
             CommandResult commandResult = new DotnetNewCommand(_log, "search", "console")
                 .WithCustomHive(_sharedHome.HomeDirectory)
+                .WithTestSearchCache()
                 .Execute();
 
             commandResult.Should()
@@ -825,6 +885,12 @@ For more information, run:
                 }
                 // tags can be shortened so the tag criteria might be truncated.
                 if (columnsNames.Contains("Tags") && tableOutput[i][tableOutput[0].IndexOf("Tags")].EndsWith("..."))
+                {
+                    continue;
+                }
+
+                // author can be shortened so the author criteria might be truncated.
+                if (columnsNames.Contains("Author") && tableOutput[i][tableOutput[0].IndexOf("Author")].EndsWith("..."))
                 {
                     continue;
                 }

@@ -1,6 +1,7 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.CommandLine;
 using System.Globalization;
@@ -34,13 +35,67 @@ internal partial class MicrosoftTestingPlatformTestCommand
     private const string RetryFailedTestsOptionName = "--retry-failed-tests";
     private const string ShowFlakyTestsOptionName = "--show-flaky-tests";
     private const string ShowSlowestTestsOptionName = "--show-slowest-tests";
+    private const string ShowStdoutOptionName = "--show-stdout";
+    private const string ShowStderrOptionName = "--show-stderr";
     private const string ShowTestResultsOptionName = "--show-test-results";
     private const string TestConfigurationFileSuffix = ".testconfig.json";
     private const string TestingPlatformExitCodeIgnoreEnvironmentVariable = "TESTINGPLATFORM_EXITCODE_IGNORE";
     private const string ZeroTestsPolicyOptionName = "--zero-tests-policy";
     private const string ZeroTestsPolicyStrictArgument = "strict";
 
-    public int Run(ParseResult parseResult, bool isHelp)
+    public int Run(ParseResult parseResult, bool isHelp, CancellationToken cancellationToken)
+    {
+        var definition = (TestCommandDefinition.MicrosoftTestingPlatform)parseResult.CommandResult.Command;
+        ProgramStatusReporter programStatus = ProgramStatusReporter.Create(
+            isHelp,
+            noAnsi: parseResult.HasOption(definition.NoAnsiOption),
+            noProgress: parseResult.HasOption(definition.NoProgressOption),
+            isJsonDiscovery: parseResult.HasOption(definition.ListTestsOption)
+                && GetListTestsFormat(parseResult, definition) == TestListFormat.Json);
+        return RunWithProgramStatus(programStatus, () => RunCore(parseResult, isHelp, programStatus, cancellationToken), cancellationToken);
+    }
+
+    /// <summary>
+    /// Reports the command-level program status around the whole invocation, including build and setup.
+    /// The final state is written only after the command, its cleanup, and post-processing have produced
+    /// the authoritative exit code.
+    /// </summary>
+    internal static int RunWithProgramStatus(
+        ProgramStatusReporter programStatus,
+        Func<int> run,
+        CancellationToken cancellationToken,
+        Func<bool>? isSignalTerminationRequested = null)
+    {
+        isSignalTerminationRequested ??= static () => ProcessLifecycle.IsSignalTerminationRequested;
+        programStatus.ReportWorking();
+        int exitCode = ExitCode.GenericFailure;
+
+        // Forced exits (second Ctrl+C, the soft-cancellation timeout, SIGTERM) call Environment.Exit and skip
+        // the finally block below; process-exit handlers still run, so report the final state from there,
+        // bounded so that an unavailable terminal cannot keep the process alive.
+        EventHandler onProcessExit = (_, _) => programStatus.ReportCompletedBeforeExit(
+            Environment.ExitCode,
+            userCancelled: isSignalTerminationRequested());
+        AppDomain.CurrentDomain.ProcessExit += onProcessExit;
+        try
+        {
+            exitCode = run();
+            return exitCode;
+        }
+        finally
+        {
+            AppDomain.CurrentDomain.ProcessExit -= onProcessExit;
+
+            // Policy cancellations (timeout, maximum failed tests) keep their exit code and report error;
+            // only an interruption by the user or a termination signal reports idle. SIGTERM cancels only
+            // the forceful token, so the run can return with this token uncancelled before the process exits.
+            programStatus.ReportCompleted(
+                exitCode,
+                userCancelled: cancellationToken.IsCancellationRequested || isSignalTerminationRequested());
+        }
+    }
+
+    private int RunCore(ParseResult parseResult, bool isHelp, ProgramStatusReporter programStatus, CancellationToken cancellationToken)
     {
         var definition = (TestCommandDefinition.MicrosoftTestingPlatform)parseResult.CommandResult.Command;
         string invocationWorkingDirectory = Directory.GetCurrentDirectory();
@@ -102,7 +157,7 @@ internal partial class MicrosoftTestingPlatformTestCommand
 
 #if CLI_AOT
         var testHandler = new TestModulesFilterHandler(buildOptions.PathOptions.TestModules!, parseResult);
-        if (!testHandler.Initialize())
+        if (!testHandler.Initialize(cancellationToken))
         {
             return ExitCode.GenericFailure;
         }
@@ -157,7 +212,7 @@ internal partial class MicrosoftTestingPlatformTestCommand
                 : RuntimeFeature.IsDynamicCodeSupported ? new MSBuildHandler(buildOptions, buildSession)
                     : throw new PlatformNotSupportedException("Dynamic code is not supported on this platform.");
 
-            if (!testHandler.Initialize())
+            if (!testHandler.Initialize(cancellationToken))
             {
                 return ExitCode.GenericFailure;
             }
@@ -214,7 +269,8 @@ internal partial class MicrosoftTestingPlatformTestCommand
             buildOptions,
             selectedTestModules,
             testOptions,
-            fallbackTestApplicationSettings);
+            fallbackTestApplicationSettings,
+            programStatus);
         if (testOptions.CollectTestMap)
         {
             output.TestMapCollectionStarted(testModuleCount);
@@ -232,9 +288,32 @@ internal partial class MicrosoftTestingPlatformTestCommand
             testOptions.IsDiscovery || testOptions.IsHelp
                 ? null
                 : parseResult.GetValue(definition.TimeoutOption),
-            onCancellation: _ => output.MarkCancelled());
+            onCancellation: _ =>
+            {
+                output.ProgressTracker?.Freeze();
+                output.MarkCancelled();
+            });
 
-        using var ctrlC = new CtrlCCancellationManager(output.StartCancelling);
+        using IDisposable? lifecycleCancellationTimeout = ProcessLifecycle.IsInitialized
+            ? ProcessLifecycle.OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan)
+            : null;
+        using var ctrlC = new CtrlCCancellationManager(
+            () =>
+            {
+                output.ProgressTracker?.Freeze();
+                programStatus.MarkUserCancelled();
+                output.StartCancelling();
+            },
+            exitCode =>
+            {
+                programStatus.ReportForcedExit();
+                Environment.Exit(exitCode);
+            },
+            subscribeToConsole: !ProcessLifecycle.IsInitialized,
+            cooperativeCancellationToken: cancellationToken,
+            forcefulCancellationToken: ProcessLifecycle.IsInitialized
+                ? ProcessLifecycle.ForcefulCancellationToken
+                : default);
         using var queueCancellation = CancellationTokenSource.CreateLinkedTokenSource(ctrlC.Token, testRunPolicy.Token);
         var artifactPostProcessingManager = new ArtifactPostProcessingManager(
             enabled: ShouldPostProcessArtifacts(
@@ -243,6 +322,7 @@ internal partial class MicrosoftTestingPlatformTestCommand
                 cancellationRequested: false),
             cancellationToken: ctrlC.Token);
         int? exitCode = null;
+        TestRunCancellationReason cancellationReason = TestRunCancellationReason.None;
         try
         {
             var actionQueue = new TestApplicationActionQueue(
@@ -258,46 +338,9 @@ internal partial class MicrosoftTestingPlatformTestCommand
                 queueCancellation.Token,
                 outputOption,
                 outputOptionSpecified,
-                fallbackTestApplicationSettings);
+                fallbackTestApplicationSettings,
+                ApplyRunPolicies);
             exitCode = testHandler.RunTestApplications(actionQueue);
-            TestRunCancellationReason cancellationReason = testRunPolicy.Complete();
-            exitCode = GetCancellationExitCode(
-                exitCode.Value,
-                ctrlC.Token.IsCancellationRequested,
-                cancellationReason);
-
-            // If all test apps exited with 0 exit code, but we detected that handshake didn't happen correctly, map that to generic failure.
-            if (exitCode == ExitCode.Success && output.HasHandshakeFailure)
-            {
-                exitCode = ExitCode.GenericFailure;
-            }
-
-            if (exitCode == ExitCode.Success &&
-                parseResult.HasOption(definition.MinimumExpectedTestsOption) &&
-                parseResult.GetValue(definition.MinimumExpectedTestsOption) is { } minimumExpectedTests &&
-                output.TotalTests < minimumExpectedTests)
-            {
-                exitCode = ExitCode.MinimumExpectedTestsPolicyViolation;
-            }
-            else if (exitCode == ExitCode.Success &&
-                !isHelp &&
-                !parseResult.HasOption(definition.MinimumExpectedTestsOption) &&
-                ShouldFailForNoExecutedTests(
-                    testOptions.IsAffectedTestsMode,
-                    actionQueue.FailOnAllSkippedTests,
-                    output.TotalTests,
-                    output.SkippedTests))
-            {
-                // Whole-run "zero tests ran" verdict. Individual modules that matched no tests return exit
-                // code 8, but TestApplicationActionQueue normalizes that to success so a single empty module
-                // does not fail the whole run (e.g. with --test-modules or a global --filter). The aggregate
-                // zero-tests case is decided here so it surfaces once at the run level instead of once per
-                // module. A stricter per-module minimum via -- --minimum-expected-tests N still fails that
-                // module with exit code 9. See https://github.com/microsoft/testfx/issues/7457.
-                exitCode = ExitCode.ZeroTests;
-            }
-
-            exitCode = actionQueue.ApplyExitCodeIgnorePolicy(exitCode.Value);
 
             if (artifactPostProcessingManager.IsEnabled && testModuleCount > 0 && !ctrlC.Token.IsCancellationRequested)
             {
@@ -314,13 +357,57 @@ internal partial class MicrosoftTestingPlatformTestCommand
                 exitCode.Value,
                 ctrlC.Token.IsCancellationRequested,
                 cancellationReason));
+            cancellationToken.ThrowIfCancellationRequested();
             return exitCode.Value;
         }
         finally
         {
-            output.TestExecutionCompleted(DateTimeOffset.Now, exitCode);
+            output.TestExecutionCompleted(
+                DateTimeOffset.Now,
+                GetExitCodeForReporting(exitCode, cancellationToken.IsCancellationRequested));
+        }
+
+        int ApplyRunPolicies(TestApplicationActionQueue actionQueue, int aggregateExitCode)
+        {
+            cancellationReason = testRunPolicy.Complete();
+            aggregateExitCode = GetCancellationExitCode(
+                aggregateExitCode,
+                ctrlC.Token.IsCancellationRequested,
+                cancellationReason);
+
+            if (aggregateExitCode == ExitCode.Success && output.HasHandshakeFailure)
+            {
+                aggregateExitCode = ExitCode.GenericFailure;
+            }
+
+            if (aggregateExitCode == ExitCode.Success &&
+                parseResult.HasOption(definition.MinimumExpectedTestsOption) &&
+                parseResult.GetValue(definition.MinimumExpectedTestsOption) is { } minimumExpectedTests &&
+                output.TotalTests < minimumExpectedTests)
+            {
+                aggregateExitCode = ExitCode.MinimumExpectedTestsPolicyViolation;
+            }
+            else if (aggregateExitCode == ExitCode.Success &&
+                !isHelp &&
+                !parseResult.HasOption(definition.MinimumExpectedTestsOption) &&
+                ShouldFailForNoExecutedTests(
+                    testOptions.IsAffectedTestsMode,
+                    actionQueue.FailOnAllSkippedTests,
+                    output.TotalTests,
+                    output.SkippedTests))
+            {
+                // Per-module zero-test exits are normalized by the queue; decide the whole-run verdict before cleanup.
+                aggregateExitCode = ExitCode.ZeroTests;
+            }
+
+            return actionQueue.ApplyExitCodeIgnorePolicy(aggregateExitCode);
         }
     }
+
+    internal static int? GetExitCodeForReporting(int? exitCode, bool cancellationRequested)
+        => cancellationRequested && exitCode == ExitCode.Success
+            ? ExitCode.TestSessionAborted
+            : exitCode;
 
     /// <summary>
     /// Decides whether the artifacts of a finished run should be consolidated.
@@ -771,7 +858,15 @@ internal partial class MicrosoftTestingPlatformTestCommand
                 effectiveArguments,
                 configurationSettings.ShowFlakyTests),
             HasForwardedOption(effectiveArguments, RetryFailedTestsOptionName)
-                || configurationSettings.RetryFailedTests);
+                || configurationSettings.RetryFailedTests,
+            GetShowOutputMode(
+                effectiveArguments,
+                ShowStdoutOptionName,
+                configurationSettings.ShowStdout),
+            GetShowOutputMode(
+                effectiveArguments,
+                ShowStderrOptionName,
+                configurationSettings.ShowStderr));
     }
 
     internal static IReadOnlyList<string> GetEffectiveTestApplicationArguments(TestModule? module, BuildOptions buildOptions)
@@ -902,15 +997,19 @@ internal partial class MicrosoftTestingPlatformTestCommand
                     ? GetConfigurationOption(commandLineOptions, optionName)
                     : default;
 
+            ConfigurationOption GetOptionOrDefault(string optionName)
+            {
+                ConfigurationOption option = GetOption(optionName);
+                return !option.IsSpecified && hasCommandLineOptionDefaults
+                    ? GetConfigurationOption(commandLineOptionDefaults, optionName)
+                    : option;
+            }
+
             ConfigurationOption zeroTestsPolicy = GetOption(ZeroTestsPolicyOptionName);
             ConfigurationOption ignoredExitCodes = GetOption(IgnoreExitCodeOptionName);
-            ConfigurationOption showTestResults = GetOption(ShowTestResultsOptionName);
-            if (!showTestResults.IsSpecified && hasCommandLineOptionDefaults)
-            {
-                showTestResults = GetConfigurationOption(
-                    commandLineOptionDefaults,
-                    ShowTestResultsOptionName);
-            }
+            ConfigurationOption showTestResults = GetOptionOrDefault(ShowTestResultsOptionName);
+            ConfigurationOption showStdout = GetOptionOrDefault(ShowStdoutOptionName);
+            ConfigurationOption showStderr = GetOptionOrDefault(ShowStderrOptionName);
             ConfigurationOption showSlowestTests = GetOption(ShowSlowestTestsOptionName);
             ConfigurationOption showFlakyTests = GetOption(ShowFlakyTestsOptionName);
             ConfigurationOption retryFailedTests = GetOption(RetryFailedTestsOptionName);
@@ -935,7 +1034,9 @@ internal partial class MicrosoftTestingPlatformTestCommand
                 retryFailedTests.IsSpecified &&
                     retryFailedTests.Enabled &&
                     retryFailedTests.Values.Count == 0,
-                output.Values is [string outputValue] ? outputValue : null);
+                output.Values is [string outputValue] ? outputValue : null,
+                showStdout.Enabled ? showStdout.Values : null,
+                showStderr.Enabled ? showStderr.Values : null);
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException)
@@ -1014,7 +1115,9 @@ internal partial class MicrosoftTestingPlatformTestCommand
         IReadOnlyList<string>? ShowSlowestTests,
         bool? ShowFlakyTests,
         bool RetryFailedTests,
-        string? Output);
+        string? Output,
+        IReadOnlyList<string>? ShowStdout,
+        IReadOnlyList<string>? ShowStderr);
 
     private static bool TryGetProperty(
         JsonElement element,
@@ -1179,7 +1282,8 @@ internal partial class MicrosoftTestingPlatformTestCommand
         BuildOptions buildOptions,
         IEnumerable<TestModule> testModules,
         TestOptions testOptions,
-        TestApplicationSettings fallbackSettings)
+        TestApplicationSettings fallbackSettings,
+        ProgramStatusReporter programStatus)
     {
         var definition = (TestCommandDefinition.MicrosoftTestingPlatform)parseResult.CommandResult.Command;
 
@@ -1201,6 +1305,8 @@ internal partial class MicrosoftTestingPlatformTestCommand
         }
 
         bool inCI = new CIEnvironmentDetectorForTelemetry().IsCIEnvironment();
+        bool contextualModuleOutput = ShouldUseContextualModuleOutput(
+            Environment.GetEnvironmentVariable("TF_BUILD"), degreeOfParallelism, testOptions);
 
         AnsiMode ansiMode = AnsiMode.AnsiIfPossible;
         // In LLM environments, prefer simple text output so that LLM can parse it easily.
@@ -1217,25 +1323,36 @@ internal partial class MicrosoftTestingPlatformTestCommand
 
         var output = new TerminalTestReporter(console, new TerminalTestReporterOptions()
         {
+            ProgressTracker = CreateProgressTracker(
+                testOptions,
+                testModules.Count(),
+                programStatus,
+                progressEnabled: !noProgress,
+                showModuleProgress: !noProgress && ansiMode == AnsiMode.AnsiIfPossible),
+            ProgressTrackerRequiresLiveRenderer = !(programStatus.IsEnabled && !noProgress),
             ShowTestResults = fallbackSettings.TestResultVisibility,
             ShowProgress = !noProgress,
             ShowActiveTests = !noProgress,
             AnsiMode = ansiMode,
             ShowAssembly = !isJsonDiscovery,
             ShowAssemblyStartAndComplete = !isJsonDiscovery,
+            ContextualModuleOutput = contextualModuleOutput,
+            ModuleDisplayName = contextualModuleOutput ? CreateModuleDisplayNameSelector([.. testModules]) : null,
             MinimumExpectedTests = parseResult.GetValue(definition.MinimumExpectedTestsOption),
             AllowZeroTests = testOptions.IsAffectedTestsMode,
             CollectTestMap = testOptions.CollectTestMap,
             ListTestsFormat = testOptions.ListTestsFormat,
             SlowestTestsCount = fallbackSettings.SlowestTestsCount,
             ShowFlakyTests = fallbackSettings.ShowFlakyTests,
+            ShowStdout = fallbackSettings.ShowStdout,
+            ShowStderr = fallbackSettings.ShowStderr,
             HeartbeatSilenceThreshold = GetProgressThreshold(Environment.GetEnvironmentVariable("MTP_PROGRESS_SILENCE_SECONDS")),
             SlowTestThreshold = GetProgressThreshold(Environment.GetEnvironmentVariable("MTP_PROGRESS_SLOW_TEST_SECONDS")),
         });
 
-        // Ctrl+C handling is wired in Run() through CtrlCCancellationManager so that
-        // a second press can force-kill running test app child processes and exit with
-        // ExitCode.TestSessionAborted (see issue https://github.com/dotnet/sdk/issues/50732).
+        // Cancellation is wired in Run() through CtrlCCancellationManager so the first Ctrl+C
+        // stops scheduling without interrupting test reporting, while shared lifecycle forceful
+        // cancellation kills running test app child processes.
 
         // Retry-specific rendering is enabled authoritatively by the retry orchestrator handshake.
         // Keep the raw option check only for older platform versions that support retries but do not
@@ -1243,6 +1360,50 @@ internal partial class MicrosoftTestingPlatformTestCommand
         bool isRetry = fallbackSettings.LegacyRetryEnabled;
         output.TestExecutionStarted(DateTimeOffset.Now, degreeOfParallelism, testOptions.IsDiscovery, testOptions.IsHelp, isRetry);
         return output;
+    }
+
+    /// <summary>
+    /// Creates the tracker that makes the SDK advertise optional test progress, only for a real test run and only when
+    /// the program status or the live terminal would show it, so a run nobody watches pays nothing for it. Progress
+    /// that the user turned off, including by an option forwarded to the test applications, is never reported to the
+    /// program status. <see cref="TerminalTestReporter"/> still drops a tracker that only the live terminal would use
+    /// when the console cannot render it.
+    /// </summary>
+    internal static TestProgressTracker? CreateProgressTracker(
+        TestOptions testOptions,
+        int testModuleCount,
+        ProgramStatusReporter programStatus,
+        bool progressEnabled,
+        bool showModuleProgress)
+        => !testOptions.IsHelp
+            && !testOptions.IsDiscovery
+            && !testOptions.IsAffectedTestsMode
+            && !testOptions.IsArtifactPostProcessing
+            && testModuleCount > 0
+            && ((progressEnabled && programStatus.IsEnabled) || showModuleProgress)
+                ? new TestProgressTracker(testModuleCount, progressEnabled && programStatus.IsEnabled ? programStatus.ReportProgress : null)
+                : null;
+
+    internal static bool ShouldUseContextualModuleOutput(string? azurePipelines, int degreeOfParallelism, TestOptions testOptions)
+        => bool.TryParse(azurePipelines, out bool enabled) && enabled && degreeOfParallelism > 1 &&
+            !testOptions.IsHelp && !testOptions.IsDiscovery && !testOptions.CollectTestMap;
+
+    internal static Func<string, string?, string> CreateModuleDisplayNameSelector(TestModule[] modules)
+    {
+        var names = new ConcurrentDictionary<(string Assembly, string? TargetFramework), string>();
+        return (assembly, targetFramework) => names.GetOrAdd((assembly, targetFramework), key =>
+        {
+            string name = Path.GetFileNameWithoutExtension(key.Assembly);
+            int matchingPaths = modules
+                .Where(module => FileUtilities.PathComparer.Equals(Path.GetFileNameWithoutExtension(module.TargetPath), name) &&
+                    (key.TargetFramework is null || module.TargetFramework is null ||
+                     string.Equals(key.TargetFramework, module.TargetFramework, StringComparison.OrdinalIgnoreCase)))
+                .Select(module => module.TargetPath)
+                .Distinct(FileUtilities.PathComparer)
+                .Take(2)
+                .Count();
+            return matchingPaths > 1 ? key.Assembly : name;
+        });
     }
 
     internal static TimeSpan GetProgressThreshold(string? value)
@@ -1271,6 +1432,35 @@ internal partial class MicrosoftTestingPlatformTestCommand
 
     internal static bool IsLegacyRetryOptionEnabled(IReadOnlyList<string> arguments)
         => HasForwardedOption(arguments, RetryFailedTestsOptionName);
+
+    private static OutputShowMode GetShowOutputMode(
+        IReadOnlyList<string> arguments,
+        string optionName,
+        IReadOnlyList<string>? configuredValues)
+    {
+        bool hasExplicitOption = HasForwardedOption(arguments, optionName);
+        string? value = hasExplicitOption
+            ? GetForwardedOptionValue(arguments, optionName)
+            : configuredValues is [string configuredValue] ? configuredValue : null;
+        if (value is null && !hasExplicitOption && configuredValues is null)
+        {
+            return OutputShowMode.Failed;
+        }
+
+        switch (value?.ToLowerInvariant())
+        {
+            case "all":
+                return OutputShowMode.All;
+            case "failed":
+                return OutputShowMode.Failed;
+            case "none":
+                return OutputShowMode.None;
+            default:
+                // The test application owns validation of forwarded options and reports the error.
+                Logger.LogTrace($"Invalid '{optionName}' arguments while reconstructing captured-output policy.");
+                return OutputShowMode.Failed;
+        }
+    }
 
     internal static TestResultVisibility GetTestResultVisibility(
         OutputOptions output,

@@ -14,7 +14,7 @@ area guidance when it is more specific.
 **Description:** Most integration tests exercise the SDK in the redist layout. Building
 only a test project can leave production assemblies or targets in that layout stale.
 
-**Workaround:** Use the [`run-tests` skill](../skills/run-tests/SKILL.md), which owns the
+**Workaround:** Use the [`run-tests` skill](../../.agents/skills/run-tests/SKILL.md), which owns the
 product-layout freshness decision and invokes area-specific deployment workflows where
 applicable.
 
@@ -82,6 +82,23 @@ and dependencies are constrained by MSBuild binding redirects.
 **Workaround:** Exercise both target-framework paths, keep hostfxr interop compatible,
 and coordinate dependency changes with MSBuild. See
 [`src/Resolvers/AGENTS.md`](../../src/Resolvers/AGENTS.md#conventions--gotchas).
+
+## Resolver Tests Can Inherit the Real SDK Search Paths
+
+**Affected area:** [`Microsoft.DotNet.MSBuildSdkResolver.Tests`](../../test/Microsoft.DotNet.MSBuildSdkResolver.Tests)
+
+**Description:** Ancestor `global.json` files, including the test harness's generated
+`sdk.paths`, can make a mock resolver select the real redist SDK instead of its fake SDKs.
+An empty `global.json` is not a substitute for the no-file scenario:
+[`NETCoreSdkResolver`](../../src/Resolvers/Microsoft.DotNet.SdkResolver/NETCoreSdkResolver.cs)
+uses `GlobalJsonPath == null` to select its MSBuild-compatibility fallback.
+
+**Workaround:** Keep both the process current directory and mock SDK roots outside the
+repository and harness search paths. Use a uniquely identified `TestAssetsManager`
+directory, restore the original current directory before cleanup, and declare matching
+`CurrentDirectory` resource locks on writers and readers. See the lifecycle and mock-layout
+setup in [`GivenAnMSBuildSdkResolver`](../../test/Microsoft.DotNet.MSBuildSdkResolver.Tests/GivenAnMSBuildSdkResolver.cs)
+and the reader lock in [`GivenAnEnvironmentForResolution`](../../test/Microsoft.DotNet.MSBuildSdkResolver.Tests/GivenAnEnvironmentForResolution.cs).
 
 ## Generated Files Are Easy to Edit Accidentally
 

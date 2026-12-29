@@ -15,6 +15,9 @@ Reload).
 
 ## Conventions & gotchas
 
+- **Keep console UI out of the `Watch` library.** Only the `dotnet-watch` tool references
+  `Spectre.Console`. The `Watch` library also runs headless, for example from Aspire
+  ([#53540](https://github.com/dotnet/sdk/pull/53540)).
 - **File-based defaults are not the watch tool's runtime framework.** The CLI and
   watch source-link [`FileBasedProgramDefaults`](../Common/FileBasedProgramDefaults.cs).
   Keep [`ProjectGraphFactory`](Watch/Build/ProjectGraphFactory.cs) aligned with
@@ -72,6 +75,9 @@ Reload).
   `dotnet watch`. Watch never activates the client by mutating an application file. Hosted
   WebAssembly uses the client as the browser-tools project even though the server remains
   the launching project.
+  Watch reads the evaluated `HotReloadBrowserToolsEnabled` property to discover whether
+  that project produces browser keys; it does not reconstruct the build's enablement
+  condition from individual properties.
   See
   [`Microsoft.NET.Sdk.StaticWebAssets.HotReload.targets`](../StaticWebAssetsSdk/Targets/Microsoft.NET.Sdk.StaticWebAssets.HotReload.targets).
   Never move executable browser-tools code back into the provider, never let the private

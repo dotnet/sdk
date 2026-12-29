@@ -16,7 +16,8 @@ internal sealed class TestProgressState(
     TestResultVisibility testResultVisibility = TestResultVisibility.All,
     int slowestTestsCount = 0,
     bool showFlakyTests = true,
-    bool isRetry = false)
+    bool isRetry = false,
+    string? runtimeFramework = null)
 {
     private readonly Lock _lock = new();
     private readonly Dictionary<string, TestNodeInfoEntry> _testUidToResults = new();
@@ -58,6 +59,7 @@ internal sealed class TestProgressState(
     /// </summary>
     private int _retriedExecutions;
     private int _tryCount;
+    private TestProgressUnits? _progressUnits;
     private TestNodeResultsState? _testNodeResultsState;
     private bool _success;
     private bool _isRetry = isRetry;
@@ -69,6 +71,8 @@ internal sealed class TestProgressState(
     public string? TargetFramework { get; } = targetFramework;
 
     public string? Architecture { get; } = architecture;
+
+    public string? RuntimeFramework { get; } = runtimeFramework;
 
     public IStopwatch Stopwatch { get; } = stopwatch;
 
@@ -206,6 +210,28 @@ internal sealed class TestProgressState(
 
     public long Version { get; internal set; }
 
+    /// <summary>
+    /// Gets or sets the logical work units the module reported through optional progress snapshots, shown next to the
+    /// module. Units are not results: a folded data-driven test is one unit however many results it produces.
+    /// </summary>
+    public TestProgressUnits? ProgressUnits
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _progressUnits;
+            }
+        }
+
+        internal set
+        {
+            lock (_lock)
+            {
+                _progressUnits = value;
+            }
+        }
+    }
     public List<DiscoveredTestInfo> DiscoveredTestNames
     {
         get
@@ -243,6 +269,10 @@ internal sealed class TestProgressState(
     public bool IsDiscovery { get; } = isDiscovery;
 
     public TestResultVisibility TestResultVisibility { get; } = testResultVisibility;
+
+    public OutputShowMode ShowStdout { get; init; } = OutputShowMode.Failed;
+
+    public OutputShowMode ShowStderr { get; init; } = OutputShowMode.Failed;
 
     public int SlowestTestsCount { get; } = slowestTestsCount;
 

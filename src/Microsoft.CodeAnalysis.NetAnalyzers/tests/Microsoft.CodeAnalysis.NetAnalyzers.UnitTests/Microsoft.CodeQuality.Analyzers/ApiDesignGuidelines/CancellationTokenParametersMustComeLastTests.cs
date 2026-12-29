@@ -16,12 +16,14 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class CancellationTokenParametersMustComeLast
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task NoDiagnosticInEmptyFileAsync()
         {
             var test = "";
 
-            await VerifyCS.VerifyAnalyzerAsync(test);
+            await VerifyCS.VerifyAnalyzerAsync(test, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -40,7 +42,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 #pragma warning disable RS0030 // Do not use banned APIs
             var expected = VerifyCS.Diagnostic().WithLocation(5, 10).WithArguments("T.M(System.Threading.CancellationToken, int)");
 #pragma warning restore RS0030 // Do not use banned APIs
-            await VerifyCS.VerifyAnalyzerAsync(source, expected);
+            await VerifyCS.VerifyAnalyzerAsync(source, TestContext.CancellationToken, expected);
         }
 
         [TestMethod]
@@ -59,7 +61,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 #pragma warning disable RS0030 // Do not use banned APIs
             var expected = VerifyCS.Diagnostic().WithLocation(5, 10).WithArguments("T.M(System.Threading.CancellationToken, int, System.Threading.CancellationToken)");
 #pragma warning restore RS0030 // Do not use banned APIs
-            await VerifyCS.VerifyAnalyzerAsync(source, expected);
+            await VerifyCS.VerifyAnalyzerAsync(source, TestContext.CancellationToken, expected);
         }
 
         [TestMethod]
@@ -74,7 +76,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(test);
+            await VerifyCS.VerifyAnalyzerAsync(test, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -89,7 +91,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(test);
+            await VerifyCS.VerifyAnalyzerAsync(test, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -104,7 +106,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(test);
+            await VerifyCS.VerifyAnalyzerAsync(test, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -120,7 +122,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(test);
+            await VerifyCS.VerifyAnalyzerAsync(test, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -135,7 +137,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(test);
+            await VerifyCS.VerifyAnalyzerAsync(test, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -150,7 +152,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(test);
+            await VerifyCS.VerifyAnalyzerAsync(test, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -174,7 +176,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 #pragma warning disable RS0030 // Do not use banned APIs
             var expected = VerifyCS.Diagnostic().WithLocation(5, 28).WithArguments("B.M(System.Threading.CancellationToken, int)");
 #pragma warning restore RS0030 // Do not use banned APIs
-            await VerifyCS.VerifyAnalyzerAsync(test, expected);
+            await VerifyCS.VerifyAnalyzerAsync(test, TestContext.CancellationToken, expected);
         }
 
         [TestMethod]
@@ -198,7 +200,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 #pragma warning disable RS0030 // Do not use banned APIs
             var expected = VerifyCS.Diagnostic().WithLocation(5, 10).WithArguments("I.M(System.Threading.CancellationToken, int)");
 #pragma warning restore RS0030 // Do not use banned APIs
-            await VerifyCS.VerifyAnalyzerAsync(test, expected);
+            await VerifyCS.VerifyAnalyzerAsync(test, TestContext.CancellationToken, expected);
         }
 
         [TestMethod]
@@ -222,7 +224,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 #pragma warning disable RS0030 // Do not use banned APIs
             var expected = VerifyCS.Diagnostic().WithLocation(5, 10).WithArguments("I.M(System.Threading.CancellationToken, int)");
 #pragma warning restore RS0030 // Do not use banned APIs
-            await VerifyCS.VerifyAnalyzerAsync(test, expected);
+            await VerifyCS.VerifyAnalyzerAsync(test, TestContext.CancellationToken, expected);
         }
 
         [TestMethod, WorkItem(1491, "https://github.com/dotnet/roslyn-analyzers/issues/1491")]
@@ -237,7 +239,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(test);
+            await VerifyCS.VerifyAnalyzerAsync(test, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1816, "https://github.com/dotnet/roslyn-analyzers/issues/1816")]
@@ -254,7 +256,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public static void M5(CancellationToken token1 = default(CancellationToken), CancellationToken token2 = default(CancellationToken)) { }
                 }
                 """;
-            await VerifyCS.VerifyAnalyzerAsync(test);
+            await VerifyCS.VerifyAnalyzerAsync(test, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -274,7 +276,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 #pragma warning disable RS0030 // Do not use banned APIs
             var expected = VerifyCS.Diagnostic().WithLocation(5, 24).WithArguments("C1.M1(object, System.Threading.CancellationToken, object)");
 #pragma warning restore RS0030 // Do not use banned APIs
-            await VerifyCS.VerifyAnalyzerAsync(test, expected);
+            await VerifyCS.VerifyAnalyzerAsync(test, TestContext.CancellationToken, expected);
         }
 
         [TestMethod, WorkItem(2281, "https://github.com/dotnet/roslyn-analyzers/issues/2281")]
@@ -292,7 +294,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -304,7 +306,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Throw New NotImplementedException()
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2281, "https://github.com/dotnet/roslyn-analyzers/issues/2281")]
@@ -323,7 +325,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
 #pragma warning disable RS0030 // Do not use banned APIs
             VerifyCS.Diagnostic().WithLocation(8, 17)
 #pragma warning restore RS0030 // Do not use banned APIs
@@ -340,7 +342,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Throw New NotImplementedException()
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
 #pragma warning disable RS0030 // Do not use banned APIs
             VerifyVB.Diagnostic().WithLocation(7, 21)
 #pragma warning restore RS0030 // Do not use banned APIs
@@ -363,7 +365,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
 #pragma warning disable RS0030 // Do not use banned APIs
             VerifyCS.Diagnostic().WithLocation(8, 17)
 #pragma warning restore RS0030 // Do not use banned APIs
@@ -380,7 +382,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Throw New NotImplementedException()
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
 #pragma warning disable RS0030 // Do not use banned APIs
             VerifyVB.Diagnostic().WithLocation(7, 21)
 #pragma warning restore RS0030 // Do not use banned APIs
@@ -406,7 +408,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4227, "https://github.com/dotnet/roslyn-analyzers/issues/4227")]
@@ -428,7 +430,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4227, "https://github.com/dotnet/roslyn-analyzers/issues/4227")]
@@ -450,7 +452,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4227, "https://github.com/dotnet/roslyn-analyzers/issues/4227")]
@@ -472,7 +474,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         throw new NotImplementedException();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6557, "https://github.com/dotnet/roslyn-analyzers/issues/6557")]
@@ -503,7 +505,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             """
                    }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(6557, "https://github.com/dotnet/roslyn-analyzers/issues/6557")]
@@ -534,7 +536,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                             """
                    }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2851, "https://github.com/dotnet/roslyn-analyzers/issues/2851")]
@@ -595,7 +597,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """) }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2851, "https://github.com/dotnet/roslyn-analyzers/issues/2851")]
@@ -655,7 +657,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """) }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4467, "https://github.com/dotnet/roslyn-analyzers/issues/4467")]
@@ -707,7 +709,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """) }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -745,7 +747,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """) }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(4467, "https://github.com/dotnet/roslyn-analyzers/issues/4467")]
@@ -779,7 +781,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """) }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

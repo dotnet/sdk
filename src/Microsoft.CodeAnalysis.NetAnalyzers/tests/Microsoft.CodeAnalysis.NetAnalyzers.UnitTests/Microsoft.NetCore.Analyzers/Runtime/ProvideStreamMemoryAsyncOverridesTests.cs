@@ -17,6 +17,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class ProvideStreamMemoryBasedAsyncOverridesTests
     {
+        public TestContext TestContext { get; set; }
+
         #region Reports Diagnostic
         [TestMethod]
         public Task ReadAsyncArray_NoReadAsyncMemory_ReportsDiagnostic_CSAsync()
@@ -42,7 +44,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 ExpectedDiagnostics = { diagnostic }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -67,7 +69,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 ExpectedDiagnostics = { diagnostic }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -94,7 +96,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 ExpectedDiagnostics = { diagnostic }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -119,7 +121,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 ExpectedDiagnostics = { diagnostic }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -152,7 +154,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithArguments("River", CSDisplayWriteAsyncArray, CSDisplayWriteAsyncMemory)
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -184,7 +186,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -223,7 +225,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithArguments("River", displayArrayMethod, displayMemoryMethod),
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -258,7 +260,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithArguments("River", displayArrayMethod, displayMemoryMethod)
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -308,7 +310,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithArguments("River", displayArrayMethod, displayMemoryMethod)
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -353,7 +355,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithArguments("River", displayArrayMethod, displayMemoryMethod)
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -404,7 +406,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithArguments("River", CSDisplayWriteAsyncArray, CSDisplayWriteAsyncMemory)
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -449,7 +451,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithArguments("River", VBDisplayWriteAsyncArray, VBDisplayWriteAsyncMemory)
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -504,7 +506,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithArguments("River", CSDisplayWriteAsyncArray, CSDisplayWriteAsyncMemory)
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -553,7 +555,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithArguments("River", VBDisplayWriteAsyncArray, VBDisplayWriteAsyncMemory)
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         //  This test has no VB counterpart because in Visual Basic it is illegal to override one overload
@@ -589,7 +591,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithArguments("River", displayArrayMethod, displayMemoryMethod)
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -621,7 +623,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithArguments("River", displayArrayMethod, displayMemoryMethod)
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -651,7 +653,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithArguments("River", displayArrayMethod, displayMemoryMethod)
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
         #endregion
 
@@ -677,7 +679,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = code,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -699,7 +701,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = code,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -723,7 +725,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = code,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -745,7 +747,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = code,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -768,7 +770,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = code,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -789,7 +791,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = code,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -812,7 +814,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = code,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -833,7 +835,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = code,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -867,7 +869,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { @base, derived } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -897,7 +899,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { @base, derived } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -933,7 +935,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { @base, derived } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -965,7 +967,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { @base, derived } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1002,7 +1004,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { @base, derived } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1035,7 +1037,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestState = { Sources = { @base, derived } },
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1062,7 +1064,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = code,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1087,7 +1089,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = code,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1112,7 +1114,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = code,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1135,7 +1137,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = code,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
         #endregion
 
@@ -1170,7 +1172,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithLocation(1)
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1201,7 +1203,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithLocation(1)
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1233,7 +1235,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithLocation(0)
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1263,7 +1265,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithLocation(0)
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1295,7 +1297,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithLocation(0)
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1326,7 +1328,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithLocation(0)
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1357,7 +1359,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithLocation(0)
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1386,7 +1388,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         .WithLocation(0)
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
         #endregion
 
