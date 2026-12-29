@@ -27,7 +27,7 @@ internal sealed class Workload
         Projects = projects;
         Files = files;
         CommonOutput = commonOutput;
-        SdkVersion = Dotnet("--version").Trim();
+        SdkVersion = Run("dotnet", ["--version"]).Trim();
         _framework = $"net{SdkVersion.Split('.')[0]}.0";
         string[] libraries = [.. Enumerable.Range(0, Math.Max(0, projects - 2)).Select(i => $"Library{i}")];
         if (libraries.Length > 0)
@@ -79,7 +79,7 @@ internal sealed class Workload
 
     public void Verify()
     {
-        string actual = Dotnet(Path.Combine(Output, "App.dll")).Trim();
+        string actual = Run("dotnet", [Path.Combine(Output, "App.dll")]).Trim();
         if (actual != (_expected * _factor).ToString())
         {
             throw new InvalidDataException($"Expected {_expected * _factor}, got {actual}");
@@ -109,12 +109,36 @@ internal sealed class Workload
             .Concat(references).ToDictionary(p => p, p => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(p))));
     }
 
-    public string Sdk(params string[] options) =>
-        Dotnet(["build", Entry, "--tl:off", "-v:q", .. Deployment.LayoutOptions(Entry, CommonOutput), .. options]);
+    private string[] BuildArguments(string[] options) =>
+        ["build", Entry, "--tl:off", "-v:q", .. Deployment.LayoutOptions(Entry, CommonOutput), .. options];
 
-    private string Dotnet(params string[] args)
+    public string Sdk(params string[] options) => Run("dotnet", BuildArguments(options));
+
+    public void TraceSdk(string prefix, bool inProcess = false)
     {
-        var start = new ProcessStartInfo("dotnet") { WorkingDirectory = Root, RedirectStandardOutput = true };
+        string trace = prefix + ".nettrace";
+        var start = new ProcessStartInfo("dotnet-trace");
+        if (inProcess)
+        {
+            // Otherwise the trace may only show the CLI waiting for the MSBuild server.
+            start.Environment["MSBUILDUSESERVER"] = "0";
+        }
+        string output = Run(start, ["collect", "--profile", Diagnostics.TraceProfile,
+            "-o", trace, "--", "dotnet", .. BuildArguments(["-mt", "--no-restore"])]);
+        File.WriteAllText(prefix + ".log", output);
+        if (new FileInfo(trace).Length == 0)
+        {
+            throw new InvalidDataException("Empty SDK trace.");
+        }
+        Verify();
+    }
+
+    public string Run(string tool, params string[] args) => Run(new ProcessStartInfo(tool), args);
+
+    private string Run(ProcessStartInfo start, string[] args)
+    {
+        start.WorkingDirectory = Root;
+        start.RedirectStandardOutput = true;
         foreach (string arg in args)
         {
             start.ArgumentList.Add(arg);
@@ -124,7 +148,7 @@ internal sealed class Workload
         process.WaitForExit();
         if (process.ExitCode != 0)
         {
-            throw new InvalidOperationException($"dotnet {string.Join(' ', args)} exited {process.ExitCode}: {output}");
+            throw new InvalidOperationException($"{start.FileName} {string.Join(' ', args)} exited {process.ExitCode}: {output}");
         }
         return output;
     }

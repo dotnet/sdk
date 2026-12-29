@@ -1,0 +1,47 @@
+{
+  "Projects": 18,
+  "Files": 800,
+  "SdkVersion": "11.0.101",
+  "rounds": 20,
+  "switches": [
+    "--journal",
+    "--hosted"
+  ],
+  "collectors": [
+    "phases",
+    "msbuild",
+    "msbuild-trace",
+    "trace",
+    "counters",
+    "heap",
+    "stack",
+    "perf",
+    "strace",
+    "ebpf",
+    "compiler-trace",
+    "compiler-counters",
+    "compiler-heap",
+    "compiler-stack",
+    "compiler-perf"
+  ],
+  "status": {
+    "phases": "collected",
+    "msbuild": "collected",
+    "msbuild-trace": "collected",
+    "trace": "collected",
+    "counters": "collected",
+    "heap": "collected",
+    "stack": "collected",
+    "perf": "collected",
+    "strace": "collected",
+    "ebpf": "collected",
+    "compiler-trace": "collected",
+    "compiler-counters": "collected",
+    "compiler-heap": "collected",
+    "compiler-stack": "collected",
+    "compiler-perf": "collected"
+  },
+  "Runtime": "11.0.1",
+  "ProcessorCount": 2,
+  "OS": "Unix 6.12.121.1"
+}

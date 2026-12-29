@@ -59,6 +59,21 @@ At 1,000 projects, launching and executing the app now dominates feedback.
 This workload actually calls a method in each library; this is not a
 measurement of empty process startup. Keep the >70 s initial build visible.
 
+We repeated both 1,000-project layouts sequentially with the same C# harness,
+1,002 sources, 20 measured pairs, journal and hosted task. Both run the
+same code. They intentionally provide **different file contracts**.
+
+| Layout | Initial build | Body build | Body through exit | Writes/edit | Files compared |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Per project](default1000.csv) | 74,890 | 184 / 227 | 313 / 405 | 2,000 | 7,997 |
+| [Common](shared1000.csv) | 77,722 | 15.9 / 32.5 | 151 / 179 | 2 | 4,003 |
+
+The 11.6x build improvement translates into only 2.1x through application
+exit. The common layout's first request was slower, not faster. Single
+first-use samples on a shared host cannot establish a cold regression.
+These observations favor removing redundant materialization for large
+fanout, not switching all SDK builds to a shared directory.
+
 ## Initial build-only hill climb
 
 2026-12-29, Ubuntu x64, two visible CPUs, local ext4 under `/tmp`, SDK
@@ -117,6 +132,23 @@ For 1,000 projects use `--projects 1000 --files 1000 --rounds 20` (1,002
 sources); 200 projects use `--projects 200 --rounds 20` (802 sources).
 
 ## Attribution, not latency
+
+The [expanded 15-pass run](diagnostics18/full-manifest.json) used
+`dotnet-trace`, `dotnet-counters`, `dotnet-stack` and `dotnet-gcdump`
+11.0.756701. Each private compiler pass logged 21 completed requests (one
+warmup and 20 edits). During the [compiler perf pass](diagnostics18/compiler-perf.csv)
+the [process deltas](diagnostics18/compiler-resources.json) were 200 ms CPU
+for the driver and 830 ms for Roslyn. Their end working sets were 79 MB
+and 198 MB. Timing the driver alone misses most of that CPU. The separate
+[compiler counters](diagnostics18/compiler-runtime.csv) include GC and CPU.
+Post-GC managed heaps after warmup and after 20 pairs were 0.96 and 1.20 MB
+for the driver, 9.60 and 9.97 MB for the private compiler. Two snapshots
+cannot establish a trend. These are not total working sets.
+
+The ordinary CLI trace included `MSBuildClient.ReadPacketsLoop`: a profile
+of the caller alone is not an engine profile. This prompted adding a
+second no-op/edit pair with the MSBuild server disabled only for the traced
+processes. Do not substitute these in-process traces for normal CLI timings.
 
 Separate [diagnostic passes](diagnostics18/manifest.json) on 18 projects:
 

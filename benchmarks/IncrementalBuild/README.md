@@ -70,7 +70,7 @@ and forced rebuild accept the same option. Compare like layouts.
 The [C# harness](Benchmark.cs) generates a fresh temporary workspace. Timings include request
 and reply over stdin/stdout; sample -1 includes session startup, sample 0
 warms up the edit loop, positive rounds count toward nearest-rank p95.
-Each request runs the resulting app outside the timer. The final files under
+Each request runs the resulting app outside the build timer. The final files under
 bin and promoted reference assemblies are compared against SDK Rebuild.
 `--baseline default` and `--baseline mt` exclude restore after setup;
 `--baseline restore` includes implicit restore with `-mt`. All three are
@@ -94,10 +94,19 @@ files, but won't infer missing controls or calculate break-even for them.
 
 Run profiles separately from the scorecard. Use a **new local directory**
 outside the checkout. Raw traces, logs and binlogs may include local paths,
-environment and project data. Don't publish them.
+environment and project data. Don't publish them. Install the managed tools
+in a private directory if needed (the examples used version `11.0.756701`).
+The Linux tools are separate OS packages: `perf`, `strace` and `bpftrace`.
 
 ```bash
+for tool in dotnet-trace dotnet-counters dotnet-gcdump dotnet-stack; do
+  dotnet tool install "$tool" --tool-path "$PWD/tools" --version 11.0.756701 --allow-roll-forward
+done
+export PATH="$PWD/tools:$PATH"
 dotnet "$driver" measure --journal --hosted --profile "$PWD/profiles" --rounds 20
+dotnet-trace report profiles/msbuild-trace/noop.nettrace topN
+dotnet-trace report profiles/msbuild-trace/body.nettrace topN
+dotnet-trace report profiles/msbuild-trace/engine-body.nettrace topN --inclusive -n 100
 dotnet-trace report profiles/trace/process.nettrace topN
 dotnet-trace report profiles/compiler-trace/process.nettrace topN
 dotnet "$driver" measure --journal --hosted --profile "$PWD/large" \
@@ -116,17 +125,20 @@ host-wide perf recording or automatic installation.
 | --- | --- |
 | `phases` | `timeline.json` for a local Chrome trace viewer. Request, planning, compilation, reference check, deployment and validation with driver allocation deltas. |
 | `msbuild` | `-mt --no-restore` no-op and edit after priming: binlogs, evaluation TSVs, performance summaries and [aggregate counts](MSBuildDiagnostics.cs). Durations overlap. |
+| `msbuild-trace` | `dotnet-trace collect -- dotnet build ...` for primed CLI no-op and body edit, then `engine-` repeats with `MSBUILDUSESERVER=0` scoped to those children. Includes managed startup, does not follow child processes. |
 | `trace` | `dotnet-trace` 11: sampled thread time and runtime events, including waits. Not CPU percentages. |
 | `counters` | `dotnet-counters` 11: `System.Runtime` CSV at one-second intervals. Use enough rounds to cover several samples. |
+| `heap` | `dotnet-gcdump` snapshots and type reports after warmup and after the last edit. Forces GC. Not a measure of allocation rate or peak memory. |
+| `stack` | `dotnet-stack report` launched concurrently with the first edit. Short compiles may finish before capture; use `trace` for repeated sampling. |
 | `perf` | Linux `perf stat`: task-clock, context switches, migrations and faults. No hardware PMU required. |
 | `strace` | Linux `strace -f -c` syscall aggregate, not filenames. Expect large perturbation. |
 | `ebpf` | Linux `bpftrace`: open/read/write/rename/unlink entry counts on the driver's uniquely labeled main thread, not all threads. Requires syscall tracepoints and BPF permission. |
-| `compiler-trace`, `compiler-counters`, `compiler-perf` | With `--hosted` only: the same EventPipe and perf probes on a [private Roslyn process](ProfileCompiler.cs), after warmup. |
+| `compiler-trace`, `compiler-counters`, `compiler-heap`, `compiler-stack`, `compiler-perf` | With `--hosted` only: the corresponding managed and perf probes on a [private Roslyn process](ProfileCompiler.cs). |
 
-Put requested tools on `PATH`. External tools attach to **our warm driver**
-or, with `compiler-`, its dedicated compiler after the first edit. They
-include idle time during app verification and shutdown work. Neither
-includes SDK startup or application process activity. `resources.json`
+Put requested tools on `PATH`. Continuous session probes attach to **our
+warm driver** or, with `compiler-`, its dedicated compiler after the first
+edit. They include idle time during app verification and shutdown work.
+Neither includes SDK startup or application process activity. `resources.json`
 records process CPU deltas across the warm pairs and end-of-loop working
 sets (not peaks). Compiler fields are null outside the private-server passes.
 The compiler probes require .NET 11's named server and log support. They

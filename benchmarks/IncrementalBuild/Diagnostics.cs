@@ -26,8 +26,11 @@ internal sealed class PhaseLog
 
 internal static class Diagnostics
 {
-    private static readonly string[] s_collectors = ["phases", "msbuild", "trace", "counters", "perf", "strace", "ebpf"];
-    private static readonly string[] s_compilerCollectors = ["compiler-trace", "compiler-counters", "compiler-perf"];
+    internal const string TraceProfile = "dotnet-common,dotnet-sampled-thread-time";
+    private static readonly string[] s_collectors =
+        ["phases", "msbuild", "msbuild-trace", "trace", "counters", "heap", "stack", "perf", "strace", "ebpf"];
+    private static readonly string[] s_compilerCollectors =
+        ["compiler-trace", "compiler-counters", "compiler-heap", "compiler-stack", "compiler-perf"];
 
     public static int Collect(Workload app, List<string> switches, int rounds, string output, string[]? collectors)
     {
@@ -58,6 +61,18 @@ internal static class Diagnostics
                 if (name == "msbuild")
                 {
                     MSBuildDiagnostics.Collect(app, directory);
+                }
+                else if (name == "msbuild-trace")
+                {
+                    app.Edit(1);
+                    app.Sdk("-mt");
+                    app.Verify();
+                    app.TraceSdk(Path.Combine(directory, "noop"));
+                    app.Edit(2);
+                    app.TraceSdk(Path.Combine(directory, "body"));
+                    app.TraceSdk(Path.Combine(directory, "engine-noop"), inProcess: true);
+                    app.Edit(3);
+                    app.TraceSdk(Path.Combine(directory, "engine-body"), inProcess: true);
                 }
                 else
                 {
@@ -95,12 +110,38 @@ internal static class Diagnostics
         Request(-1, "planned", null);
         app.Verify();
         server?.Start();
+        string probe = server == null ? name : name["compiler-".Length..];
+        int target = server?.Id ?? session.Id;
         app.Edit(2);
-        Request(0, "compile", 1);
+        if (probe == "stack")
+        {
+            // Sample during the first edit. The snapshot can land after a short compile.
+            var edit = Task.Run(() => Request(0, "compile", 1));
+            try
+            {
+                string stacks = app.Run("dotnet-stack", "report", "-p", target.ToString());
+                File.WriteAllText(Path.Combine(directory, "stacks.txt"), stacks);
+                if (string.IsNullOrWhiteSpace(stacks))
+                {
+                    throw new InvalidDataException("Empty managed stack report.");
+                }
+            }
+            finally
+            {
+                edit.GetAwaiter().GetResult();
+            }
+        }
+        else
+        {
+            Request(0, "compile", 1);
+        }
         app.Verify();
 
-        using var collector = phases ? null : new Collector(server == null ? name : name["compiler-".Length..],
-            directory, server?.Id ?? session.Id, tag);
+        if (probe == "heap")
+        {
+            CaptureHeap("warmup");
+        }
+        using var collector = probe is "phases" or "heap" or "stack" ? null : new Collector(probe, directory, target, tag);
         collector?.Attach();
         using var driver = Process.GetProcessById(session.Id);
         using var compiler = server == null ? null : Process.GetProcessById(server.Id);
@@ -122,12 +163,28 @@ internal static class Diagnostics
             CompilerCpuMs = (compiler?.TotalProcessorTime - compilerStart)?.TotalMilliseconds,
             CompilerWorkingSetBytes = compiler?.WorkingSet64
         }));
+        if (probe == "heap")
+        {
+            CaptureHeap("final");
+        }
         session.Dispose();
         server?.Shutdown(rounds + 1);
         collector?.Finish();
         if (phases)
         {
             File.WriteAllText(Path.Combine(directory, "timeline.json"), JsonSerializer.Serialize(new { traceEvents = events }));
+        }
+
+        void CaptureHeap(string stage)
+        {
+            string path = Path.Combine(directory, stage + ".gcdump");
+            app.Run("dotnet-gcdump", "collect", "-p", target.ToString(), "-o", path);
+            string report = app.Run("dotnet-gcdump", "report", path);
+            File.WriteAllText(Path.Combine(directory, stage + ".txt"), report);
+            if (new FileInfo(path).Length == 0 || string.IsNullOrWhiteSpace(report))
+            {
+                throw new InvalidDataException("Empty managed heap report.");
+            }
         }
 
         void Request(int index, string mode, int? compilers)
@@ -166,7 +223,7 @@ internal sealed class Collector(string name, string directory, int pid, string t
         }
         string[] command = name switch
         {
-            "trace" => ["dotnet-trace", "collect", "-p", id, "--profile", "dotnet-common,dotnet-sampled-thread-time", "-o", "process.nettrace"],
+            "trace" => ["dotnet-trace", "collect", "-p", id, "--profile", Diagnostics.TraceProfile, "-o", "process.nettrace"],
             "counters" => ["dotnet-counters", "collect", "-p", id, "--counters", "System.Runtime", "-o", "runtime.csv"],
             "strace" => ["strace", "-f", "-c", "-p", id, "-o", "syscalls.txt"],
             "perf" => ["perf", "stat", "-p", id, "-x,", "-e", "task-clock,context-switches,cpu-migrations,page-faults", "-o", "perf.csv"],
