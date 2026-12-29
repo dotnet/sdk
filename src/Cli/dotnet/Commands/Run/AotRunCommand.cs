@@ -83,6 +83,11 @@ internal static class AotRunCommand
         RunTier runTier;
         RunDecisionReason decisionReason;
         RunPlan? plan = null;
+        string? currentDotnetRoot = null;
+        string GetCurrentDotnetRoot()
+            => currentDotnetRoot ??= ResolveCurrentDotnetRoot()
+                ?? throw CreateManagedFallbackException("the dotnet root could not be determined");
+
         if (noBuild && profileResult.Profile is not ExecutableLaunchProfile)
         {
             artifactsPath = VirtualProjectBuilder.GetArtifactsPath(entryPointFileFullPath);
@@ -147,7 +152,10 @@ internal static class AotRunCommand
                 profileResult.Profile,
                 validatedRunProperties?.Arguments,
                 applicationArguments);
-            command = launchInfo.Command;
+            // Match managed 'dotnet run': launch the current muxer rather than whichever 'dotnet' is on PATH.
+            validatedRunProperties = validatedRunProperties?.WithCurrentMuxer(
+                () => Path.Combine(GetCurrentDotnetRoot(), Muxer.MuxerName + Constants.ExeSuffix));
+            command = validatedRunProperties?.Command ?? launchInfo.Command;
             commandArguments = CommonRunHelpers.CombineRunArguments(
                 validatedRunProperties?.Arguments,
                 applicationArguments,
@@ -171,12 +179,7 @@ internal static class AotRunCommand
                 validatedRunProperties?.TargetFrameworkVersion ?? $"v{Product.TargetFrameworkVersion}");
             if (rootVariableName is not null && string.IsNullOrEmpty(Environment.GetEnvironmentVariable(rootVariableName)))
             {
-                if (string.IsNullOrEmpty(NativeEntryPoint.DotnetRoot))
-                {
-                    throw CreateManagedFallbackException("the dotnet root could not be determined");
-                }
-
-                launchEnvironment[rootVariableName] = NativeEntryPoint.DotnetRoot;
+                launchEnvironment[rootVariableName] = GetCurrentDotnetRoot();
             }
         }
 
@@ -302,6 +305,26 @@ internal static class AotRunCommand
         // MSBuildArgs solely for cache validation.
         globalProperties["NuGetInteractive"] = parseResult.GetValue(definition.InteractiveOption) ? "true" : "false";
         return globalProperties;
+    }
+
+    /// <summary>
+    /// Resolves the root of the .NET installation that launched apps should use, matching <see cref="Muxer.MuxerPath"/> in managed <c>dotnet run</c>.
+    /// </summary>
+    /// <remarks>
+    /// Prefers the installation containing the selected SDK (<c>&lt;root&gt;/sdk/&lt;version&gt;</c>) when it has a muxer,
+    /// because that SDK can come from a different installation than the invoking host; otherwise uses the invoking host's root.
+    /// </remarks>
+    /// <returns>The installation root, or <see langword="null"/> when it cannot be determined.</returns>
+    private static string? ResolveCurrentDotnetRoot()
+    {
+        string? sdkInstallationRoot = Path.GetDirectoryName(Path.GetDirectoryName(SdkPaths.SdkDirectory));
+        if (!string.IsNullOrEmpty(sdkInstallationRoot) &&
+            File.Exists(Path.Combine(sdkInstallationRoot, Muxer.MuxerName + Constants.ExeSuffix)))
+        {
+            return sdkInstallationRoot;
+        }
+
+        return string.IsNullOrEmpty(NativeEntryPoint.DotnetRoot) ? null : NativeEntryPoint.DotnetRoot;
     }
 
     private static bool TryGetRuntimeVersion([NotNullWhen(true)] out string? runtimeVersion)
