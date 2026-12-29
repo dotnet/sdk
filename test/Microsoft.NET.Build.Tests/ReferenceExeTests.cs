@@ -636,6 +636,28 @@ public class ReferencedExeProgram
             File.Exists(Path.Combine(outputDirectory, "Leaf.runtimeconfig.json")).Should().BeFalse();
         }
 
+        //  Publish only: each project checks its own reference, so Top drops everything that arrives through Middle.
+        //  Build keeps the metadata of the innermost reference, so Leaf's files still reach Top there.
+        [TestMethod]
+        public void PublishDoesNotCopyTransitiveExeDepsJsonAndRuntimeConfigThroughNonReferencedProject()
+        {
+            var leaf = CreateExeProject("Leaf");
+            var middle = CreateExeProject("Middle");
+            var top = CreateExeProject("Top");
+            AddProjectReference(middle, leaf);
+            AddProjectReference(top, middle, ("ReferenceOutputAssembly", "false"));
+
+            string outputDirectory = BuildOrPublish(top, publish: true, identifier: "");
+
+            File.Exists(Path.Combine(outputDirectory, "Top.deps.json")).Should().BeTrue();
+            File.Exists(Path.Combine(outputDirectory, "Top.runtimeconfig.json")).Should().BeTrue();
+            foreach (string name in new[] { "Middle", "Leaf" })
+            {
+                File.Exists(Path.Combine(outputDirectory, $"{name}.deps.json")).Should().BeFalse();
+                File.Exists(Path.Combine(outputDirectory, $"{name}.runtimeconfig.json")).Should().BeFalse();
+            }
+        }
+
         //  Leaf is referenced directly with ReferenceOutputAssembly=false, but also normally through Middle, so its
         //  assembly is copied and its deps.json / runtimeconfig.json files should be too.
         [TestMethod]
