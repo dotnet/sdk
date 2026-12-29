@@ -8,6 +8,7 @@ using System.IO.Pipes;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Threading;
+using Microsoft.DotNet.Cli.CommandFactory.CommandResolution;
 using Microsoft.DotNet.Cli.Commands.Test.IPC;
 using Microsoft.DotNet.Cli.Commands.Test.IPC.Models;
 using Microsoft.DotNet.Cli.Commands.Test.IPC.Serializers;
@@ -120,13 +121,14 @@ internal sealed class TestApplication(
         {
             Logger.LogTrace($"Starting test process with command '{processStartInfo.FileName}' and arguments '{GetArgumentsForLogging(processStartInfo.Arguments)}'.");
 
-            process = Process.Start(processStartInfo)!;
+            process = ctrlC.StartAndRegister(() => Process.Start(processStartInfo));
+            if (process is null)
+            {
+                return ExitCode.TestSessionAborted;
+            }
+
             _testRunPolicy?.OnTestApplicationStarted();
             testApplicationStarted = true;
-
-            // Register with the Ctrl+C manager so a force-exit (second Ctrl+C) kills this process
-            // tree even if the child's own cooperative cancellation hangs.
-            ctrlC.Register(process);
 
             // Reading from process stdout/stderr is done on separate threads to avoid blocking IO on the threadpool.
             // Note: even with 'process.StandardOutput.ReadToEndAsync()' or 'process.BeginOutputReadLine()', we ended up with
@@ -439,18 +441,35 @@ internal sealed class TestApplication(
         processStartInfo.Environment.Remove(InvocationLifetimeEnvironmentVariables.Role);
         processStartInfo.Environment.Remove(InvocationLifetimeEnvironmentVariables.Coordinated);
 
-        if (Module.LaunchSettings is ProjectLaunchProfile)
+        var launchProfile = Module.LaunchSettings as ProjectLaunchProfile;
+        var environmentNameComparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+        // An explicitly supplied parent keeps the existing environment rather than picking up the CLI's state.
+        if (ActivityContextFactory.MakeActivityContextEnvironment() is { } activityContextEnvironment &&
+            activityContextEnvironment.ContainsKey(Activities.TRACEPARENT) &&
+            !Module.EnvironmentVariables.Keys.Any(IsTraceParent) &&
+            launchProfile?.EnvironmentVariables.Keys.Any(IsTraceParent) != true)
         {
-            foreach (var entry in Module.LaunchSettings.EnvironmentVariables)
+            // TRACESTATE belongs to the propagated parent, not the inherited one.
+            processStartInfo.Environment.Remove(Activities.TRACESTATE);
+            foreach (var (name, value) in activityContextEnvironment)
+            {
+                processStartInfo.Environment[name] = value;
+            }
+        }
+
+        if (launchProfile is not null)
+        {
+            foreach (var entry in launchProfile.EnvironmentVariables)
             {
                 processStartInfo.Environment[entry.Key] = entry.Value;
             }
 
             if (_artifactPostProcessingInvocation is null &&
                 !_buildOptions.NoLaunchProfileArguments &&
-                !string.IsNullOrEmpty(Module.LaunchSettings.CommandLineArgs))
+                !string.IsNullOrEmpty(launchProfile.CommandLineArgs))
             {
-                processStartInfo.Arguments = $"{processStartInfo.Arguments} {Module.LaunchSettings.CommandLineArgs}";
+                processStartInfo.Arguments = $"{processStartInfo.Arguments} {launchProfile.CommandLineArgs}";
             }
         }
 
@@ -488,6 +507,8 @@ internal sealed class TestApplication(
 
         processStartInfo.Environment["DOTNET_CLI_TEST_COMMAND_WORKING_DIRECTORY"] = Directory.GetCurrentDirectory();
         return processStartInfo;
+
+        bool IsTraceParent(string name) => string.Equals(name, Activities.TRACEPARENT, environmentNameComparison);
     }
 
     private string GetArguments()
@@ -1032,7 +1053,8 @@ internal sealed class TestApplication(
                             handshakeAccepted ? negotiatedVersion : string.Empty,
                             includeControlPipe: _httpGateway is null,
                             includeCoverageSummary: handshakeAccepted && SupportsCoverageSummary(handshakeMessage),
-                            invocationLifetimeAccepted: invocationLifetimeAccepted));
+                            invocationLifetimeAccepted: invocationLifetimeAccepted,
+                            includeTestProgress: handshakeAccepted && _handler.ShouldAdvertiseTestProgress(handshakeMessage)));
 
                     case InvocationSetupCompleted setupCompleted:
                         if (IsInvocationLifetimeConnection(server, setupCompleted))
@@ -1085,6 +1107,10 @@ internal sealed class TestApplication(
 
                     case TestInProgressMessages testInProgressMessages:
                         OnTestInProgressMessages(testInProgressMessages);
+                        break;
+
+                    case TestProgressSnapshot testProgressSnapshot:
+                        _handler.OnTestProgressReceived(testProgressSnapshot);
                         break;
 
                     case TestSessionEvent sessionEvent:
@@ -1194,7 +1220,7 @@ internal sealed class TestApplication(
         => handshakeMessage.Properties.TryGetValue(HandshakeMessagePropertyNames.CoverageSummaryVersion, out string? version)
             && version == ProtocolConstants.CoverageSummaryVersion;
 
-    internal HandshakeMessage CreateHandshakeMessage(string version, bool includeControlPipe = true, bool includeCoverageSummary = false, bool invocationLifetimeAccepted = false)
+    internal HandshakeMessage CreateHandshakeMessage(string version, bool includeControlPipe = true, bool includeCoverageSummary = false, bool invocationLifetimeAccepted = false, bool includeTestProgress = false)
     {
         var properties = new Dictionary<byte, string>(capacity: 8)
         {
@@ -1220,6 +1246,10 @@ internal sealed class TestApplication(
             properties.Add(HandshakeMessagePropertyNames.CoverageSummaryVersion, ProtocolConstants.CoverageSummaryVersion);
         }
 
+        if (includeTestProgress && version.Length > 0)
+        {
+            properties.Add(HandshakeMessagePropertyNames.TestProgressSupported, bool.TrueString);
+        }
         if (invocationLifetimeAccepted && version.Length > 0)
         {
             properties.Add(HandshakeMessagePropertyNames.InvocationLifetimeCoordinationAccepted, bool.TrueString.ToLowerInvariant());

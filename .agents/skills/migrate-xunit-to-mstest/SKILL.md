@@ -182,9 +182,9 @@ Apply these rewrites to every C# test file. Class-level first, then method-level
 | `[Fact(Skip = "reason")]` | `[TestMethod]` + `[Ignore("reason")]` (both attributes required) |
 | `[Fact(Timeout = 5000)]` | `[TestMethod]` + `[Timeout(5000)]` (both attributes required) |
 | `[Trait("Category", "Unit")]` | `[TestCategory("Unit")]` |
-| `[Trait("Owner", "alice")]` | `[TestProperty("Owner", "alice")]` |
+| `[Trait("Component", "Parser")]` | `[TestProperty("Component", "Parser")]` |
 
-> Both `[TestCategory]` and `[TestProperty]` are filterable at runtime (`--filter "TestCategory=Unit"` / `--filter "Owner=alice"`). `[TestCategory]` targets `Assembly`, `Class`, and `Method`, so an xUnit `[assembly: Trait("Category", ...)]` keeps its assembly scope under MSTest as `[assembly: TestCategory(...)]`. **`[TestProperty]` targets only `Class` and `Method`** — there is no `AttributeTargets.Assembly`, so an assembly-level xUnit trait with an arbitrary key must collapse to `[assembly: TestCategory(...)]` (or be pushed down to every class). Use `[TestCategory]` for the conventional category trait; use `[TestProperty]` for arbitrary key/value metadata at class/method scope. For environmental skips (OS-specific, CI-only), MSTest 3.10+'s `[OSCondition]` / `[CICondition]` are usually a better fit than overloading a trait -- see Step 6 / cheatsheet §3.9.
+> Both `[TestCategory]` and `[TestProperty]` are filterable at runtime (`--filter "TestCategory=Unit"` / `--filter "Component=Parser"`). `[TestCategory]` targets `Assembly`, `Class`, and `Method`, so an xUnit `[assembly: Trait("Category", ...)]` keeps its assembly scope under MSTest as `[assembly: TestCategory(...)]`. **`[TestProperty]` targets only `Class` and `Method`** — there is no `AttributeTargets.Assembly`, so an assembly-level xUnit trait with an arbitrary key must collapse to `[assembly: TestCategory(...)]` or move to the appropriate class/method attribute. Use `[TestCategory]` for the conventional category trait; use `[TestProperty]` for non-reserved key/value metadata at class/method scope. `Owner` is reserved: use `[Owner]` on test methods instead, moving class-level traits to their methods. For environmental skips (OS-specific, CI-only), MSTest 3.10+'s `[OSCondition]` / `[CICondition]` are usually a better fit than overloading a trait -- see Step 6 / cheatsheet §3.9.
 
 ### Step 5: Convert data-driven tests
 
@@ -291,15 +291,13 @@ public sealed class OrderTests
 
 **`ICollectionFixture<T>` / `[CollectionDefinition]` -- shared by tests in the same collection (judgement call):**
 
-xUnit collections do two things simultaneously: (1) share a fixture instance across multiple test classes, and (2) serialize those classes (no parallel execution within a collection). MSTest does not have a built-in equivalent that preserves both semantics. **Pick one** -- do not silently map to `[AssemblyInitialize]`:
+Under xUnit's default collection-parallel mode, classes in the same collection run serially; an `ICollectionFixture<T>` also shares one fixture instance. MSTest does not have a built-in equivalent that preserves both semantics. **Pick one** -- do not silently map to `[AssemblyInitialize]`:
 
-- **Few classes, narrow scope**: copy the fixture initialization into each class's `[ClassInitialize]`, OR introduce a static `Lazy<T>` shared helper. Add `[DoNotParallelize]` on each class to preserve serialization.
-- **Many classes, fixture is genuinely assembly-wide** (e.g., process-wide TestServer): hoist to `[AssemblyInitialize]` / `[AssemblyCleanup]` in a dedicated `AssemblySetup` class **and** confirm with the user that widening the scope is acceptable. Note that this changes parallelization semantics.
+- **Few classes, narrow scope**: share one fixture instance through a helper such as static `Lazy<T>`, and arrange cleanup after all member classes finish. When assembly parallelization is enabled, add `[DoNotParallelize]` to each member class; this also prevents overlap with unrelated tests in the assembly.
+- **Many classes, fixture is genuinely assembly-wide** (e.g., process-wide TestServer): hoist to `[AssemblyInitialize]` / `[AssemblyCleanup]` in a dedicated `AssemblySetup` class **and** confirm with the user that widening the scope is acceptable. Initialization alone does not preserve collection serialization; handle that in Step 11.
 - **Custom collection behavior or test-collection-orderer**: stop and flag for manual review.
 
-> **REQUIRED -- communicate the scope decision before applying it.** Silently widening fixture scope across the assembly is the most common way this migration regresses tests. Use this template (replace bracketed text):
->
-> "The xUnit `[Collection(\"<name>\")]` shared a `<Fixture>` between **\<N\> classes** and serialized them. I am mapping that to: a static `Lazy<<Fixture>>` shared by each class's `[ClassInitialize]` (scope: **per-class, shared via static** -- not widened to assembly), plus `[DoNotParallelize]` on `<ClassA>` and `<ClassB>` to preserve the serialization. The alternative -- `[AssemblyInitialize]` -- would widen the fixture to every test in the assembly, which I rejected because \<reason\>."
+> **REQUIRED -- communicate the scope decision before applying it.** Identify the member classes, fixture sharing and cleanup, and how serialization is preserved. Explain any wider fixture lifetime or additional serialization.
 
 ### Step 9: Convert output and TestContext
 
@@ -386,98 +384,22 @@ public sealed class MyTests
 
 > **This is the most common source of post-migration regressions.** xUnit and MSTest have **opposite defaults**. Do not skip this step even if Step 1 said tests passed cleanly.
 
-#### How each framework parallelizes by default
+xUnit parallelizes across test classes by default; MSTest runs serially unless `[assembly: Parallelize]` is present. Neither runs methods within a class in parallel by default.
 
-| Framework | Across test classes | Within a test class | Test-class instance lifetime |
-|---|---|---|---|
-| **xUnit v2** | Parallel (one class per worker thread) | Serial (one test method at a time) | New instance per test method |
-| **xUnit v3** | Parallel (same as v2) | Serial (same as v2) | New instance per test method |
-| **MSTest (default)** | Serial (one class at a time) | Serial (one test method at a time) | New instance per test method |
-| MSTest + `[assembly: Parallelize(Scope = ClassLevel)]` | Parallel | Serial | Same |
-| MSTest + `[assembly: Parallelize(Scope = MethodLevel)]` | Parallel | **Parallel** -- more aggressive than xUnit | Same |
-
-`Workers = 0` means "use all available logical cores" (MSTest's recommended default for parallel runs); any positive integer caps the worker count.
-
-#### Pick a target model -- there are three reasonable choices
-
-**Choice A -- Match xUnit's behaviour exactly (recommended default):**
+**Default (Choice A) -- match xUnit's default per-class scheduling:**
 
 ```csharp
 // Place in any .cs file at assembly scope (often AssemblyInfo.cs or GlobalUsings.cs)
 [assembly: Parallelize(Workers = 0, Scope = ExecutionScope.ClassLevel)]
 ```
 
-Use this when the suite was healthy on xUnit and you want zero behavioural change. It preserves "parallel across classes, serial within a class" exactly.
+Class-level parallelization alone does not preserve serialization between classes in the same xUnit collection; handle those classes as described in Step 8 and the reference below.
 
 > **REQUIRED -- explicitly tell the user why this attribute is needed.** When applying Choice A, include this sentence (verbatim or near-verbatim) in your final summary:
 >
 > "MSTest defaults to **serial** execution across classes (unlike xUnit, which parallelizes classes by default), so this `[assembly: Parallelize(Workers = 0, Scope = ExecutionScope.ClassLevel)]` is **required** to match the project's previous xUnit parallel-class behaviour. Without it, the suite would still pass but run roughly one-class-at-a-time and CI throughput would drop."
->
-> The user must understand this is **opt-in** under MSTest -- a silent omission looks like a no-op but is actually a behavioural regression.
 
-**Choice B -- Adopt MSTest's serial default:**
-
-```csharp
-// No [assembly: Parallelize] needed -- this is the default
-```
-
-Use this only when the suite has known shared-state issues (Step 1.6) that you intend to leave unfixed for now, or when wall-clock time is not a concern. Expect significantly slower CI.
-
-**Choice C -- Selective parallelization:**
-
-```csharp
-[assembly: Parallelize(Workers = 0, Scope = ExecutionScope.ClassLevel)]
-```
-
-Plus per-class opt-out for the classes that genuinely cannot run concurrently:
-
-```csharp
-[TestClass]
-[DoNotParallelize]
-public sealed class DatabaseIntegrationTests { /* ... */ }
-```
-
-Use this when most of the suite is isolated but a few classes touch shared state (one DB, fixed ports, file system locations). This is usually the right answer when migrating from xUnit collections.
-
-> **Do not pick `ExecutionScope.MethodLevel` to "match xUnit"** -- it parallelizes test methods *within* a single class, which xUnit never does. It is more aggressive than xUnit and will surface latent intra-class state issues.
-
-#### Translate xUnit parallelization opt-outs
-
-| xUnit pattern | MSTest equivalent |
-|---|---|
-| `[assembly: CollectionBehavior(DisableTestParallelization = true)]` | Omit `[assembly: Parallelize]` (or use Choice B above) |
-| `[assembly: CollectionBehavior(MaxParallelThreads = N)]` | `[assembly: Parallelize(Workers = N, Scope = ExecutionScope.ClassLevel)]` |
-| `[Collection("Db")]` on multiple classes (forces those classes to share a fixture **and** run serially) | `[DoNotParallelize]` on each of those classes (preserves serialization) + Step 8 fixture handling (preserves sharing) |
-| `[CollectionDefinition("Db", DisableParallelization = true)]` | Same as above -- `[DoNotParallelize]` on each member class |
-| `[Collection("Foo")]` used only for fixture sharing (no parallelization concern) | Step 8 fixture handling; **do not** add `[DoNotParallelize]` |
-
-The distinction in the last two rows matters: xUnit collections conflate "share state" with "serialize". MSTest decouples them. Read the original `[CollectionDefinition]` carefully -- if `DisableParallelization` is `false` (or omitted), only the fixture sharing semantic needs to migrate, not the serialization.
-
-#### Verify after Step 13
-
-If pass/fail counts diverge from the baseline after migration, parallelization is the first place to look:
-
-- **More failures than baseline**: tests are now running concurrently and stomping shared state. Either add `[DoNotParallelize]` to the offending classes, or fix the shared state.
-- **Fewer failures than baseline** (tests previously flaky now green): probably means a race condition that xUnit's scheduling exposed is now hidden by serial execution. Note it in a follow-up issue -- do not declare victory.
-- **Same count but tests take much longer**: you forgot `[assembly: Parallelize]`. Add Choice A.
-- **Same count but tests take much less time and occasionally fail**: you picked `MethodLevel` instead of `ClassLevel`. Switch to `ClassLevel`.
-
-#### Other runner config: `xunit.runner.json` migration
-
-Delete `xunit.runner.json`. Port relevant settings:
-
-| `xunit.runner.json` | MSTest equivalent |
-|---|---|
-| `"parallelizeAssembly": false` | Default in MSTest -- no action |
-| `"parallelizeTestCollections": false` | Omit `[assembly: Parallelize]` (Choice B) |
-| `"maxParallelThreads": N` | `[assembly: Parallelize(Workers = N, Scope = ExecutionScope.ClassLevel)]` |
-| `"methodDisplay": "method"` / `"classAndMethod"` | No equivalent (MSTest always uses class + method) |
-| `"diagnosticMessages": true` | Use `--diagnostic` on the CLI, or set verbosity in `.runsettings` |
-| `"preEnumerateTheories": false` | No equivalent (MSTest enumerates `[DataRow]`/`[DynamicData]` eagerly) |
-| `"longRunningTestSeconds": N` | Use `[Timeout(N * 1000)]` per test |
-| `"appDomain": "denied"` / `"ifAvailable"` | No equivalent (MSTest uses no app domains on modern .NET) |
-
-If the project uses xUnit traits in CI filter expressions (e.g., `--filter "Category=Unit"` with xUnit), the equivalent MSTest filter is `--filter "TestCategory=Unit"` (VSTest) or `--filter-trait "TestCategory=Unit"` (MTP). Update CI pipelines accordingly.
+Do not use `ExecutionScope.MethodLevel` to match xUnit's default collection scheduling; it is more aggressive. Before choosing a model, read [`references/parallelization.md`](references/parallelization.md) for the default-behaviour table, the serial (B) and selective `[DoNotParallelize]` (C) alternatives, translating `CollectionBehavior`/`[Collection]`/`[CollectionDefinition]` opt-outs, post-migration diagnosis, and `xunit.runner.json` migration.
 
 ### Step 12: Convert xUnit assembly attributes
 
@@ -489,7 +411,7 @@ Some xUnit assembly attributes have direct MSTest equivalents at assembly scope;
 
 **Convert (assembly scope NOT preserved):**
 
-- `[assembly: Xunit.Trait("k", "v")]` (non-category key) -> **collapse to** `[assembly: TestCategory("v")]` if the value alone is sufficient as a filter, or move the trait down to every test class as `[TestProperty("k", "v")]`. `TestPropertyAttribute` only targets `Class` and `Method` (no `AttributeTargets.Assembly`) -- `[assembly: TestProperty(...)]` will not compile.
+- `[assembly: Xunit.Trait("k", "v")]` (non-category key) -> **collapse to** `[assembly: TestCategory("v")]` if the value alone is sufficient as a filter, or move a non-reserved key to every test class as `[TestProperty("k", "v")]`. Reserved keys need their dedicated attribute at a supported scope, such as `[Owner]` on each test method. `TestPropertyAttribute` only targets `Class` and `Method` (no `AttributeTargets.Assembly`) -- `[assembly: TestProperty(...)]` will not compile.
 
 **Delete (no MSTest equivalent or now handled elsewhere):**
 
