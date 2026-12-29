@@ -320,6 +320,7 @@
         solaris-x64;
         openbsd-x64;
         openbsd-arm64;
+        freebsd-ppc64le;
         browser-wasm;
         " />
 
