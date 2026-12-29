@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotUseDeprecatedSecurityProtocolsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task DocSample1_CSharp_ViolationAsync()
         {
@@ -32,7 +34,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls11 | SecurityProtocolType.Tls12;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 48, DoNotUseDeprecatedSecurityProtocols.DeprecatedRule, "Tls11"),
             GetCSharpResultAt(10, 77, DoNotUseDeprecatedSecurityProtocols.HardCodedRule, "Tls12"));
         }
@@ -52,7 +54,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(8, 48, DoNotUseDeprecatedSecurityProtocols.DeprecatedRule, "Tls11"),
             GetBasicResultAt(8, 78, DoNotUseDeprecatedSecurityProtocols.HardCodedRule, "Tls12"));
         }
@@ -73,7 +75,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.SecurityProtocol = (SecurityProtocolType) 768;    // TLS 1.1
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 48, DoNotUseDeprecatedSecurityProtocols.DeprecatedRule, "768"));
         }
 
@@ -92,7 +94,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(8, 48, DoNotUseDeprecatedSecurityProtocols.DeprecatedRule, "768"));
         }
 
@@ -111,7 +113,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         // See https://learn.microsoft.com/dotnet/framework/network-programming/tls
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -127,7 +129,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ' See https://learn.microsoft.com/dotnet/framework/network-programming/tls
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -146,7 +148,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 48, DoNotUseDeprecatedSecurityProtocols.HardCodedRule, "Tls12"));
         }
 
@@ -165,7 +167,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(8, 48, DoNotUseDeprecatedSecurityProtocols.HardCodedRule, "Tls12"));
         }
 
@@ -185,7 +187,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.SecurityProtocol = (SecurityProtocolType) 3072;    // TLS 1.2
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 48, DoNotUseDeprecatedSecurityProtocols.HardCodedRule, "3072"));
         }
 
@@ -204,7 +206,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(8, 48, DoNotUseDeprecatedSecurityProtocols.HardCodedRule, "3072"));
         }
 
@@ -223,7 +225,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var a = SecurityProtocolType.Ssl3;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 17, DoNotUseDeprecatedSecurityProtocols.DeprecatedRule, "Ssl3"));
         }
 
@@ -242,7 +244,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var a = SecurityProtocolType.Tls;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 17, DoNotUseDeprecatedSecurityProtocols.DeprecatedRule, "Tls"));
         }
 
@@ -261,7 +263,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls11;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 48, DoNotUseDeprecatedSecurityProtocols.DeprecatedRule, "Tls11"));
         }
 
@@ -289,7 +291,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                             """,
                     },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -307,7 +309,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 48, DoNotUseDeprecatedSecurityProtocols.HardCodedRule, "Tls12"));
         }
 
@@ -340,7 +342,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(9, 48, DoNotUseDeprecatedSecurityProtocols.HardCodedRule, "Tls13"),
                     },
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -358,7 +360,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | SecurityProtocolType.Tls11;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 48, DoNotUseDeprecatedSecurityProtocols.HardCodedRule, "Tls12"),
                 GetCSharpResultAt(9, 77, DoNotUseDeprecatedSecurityProtocols.DeprecatedRule, "Tls11"));
         }
@@ -378,7 +380,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.SecurityProtocol |= (SecurityProtocolType)192;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 49, DoNotUseDeprecatedSecurityProtocols.DeprecatedRule, "192"));
         }
 
@@ -398,7 +400,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.SecurityProtocol = (SecurityProtocolType)384;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 48, DoNotUseDeprecatedSecurityProtocols.DeprecatedRule, "384"));
         }
 
@@ -417,7 +419,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.SecurityProtocol = ServicePointManager.SecurityProtocol | (SecurityProtocolType)768;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 87, DoNotUseDeprecatedSecurityProtocols.DeprecatedRule, "768"));
         }
 
@@ -436,7 +438,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.SecurityProtocol = ServicePointManager.SecurityProtocol | (SecurityProtocolType)12288;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 87, DoNotUseDeprecatedSecurityProtocols.HardCodedRule, "12288"));
         }
 
@@ -455,7 +457,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | SecurityProtocolType.Tls11 | (SecurityProtocolType)192;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 48, DoNotUseDeprecatedSecurityProtocols.HardCodedRule, "Tls12"),
                 GetCSharpResultAt(9, 77, DoNotUseDeprecatedSecurityProtocols.DeprecatedRule, "Tls11"));
         }
@@ -475,7 +477,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12 | (SecurityProtocolType)192;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 VerifyCS.Diagnostic(DoNotUseDeprecatedSecurityProtocols.DeprecatedRule).WithSpan(9, 48, 9, 102).WithArguments("3264"),
                 VerifyCS.Diagnostic(DoNotUseDeprecatedSecurityProtocols.HardCodedRule).WithSpan(9, 48, 9, 74).WithArguments("Tls12"));
         }
@@ -495,7 +497,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         (ServicePointManager.SecurityProtocol, i) = ((SecurityProtocolType)384, 384);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
             // Ideally we'd handle the IDeconstructionAssignment, but this code pattern seems unlikely.
         }
 
@@ -514,7 +516,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.SecurityProtocol = (SecurityProtocolType)(24 + 24);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 48, DoNotUseDeprecatedSecurityProtocols.DeprecatedRule, "48"));
         }
 
@@ -532,7 +534,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         int i = 384 | 768;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -549,7 +551,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         ServicePointManager.SecurityProtocol &= ~(SecurityProtocolType.Ssl3 | SecurityProtocolType.Tls | SecurityProtocolType.Tls11);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -568,7 +570,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         t &= ~(SecurityProtocolType.Ssl3 | SecurityProtocolType.Tls | SecurityProtocolType.Tls11);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 14, DoNotUseDeprecatedSecurityProtocols.HardCodedRule, "-1009"),
                 GetCSharpResultAt(10, 16, DoNotUseDeprecatedSecurityProtocols.DeprecatedRule, "Ssl3"),
                 GetCSharpResultAt(10, 44, DoNotUseDeprecatedSecurityProtocols.DeprecatedRule, "Tls"),

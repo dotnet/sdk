@@ -16,6 +16,8 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
     [TestClass]
     public class MarkVerbHandlersWithValidateAntiforgeryTokenTests
     {
+        public TestContext TestContext { get; set; }
+
         #region Boilerplate
 
         private static DiagnosticResult GetCA3147CSharpNoVerbs(int line, int column, string controllerAction)
@@ -244,7 +246,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -264,7 +266,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -284,7 +286,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -305,7 +307,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -323,7 +325,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -345,7 +347,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -365,7 +367,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -385,7 +387,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -401,7 +403,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -422,7 +424,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -441,7 +443,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -463,7 +465,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -483,7 +485,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -505,7 +507,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3147CSharpNoVerbsNoToken(SystemWebMvcNamespaceCSharpLineCount + 8, 29, "DoSomething"));
         }
 
@@ -531,7 +533,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
         }
     }
 
-    """,
+    """, TestContext.CancellationToken,
                 GetCA3147CSharpNoVerbsNoToken(SystemWebMvcNamespaceCSharpLineCount + 10, 29, "DoSomething"));
         }
 
@@ -549,7 +551,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetCA3147BasicNoVerbsNoToken(SystemWebMvcNamespaceBasicLineCount + 6, 25, "DoSomething"));
         }
 
@@ -573,7 +575,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3147CSharpGetAndToken(SystemWebMvcNamespaceCSharpLineCount + 10, 29, "DoSomething"));
         }
 
@@ -593,7 +595,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetCA3147BasicGetAndToken(SystemWebMvcNamespaceBasicLineCount + 8, 25, "DoSomething"));
         }
 
@@ -616,7 +618,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3147CSharpGetAndToken(SystemWebMvcNamespaceCSharpLineCount + 10, 30, "DoSomething"),
                 GetCA3147CSharpGetAndOtherToken(SystemWebMvcNamespaceCSharpLineCount + 10, 30, "DoSomething"));
         }
@@ -637,7 +639,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3147BasicGetAndToken(SystemWebMvcNamespaceBasicLineCount + 8, 25, "DoSomething"),
                 GetCA3147BasicGetAndOtherToken(SystemWebMvcNamespaceBasicLineCount + 8, 25, "DoSomething"));
         }
@@ -663,7 +665,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3147CSharpGetAndToken(SystemWebMvcNamespaceCSharpLineCount + 11, 29, "DoSomething"),
                 GetCA3147CSharpGetAndOtherToken(SystemWebMvcNamespaceCSharpLineCount + 11, 29, "DoSomething"));
         }
@@ -685,7 +687,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3147BasicGetAndToken(SystemWebMvcNamespaceBasicLineCount + 9, 25, "DoSomething"),
                 GetCA3147BasicGetAndOtherToken(SystemWebMvcNamespaceBasicLineCount + 9, 25, "DoSomething"));
         }
@@ -709,7 +711,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA3147CSharpNoVerbs(SystemWebMvcNamespaceCSharpLineCount + 9, 29, "DoSomething"));
         }
 
@@ -728,7 +730,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3147BasicNoVerbs(SystemWebMvcNamespaceBasicLineCount + 7, 25, "DoSomething"));
         }
 
@@ -753,7 +755,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA3147CSharpVerbsAndNoToken(SystemWebMvcNamespaceCSharpLineCount + 11, 29, "DoSomething"));
         }
 
@@ -774,7 +776,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         End Function
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3147BasicVerbsAndNoToken(SystemWebMvcNamespaceBasicLineCount + 9, 25, "DoSomething"));
         }
 
@@ -797,7 +799,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3147CSharpNoVerbsNoToken(SystemWebMvcNamespaceCSharpLineCount + 8, 29, "TransferMoney"));
         }
 
@@ -819,7 +821,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -841,7 +843,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3147CSharpNoVerbsNoToken(SystemWebMvcNamespaceCSharpLineCount + 8, 29, "Help"));
         }
 
@@ -862,7 +864,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -885,7 +887,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3147CSharpNoVerbsNoToken(SystemWebMvcNamespaceCSharpLineCount + 9, 41, "DoSomethingAsync"));
         }
 
@@ -911,7 +913,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA3147CSharpVerbsAndNoToken(SystemWebMvcNamespaceCSharpLineCount + 12, 41, "DoSomethingAsync"));
         }
 
@@ -934,7 +936,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -957,7 +959,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCA3147CSharpNoVerbsNoToken(SystemWebMvcNamespaceCSharpLineCount + 9, 35, "DoSomethingAsync"));
         }
 
@@ -983,7 +985,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA3147CSharpVerbsAndNoToken(SystemWebMvcNamespaceCSharpLineCount + 12, 35, "DoSomethingAsync"));
         }
 
@@ -1006,7 +1008,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
         }
     }

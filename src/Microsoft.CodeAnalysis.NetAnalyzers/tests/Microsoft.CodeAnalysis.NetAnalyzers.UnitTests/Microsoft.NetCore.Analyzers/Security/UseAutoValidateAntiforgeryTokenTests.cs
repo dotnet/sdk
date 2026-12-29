@@ -14,6 +14,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class UseAutoValidateAntiforgeryTokenTests
     {
+        public TestContext TestContext { get; set; }
+
         private static DiagnosticResult GetCSharpResultAt(int line, int column, DiagnosticDescriptor rule, params string[] arguments)
 #pragma warning disable RS0030 // Do not use banned APIs
            => VerifyCS.Diagnostic(rule)
@@ -34,7 +36,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
             csharpTest.ExpectedDiagnostics.AddRange(expected);
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -471,7 +473,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 GetCSharpResultAt(15, 35, UseAutoValidateAntiforgeryToken.UseAutoValidateAntiforgeryTokenRule, "CustomizedActionMethod", "HttpDelete")
             );
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1669,7 +1671,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         {editorConfigText}
                         """) }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

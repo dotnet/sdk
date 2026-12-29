@@ -124,6 +124,10 @@ internal static class HandshakeMessagePropertyNames
     // Protocol 1.5.0, reply-only: 'true' when the SDK commits to coordinating the run through this owner.
     // The owner must not start invocation setup without it.
     internal const byte InvocationLifetimeCoordinationAccepted = 24;
+
+    // Reply-only capability, presence-aware like TestInProgressSupported: 'True' when the SDK has a consumer for
+    // TestProgressSnapshot messages (serializer 20). Hosts must not send them when this is absent or false.
+    internal const byte TestProgressSupported = 25;
 }
 
 internal static class HandshakeMessageExecutionModes

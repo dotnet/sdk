@@ -12,6 +12,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class UseRSAWithSufficientKeySizeTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task Issue2697Async()
         {
@@ -27,7 +29,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         return rsa;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -44,7 +46,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var rsaCng = new RSACng(1024);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 22, "RSACng"));
         }
 
@@ -63,7 +65,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var rsaCng = new RSACng(keySize);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 22, "RSACng"));
         }
 
@@ -81,7 +83,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var asymmetricAlgorithm = AsymmetricAlgorithm.Create();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 35, "RSA"));
         }
 
@@ -99,7 +101,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var asymmetricAlgorithm = AsymmetricAlgorithm.Create("RSA");
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 35, "RSA"));
         }
 
@@ -117,7 +119,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var asymmetricAlgorithm = AsymmetricAlgorithm.Create("System.Security.Cryptography.RSA");
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 35, "System.Security.Cryptography.RSA"));
         }
 
@@ -135,7 +137,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var asymmetricAlgorithm = AsymmetricAlgorithm.Create("System.Security.Cryptography.AsymmetricAlgorithm");
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 35, "System.Security.Cryptography.AsymmetricAlgorithm"));
         }
 
@@ -153,7 +155,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("RSA");
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 28, "RSA"));
         }
 
@@ -171,7 +173,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("System.Security.Cryptography.RSA");
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 28, "System.Security.Cryptography.RSA"));
         }
 
@@ -189,7 +191,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("System.Security.Cryptography.AsymmetricAlgorithm");
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 28, "System.Security.Cryptography.AsymmetricAlgorithm"));
         }
 
@@ -207,7 +209,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("RSA", 1024);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 28, "RSA"));
         }
 
@@ -225,7 +227,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("System.Security.Cryptography.RSA", 1024);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 28, "System.Security.Cryptography.RSA"));
         }
 
@@ -243,7 +245,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("System.Security.Cryptography.AsymmetricAlgorithm", 1024);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 28, "System.Security.Cryptography.AsymmetricAlgorithm"));
         }
 
@@ -262,7 +264,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("RSA", new Object[]{1024});
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 28, "RSA"));
         }
 
@@ -281,7 +283,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("System.Security.Cryptography.RSA", new Object[]{1024});
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 28, "System.Security.Cryptography.RSA"));
         }
 
@@ -300,7 +302,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("System.Security.Cryptography.AsymmetricAlgorithm", new Object[]{1024});
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 28, "System.Security.Cryptography.AsymmetricAlgorithm"));
         }
 
@@ -319,7 +321,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("system.security.cryptography.asymmetricalgorithm", new Object[]{1024});
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 28, "system.security.cryptography.asymmetricalgorithm"));
         }
 
@@ -336,7 +338,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         return rsa;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -352,7 +354,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var rsaCng = new RSACng(2048);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -368,7 +370,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var rsaCng = new RSACng();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -384,7 +386,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var rsaCng = new RSACng(key);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -400,7 +402,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var rsaCng = new RSACng(keySize);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -416,7 +418,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var asymmetricAlgorithm = AsymmetricAlgorithm.Create("ECDsa");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -432,7 +434,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("ECDsa");
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -448,7 +450,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("ECDsa", 1024);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -464,7 +466,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("RSA", 2048);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -480,7 +482,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("RSA", keySize);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -496,7 +498,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("System.Security.Cryptography.RSA", 2048);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -512,7 +514,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("System.Security.Cryptography.AsymmetricAlgorithm", 2048);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -529,7 +531,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("ECDsa", new Object[]{1024});
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -546,7 +548,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("RSA", new Object[]{2048});
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -563,7 +565,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("System.Security.Cryptography.RSA", new Object[]{2048});
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -580,7 +582,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var cryptoConfig = CryptoConfig.CreateFromName("System.Security.Cryptography.AsymmetricAlgorithm", new Object[]{2048});
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -596,7 +598,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         return;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)

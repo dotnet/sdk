@@ -619,16 +619,6 @@ setx PATH "%PATH%;{0}"
         <target state="translated">Projekt už obsahuje odkaz na {0}.</target>
         <note />
       </trans-unit>
-      <trans-unit id="ProjectArgumentDescription">
-        <source>The project file to operate on. If a file is not specified, the command will search the current directory for one.</source>
-        <target state="translated">Soubor projektu, s kterým se má pracovat. Pokud soubor není zadaný, příkaz ho bude hledat v aktuálním adresáři.</target>
-        <note />
-      </trans-unit>
-      <trans-unit id="ProjectArgumentName">
-        <source>PROJECT</source>
-        <target state="translated">PROJECT</target>
-        <note />
-      </trans-unit>
       <trans-unit id="ProjectCouldNotBeEvaluated">
         <source>Project `{0}` could not be evaluated. Evaluation failed with following error:
 {1}.</source>
@@ -768,11 +758,6 @@ setx PATH "%PATH%;{0}"
         <target state="translated">Složka řešení {0} už obsahuje projekt s názvem souboru {1}.</target>
         <note />
       </trans-unit>
-      <trans-unit id="SolutionOrProjectArgumentName">
-        <source>PROJECT | SOLUTION</source>
-        <target state="translated">PROJECT | SOLUTION</target>
-        <note />
-      </trans-unit>
       <trans-unit id="SpecifyAtLeastOneProjectToAdd">
         <source>You must specify at least one project to add.</source>
         <target state="translated">Musíte zadat aspoň jeden projekt, který chcete přidat.</target>
@@ -790,17 +775,17 @@ setx PATH "%PATH%;{0}"
       </trans-unit>
       <trans-unit id="ToolInstallationTimeout">
         <source>Timed out waiting for another installation of tool '{0}' version '{1}' to complete.</source>
-        <target state="new">Timed out waiting for another installation of tool '{0}' version '{1}' to complete.</target>
+        <target state="translated">Při čekání na dokončení jiné instalace nástroje {0} verze {1} vypršel časový limit.</target>
         <note />
       </trans-unit>
       <trans-unit id="ToolInstallationWaiting">
         <source>Another installation of tool '{0}' version '{1}' is in progress. Waiting for it to complete...</source>
-        <target state="new">Another installation of tool '{0}' version '{1}' is in progress. Waiting for it to complete...</target>
+        <target state="translated">Probíhá další instalace nástroje '{0}' verze '{1}'. Čeká se na dokončení...</target>
         <note />
       </trans-unit>
       <trans-unit id="ToolInstallationWaitingWithProcess">
         <source>Process {2} ({3}) is installing tool '{0}' version '{1}'. Waiting for it to complete...</source>
-        <target state="new">Process {2} ({3}) is installing tool '{0}' version '{1}'. Waiting for it to complete...</target>
+        <target state="translated">Proces {2} ({3}) instaluje nástroj '{0}' verze '{1}'. Čeká se na dokončení...</target>
         <note />
       </trans-unit>
       <trans-unit id="ToolLibraryFound">
@@ -820,17 +805,17 @@ setx PATH "%PATH%;{0}"
       </trans-unit>
       <trans-unit id="ToolPackageMutationTimeout">
         <source>Timed out waiting for another operation on tool '{0}' to complete.</source>
-        <target state="new">Timed out waiting for another operation on tool '{0}' to complete.</target>
+        <target state="translated">Při čekání na dokončení jiné operace s nástrojem {0} vypršel časový limit.</target>
         <note />
       </trans-unit>
       <trans-unit id="ToolPackageMutationWaiting">
         <source>Another operation on tool '{0}' is in progress. Waiting for it to complete...</source>
-        <target state="new">Another operation on tool '{0}' is in progress. Waiting for it to complete...</target>
+        <target state="translated">U nástroje '{0}' probíhá jiná operace. Čeká se na dokončení...</target>
         <note />
       </trans-unit>
       <trans-unit id="ToolPackageMutationWaitingWithProcess">
         <source>Process {1} ({2}) is modifying tool '{0}'. Waiting for it to complete...</source>
-        <target state="new">Process {1} ({2}) is modifying tool '{0}'. Waiting for it to complete...</target>
+        <target state="translated">Proces {1} ({2}) upravuje '{0}' nástroje. Čeká se na dokončení...</target>
         <note />
       </trans-unit>
       <trans-unit id="ToolPackageNotATool">

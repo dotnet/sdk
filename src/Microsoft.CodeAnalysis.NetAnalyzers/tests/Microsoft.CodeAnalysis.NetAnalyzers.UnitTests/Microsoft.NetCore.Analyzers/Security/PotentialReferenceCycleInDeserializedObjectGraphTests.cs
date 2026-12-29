@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class PotentialReferenceCycleInDeserializedObjectGraphTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestSelfReferDirectlyDiagnosticAsync()
         {
@@ -31,7 +33,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                                 {
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 35, "testClass"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -47,7 +49,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(7, 17, "testClass"));
         }
 
@@ -77,7 +79,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 24, "testClassB"),
             GetCSharpResultAt(17, 24, "testClassA"));
         }
@@ -128,7 +130,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 24, "testClassBInA"),
             GetCSharpResultAt(19, 24, "testClassCInB"),
             GetCSharpResultAt(29, 24, "testClassAInC"));
@@ -160,7 +162,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 24, "testClassAInA"));
         }
 
@@ -200,7 +202,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(17, 24, "testClassCInB"),
             GetCSharpResultAt(27, 24, "testClassBInC"));
         }
@@ -273,7 +275,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 24, "testClassBInA"),
             GetCSharpResultAt(11, 25, "testClassB2InA"),
             GetCSharpResultAt(21, 24, "testClassCInB"),
@@ -312,7 +314,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 24, "testClassBInA"),
             GetCSharpResultAt(9, 24, "testClassB2InA"),
             GetCSharpResultAt(19, 24, "testClassAInB"),
@@ -347,7 +349,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 24, "testClassBInA"),
             GetCSharpResultAt(17, 24, "testClassAInB"),
             GetCSharpResultAt(19, 24, "testClassBInB"));
@@ -399,7 +401,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 24, "testClassB"),
             GetCSharpResultAt(17, 24, "testClassA"),
             GetCSharpResultAt(27, 25, "testClassB2"),
@@ -422,7 +424,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 22, "TestClassProperty"));
         }
 
@@ -447,7 +449,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(12, 37, "testClasses"));
         }
 
@@ -467,7 +469,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 25, "testClasses"));
         }
 
@@ -487,7 +489,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 27, "testClasses"));
         }
 
@@ -508,7 +510,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 29, "testClasses"));
         }
 
@@ -529,7 +531,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 35, "testClasses"));
         }
 
@@ -550,7 +552,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 41, "testClasses"));
         }
 
@@ -581,7 +583,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 30, "testClassAInA"));
         }
 
@@ -601,7 +603,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 24, "TestClassProperty"));
         }
 
@@ -621,7 +623,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 26, "testClass"));
         }
 
@@ -647,7 +649,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(13, 48, "testClasses"));
         }
 
@@ -677,7 +679,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 24, "testClassB"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -703,7 +705,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(7, 17, "testClassB"));
         }
 
@@ -743,7 +745,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(7, 24, "testClassB"),
             GetCSharpResultAt(17, 24, "testClassC"),
             GetCSharpResultAt(27, 24, "testClassA"));
@@ -774,7 +776,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -792,7 +794,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -820,7 +822,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -868,7 +870,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -887,7 +889,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -910,7 +912,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -933,7 +935,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -957,7 +959,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -981,7 +983,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     {
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)

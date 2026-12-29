@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class OperatorOverloadsHaveNamedAlternatesTests
     {
+        public TestContext TestContext { get; set; }
+
         #region Boilerplate
 
         private static DiagnosticResult GetCA2225CSharpDefaultResultAt(int line, int column, string alternateName, string operatorName)
@@ -66,7 +68,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public static C operator +(C left, C right) { return new C(); }
                     public static C Add(C left, C right) { return new C(); }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -78,7 +80,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public static C operator %(C left, C right) { return new C(); }
                     public static C Mod(C left, C right) { return new C(); }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -90,7 +92,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public static C operator %(C left, C right) { return new C(); }
                     public static C Remainder(C left, C right) { return new C(); }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -102,7 +104,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public static implicit operator int(C item) { return 0; }
                     public int ToInt32() { return 0; }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1717, "https://github.com/dotnet/roslyn-analyzers/issues/1717")]
@@ -126,7 +128,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 	public static SomeClass FromOther(Other b) => new SomeClass(b.i);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -139,7 +141,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public static C operator +(C left, C right) { return new C(); }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2225CSharpDefaultResultAt(4, 30, "Add", "op_Addition"));
         }
 
@@ -159,7 +161,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         public static C3 operator +(C3 left, C3 right) { return new C3(); }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -173,7 +175,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public static bool operator false(C item) { return false; }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2225CSharpPropertyResultAt(4, 33, "IsTrue", "op_True"));
         }
 
@@ -187,7 +189,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public static C operator %(C left, C right) { return new C(); }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2225CSharpMultipleResultAt(4, 30, "Mod", "Remainder", "op_Modulus"));
         }
 
@@ -202,7 +204,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     protected static C Add(C left, C right) { return new C(); }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 GetCA2225CSharpVisibilityResultAt(5, 24, "Add", "op_Addition"));
         }
 
@@ -218,7 +220,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     private bool IsTrue => true;
                 }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2225CSharpVisibilityResultAt(6, 18, "IsTrue", "op_True"));
         }
 
@@ -231,7 +233,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public static C operator +(C left, C right) { return new C(); }
                     public static C Add(C left, C right) { return new C(); }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -247,7 +249,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             return new byte[1];
         }
     }
-    """,
+    """, TestContext.CancellationToken,
                 VerifyCS.Diagnostic(OperatorOverloadsHaveNamedAlternatesAnalyzer.MultipleRule).WithSpan(4, 37, 4, 43).WithArguments("ToByteArray", "FromMyStruct", "op_Implicit"));
         }
 
@@ -264,7 +266,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             return new byte[1];
         }
     }
-    """,
+    """, TestContext.CancellationToken,
                 VerifyCS.Diagnostic(OperatorOverloadsHaveNamedAlternatesAnalyzer.MultipleRule).WithSpan(4, 37, 4, 43).WithArguments("ToByteArray", "FromMyStruct", "op_Explicit"));
         }
 
@@ -281,7 +283,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             return new byte[1,1];
         }
     }
-    """,
+    """, TestContext.CancellationToken,
                 VerifyCS.Diagnostic(OperatorOverloadsHaveNamedAlternatesAnalyzer.MultipleRule).WithSpan(4, 37, 4, 44).WithArguments("ToByteArray", "FromMyStruct", "op_Implicit"));
         }
 
@@ -298,7 +300,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             return new byte[1,1];
         }
     }
-    """,
+    """, TestContext.CancellationToken,
                 VerifyCS.Diagnostic(OperatorOverloadsHaveNamedAlternatesAnalyzer.MultipleRule).WithSpan(4, 37, 4, 44).WithArguments("ToByteArray", "FromMyStruct", "op_Explicit"));
         }
 
@@ -315,7 +317,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             return new byte[1][];
         }
     }
-    """,
+    """, TestContext.CancellationToken,
                 VerifyCS.Diagnostic(OperatorOverloadsHaveNamedAlternatesAnalyzer.MultipleRule).WithSpan(4, 37, 4, 45).WithArguments("ToByteArray", "FromMyStruct", "op_Implicit"));
         }
 
@@ -332,7 +334,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             return new byte[1][];
         }
     }
-    """,
+    """, TestContext.CancellationToken,
                 VerifyCS.Diagnostic(OperatorOverloadsHaveNamedAlternatesAnalyzer.MultipleRule).WithSpan(4, 37, 4, 45).WithArguments("ToByteArray", "FromMyStruct", "op_Explicit"));
         }
 
@@ -356,7 +358,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return New C()
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -370,7 +372,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     End Operator
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2225BasicDefaultResultAt(3, 28, "Add", "op_Addition"));
         }
 
@@ -391,7 +393,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         End Operator
                     End Class
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -406,7 +408,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         Return New C()
                     End Function
                 End Structure
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion

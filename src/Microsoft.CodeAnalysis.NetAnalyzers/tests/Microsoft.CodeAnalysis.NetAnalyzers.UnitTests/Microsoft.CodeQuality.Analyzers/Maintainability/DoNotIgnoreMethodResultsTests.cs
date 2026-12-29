@@ -16,6 +16,8 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     [TestClass]
     public class DoNotIgnoreMethodResultsTests
     {
+        public TestContext TestContext { get; set; }
+
         #region Unit tests for no analyzer diagnostic
 
         [TestMethod]
@@ -47,7 +49,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     [DllImport("user32.dll")]
                     private static extern int NativeMethod();
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.Runtime.InteropServices
@@ -72,7 +74,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     Private Shared Function NativeMethod() As Integer
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [WorkItem(1369, "https://github.com/dotnet/roslyn-analyzers/issues/1369")]
@@ -100,7 +102,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                             """,
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -125,7 +127,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                             """,
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [WorkItem(1369, "https://github.com/dotnet/roslyn-analyzers/issues/1369")]
@@ -158,7 +160,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                             """,
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -183,7 +185,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                             """,
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [WorkItem(1369, "https://github.com/dotnet/roslyn-analyzers/issues/1369")]
@@ -217,7 +219,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                             """,
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -242,7 +244,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                             """,
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3363, "https://github.com/dotnet/roslyn-analyzers/issues/3363")]
@@ -265,7 +267,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
 
                     public void Method2(int val) {}
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.Linq
@@ -283,7 +285,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     Public Sub Method2(ByVal val As Integer)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion
@@ -310,7 +312,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
     GetCSharpStringCreationResultAt(11, 9, "DoesNotAssignStringToVariable", "ToLower"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -327,7 +329,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
     GetBasicStringCreationResultAt(9, 9, "DoesNotAssignStringToVariable", "ToLower"));
         }
 
@@ -348,7 +350,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
     GetCSharpObjectCreationResultAt(9, 9, "DoesNotAssignObjectToVariable", "C"));
 
             // Following code produces syntax error for VB, so no object creation diagnostic.
@@ -363,7 +365,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     End Sub
                 End Class
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -383,7 +385,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
     GetCSharpTryParseResultAt(9, 9, "M", "TryParse"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -397,7 +399,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
     GetBasicTryParseResultAt(7, 9, "M", "TryParse"));
         }
 
@@ -421,7 +423,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     private static extern int NativeMethod();
                 }
 
-                """,
+                """, TestContext.CancellationToken,
     GetCSharpHResultOrErrorCodeResultAt(9, 9, "M", "NativeMethod"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -438,7 +440,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     End Function
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
     GetBasicHResultOrErrorCodeResultAt(6, 9, "M", "NativeMethod"));
         }
 
@@ -464,7 +466,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     [PreserveSig]
                     int NativeMethod();
                 }
-                """,
+                """, TestContext.CancellationToken,
     GetCSharpHResultOrErrorCodeResultAt(8, 9, "M", "NativeMethod"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -482,7 +484,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     <PreserveSig> _
                     Function NativeMethod() As Integer
                 End Interface
-                """,
+                """, TestContext.CancellationToken,
     GetBasicHResultOrErrorCodeResultAt(6, 9, "M", "NativeMethod"));
         }
 
@@ -504,7 +506,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         Returns1();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
     GetCSharpPureMethodResultAt(11, 9, "DoesNotUseResult", "Returns1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -523,7 +525,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
 
                 End Module
 
-                """,
+                """, TestContext.CancellationToken,
     GetBasicPureMethodResultAt(11, 9, "DoesNotUseResult", "Returns1"));
         }
 
@@ -565,7 +567,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 {
                     GetCSharpObjectCreationResultAt(10, 13, "ThrowsException", "Test"),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -596,7 +598,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 {
                     GetBasicStringCreationResultAt(10, 41, "ThrowsException", "ToLower"),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [WorkItem(1369, "https://github.com/dotnet/roslyn-analyzers/issues/1369")]
@@ -637,7 +639,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 {
                     GetCSharpObjectCreationResultAt(10, 13, "ThrowsException", "Test"),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -668,7 +670,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 {
                     GetBasicStringCreationResultAt(10, 41, "ThrowsException", "ToLower"),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [WorkItem(1369, "https://github.com/dotnet/roslyn-analyzers/issues/1369")]
@@ -702,7 +704,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 {
                     GetCSharpObjectCreationResultAt(9, 9, "ThrowsException", "Test"),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -733,7 +735,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 {
                     GetBasicStringCreationResultAt(11, 9, "ThrowsException", "ToLower"),
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3104, "https://github.com/dotnet/roslyn-analyzers/issues/3104")]
@@ -758,7 +760,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     [Pure]
                     private void WriteToDmm(string s) => new A().Write(s);
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.Diagnostics.Contracts
@@ -780,7 +782,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         Dim x = New A().Write(s)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3363, "https://github.com/dotnet/roslyn-analyzers/issues/3363")]
@@ -803,7 +805,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         list.OfType<string>();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpLinqMethodResultAt(9, 9, "Method1", "Any"),
                 GetCSharpLinqMethodResultAt(10, 9, "Method1", "Cast"),
                 GetCSharpLinqMethodResultAt(11, 9, "Method1", "Empty"),
@@ -826,7 +828,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicLinqMethodResultAt(7, 9, "Method1", "Any"),
                 GetBasicLinqMethodResultAt(8, 9, "Method1", "Cast"),
                 GetBasicLinqMethodResultAt(9, 9, "Method1", "Empty"),
@@ -887,7 +889,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 csharpTest.ExpectedDiagnostics.Add(GetCSharpUserDefinedMethodResultAt(13, 9, "Method1", "GetSomeValue"));
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
 
             var vbtest = new VerifyVB.Test
             {
@@ -932,7 +934,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 vbtest.ExpectedDiagnostics.Add(GetBasicUserDefinedMethodResultAt(15, 9, "Method1", "GetSomeValue"));
             }
 
-            await vbtest.RunAsync(CancellationToken.None);
+            await vbtest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -955,7 +957,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             DiagnosticResult diagnosticResult = new DiagnosticResult(DoNotIgnoreMethodResultsAnalyzer.LinqMethodRule)
                 .WithLocation(0)
                 .WithArguments("M", "Take");
-            return VerifyCS.VerifyAnalyzerAsync(code, diagnosticResult);
+            return VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken, diagnosticResult);
         }
 
         #endregion

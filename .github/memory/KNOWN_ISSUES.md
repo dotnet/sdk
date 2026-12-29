@@ -14,7 +14,7 @@ area guidance when it is more specific.
 **Description:** Most integration tests exercise the SDK in the redist layout. Building
 only a test project can leave production assemblies or targets in that layout stale.
 
-**Workaround:** Use the [`run-tests` skill](../skills/run-tests/SKILL.md), which owns the
+**Workaround:** Use the [`run-tests` skill](../../.agents/skills/run-tests/SKILL.md), which owns the
 product-layout freshness decision and invokes area-specific deployment workflows where
 applicable.
 

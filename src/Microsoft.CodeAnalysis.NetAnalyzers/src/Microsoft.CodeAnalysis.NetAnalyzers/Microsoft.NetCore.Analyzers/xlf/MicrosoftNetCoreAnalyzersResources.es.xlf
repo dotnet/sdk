@@ -3105,7 +3105,7 @@ La ampliación y las conversiones definidas por el usuario no se admiten con tip
       </trans-unit>
       <trans-unit id="UseAsSpanInsteadOfRangeIndexerOnAnArrayCodeFixTitle">
         <source>Use `{0}` instead of Range-based indexers on an array</source>
-        <target state="translated">Usar "{0}" en lugar de indizadores basados en intervalos en una matriz</target>
+        <target state="translated">Usar `{0}` en lugar de indizadores basados en intervalos en una matriz</target>
         <note />
       </trans-unit>
       <trans-unit id="UseAsSpanInsteadOfRangeIndexerTitle">
@@ -3347,6 +3347,26 @@ La ampliación y las conversiones definidas por el usuario no se admiten con tip
         <source>Use managed equivalents of win32 api</source>
         <target state="translated">Utilizar equivalentes administrados de la API Win32</target>
         <note />
+      </trans-unit>
+      <trans-unit id="UseMatchingEventSourceEventIdCodeFixTitle">
+        <source>Change the WriteEvent event ID to match EventAttribute</source>
+        <target state="new">Change the WriteEvent event ID to match EventAttribute</target>
+        <note>{Locked="WriteEvent"}{Locked="EventAttribute"}</note>
+      </trans-unit>
+      <trans-unit id="UseMatchingEventSourceEventIdDescription">
+        <source>An EventSource event method must pass the same event ID to WriteEvent as the ID specified in its EventAttribute. A mismatched ID causes the event to be written with the wrong metadata or to fail at run time.</source>
+        <target state="new">An EventSource event method must pass the same event ID to WriteEvent as the ID specified in its EventAttribute. A mismatched ID causes the event to be written with the wrong metadata or to fail at run time.</target>
+        <note>{Locked="EventSource"}{Locked="WriteEvent"}{Locked="EventAttribute"}</note>
+      </trans-unit>
+      <trans-unit id="UseMatchingEventSourceEventIdMessage">
+        <source>The EventAttribute on this method specifies event ID {0}, but WriteEvent is called with event ID {1}</source>
+        <target state="new">The EventAttribute on this method specifies event ID {0}, but WriteEvent is called with event ID {1}</target>
+        <note>{Locked="EventAttribute"}{Locked="WriteEvent"}</note>
+      </trans-unit>
+      <trans-unit id="UseMatchingEventSourceEventIdTitle">
+        <source>Pass the event ID from EventAttribute to WriteEvent</source>
+        <target state="new">Pass the event ID from EventAttribute to WriteEvent</target>
+        <note>{Locked="EventAttribute"}{Locked="WriteEvent"}</note>
       </trans-unit>
       <trans-unit id="UseObjectDisposedExceptionThrowHelperTitle">
         <source>Use ObjectDisposedException throw helper</source>

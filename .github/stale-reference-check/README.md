@@ -323,7 +323,7 @@ assignment, so creation does not depend on an issue event from `GITHUB_TOKEN`
 triggering another workflow.
 
 For ignored tests, the task starts by removing the relevant Ignore and following
-the [`run-tests` skill](../skills/run-tests/SKILL.md) for the smallest appropriate
+the [`run-tests` skill](../../.agents/skills/run-tests/SKILL.md) for the smallest appropriate
 selection on the required platform. The test must actually execute. A passing
 test can be re-enabled; a newly exposed failure belongs in the tracking task.
 
