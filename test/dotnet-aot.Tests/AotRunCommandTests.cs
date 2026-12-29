@@ -580,6 +580,103 @@ public class AotRunCommandTests
         }
     }
 
+    /// <summary>Verifies that only the SDK's default bare 'dotnet' cached run command is replaced with the muxer beside the selected SDK.</summary>
+    /// <param name="isDefaultDotnetHostCommand">Whether the cached run command is the SDK default.</param>
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void CachedDefaultDotnetRunCommandUsesMuxerBesideSelectedSdk(bool isDefaultDotnetHostCommand)
+    {
+        var fixture = CreateFixture();
+        string? originalDotnetRoot = NativeEntryPoint.DotnetRoot;
+        string? rootVariableName = EnvironmentVariableNames.TryGetDotNetRootVariableName(
+            RuntimeInformation.RuntimeIdentifier,
+            RuntimeInformation.RuntimeIdentifier,
+            $"v{Product.TargetFrameworkVersion}");
+        string? originalRootVariable = rootVariableName is null ? null : Environment.GetEnvironmentVariable(rootVariableName);
+        try
+        {
+            string hostRoot = Path.Join(fixture.TestDirectory, "host");
+            string sdkInstallationRoot = Path.Join(fixture.TestDirectory, "sdk-installation");
+            string sdkDirectory = Path.Join(sdkInstallationRoot, "sdk", "11.0.100-test");
+            string sdkMuxerPath = Path.Join(sdkInstallationRoot, Muxer.MuxerName + Constants.ExeSuffix);
+            Directory.CreateDirectory(hostRoot);
+            Directory.CreateDirectory(sdkDirectory);
+            File.WriteAllText(sdkMuxerPath, string.Empty);
+            File.WriteAllText(
+                Path.Join(sdkDirectory, "dotnet.runtimeconfig.json"),
+                """{ "runtimeOptions": { "framework": { "name": "Microsoft.NETCore.App", "version": "11.0.0-test" } } }""");
+            NativeEntryPoint.DotnetRoot = hostRoot;
+            if (rootVariableName is not null)
+            {
+                Environment.SetEnvironmentVariable(rootVariableName, null);
+            }
+
+            Dictionary<string, string> globalProperties = CommonRunHelpers.CreateFileBasedRunGlobalProperties();
+            globalProperties["NuGetInteractive"] = "false";
+            var cacheEntry = new RunFileBuildCacheEntry(globalProperties)
+            {
+                BuildLevel = BuildLevel.All,
+                SdkVersion = Product.Version,
+                RuntimeVersion = "11.0.0-test",
+                Run = new RunProperties(
+                    "dotnet",
+                    "exec app.dll",
+                    fixture.TestDirectory,
+                    RuntimeInformation.RuntimeIdentifier,
+                    RuntimeInformation.RuntimeIdentifier,
+                    $"v{Product.TargetFrameworkVersion}",
+                    isDefaultDotnetHostCommand),
+            };
+            string startCachePath = Path.Join(fixture.ArtifactsPath, FileBasedAppRunPlan.BuildStartCacheFileName);
+            File.WriteAllText(startCachePath, fixture.EntryPointPath);
+            using (var stream = File.Create(fixture.SuccessCachePath))
+            {
+                JsonSerializer.Serialize(stream, cacheEntry, RunFileBuildCacheJsonSerializerContext.Default.RunFileBuildCacheEntry);
+            }
+            DateTime buildTimeUtc = DateTime.UtcNow.AddSeconds(-2);
+            File.SetLastWriteTimeUtc(fixture.EntryPointPath, buildTimeUtc.AddSeconds(-2));
+            File.SetLastWriteTimeUtc(startCachePath, buildTimeUtc.AddSeconds(-1));
+            File.SetLastWriteTimeUtc(fixture.SuccessCachePath, buildTimeUtc);
+
+            using var _ = new SdkDirectoryScope(sdkDirectory);
+            var parseResult = Parser.Parse([
+                "run",
+                "--file", fixture.EntryPointPath,
+                "--no-launch-profile",
+            ]);
+            AotRunInvocation? invocation = null;
+
+            int exitCode = AotRunCommand.Execute(
+                parseResult,
+                value =>
+                {
+                    invocation = value;
+                    return (17, false);
+                },
+                TestContext.CancellationToken,
+                fixture.TestDirectory);
+
+            Assert.AreEqual(17, exitCode);
+            Assert.IsNotNull(invocation);
+            Assert.AreEqual(isDefaultDotnetHostCommand ? sdkMuxerPath : "dotnet", invocation.Command);
+            Assert.AreEqual("exec app.dll", invocation.CommandArguments);
+            if (rootVariableName is not null)
+            {
+                Assert.AreEqual(sdkInstallationRoot, invocation.EnvironmentVariables[rootVariableName]);
+            }
+        }
+        finally
+        {
+            NativeEntryPoint.DotnetRoot = originalDotnetRoot;
+            if (rootVariableName is not null)
+            {
+                Environment.SetEnvironmentVariable(rootVariableName, originalRootVariable);
+            }
+            DeleteFixture(fixture);
+        }
+    }
+
     /// <summary>Verifies that run properties append application arguments without introducing a leading separator.</summary>
     /// <param name="cachedArguments">The cached run arguments.</param>
     /// <param name="expectedArguments">The expected final command arguments.</param>
