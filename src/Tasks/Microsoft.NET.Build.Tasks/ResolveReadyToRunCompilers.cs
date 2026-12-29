@@ -226,12 +226,12 @@ namespace Microsoft.NET.Build.Tasks
                 {
                     return false;
                 }
+            }
 
-                // Treat linux-musl, linux-bionic etc. as linux.
-                if (targetOS.StartsWith("linux-", StringComparison.Ordinal))
-                {
-                    targetOS = "linux";
-                }
+            // Treat linux-musl, linux-bionic etc. as linux.
+            if (targetOS.StartsWith("linux-", StringComparison.Ordinal))
+            {
+                targetOS = "linux";
             }
 
             // Older versions of crossgen2 do not recognize `win` as a valid OS name.

@@ -25,7 +25,12 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
         [DataRow("tvos-arm64", "tvos", "arm64")]
         [DataRow("tvossimulator-arm64", "tvossimulator", "arm64")]
         [DataRow("freebsd-x64", "freebsd", "x64")]
+        [DataRow("openbsd-x64", "openbsd", "x64")]
         [DataRow("illumos-x64", "illumos", "x64")]
+#if !NETFRAMEWORK
+        [DataRow("browser-wasm", "browser", "wasm")]
+        [DataRow("wasi-wasm", "wasi", "wasm")]
+#endif
         public void It_derives_the_target_os_from_a_portable_rid(string runtimeIdentifier, string expectedOS, string expectedArchitecture)
         {
             ITaskItem crossgen2Tool = ResolveCrossgen2(runtimeIdentifier, sdkRuntimeIdentifier: "linux-x64", sdkPortableRuntimeIdentifier: "linux-x64");
@@ -47,6 +52,7 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
 
         [TestMethod]
         [DataRow("linux", "linux")]
+        [DataRow("linux-musl", "linux")]
         [DataRow("win", "windows")]
         [DataRow("windows", "windows")]
         public void It_prefers_the_target_os_override(string targetOSOverride, string expectedOS)
