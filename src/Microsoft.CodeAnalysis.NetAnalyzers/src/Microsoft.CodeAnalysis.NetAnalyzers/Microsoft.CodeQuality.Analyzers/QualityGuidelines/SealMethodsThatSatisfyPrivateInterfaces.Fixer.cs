@@ -51,7 +51,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines
                                 {
                                     if (symbol is IMethodSymbol { IsOverride: false, MethodKind: MethodKind.Ordinary } method)
                                     {
-                                        context.RegisterCodeFix(new ChangeModifierAction(MicrosoftCodeQualityAnalyzersResources.MakeMemberNotOverridable, "MakeMemberNotOverridable", solution, symbol, DeclarationModifiers.From(symbol) - DeclarationModifiers.Abstract,
+                                        context.RegisterCodeFix(new ChangeModifierAction(MicrosoftCodeQualityAnalyzersResources.MakeMemberNotOverridable, "MakeMemberNotOverridable", solution, symbol, m => m - DeclarationModifiers.Abstract,
                                             (node, generator) => WithMethodBody(node, generator, method.ReturnsVoid
                                                 ? ImmutableArray<SyntaxNode>.Empty
                                                 : ImmutableArray.Create(generator.DefaultMethodStatement(model.Compilation)))), dx);
@@ -59,16 +59,16 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines
                                     else if (symbol is IPropertySymbol { IsOverride: false, IsIndexer: false } or IEventSymbol { IsOverride: false })
                                     {
                                         // Without 'abstract', these become auto-properties or field-like events.
-                                        context.RegisterCodeFix(new ChangeModifierAction(MicrosoftCodeQualityAnalyzersResources.MakeMemberNotOverridable, "MakeMemberNotOverridable", solution, symbol, DeclarationModifiers.From(symbol) - DeclarationModifiers.Abstract), dx);
+                                        context.RegisterCodeFix(new ChangeModifierAction(MicrosoftCodeQualityAnalyzersResources.MakeMemberNotOverridable, "MakeMemberNotOverridable", solution, symbol, m => m - DeclarationModifiers.Abstract), dx);
                                     }
                                 }
                                 else if (symbol.IsOverride)
                                 {
-                                    context.RegisterCodeFix(new ChangeModifierAction(MicrosoftCodeQualityAnalyzersResources.MakeMemberNotOverridable, "MakeMemberNotOverridable", solution, symbol, DeclarationModifiers.From(symbol) + DeclarationModifiers.Sealed), dx);
+                                    context.RegisterCodeFix(new ChangeModifierAction(MicrosoftCodeQualityAnalyzersResources.MakeMemberNotOverridable, "MakeMemberNotOverridable", solution, symbol, m => m + DeclarationModifiers.Sealed), dx);
                                 }
                                 else if (symbol.IsVirtual)
                                 {
-                                    context.RegisterCodeFix(new ChangeModifierAction(MicrosoftCodeQualityAnalyzersResources.MakeMemberNotOverridable, "MakeMemberNotOverridable", solution, symbol, DeclarationModifiers.From(symbol) - DeclarationModifiers.Virtual), dx);
+                                    context.RegisterCodeFix(new ChangeModifierAction(MicrosoftCodeQualityAnalyzersResources.MakeMemberNotOverridable, "MakeMemberNotOverridable", solution, symbol, m => m - DeclarationModifiers.Virtual), dx);
                                 }
                                 // trigger containing type code fixes below
                                 symbol = symbol.ContainingType;
@@ -80,7 +80,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines
                                 // cannot make abstract type sealed because they cannot be constructed
                                 if (!type.IsAbstract)
                                 {
-                                    context.RegisterCodeFix(new ChangeModifierAction(MicrosoftCodeQualityAnalyzersResources.MakeDeclaringTypeSealed, "MakeDeclaringTypeSealed", solution, type, DeclarationModifiers.From(type) + DeclarationModifiers.Sealed), dx);
+                                    context.RegisterCodeFix(new ChangeModifierAction(MicrosoftCodeQualityAnalyzersResources.MakeDeclaringTypeSealed, "MakeDeclaringTypeSealed", solution, type, m => m + DeclarationModifiers.Sealed), dx);
                                 }
 
                                 context.RegisterCodeFix(new ChangeAccessibilityAction(MicrosoftCodeQualityAnalyzersResources.MakeDeclaringTypeInternal, "MakeDeclaringTypeInternal", solution, type, Accessibility.Internal), dx);
@@ -112,14 +112,14 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines
 
         private class ChangeModifierAction : ChangeSymbolAction
         {
-            private readonly DeclarationModifiers _newModifiers;
+            private readonly Func<DeclarationModifiers, DeclarationModifiers> _updateModifiers;
             private readonly Func<SyntaxNode, SyntaxGenerator, SyntaxNode>? _withMethodBody;
 
-            public ChangeModifierAction(string title, string equivalenceKey, Solution solution, ISymbol symbol, DeclarationModifiers newModifiers,
+            public ChangeModifierAction(string title, string equivalenceKey, Solution solution, ISymbol symbol, Func<DeclarationModifiers, DeclarationModifiers> updateModifiers,
                 Func<SyntaxNode, SyntaxGenerator, SyntaxNode>? withMethodBody = null)
                 : base(title, equivalenceKey, solution, symbol)
             {
-                _newModifiers = newModifiers;
+                _updateModifiers = updateModifiers;
                 _withMethodBody = withMethodBody;
             }
 
@@ -128,7 +128,9 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines
                 var editor = SymbolEditor.Create(this.Solution);
                 await editor.EditAllDeclarationsAsync(this.Symbol, (e, d) =>
                 {
-                    e.SetModifiers(d, _newModifiers);
+                    // Start from the declaration's modifiers: symbol-derived ones can include implicit flags,
+                    // such as ReadOnly for get-only C# properties, that are invalid when written out.
+                    e.SetModifiers(d, _updateModifiers(e.Generator.GetModifiers(d)));
 
                     if (_withMethodBody != null)
                     {

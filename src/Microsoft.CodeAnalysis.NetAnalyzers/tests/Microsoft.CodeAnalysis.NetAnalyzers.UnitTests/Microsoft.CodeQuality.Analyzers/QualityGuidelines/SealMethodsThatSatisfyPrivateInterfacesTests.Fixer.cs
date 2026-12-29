@@ -138,6 +138,60 @@ public abstract class C : IFace
         }
 
         [TestMethod]
+        public async Task TestCSharp_AbstractGetOnlyPropertyChangedToNotAbstractAsync()
+        {
+            await VerifyCS.VerifyCodeFixAsync("""
+                internal interface IFace
+                {
+                    int P { get; }
+                }
+
+                public abstract class C : IFace
+                {
+                    public abstract int [|P|] { [|get|]; }
+                }
+                """,
+                """
+                internal interface IFace
+                {
+                    int P { get; }
+                }
+
+                public abstract class C : IFace
+                {
+                    public int P { get; }
+                }
+                """);
+        }
+
+        [TestMethod]
+        public async Task TestCSharp_VirtualGetOnlyPropertyChangedToNotVirtualAsync()
+        {
+            await VerifyCS.VerifyCodeFixAsync("""
+                internal interface IFace
+                {
+                    int P { get; }
+                }
+
+                public class C : IFace
+                {
+                    public virtual int [|P|] { [|get|] { return 0; } }
+                }
+                """,
+                """
+                internal interface IFace
+                {
+                    int P { get; }
+                }
+
+                public class C : IFace
+                {
+                    public int P { get { return 0; } }
+                }
+                """);
+        }
+
+        [TestMethod]
         public async Task TestCSharp_ContainingTypeChangedToSealedAsync()
         {
             await new VerifyCS.Test
