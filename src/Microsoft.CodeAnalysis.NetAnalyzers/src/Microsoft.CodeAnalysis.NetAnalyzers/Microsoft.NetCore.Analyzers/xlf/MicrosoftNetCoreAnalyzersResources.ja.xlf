@@ -1319,13 +1319,13 @@ Enumerable.OfType&lt;T&gt; で使用されるジェネリック型チェック (
         <note />
       </trans-unit>
       <trans-unit id="DoNotUseReferenceEqualsWithUnrelatedTypesDescription">
-        <source>Two references can only point to the same object when one type derives from or implements the other. When neither type has a reference conversion to the other, 'ReferenceEquals' always returns 'false'.</source>
-        <target state="new">Two references can only point to the same object when one type derives from or implements the other. When neither type has a reference conversion to the other, 'ReferenceEquals' always returns 'false'.</target>
+        <source>Two non-null references of unrelated types can never point to the same object, so 'ReferenceEquals' returns 'true' only when both arguments are null.</source>
+        <target state="new">Two non-null references of unrelated types can never point to the same object, so 'ReferenceEquals' returns 'true' only when both arguments are null.</target>
         <note />
       </trans-unit>
       <trans-unit id="DoNotUseReferenceEqualsWithUnrelatedTypesMessage">
-        <source>'ReferenceEquals' always returns 'false' here because '{0}' and '{1}' are unrelated types</source>
-        <target state="new">'ReferenceEquals' always returns 'false' here because '{0}' and '{1}' are unrelated types</target>
+        <source>'ReferenceEquals' can only return 'true' here when both arguments are null, because '{0}' and '{1}' are unrelated types</source>
+        <target state="new">'ReferenceEquals' can only return 'true' here when both arguments are null, because '{0}' and '{1}' are unrelated types</target>
         <note />
       </trans-unit>
       <trans-unit id="DoNotUseReferenceEqualsWithUnrelatedTypesTitle">

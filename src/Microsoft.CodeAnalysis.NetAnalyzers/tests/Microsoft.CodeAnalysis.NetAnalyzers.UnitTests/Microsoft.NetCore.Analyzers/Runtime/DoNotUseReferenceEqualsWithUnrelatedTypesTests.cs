@@ -1,7 +1,6 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Testing;
@@ -17,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class DoNotUseReferenceEqualsWithUnrelatedTypesTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task StringAndArray_DiagnosticAsync()
         {
@@ -26,6 +27,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     bool M(string s, int[] a) => {|#0:ReferenceEquals(s, a)|};
                 }
                 """,
+                TestContext.CancellationToken,
                 VerifyCS.Diagnostic(DoNotUseReferenceEqualsWithUnrelatedTypesAnalyzer.Rule).WithLocation(0).WithArguments("string", "int[]"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -35,6 +37,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Class
                 """,
+                TestContext.CancellationToken,
                 VerifyVB.Diagnostic(DoNotUseReferenceEqualsWithUnrelatedTypesAnalyzer.Rule).WithLocation(0).WithArguments("String", "Integer()"));
         }
 
@@ -50,6 +53,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     bool M(A a, B b) => {|#0:object.ReferenceEquals(a, b)|};
                 }
                 """,
+                TestContext.CancellationToken,
                 VerifyCS.Diagnostic(DoNotUseReferenceEqualsWithUnrelatedTypesAnalyzer.Rule).WithLocation(0).WithArguments("A", "B"));
         }
 
@@ -62,6 +66,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     bool M(string s, int[] a) => {|#0:ReferenceEquals((object)s, (object)a)|};
                 }
                 """,
+                TestContext.CancellationToken,
                 VerifyCS.Diagnostic(DoNotUseReferenceEqualsWithUnrelatedTypesAnalyzer.Rule).WithLocation(0).WithArguments("string", "int[]"));
         }
 
@@ -77,6 +82,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     bool M(S s, I i) => {|#0:ReferenceEquals(s, i)|};
                 }
                 """,
+                TestContext.CancellationToken,
                 VerifyCS.Diagnostic(DoNotUseReferenceEqualsWithUnrelatedTypesAnalyzer.Rule).WithLocation(0).WithArguments("S", "I"));
         }
 
@@ -91,6 +97,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     bool M(Action a, Func<int> f) => {|#0:ReferenceEquals(a, f)|};
                 }
                 """,
+                TestContext.CancellationToken,
                 VerifyCS.Diagnostic(DoNotUseReferenceEqualsWithUnrelatedTypesAnalyzer.Rule).WithLocation(0).WithArguments("System.Action", "System.Func<int>"));
         }
 
@@ -121,7 +128,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(DoNotUseReferenceEqualsWithUnrelatedTypesAnalyzer.Rule).WithLocation(1).WithArguments("System.Collections.Generic.List<int>", "System.Collections.Generic.List<string>"),
                     VerifyCS.Diagnostic(DoNotUseReferenceEqualsWithUnrelatedTypesAnalyzer.Rule).WithLocation(2).WithArguments("R1", "R2"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -150,6 +157,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Function
                 End Class
                 """,
+                TestContext.CancellationToken,
                 VerifyVB.Diagnostic(DoNotUseReferenceEqualsWithUnrelatedTypesAnalyzer.Rule).WithLocation(0).WithArguments("A", "B"));
         }
 
@@ -167,7 +175,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     bool M3(Action a, Delegate d) => ReferenceEquals(a, d);
                     bool M4(string s, IComparable c) => ReferenceEquals(s, c);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -181,7 +189,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     bool M1(AsymmetricAlgorithm a, RSA r) => ReferenceEquals(a, r);
                     bool M2(AsymmetricAlgorithm a, RSA r) => ReferenceEquals(r, a);
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System.Security.Cryptography
@@ -191,7 +199,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Return ReferenceEquals(a, r)
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -205,7 +213,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     bool M3(string a) => ReferenceEquals(a, null);
                     bool M4(int[] a, System.Array b) => ReferenceEquals(a, b);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -225,7 +233,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     bool M3(IEnumerable<string> s, IEnumerable<object> o) => ReferenceEquals(s, o);
                     bool M4(string s, IEnumerable<char> e) => ReferenceEquals(s, e);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -236,7 +244,69 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     bool M(string[] s, object[] o) => ReferenceEquals(s, o);
                 }
-                """);
+                """, TestContext.CancellationToken);
+        }
+
+        [TestMethod]
+        [DataRow("int[]", "uint[]")]
+        [DataRow("sbyte[]", "byte[]")]
+        [DataRow("System.IntPtr[]", "System.UIntPtr[]")]
+        [DataRow("System.DayOfWeek[]", "int[]")]
+        [DataRow("System.DayOfWeek[]", "System.ConsoleColor[]")]
+        [DataRow("int[][]", "uint[][]")]
+        [DataRow("int[]", "IList<uint>")]
+        [DataRow("int[][]", "IReadOnlyList<uint[]>")]
+        public async Task ArraysTheRuntimeCanReinterpret_NoDiagnosticAsync(string left, string right)
+        {
+            await VerifyCS.VerifyAnalyzerAsync($$"""
+                using System.Collections.Generic;
+
+                class C
+                {
+                    bool M1({{left}} x, {{right}} y) => ReferenceEquals(x, y);
+                    bool M2({{left}} x, {{right}} y) => ReferenceEquals(y, x);
+                }
+                """, TestContext.CancellationToken);
+        }
+
+        [TestMethod]
+        [DataRow("int[]", "long[]")]
+        [DataRow("int[]", "float[]")]
+        [DataRow("char[]", "ushort[]")]
+        [DataRow("bool[]", "byte[]")]
+        [DataRow("int[]", "uint[,]")]
+        [DataRow("int[]", "IList<long>")]
+        [DataRow("int?[]", "uint?[]")]
+        public async Task ArraysTheRuntimeCannotReinterpret_DiagnosticAsync(string left, string right)
+        {
+            await VerifyCS.VerifyAnalyzerAsync($$"""
+                using System.Collections.Generic;
+
+                class C
+                {
+                    bool M({{left}} x, {{right}} y) => [|ReferenceEquals(x, y)|];
+                }
+                """, TestContext.CancellationToken);
+        }
+
+        [TestMethod]
+        public async Task BaseClassConvertibleToItsTypeArgument_NoDiagnosticAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                class Node<T>
+                {
+                    public T Value;
+                    public static implicit operator T(Node<T> node) => node.Value;
+                }
+
+                class Leaf : Node<Leaf> { }
+
+                class C
+                {
+                    bool M1(Node<Leaf> node, Leaf leaf) => ReferenceEquals(node, leaf);
+                    bool M2(Node<Leaf> node, Leaf leaf) => ReferenceEquals(leaf, node);
+                }
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -248,7 +318,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     bool M1<T>(T t, string s) where T : class => ReferenceEquals(t, s);
                     bool M2(dynamic d, string s) => ReferenceEquals(d, s);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -266,7 +336,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     bool M2<TKey>(Func<TElement, TKey> keySelector) => ReferenceEquals(keySelector, s_identity);
                     bool M3<TBase, TDerived>(TBase[] b, TDerived[] d) where TDerived : class, TBase => ReferenceEquals(b, d);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -282,7 +352,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     bool M<T>(Outer<T>.Inner a, Outer<int>.Inner b) => ReferenceEquals(a, b);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -301,7 +371,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     (solution, projectId) => solution.WithProjectCompilationOptions(projectId,
                         ((CSharpCompilationOptions)solution.GetProject(projectId)!.CompilationOptions!).WithAllowUnsafe(true))
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -322,7 +392,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                     """,
                 CompilerDiagnostics = CompilerDiagnostics.None,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -333,7 +403,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     bool M(int i, string s) => ReferenceEquals(i, s);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -349,7 +419,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 {
                     bool M(A a, string s) => ReferenceEquals((string)a, s);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -362,7 +432,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
                     bool M(string s, int[] a) => ReferenceEquals(s, a);
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
     }
 }

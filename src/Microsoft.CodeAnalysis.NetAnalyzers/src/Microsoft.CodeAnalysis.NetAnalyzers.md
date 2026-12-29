@@ -2240,7 +2240,7 @@ When 'Regex.IsMatch' is used to check for a match and then 'Regex.Match' is call
 
 ## [CA2030](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2030): Do not use ReferenceEquals with unrelated reference types
 
-Two references can only point to the same object when one type derives from or implements the other. When neither type has a reference conversion to the other, 'ReferenceEquals' always returns 'false'.
+Two non-null references of unrelated types can never point to the same object, so 'ReferenceEquals' returns 'true' only when both arguments are null.
 
 |Item|Value|
 |-|-|

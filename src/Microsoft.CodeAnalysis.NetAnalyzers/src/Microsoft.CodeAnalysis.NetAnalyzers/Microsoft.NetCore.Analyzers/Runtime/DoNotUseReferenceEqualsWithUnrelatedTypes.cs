@@ -124,10 +124,42 @@ namespace Microsoft.NetCore.Analyzers.Runtime
             return true;
         }
 
-        private static bool IsRelated(Compilation compilation, ITypeSymbol source, ITypeSymbol destination)
+        private static bool IsRelated(Compilation compilation, ITypeSymbol left, ITypeSymbol right)
+        {
+            if (HasBuiltInConversion(compilation, left, right) || HasBuiltInConversion(compilation, right, left))
+            {
+                return true;
+            }
+
+            // The runtime allows more array casts than the languages do, for example 'int[]' to 'uint[]'.
+            return (left is IArrayTypeSymbol || right is IArrayTypeSymbol)
+                && HasBuiltInConversion(compilation, GetReducedType(compilation, left), GetReducedType(compilation, right));
+        }
+
+        // A user-defined conversion can hide the built-in one, but only in one direction.
+        private static bool HasBuiltInConversion(Compilation compilation, ITypeSymbol source, ITypeSymbol destination)
         {
             var conversion = compilation.ClassifyCommonConversion(source, destination);
             return conversion.Exists && !conversion.IsUserDefined;
+        }
+
+        /// <summary>
+        /// Replaces enums with their underlying type and signed integers with unsigned ones, in array elements and interface type arguments.
+        /// </summary>
+        private static ITypeSymbol GetReducedType(Compilation compilation, ITypeSymbol type)
+        {
+            return type switch
+            {
+                IArrayTypeSymbol array => compilation.CreateArrayTypeSymbol(GetReducedType(compilation, array.ElementType), array.Rank),
+                INamedTypeSymbol { TypeKind: TypeKind.Interface, Arity: 1 } @interface => @interface.ConstructedFrom.Construct(GetReducedType(compilation, @interface.TypeArguments[0])),
+                INamedTypeSymbol { EnumUnderlyingType: { } underlyingType } => GetReducedType(compilation, underlyingType),
+                { SpecialType: SpecialType.System_SByte } => compilation.GetSpecialType(SpecialType.System_Byte),
+                { SpecialType: SpecialType.System_Int16 } => compilation.GetSpecialType(SpecialType.System_UInt16),
+                { SpecialType: SpecialType.System_Int32 } => compilation.GetSpecialType(SpecialType.System_UInt32),
+                { SpecialType: SpecialType.System_Int64 } => compilation.GetSpecialType(SpecialType.System_UInt64),
+                { SpecialType: SpecialType.System_IntPtr } => compilation.GetSpecialType(SpecialType.System_UIntPtr),
+                _ => type,
+            };
         }
     }
 }
