@@ -88,7 +88,7 @@ namespace Microsoft.NET.Build.Tests
             var testProject = new TestProject()
             {
                 Name = "WorkloadTest",
-                TargetFrameworks = $"{ToolsetInfo.CurrentTargetFramework}-android;{ToolsetInfo.CurrentTargetFramework}-ios"
+                TargetFrameworks = "net11.0-android;net11.0-ios"
             };
 
             var testAsset = TestAssetsManager
@@ -115,7 +115,7 @@ namespace Microsoft.NET.Build.Tests
             var testProject = new TestProject()
             {
                 Name = "WorkloadTest",
-                TargetFrameworks = $"{ToolsetInfo.CurrentTargetFramework}-android;{ToolsetInfo.CurrentTargetFramework}-ios"
+                TargetFrameworks = "net11.0-android;net11.0-ios"
             };
 
             var testAsset = TestAssetsManager
@@ -318,6 +318,33 @@ namespace Microsoft.NET.Build.Tests
                     .Should()
                     .Contain(expected.Split(";")); // there are extra workloads in certain platform, only assert contains
             }
+        }
+
+        [TestMethod]
+        [DataRow($"{ToolsetInfo.CurrentTargetFramework}-android", false)]
+        [DataRow($"{ToolsetInfo.CurrentTargetFramework}-ios", false)]
+        [DataRow("net11.0-android", true)]
+        public void MobileWorkloadTargets_OnlyApplyBeforeNet12(string targetFramework, bool expectMobileWorkload)
+        {
+            var testProject = new TestProject
+            {
+                Name = "MobileWorkloadCheck",
+                TargetFrameworks = targetFramework
+            };
+            var testAsset = TestAssetsManager.CreateTestProject(testProject, identifier: targetFramework);
+
+            var result = new MSBuildCommand(testAsset, string.Empty)
+                .ExecuteWithoutRestore("-getProperty:UsingMobileWorkload", "-getItem:MissingWorkloadPack");
+            result.Should().Pass();
+
+            using var doc = System.Text.Json.JsonDocument.Parse(result.StdOut!);
+            doc.RootElement.GetProperty("Properties").GetProperty("UsingMobileWorkload").GetString()
+                .Should().Be(expectMobileWorkload ? "true" : "");
+
+            var hasMonoTargetsPack = doc.RootElement.GetProperty("Items").GetProperty("MissingWorkloadPack")
+                .EnumerateArray()
+                .Any(item => item.GetProperty("Identity").GetString()!.StartsWith("Microsoft.NET.Runtime.MonoTargets.Sdk.", StringComparison.Ordinal));
+            hasMonoTargetsPack.Should().Be(expectMobileWorkload);
         }
     }
 }
