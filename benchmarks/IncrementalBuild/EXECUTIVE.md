@@ -1,11 +1,12 @@
 # Faster .NET builds: executive report
 
 **Decision: keep MSBuild for compatibility, but stop running it for every
-edit.** The prototype can do this today for a narrow set of C# applications.
-It is not ready to replace `dotnet build`.
+edit.** Preview 2 extends the fast path to ASP.NET Core, Razor, Blazor
+Server, Worker services and selected NuGet graphs. It is not a replacement
+for `dotnet build`.
 
 **Try it:** [install the local tool](README.md#try-fastbuild-on-your-app)
-and run `dotnet fastbuild dev App.csproj --watch --run`. This is a real
+and run `dotnet fastbuild dev App.csproj --watch --run --packages`. This is a real
 edit, build and restart loop. No migration or patched SDK is required.
 
 ## The goal
@@ -16,6 +17,13 @@ cost of opening the workspace. A faster command that leaves stale files or
 moves the wait into startup is not a win.
 
 ## Where we are
+
+**Web apps now work without converting projects.** On [five SDK web
+templates](results/README.md#web-applications), warm builds took 47-97 ms
+median instead of 345-395 ms. Through the first correct HTTP response the
+improvement was smaller: 30-50%. Restarting the application now takes most
+of the time. First use was slower for four templates and OpenAPI's worst
+sample regressed. Next target: avoid restarting the server for eligible edits.
 
 **Save to visible result: 52 ms median, 66 ms p95** in the installed
 FastBuild tool versus 3,351 ms median, 3,962 ms p95 for `dotnet watch
@@ -82,11 +90,11 @@ session, not a faster cold CLI. Both build real files and launch a new app.
 - **Public changes:** adding an unused public method and changing an inlined
   constant both recompile all 18 projects. Only the latter changes the
   calculation. We cannot safely skip consumers based on yesterday's calls.
-- **Compatibility:** timings use controlled graphs on a two-CPU Linux host.
-  An opt-in managed package path ran a template console app and library
-  using a locally built NuGet package. A library edit changed the answer
-  from 42 to 43 with one compilation; 14 files matched SDK Rebuild. This
-  doesn't establish coverage of web apps, complex packages or large repos.
+- **Compatibility:** the [targeted set](results/README.md#existing-applications-and-package-checks)
+  went from 0/10 to 10/10 accelerated, including Contoso Crafts and a real
+  console sample retargeted to .NET 11. This isn't an ecosystem coverage
+  estimate. Arbitrary imports, unreviewed build extensions, multi-targeting
+  and large production repos are still outside the demonstrated scope.
 
 ## Next decisions
 
@@ -95,7 +103,7 @@ session, not a faster cold CLI. Both build real files and launch a new app.
 | Address first use without migration | Cut first verified run below 40 seconds on the original 1,000-project graph | Preserve all assembly identities. Compare complete output trees. |
 | Prototype live updates | Under 50 ms p95 from save until a running app observes an eligible edit | Separate from durable builds; unsupported edits must restart or fail explicitly. |
 | Validate Roslyn dependency predictions in shadow mode | Identify reusable work on unused additions without missing a single affected lookup | Still compile all consumers; compare diagnostics and behavior including overloads and inlined constants. |
-| Try representative repositories | Publish eligible vs fallback counts, memory, first use and repeated edits | Don't generalize synthetic speedups. Require no stale successes. |
+| Try larger repositories | Measure coverage, memory and edit latency on multi-project, package-heavy services | Report the fallback reasons; don't generalize template speedups. |
 
 **Update rule:** after each measured iteration, update the decision, results,
 misses and next gates here. Keep commands, raw observations and rejected

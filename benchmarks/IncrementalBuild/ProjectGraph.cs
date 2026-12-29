@@ -14,6 +14,7 @@ internal sealed record ProjectGraph(string FileName, HashSet<string> Dependencie
     public string? Framework { get; private set; }
     public bool Executable { get; private set; }
     public bool HasPackages { get; private set; }
+    public bool PlainSdk { get; private set; }
 
     // The SDK can derive a resource's manifest name from the first type in its
     // sibling .cs file. A cached compiler command cannot replay that decision.
@@ -64,11 +65,14 @@ internal sealed record ProjectGraph(string FileName, HashSet<string> Dependencie
             }
 
             XElement root = XElement.Load(path);
+            string? sdk = (string?)root.Attribute("Sdk");
             if (root.Name != "Project" || root.Attributes().Count() != 1 ||
-                (string?)root.Attribute("Sdk") != "Microsoft.NET.Sdk")
+                sdk is not ("Microsoft.NET.Sdk" or "Microsoft.NET.Sdk.Web" or "Microsoft.NET.Sdk.Razor" or "Microsoft.NET.Sdk.Worker"))
             {
                 return false;
             }
+            project.PlainSdk = sdk == "Microsoft.NET.Sdk";
+            project.Executable = sdk is "Microsoft.NET.Sdk.Web" or "Microsoft.NET.Sdk.Worker";
 
             var packages = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (XElement group in root.Elements())
@@ -98,17 +102,28 @@ internal sealed record ProjectGraph(string FileName, HashSet<string> Dependencie
                         }
                         if (child.HasAttributes || child.Name.LocalName is not
                             ("TargetFramework" or "OutputType" or "Nullable" or "ImplicitUsings" or "Optimize"
-                            or "AllowUnsafeBlocks" or "LangVersion" or "TreatWarningsAsErrors") ||
-                            child.Value.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '.'))
+                            or "AllowUnsafeBlocks" or "LangVersion" or "TreatWarningsAsErrors" or "RootNamespace"
+                            or "AspNetCoreHostingModel" or "BlazorDisableThrowNavigationException" or "AddRazorSupportForMvc"
+                            or "UserSecretsId" or "InvariantGlobalization" or "EnableNETAnalyzers" or "AnalysisLevel") ||
+                            child.Value.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('.' or '_' or '-')))
+                        {
+                            return false;
+                        }
+                    }
+                    else if (child.Name.LocalName is "FrameworkReference" or "SupportedPlatform")
+                    {
+                        if (child.Attributes().Count() != 1 || !string.IsNullOrWhiteSpace(child.Value) ||
+                            (string?)child.Attribute("Include") != (child.Name == "FrameworkReference" ? "Microsoft.AspNetCore.App" : "browser"))
                         {
                             return false;
                         }
                     }
                     else if (allowPackages && child.Name == "PackageReference")
                     {
-                        if (child.Attributes().Count() != 2 || !string.IsNullOrWhiteSpace(child.Value) ||
+                        if (!string.IsNullOrWhiteSpace(child.Value) ||
                             (string?)child.Attribute("Include") is not string id ||
-                            (string?)child.Attribute("Version") is not string version ||
+                            child.Attributes().Any(a => a.Name != "Include" && a.Name != "Version") ||
+                            ((string?)child.Attribute("Version") ?? SharedSettings.CentralVersion(path, id)) is not string version ||
                             !PackageInputs.IsPinned(id, version) || !packages.Add(id))
                         {
                             return false;

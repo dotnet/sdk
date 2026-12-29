@@ -4,11 +4,13 @@
     <!-- /noconfig is only legal on the command line, not inside an rsp. -->
     <ItemGroup>
       <_ReplayArgument Include="@(CscCommandLineArgs)" Exclude="/noconfig" />
+      <!-- Razor source generators consume these as Csc inputs, not Compile items. -->
+      <_ReplayRazor Include="@(AdditionalFiles)" Condition="'%(AdditionalFiles.Extension)' == '.razor' Or '%(AdditionalFiles.Extension)' == '.cshtml'" />
     </ItemGroup>
     <WriteLinesToFile File="$(CaptureRoot)/$(MSBuildProjectName).rsp"
                       Lines="@(_ReplayArgument)" Overwrite="true" />
     <WriteLinesToFile File="$(CaptureRoot)/$(MSBuildProjectName).plan"
-                      Lines="$(MSBuildProjectFullPath);$(RoslynTargetsPath)/bincore/csc.dll;@(IntermediateAssembly->'%(FullPath)');@(IntermediateRefAssembly->'%(FullPath)');$(TargetRefPath);$(TargetPath);@(Compile->'%(FullPath)')"
+                      Lines="$(MSBuildProjectFullPath);$(RoslynTargetsPath)/bincore/csc.dll;@(IntermediateAssembly->'%(FullPath)');@(IntermediateRefAssembly->'%(FullPath)');$(TargetRefPath);$(TargetPath);@(Compile->'%(FullPath)');@(_ReplayRazor->'%(FullPath)')"
                       Overwrite="true" />
   </Target>
 </Project>

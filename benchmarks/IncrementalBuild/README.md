@@ -17,7 +17,7 @@ lab="$PWD/benchmarks/IncrementalBuild"
 cd "$(mktemp -d)" # avoid the SDK checkout's global.json
 dotnet pack "$lab" -c Release -o "$PWD/feed" -p:ImportDirectoryBuildProps=false \
   -p:ImportDirectoryBuildTargets=false -p:ImportDirectoryPackagesProps=false
-dotnet tool install IncrementalBuild.Lab@0.1.0-preview.1 --source "$PWD/feed" --tool-path "$PWD/tools"
+dotnet tool install IncrementalBuild.Lab@0.1.0-preview.2 --source "$PWD/feed" --tool-path "$PWD/tools"
 export PATH="$PWD/tools:$PATH"
 dotnet fastbuild dev /path/to/App.csproj --watch --run
 ```
@@ -35,7 +35,7 @@ dotnet fastbuild dev --watch --run
 
 Change the message in `Program.cs` and save. Look for **Fast compile** and
 the new message. The first request is an SDK Rebuild. `--watch` triggers
-rebuilds on local project/source changes. `--run` starts a new console
+rebuilds on local project/source changes. `--run` starts a new application
 process, **not** Hot Reload. It gets no stdin, launch profile or arguments;
 the session stops its direct child on failure, restart or exit. Use Ctrl+C
 to stop watching. Omit `--run` for a library. Omit `--watch` for manual
@@ -43,18 +43,37 @@ builds: Enter rebuilds, `q` quits. Linux uses the journal by default; use
 `--scan` to hash every file on each request. Both use the hosted compiler
 when the selected SDK matches.
 
+For an ASP.NET Core application, set the environment and listener directly.
+For example, from the directory containing a Razor Pages or MVC project:
+
+```bash
+ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://127.0.0.1:5189 \
+  dotnet fastbuild dev --watch --run --packages
+```
+
+Open the URL, change a view and refresh after **Fast compile**. Supported
+edits include existing `.cs`, `.cshtml` and `.razor` compiler inputs. Adding
+or removing files, editing `wwwroot`, scoped CSS, or changing configuration
+requires the SDK to regenerate the plan and static assets. The watcher
+monitors project folders and [specific ancestor inputs](BuildPlan.cs).
+Simple [shared compiler settings and central versions](SharedSettings.cs)
+are accepted. Conditional properties, arbitrary imports, custom targets and
+multi-targeting are not. `--common-output` is for plain SDK projects only.
+
 **SDK fallback** or **no plan** means there is no acceleration or automatic
-launch. Watch only covers discovered project directories. Restart for changes
-outside those directories, including parent configuration. For unsupported
+launch. Restart for changes outside the watched inputs. For unsupported
 apps, use `dotnet watch` instead. Use an isolated checkout: the initial
 Rebuild replaces Debug outputs. Don't build into them concurrently from an IDE.
 
-`--packages` opts into [a small subset of managed NuGet packages](PackageInputs.cs)
-in the normal output layout. Use explicit literal versions and an immutable,
+`--packages` opts into [managed NuGet package inspection](PackageInputs.cs)
+in the normal output layout. Use literal versions (direct or central) and an immutable,
 trusted external package cache. Restore must select the requested versions.
 All projects' assets must pass inspection, including transitive dependencies.
-Package build hooks, generators, analyzers, content and native assets aren't
-supported. Restart after changes to package sources, resolution or cache.
+Unknown package build hooks, generators, analyzers, content and native assets
+aren't supported. The reviewed exceptions are pinned to the NuGet content
+hashes used by .NET SDK 11.0.101's Web API, Razor component library and
+Worker templates. An update may disable replay. Restart after changes to
+package sources, resolution or cache.
 
 ## Run the experiments
 
@@ -66,6 +85,8 @@ cd "$(mktemp -d)" # select the installed SDK, not the checkout's global.json
 dotnet build "$lab" -c Release -p:ImportDirectoryBuildProps=false \
   -p:ImportDirectoryBuildTargets=false -p:ImportDirectoryPackagesProps=false
 driver="$lab/bin/Release/net11.0/IncrementalBuild.dll"
+dotnet "$driver" apps --packages --rounds 10 > web-session.csv
+dotnet "$driver" apps --packages --rounds 10 --baseline > web-sdk.csv
 dotnet "$driver" measure --check --projects 4 --files 12 --journal --hosted
 dotnet "$driver" measure --rounds 25 > session.csv
 dotnet "$driver" measure --journal --rounds 25 > journal.csv
@@ -92,11 +113,12 @@ must rebuild. Deployment replaces individual files, not the entire tree
 atomically. Do not consume outputs until a successful response.
 
 Use a **trusted, isolated, single-writer workspace**, not a production build.
-The contract is runnable Debug files for a local SDK console or library
-graph with ordinary project references, one directory per project, default
-output layout, no packages, custom imports, resources or build extensions.
+The contract is runnable Debug files for local SDK console, library,
+ASP.NET Core Web, Razor and Worker projects with ordinary project references,
+one directory per project, default output layout, no unreviewed packages,
+custom imports, embedded resources or build extensions.
 `ProjectGraph.cs` lists the supported XML subset. Unsupported project syntax
-or Directory.Build customizations use normal builds. Do not change the SDK,
+or unsupported Directory.Build customizations use normal builds. Do not change the SDK,
 Git revision, host environment, user-level configuration or installed packs
 within a session. Restart the process when these change. Concurrent edits
 during a request, nonstandard filesystems, hard links, publishing, analysis
@@ -140,6 +162,13 @@ and fresh process startup. `--baseline watch` runs `dotnet watch` without
 Hot Reload. Both use native notifications. Its standalone CSV isn't a
 `report` input. Round -1 includes startup, 0 is warmup. The 200 ms pause
 between saves is outside the timer; output is withheld until SDK parity.
+
+The [web matrix](AppMatrix.cs) uses five real SDK templates on Linux.
+`--packages` keeps the default Web API OpenAPI dependency; omit it for
+`--no-openapi`. Each edit must produce a new marker in a loopback HTTP
+response. The build timer ends before launch. The second timer includes
+startup and the first response. Both exclude editing, verification against
+a clean build and process shutdown. This CSV is separate from `report`.
 
 The [C# harness](Benchmark.cs) generates a fresh temporary workspace. Timings include request
 and reply over stdin/stdout; sample -1 includes session startup, sample 0
@@ -255,5 +284,6 @@ fallbacks, not just wins.
 - [006: Treat source grouping as migration](decisions/006-grouping.md)
 - [007: Deliver a local tool and measure the actual save loop](decisions/007-developer-loop.md)
 - [008: Keep concurrent compiler replay opt-in](decisions/008-parallel.md)
+- [009: Replay web compiler inputs, not the static asset pipeline](decisions/009-web.md)
 
 See the [benchmark ledger](results/README.md) for raw data and tradeoffs.

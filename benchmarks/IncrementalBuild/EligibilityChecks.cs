@@ -8,6 +8,36 @@ namespace IncrementalBuild;
 
 internal static class EligibilityChecks
 {
+    public static void CheckCentralVersions(Workload app)
+    {
+        string settings = Path.Combine(app.Root, "Directory.Packages.props");
+        string probe = Path.Combine(Path.GetDirectoryName(app.Entry)!, "Central.csproj");
+        File.WriteAllText(probe, """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <ItemGroup><PackageReference Include="Example.Library" /></ItemGroup>
+            </Project>
+            """);
+        File.WriteAllText(settings, """
+            <Project>
+              <PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally></PropertyGroup>
+              <ItemGroup><PackageVersion Include="Example.Library" Version="1.2.3" /></ItemGroup>
+            </Project>
+            """);
+        if (ProjectGraph.Read(probe) != null || ProjectGraph.Read(probe, allowPackages: true) is not [{ HasPackages: true }])
+        {
+            throw new InvalidDataException("A central version must require package opt-in.");
+        }
+        string shadow = Path.Combine(Path.GetDirectoryName(app.Entry)!, "Directory.Packages.props");
+        File.WriteAllText(shadow, "<Project><Import Project=\"Custom.props\" /></Project>");
+        if (ProjectGraph.Read(probe, allowPackages: true) != null)
+        {
+            throw new InvalidDataException("Unsupported nearer settings must not resolve from a parent.");
+        }
+        File.Delete(shadow);
+        File.Delete(settings);
+        File.Delete(probe);
+    }
+
     public static void Run(Workload app, Session session)
     {
         string folder = Path.GetDirectoryName(app.Entry)!;

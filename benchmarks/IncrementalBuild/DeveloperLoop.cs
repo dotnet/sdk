@@ -132,9 +132,17 @@ internal static class DeveloperLoop
             }
 
             var directories = graph.Select(project => project.DirectoryPath).ToHashSet();
-            foreach (string directory in directories)
+            foreach (ProjectGraph project in graph)
             {
-                Watch(directory);
+                Watch(project.DirectoryPath);
+                for (DirectoryInfo? parent = Directory.GetParent(project.DirectoryPath); parent != null; parent = parent.Parent)
+                {
+                    if (!directories.Add(parent.FullName))
+                    {
+                        break;
+                    }
+                    Watch(parent.FullName, recursive: false);
+                }
             }
             foreach (string directory in _watchers.Keys.Except(directories).ToArray())
             {
@@ -143,15 +151,27 @@ internal static class DeveloperLoop
             }
         }
 
-        private void Watch(string directory)
+        private void Watch(string directory, bool recursive = true)
         {
-            if (_watchers.ContainsKey(directory))
+            if (_watchers.TryGetValue(directory, out FileSystemWatcher? existing))
             {
-                return;
+                if (existing.IncludeSubdirectories == recursive)
+                {
+                    return;
+                }
+                existing.Dispose();
+                _watchers.Remove(directory);
             }
 
-            var watcher = new FileSystemWatcher(directory) { IncludeSubdirectories = true };
+            var watcher = new FileSystemWatcher(directory) { IncludeSubdirectories = recursive };
             _watchers.Add(directory, watcher);
+            if (!recursive)
+            {
+                foreach (string input in BuildPlan.AncestorInputs)
+                {
+                    watcher.Filters.Add(input);
+                }
+            }
             watcher.Changed += OnChange;
             watcher.Created += OnChange;
             watcher.Deleted += OnChange;
@@ -179,14 +199,16 @@ internal static class DeveloperLoop
                     return false;
                 }
                 string extension = Path.GetExtension(name).ToLowerInvariant();
-                if (extension == ".csproj")
+                if (extension == ".csproj" || BuildPlan.AncestorInputs.Contains(name))
                 {
                     Interlocked.Exchange(ref _refresh, 1);
                     return true;
                 }
-                return extension is ".cs" or ".props" or ".targets" or ".resx" or ".editorconfig" or ".globalconfig" ||
+                return extension is ".cs" or ".props" or ".targets" or ".resx" or ".editorconfig" or ".globalconfig"
+                    or ".cshtml" or ".razor" or ".css" or ".js" or ".json" or ".html" ||
+                    name.StartsWith("wwwroot" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
                     name.EndsWith(".csproj.user", StringComparison.OrdinalIgnoreCase) ||
-                    Path.GetFileName(name) is "global.json" or "NuGet.Config" or "NuGet.config" or "nuget.config" ||
+                    Path.GetFileName(name) is "NuGet.Config" or "NuGet.config" or "nuget.config" ||
                     (e.ChangeType != WatcherChangeTypes.Changed && Directory.Exists(e.FullPath));
             }
         }
@@ -226,7 +248,7 @@ internal static class DeveloperLoop
                 !Path.IsPathFullyQualified(target) || !File.Exists(target) ||
                 !File.Exists(Path.ChangeExtension(target, ".runtimeconfig.json")))
             {
-                Console.Error.WriteLine("Not running: --run requires a retained plan for a console application.");
+                Console.Error.WriteLine("Not running: --run requires a retained plan for an executable application.");
                 return;
             }
 

@@ -10,16 +10,17 @@ const string Help = """
     Usage:
       dotnet fastbuild dev [app.csproj] [--watch] [--run] [--scan] [--packages | --common-output] [--parallel]
       dotnet fastbuild group <app.csproj> <new directory> <group count>
+      dotnet fastbuild apps [--rounds N] [--baseline] [--packages]
       dotnet fastbuild measure --feedback [--baseline watch] [--projects N] [--files N] [--rounds N]
       dotnet fastbuild measure [--projects N] [--files N] [--groups N] [--rounds N] [--edit body|library|api|constant]
                                [--journal] [--hosted] [--common-output] [--parallel] [--check]
                                [--baseline default|mt|restore|fresh] [--profile <directory> [--collect <list>]]
       dotnet fastbuild report <results.csv> [more.csv ...]
-      dotnet fastbuild <app.csproj> [--journal] [--hosted] [--common-output] [--parallel]
+      dotnet fastbuild <app.csproj> [--journal] [--hosted] [--packages | --common-output] [--parallel]
 
     dev builds immediately. Press Enter to rebuild or q to quit. --watch rebuilds on save.
-    --run starts the console app after a successful build. --scan forces content checks.
-    --packages permits simple managed packages with an immutable local NuGet cache.
+    --run starts the app after a successful build. --scan forces content checks.
+    --packages permits managed packages and reviewed SDK template dependencies with an immutable NuGet cache.
     --common-output changes the output layout. --parallel tries two independent compiler tasks.
     group creates a separate source tree and changes assembly identities. Review before adopting.
     The bare project form accepts build, profile and quit on stdin and emits JSON.
@@ -34,6 +35,10 @@ if (args is [] or ["--help"] or ["-h"])
 if (args is ["measure", ..])
 {
     return Benchmark.Run(args[1..]);
+}
+if (args is ["apps", ..])
+{
+    return AppMatrix.Run(args[1..]);
 }
 if (args is ["report", ..])
 {
@@ -75,7 +80,7 @@ bool commonOutput = args.Contains("--common-output");
 bool packages = args.Contains("--packages");
 bool parallel = args.Contains("--parallel");
 if (args.Skip(1).Any(a => a is not ("--common-output" or "--parallel") &&
-    (dev ? a is not ("--watch" or "--run" or "--scan" or "--packages") : a is not ("--journal" or "--hosted"))) ||
+    (dev ? a is not ("--watch" or "--run" or "--scan" or "--packages") : a is not ("--journal" or "--hosted" or "--packages"))) ||
     (parallel && !hosted) || (packages && commonOutput) ||
     !File.Exists(args[0]) || !args[0].EndsWith(".csproj", StringComparison.Ordinal))
 {

@@ -18,6 +18,12 @@ internal record BuildResult(string Mode, int ExitCode = 0, int? Compilers = null
 
 internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture, string? sharedDirectory) : IDisposable
 {
+    internal static readonly string[] AncestorInputs =
+    [
+        "global.json", ".editorconfig", ".globalconfig", "NuGet.Config", "NuGet.config", "nuget.config",
+        "Directory.Build.props", "Directory.Build.targets", "Directory.Build.rsp", "Directory.Packages.props"
+    ];
+
     private sealed record Action(ProjectGraph Project, string Compiler, string Response,
         string Assembly, string Reference, string PromotedReference, string Target, HashSet<string> Sources)
     {
@@ -49,7 +55,7 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture,
         }
 
         List<ProjectGraph>? graph = ProjectGraph.Read(entry, allowPackages: packages);
-        if (graph == null || (commonOutput && graph.Select(p => p.Framework).Distinct().Count() != 1))
+        if (graph == null || (commonOutput && (graph.Any(p => !p.PlainSdk) || graph.Select(p => p.Framework).Distinct().Count() != 1)))
         {
             return Fallback(entry, commonOutput);
         }
@@ -179,8 +185,11 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture,
             }
             File.WriteAllLines(prefix + ".rsp", arguments);
 
-            _actions.Add(new(project, fields[1], prefix + ".rsp", fields[2], fields[3], fields[4],
-                fields[5], fields.Skip(6).Where(p => !IsOutput(project, p)).ToHashSet()));
+            // wwwroot inputs can also affect fingerprinted assets and endpoint manifests.
+            string webRoot = Path.Combine(project.DirectoryPath, "wwwroot") + Path.DirectorySeparatorChar;
+            var sources = fields.Skip(6).Where(p => !IsOutput(project, p) &&
+                !p.StartsWith(webRoot, StringComparison.OrdinalIgnoreCase)).ToHashSet();
+            _actions.Add(new(project, fields[1], prefix + ".rsp", fields[2], fields[3], fields[4], fields[5], sources));
         }
 
         var actions = _actions.ToDictionary(a => a.Project.FileName);
@@ -356,8 +365,7 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture,
                 {
                     return false;
                 }
-                foreach (string name in new[] { "global.json", ".editorconfig", ".globalconfig", "NuGet.Config",
-                    "NuGet.config", "nuget.config", "Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props" })
+                foreach (string name in AncestorInputs)
                 {
                     string path = Path.Combine(dir.FullName, name);
                     if (dir != projectDirectory)
@@ -366,7 +374,8 @@ internal sealed class BuildPlan(List<ProjectGraph> graph, DirectoryInfo capture,
                     }
                     if (File.Exists(path))
                     {
-                        if (name.StartsWith("Directory.", StringComparison.Ordinal) || new FileInfo(path).LinkTarget != null)
+                        if (new FileInfo(path).LinkTarget != null ||
+                            (name.StartsWith("Directory.", StringComparison.Ordinal) && !SharedSettings.IsSupported(path)))
                         {
                             return false;
                         }

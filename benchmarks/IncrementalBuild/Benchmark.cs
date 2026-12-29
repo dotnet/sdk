@@ -250,8 +250,14 @@ internal static class Benchmark
             return;
         }
         EligibilityChecks.Run(app, session);
+        EligibilityChecks.CheckCentralVersions(app);
         string props = Path.Combine(app.Root, "Directory.Build.props");
-        File.WriteAllText(props, "<Project />");
+        File.WriteAllText(props, "<Project><PropertyGroup><Optimize>false</Optimize></PropertyGroup></Project>");
+        session.Request("planned");
+        app.Edit(6);
+        session.Request("compile", 1);
+        app.Verify();
+        File.WriteAllText(props, "<Project><Target Name=\"CustomProps\" AfterTargets=\"Build\" /></Project>");
         session.Request("fallback");
         File.Delete(props);
         File.WriteAllText(app.Entry, File.ReadAllText(app.Entry).Replace("</Project>", """

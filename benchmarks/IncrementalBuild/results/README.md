@@ -1,5 +1,58 @@
 # Benchmark ledger
 
+## Web applications
+
+SDK 11.0.101, Linux x64, two CPUs. Run `apps --packages --rounds 10`
+and repeat with `--baseline`. [Session CSV](web-session.csv) and
+[SDK CSV](web-sdk.csv). Both create unmodified templates with `--no-https`,
+then edit the indicated source. Initial build includes restore; CLI warm
+builds use `--no-restore`. Each launches a new process on loopback and
+requires the specific changed response. Timers exclude writing the edit
+and stopping the process. Initial request is a single observation. Warm
+values are median / nearest-rank p95 in ms after one warmup; with ten
+samples the p95 is the maximum. Sessions ran first; caches weren't cleared.
+
+| Template and edit | First HTTP: SDK / session | SDK build | Session build | SDK through HTTP | Session through HTTP |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Minimal web, C# | 795 / 1,418 | 372 / 603 | 47 / 60 | 595 / 889 | 295 / 484 |
+| Web API with OpenAPI, C# | 898 / 1,286 | 345 / 392 | 94 / 162 | 598 / 641 | 377 / 710 |
+| MVC, view | 1,596 / 1,573 | 374 / 978 | 97 / 180 | 778 / 1,660 | 547 / 759 |
+| Razor Pages, page | 1,300 / 1,555 | 378 / 539 | 83 / 195 | 784 / 1,145 | 506 / 725 |
+| Blazor Server, component | 1,169 / 2,181 | 395 / 543 | 94 / 141 | 832 / 1,272 | 556 / 663 |
+
+All 50 measured session edits used one hosted compiler, no fallback.
+Nine artifacts per template (11 for OpenAPI) matched clean SDK builds.
+Both static web asset manifests stayed byte-identical to the initial SDK
+build throughout each series. They are not deterministic across Rebuild;
+see [decision 009](../decisions/009-web.md). The OpenAPI response tail
+regressed despite a faster build. Four of five first requests were slower.
+These timings are neither save-to-answer nor live updates.
+
+### Existing applications and package checks
+
+The five template families above plus these five projects all used normal
+SDK fallback in preview 1. All ten retained a plan in preview 2, using
+`--packages` where needed. This is a targeted compatibility set, not a
+random sample. For the following checks the sequence was SDK plan, no-op,
+one compile, no-op, forced rebuild. Compare bin and promoted references
+excluding the two volatile manifests. The library checks verify a changed
+DLL and parity, not a rendered UI.
+
+| Project | Change and observed result | Files matched |
+| --- | --- | ---: |
+| [Contoso Crafts](https://github.com/dotnet-presentations/ContosoCrafts/tree/323514467b39c833d24d7c6c7a4adfd6ea8a04d7/src) | `Pages/Index.cshtml`: `Home page` to `Catalog`; `/` rendered `Catalog - Contoso Crafts` | 9 |
+| [Toll calculator](https://github.com/dotnet/samples/tree/0548526c92d9ade7f272bf53fbd9c04fc2618688/csharp/tutorials/patterns/finished/toll-calculator) | `CarFare` from 2 to 3; solo toll 3.50 | 7 |
+| `dotnet new worker -n QueueService` | `Worker.cs` changed the running service's log message; 20 packages resolved | 31 |
+| `dotnet new razorclasslib -n Components` | `Component1.razor` markup; 14 packages resolved | 4 |
+| `dotnet new razorclasslib -n Pages --support-pages-and-views` | Razor page title | 4 |
+
+The existing samples used isolated copies of the linked directories,
+retargeted from `netcoreapp3.1` and `net8.0` respectively to `net11.0`.
+The installed watcher also served a changed Razor page, rebuilt on CSS
+change with a new endpoint manifest, stopped the stale app on a broken view
+and recovered on repair. A Web API with central versions replanned when
+either parent props file changed and replayed the intervening C# edit.
+
 ## Save to answer
 
 18 projects, 802 sources, SDK 11.0.101, Linux x64, two CPUs, local ext4.

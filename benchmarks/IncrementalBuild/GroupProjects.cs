@@ -109,7 +109,7 @@ internal static class GroupProjects
                 throw new InvalidDataException($"Unexpected item {item.Name} in {project.FileName}");
             }
         }
-        if (string.IsNullOrEmpty(framework) || project.Framework != framework ||
+        if (!project.PlainSdk || string.IsNullOrEmpty(framework) || project.Framework != framework ||
             root.Elements().Append(root).Nodes().OfType<XText>().Any(t => !string.IsNullOrWhiteSpace(t.Value)) ||
             properties.Count(p => p.Name == "TargetFramework") != 1 ||
             properties.Any(p => p.Name != "TargetFramework" && p.Name != "OutputType") ||
