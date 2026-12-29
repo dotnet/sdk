@@ -161,13 +161,21 @@ namespace Microsoft.NetCore.Analyzers.Performance
         }
 
         // dictionary.TryGetValue(key, out value) followed by dictionary.Remove(key) can only become
-        // dictionary.Remove(key, out value) when nothing runs between the two calls and the type has that overload.
+        // dictionary.Remove(key, out value) when nothing runs between the two calls, both use the same dictionary and key,
+        // and the type has that overload.
         private static bool CanCollapseIntoRemoveWithValue(IInvocationOperation tryGetValueInvocation, IInvocationOperation removeInvocation)
         {
+            var dictionary = tryGetValueInvocation.GetInstance()?.WalkDownConversion();
+            var key = GetFirstNonInstanceArgument(tryGetValueInvocation)?.Value;
+
             if (removeInvocation.Parent is not IExpressionStatementOperation ||
-                tryGetValueInvocation.GetInstance()?.WalkDownConversion() is IPropertyReferenceOperation ||
+                !IsSimpleReference(dictionary) ||
+                !IsSimpleReference(removeInvocation.GetInstance()?.WalkDownConversion()) ||
+                !IsConstantOrSimpleReference(key) ||
+                !IsConstantOrSimpleReference(GetFirstNonInstanceArgument(removeInvocation)?.Value) ||
                 !tryGetValueInvocation.Arguments.TryGetArgumentForParameterAtIndex(1, out var valueArgument) ||
-                AreArgumentValuesEqual(GetFirstNonInstanceArgument(tryGetValueInvocation)?.Value, valueArgument.Value))
+                AreArgumentValuesEqual(key, valueArgument.Value) ||
+                AreArgumentValuesEqual(dictionary, valueArgument.Value))
             {
                 return false;
             }
@@ -176,6 +184,18 @@ namespace Microsoft.NetCore.Analyzers.Performance
                 .OfType<IMethodSymbol>()
                 .Any(m => m.Parameters.Length == 2 && m.Parameters[1].RefKind != RefKind.None);
         }
+
+        private static bool IsConstantOrSimpleReference(IOperation? operation)
+            => operation?.ConstantValue.HasValue == true || IsSimpleReference(operation);
+
+        // Fields are compared without the object they are read from, so only fields of the current object or static ones are safe.
+        private static bool IsSimpleReference(IOperation? operation)
+            => operation switch
+            {
+                ILocalReferenceOperation or IParameterReferenceOperation => true,
+                IFieldReferenceOperation field => field.Field.IsStatic || field.Instance is IInstanceReferenceOperation,
+                _ => false,
+            };
 
         private static bool AreInvocationArgumentsEqual(IInvocationOperation invocation1, IInvocationOperation invocation2)
         {

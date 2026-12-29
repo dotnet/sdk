@@ -1,6 +1,7 @@
 ﻿// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Testing;
 using VerifyCS = Test.Utilities.CSharpCodeFixVerifier<
     Microsoft.NetCore.Analyzers.Performance.DoNotGuardCallAnalyzer,
@@ -14,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     [TestClass]
     public class PreferDictionaryRemoveOverTryGetValueAndRemoveTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task RemoveFirstInBlock_RemoveIsDropped_CS()
         {
@@ -615,6 +618,317 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
         }
 
         [TestMethod]
+        public async Task CommentsOnRemove_MoveToNextStatement_CS()
+        {
+            await VerifyCSAsync("""
+                using System;
+                using System.Collections.Generic;
+
+                class C
+                {
+                    void M(Dictionary<string, int> dictionary, string key)
+                    {
+                        if ({|CA1883:dictionary.TryGetValue(key, out var value)|})
+                        {
+                            // Remove first so a callback can't use it twice.
+                            dictionary.Remove(key); // done
+                            Console.WriteLine(value);
+                        }
+
+                        if ({|CA1883:dictionary.TryGetValue(key, out var other)|})
+                        {
+                            dictionary.Remove(key); // taken
+
+                            Console.WriteLine(other);
+                        }
+                    }
+                }
+                """, """
+                using System;
+                using System.Collections.Generic;
+
+                class C
+                {
+                    void M(Dictionary<string, int> dictionary, string key)
+                    {
+                        if (dictionary.Remove(key, out var value))
+                        {
+                            // Remove first so a callback can't use it twice.
+                            // done
+                            Console.WriteLine(value);
+                        }
+
+                        if (dictionary.Remove(key, out var other))
+                        {
+                            // taken
+
+                            Console.WriteLine(other);
+                        }
+                    }
+                }
+                """);
+        }
+
+        [TestMethod]
+        public async Task CommentsOnTheOnlyStatement_AreKept_CS()
+        {
+            await VerifyCSAsync("""
+                using System;
+                using System.Collections.Generic;
+
+                class C
+                {
+                    void M(Dictionary<string, int> dictionary, string key)
+                    {
+                        if ({|CA1883:dictionary.TryGetValue(key, out var value)|})
+                        {
+                            // No longer needed.
+                            dictionary.Remove(key);
+                        }
+
+                        if ({|CA1883:dictionary.TryGetValue(key, out var second)|})
+                            dictionary.Remove(key); // gone
+
+                        if ({|CA1883:dictionary.TryGetValue(key, out var fourth)|})
+                            // No longer needed.
+                            dictionary.Remove(key);
+
+                        if (!{|CA1883:dictionary.TryGetValue(key, out var third)|})
+                        {
+                            Console.WriteLine("missing");
+                        }
+                        else
+                        {
+                            dictionary.Remove(key);
+                            // Nothing else to do.
+                        }
+                    }
+                }
+                """, """
+                using System;
+                using System.Collections.Generic;
+
+                class C
+                {
+                    void M(Dictionary<string, int> dictionary, string key)
+                    {
+                        if (dictionary.Remove(key, out var value))
+                        {
+                            // No longer needed.
+                        }
+
+                        dictionary.Remove(key, out var second); // gone
+
+                        if (dictionary.Remove(key, out var fourth))
+                        {
+                            // No longer needed.
+                        }
+
+                        if (!dictionary.Remove(key, out var third))
+                        {
+                            Console.WriteLine("missing");
+                        }
+                        else
+                        {
+                            // Nothing else to do.
+                        }
+                    }
+                }
+                """);
+        }
+
+        [TestMethod]
+        public async Task DirectiveBeforeRemove_NoFix_CS()
+        {
+            string source = """
+                using System;
+                using System.Collections.Generic;
+
+                class C
+                {
+                    void M(Dictionary<string, int> dictionary, string key)
+                    {
+                        if ({|CA1883:dictionary.TryGetValue(key, out var value)|})
+                        {
+                #if DEBUG
+                            Console.WriteLine("removing");
+                #endif
+                            dictionary.Remove(key);
+                            Console.WriteLine(value);
+                        }
+                    }
+                }
+                """;
+
+            await VerifyCSAsync(source, source);
+        }
+
+        [TestMethod]
+        public async Task TopLevelStatement_Fixed_CS()
+        {
+            await VerifyCSAsync("""
+                using System;
+                using System.Collections.Generic;
+
+                var dictionary = new Dictionary<string, int>();
+                if ({|CA1883:dictionary.TryGetValue("key", out var value)|})
+                {
+                    dictionary.Remove("key");
+                    Console.WriteLine(value);
+                }
+                """, """
+                using System;
+                using System.Collections.Generic;
+
+                var dictionary = new Dictionary<string, int>();
+                if (dictionary.Remove("key", out var value))
+                {
+                    Console.WriteLine(value);
+                }
+                """, outputKind: OutputKind.ConsoleApplication);
+        }
+
+        [TestMethod]
+        public async Task FieldOfTheSameInstance_Fixed_CS()
+        {
+            await VerifyCSAsync("""
+                using System.Collections.Generic;
+
+                class C
+                {
+                    private static readonly Dictionary<string, int> s_entries = new();
+                    private readonly Dictionary<string, int> _entries = new();
+                    private readonly string _key = "";
+
+                    int M()
+                    {
+                        if ({|CA1883:this._entries.TryGetValue(_key, out var value)|})
+                        {
+                            _entries.Remove(this._key);
+                            return value;
+                        }
+
+                        if ({|CA1883:C.s_entries.TryGetValue(_key, out value)|})
+                        {
+                            s_entries.Remove(_key);
+                            return value;
+                        }
+
+                        return 0;
+                    }
+                }
+                """, """
+                using System.Collections.Generic;
+
+                class C
+                {
+                    private static readonly Dictionary<string, int> s_entries = new();
+                    private readonly Dictionary<string, int> _entries = new();
+                    private readonly string _key = "";
+
+                    int M()
+                    {
+                        if (this._entries.Remove(_key, out var value))
+                        {
+                            return value;
+                        }
+
+                        if (C.s_entries.Remove(_key, out value))
+                        {
+                            return value;
+                        }
+
+                        return 0;
+                    }
+                }
+                """);
+        }
+
+        [TestMethod]
+        [DataRow("if (other.Entries.TryGetValue(key, out var value)) { Entries.Remove(key); }", DisplayName = "Dictionary of another object, then own")]
+        [DataRow("if (Entries.TryGetValue(key, out var value)) { other.Entries.Remove(key); }", DisplayName = "Own dictionary, then of another object")]
+        [DataRow("if (Entries.TryGetValue(node.Key, out var value)) { Entries.Remove(other.Key); }", DisplayName = "Keys of two objects")]
+        [DataRow("if (node.Entries.TryGetValue(key, out node)) { node.Entries.Remove(key); }", DisplayName = "Value replaces the owner of the dictionary")]
+        [DataRow("if (Entries.TryGetValue(node.Key, out node)) { Entries.Remove(node.Key); }", DisplayName = "Value replaces the owner of the key")]
+        [DataRow("if (node.TryGetValue(key, out node)) { node.Remove(key); }", DisplayName = "Value replaces the dictionary")]
+        public async Task DifferentObjects_NoDiagnostic_CS(string statement)
+        {
+            string source = $$"""
+                using System.Collections.Generic;
+
+                class Node : Dictionary<string, Node>
+                {
+                    public Dictionary<string, Node> Entries = new();
+                    public string Key = "";
+
+                    void M(Node node, Node other, string key)
+                    {
+                        {{statement}}
+                    }
+                }
+                """;
+
+            await VerifyCSAsync(source, source);
+        }
+
+        [TestMethod]
+        public async Task ImmutableCollectionsNotReferenced_AllRulesReported_CS()
+        {
+            await VerifyCSAsync("""
+                using System.Collections.Generic;
+
+                class C
+                {
+                    int M(Dictionary<string, int> dictionary, HashSet<string> set, string key)
+                    {
+                        if ({|CA1853:dictionary.ContainsKey(key)|})
+                        {
+                            dictionary.Remove(key);
+                        }
+
+                        if ({|CA1868:set.Contains(key)|})
+                        {
+                            set.Remove(key);
+                        }
+
+                        if ({|CA1883:dictionary.TryGetValue(key, out var value)|})
+                        {
+                            dictionary.Remove(key);
+                            return value;
+                        }
+
+                        return 0;
+                    }
+                }
+                """, """
+                using System.Collections.Generic;
+
+                class C
+                {
+                    int M(Dictionary<string, int> dictionary, HashSet<string> set, string key)
+                    {
+                        if ({|CA1853:dictionary.ContainsKey(key)|})
+                        {
+                            dictionary.Remove(key);
+                        }
+
+                        if ({|CA1868:set.Contains(key)|})
+                        {
+                            set.Remove(key);
+                        }
+
+                        if (dictionary.Remove(key, out var value))
+                        {
+                            return value;
+                        }
+
+                        return 0;
+                    }
+                }
+                """, ReferenceAssemblies.NetStandard.NetStandard21);
+        }
+
+        [TestMethod]
         public async Task RemoveFirstInBlock_Diagnostic_VB()
         {
             await VerifyVBAsync("""
@@ -652,20 +966,76 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 """);
         }
 
-        private static Task VerifyCSAsync(string source, string fixedSource, ReferenceAssemblies referenceAssemblies = null)
+        [TestMethod]
+        public async Task FieldOfTheSameInstance_Diagnostic_VB()
+        {
+            await VerifyVBAsync("""
+                Imports System.Collections.Generic
+
+                Class C
+                    Private Shared ReadOnly s_entries As New Dictionary(Of String, Integer)
+                    Private ReadOnly _entries As New Dictionary(Of String, Integer)
+                    Private ReadOnly _key As String = ""
+
+                    Function M() As Integer
+                        Dim value As Integer
+                        If {|CA1883:Me._entries.TryGetValue(_key, value)|} Then
+                            _entries.Remove(Me._key)
+                        End If
+
+                        If {|CA1883:C.s_entries.TryGetValue(_key, value)|} Then
+                            s_entries.Remove(_key)
+                        End If
+
+                        Return value
+                    End Function
+                End Class
+                """);
+        }
+
+        [TestMethod]
+        [DataRow("other.Entries.TryGetValue(key, value)", "Entries.Remove(key)", DisplayName = "Dictionary of another object, then own, VB")]
+        [DataRow("Entries.TryGetValue(key, value)", "other.Entries.Remove(key)", DisplayName = "Own dictionary, then of another object, VB")]
+        [DataRow("Entries.TryGetValue(item.Key, value)", "Entries.Remove(other.Key)", DisplayName = "Keys of two objects, VB")]
+        [DataRow("item.Entries.TryGetValue(key, item)", "item.Entries.Remove(key)", DisplayName = "Value replaces the owner of the dictionary, VB")]
+        [DataRow("Entries.TryGetValue(item.Key, item)", "Entries.Remove(item.Key)", DisplayName = "Value replaces the owner of the key, VB")]
+        [DataRow("item.TryGetValue(key, item)", "item.Remove(key)", DisplayName = "Value replaces the dictionary, VB")]
+        public async Task DifferentObjects_NoDiagnostic_VB(string condition, string statement)
+        {
+            await VerifyVBAsync($"""
+                Imports System.Collections.Generic
+
+                Class Node
+                    Inherits Dictionary(Of String, Node)
+
+                    Public Entries As New Dictionary(Of String, Node)
+                    Public Key As String = ""
+
+                    Sub M(item As Node, other As Node, key As String)
+                        Dim value As Node = Nothing
+                        If {condition} Then
+                            {statement}
+                        End If
+                    End Sub
+                End Class
+                """);
+        }
+
+        private Task VerifyCSAsync(string source, string fixedSource, ReferenceAssemblies referenceAssemblies = null, OutputKind outputKind = OutputKind.DynamicallyLinkedLibrary)
             => new VerifyCS.Test
             {
                 TestCode = source,
                 FixedCode = fixedSource,
                 ReferenceAssemblies = referenceAssemblies ?? ReferenceAssemblies.Net.Net80,
                 LanguageVersion = Microsoft.CodeAnalysis.CSharp.LanguageVersion.CSharp10,
-            }.RunAsync();
+                TestState = { OutputKind = outputKind },
+            }.RunAsync(TestContext.CancellationToken);
 
-        private static Task VerifyVBAsync(string source)
+        private Task VerifyVBAsync(string source)
             => new VerifyVB.Test
             {
                 TestCode = source,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
-            }.RunAsync();
+            }.RunAsync(TestContext.CancellationToken);
     }
 }

@@ -60,8 +60,9 @@ namespace Microsoft.NetCore.CSharp.Analyzers.Performance
             ifStatement = null;
 
             if (diagnostic.AdditionalLocations.Count < 2 ||
-                root.FindNode(diagnostic.AdditionalLocations[0].SourceSpan) is not IfStatementSyntax candidate ||
+                root.FindNode(diagnostic.AdditionalLocations[0].SourceSpan, getInnermostNodeForTie: true) is not IfStatementSyntax candidate ||
                 root.FindNode(diagnostic.AdditionalLocations[1].SourceSpan) is not ExpressionStatementSyntax removeStatement ||
+                removeStatement.ContainsDirectives ||
                 GetConditionInvocation(candidate.Condition)?.Expression is not MemberAccessExpressionSyntax)
             {
                 return false;
@@ -94,12 +95,13 @@ namespace Microsoft.NetCore.CSharp.Analyzers.Performance
 
             if (remainingStatements.Count == 0)
             {
-                if (removeInElse)
+                if (removeInElse && !ifStatement.Else!.DescendantTrivia().Any(IsNotWhitespace))
                 {
                     return newIfStatement.WithElse(null).WithAdditionalAnnotations(Formatter.Annotation);
                 }
 
-                if (ifStatement.Else is null)
+                if (ifStatement.Else is null &&
+                    !ifStatement.DescendantTrivia().Any(t => IsNotWhitespace(t) && ifStatement.Span.Contains(t.Span) && !tryGetValueInvocation.Span.Contains(t.Span)))
                 {
                     return SyntaxFactory.ExpressionStatement(removeInvocation.WithoutTrivia())
                         .WithTriviaFrom(ifStatement)
@@ -107,13 +109,40 @@ namespace Microsoft.NetCore.CSharp.Analyzers.Performance
                 }
             }
 
-            var newBranch = branch is BlockSyntax originalBlock ? originalBlock.WithStatements(remainingStatements) : SyntaxFactory.Block();
+            var keptTrivia = GetTriviaToKeep(GetFirstStatement(branch)!);
+            var newBranch = branch is BlockSyntax originalBlock ? originalBlock : SyntaxFactory.Block();
+            newBranch = remainingStatements.Count == 0
+                ? newBranch.WithStatements(default).WithCloseBraceToken(newBranch.CloseBraceToken.WithLeadingTrivia(keptTrivia.AddRange(newBranch.CloseBraceToken.LeadingTrivia)))
+                : newBranch.WithStatements(remainingStatements.Replace(
+                    remainingStatements[0],
+                    remainingStatements[0].WithLeadingTrivia(keptTrivia.AddRange(remainingStatements[0].GetLeadingTrivia()))));
 
             return (removeInElse
                     ? newIfStatement.WithElse(newIfStatement.Else!.WithStatement(newBranch))
                     : newIfStatement.WithStatement(newBranch))
                 .WithAdditionalAnnotations(Formatter.Annotation);
         }
+
+        // Returns the comments around a statement, or nothing when it has none.
+        private static SyntaxTriviaList GetTriviaToKeep(StatementSyntax statement)
+        {
+            var leading = statement.GetLeadingTrivia();
+            var trailing = statement.GetTrailingTrivia();
+
+            if (!leading.Any(IsNotWhitespace) && !trailing.Any(IsNotWhitespace))
+            {
+                return default;
+            }
+
+            // Drop the indentation of the removed statement, and its line break when a comment already ends the line.
+            var kept = SyntaxFactory.TriviaList(leading.Reverse().SkipWhile(t => t.IsKind(SyntaxKind.WhitespaceTrivia)).Reverse());
+            return trailing.Any(IsNotWhitespace) || !kept.Last().IsKind(SyntaxKind.EndOfLineTrivia)
+                ? kept.AddRange(trailing.SkipWhile(t => t.IsKind(SyntaxKind.WhitespaceTrivia)))
+                : kept;
+        }
+
+        private static bool IsNotWhitespace(SyntaxTrivia trivia)
+            => !trivia.IsKind(SyntaxKind.WhitespaceTrivia) && !trivia.IsKind(SyntaxKind.EndOfLineTrivia);
 
         // Matches the analyzer: the condition is the call itself or its negation, ignoring parentheses.
         private static InvocationExpressionSyntax? GetConditionInvocation(ExpressionSyntax condition)
