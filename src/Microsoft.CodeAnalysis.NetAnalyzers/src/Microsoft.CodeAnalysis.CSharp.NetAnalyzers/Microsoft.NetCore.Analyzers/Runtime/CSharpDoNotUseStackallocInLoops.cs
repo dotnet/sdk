@@ -17,7 +17,10 @@ namespace Microsoft.NetCore.CSharp.Analyzers.Runtime
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public sealed class CSharpDoNotUseStackallocInLoopsAnalyzer : DoNotUseStackallocInLoopsAnalyzer
     {
-        private static readonly ImmutableArray<SyntaxKind> s_stackallocKinds = ImmutableArray.Create(SyntaxKind.StackAllocArrayCreationExpression);
+        private static readonly ImmutableArray<SyntaxKind> s_stackallocKinds = [
+            SyntaxKind.StackAllocArrayCreationExpression,
+            SyntaxKind.ImplicitStackAllocArrayCreationExpression,
+        ];
 
         public sealed override void Initialize(AnalysisContext context)
         {

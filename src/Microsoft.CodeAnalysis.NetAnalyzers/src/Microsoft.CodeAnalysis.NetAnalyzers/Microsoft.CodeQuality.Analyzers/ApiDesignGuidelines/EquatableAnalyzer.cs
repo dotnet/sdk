@@ -2,7 +2,6 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Collections.Immutable;
-using System.Linq;
 using Analyzer.Utilities;
 using Analyzer.Utilities.Extensions;
 using Microsoft.CodeAnalysis;
@@ -42,7 +41,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
             isPortedFxCopRule: false,
             isDataflowRule: false);
 
-        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = ImmutableArray.Create(ImplementIEquatableDescriptor, OverridesObjectEqualsDescriptor);
+        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [ImplementIEquatableDescriptor, OverridesObjectEqualsDescriptor];
 
         public override void Initialize(AnalysisContext context)
         {
@@ -54,14 +53,20 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
 
         private static void OnCompilationStart(CompilationStartAnalysisContext context)
         {
-            INamedTypeSymbol? equatableType = context.Compilation.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemIEquatable1);
-            if (equatableType != null)
+            var compilation = context.Compilation;
+            var equatableType = compilation.GetTypeByMetadataName(WellKnownTypeNames.SystemIEquatable1);
+            var objectEqualsInstanceMethod = compilation.ObjectType
+                .GetMembers(WellKnownMemberNames.ObjectEquals)
+                .OfType<IMethodSymbol>()
+                .FirstOrDefault(m => !m.IsStatic);
+
+            if (equatableType is not null && objectEqualsInstanceMethod is not null)
             {
-                context.RegisterSymbolAction(c => AnalyzeSymbol(c, equatableType), SymbolKind.NamedType);
+                context.RegisterSymbolAction(c => AnalyzeSymbol(c, equatableType, objectEqualsInstanceMethod), SymbolKind.NamedType);
             }
         }
 
-        private static void AnalyzeSymbol(SymbolAnalysisContext context, INamedTypeSymbol equatableType)
+        private static void AnalyzeSymbol(SymbolAnalysisContext context, INamedTypeSymbol equatableType, IMethodSymbol objectEqualsInstanceMethod)
         {
             var namedType = (INamedTypeSymbol)context.Symbol;
             if ((namedType.TypeKind != TypeKind.Struct && namedType.TypeKind != TypeKind.Class)
@@ -100,7 +105,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
                 context.ReportDiagnostic(namedType.CreateDiagnostic(ImplementIEquatableDescriptor, namedType));
             }
 
-            if (!overridesObjectEquals && implementsEquatable)
+            if (!overridesObjectEquals && implementsEquatable && namedType.CanOverride(objectEqualsInstanceMethod))
             {
                 context.ReportDiagnostic(namedType.CreateDiagnostic(OverridesObjectEqualsDescriptor, namedType));
             }
