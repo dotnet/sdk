@@ -174,10 +174,10 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.GlobalFlowStateAnalysis
         protected override bool ComputeEqualsByHashCodeParts(CacheBasedEquatable<GlobalFlowStateAnalysisValueSet> obj)
         {
             var other = (GlobalFlowStateAnalysisValueSet)obj;
-            return HashUtilities.Combine(AnalysisValues) == HashUtilities.Combine(other.AnalysisValues)
-                && HashUtilities.Combine(Parents) == HashUtilities.Combine(other.Parents)
-                && Height.GetHashCode() == other.Height.GetHashCode()
-                && Kind.GetHashCode() == other.Kind.GetHashCode();
+            return Height == other.Height
+                && Kind == other.Kind
+                && AnalysisValues.SetEqualsSet(other.AnalysisValues)
+                && Parents.SetEqualsSet(other.Parents);
         }
 
         public override string ToString()

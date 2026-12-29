@@ -1,7 +1,6 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using Analyzer.Utilities;
@@ -103,24 +102,15 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                 // plus as additional StringComparison parameter. Default StringComparison may or may not match user's intent,
                 // but it is recommended to explicitly specify it for clarity and readability:
                 // https://learn.microsoft.com/dotnet/standard/base-types/best-practices-strings#recommendations-for-string-usage
-                var methodsWithSameNameAsTargetMethod =
-                    GetAccessibleMethodsWithSameNameAsTargetMethod(invocationExpression, targetMethod);
-
-                if (methodsWithSameNameAsTargetMethod.HasMoreThan(1))
+                var correctOverload = GetAccessibleOverloadWithTrailingStringComparison(invocationExpression, targetMethod, stringComparisonType);
+                if (correctOverload != null)
                 {
-                    var correctOverload = methodsWithSameNameAsTargetMethod
-                                            .GetMethodOverloadsWithDesiredParameterAtTrailing(targetMethod, stringComparisonType)
-                                            .FirstOrDefault();
-
-                    if (correctOverload != null)
-                    {
-                        ReportDiagnostic(
-                            Rule_CA1307,
-                            oaContext,
-                            invocationExpression,
-                            targetMethod,
-                            correctOverload);
-                    }
+                    ReportDiagnostic(
+                        Rule_CA1307,
+                        oaContext,
+                        invocationExpression,
+                        targetMethod,
+                        correctOverload);
                 }
             }, OperationKind.Invocation);
 
@@ -212,17 +202,51 @@ namespace Microsoft.NetCore.Analyzers.Runtime
             return ParameterInfo.GetParameterInfo(type, isArray, arrayRank, isParams);
         }
 
-        private static IEnumerable<IMethodSymbol> GetAccessibleMethodsWithSameNameAsTargetMethod(
+        /// <summary>
+        /// Among the methods of <paramref name="targetMethod"/>'s containing type that have its name and the same
+        /// <see cref="ISymbol.IsStatic"/> value and that are accessible at the invocation, returns the first one,
+        /// in member order, that takes the parameters of <paramref name="targetMethod"/> plus a trailing
+        /// <paramref name="stringComparisonType"/> parameter. Returns <see langword="null"/> when there is none, or when it
+        /// is the only accessible method of that set.
+        /// </summary>
+        /// <remarks>
+        /// <see cref="SemanticModel.IsAccessible(int, ISymbol)"/> needs a binder lookup, so it only runs for methods whose
+        /// signature already matches, and then to find one more accessible method.
+        /// </remarks>
+        private static IMethodSymbol? GetAccessibleOverloadWithTrailingStringComparison(
             IInvocationOperation invocationExpression,
-            IMethodSymbol targetMethod)
+            IMethodSymbol targetMethod,
+            INamedTypeSymbol stringComparisonType)
         {
-            var invocationStart = invocationExpression.Syntax.GetLocation().SourceSpan.Start;
+            var members = targetMethod.ContainingType.GetMembers(targetMethod.Name);
+            for (int i = 0; i < members.Length; i++)
+            {
+                if (members[i] is IMethodSymbol candidate &&
+                    candidate.IsStatic == targetMethod.IsStatic &&
+                    candidate.IsMethodOverloadWithDesiredParameterAtLeadingOrTrailing(targetMethod, stringComparisonType, trailingOnly: true) &&
+                    IsAccessible(candidate))
+                {
+                    // Only report when more than one method with this name and IsStatic value is accessible
+                    // (usually the target method and this overload).
+                    for (int j = 0; j < members.Length; j++)
+                    {
+                        if (j != i &&
+                            members[j] is IMethodSymbol method &&
+                            method.IsStatic == targetMethod.IsStatic &&
+                            IsAccessible(method))
+                        {
+                            return candidate;
+                        }
+                    }
 
-            return targetMethod.ContainingType
-                    .GetMembers(targetMethod.Name)
-                    .OfType<IMethodSymbol>()
-                    .Where(method => method.IsStatic == targetMethod.IsStatic &&
-                                     invocationExpression.SemanticModel!.IsAccessible(invocationStart, method));
+                    return null;
+                }
+            }
+
+            return null;
+
+            bool IsAccessible(IMethodSymbol method)
+                => invocationExpression.SemanticModel!.IsAccessible(invocationExpression.Syntax.SpanStart, method);
         }
     }
 }

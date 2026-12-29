@@ -10,12 +10,12 @@ permissions:
   contents: read
 
 env:
-  # build-failure-analyst.agent.md contains Markdown links whose targets use these
-  # environment variables. GitHub Actions expands them to URLs when that agent runs,
-  # but mlc scans the source statically and treats the unexpanded targets as missing
-  # local paths. This still happens in offline mode because they do not start with a
+  # build-failure-analyst.agent.md contains Markdown links whose targets are
+  # placeholders the agent fills in at run time from its context file. mlc scans
+  # the source statically and treats the unexpanded targets as missing local
+  # paths. This still happens in offline mode because they do not start with a
   # URL scheme until after expansion.
-  MLC_IGNORE_DYNAMIC_LINKS: '${GH_AW_BINLOG_HOST_PATH},${GITHUB_SERVER_URL}/*'
+  MLC_IGNORE_DYNAMIC_LINKS: '${GH_AW_BINLOG_HOST_PATH},${GH_AW_RUN_URL},${GITHUB_SERVER_URL}/*'
 
 jobs:
   check-markdown-links:
@@ -27,7 +27,7 @@ jobs:
           persist-credentials: false
 
       - name: Check Markdown links (offline)
-        uses: becheran/mlc@d791bd6ae91ea883f02172e21f453ba8da45dfcd # v1.3.0
+        uses: becheran/mlc@b74268b49f87c6aaf6ee8d4c6a48d9250cb95b01 # v2.0.0
         with:
           args: >-
             .
@@ -35,5 +35,5 @@ jobs:
             --gitignore
             --root-dir .
             --ignore-path .github/workflows,eng/common,test/dotnet-new.IntegrationTests/Approvals,test/TemplateEngine/Microsoft.TemplateEngine.Authoring.TemplateVerifier.IntegrationTests/Snapshots
-            --ignore-links ${{ env.MLC_IGNORE_DYNAMIC_LINKS }}
+            --ignore-links '${{ env.MLC_IGNORE_DYNAMIC_LINKS }}'
             --offline

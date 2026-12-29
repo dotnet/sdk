@@ -15,6 +15,8 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
     [TestClass]
     public class DoNotCatchCorruptedStateExceptionsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA2153TestCatchExceptionInMethodWithSecurityCriticalAttributeAsync()
         {
@@ -40,7 +42,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                             Imports System.IO
@@ -58,7 +60,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                             Imports System.IO
@@ -77,7 +79,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -108,7 +110,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(17, 25, "TestNamespace.TestClass.TestMethod()", "System.Exception")
             );
 
@@ -129,7 +131,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153BasicResultAt(11, 25, "Public Shared Sub TestMethod()", "System.Exception")
             );
 
@@ -151,7 +153,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """,
+                """, TestContext.CancellationToken,
            GetCA2153BasicResultAt(11, 25, "Public Shared Function TestMethod() As Double", "System.Exception")
            );
         }
@@ -184,7 +186,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                             Imports System.IO
@@ -205,7 +207,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                             Imports System.IO
@@ -227,7 +229,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -258,7 +260,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(19, 25, "TestNamespace.TestClass.TestMethod()", "System.Exception")
             );
 
@@ -281,7 +283,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153BasicResultAt(13, 25, "Public Shared Sub TestMethod()", "System.Exception")
             );
 
@@ -305,7 +307,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153BasicResultAt(13, 25, "Public Shared Function TestMethod() As Double", "System.Exception")
             );
 
@@ -330,7 +332,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153BasicResultAt(14, 25, "Public Shared Function TestMethod() As Double", "System.Exception")
             );
         }
@@ -363,7 +365,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(19, 25, "TestNamespace.TestClass.TestMethod()", "object")
             );
 
@@ -386,7 +388,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153BasicResultAt(13, 25, "Public Shared Sub TestMethod()", "Object")
             );
 
@@ -410,7 +412,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153BasicResultAt(13, 25, "Public Shared Function TestMethod() As Double", "Object")
             );
         }
@@ -443,7 +445,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(19, 25, "TestNamespace.TestClass.TestMethod()", "System.SystemException")
             );
 
@@ -466,7 +468,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153BasicResultAt(13, 25, "Public Shared Sub TestMethod()", "System.SystemException")
             );
 
@@ -490,7 +492,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153BasicResultAt(13, 25, "Public Shared Function TestMethod() As Double", "System.SystemException")
             );
         }
@@ -521,7 +523,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(17, 25, "TestNamespace.TestClass.TestMethod()", "System.SystemException"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -541,7 +543,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153BasicResultAt(11, 25, "Public Shared Sub TestMethod()", "System.SystemException"));
         }
 
@@ -570,7 +572,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                             Imports System.IO
@@ -588,7 +590,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -619,7 +621,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(19, 25, "TestNamespace.TestClass.TestMethod()", "System.Exception")
             );
 
@@ -642,7 +644,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153BasicResultAt(13, 25, "Public Shared Sub TestMethod()", "System.Exception")
             );
         }
@@ -675,7 +677,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(19, 25, "TestNamespace.TestClass.TestMethod()", "System.Exception")
             );
         }
@@ -708,7 +710,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(19, 25, "TestNamespace.TestClass.TestMethod()", "System.Exception")
             );
         }
@@ -742,7 +744,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(20, 25, "TestNamespace.TestClass.TestMethod()", "System.Exception")
             );
         }
@@ -776,7 +778,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(20, 25, "TestNamespace.TestClass.TestMethod()", "System.Exception")
             );
         }
@@ -812,7 +814,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(21, 29, "TestNamespace.TestClass.NestedClass.TestMethod()", "System.Exception")
             );
         }
@@ -848,7 +850,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(21, 29, "TestNamespace.TestClass.NestedClass.TestMethod()", "System.Exception")
             );
         }
@@ -884,7 +886,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(21, 29, "TestNamespace.TestClass.NestedClass.TestMethod()", "System.Exception")
             );
         }
@@ -925,7 +927,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(20, 29, "TestNamespace.TestClass.SaveNewFile3.get", "System.Exception")
             );
 
@@ -952,7 +954,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153BasicResultAt(15, 29, "Public Property Get X() As Integer", "System.Exception")
             );
         }
@@ -993,7 +995,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(20, 29, "TestNamespace.TestClass.SaveNewFile3.get", "object")
             );
         }
@@ -1034,7 +1036,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(20, 29, "TestNamespace.TestClass.SaveNewFile3.get", "System.SystemException")
             );
         }
@@ -1074,7 +1076,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(20, 29, "TestNamespace.TestClass.SaveNewFile3.set", "object")
             );
         }
@@ -1116,7 +1118,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(21, 29, "TestNamespace.TestClass.SaveNewFile3.set", "System.Exception")
             );
 
@@ -1143,7 +1145,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """,
+                """, TestContext.CancellationToken,
            GetCA2153BasicResultAt(16, 29, "Public Property Set X(Value As Integer)", "System.Exception")
            );
         }
@@ -1182,7 +1184,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -1220,7 +1222,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(22, 25, "TestNamespace.TestClass.TestMethod()", "object")
             );
         }
@@ -1258,7 +1260,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1298,7 +1300,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(25, 25, "TestNamespace.TestClass.SaveNewFile7(string)", "object")
             );
         }
@@ -1331,7 +1333,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                             Imports System
@@ -1353,7 +1355,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                             Imports System
@@ -1376,7 +1378,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1416,7 +1418,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153CSharpResultAt(20, 25, "TestNamespace.TestClass.TestMethod()", "System.Exception")
             );
 
@@ -1445,7 +1447,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153BasicResultAt(14, 25, "Public Shared Sub TestMethod()", "System.Exception")
             );
 
@@ -1475,7 +1477,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """,
+                """, TestContext.CancellationToken,
             GetCA2153BasicResultAt(14, 25, "Public Shared Function TestMethod() As Double", "System.Exception")
             );
         }
@@ -1507,7 +1509,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                             Imports System.IO
@@ -1527,7 +1529,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                             Imports System.IO
@@ -1548,7 +1550,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1576,7 +1578,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                                     };
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                             Imports System
@@ -1597,7 +1599,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                 	            End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                             Imports System
@@ -1619,7 +1621,7 @@ namespace Microsoft.NetFramework.Analyzers.UnitTests
                 	            End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCA2153CSharpResultAt(int line, int column, string signature, string typeName)

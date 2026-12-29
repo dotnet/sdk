@@ -113,6 +113,9 @@ internal sealed class AnsiTerminalTestProgressFrame(int width, int height)
             identity = string.Empty;
         }
 
+        // Target and architecture identify the module, so a line too narrow for them has no room for the units either.
+        bool identityFits = identity.Length > 0 || primaryIdentity.Length == 0;
+
         AppendToWidth(terminal, progress.AssemblyName, nonReservedWidth - IdentityWidth(identity), ref charsTaken);
         if (identity.Length > 0)
         {
@@ -121,6 +124,18 @@ internal sealed class AnsiTerminalTestProgressFrame(int width, int height)
             terminal.Append(')');
         }
 
+        // The logical progress of the module is secondary information: it is dropped, never truncated, when the line is narrow.
+        if (identityFits && progress.ProgressUnits is { IsPlanSealed: true } units)
+        {
+            string unitsText = string.Create(CultureInfo.CurrentCulture, $"{units.Completed}/{units.Total}");
+            if (charsTaken + IdentityWidth(identity) + 1 + unitsText.Length <= nonReservedWidth)
+            {
+                terminal.Append(' ');
+                terminal.SetColor(TerminalColor.Gray);
+                terminal.Append(unitsText);
+                terminal.ResetColor();
+            }
+        }
         terminal.SetCursorHorizontal(Width - durationString.Length);
         terminal.Append(durationString);
 

@@ -37,7 +37,7 @@ the PR rather than re-deriving one. Ask before diverging from it.
 routinely already claimed by an open PR or a concurrent branch. Run:
 
 ```powershell
-./.dotnet/dotnet .github/skills/add-net-analyzer/scripts/NextDiagnosticId.cs Performance
+./.dotnet/dotnet .agents/skills/add-net-analyzer/scripts/NextDiagnosticId.cs Performance
 ```
 
 It scans forward from the end of the category's range until it finds an ID unclaimed in the

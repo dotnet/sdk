@@ -168,6 +168,8 @@
                             Condition="'$(IncludeWpfAndWinForms)' != 'false'">
       <BaseUrl>$(WinFormsAndWpfSharedFxRootUrl)</BaseUrl>
       <DownloadFileName>$(WinFormsAndWpfSharedFxArchiveFileName)</DownloadFileName>
+      <!-- Archive entries already include shared/, so extraction must stay rooted at the layout root. -->
+      <RelativeLayoutPath></RelativeLayoutPath>
       <DirectoriesToCopy>shared/Microsoft.WindowsDesktop.App</DirectoriesToCopy>
     </BundledLayoutComponent>
   </ItemGroup>

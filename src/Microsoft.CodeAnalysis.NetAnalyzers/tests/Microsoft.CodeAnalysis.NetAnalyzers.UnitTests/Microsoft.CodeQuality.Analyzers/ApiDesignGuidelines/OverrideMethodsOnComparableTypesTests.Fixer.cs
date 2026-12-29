@@ -99,7 +99,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         }
     }
 
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -171,7 +171,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         }
     }
 
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -268,7 +268,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         }
     }
 
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -350,7 +350,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         }
     }
 
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -425,7 +425,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         End Operator
     End Class
 
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -488,7 +488,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         End Operator
     End Structure
 
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -571,7 +571,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         End Operator
     End Class
 
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -642,7 +642,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         End Operator
     End Structure
 
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1395, "https://github.com/dotnet/roslyn-analyzers/issues/1395")]
@@ -787,7 +787,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             return left.CompareTo(right) >= 0;
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1395, "https://github.com/dotnet/roslyn-analyzers/issues/1395")]
@@ -911,7 +911,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
             Return left.CompareTo(right) >= 0
         End Operator
     End Structure
-    """);
+    """, TestContext.CancellationToken);
         }
     }
 }

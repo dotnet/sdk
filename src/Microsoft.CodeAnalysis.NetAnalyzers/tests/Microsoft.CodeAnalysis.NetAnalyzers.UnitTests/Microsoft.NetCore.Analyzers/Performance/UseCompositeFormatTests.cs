@@ -11,6 +11,8 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
     [TestClass]
     public partial class UseCompositeFormatTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task LacksTargetTypes_NoDiagnostics()
         {
@@ -25,7 +27,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         sb.AppendFormat(StaticProperty, 42);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -209,7 +211,7 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                         }
                     }
                     """,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private const string Preamble = """

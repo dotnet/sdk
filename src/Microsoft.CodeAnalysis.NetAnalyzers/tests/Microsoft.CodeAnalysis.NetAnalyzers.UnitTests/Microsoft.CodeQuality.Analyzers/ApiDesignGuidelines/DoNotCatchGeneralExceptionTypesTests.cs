@@ -16,6 +16,8 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
     [TestClass]
     public class DoNotCatchGeneralExceptionTypesTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharp_Diagnostic_GeneralCatchAsync()
         {
@@ -42,7 +44,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -63,7 +65,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -96,7 +98,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -120,7 +122,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -150,7 +152,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -172,7 +174,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -202,7 +204,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -224,7 +226,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -254,7 +256,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -276,7 +278,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -302,7 +304,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -323,7 +325,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -350,7 +352,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -372,7 +374,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -399,7 +401,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -421,7 +423,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -447,7 +449,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -467,7 +469,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -492,7 +494,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -511,7 +513,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -536,7 +538,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -561,7 +563,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -581,7 +583,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -610,7 +612,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -633,7 +635,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                             Imports System
@@ -653,7 +655,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                 End Class
                             End Namespace
 
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(2518, "https://github.com/dotnet/roslyn-analyzers/issues/2518")]
@@ -675,7 +677,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -714,7 +716,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                         {editorConfigText}
                         """) }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -739,7 +741,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                         {editorConfigText}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3211, "https://github.com/dotnet/roslyn-analyzers/issues/3211")]
@@ -800,7 +802,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                         {editorConfigText}
                         """) }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -827,7 +829,7 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                         {editorConfigText}
                         """) }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

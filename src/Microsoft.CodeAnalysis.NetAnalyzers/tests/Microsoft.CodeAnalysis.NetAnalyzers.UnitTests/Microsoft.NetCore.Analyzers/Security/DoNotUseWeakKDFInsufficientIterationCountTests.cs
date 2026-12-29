@@ -17,6 +17,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotUseWeakKDFInsufficientIterationCountTests
     {
+        public TestContext TestContext { get; set; }
+
         private const int SufficientIterationCount = 100000;
 
         [TestMethod]
@@ -52,7 +54,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         derive.GetBytes(16);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(27, 9, DoNotUseWeakKDFInsufficientIterationCount.DefinitelyUseWeakKDFInsufficientIterationCountRule));
         }
 
@@ -88,7 +90,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 LanguageVersion = LanguageVersion.CSharp8,
             };
 
-            await VerifyCS.RunTestAsync(test);
+            await VerifyCS.RunTestAsync(test, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -132,7 +134,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 LanguageVersion = LanguageVersion.CSharp13,
             };
 
-            await VerifyCS.RunTestAsync(test);
+            await VerifyCS.RunTestAsync(test, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -157,7 +159,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         new Derived().GetBytes(16);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -186,7 +188,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         derived.GetBytes(16)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -208,7 +210,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         derive.GetBytes(16);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -234,7 +236,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         derive.GetBytes(16);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -255,7 +257,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         derive.GetBytes(16)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -274,7 +276,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         derive.GetBytes(16)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -290,7 +292,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         derive.GetBytes(16);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -305,7 +307,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         derive.GetBytes(16)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 9, DoNotUseWeakKDFInsufficientIterationCount.DefinitelyUseWeakKDFInsufficientIterationCountRule));
         }
 
@@ -324,7 +326,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rfc2898DeriveBytes.GetBytes(cb);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, DoNotUseWeakKDFInsufficientIterationCount.DefinitelyUseWeakKDFInsufficientIterationCountRule));
         }
 
@@ -344,7 +346,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rfc2898DeriveBytes.GetBytes(cb);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 9, DoNotUseWeakKDFInsufficientIterationCount.DefinitelyUseWeakKDFInsufficientIterationCountRule));
         }
 
@@ -372,7 +374,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rfc2898DeriveBytes.GetBytes(cb);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(18, 9, DoNotUseWeakKDFInsufficientIterationCount.MaybeUseWeakKDFInsufficientIterationCountRule));
         }
 
@@ -400,7 +402,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rfc2898DeriveBytes.GetBytes(cb);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(18, 9, DoNotUseWeakKDFInsufficientIterationCount.MaybeUseWeakKDFInsufficientIterationCountRule));
         }
 
@@ -425,7 +427,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rfc2898DeriveBytes.GetBytes(cb);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(15, 9, DoNotUseWeakKDFInsufficientIterationCount.DefinitelyUseWeakKDFInsufficientIterationCountRule));
         }
 
@@ -452,7 +454,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         return rfc2898DeriveBytes;
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, DoNotUseWeakKDFInsufficientIterationCount.DefinitelyUseWeakKDFInsufficientIterationCountRule));
         }
 
@@ -471,7 +473,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rfc2898DeriveBytes.GetBytes(cb);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, DoNotUseWeakKDFInsufficientIterationCount.DefinitelyUseWeakKDFInsufficientIterationCountRule));
         }
 
@@ -490,7 +492,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rfc2898DeriveBytes.GetBytes(cb);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, DoNotUseWeakKDFInsufficientIterationCount.DefinitelyUseWeakKDFInsufficientIterationCountRule));
         }
 
@@ -509,7 +511,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rfc2898DeriveBytes.GetBytes(cb);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, DoNotUseWeakKDFInsufficientIterationCount.DefinitelyUseWeakKDFInsufficientIterationCountRule));
         }
 
@@ -528,7 +530,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rfc2898DeriveBytes.GetBytes(cb);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, DoNotUseWeakKDFInsufficientIterationCount.DefinitelyUseWeakKDFInsufficientIterationCountRule));
         }
 
@@ -561,7 +563,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(9, 9, DoNotUseWeakKDFInsufficientIterationCount.DefinitelyUseWeakKDFInsufficientIterationCountRule),
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -593,7 +595,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(9, 9, DoNotUseWeakKDFInsufficientIterationCount.DefinitelyUseWeakKDFInsufficientIterationCountRule),
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -625,7 +627,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(9, 9, DoNotUseWeakKDFInsufficientIterationCount.DefinitelyUseWeakKDFInsufficientIterationCountRule),
                     },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -643,7 +645,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rfc2898DeriveBytes.GetBytes(cb);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -666,7 +668,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rfc2898DeriveBytes.GetBytes(cb);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -691,7 +693,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         return rfc2898DeriveBytes;
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -708,7 +710,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rfc2898DeriveBytes.GetBytes(cb);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -725,7 +727,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         rfc2898DeriveBytes.GetBytes(cb);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -779,7 +781,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 test.ExpectedDiagnostics.Add(GetCSharpResultAt(10, 9, DoNotUseWeakKDFInsufficientIterationCount.DefinitelyUseWeakKDFInsufficientIterationCountRule));
             }
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, DiagnosticDescriptor rule)

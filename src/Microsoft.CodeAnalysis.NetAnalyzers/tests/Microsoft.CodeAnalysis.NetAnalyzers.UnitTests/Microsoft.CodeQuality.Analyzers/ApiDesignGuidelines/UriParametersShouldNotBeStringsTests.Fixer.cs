@@ -14,6 +14,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class UriParametersShouldNotBeStringsFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA1054WarningWithUrlAsync()
         {
@@ -44,7 +46,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(code, fix);
+            await VerifyCS.VerifyCodeFixAsync(code, fix, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -92,7 +94,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 FixedState = { Sources = { fix } },
                 NumberOfIncrementalIterations = 3,
                 NumberOfFixAllIterations = 2,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -137,7 +139,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 FixedState = { Sources = { fix } },
                 NumberOfIncrementalIterations = 2,
                 NumberOfFixAllIterations = 1,
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -169,7 +171,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
 
                 """;
 
-            await VerifyVB.VerifyCodeFixAsync(code, fix);
+            await VerifyVB.VerifyCodeFixAsync(code, fix, TestContext.CancellationToken);
         }
     }
 }
