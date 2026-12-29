@@ -49,12 +49,17 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines
                             {
                                 if (symbol.IsAbstract)
                                 {
-                                    if (symbol is IMethodSymbol { IsOverride: false } method)
+                                    if (symbol is IMethodSymbol { IsOverride: false, MethodKind: MethodKind.Ordinary } method)
                                     {
                                         context.RegisterCodeFix(new ChangeModifierAction(MicrosoftCodeQualityAnalyzersResources.MakeMemberNotOverridable, "MakeMemberNotOverridable", solution, symbol, DeclarationModifiers.From(symbol) - DeclarationModifiers.Abstract,
                                             (node, generator) => WithMethodBody(node, generator, method.ReturnsVoid
                                                 ? ImmutableArray<SyntaxNode>.Empty
                                                 : ImmutableArray.Create(generator.DefaultMethodStatement(model.Compilation)))), dx);
+                                    }
+                                    else if (symbol is IPropertySymbol { IsOverride: false, IsIndexer: false } or IEventSymbol { IsOverride: false })
+                                    {
+                                        // Without 'abstract', these become auto-properties or field-like events.
+                                        context.RegisterCodeFix(new ChangeModifierAction(MicrosoftCodeQualityAnalyzersResources.MakeMemberNotOverridable, "MakeMemberNotOverridable", solution, symbol, DeclarationModifiers.From(symbol) - DeclarationModifiers.Abstract), dx);
                                     }
                                 }
                                 else if (symbol.IsOverride)

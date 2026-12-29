@@ -55,15 +55,36 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         public static int Create() => 3;
                     }
 
+                    internal sealed class PropertyFactory : IDerivedFactory
+                    {
+                        public static int Create() => 4;
+                    }
+
+                    internal sealed class MethodGroupFactory : IDerivedFactory
+                    {
+                        public static int Create() => 5;
+                    }
+
+                    internal class {|#2:Entity|} { }
+
+                    internal static class Cache<T> where T : Entity, new()
+                    {
+                        public static void Refresh() => Clear();
+                        public static void Clear() { }
+                    }
+
                     public static class Factory<T> where T : IDerivedFactory
                     {
                         public static int Create() => T.Create();
+                        public static int Value => T.Create();
                     }
 
                     public class Consumer
                     {
                         public int CallFactory() => Create<UsedFactory>();
                         public int CallContainingTypeFactory() => Factory<ContainingTypeFactory>.Create();
+                        public int ReadFactoryProperty() => Factory<PropertyFactory>.Value;
+                        public System.Func<int> GetFactoryMethod() => Factory<MethodGroupFactory>.Create;
                         public void CallMarker() => Inspect<Marker>();
 
                         private static int Create<T>() where T : IDerivedFactory => T.Create();
@@ -74,6 +95,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                 {
                     VerifyCS.Diagnostic().WithLocation(0).WithArguments("UnusedFactory"),
                     VerifyCS.Diagnostic().WithLocation(1).WithArguments("Marker"),
+                    VerifyCS.Diagnostic().WithLocation(2).WithArguments("Entity"),
                 },
             }.RunAsync(TestContext.CancellationToken);
         }

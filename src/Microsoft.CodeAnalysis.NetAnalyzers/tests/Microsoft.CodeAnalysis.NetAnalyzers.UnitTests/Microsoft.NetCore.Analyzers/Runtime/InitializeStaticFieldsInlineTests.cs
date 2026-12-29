@@ -117,6 +117,28 @@ End Class
         }
 
         [TestMethod]
+        public async Task CA1810_NonAssigningLocalFunctionDelegate_DiagnosticAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System.Collections.Generic;
+
+                public class C
+                {
+                    private static readonly List<string> s_names;
+
+                    static {|#0:C|}()
+                    {
+                        s_names = new List<string>();
+                        s_names.Sort(Compare);
+
+                        int Compare(string a, string b) => string.CompareOrdinal(a, b);
+                    }
+                }
+                """,
+                VerifyCS.Diagnostic(InitializeStaticFieldsInlineAnalyzer.CA1810Rule).WithLocation(0).WithArguments("C"));
+        }
+
+        [TestMethod]
         public async Task CA1810_StaticPropertyInStaticConstructorAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync(@"

@@ -111,6 +111,33 @@ public abstract class C : IFace
         }
 
         [TestMethod]
+        public async Task TestCSharp_AbstractPropertyChangedToNotAbstractAsync()
+        {
+            await VerifyCS.VerifyCodeFixAsync("""
+                internal interface IFace
+                {
+                    int P { get; set; }
+                }
+
+                public abstract class C : IFace
+                {
+                    public abstract int [|P|] { [|get|]; [|set|]; }
+                }
+                """,
+                """
+                internal interface IFace
+                {
+                    int P { get; set; }
+                }
+
+                public abstract class C : IFace
+                {
+                    public int P { get; set; }
+                }
+                """);
+        }
+
+        [TestMethod]
         public async Task TestCSharp_ContainingTypeChangedToSealedAsync()
         {
             await new VerifyCS.Test

@@ -191,14 +191,14 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
                     }
 
                     // Static members such as Factory<T>.Create() can rely on the containing type's arguments.
-                    for (var containingType = methodType.ContainingType; containingType != null; containingType = containingType.ContainingType)
-                    {
-                        if (containingType.IsGenericType && !containingType.IsUnboundGenericType)
-                        {
-                            ProcessGenericTypes(containingType.TypeParameters.Zip(containingType.TypeArguments, (parameter, argument) => (parameter, argument)), instantiatedTypes);
-                        }
-                    }
+                    ProcessContainingTypeArguments(methodType.ContainingType, instantiatedTypes);
                 }, OperationKind.Invocation);
+
+                startContext.RegisterOperationAction(context =>
+                {
+                    // Covers Factory<T>.Instance and method groups such as Factory<T>.Create.
+                    ProcessContainingTypeArguments(((IMemberReferenceOperation)context.Operation).Member.ContainingType, instantiatedTypes);
+                }, OperationKind.FieldReference, OperationKind.PropertyReference, OperationKind.MethodReference, OperationKind.EventReference);
 
                 startContext.RegisterCompilationEndAction(context =>
                 {
@@ -407,6 +407,22 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
         {
             return (mef1ExportAttributeSymbol != null && type.HasAnyAttribute(mef1ExportAttributeSymbol))
                 || (mef2ExportAttributeSymbol != null && type.HasAnyAttribute(mef2ExportAttributeSymbol));
+        }
+
+        /// <summary>
+        /// Applies <see cref="ProcessGenericTypes"/> to the type arguments of a referenced member's constructed containing types.
+        /// </summary>
+        private void ProcessContainingTypeArguments(INamedTypeSymbol? containingType, ConcurrentDictionary<INamedTypeSymbol, object?> instantiatedTypes)
+        {
+            for (; containingType != null; containingType = containingType.ContainingType)
+            {
+                // A generic type referring to its own members passes its own type parameters, which proves nothing about other types.
+                if (containingType.IsGenericType && !containingType.IsUnboundGenericType &&
+                    !SymbolEqualityComparer.Default.Equals(containingType, containingType.OriginalDefinition))
+                {
+                    ProcessGenericTypes(containingType.TypeParameters.Zip(containingType.TypeArguments, (parameter, argument) => (parameter, argument)), instantiatedTypes);
+                }
+            }
         }
 
         /// <summary>
