@@ -469,6 +469,66 @@ namespace Microsoft.NET.Build.Tests
             File.Exists(expectedAnalyzerConfigFile).Should().BeTrue();
         }
 
+        [TestMethod]
+        [RequiresMSBuildVersion("17.12.0")]
+        [DataRow("latest", "All", "", "", true, true)]
+        [DataRow("latest", "All", "", "Default", false, true)]
+        [DataRow("latest-all", "", "", "Default", false, true)]
+        [DataRow("latest", "All", "latest", "", true, true)]
+        [DataRow("latest-all", "", "latest", "", true, true)]
+        [DataRow("latest-none", "", "", "All", true, false)]
+        public void It_overrides_the_analysis_mode_for_one_category(
+            string analysisLevel, string analysisMode, string performanceLevel, string performanceMode,
+            bool expectPerformanceWarning, bool expectGlobalizationWarning)
+        {
+            var testProject = new TestProject
+            {
+                Name = "CategoryAnalysisMode",
+                TargetFrameworks = ToolsetInfo.CurrentTargetFramework,
+                SourceFiles =
+                {
+                    ["Sample.cs"] = """
+                        public static class Sample
+                        {
+                            public static bool Contains(string text) => text.Contains("o", System.StringComparison.Ordinal);
+
+                            public static int Parse(string text) => int.Parse(text);
+                        }
+                        """
+                },
+                AdditionalProperties =
+                {
+                    ["AnalysisLevel"] = analysisLevel,
+                    ["AnalysisMode"] = analysisMode,
+                    ["AnalysisLevelPerformance"] = performanceLevel,
+                    ["AnalysisModePerformance"] = performanceMode,
+                    ["CodeAnalysisTreatWarningsAsErrors"] = "false",
+                },
+            };
+
+            var asset = TestAssetsManager.CreateTestProject(testProject, identifier: $"{analysisLevel}-{analysisMode}-{performanceLevel}-{performanceMode}");
+            var result = new BuildCommand(asset).Execute();
+
+            result.Should().Pass();
+            if (expectGlobalizationWarning)
+            {
+                result.Should().HaveStdOutContaining("warning CA1305:");
+            }
+            else
+            {
+                result.Should().NotHaveStdOutContaining("CA1305:");
+            }
+
+            if (expectPerformanceWarning)
+            {
+                result.Should().HaveStdOutContaining("warning CA1847:");
+            }
+            else
+            {
+                result.Should().NotHaveStdOutContaining("CA1847:");
+            }
+        }
+
         [DataRow("none", "false", new string[] { })]
         [DataRow("none", "true", new string[] { })]
         [DataRow("default", "false", new string[] { "CA2200" })]
