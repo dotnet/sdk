@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotUseInsecureRandomnessTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task Test_UsingMethodNext_OfRandom_DiagnosticAsync()
         {
@@ -29,7 +31,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var sensitiveVariable = random.Next();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 33, "Random"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -42,7 +44,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         sensitiveVariable = random.Next()
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(7, 29, "Random"));
         }
 
@@ -60,7 +62,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var sensitiveVariable = random.NextDouble();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 33, "Random"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -73,7 +75,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         sensitiveVariable = random.NextDouble()
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(7, 29, "Random"));
         }
 
@@ -90,7 +92,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var hashCode = random.GetHashCode();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -101,7 +103,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         hashCode = random.GetHashCode()
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -117,7 +119,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         var random = new Random();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Imports System
@@ -127,7 +129,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Dim random As New Random
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)

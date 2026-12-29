@@ -14,20 +14,22 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class AvoidExcessiveParametersOnGenericTypesTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task ClassWithMoreThanTwoTypeParameters_DiagnosticAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync("""
 
                 public class C<T1, T2, T3> {}
-                """,
+                """, TestContext.CancellationToken,
                 VerifyCS.Diagnostic().WithSpan(2, 14, 2, 15).WithArguments("C", AvoidExcessiveParametersOnGenericTypes.MaximumNumberOfTypeParameters));
 
             await VerifyVB.VerifyAnalyzerAsync("""
 
                 Public Class C(Of T1, T2, T3)
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 VerifyVB.Diagnostic().WithSpan(2, 14, 2, 15).WithArguments("C", AvoidExcessiveParametersOnGenericTypes.MaximumNumberOfTypeParameters));
         }
 
@@ -36,12 +38,12 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         {
             await VerifyCS.VerifyAnalyzerAsync("""
                 public interface [|I|]<T1, T2, T3> {}
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Interface [|I|](Of T1, T2, T3)
                 End Interface
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -49,12 +51,12 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
         {
             await VerifyCS.VerifyAnalyzerAsync("""
                 public struct [|S|]<T1, T2, T3> {}
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Structure [|S|](Of T1, T2, T3)
                 End Structure
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -66,7 +68,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 public class [|C|]<T1, T2, T3> : I<T1, T2, T3> {}
 
                 public class C2 : I<int, string, object> {}
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Interface [|I|](Of T1, T2, T3)
@@ -79,7 +81,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 Public Class C2
                     Implements I(Of Integer, String, Object)
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -91,7 +93,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 public class [|C2|]<T1, T2, T3> : C<T1, T2, T3> {}
 
                 public class C3 : C<int, string, object> {}
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                 Public Class [|C|](Of T1, T2, T3)
@@ -104,7 +106,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 Public Class C3
                     Inherits C(Of Integer, String, Object)
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -158,7 +160,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """), },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -212,7 +214,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         {editorConfigText}
                         """), },
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

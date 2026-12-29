@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotUseInsecureCryptographicAlgorithmsTests
     {
+        public TestContext TestContext { get; set; }
+
         #region CA5350
 
         [TestMethod]
@@ -35,7 +37,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 23, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "MD5"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -47,7 +49,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Dim md5alg As MD5 = MD5.Create()
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 29, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestSub", "MD5"));
         }
         //NO VB
@@ -64,7 +66,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         public MD5 GetMD5 => MD5.Create();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(7, 30, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "get_GetMD5", "MD5"));
         }
 
@@ -84,7 +86,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 26, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "get_GetAlg", "MD5"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -99,7 +101,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		End Property
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(7, 12, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "get_GetAlg", "MD5"));
         }
 
@@ -116,7 +118,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         public HashAlgorithm Alg = MD5.Create();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(7, 36, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "Alg", "MD5"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -127,7 +129,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		Public Alg As HashAlgorithm = MD5.Create()
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(5, 33, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "Alg", "MD5"));
         }
 
@@ -148,7 +150,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 36, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "MD5"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -164,7 +166,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		End Function
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(8, 8, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "MD5"));
         }
 
@@ -182,7 +184,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Del d = delegate () { MD5.Create(); };
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(8, 31, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "d", "MD5"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -194,7 +196,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		Private d As Del = Sub() MD5.Create()
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 28, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "d", "MD5"));
         }
 
@@ -256,7 +258,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(10, 25, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "MD5"),
                     }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -305,7 +307,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetBasicResultAt(7, 16, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "MD5"),
                     }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         #endregion
@@ -329,7 +331,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 24, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "SHA1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -341,7 +343,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Dim sha1alg As SHA1 = SHA1.Create()
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 31, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestSub", "SHA1"));
         }
         //NO VB
@@ -358,7 +360,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         public SHA1 GetSHA1 => SHA1.Create();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(7, 32, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "get_GetSHA1", "SHA1"));
         }
 
@@ -378,7 +380,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 26, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "get_GetAlg", "SHA1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -393,7 +395,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		End Property
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(7, 12, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "get_GetAlg", "SHA1"));
         }
 
@@ -410,7 +412,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         public HashAlgorithm Alg = SHA1.Create();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(7, 36, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "Alg", "SHA1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -421,7 +423,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		Public Alg As HashAlgorithm = SHA1.Create()
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(5, 33, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "Alg", "SHA1"));
         }
 
@@ -442,7 +444,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 36, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "SHA1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -458,7 +460,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		End Function
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(8, 8, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "SHA1"));
         }
 
@@ -476,7 +478,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Del d = delegate () { SHA1.Create(); };
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(8, 31, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "d", "SHA1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -488,7 +490,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		Private d As Del = Sub() SHA1.Create()
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 28, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "d", "SHA1"));
         }
 
@@ -550,7 +552,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(10, 26, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "SHA1"),
                     }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -598,7 +600,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetBasicResultAt(6, 17, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "SHA1"),
                     }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -618,7 +620,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 24, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "SHA1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -630,7 +632,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Dim SHA1alg As New SHA1CryptoServiceProvider
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 24, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "SHA1"));
         }
 
@@ -651,7 +653,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 28, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "HMACSHA1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -663,7 +665,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Dim hmacsha1 As HMACSHA1 = New HMACSHA1()
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 36, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestSub", "HMACSHA1"));
         }
         //No VB
@@ -680,7 +682,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         public HMAC GetHMACSHA1 => new HMACSHA1();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(7, 36, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "get_GetHMACSHA1", "HMACSHA1"));
         }
 
@@ -700,7 +702,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 26, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "get_GetAlg", "HMACSHA1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -715,7 +717,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		End Property
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(7, 12, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "get_GetAlg", "HMACSHA1"));
         }
 
@@ -732,7 +734,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         public HMAC Alg = new HMACSHA1();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(7, 27, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "Alg", "HMACSHA1"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -743,7 +745,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		Public Alg As HMAC = New HMACSHA1()
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(5, 24, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "Alg", "HMACSHA1"));
         }
         //No VB
@@ -764,7 +766,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 36, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "HMACSHA1"));
         }
         //No VB
@@ -782,7 +784,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Del d = delegate () { new HMACSHA1(); };
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(8, 31, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "d", "HMACSHA1"));
         }
 
@@ -844,7 +846,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(10, 30, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "HMACSHA1"),
                     }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -894,7 +896,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetBasicResultAt(7, 21, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "HMACSHA1"),
                     }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
         #endregion
 
@@ -915,7 +917,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 23, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "HMACMD5"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -929,7 +931,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		End Sub
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(7, 14, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "HMACMD5"));
         }
 
@@ -952,7 +954,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(12, 23, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "HMACMD5"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -969,7 +971,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		End Sub
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(10, 14, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "HMACMD5"));
         }
 
@@ -989,7 +991,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 26, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "get_GetHMACMD5", "HMACMD5"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1004,7 +1006,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		End Property
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(7, 12, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "get_GetHMACMD5", "HMACMD5"));
         }
 
@@ -1021,7 +1023,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         HMACMD5 privateMd5 = new HMACMD5();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(7, 30, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "privateMd5", "HMACMD5"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1032,7 +1034,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		Private privateMd5 As New HMACMD5()
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(5, 25, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "privateMd5", "HMACMD5"));
         }
 
@@ -1053,7 +1055,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 36, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "HMACMD5"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1068,7 +1070,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                                        End Function)
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(8, 35, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "HMACMD5"));
         }
 
@@ -1086,7 +1088,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Del d = delegate () { new HMACMD5(); };
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(8, 31, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "d", "HMACMD5"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1097,7 +1099,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     Delegate Function Del() As HashAlgorithm
                     Dim d As Del = Function() New HMACMD5()
                 End Module
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 31, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "d", "HMACMD5"));
         }
 
@@ -1118,7 +1120,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 23, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "DES"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1130,7 +1132,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Dim desalg As DES = DES.Create()
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 29, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "DES"));
         }
 
@@ -1150,7 +1152,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 26, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "get_GetDES", "DES"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1166,7 +1168,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 	End Class
                 End Namespace
 
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(7, 12, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "get_GetDES", "DES"));
         }
 
@@ -1183,7 +1185,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         DES privateDES = DES.Create();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(7, 26, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "privateDES", "DES"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1194,7 +1196,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		Private privateDES As DES = DES.Create()
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(5, 31, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "privateDES", "DES"));
         }
 
@@ -1215,7 +1217,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 36, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "DES"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1231,7 +1233,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		End Function
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(8, 4, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "DES"));
         }
 
@@ -1249,7 +1251,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Del d = delegate () { DES.Create(); };
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(8, 31, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "d", "DES"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1261,7 +1263,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		Private d As Del = Sub() DES.Create()
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 28, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "d", "DES"));
         }
 
@@ -1282,7 +1284,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 23, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "DES"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1295,7 +1297,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		End Sub
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 21, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "DES"));
         }
 
@@ -1315,7 +1317,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 26, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "get_GetDES", "DES"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1330,7 +1332,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		End Property
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(7, 12, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "get_GetDES", "DES"));
         }
 
@@ -1347,7 +1349,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         DESCryptoServiceProvider privateDES = new DESCryptoServiceProvider();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(7, 47, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "privateDES", "DES"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1358,7 +1360,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		Private privateDES As New DESCryptoServiceProvider()
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(5, 25, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "privateDES", "DES"));
         }
         //No VB
@@ -1379,7 +1381,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 36, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "DES"));
         }
         //No VB
@@ -1397,7 +1399,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Del d = delegate () { new DESCryptoServiceProvider(); };
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(8, 31, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "d", "DES"));
         }
 
@@ -1466,7 +1468,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(11, 13, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "DES"),
                     }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -1521,7 +1523,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetBasicResultAt(7, 4, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "DES"),
                     }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1541,7 +1543,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 23, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "RC2"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1553,7 +1555,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Dim rc2alg As New RC2CryptoServiceProvider
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 23, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "RC2"));
         }
 
@@ -1573,7 +1575,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 26, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "get_GetRC2", "RC2"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1588,7 +1590,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		End Property
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(7, 12, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "get_GetRC2", "RC2"));
         }
 
@@ -1605,7 +1607,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         RC2CryptoServiceProvider privateRC2 = new RC2CryptoServiceProvider();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(7, 47, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "privateRC2", "RC2"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1617,7 +1619,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 	End Class
                 End Namespace
 
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(5, 25, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "privateRC2", "RC2"));
         }
         //No VB
@@ -1638,7 +1640,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 36, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "RC2"));
         }
         //No VB
@@ -1656,7 +1658,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Del d = delegate () { new RC2CryptoServiceProvider(); };
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(8, 31, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "d", "RC2"));
         }
 
@@ -1723,7 +1725,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(10, 23, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "RC2"),
                     }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -1776,7 +1778,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetBasicResultAt(6, 14, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "RC2"),
                     }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1796,7 +1798,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 29, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "TripleDES"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1809,7 +1811,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 23, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "TripleDES"));
         }
 
@@ -1829,7 +1831,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 26, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "get_GetTripleDES", "TripleDES"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1844,7 +1846,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Property
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(7, 12, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "get_GetTripleDES", "TripleDES"));
         }
 
@@ -1861,7 +1863,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         TripleDES privateDES = TripleDES.Create("TripleDES");
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(7, 32, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "privateDES", "TripleDES"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1872,7 +1874,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		Private privateDES As TripleDES = TripleDES.Create("TripleDES")
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(5, 37, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "privateDES", "TripleDES"));
         }
         //No VB
@@ -1893,7 +1895,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 36, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "TripleDES"));
         }
 
@@ -1911,7 +1913,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Del d = delegate () { TripleDES.Create("TripleDES"); };
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(8, 31, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "d", "TripleDES"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1923,7 +1925,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		Private d As Del = Sub() TripleDES.Create("TripleDES")
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 28, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "d", "TripleDES"));
         }
 
@@ -1944,7 +1946,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 56, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "TripleDES"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1956,7 +1958,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Dim tDESalg As New TripleDESCryptoServiceProvider
                     End Sub
                 End Module
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 24, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "TripleDES"));
         }
 
@@ -1976,7 +1978,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 26, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "get_GetDES", "TripleDES"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -1991,7 +1993,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		End Property
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(7, 12, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "get_GetDES", "TripleDES"));
         }
 
@@ -2008,7 +2010,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         TripleDESCryptoServiceProvider privateDES = new TripleDESCryptoServiceProvider();
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(7, 53, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "privateDES", "TripleDES"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -2019,7 +2021,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		Private privateDES As New TripleDESCryptoServiceProvider()
                 	End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(5, 25, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "privateDES", "TripleDES"));
         }
         //No VB
@@ -2040,7 +2042,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 36, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "TripleDES"));
         }
         //No VB
@@ -2058,7 +2060,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Del d = delegate () { new TripleDESCryptoServiceProvider(); };
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(8, 31, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "d", "TripleDES"));
         }
 
@@ -2127,7 +2129,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(11, 13, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "TripleDES"),
                     }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -2184,7 +2186,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetBasicResultAt(7, 4, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "TripleDES"),
                     }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2212,7 +2214,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetCSharpResultAt(10, 25, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "RIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -2231,7 +2233,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetBasicResultAt(6, 26, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "RIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2258,7 +2260,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetCSharpResultAt(9, 26, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "get_GetRIPEMD160", "RIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -2280,7 +2282,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetBasicResultAt(7, 12, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "get_GetRIPEMD160", "RIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2304,7 +2306,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetCSharpResultAt(7, 45, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "privateRIPEMD160", "RIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -2323,7 +2325,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetBasicResultAt(5, 31, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "privateRIPEMD160", "RIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
         //No VB
         [TestMethod]
@@ -2351,7 +2353,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetCSharpResultAt(10, 36, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "RIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
         //No VB
         [TestMethod]
@@ -2376,7 +2378,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetCSharpResultAt(8, 31, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "d", "RIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2404,7 +2406,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetCSharpResultAt(10, 31, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "RIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -2424,7 +2426,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetBasicResultAt(6, 29, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "RIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2451,7 +2453,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetCSharpResultAt(9, 26, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "get_GetRIPEMD160", "RIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -2473,7 +2475,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetBasicResultAt(7, 12, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "get_GetRIPEMD160", "RIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2497,7 +2499,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetCSharpResultAt(7, 38, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "privateRIPEMD160", "RIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -2515,7 +2517,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetBasicResultAt(5, 43, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "privateRIPEMD160", "RIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
         //No VB
         [TestMethod]
@@ -2543,7 +2545,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetCSharpResultAt(10, 36, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "RIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2568,7 +2570,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetCSharpResultAt(8, 31, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "d", "RIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -2587,7 +2589,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetBasicResultAt(6, 34, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "d", "RIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2615,7 +2617,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetCSharpResultAt(10, 25, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "HMACRIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -2635,7 +2637,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetBasicResultAt(6, 16, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "HMACRIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2662,7 +2664,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetCSharpResultAt(9, 26, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "get_GetHMARIPEMD160", "HMACRIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -2684,7 +2686,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetBasicResultAt(7, 12, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "get_GetHMARIPEMD160", "HMACRIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2708,7 +2710,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetCSharpResultAt(7, 45, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "privateHMARIPEMD160", "HMACRIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -2726,7 +2728,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetBasicResultAt(5, 34, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "privateHMARIPEMD160", "HMACRIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
         //No VB
         [TestMethod]
@@ -2754,7 +2756,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetCSharpResultAt(10, 36, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "HMACRIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
         //No VB
         [TestMethod]
@@ -2779,7 +2781,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetCSharpResultAt(8, 31, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "d", "HMACRIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2841,7 +2843,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(10, 25, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "RIPEMD160"),
                     }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -2891,7 +2893,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetBasicResultAt(6, 16, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "RIPEMD160"),
                     }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -2953,7 +2955,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(10, 25, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "RIPEMD160"),
                     }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -3003,7 +3005,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetBasicResultAt(6, 16, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "RIPEMD160"),
                     }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3033,7 +3035,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetCSharpResultAt(12, 25, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "HMACRIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -3057,7 +3059,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetBasicResultAt(10, 16, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseWeakCryptographyRule, "TestMethod", "HMACRIPEMD160"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3077,7 +3079,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 23, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "DSA"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -3090,7 +3092,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Return dsa.CreateSignature(bytes)
                     End Function
                 End Module
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(7, 16, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "DSA"));
         }
 
@@ -3113,7 +3115,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(12, 20, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "get_MyProperty", "DSA"));
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -3129,7 +3131,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		End Get
                 	End Property
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(9, 11, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "get_MyProperty", "DSA"));
         }
 
@@ -3151,7 +3153,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(10, 23, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "DSA"),
                 GetCSharpResultAt(11, 23, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "DSA"));
 
@@ -3167,7 +3169,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Sub
                     End Class
                 End Namespace
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(7, 23, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "DSA"),
                 GetBasicResultAt(8, 23, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "DSA"));
         }
@@ -3192,7 +3194,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(12, 43, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "get_MyProperty", "DSA"),
                 GetCSharpResultAt(13, 25, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "get_MyProperty", "DSA"));
 
@@ -3212,7 +3214,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		End Get
                 	End Property
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(9, 12, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "get_MyProperty", "DSA"),
                 GetBasicResultAt(11, 12, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "get_MyProperty", "DSA"));
         }
@@ -3297,7 +3299,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetCSharpResultAt(11, 13, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "DSA"),
                     }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -3363,7 +3365,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         GetBasicResultAt(7, 4, DoNotUseInsecureCryptographicAlgorithmsAnalyzer.DoNotUseBrokenCryptographyRule, "TestMethod", "DSA"),
                     }
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -3382,7 +3384,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -3393,7 +3395,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Dim rijndaelalg As New RijndaelManaged
                     End Sub
                 End Module
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -3412,7 +3414,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -3426,7 +3428,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		End Property
                 	End Class
                 End Namespace
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -3442,7 +3444,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         RijndaelManaged privateRijndael = new RijndaelManaged();
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
 
             await VerifyVB.VerifyAnalyzerAsync("""
@@ -3452,7 +3454,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 		Private privateRijndael As New RijndaelManaged()
                 	End Class
                 End Namespace
-                """
+                """, TestContext.CancellationToken
             );
         }
         //No VB
@@ -3472,7 +3474,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
         }
         //No VB
@@ -3489,7 +3491,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         Del d = delegate () { new RijndaelManaged(); };
                     }
                 }
-                """
+                """, TestContext.CancellationToken
             );
         }
 
@@ -3550,7 +3552,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     """
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -3596,7 +3598,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     """
                     }
                 }
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, DiagnosticDescriptor rule, params string[] arguments)

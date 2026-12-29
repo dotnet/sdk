@@ -55,7 +55,10 @@ public class TelemetryCommandTests : SdkTest
     public void DotnetNewCommandFirstArgumentShouldBeSentToTelemetry()
     {
         const string argumentToSend = "console";
-        string[] args = { "new", argumentToSend };
+        // Telemetry is sent before the command runs. Requesting help keeps this test from instantiating the template,
+        // which would temporarily attach a template subcommand to the shared parser's 'new' command while other
+        // parser tests run in parallel (https://github.com/dotnet/sdk/issues/57596).
+        string[] args = { "new", argumentToSend, "--help" };
         Cli.Program.ProcessArgsAndExecute(args);
         _fakeTelemetry
             .LogEntries.Should()
@@ -64,6 +67,19 @@ public class TelemetryCommandTests : SdkTest
                             e.Properties["argument"] == Sha256Hasher.Hash(argumentToSend.ToUpper()) &&
                             e.Properties.ContainsKey("verb") &&
                             e.Properties["verb"] == Sha256Hasher.Hash("NEW"));
+    }
+
+    [TestMethod]
+    public void DotnetNewHelpShouldBeSentToTelemetry()
+    {
+        Cli.Program.ProcessArgsAndExecute(["new", "--help"]);
+
+        _fakeTelemetry.LogEntries.Should().Contain(e =>
+            e.EventName == "toplevelparser/command"
+            && e.Properties.ContainsKey("verb")
+            && e.Properties["verb"] == Sha256Hasher.Hash("NEW")
+            && e.Properties.ContainsKey("help")
+            && e.Properties["help"] == Sha256Hasher.Hash("TRUE"));
     }
 
     [TestMethod]

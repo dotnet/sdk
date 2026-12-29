@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
     [TestClass]
     public class UseValidPlatformStringTest
     {
+        public TestContext TestContext { get; set; }
+
         private const string s_msBuildPlatforms = """
             is_global = true
             build_property._SupportedPlatformList=CustomPlatform
@@ -454,18 +456,18 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
                 VerifyCS.Diagnostic(UseValidPlatformString.InvalidVersion).WithLocation(1).WithArguments("1.2.3.4", "OSX", "-3"));
         }
 
-        private static async Task VerifyAnalyzerCsAsync(string sourceCode, params DiagnosticResult[] expectedDiagnostics)
+        private async Task VerifyAnalyzerCsAsync(string sourceCode, params DiagnosticResult[] expectedDiagnostics)
         {
             var test = PopulateTestCs(sourceCode);
             test.ExpectedDiagnostics.AddRange(expectedDiagnostics);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyAnalyzerCsAsync(string sourceCode, string editorconfigText)
+        private async Task VerifyAnalyzerCsAsync(string sourceCode, string editorconfigText)
         {
             var test = PopulateTestCs(sourceCode);
             test.TestState.AnalyzerConfigFiles.Add(("/.globalconfig", editorconfigText));
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         private static VerifyCS.Test PopulateTestCs(string sourceCode)
@@ -478,17 +480,17 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
             };
         }
 
-        private static async Task VerifyAnalyzerAsyncVbAsync(string sourceCode)
+        private async Task VerifyAnalyzerAsyncVbAsync(string sourceCode)
         {
             var task = PopulateTestVb(sourceCode);
-            await task.RunAsync(CancellationToken.None);
+            await task.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyAnalyzerAsyncVbAsync(string sourceCode, string editorconfigText)
+        private async Task VerifyAnalyzerAsyncVbAsync(string sourceCode, string editorconfigText)
         {
             var test = PopulateTestVb(sourceCode);
             test.TestState.AnalyzerConfigFiles.Add(("/.globalconfig", editorconfigText));
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
         private static VerifyVB.Test PopulateTestVb(string sourceCode)

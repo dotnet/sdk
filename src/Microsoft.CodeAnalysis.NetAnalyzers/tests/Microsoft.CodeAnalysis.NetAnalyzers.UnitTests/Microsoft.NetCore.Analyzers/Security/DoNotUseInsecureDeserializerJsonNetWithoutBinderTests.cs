@@ -21,6 +21,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotUseInsecureDeserializerJsonNetWithoutBinderTests
     {
+        public TestContext TestContext { get; set; }
+
         private static readonly DiagnosticDescriptor DefinitelyRule =
             DoNotUseInsecureDeserializerJsonNetWithoutBinder.DefinitelyInsecureSerializer;
         private static readonly DiagnosticDescriptor MaybeRule =
@@ -872,10 +874,10 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 );
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task<int> GetValueContentAnalysisCountAsync(
+        private async Task<int> GetValueContentAnalysisCountAsync(
             NewtonsoftJsonVersion version, string source, params DiagnosticResult[] expected)
         {
             int count = 0;
@@ -894,7 +896,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 TestCode = source,
             };
             test.ExpectedDiagnostics.AddRange(expected);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
             return Volatile.Read(ref count);
         }
 
@@ -916,7 +918,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
             csharpTest.ExpectedDiagnostics.AddRange(expected);
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
         private async Task VerifyBasicWithJsonNetAsync(NewtonsoftJsonVersion version, string source, params DiagnosticResult[] expected)
@@ -937,7 +939,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
             vbTest.ExpectedDiagnostics.AddRange(expected);
 
-            await vbTest.RunAsync(CancellationToken.None);
+            await vbTest.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, DiagnosticDescriptor rule)

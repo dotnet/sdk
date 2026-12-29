@@ -208,6 +208,17 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.DisposeAnalysis
                 => GetEmptyAnalysisDataHelper();
             protected override DisposeAnalysisData GetExitBlockOutputData(DisposeAnalysisResult analysisResult)
                 => GetClonedAnalysisDataHelper(analysisResult.ExitBlockOutput.Data);
+
+#if DEBUG
+            protected override bool IsEquivalentAnalysisResultSpecific(DisposeAnalysisResult memoizedResult, DisposeAnalysisResult newResult)
+                => (memoizedResult.TrackedInstanceFieldPointsToMap, newResult.TrackedInstanceFieldPointsToMap) switch
+                {
+                    (null, null) => true,
+                    ({ } memoizedMap, { } newMap) => memoizedMap.Count == newMap.Count &&
+                        memoizedMap.All(entry => newMap.TryGetValue(entry.Key, out var newValue) && entry.Value.Equals(newValue)),
+                    _ => false,
+                };
+#endif
             protected override void ApplyMissingCurrentAnalysisDataForUnhandledExceptionData(DisposeAnalysisData dataAtException, ThrownExceptionInfo throwBranchWithExceptionType)
                 => ApplyMissingCurrentAnalysisDataForUnhandledExceptionData(dataAtException, CurrentAnalysisData);
             protected override bool Equals(DisposeAnalysisData value1, DisposeAnalysisData value2)

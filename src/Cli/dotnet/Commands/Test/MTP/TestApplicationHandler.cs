@@ -19,16 +19,24 @@ internal sealed class TestApplicationHandler
     private readonly ArtifactPostProcessingInvocation? _artifactPostProcessingInvocation;
     private readonly TestRunPolicy? _testRunPolicy;
     private readonly TestApplicationSettings _testApplicationSettings;
+    private readonly CancellationTokenSource? _liveOutputCancellation;
+    private readonly CancellationToken _liveOutputToken;
     private readonly Lock _lock = new();
     private readonly Dictionary<string, (int TestSessionStartCount, int TestSessionEndCount)> _testSessionEventCountPerSessionUid = new();
-
-    private (string? TargetFramework, string? Architecture, string ExecutionId)? _handshakeInfo;
+    private readonly HashSet<string> _coverageSummaryInstances = new(StringComparer.Ordinal);
+    private readonly TestProgressTracker? _progressTracker;
+    private readonly TestProgressModule? _progressModule;
+    private (string? RuntimeFramework, string? Architecture, string ExecutionId)? _handshakeInfo;
+    private string? _targetFramework;
+    private string? _architecture;
     private string? _reportedModulePath;
     private bool _receivedTestHostHandshake;
     private bool _receivedAffectedTestsOrchestratorHandshake;
     private bool _receivedIncompleteHandshake;
     private bool _handshakeRejected;
     private bool _retryEnabled;
+    private bool _postProcessorSupportsCoverageSummary;
+    private int _liveOutputClosed;
 
     public TestApplicationHandler(
         TerminalTestReporter output,
@@ -46,7 +54,26 @@ internal sealed class TestApplicationHandler
         _artifactPostProcessingInvocation = artifactPostProcessingInvocation;
         _testRunPolicy = testRunPolicy;
         _testApplicationSettings = testApplicationSettings ?? TestApplicationSettings.Default;
+        if (output.ContextualModuleOutput)
+        {
+            _liveOutputCancellation = new CancellationTokenSource();
+            _liveOutputToken = _liveOutputCancellation.Token;
+        }
+
         _retryEnabled = _testApplicationSettings.LegacyRetryEnabled;
+        _targetFramework = string.IsNullOrWhiteSpace(module.TargetFramework) ? null : module.TargetFramework;
+
+        // Progress only describes a real test run; help, discovery, test-map collection, affected-test selection and
+        // artifact post-processing workers never produce progress and must not count as a module of the run.
+        if (output.ProgressTracker is { } progressTracker
+            && !options.IsHelp
+            && !options.IsDiscovery
+            && !options.IsArtifactPostProcessing
+            && !options.IsAffectedTestsMode)
+        {
+            _progressTracker = progressTracker;
+            _progressModule = progressTracker.RegisterModule(retryMayRun: _retryEnabled);
+        }
     }
 
     /// <summary>
@@ -83,8 +110,8 @@ internal sealed class TestApplicationHandler
         }
 
         var arch = architecture!.ToLowerInvariant();
-        var tfm = TargetFrameworkParser.GetShortTargetFramework(framework);
-        var currentHandshakeInfo = (tfm, arch, executionId!);
+        var runtimeFramework = TargetFrameworkParser.GetShortTargetFramework(framework);
+        var currentHandshakeInfo = (runtimeFramework, arch, executionId!);
 
         if (_options.IsArtifactPostProcessing
             && hostType != HandshakeMessageHostTypes.ArtifactPostProcessor)
@@ -108,11 +135,22 @@ internal sealed class TestApplicationHandler
         if (!_handshakeInfo.HasValue)
         {
             _handshakeInfo = currentHandshakeInfo;
+            Volatile.Write(ref _architecture, arch);
         }
         else if (_handshakeInfo.Value != currentHandshakeInfo)
         {
             ReportHandshakeFailure(string.Format(CliCommandStrings.MismatchingHandshakeInfo, currentHandshakeInfo, _handshakeInfo.Value));
             return false;
+        }
+
+        // Project metadata wins; otherwise the first test host can refine a provisional orchestrator TFM.
+        // Keep that test-host identity stable across retries.
+        if (!_receivedTestHostHandshake && string.IsNullOrWhiteSpace(_module.TargetFramework) &&
+            (_targetFramework is null || hostType == HandshakeMessageHostTypes.TestHost) &&
+            handshakeMessage.Properties.TryGetValue(HandshakeMessagePropertyNames.TargetFramework, out string? targetFramework) &&
+            !string.IsNullOrWhiteSpace(targetFramework))
+        {
+            Volatile.Write(ref _targetFramework, targetFramework);
         }
 
         if (hostType == HandshakeMessageHostTypes.TestHost)
@@ -133,12 +171,20 @@ internal sealed class TestApplicationHandler
             var handshakeInfo = _handshakeInfo.Value;
             _output.AssemblyRunStarted(
                 _module.TargetPath,
-                handshakeInfo.TargetFramework,
+                _targetFramework,
                 handshakeInfo.Architecture,
                 handshakeInfo.ExecutionId,
                 instanceId!,
                 attemptNumber,
-                _testApplicationSettings with { LegacyRetryEnabled = _retryEnabled });
+                _testApplicationSettings with { LegacyRetryEnabled = _retryEnabled },
+                handshakeInfo.RuntimeFramework);
+
+            if (_progressTracker is not null && _progressModule is not null
+                && _progressTracker.OnTestHostHandshake(_progressModule, instanceId!, attemptNumber))
+            {
+                // A new attempt starts again from zero: do not keep showing the previous attempt's units.
+                _output.NotifyModuleProgress(handshakeInfo.ExecutionId, units: null);
+            }
         }
 
         // Validate the optional ExecutionMode property last (after AssemblyRunStarted) so that any
@@ -167,6 +213,15 @@ internal sealed class TestApplicationHandler
             _retryEnabled = true;
         }
 
+        if (hostType == HandshakeMessageHostTypes.TestHostOrchestrator && _progressTracker is not null && _progressModule is not null)
+        {
+            // Every orchestrator, known or not, launches child hosts: the number of instances of the module is
+            // no longer known, so it cannot take part in the run-wide percentage. Only retry runs its attempts in order.
+            handshakeMessage.Properties.TryGetValue(HandshakeMessagePropertyNames.OrchestratorFeature, out string? progressOrchestratorFeature);
+            _progressTracker.OnOrchestratorHandshake(
+                _progressModule,
+                sequentialAttempts: string.Equals(progressOrchestratorFeature, RetryOrchestratorFeature, StringComparison.Ordinal));
+        }
         if (hostType != HandshakeMessageHostTypes.TestHost)
         {
             bool isAffectedTestsOrchestrator = hostType == HandshakeMessageHostTypes.TestHostOrchestrator &&
@@ -190,9 +245,22 @@ internal sealed class TestApplicationHandler
 
             _artifactPostProcessingManager?.RecordCapabilities(
                 _module,
-                _module.TargetFramework ?? tfm,
+                _targetFramework,
                 arch,
                 handshakeMessage);
+        }
+
+        if (TestApplication.SupportsCoverageSummary(handshakeMessage))
+        {
+            if (_options.IsArtifactPostProcessing)
+            {
+                _postProcessorSupportsCoverageSummary = true;
+            }
+            else if (handshakeMessage.Properties.TryGetValue(HandshakeMessagePropertyNames.InstanceId, out string? coverageInstanceId)
+                && !string.IsNullOrWhiteSpace(coverageInstanceId))
+            {
+                _coverageSummaryInstances.Add(coverageInstanceId);
+            }
         }
 
         return true;
@@ -380,7 +448,7 @@ internal sealed class TestApplicationHandler
 
         foreach (var testResult in testResultMessage.SuccessfulTestMessages)
         {
-            _output.TestCompleted(_module.TargetPath, handshakeInfo.TargetFramework, handshakeInfo.Architecture, handshakeInfo.ExecutionId,
+            _output.TestCompleted(_module.TargetPath, _targetFramework, handshakeInfo.Architecture, handshakeInfo.ExecutionId,
                 instanceId,
                 ValidateRequiredMessageProperty(testResult.Uid, nameof(SuccessfulTestResultMessage.Uid), nameof(SuccessfulTestResultMessage)),
                 ValidateRequiredMessageProperty(testResult.DisplayName, nameof(SuccessfulTestResultMessage.DisplayName), nameof(SuccessfulTestResultMessage)),
@@ -396,7 +464,7 @@ internal sealed class TestApplicationHandler
 
         foreach (var testResult in testResultMessage.FailedTestMessages)
         {
-            _output.TestCompleted(_module.TargetPath, handshakeInfo.TargetFramework, handshakeInfo.Architecture, handshakeInfo.ExecutionId,
+            _output.TestCompleted(_module.TargetPath, _targetFramework, handshakeInfo.Architecture, handshakeInfo.ExecutionId,
                 instanceId,
                 ValidateRequiredMessageProperty(testResult.Uid, nameof(FailedTestResultMessage.Uid), nameof(FailedTestResultMessage)),
                 ValidateRequiredMessageProperty(testResult.DisplayName, nameof(FailedTestResultMessage.DisplayName), nameof(FailedTestResultMessage)),
@@ -453,7 +521,7 @@ internal sealed class TestApplicationHandler
         {
             _output.TestInProgress(
                 _module.TargetPath,
-                handshakeInfo.TargetFramework,
+                _targetFramework,
                 handshakeInfo.Architecture,
                 handshakeInfo.ExecutionId,
                 instanceId,
@@ -504,33 +572,70 @@ internal sealed class TestApplicationHandler
 
             if (_artifactPostProcessingInvocation is not null)
             {
+                _output.CoverageArtifactReplaced(fullPath);
                 _artifactPostProcessingInvocation.RecordOutput(
                     _module,
-                    handshakeInfo.TargetFramework,
+                    _targetFramework,
                     handshakeInfo.Architecture,
                     handshakeInfo.ExecutionId,
-                    artifact with { FullPath = fullPath });
+                    artifact with
+                    {
+                        FullPath = fullPath,
+                        CoverageSummary = _postProcessorSupportsCoverageSummary ? artifact.CoverageSummary : null,
+                    });
             }
             else
             {
                 _artifactPostProcessingManager?.RecordArtifact(
                     _module,
-                    // The handshake describes the running framework, not the assembly's target.
-                    // A --test-modules run may roll forward or target a platform-specific TFM.
-                    _module.TargetFramework,
+                    _targetFramework,
                     handshakeInfo.Architecture,
                     handshakeInfo.ExecutionId,
                     artifact with { FullPath = fullPath },
                     _reportedModulePath);
                 _output.ArtifactAdded(
                     outOfProcess: false,
-                    _module.TargetPath, handshakeInfo.TargetFramework, handshakeInfo.Architecture, handshakeInfo.ExecutionId,
-                    artifact.TestDisplayName, fullPath);
+                    _module.TargetPath, _targetFramework, handshakeInfo.Architecture, handshakeInfo.ExecutionId,
+                    artifact.TestDisplayName, fullPath, fileArtifactMessages.InstanceId, artifact.SessionUid);
             }
         }
     }
 
-    internal void OnSessionEventReceived(TestSessionEvent sessionEvent)
+    internal void OnCoverageSummaryReceived(CoverageSummaryMessages message)
+    {
+        if (_options.IsHelp)
+        {
+            throw new InvalidOperationException(string.Format(CliCommandStrings.UnexpectedMessageInHelpMode, nameof(CoverageSummaryMessages)));
+        }
+
+        if (!_handshakeInfo.HasValue)
+        {
+            throw new InvalidOperationException(string.Format(CliCommandStrings.UnexpectedMessageWithoutHandshake, nameof(CoverageSummaryMessages)));
+        }
+
+        if (!_receivedTestHostHandshake || _options.IsArtifactPostProcessing)
+        {
+            throw new InvalidOperationException(string.Format(CliCommandStrings.UnexpectedMessageWithoutTestHostHandshake, nameof(CoverageSummaryMessages)));
+        }
+
+        string executionId = ValidateRequiredMessageProperty(message.ExecutionId, nameof(CoverageSummaryMessages.ExecutionId), nameof(CoverageSummaryMessages));
+        string instanceId = ValidateRequiredMessageProperty(message.InstanceId, nameof(CoverageSummaryMessages.InstanceId), nameof(CoverageSummaryMessages));
+        if (executionId != _handshakeInfo.Value.ExecutionId)
+        {
+            throw new InvalidOperationException(string.Format(
+                CliCommandStrings.DotnetTestMismatchingExecutionId, executionId, nameof(CoverageSummaryMessages), _handshakeInfo.Value.ExecutionId));
+        }
+
+        if (!_coverageSummaryInstances.Contains(instanceId))
+        {
+            _output.WriteWarningMessage(CliCommandStrings.UnnegotiatedCoverageSummary);
+            return;
+        }
+
+        _output.CoverageSummaryAdded(_module.TargetPath, executionId, instanceId, message.Summaries);
+    }
+
+    internal void OnSessionEventReceived(TestSessionEvent sessionEvent, string? instanceId = null)
     {
         lock (_lock)
         {
@@ -573,6 +678,11 @@ internal sealed class TestApplicationHandler
             if (sessionEvent.SessionType == SessionEventTypes.TestSessionStart)
             {
                 IncreaseTestSessionStart(sessionUid);
+                _output.TestSessionStarted(sessionExecutionId, sessionUid, instanceId);
+                if (_progressModule is not null)
+                {
+                    _progressTracker!.OnSessionStarted(_progressModule, sessionUid);
+                }
             }
             else if (sessionEvent.SessionType == SessionEventTypes.TestSessionEnd)
             {
@@ -581,6 +691,12 @@ internal sealed class TestApplicationHandler
                 {
                     throw new InvalidOperationException(CliCommandStrings.UnexpectedTestSessionEnd);
                 }
+
+                _output.TestSessionEnded(sessionExecutionId, sessionUid, instanceId);
+                if (_progressModule is not null)
+                {
+                    _progressTracker!.OnSessionEnded(_progressModule, sessionUid);
+                }
             }
             else
             {
@@ -588,6 +704,90 @@ internal sealed class TestApplicationHandler
             }
         }
     }
+
+    /// <summary>
+    /// Whether the reply to this handshake should advertise that the SDK consumes <see cref="TestProgressSnapshot"/>.
+    /// Only a test host in run mode produces progress, and only when something shows it.
+    /// </summary>
+    internal bool ShouldAdvertiseTestProgress(HandshakeMessage handshakeMessage)
+        => _progressModule is not null
+            && handshakeMessage.Properties.TryGetValue(HandshakeMessagePropertyNames.HostType, out string? hostType)
+            && hostType == HandshakeMessageHostTypes.TestHost
+            && (!handshakeMessage.Properties.TryGetValue(HandshakeMessagePropertyNames.ExecutionMode, out string? executionMode)
+                || executionMode == HandshakeMessageExecutionModes.Run);
+
+    /// <summary>
+    /// Applies an optional progress snapshot. Progress is advisory, and the request loop treats any exception as an
+    /// unrecoverable protocol failure, so a malformed, stale or unexpected snapshot is ignored and traced, never fatal.
+    /// </summary>
+    internal void OnTestProgressReceived(TestProgressSnapshot snapshot)
+    {
+        try
+        {
+            if (Logger.TraceEnabled)
+            {
+                Logger.LogTrace($"TestProgressSnapshot: execution '{snapshot.ExecutionId}', instance '{snapshot.InstanceId}', session '{snapshot.SessionUid}', {snapshot.CompletedUnits}/{snapshot.TotalUnits}, sealed: {snapshot.IsPlanSealed}");
+            }
+
+            if (_progressTracker is null || _progressModule is null)
+            {
+                IgnoreTestProgress(snapshot, "progress is not enabled for this module");
+                return;
+            }
+
+            if (!_handshakeInfo.HasValue || !_receivedTestHostHandshake)
+            {
+                IgnoreTestProgress(snapshot, "no test host handshake was received");
+                return;
+            }
+
+            var handshakeInfo = _handshakeInfo.Value;
+            if (!string.Equals(snapshot.ExecutionId, handshakeInfo.ExecutionId, StringComparison.Ordinal))
+            {
+                IgnoreTestProgress(snapshot, $"its execution id does not match the handshake execution id '{handshakeInfo.ExecutionId}'");
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(snapshot.InstanceId)
+                || string.IsNullOrWhiteSpace(snapshot.SessionUid)
+                || snapshot.CompletedUnits is not { } completedUnits
+                || snapshot.TotalUnits is not { } totalUnits
+                || snapshot.IsPlanSealed is not { } isPlanSealed)
+            {
+                IgnoreTestProgress(snapshot, "a required field is missing");
+                return;
+            }
+
+            TestProgressSnapshotResult result = _progressTracker.OnSnapshot(
+                _progressModule,
+                snapshot.InstanceId,
+                snapshot.SessionUid,
+                completedUnits,
+                totalUnits,
+                isPlanSealed,
+                out TestProgressUnits? units);
+            switch (result)
+            {
+                case TestProgressSnapshotResult.Accepted:
+                    _output.NotifyModuleProgress(handshakeInfo.ExecutionId, units);
+                    break;
+
+                case TestProgressSnapshotResult.Unchanged:
+                    break;
+
+                default:
+                    IgnoreTestProgress(snapshot, result.ToString());
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogTrace($"Ignoring a test progress snapshot after an unexpected failure:\n{ex}");
+        }
+    }
+
+    private static void IgnoreTestProgress(TestProgressSnapshot snapshot, string reason)
+        => Logger.LogTrace($"Ignoring test progress snapshot (instance '{snapshot.InstanceId}', session '{snapshot.SessionUid}', {snapshot.CompletedUnits}/{snapshot.TotalUnits}, sealed: {snapshot.IsPlanSealed}): {reason}.");
 
     internal void OnAzureDevOpsLogReceived(AzureDevOpsLogMessage azureDevOpsLogMessage)
     {
@@ -599,6 +799,12 @@ internal sealed class TestApplicationHandler
         // lenient about missing/empty content (we simply skip it) instead of failing the run.
         if (!string.IsNullOrEmpty(azureDevOpsLogMessage.LogText))
         {
+            if (_output.ContextualModuleOutput)
+            {
+                WriteModuleMessage(azureDevOpsLogMessage.LogText);
+                return;
+            }
+
             // WriteMessage appends the payload verbatim without a trailing newline (the process-output streaming
             // path supplies its own newlines). An Azure DevOps logging command must sit on its own line to be
             // recognized, so terminate the line here without otherwise altering the payload.
@@ -615,6 +821,18 @@ internal sealed class TestApplicationHandler
         // a handshake and we stay lenient about missing content.
         if (string.IsNullOrEmpty(displayMessage.Text))
         {
+            return;
+        }
+
+        if (_output.ContextualModuleOutput)
+        {
+            SystemConsoleColor? color = displayMessage.Level switch
+            {
+                DisplayMessageLevels.Warning => new SystemConsoleColor { ConsoleColor = ConsoleColor.Yellow },
+                DisplayMessageLevels.Error => new SystemConsoleColor { ConsoleColor = ConsoleColor.Red },
+                _ => null,
+            };
+            WriteModuleMessage(displayMessage.Text, color);
             return;
         }
 
@@ -676,7 +894,64 @@ internal sealed class TestApplicationHandler
     {
         if (!string.IsNullOrEmpty(text))
         {
-            _output.WriteMessage(text);
+            if (_output.ContextualModuleOutput)
+            {
+                WriteModuleMessage(text);
+            }
+            else
+            {
+                _output.WriteMessage(text);
+            }
+        }
+    }
+
+    internal void WriteLiveMessage(string text)
+    {
+        if (_output.ContextualModuleOutput)
+        {
+            WriteModuleMessage(text, cancellationToken: _liveOutputToken);
+        }
+        else
+        {
+            WriteMessage(text);
+        }
+    }
+
+    internal void CloseLiveOutput(bool timedOut)
+    {
+        if (_liveOutputCancellation is null || Interlocked.Exchange(ref _liveOutputClosed, 1) != 0)
+        {
+            return;
+        }
+
+        _liveOutputCancellation.Cancel();
+        try
+        {
+            if (timedOut)
+            {
+                WriteModuleMessage(CliCommandStrings.TestApplicationOutputStreamTimeout);
+            }
+        }
+        finally
+        {
+            _liveOutputCancellation.Dispose();
+        }
+    }
+
+    private void WriteModuleMessage(string text, SystemConsoleColor? color = null, CancellationToken cancellationToken = default) =>
+        _output.WriteModuleMessage(
+            _module.TargetPath ?? _module.ProjectFullPath ?? string.Empty,
+            Volatile.Read(ref _targetFramework),
+            Volatile.Read(ref _architecture),
+            text,
+            color,
+            cancellationToken);
+
+    internal void ReleaseInvocationLifetimeWorker()
+    {
+        if (_receivedTestHostHandshake && _handshakeInfo.HasValue)
+        {
+            _output.ReleaseInvocationLifetimeWorker(_handshakeInfo.Value.ExecutionId);
         }
     }
 
@@ -715,8 +990,9 @@ internal sealed class TestApplicationHandler
         {
             _output.AssemblyRunNotSelected(
                 _module.TargetPath ?? _module.ProjectFullPath ?? string.Empty,
-                _handshakeInfo?.TargetFramework ?? _module.TargetFramework,
-                _handshakeInfo?.Architecture);
+                _targetFramework,
+                _handshakeInfo?.Architecture,
+                _handshakeInfo?.RuntimeFramework);
         }
 
         LogTestProcessExit(exitCode, outputData, errorData);
