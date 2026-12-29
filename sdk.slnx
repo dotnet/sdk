@@ -142,6 +142,9 @@
     <Project Path="src/Microsoft.CodeAnalysis.NetAnalyzers/tools/GenerateDocumentationAndConfigFiles/GenerateDocumentationAndConfigFiles.csproj" />
   </Folder>
   <Folder Name="/src/RazorSdk/" />
+  <Folder Name="/src/RazorSdk/ApplicationPartsGenerator/">
+    <Project Path="src/RazorSdk/ApplicationPartsGenerator/Microsoft.NET.Sdk.Razor.ApplicationPartsGenerator.csproj" />
+  </Folder>
   <Folder Name="/src/RazorSdk/Sdk/">
     <File Path="src/RazorSdk/Sdk/Sdk.props" />
     <File Path="src/RazorSdk/Sdk/Sdk.targets" />

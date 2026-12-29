@@ -19,7 +19,15 @@ Copyright (c) .NET Foundation. All rights reserved.
   <PropertyGroup>
     <GenerateMvcApplicationPartsAssemblyAttributes Condition="'$(GenerateMvcApplicationPartsAssemblyAttributes)' == '' AND '$(OutputType)' == 'Exe'">true</GenerateMvcApplicationPartsAssemblyAttributes>
 
-    <CoreCompileDependsOn Condition="'$(GenerateMvcApplicationPartsAssemblyAttributes)' == 'true' AND '$(DesignTimeBuild)' != 'true'">
+    <!--
+      C# and Visual Basic projects use a source generator, which also runs in design-time builds and the IDE.
+      Other languages (F#) use the _DiscoverMvcApplicationParts target, which only runs in full builds.
+      Set UseMvcApplicationPartsSourceGenerator to false to use the target for C# and Visual Basic too.
+    -->
+    <UseMvcApplicationPartsSourceGenerator Condition="'$(UseMvcApplicationPartsSourceGenerator)' == '' AND ('$(Language)' == 'C#' OR '$(Language)' == 'VB')">true</UseMvcApplicationPartsSourceGenerator>
+    <_MvcApplicationPartsSourceGeneratorAssembly>$(RazorSdkDirectoryRoot)analyzers\Microsoft.NET.Sdk.Razor.ApplicationPartsGenerator.dll</_MvcApplicationPartsSourceGeneratorAssembly>
+
+    <CoreCompileDependsOn Condition="'$(GenerateMvcApplicationPartsAssemblyAttributes)' == 'true' AND '$(UseMvcApplicationPartsSourceGenerator)' != 'true' AND '$(DesignTimeBuild)' != 'true'">
       _DiscoverMvcApplicationParts;
       $(CoreCompileDependsOn);
     </CoreCompileDependsOn>
@@ -28,6 +36,10 @@ Copyright (c) .NET Foundation. All rights reserved.
     <_MvcApplicationPartCacheFile>$(IntermediateOutputPath)$(TargetName).MvcApplicationPartsAssemblyInfo.cache</_MvcApplicationPartCacheFile>
   </PropertyGroup>
 
+  <ItemGroup Condition="'$(GenerateMvcApplicationPartsAssemblyAttributes)' == 'true' AND '$(UseMvcApplicationPartsSourceGenerator)' == 'true'">
+    <Analyzer Include="$(_MvcApplicationPartsSourceGeneratorAssembly)" />
+  </ItemGroup>
+
   <Target
     Name="_DiscoverMvcApplicationParts"
     Inputs="$(ProjectAssetsFile);$(MSBuildAllProjects)"
@@ -35,6 +47,7 @@ Copyright (c) .NET Foundation. All rights reserved.
     DependsOnTargets="ResolveAssemblyReferences">
 
     <ItemGroup>
+      <!-- Keep in sync with MvcAssemblyNames in src/RazorSdk/ApplicationPartsGenerator/MvcApplicationPartsResolver.cs. -->
       <_MvcAssemblyName Include="Microsoft.AspNetCore.Mvc" />
       <_MvcAssemblyName Include="Microsoft.AspNetCore.Mvc.Abstractions" />
       <_MvcAssemblyName Include="Microsoft.AspNetCore.Mvc.ApiExplorer" />

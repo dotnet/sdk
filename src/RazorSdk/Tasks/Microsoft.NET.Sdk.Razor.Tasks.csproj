@@ -46,6 +46,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The source generator is laid out under Sdks\Microsoft.NET.Sdk.Razor\analyzers, so build it before the layout is packed. -->
+    <ProjectReference Include="..\ApplicationPartsGenerator\Microsoft.NET.Sdk.Razor.ApplicationPartsGenerator.csproj"
+                      ReferenceOutputAssembly="false"
+                      Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <AdditionalContent Include="$(RazorSdkRoot)Targets\**\*.*">
       <Pack>true</Pack>
       <PackagePath>targets</PackagePath>

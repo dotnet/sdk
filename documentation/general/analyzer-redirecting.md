@@ -42,6 +42,7 @@ NetCoreAnalyzers\analyzers\dotnet\cs\System.Text.RegularExpressions.Generator.dl
 WindowsDesktopAnalyzers\analyzers\dotnet\System.Windows.Forms.Analyzers.dll
 SDKAnalyzers\Sdks\Microsoft.NET.Sdk\analyzers\Microsoft.CodeAnalysis.NetAnalyzers.dll
 WebSDKAnalyzers\Sdks\Microsoft.NET.Sdk.Web\analyzers\cs\Microsoft.AspNetCore.Analyzers.dll
+RazorSDKAnalyzers\Sdks\Microsoft.NET.Sdk.Razor\analyzers\Microsoft.NET.Sdk.Razor.ApplicationPartsGenerator.dll
 ```
 
 And metadata at `metadata.json`:
