@@ -121,6 +121,7 @@
         src/Common/CompileOptions.cs;
         src/Common/EnvironmentVariableNames.cs;
         src/Common/HotReloadKeyPair.cs;
+        src/Common/MSBuildUtilities.cs;
         src/Common/NuGetUtils.NuGet.cs;
         src/Common/VSHostObject.cs;
         src/Layout/redist/redist.csproj;
@@ -170,16 +171,21 @@
         src/Common/CompileOptions.cs;
         src/Common/EnvironmentVariableNames.cs;
         src/Common/HotReloadKeyPair.cs;
+        src/Common/MSBuildUtilities.cs;
         src/Common/NuGetUtils.NuGet.cs;
         src/Common/VSHostObject.cs;
+        src/Dotnet.Watch/HotReloadAgent.WebAssembly.Browser/**;
         src/Layout/redist/redist.csproj;
+        src/Layout/redist/targets/BundledManifests.targets;
         src/Layout/redist/targets/GenerateLayout.targets;
         src/RazorSdk/**;
+        src/Resolvers/Microsoft.NET.Sdk.WorkloadManifestReader/**;
         src/StaticWebAssetsSdk/**;
         src/Tasks/Common/**;
         src/Tasks/Microsoft.NET.Build.Tasks/**;
         src/WasmSdk/**;
         src/WebSdk/**;
+        src/Workloads/Manifests/**;
         test/Microsoft.NET.Sdk.StaticWebAssets.Tests/**;
         test/TestAssets/TestPackages/PackageLibraryDirectDependency/**;
         test/TestAssets/TestPackages/PackageLibraryNoStaticAssets/**;
@@ -231,6 +237,7 @@
         src/Common/CompileOptions.cs;
         src/Common/EnvironmentVariableNames.cs;
         src/Common/HotReloadKeyPair.cs;
+        src/Common/MSBuildUtilities.cs;
         src/Common/NuGetUtils.NuGet.cs;
         src/Common/VSHostObject.cs;
         src/Layout/redist/redist.csproj;

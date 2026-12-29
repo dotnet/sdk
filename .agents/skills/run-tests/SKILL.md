@@ -47,10 +47,13 @@ validation instead.
 
 ## Fall back for common unscoped areas
 
-When no `ConditionalTestScope` covers the changed paths, start with the project that
-owns the changed behavior. If a change crosses areas, run each relevant project
-separately so a failure identifies the affected area. This table is intentionally
-limited to common areas rather than being an exhaustive test-project catalog.
+When no `ConditionalTestScope` covers the changed paths, or when a scope matches only
+because it depends on a changed path owned by an unscoped area (such as CLI `Build` or
+`Publish` commands matching `WebSdk`, or `Microsoft.NET.Build.Tasks` matching `ILLink`),
+also run the project that owns the changed behavior from the table below. If a change
+crosses areas, run each relevant project separately so a failure identifies the affected
+area. This table is intentionally limited to common areas rather than being an exhaustive
+test-project catalog.
 
 | Change area | Primary test project |
 | --- | --- |
