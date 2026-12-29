@@ -1,5 +1,57 @@
 # Benchmark ledger
 
+## Save to answer
+
+18 projects, 802 sources, SDK 11.0.101, Linux x64, two CPUs, local ext4.
+The [feedback harness](../Feedback.cs) starts a watcher on a new workspace,
+atomically saves the shared method with a different return value each time
+and waits for the exact expected console output. Times in ms, one initial
+launch, one excluded warmup and 20 measured saves. All three series
+matched 141 files against SDK Rebuild.
+
+| Watcher | First answer | Save median | Save p95 |
+| --- | ---: | ---: | ---: |
+| [SDK watch, no Hot Reload](sdk-watch.csv) | 5,639 | 3,351 | 3,962 |
+| [FastBuild, 100 ms quiet period](dev100.csv) | 2,990 | 143 | 181 |
+| [FastBuild, 10 ms quiet period](dev10.csv) | 2,493 | 52 | 66 |
+
+Reproduce the current pair with `measure --feedback --rounds 20`, then
+add `--baseline watch`. Native filesystem notifications on both sides;
+exclude the earlier SDK pilot that inherited polling. The older 100 ms
+developer-loop sample was a separate pilot, not a paired control. The
+shorter delay reduces the normal wait but cannot guarantee a slow save
+has finished. Use ordinary atomic saves and avoid edits during builds.
+
+This is not the same baseline as `dotnet build -mt` below. The app exits
+between edits. The [SDK restart path](../../../src/Dotnet.Watch/dotnet-watch/Watch/DotNetWatcher.cs)
+requests reevaluation on process exit, then waits for a change. Both
+watchers launch a fresh process; neither exercises live updates. First
+answer includes watcher startup but not tool installation or the outer
+`dotnet fastbuild` command dispatch. The timer stops on output, not exit.
+See [decision 007](../decisions/007-developer-loop.md).
+
+## Concurrent replay
+
+Installed tool, 18 projects, 802 sources, SDK 11.0.101, Linux x64, two CPUs,
+local ext4. Default layout, 20 warm edits, median / p95 ms from request
+through checked app exit. Each paired run used `measure --journal --hosted
+--rounds 20 --edit api` (or `constant`, `body`), then added `--parallel`.
+
+| Change | Serial | Two workers | Compilations / copies per edit |
+| --- | ---: | ---: | ---: |
+| Unused API | [338 / 354](serial-api.csv) | [283 / 479](parallel-api.csv) | 18 / 102 |
+| Inlined constant | [337 / 351](serial-constant.csv) | [283 / 443](parallel-constant.csv) | 18 / 102 |
+| Shared body | [54 / 118](serial-body.csv) | [36 / 44](parallel-body.csv) | 1 / 36 |
+
+**Failed the gate.** Public edits improved 16% at the median, less than
+20%, and p95 regressed 26-35%. Keep serial by default. The body edit can't
+use two workers, so its difference is a warning about run-to-run variation,
+not evidence for a parallel speedup. All six runs matched 141 artifacts.
+`measure --check --projects 6 --files 12 --groups 2 --journal --hosted
+--parallel` also exercises a broken consumer: don't deploy the failed
+batch or compile the entry point, and recover on the next build.
+See [decision 008](../decisions/008-parallel.md).
+
 ## Source grouping
 
 Same 1,000-project input, 1,002 C# files and 998 calls from the entry point.
@@ -25,6 +77,25 @@ don't pick an optimum from this sweep. The original common-output series
 predates this iteration. File parity is with a forced SDK rebuild of the
 same migrated graph, **not** equality with the 1,000 original assemblies.
 See [decision 006](../decisions/006-grouping.md).
+
+### What if the changed method is inside a group?
+
+`--edit library` changes the answer returned by the first library. This keeps
+the reference assembly stable just like `body`, but the compiler has to emit
+the containing group. Only one project compiles and only two files deploy in
+each case. Same settings and 20 warm edits as above.
+
+| Groups | First use through exit (ms) | Build median / p95 (ms) | Through exit median / p95 (ms) |
+| ---: | ---: | ---: | ---: |
+| [1](g1-library.csv) | 1,457 | 173 / 273 | 218 / 336 |
+| [8](g8-library.csv) | 2,154 | 29 / 57 | 68 / 102 |
+| [32](g32-library.csv) | 3,860 | 17 / 23 | 56 / 80 |
+
+One big group gave the best first use and the worst local edit. **32 is
+the only tested count passing both the 10-second first-use and the 100 ms
+p95 gates for both kinds of body edit.** It had the worst constant result,
+so this isn't a universal recommendation. Optimize the distribution of
+edits, not just the number of projects.
 
 ## First use and warm use together
 

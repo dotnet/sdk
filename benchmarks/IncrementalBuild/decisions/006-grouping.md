@@ -12,9 +12,10 @@ Charge the migration to first use. Keep the original graph untouched.
 The [sweep](../results/README.md#source-grouping) meets both latency goals for
 some group counts, but the best first-use result isn't the best constant-edit
 result. The recurring shared edit is deliberately **outside** the merged
-libraries. A change inside one now recompiles more source. Before recommending
-partitions, measure edits inside groups and choose boundaries by change
-frequency, dependency fanout and assembly constraints, not just file count.
+libraries. A [follow-up inside a group](../results/README.md#what-if-the-changed-method-is-inside-a-group)
+raised p95 to 336 ms for the single group versus 80 ms with 32. Choose
+boundaries by change frequency, dependency fanout and assembly constraints,
+not just file count.
 
 Grouping changes assembly identity, visibility of internals, name resolution,
 assembly attributes, initialization and reflection. A clean rebuild compares

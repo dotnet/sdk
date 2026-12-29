@@ -11,7 +11,7 @@ const string Help = """
       dotnet fastbuild dev [app.csproj] [--watch] [--run] [--scan] [--packages | --common-output] [--parallel]
       dotnet fastbuild group <app.csproj> <new directory> <group count>
       dotnet fastbuild measure --feedback [--baseline watch] [--projects N] [--files N] [--rounds N]
-      dotnet fastbuild measure [--projects N] [--files N] [--groups N] [--rounds N] [--edit body|api|constant]
+      dotnet fastbuild measure [--projects N] [--files N] [--groups N] [--rounds N] [--edit body|library|api|constant]
                                [--journal] [--hosted] [--common-output] [--parallel] [--check]
                                [--baseline default|mt|restore|fresh] [--profile <directory> [--collect <list>]]
       dotnet fastbuild report <results.csv> [more.csv ...]

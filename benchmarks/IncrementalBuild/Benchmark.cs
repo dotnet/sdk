@@ -31,7 +31,7 @@ internal static class Benchmark
                 case "--feedback": feedback = true; break;
                 case "--profile" when i + 1 < args.Length: profile = Path.GetFullPath(args[++i]); break;
                 case "--collect" when i + 1 < args.Length: collectors = args[++i].Split(','); break;
-                case "--edit" when i + 1 < args.Length && args[i + 1] is "body" or "api" or "constant":
+                case "--edit" when i + 1 < args.Length && args[i + 1] is "body" or "library" or "api" or "constant":
                     edit = args[++i];
                     break;
                 case "--hosted" or "--journal" or "--common-output" or "--parallel": switches.Add(args[i]); break;
@@ -116,10 +116,11 @@ internal static class Benchmark
             switch (edit)
             {
                 case "body": app.Edit(100 + i); break;
+                case "library": app.EditLibrary(100 + i); break;
                 case "api": app.Edit(1, extra: $"public static int Unused{i}() => 0;"); break;
                 case "constant": app.Edit(1, constant: 100 + i); break;
             }
-            Record(i, edit, "compile", edit == "body" ? 1 : app.Projects);
+            Record(i, edit, "compile", edit is "body" or "library" ? 1 : app.Projects);
         }
         foreach (var (name, values) in samples)
         {
@@ -135,7 +136,8 @@ internal static class Benchmark
             if (session != null)
             {
                 result = session.Request(mode, compilers);
-                if (name == "body" && result.Copies != (app.CommonOutput ? 2 : 2 * app.Projects))
+                if (name is "body" or "library" &&
+                    result.Copies != Comparison.ExpectedCopies(name, app.Projects, app.CommonOutput))
                 {
                     throw new InvalidDataException($"Unexpected deployment count: {result.Copies}.");
                 }

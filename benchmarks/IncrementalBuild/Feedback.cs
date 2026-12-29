@@ -66,7 +66,14 @@ internal static class Feedback
         }
         finally
         {
-            if (!child.HasExited)
+            if (sdk && !child.HasExited)
+            {
+                // The CLI can launch dotnet-watch as a separate process. Stopping
+                // only the wrapper leaves a watcher on the temporary workspace.
+                child.Kill(entireProcessTree: true);
+                child.WaitForExit();
+            }
+            else if (!child.HasExited)
             {
                 using var signal = Process.Start("kill", $"-TERM {child.Id}")!;
                 signal.WaitForExit();

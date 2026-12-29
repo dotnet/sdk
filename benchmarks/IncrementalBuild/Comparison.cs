@@ -11,6 +11,8 @@ internal static class Comparison
     private const string ThroughRunHeader = Header + ",through_run_ms";
     private const string TaggedHeader = ThroughRunHeader + ",files,layout,variant,rounds,sdk";
     internal const string CurrentHeader = TaggedHeader + ",original_projects,migration_ms";
+    internal static int ExpectedCopies(string edit, int projects, bool common) =>
+        common || projects == 1 ? 2 : edit == "library" ? 4 : 2 * projects;
     private sealed record Work(int Files, string Layout, string Sdk, int OriginalProjects);
     private sealed record Sample(decimal Build, decimal? ThroughRun);
     private sealed record Summary(int N, Stats Build, Stats? ThroughRun);
@@ -97,7 +99,7 @@ internal static class Comparison
         Sample Next(int round, string? expected)
         {
             line++;
-            string request = $"round {round}, case {expected ?? "body, api or constant"}";
+            string request = $"round {round}, case {expected ?? "body, library, api or constant"}";
             if (line > lines.Length)
             {
                 throw Error($"Truncated CSV: missing {request}.");
@@ -140,7 +142,7 @@ internal static class Comparison
                 throw Error("Workload metadata changed during the run.");
             }
             if (fields[0] != projects.ToString() || fields[1] != round.ToString() ||
-                (expected == null ? fields[2] is not ("body" or "api" or "constant") : fields[2] != expected))
+                (expected == null ? fields[2] is not ("body" or "library" or "api" or "constant") : fields[2] != expected))
             {
                 throw Error($"Expected {projects} projects, {request}.");
             }
@@ -172,10 +174,10 @@ internal static class Comparison
             }
             else
             {
-                int compilers = fields[2] switch { "noop" => 0, "body" => 1, _ => projects };
+                int compilers = fields[2] switch { "noop" => 0, "body" or "library" => 1, _ => projects };
                 int copies = Count(fields[6], "copies");
                 if (workload != null && (workload.Layout == "common" ? copies != 2 * compilers :
-                    fields[2] == "body" && copies != 2 * projects))
+                    fields[2] is "body" or "library" && copies != ExpectedCopies(fields[2], projects, false)))
                 {
                     throw Error($"Unexpected deployment count for {workload.Layout} layout.");
                 }

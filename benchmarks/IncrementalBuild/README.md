@@ -153,8 +153,10 @@ restore on an empty output tree, then `-mt --no-restore` for warm requests.
 The machine's compiler server, package and OS caches may be warm. Baselines launch
 the CLI per request, not an in-process engine. `--projects 1` uses one flat
 project. Use `--files` to change the number of generated library files.
-`--edit body` (default) changes one method; `api` changes an unused public
-method name and `constant` changes an inlined value. Each is a separate run.
+`--edit body` (default) changes the shared producer; `library` changes
+the first library method called by the app, inside a group if migrated.
+`api` changes an unused public method name and `constant` changes an
+inlined value. Each is a separate run.
 `wall_ms` ends at the build response. `through_run_ms` starts at the same
 instant and ends after launching the app with `dotnet`, waiting for exit
 and checking its answer. Neither includes writing the edit.
@@ -251,5 +253,7 @@ fallbacks, not just wins.
 - [004: Model observable values and measure the developer loop](decisions/004-observability.md)
 - [005: Request a common SDK output tree](decisions/005-common-output.md)
 - [006: Treat source grouping as migration](decisions/006-grouping.md)
+- [007: Deliver a local tool and measure the actual save loop](decisions/007-developer-loop.md)
+- [008: Keep concurrent compiler replay opt-in](decisions/008-parallel.md)
 
 See the [benchmark ledger](results/README.md) for raw data and tradeoffs.

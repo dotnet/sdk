@@ -11,6 +11,7 @@ internal sealed class Workload
     private readonly string _framework;
     private readonly int _factor;
     private int _expected;
+    private int _localDelta;
 
     public string Root { get; }
     public string Entry { get; }
@@ -22,7 +23,7 @@ internal sealed class Workload
     public int Files { get; }
     public string SdkVersion { get; }
     public bool CommonOutput { get; }
-    public string Expected => (_expected * _factor).ToString();
+    public string Expected => (_expected * _factor + _localDelta).ToString();
 
     public Workload(string workspace, int projects, int files, bool commonOutput, int groups)
     {
@@ -90,12 +91,24 @@ internal sealed class Workload
         }
     }
 
+    public void EditLibrary(int delta)
+    {
+        string path = Projects == 1 ? Path.Combine(Root, "App", "C0.cs") :
+            Path.Combine(Root, OriginalProjects == Projects ? "" : "Group0", "Library0", "C0.cs");
+        if (!File.Exists(path))
+        {
+            throw new FileNotFoundException("Expected the first library source.", path);
+        }
+        File.WriteAllText(path, $"public static class C0 {{ public static int F() => Value.Read() + Value.K + {delta}; }}");
+        _localDelta = delta;
+    }
+
     public void Verify()
     {
         string actual = Run("dotnet", [Path.Combine(Output, "App.dll")]).Trim();
         if (actual != Expected)
         {
-            throw new InvalidDataException($"Expected {_expected * _factor}, got {actual}");
+            throw new InvalidDataException($"Expected {Expected}, got {actual}");
         }
     }
 
