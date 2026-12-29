@@ -36,7 +36,8 @@ namespace Microsoft.CodeAnalysis.Tools.Workspaces
                 }
 
                 var additionalFilePaths = filePaths
-                    .Where(FormatterUtilities.IsAdditionalFormattableFilePath)
+                    .Where(path => FormatterUtilities.IsAdditionalFormattableFilePath(path) &&
+                        (!fileMatcher.IsDefaultInclude || !IsIgnoredAdditionalFilePath(absoluteFolderPath, path)))
                     .ToImmutableArray();
 
                 if (!additionalFilePaths.IsEmpty)
@@ -113,6 +114,37 @@ namespace Microsoft.CodeAnalysis.Tools.Workspaces
 
                     return filePaths.ToImmutable();
                 }
+            }
+
+            private static bool IsIgnoredAdditionalFilePath(string rootFolderPath, string filePath)
+            {
+                var fileName = Path.GetFileName(filePath);
+                if (fileName.Contains(".min.", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
+                var relativePath = Path.GetRelativePath(rootFolderPath, filePath);
+                var segments = relativePath.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                for (var i = 0; i < segments.Length - 1; i++)
+                {
+                    var segment = segments[i];
+                    if (string.Equals(segment, "node_modules", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(segment, "bin", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(segment, "obj", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+
+                    if (i + 1 < segments.Length - 1 &&
+                        string.Equals(segment, "wwwroot", StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(segments[i + 1], "lib", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
             }
         }
     }

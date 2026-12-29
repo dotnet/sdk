@@ -7,12 +7,25 @@ using Microsoft.Extensions.Logging;
 
 namespace Microsoft.CodeAnalysis.Tools.Formatters
 {
+    internal enum BraceLanguageKind
+    {
+        Css,
+        Scss,
+        Script,
+    }
+
     /// <summary>
     /// Formats CSS (.css), SCSS (.scss), JavaScript (.js, .jsx, .mjs, .cjs), and TypeScript (.ts, .tsx, .mts, .cts)
     /// documents according to .editorconfig indentation settings.
     /// </summary>
     internal sealed class BraceLanguageDocumentFormatter : DocumentFormatter
     {
+        private static readonly HashSet<string> s_regexPrecedingKeywords = new(StringComparer.Ordinal)
+        {
+            "return", "throw", "case", "delete", "void", "typeof",
+            "in", "instanceof", "new", "yield", "await", "else", "do", "of"
+        };
+
         protected override string FormatWarningDescription => Resources.Fix_whitespace_formatting;
 
         public override string Name => "WHITESPACE";
@@ -26,17 +39,37 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
             ILogger logger,
             CancellationToken cancellationToken)
         {
-            if (!FormatterUtilities.IsStyleSheetOrScriptDocument(document))
+            if (!FormatterUtilities.IsStyleSheetOrScriptDocument(document) ||
+                !FormattingOptionsHelper.TryGetIndentUnit(analyzerConfigOptions, out var indentUnit))
             {
                 return Task.FromResult(sourceText);
             }
 
-            var isScript = FormatterUtilities.IsScriptDocument(document);
-            var indentUnit = FormattingOptionsHelper.GetIndentUnit(analyzerConfigOptions);
+            var languageKind = GetLanguageKind(document.FilePath);
             var lineEnding = FormattingOptionsHelper.GetLineEnding(analyzerConfigOptions, sourceText);
 
-            var formatted = FormatBraceLanguage(sourceText, indentUnit, lineEnding, isScript, cancellationToken);
+            var formatted = FormatBraceLanguage(sourceText, indentUnit, lineEnding, languageKind, cancellationToken);
             return Task.FromResult(formatted);
+        }
+
+        internal static BraceLanguageKind GetLanguageKind(string? filePath)
+        {
+            if (filePath is null)
+            {
+                return BraceLanguageKind.Script;
+            }
+
+            if (filePath.EndsWith(".css", StringComparison.OrdinalIgnoreCase))
+            {
+                return BraceLanguageKind.Css;
+            }
+
+            if (filePath.EndsWith(".scss", StringComparison.OrdinalIgnoreCase))
+            {
+                return BraceLanguageKind.Scss;
+            }
+
+            return BraceLanguageKind.Script;
         }
 
         internal static SourceText FormatBraceLanguage(
@@ -44,6 +77,19 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
             string indentUnit,
             string lineEnding,
             bool isScript,
+            CancellationToken cancellationToken)
+            => FormatBraceLanguage(
+                sourceText,
+                indentUnit,
+                lineEnding,
+                isScript ? BraceLanguageKind.Script : BraceLanguageKind.Scss,
+                cancellationToken);
+
+        internal static SourceText FormatBraceLanguage(
+            SourceText sourceText,
+            string indentUnit,
+            string lineEnding,
+            BraceLanguageKind languageKind,
             CancellationToken cancellationToken)
         {
             var lineCount = sourceText.Lines.Count;
@@ -57,28 +103,41 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
 
             var sb = new StringBuilder(sourceText.Length);
             var depth = 0;
-            var indentStack = new Stack<int>();
+            var indentStack = new Stack<(int contribution, int lineIndex, int actualLineIndent)>();
+            var templateBraceDepths = new Stack<int>();
             var inBlockComment = false;
-            var inTemplateLiteral = false;
             var previousWasBlank = false;
             var wroteAnyLine = false;
+            var previousTrimmed = string.Empty;
 
             for (var i = 0; i < contentLineCount; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
                 var rawLine = sourceText.Lines[i].ToString();
+                var wasInTemplateText = IsInTemplateText(templateBraceDepths);
                 var trimmedEnd = rawLine.TrimEnd(' ', '\t');
                 var trimmed = trimmedEnd.TrimStart(' ', '\t');
 
-                if (trimmed.Length == 0)
+                if (wasInTemplateText)
                 {
-                    if (inTemplateLiteral)
+                    // Preserve template literal lines verbatim (including blank lines and trailing spaces)
+                    sb.Append(rawLine);
+                    ScanLine(trimmed, i, languageKind, ref inBlockComment, templateBraceDepths, indentStack, ref depth);
+
+                    if (i < contentLineCount - 1 || hasTrailingNewline)
                     {
                         sb.Append(lineEnding);
-                        wroteAnyLine = true;
                     }
-                    else if (wroteAnyLine && !previousWasBlank)
+
+                    previousWasBlank = false;
+                    wroteAnyLine = true;
+                    continue;
+                }
+
+                if (trimmed.Length == 0)
+                {
+                    if (wroteAnyLine && !previousWasBlank)
                     {
                         sb.Append(lineEnding);
                         previousWasBlank = true;
@@ -88,21 +147,6 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
                 }
 
                 previousWasBlank = false;
-
-                if (inTemplateLiteral)
-                {
-                    // Preserve exact content inside multi-line template literals
-                    sb.Append(trimmedEnd);
-                    (inBlockComment, inTemplateLiteral, _) = ScanLine(trimmed, isScript, inBlockComment, inTemplateLiteral, indentStack, ref depth);
-
-                    if (i < contentLineCount - 1 || hasTrailingNewline)
-                    {
-                        sb.Append(lineEnding);
-                    }
-
-                    wroteAnyLine = true;
-                    continue;
-                }
 
                 if (inBlockComment)
                 {
@@ -115,7 +159,7 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
 
                     sb.Append(trimmed);
 
-                    (inBlockComment, inTemplateLiteral, _) = ScanLine(trimmed, isScript, inBlockComment, inTemplateLiteral, indentStack, ref depth);
+                    ScanLine(trimmed, i, languageKind, ref inBlockComment, templateBraceDepths, indentStack, ref depth);
 
                     if (i < contentLineCount - 1 || hasTrailingNewline)
                     {
@@ -123,16 +167,43 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
                     }
 
                     wroteAnyLine = true;
+                    previousTrimmed = trimmed;
                     continue;
                 }
 
                 var depthBeforeLine = depth;
-                (inBlockComment, inTemplateLiteral, var leadingDepthReduction) =
-                    ScanLine(trimmed, isScript, inBlockComment, inTemplateLiteral, indentStack, ref depth);
-                var lineIndent = Math.Max(0, depthBeforeLine - leadingDepthReduction);
+                var existingIndent = GetLeadingWhitespace(rawLine);
+                var existingIndentLevel = GetIndentLevel(existingIndent, indentUnit);
+                var (leadingDepthReduction, poppedOpenerIndent) = ScanLine(
+                    trimmed,
+                    i,
+                    languageKind,
+                    ref inBlockComment,
+                    templateBraceDepths,
+                    indentStack,
+                    ref depth,
+                    existingIndentLevel);
 
-                sb.Append(FormattingOptionsHelper.RepeatIndent(indentUnit, lineIndent));
-                sb.Append(trimmed);
+                // If this line opened a multi-line template literal, preserve trailing spaces on the opening line.
+                var endsInTemplateText = IsInTemplateText(templateBraceDepths);
+                var lineBody = endsInTemplateText ? rawLine.TrimStart(' ', '\t') : trimmed;
+
+                var lineIndent = Math.Max(0, depthBeforeLine - leadingDepthReduction);
+                if (poppedOpenerIndent > lineIndent)
+                {
+                    lineIndent = poppedOpenerIndent;
+                }
+
+                if (ShouldPreserveRelativeIndent(languageKind, previousTrimmed, trimmed, existingIndent, indentUnit, lineIndent))
+                {
+                    sb.Append(existingIndent);
+                    sb.Append(lineBody);
+                }
+                else
+                {
+                    sb.Append(FormattingOptionsHelper.RepeatIndent(indentUnit, lineIndent));
+                    sb.Append(lineBody);
+                }
 
                 if (i < contentLineCount - 1 || hasTrailingNewline)
                 {
@@ -140,6 +211,7 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
                 }
 
                 wroteAnyLine = true;
+                previousTrimmed = trimmed;
             }
 
             var newText = sb.ToString();
@@ -151,16 +223,106 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
             return SourceText.From(newText, sourceText.Encoding, sourceText.ChecksumAlgorithm);
         }
 
-        private static (bool inBlockComment, bool inTemplateLiteral, int leadingDepthReduction) ScanLine(
-            string line,
-            bool isScript,
-            bool inBlockComment,
-            bool inTemplateLiteral,
-            Stack<int> indentStack,
-            ref int depth)
+        private static bool IsInTemplateText(Stack<int> templateBraceDepths)
+            => templateBraceDepths.Count > 0 && templateBraceDepths.Peek() == 0;
+
+        private static string GetLeadingWhitespace(string rawLine)
         {
+            var len = 0;
+            while (len < rawLine.Length && rawLine[len] is ' ' or '\t')
+            {
+                len++;
+            }
+
+            return len == 0 ? string.Empty : rawLine[..len];
+        }
+
+        private static int GetIndentLevel(string existingIndent, string indentUnit)
+        {
+            if (existingIndent.Length == 0)
+            {
+                return 0;
+            }
+
+            var indentUnitWidth = indentUnit == "\t" ? 4 : indentUnit.Length;
+            var columns = 0;
+            foreach (var ch in existingIndent)
+            {
+                columns += ch == '\t' ? indentUnitWidth : 1;
+            }
+
+            return columns / indentUnitWidth;
+        }
+
+        private static bool ShouldPreserveRelativeIndent(
+            BraceLanguageKind languageKind,
+            string previousTrimmed,
+            string currentTrimmed,
+            string existingIndent,
+            string indentUnit,
+            int lineIndent)
+        {
+            if (existingIndent.Length == 0)
+            {
+                return false;
+            }
+
+            var indentUnitWidth = indentUnit == "\t" ? 4 : indentUnit.Length;
+            var expectedColumns = lineIndent * indentUnitWidth;
+            var existingColumns = 0;
+            foreach (var ch in existingIndent)
+            {
+                existingColumns += ch == '\t' ? indentUnitWidth : 1;
+            }
+
+            if (existingColumns <= expectedColumns)
+            {
+                return false;
+            }
+
+            if (languageKind == BraceLanguageKind.Script)
+            {
+                // Preserve JSX/TSX tag nesting, case bodies, unbraced control flow, and chained calls
+                if (currentTrimmed.StartsWith('<') ||
+                    currentTrimmed.StartsWith('.') ||
+                    previousTrimmed.EndsWith(':') ||
+                    previousTrimmed.EndsWith(')') ||
+                    string.Equals(previousTrimmed, "else", StringComparison.Ordinal) ||
+                    string.Equals(previousTrimmed, "do", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+            else
+            {
+                // Preserve multi-line CSS/SCSS property values
+                if (previousTrimmed.Contains(':', StringComparison.Ordinal) &&
+                    !previousTrimmed.EndsWith(';') &&
+                    !previousTrimmed.EndsWith('{'))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static (int leadingDepthReduction, int poppedOpenerIndent) ScanLine(
+            string line,
+            int lineIndex,
+            BraceLanguageKind languageKind,
+            ref bool inBlockComment,
+            Stack<int> templateBraceDepths,
+            Stack<(int contribution, int lineIndex, int actualLineIndent)> indentStack,
+            ref int depth,
+            int existingIndentLevel = 0)
+        {
+            var isScript = languageKind == BraceLanguageKind.Script;
+            var supportsLineComments = languageKind != BraceLanguageKind.Css;
             var leadingDepthReduction = 0;
-            var readingLeadingClosers = !inBlockComment && !inTemplateLiteral;
+            var poppedOpenerIndent = -1;
+            var depthBeforeLine = depth;
+            var readingLeadingClosers = !inBlockComment && !IsInTemplateText(templateBraceDepths);
             var lineAddedIndent = false;
             var inSingleQuote = false;
             var inDoubleQuote = false;
@@ -183,7 +345,7 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
                     continue;
                 }
 
-                if (inTemplateLiteral)
+                if (IsInTemplateText(templateBraceDepths))
                 {
                     if (ch == '\\')
                     {
@@ -191,9 +353,18 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
                         continue;
                     }
 
+                    if (ch == '$' && i + 1 < line.Length && line[i + 1] == '{')
+                    {
+                        // Enter expression mode inside ${...}
+                        templateBraceDepths.Push(1);
+                        canStartRegex = true;
+                        i++;
+                        continue;
+                    }
+
                     if (ch == '`')
                     {
-                        inTemplateLiteral = false;
+                        templateBraceDepths.Pop();
                         canStartRegex = false;
                     }
 
@@ -263,9 +434,30 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
                 {
                     if (ch is '}' or ']' or ')')
                     {
-                        var popped = indentStack.Count > 0 ? indentStack.Pop() : 0;
-                        depth = Math.Max(0, depth - popped);
-                        leadingDepthReduction += popped;
+                        if (ch == '}' && templateBraceDepths.Count > 0 && templateBraceDepths.Peek() > 0)
+                        {
+                            var remaining = templateBraceDepths.Pop() - 1;
+                            if (remaining > 0)
+                            {
+                                templateBraceDepths.Push(remaining);
+                            }
+
+                            canStartRegex = false;
+                            continue;
+                        }
+
+                        if (indentStack.Count > 0)
+                        {
+                            var (popped, openLine, openerActualIndent) = indentStack.Pop();
+                            depth = Math.Max(0, depth - popped);
+                            leadingDepthReduction += popped;
+                            poppedOpenerIndent = openerActualIndent;
+                            if (popped == 1 && openLine == lineIndex)
+                            {
+                                lineAddedIndent = false;
+                            }
+                        }
+
                         canStartRegex = false;
                         continue;
                     }
@@ -278,8 +470,22 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
                     readingLeadingClosers = false;
                 }
 
-                // Line comment
-                if (ch == '/' && i + 1 < line.Length && line[i + 1] == '/')
+                // CSS/SCSS url(...) — skip contents so unquoted https:// is not treated as a comment
+                if (!isScript &&
+                    (ch == 'u' || ch == 'U') &&
+                    line.AsSpan(i).StartsWith("url(", StringComparison.OrdinalIgnoreCase) &&
+                    (i == 0 || !IsIdentifierChar(line[i - 1])))
+                {
+                    var urlEnd = FindUrlClose(line, i + 4);
+                    if (urlEnd >= 0)
+                    {
+                        i = urlEnd;
+                        continue;
+                    }
+                }
+
+                // Line comment (not valid in plain CSS)
+                if (supportsLineComments && ch == '/' && i + 1 < line.Length && line[i + 1] == '/')
                 {
                     break;
                 }
@@ -314,36 +520,112 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
 
                 if (isScript && ch == '`')
                 {
-                    inTemplateLiteral = true;
+                    templateBraceDepths.Push(0);
                     continue;
                 }
 
                 if (ch is '{' or '[' or '(')
                 {
+                    if (ch == '{' && templateBraceDepths.Count > 0 && templateBraceDepths.Peek() > 0)
+                    {
+                        templateBraceDepths.Push(templateBraceDepths.Pop() + 1);
+                        canStartRegex = true;
+                        continue;
+                    }
+
                     var contribution = lineAddedIndent ? 0 : 1;
-                    indentStack.Push(contribution);
+                    var openerIndent = Math.Max(depthBeforeLine - leadingDepthReduction, existingIndentLevel);
+                    indentStack.Push((contribution, lineIndex, openerIndent));
                     depth += contribution;
                     lineAddedIndent = true;
                     canStartRegex = true;
                 }
                 else if (ch is '}' or ']' or ')')
                 {
-                    var popped = indentStack.Count > 0 ? indentStack.Pop() : 0;
-                    depth = Math.Max(0, depth - popped);
-                    if (popped > 0 && indentStack.All(v => v == 0))
+                    if (ch == '}' && templateBraceDepths.Count > 0 && templateBraceDepths.Peek() > 0)
                     {
-                        lineAddedIndent = false;
+                        var remaining = templateBraceDepths.Pop() - 1;
+                        if (remaining > 0)
+                        {
+                            templateBraceDepths.Push(remaining);
+                        }
+
+                        canStartRegex = false;
+                        continue;
+                    }
+
+                    if (indentStack.Count > 0)
+                    {
+                        var (popped, openLine, _) = indentStack.Pop();
+                        depth = Math.Max(0, depth - popped);
+                        if (popped == 1 && openLine == lineIndex)
+                        {
+                            lineAddedIndent = false;
+                        }
                     }
 
                     canStartRegex = false;
                 }
+                else if (isScript && IsIdentifierStart(ch))
+                {
+                    var end = i + 1;
+                    while (end < line.Length && IsIdentifierChar(line[end]))
+                    {
+                        end++;
+                    }
+
+                    var ident = line[i..end];
+                    canStartRegex = s_regexPrecedingKeywords.Contains(ident);
+                    i = end - 1;
+                }
                 else if (!char.IsWhiteSpace(ch))
                 {
-                    canStartRegex = ch is '=' or ',' or ':' or ';' or '!' or '&' or '|' or '?' or '+' or '-' or '*' or '%' or '<' or '>';
+                    canStartRegex = ch is '=' or ',' or ':' or ';' or '!' or '&' or '|' or '?' or '+' or '-' or '*' or '%' or '<' or '>' or '~' or '^';
                 }
             }
 
-            return (inBlockComment, inTemplateLiteral, leadingDepthReduction);
+            return (leadingDepthReduction, poppedOpenerIndent);
+        }
+
+        private static bool IsIdentifierStart(char ch)
+            => char.IsLetter(ch) || ch is '_' or '$';
+
+        private static bool IsIdentifierChar(char ch)
+            => char.IsLetterOrDigit(ch) || ch is '_' or '$';
+
+        private static int FindUrlClose(string line, int startIndex)
+        {
+            var quote = '\0';
+            for (var i = startIndex; i < line.Length; i++)
+            {
+                var ch = line[i];
+                if (quote != '\0')
+                {
+                    if (ch == '\\')
+                    {
+                        i++;
+                        continue;
+                    }
+
+                    if (ch == quote)
+                    {
+                        quote = '\0';
+                    }
+
+                    continue;
+                }
+
+                if (ch is '\'' or '"')
+                {
+                    quote = ch;
+                }
+                else if (ch == ')')
+                {
+                    return i;
+                }
+            }
+
+            return -1;
         }
     }
 }

@@ -1,6 +1,7 @@
 // Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 
@@ -8,16 +9,30 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
 {
     internal static class FormattingOptionsHelper
     {
-        public static string GetIndentUnit(AnalyzerConfigOptions analyzerConfigOptions, int defaultIndentSize = 4)
+        public static bool TryGetIndentUnit(
+            AnalyzerConfigOptions analyzerConfigOptions,
+            [NotNullWhen(true)] out string? indentUnit,
+            int defaultIndentSize = 4)
         {
-            if (analyzerConfigOptions.TryGetValue("indent_style", out var indentStyle) &&
-                string.Equals(indentStyle, "tab", StringComparison.OrdinalIgnoreCase))
+            var hasIndentStyle = analyzerConfigOptions.TryGetValue("indent_style", out var indentStyle) &&
+                !string.Equals(indentStyle, "unset", StringComparison.OrdinalIgnoreCase);
+            var hasIndentSize = analyzerConfigOptions.TryGetValue("indent_size", out var indentSizeValue) &&
+                !string.Equals(indentSizeValue, "unset", StringComparison.OrdinalIgnoreCase);
+
+            if (!hasIndentStyle && !hasIndentSize)
             {
-                return "\t";
+                indentUnit = null;
+                return false;
+            }
+
+            if (hasIndentStyle && string.Equals(indentStyle, "tab", StringComparison.OrdinalIgnoreCase))
+            {
+                indentUnit = "\t";
+                return true;
             }
 
             var indentSize = defaultIndentSize;
-            if (analyzerConfigOptions.TryGetValue("indent_size", out var indentSizeValue))
+            if (hasIndentSize)
             {
                 if (string.Equals(indentSizeValue, "tab", StringComparison.OrdinalIgnoreCase))
                 {
@@ -34,8 +49,14 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
                 }
             }
 
-            return new string(' ', indentSize);
+            indentUnit = new string(' ', indentSize);
+            return true;
         }
+
+        public static string GetIndentUnit(AnalyzerConfigOptions analyzerConfigOptions, int defaultIndentSize = 4)
+            => TryGetIndentUnit(analyzerConfigOptions, out var indentUnit, defaultIndentSize)
+                ? indentUnit
+                : new string(' ', defaultIndentSize);
 
         public static string GetLineEnding(AnalyzerConfigOptions analyzerConfigOptions, SourceText sourceText)
         {

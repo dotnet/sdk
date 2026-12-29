@@ -133,5 +133,153 @@ export function matchItems(items: string[]) {
                 Directory.Delete(tempDir, recursive: true);
             }
         }
+
+        [TestMethod]
+        public void PreservesNestedIfBlocksAndRegexAfterReturn()
+        {
+            var input = """
+function f(x, s) {
+    if (x) {
+        return /[{]/.test(s);
+    }
+    return false;
+}
+""";
+
+            var result = BraceLanguageDocumentFormatter.FormatBraceLanguage(
+                SourceText.From(input),
+                indentUnit: "    ",
+                lineEnding: "\n",
+                BraceLanguageKind.Script,
+                TestContext.CancellationToken);
+
+            Assert.AreEqual(input, result.ToString());
+        }
+
+        [TestMethod]
+        public void PreservesCssUrlWithDoubleSlash()
+        {
+            var input = """
+.hero {
+  background: url(https://example.com/a.png);
+  color: #111;
+}
+.next {
+  margin: 0;
+}
+""";
+
+            var result = BraceLanguageDocumentFormatter.FormatBraceLanguage(
+                SourceText.From(input),
+                indentUnit: "  ",
+                lineEnding: "\n",
+                BraceLanguageKind.Css,
+                TestContext.CancellationToken);
+
+            Assert.AreEqual(input, result.ToString());
+        }
+
+        [TestMethod]
+        public void PreservesNestedTemplateLiteralsAndTrailingSpaces()
+        {
+            var input = "const html = `   \n  <ul>\n    ${items.map(i => `<li>${i}</li>`).join('')}\n  </ul>  \n`;\nconst after = 1;\n";
+
+            var result = BraceLanguageDocumentFormatter.FormatBraceLanguage(
+                SourceText.From(input),
+                indentUnit: "  ",
+                lineEnding: "\n",
+                BraceLanguageKind.Script,
+                TestContext.CancellationToken);
+
+            Assert.AreEqual(input, result.ToString());
+        }
+
+        [TestMethod]
+        public void PreservesWellFormattedJsxSwitchCaseUnbracedIfAndChains()
+        {
+            var input = """
+function render(items, flag) {
+  if (flag)
+    return null;
+  switch (items.length) {
+    case 1:
+      return (
+        <div>
+          <span>One</span>
+        </div>
+      );
+    default:
+      return fetch('/api')
+        .then(r => r.json());
+  }
+}
+""";
+
+            var result = BraceLanguageDocumentFormatter.FormatBraceLanguage(
+                SourceText.From(input),
+                indentUnit: "  ",
+                lineEnding: "\n",
+                BraceLanguageKind.Script,
+                TestContext.CancellationToken);
+
+            Assert.AreEqual(input, result.ToString());
+        }
+
+        [TestMethod]
+        public async Task FolderWorkspaceSkipsNodeModulesAndMinifiedFiles()
+        {
+            var tempDir = Path.Combine(Path.GetTempPath(), $"dotnet-format-skip-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(Path.Combine(tempDir, "node_modules", "pkg"));
+            Directory.CreateDirectory(Path.Combine(tempDir, "wwwroot", "lib"));
+            try
+            {
+                await File.WriteAllTextAsync(
+                    Path.Combine(tempDir, ".editorconfig"),
+                    """
+                    root = true
+
+                    [*.{js,css}]
+                    indent_style = space
+                    indent_size = 2
+                    """,
+                    TestContext.CancellationToken);
+
+                var vendorJs = Path.Combine(tempDir, "node_modules", "pkg", "index.js");
+                var originalVendor = "function a() {\nreturn 1;\n}\n";
+                await File.WriteAllTextAsync(vendorJs, originalVendor, TestContext.CancellationToken);
+
+                var libCss = Path.Combine(tempDir, "wwwroot", "lib", "site.css");
+                var originalLib = "body {\nmargin: 0;\n}\n";
+                await File.WriteAllTextAsync(libCss, originalLib, TestContext.CancellationToken);
+
+                var minJs = Path.Combine(tempDir, "app.min.js");
+                var originalMin = "function b(){\nreturn 2;\n}\n";
+                await File.WriteAllTextAsync(minJs, originalMin, TestContext.CancellationToken);
+
+                var appJs = Path.Combine(tempDir, "app.js");
+                await File.WriteAllTextAsync(appJs, "function c() {\nreturn 3;\n}\n", TestContext.CancellationToken);
+
+                var options = FormatOptions.Instance with
+                {
+                    WorkspaceFilePath = tempDir,
+                    WorkspaceType = WorkspaceType.Folder,
+                    FixCategory = FixCategory.Whitespace,
+                    SaveFormattedFiles = true,
+                };
+
+                var result = await CodeFormatter.FormatWorkspaceAsync(options, NullLogger.Instance, TestContext.CancellationToken);
+
+                Assert.AreEqual(0, result.ExitCode);
+                Assert.AreEqual(1, result.FilesFormatted);
+                Assert.AreEqual(originalVendor, await File.ReadAllTextAsync(vendorJs, TestContext.CancellationToken));
+                Assert.AreEqual(originalLib, await File.ReadAllTextAsync(libCss, TestContext.CancellationToken));
+                Assert.AreEqual(originalMin, await File.ReadAllTextAsync(minJs, TestContext.CancellationToken));
+                Assert.AreEqual("function c() {\n  return 3;\n}\n", await File.ReadAllTextAsync(appJs, TestContext.CancellationToken));
+            }
+            finally
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
     }
 }

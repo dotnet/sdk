@@ -272,6 +272,12 @@ namespace Microsoft.CodeAnalysis.Tools
                             continue;
                         }
 
+                        if (!formatOptions.IncludeGeneratedFiles &&
+                            GeneratedCodeUtilities.IsGeneratedCodeFileName(document.FilePath))
+                        {
+                            continue;
+                        }
+
                         projectFileCount++;
 
                         var isFileIncluded = formatOptions.WorkspaceType == WorkspaceType.Folder ||
@@ -285,7 +291,11 @@ namespace Microsoft.CodeAnalysis.Tools
 
                         if (analyzerConfigOptions is not null)
                         {
-                            documentsCoveredByEditorConfig.Add(document.Id);
+                            if (formatOptions.IncludeGeneratedFiles ||
+                                GeneratedCodeUtilities.GetIsGeneratedCodeFromOptions(analyzerConfigOptions) != true)
+                            {
+                                documentsCoveredByEditorConfig.Add(document.Id);
+                            }
                         }
                         else
                         {

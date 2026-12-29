@@ -189,5 +189,97 @@ body { color: red; }
                 Directory.Delete(tempDir, recursive: true);
             }
         }
+
+        [TestMethod]
+        public void PreservesMultiLineTagsVoidTagsAndRawTextTags()
+        {
+            var input = """
+<div>
+  <a class="x"
+    href="/y">Go</a>
+  <input type="text"
+    name="q">
+  <pre
+    class="code">
+    indented line
+last line</pre>
+  <textarea>
+  keep leading space
+</textarea>
+  <![CDATA[
+    line 1
+
+
+    line 2
+  ]]>
+  <!--
+    <div class="commented">
+      <span>keep structure</span>
+    </div>
+  -->
+</div>
+""";
+
+            var result = MarkupDocumentFormatter.FormatMarkup(
+                SourceText.From(input),
+                indentUnit: "  ",
+                lineEnding: "\n",
+                isHtml: true,
+                TestContext.CancellationToken);
+
+            Assert.AreEqual(input, result.ToString());
+        }
+
+        [TestMethod]
+        public void PreservesMultiLineXamlTagWithClosingTagOnEndLine()
+        {
+            var input = """
+<Grid>
+    <Button
+        x:Name="OkButton">Click</Button>
+    <TextBlock Text="After" />
+</Grid>
+""";
+
+            var result = MarkupDocumentFormatter.FormatMarkup(
+                SourceText.From(input),
+                indentUnit: "    ",
+                lineEnding: "\n",
+                isHtml: false,
+                TestContext.CancellationToken);
+
+            Assert.AreEqual(input, result.ToString());
+        }
+
+        [TestMethod]
+        public async Task FolderWorkspaceDoesNotFormatMarkupWithoutEditorConfigIndentSetting()
+        {
+            var tempDir = Path.Combine(Path.GetTempPath(), $"dotnet-format-markup-optin-{Guid.NewGuid():N}");
+            Directory.CreateDirectory(tempDir);
+            try
+            {
+                var xamlPath = Path.Combine(tempDir, "MainView.xaml");
+                var original = "<Grid>\n<TextBlock Text=\"Hi\" />\n</Grid>\n";
+                await File.WriteAllTextAsync(xamlPath, original, TestContext.CancellationToken);
+
+                var options = FormatOptions.Instance with
+                {
+                    WorkspaceFilePath = tempDir,
+                    WorkspaceType = WorkspaceType.Folder,
+                    FixCategory = FixCategory.Whitespace,
+                    SaveFormattedFiles = true,
+                };
+
+                var result = await CodeFormatter.FormatWorkspaceAsync(options, NullLogger.Instance, TestContext.CancellationToken);
+
+                Assert.AreEqual(0, result.ExitCode);
+                Assert.AreEqual(0, result.FilesFormatted);
+                Assert.AreEqual(original, await File.ReadAllTextAsync(xamlPath, TestContext.CancellationToken));
+            }
+            finally
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
     }
 }
