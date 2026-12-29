@@ -129,11 +129,38 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
                 });
             var build = CreateBuildCommand(testInstance);
             ExecuteCommand(build).Should().Pass();
-            AssertRuntimeConfigDiagnostics(Path.Combine(build.GetOutputDirectory(targetFramework).FullName, "VanillaWasm.runtimeconfig.json"), metrics: false, diagnostics: false);
+            AssertRuntimeConfigDiagnostics(Path.Combine(build.GetOutputDirectory(targetFramework).FullName, "VanillaWasm.runtimeconfig.json"), metrics: false, diagnostics: true);
 
             var publish = CreatePublishCommand(testInstance);
             ExecuteCommand(publish, "-p:NoBuild=true", "-p:MetricsSupport=false").Should().Pass();
             AssertPublishDiagnostics(publish, metrics: false, diagnostics: true);
+        }
+
+        [TestMethod]
+        [CoreMSBuildOnly]
+        [DataRow("true", null, true)]
+        [DataRow("false", null, false)]
+        [DataRow("true", "false", false)]
+        public void Publish_MapsLegacyEnableDiagnosticsOnlyWhenEventSourceSupportIsUnset(
+            string enableDiagnostics, string eventSourceSupport, bool expectedEventSourceSupport)
+        {
+            var testInstance = CreateAspNetSdkTestAsset("BlazorWasmMinimal",
+                    identifier: $"{enableDiagnostics}_{eventSourceSupport ?? "unset"}")
+                .WithProjectChanges((_, project) =>
+                {
+                    var properties = new XElement("PropertyGroup", new XElement("EnableDiagnostics", enableDiagnostics));
+                    if (eventSourceSupport is not null)
+                    {
+                        properties.Add(new XElement("EventSourceSupport", eventSourceSupport));
+                    }
+
+                    project.Root.Add(properties);
+                    AddPublishHostOptionsDump(project);
+                });
+
+            var publish = CreatePublishCommand(testInstance);
+            ExecuteCommand(publish).Should().Pass();
+            AssertPublishDiagnostics(publish, metrics: false, diagnostics: expectedEventSourceSupport, activitySource: false);
         }
 
         [TestMethod]
@@ -167,6 +194,7 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
         }
 
         private const string PublishHostOptionsFile = "publish-host-options.txt";
+        private const string PublishEventSourceSupportFile = "publish-event-source-support.txt";
 
         private static void AddPublishHostOptionsDump(XDocument project)
         {
@@ -176,6 +204,10 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
                 new XElement("WriteLinesToFile",
                     new XAttribute("File", $"$(MSBuildProjectDirectory)/{PublishHostOptionsFile}"),
                     new XAttribute("Lines", "@(RuntimeHostConfigurationOption->'%(Identity)=%(Value)')"),
+                    new XAttribute("Overwrite", "true")),
+                new XElement("WriteLinesToFile",
+                    new XAttribute("File", $"$(MSBuildProjectDirectory)/{PublishEventSourceSupportFile}"),
+                    new XAttribute("Lines", "$(_WasmPublishEventSourceSupport)"),
                     new XAttribute("Overwrite", "true"))));
         }
 
@@ -186,6 +218,8 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
                 .ToDictionary(parts => parts[0], parts => parts[1]);
             options["System.Diagnostics.Metrics.Meter.IsSupported"].Should().Be(metrics ? "true" : "false");
             options["System.Diagnostics.Tracing.EventSource.IsSupported"].Should().Be(diagnostics ? "true" : "false");
+            File.ReadAllText(Path.Combine(publish.ProjectRootPath, PublishEventSourceSupportFile)).Trim()
+                .Should().Be(diagnostics ? "true" : "false");
             options["System.Net.Http.EnableActivityPropagation"].Should().Be(diagnostics ? "true" : "false");
             options["System.Diagnostics.ActivitySource.IsSupported"].Should().Be((activitySource ?? diagnostics) ? "true" : "false");
         }
