@@ -35,7 +35,8 @@ public class ImageIndexDigestTests : SdkTest
             var result = new DotnetCommand(Log, "publish", "-t:PublishContainer", $"-mt:{useMultithreading}",
                 "-p:EnableSdkContainerSupport=true", "-p:UseAppHost=false", "-p:SelfContained=false",
                 $"-p:ContainerBaseImage={registry.Address}/empty:latest", "-p:ContainerRepository=index-digest-test",
-                "-p:ContainerImageTag=test", $"-p:ContainerArchiveOutputPath={archive}",
+                "-p:ContainerImageTag=test", "-p:ContainerLayerNoIncremental=true",
+                $"-p:ContainerArchiveOutputPath={archive}",
                 "-getProperty:GeneratedImageIndex,GeneratedImageIndexDigest", "-getItem:GeneratedContainer")
                 .WithWorkingDirectory(asset.TestRoot)
                 .WithEnvironmentVariable("SOURCE_DATE_EPOCH", "1700000000")
