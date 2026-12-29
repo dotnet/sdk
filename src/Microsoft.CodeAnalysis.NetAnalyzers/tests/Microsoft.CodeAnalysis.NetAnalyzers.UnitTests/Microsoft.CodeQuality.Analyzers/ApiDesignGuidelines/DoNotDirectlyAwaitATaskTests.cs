@@ -377,6 +377,62 @@ public class C
         }
 
         [TestMethod]
+        public async Task CSharpAsyncDisposalFixAcceptsReadOnlyStructAsync()
+        {
+            const string Source = """
+                using System;
+                using System.Threading.Tasks;
+
+                public readonly struct Scope : IAsyncDisposable
+                {
+                    public ValueTask DisposeAsync() => default;
+                    public void Use() { }
+                }
+
+                public class C
+                {
+                    private static Scope Create() => default;
+
+                    public async Task Declaration()
+                    {
+                        await using var scope = [|Create()|];
+                        scope.Use();
+                    }
+                }
+                """;
+            const string Fixed = """
+                using System;
+                using System.Threading.Tasks;
+
+                public readonly struct Scope : IAsyncDisposable
+                {
+                    public ValueTask DisposeAsync() => default;
+                    public void Use() { }
+                }
+
+                public class C
+                {
+                    private static Scope Create() => default;
+
+                    public async Task Declaration()
+                    {
+                        var scope = Create();
+                        await using var scopeConfigured = scope.ConfigureAwait(false);
+                        scope.Use();
+                    }
+                }
+                """;
+
+            await new VerifyCS.Test
+            {
+                LanguageVersion = LanguageVersion.CSharp8,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestCode = Source,
+                FixedCode = Fixed,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
         public async Task CSharpAsyncDisposalDoesNotReplaceDifferentDisposePatternAsync()
         {
             const string Source = """

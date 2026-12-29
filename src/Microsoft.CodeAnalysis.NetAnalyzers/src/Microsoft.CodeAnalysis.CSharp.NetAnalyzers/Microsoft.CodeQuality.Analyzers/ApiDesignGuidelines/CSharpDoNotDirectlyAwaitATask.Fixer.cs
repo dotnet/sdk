@@ -21,7 +21,9 @@ public sealed class CSharpDoNotDirectlyAwaitATaskFixer : DoNotDirectlyAwaitATask
 {
     protected override bool CanFixUsingDeclaration(SemanticModel model, SyntaxGenerator generator, SyntaxNode expression, CancellationToken cancellationToken)
         => GetDeclarator(expression) is { } declarator &&
-            model.GetDeclaredSymbol(declarator, cancellationToken) is ILocalSymbol { Type: { IsReferenceType: true } type } &&
+            model.GetDeclaredSymbol(declarator, cancellationToken) is ILocalSymbol { Type: var type } &&
+            // Disposing a boxed copy is equivalent only when the copy cannot diverge from the local.
+            (type.IsReferenceType || type is { IsValueType: true, IsReadOnly: true }) &&
             UsesInterfaceDisposal(model, generator, IdentifierName(declarator.Identifier.WithoutTrivia()), type, declarator.Span.End);
 
     private static VariableDeclaratorSyntax? GetDeclarator(SyntaxNode expression)

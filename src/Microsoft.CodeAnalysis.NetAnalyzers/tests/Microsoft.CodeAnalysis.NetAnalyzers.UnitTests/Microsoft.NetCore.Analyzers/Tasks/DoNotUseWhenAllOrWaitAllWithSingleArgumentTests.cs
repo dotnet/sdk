@@ -187,6 +187,7 @@ End Namespace
                         {
                             await {|CA1842:Task.WhenAll(task)|};
                             await {|CA1842:Task.WhenAll(taskOfInt)|};
+                            await {|CA1842:Task.WhenAll(taskOfInt)|}.ConfigureAwait(false);
                             {|CA1843:Task.WaitAll(task)|};
                             await Task.WhenAll(task, taskOfInt);
                             await Task.WhenAll([task]);
@@ -202,6 +203,7 @@ End Namespace
                         {
                             await task;
                             await taskOfInt;
+                            await taskOfInt.ConfigureAwait(false);
                             task.Wait();
                             await Task.WhenAll(task, taskOfInt);
                             await Task.WhenAll([task]);

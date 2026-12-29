@@ -57,6 +57,37 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
             }.RunAsync(CancellationToken.None);
         }
 
+        [TestMethod]
+        public async Task MSTestLegacyExceptionAssertionUsesLastResultAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+                using System.Threading.Tasks;
+
+                namespace Microsoft.VisualStudio.TestTools.UnitTesting
+                {
+                    public static class Assert
+                    {
+                        public static T ThrowsException<T>(Action action) where T : Exception => null;
+                        public static Task<T> ThrowsExceptionAsync<T>(Func<Task> action) where T : Exception => null;
+                    }
+                }
+
+                class C
+                {
+                    static async Task M(string input)
+                    {
+                        Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ThrowsException<ArgumentNullException>(() => { new Uri(input); });
+                        await Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ThrowsExceptionAsync<ArgumentNullException>(async () =>
+                        {
+                            await Task.Yield();
+                            new Uri(input);
+                        });
+                    }
+                }
+                """);
+        }
+
         [TestMethod, WorkItem(7592, "https://github.com/dotnet/roslyn-analyzers/issues/7592")]
         public async Task MSTestExceptionAssertionUsesLastResultVisualBasicAsync()
         {

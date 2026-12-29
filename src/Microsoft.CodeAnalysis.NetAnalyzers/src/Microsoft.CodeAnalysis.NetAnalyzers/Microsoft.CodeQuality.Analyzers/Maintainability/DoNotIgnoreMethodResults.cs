@@ -64,7 +64,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability
             });
 
         private static readonly ImmutableHashSet<string> s_msTestMethodNames = ImmutableHashSet.Create(
-            "Throws", "ThrowsAsync", "ThrowsExactly", "ThrowsExactlyAsync");
+            "Throws", "ThrowsAsync", "ThrowsExactly", "ThrowsExactlyAsync", "ThrowsException", "ThrowsExceptionAsync");
 
         private static readonly LocalizableString s_localizableTitle = CreateLocalizableResourceString(nameof(DoNotIgnoreMethodResultsTitle));
         private static readonly LocalizableString s_localizableDescription = CreateLocalizableResourceString(nameof(DoNotIgnoreMethodResultsDescription));

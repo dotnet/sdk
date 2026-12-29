@@ -60,7 +60,7 @@ namespace Microsoft.NetCore.Analyzers.Tasks
             else if (operation.TargetMethod.Name == nameof(Task.WhenAll) &&
                 !IsValueStored(operation) &&
                 // Awaiting Task.WhenAll<T> yields T[], not the original task's T.
-                (!operation.TargetMethod.IsGenericMethod || operation.Parent is IAwaitOperation { Parent: IExpressionStatementOperation }))
+                (!operation.TargetMethod.IsGenericMethod || IsAwaitedResultDiscarded(operation)))
             {
                 var title = MicrosoftNetCoreAnalyzersResources.DoNotUseWhenAllWithSingleTaskFix;
                 context.RegisterCodeFix(CodeAction.Create(title,
@@ -98,6 +98,17 @@ namespace Microsoft.NetCore.Analyzers.Tasks
             }
 
             return false;
+        }
+
+        private static bool IsAwaitedResultDiscarded(IOperation operation)
+        {
+            if (operation.Parent is IInvocationOperation { TargetMethod.Name: nameof(Task.ConfigureAwait) } configureAwait &&
+                configureAwait.Instance == operation)
+            {
+                operation = configureAwait;
+            }
+
+            return operation.Parent is IAwaitOperation { Parent: IExpressionStatementOperation };
         }
 
         public sealed override FixAllProvider GetFixAllProvider() => WellKnownFixAllProviders.BatchFixer;
