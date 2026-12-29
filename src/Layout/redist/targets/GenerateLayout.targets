@@ -212,6 +212,17 @@
                       DeploymentSubPath="Sdks\Microsoft.NET.Sdk.StaticWebAssets"/>
     </ItemGroup>
 
+    <!-- Fail before copying an incomplete source-build layout. These SDKs are produced by the outer
+         builds referenced by redist.csproj; wildcard collection would otherwise silently omit missing content. -->
+    <Error Condition="'$(DotNetBuildSourceOnly)' == 'true' and !Exists('$(NETSdkRazorSourceRoot)\Sdk\Sdk.props')"
+           Text="Razor SDK content is missing: '$(NETSdkRazorSourceRoot)\Sdk\Sdk.props' was not found. The Microsoft.NET.Sdk.Razor.Tasks outer build must complete before PublishNetSdks." />
+    <Error Condition="'$(DotNetBuildSourceOnly)' == 'true' and !Exists('$(NETSdkStaticWebAssetsSourceRoot)\Sdk\Sdk.props')"
+           Text="StaticWebAssets SDK content is missing: '$(NETSdkStaticWebAssetsSourceRoot)\Sdk\Sdk.props' was not found. The Microsoft.NET.Sdk.StaticWebAssets.Tasks outer build must complete before PublishNetSdks." />
+    <Error Condition="'$(DotNetBuildSourceOnly)' == 'true' and !Exists('$(NETSdkBlazorWasmSourceRoot)\Sdk\Sdk.props')"
+           Text="BlazorWebAssembly SDK content is missing: '$(NETSdkBlazorWasmSourceRoot)\Sdk\Sdk.props' was not found. The Microsoft.NET.Sdk.BlazorWebAssembly.Tasks outer build must complete before PublishNetSdks." />
+    <Error Condition="'$(DotNetBuildSourceOnly)' == 'true' and !Exists('$(NETSdkWasmSourceRoot)\Sdk\Sdk.props')"
+           Text="WebAssembly SDK content is missing: '$(NETSdkWasmSourceRoot)\Sdk\Sdk.props' was not found. The Microsoft.NET.Sdk.WebAssembly.Tasks outer build must complete before PublishNetSdks." />
+
     <Copy SourceFiles="@(NETSdksContent)"
           DestinationFiles="@(NETSdksContent->'$(OutputPath)%(DeploymentSubpath)\%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true"/>
