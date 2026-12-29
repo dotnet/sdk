@@ -73,7 +73,10 @@ internal sealed class OrasRepositoryFactory : IRepositoryFactory
                 new RealmTransportHandler(realmHandlerFactory ??
                     new AuthRealmHandlerFactory(registryName, baseUri, isInsecureRegistry).Create),
                 logger,
-                retryDelay)),
+                retryDelay))
+            {
+                Timeout = s_longRequestTimeout,
+            },
             RealmValidator = new OrasRealmValidator(registryName, isInsecureRegistry),
         };
         client.SetUserAgent($".NET Container Library v{Constants.Version}");

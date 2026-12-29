@@ -1005,6 +1005,198 @@ public class RegistryTests : IDisposable
         Assert.AreEqual(0, uploadsStarted);
     }
 
+    [TestMethod]
+    public async Task PushLayerAsync_TranslatesHttpIOExceptionWithoutPullErrorCode()
+    {
+        byte[] bytes = "layer payload"u8.ToArray();
+        Descriptor descriptor = Descriptor.Create(bytes, MediaType.ImageLayerGzip);
+        var blobs = new Mock<IBlobStore>(MockBehavior.Strict);
+        blobs.Setup(b => b.ExistsAsync(descriptor, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        blobs.Setup(b => b.PushAsync(descriptor, It.IsAny<Stream>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new HttpIOException(HttpRequestError.InvalidResponse, "Simulated invalid upload response"));
+        var repository = new Mock<IRepository>(MockBehavior.Strict);
+        repository.SetupGet(r => r.Blobs).Returns(blobs.Object);
+        var factory = new Mock<IRepositoryFactory>(MockBehavior.Strict);
+        factory.Setup(f => f.Create("app")).Returns(repository.Object);
+        var registry = new Registry("registry.example.com", _loggerFactory.CreateLogger("blob-io-error"), factory.Object, TestContext.CancellationToken);
+        var layer = new Mock<Layer>();
+        layer.SetupGet(item => item.Descriptor).Returns(descriptor);
+        layer.Setup(item => item.OpenBackingFile()).Returns(() => new MemoryStream(bytes));
+
+        ContainerHttpException error = await Assert.ThrowsExactlyAsync<ContainerHttpException>(() =>
+            registry.PushLayerAsync(layer.Object, "app", TestContext.CancellationToken));
+
+        Assert.Contains("CONTAINER1017", error.Message);
+        Assert.DoesNotContain("CONTAINER1014", error.Message);
+        Assert.DoesNotContain("{0}", error.Message);
+        Assert.Contains("Simulated invalid upload response", error.Message);
+    }
+
+    [TestMethod]
+    public async Task PushAsync_TranslatesManifestHttpIOExceptionWithoutUnformattedPlaceholder()
+    {
+        const string host = "registry.example.com";
+        Descriptor config = Descriptor.Create("{}"u8.ToArray(), MediaType.ImageConfig);
+        string manifest = System.Text.Json.JsonSerializer.Serialize(new Manifest { SchemaVersion = 2, Config = config, Layers = [] });
+        var transport = new MountTestHandler((request, _) =>
+        {
+            if (request.Method == HttpMethod.Head)
+            {
+                bool isConfig = request.RequestUri!.AbsolutePath.EndsWith(config.Digest, StringComparison.Ordinal);
+                return Task.FromResult(new HttpResponseMessage(isConfig ? HttpStatusCode.OK : HttpStatusCode.NotFound)
+                {
+                    RequestMessage = request,
+                    Content = new ByteArrayContent("{}"u8.ToArray()),
+                });
+            }
+
+            if (request.Method == HttpMethod.Put)
+            {
+                var created = new HttpResponseMessage(HttpStatusCode.Created) { RequestMessage = request };
+                created.Headers.Add("Docker-Content-Digest", "sha256:0000000000000000000000000000000000000000000000000000000000000000");
+                return Task.FromResult(created);
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError) { RequestMessage = request });
+        });
+        var settings = new RegistrySettings(TestContext.CancellationToken);
+        var uri = new Uri($"https://{host}");
+        var client = OrasRepositoryFactory.CreateClient(host, uri, settings, _loggerFactory.CreateLogger("manifest-io-error"), RegistryMode.Push, transport);
+        using var registryHttp = client.BaseClient;
+        using var tokenHttp = client.TokenClient;
+        var registry = new Registry(uri, _loggerFactory.CreateLogger("manifest-io-error"), new OrasRepositoryFactory(uri, client, settings), TestContext.CancellationToken);
+        var image = new BuiltImage
+        {
+            Config = "{}",
+            ImageDigest = config.Digest,
+            Manifest = manifest,
+            ManifestDigest = DigestUtils.ComputeSha256Digest(manifest),
+            ManifestMediaType = MediaType.ImageManifest,
+            Layers = [],
+            OS = "linux",
+            Architecture = "amd64",
+        };
+
+        ContainerHttpException error = await Assert.ThrowsExactlyAsync<ContainerHttpException>(() =>
+            registry.PushAsync(
+                image,
+                new SourceImageReference(registry, "base/image", "latest", null),
+                new DestinationImageReference(registry, "app", ["latest"]),
+                noCache: true,
+                TestContext.CancellationToken));
+
+        Assert.Contains("CONTAINER1017", error.Message);
+        Assert.DoesNotContain("CONTAINER1014", error.Message);
+        Assert.DoesNotContain("{0}", error.Message);
+    }
+
+    [TestMethod]
+    public async Task GetImageManifestAsync_TranslatesMissingConfigBlobToContainerHttpException()
+    {
+        Descriptor configDescriptor = Descriptor.Create("{}"u8.ToArray(), MediaType.ImageConfig);
+        var manifest = new Manifest { SchemaVersion = 2, Config = configDescriptor, Layers = [] };
+        byte[] json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(manifest);
+        Descriptor manifestDescriptor = Descriptor.Create(json, MediaType.ImageManifest);
+        var manifests = new Mock<IManifestStore>(MockBehavior.Strict);
+        manifests.Setup(m => m.FetchAsync("latest", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((manifestDescriptor, new MemoryStream(json)));
+        var blobs = new Mock<IBlobStore>(MockBehavior.Strict);
+        blobs.Setup(b => b.FetchAsync(It.Is<Descriptor>(d => d.Digest == configDescriptor.Digest), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new OrasProject.Oras.Exceptions.NotFoundException("missing config blob"));
+        var repository = new Mock<IRepository>(MockBehavior.Strict);
+        repository.SetupGet(r => r.Manifests).Returns(manifests.Object);
+        repository.SetupGet(r => r.Blobs).Returns(blobs.Object);
+        var factory = new Mock<IRepositoryFactory>(MockBehavior.Strict);
+        factory.Setup(f => f.Create("app")).Returns(repository.Object);
+        var registry = new Registry("example.com", _loggerFactory.CreateLogger("missing-config"), factory.Object, TestContext.CancellationToken);
+
+        ContainerHttpException error = await Assert.ThrowsExactlyAsync<ContainerHttpException>(() =>
+            registry.GetImageManifestAsync("app", "latest", "linux-x64", Mock.Of<IManifestPicker>(), TestContext.CancellationToken));
+
+        Assert.Contains("CONTAINER1014", error.Message);
+        Assert.Contains("NotFound", error.Message);
+    }
+
+    [TestMethod]
+    public async Task ManifestExistsHeadWithoutContentTypeProceedsWithPush()
+    {
+        const string host = "registry.example.com";
+        Descriptor config = Descriptor.Create("{}"u8.ToArray(), MediaType.ImageConfig);
+        string manifest = System.Text.Json.JsonSerializer.Serialize(new Manifest { SchemaVersion = 2, Config = config, Layers = [] });
+        int manifestPuts = 0;
+        var transport = new MountTestHandler((request, _) =>
+        {
+            if (request.Method == HttpMethod.Head)
+            {
+                if (request.RequestUri!.AbsolutePath.Contains("/manifests/", StringComparison.Ordinal))
+                {
+                    // Return 200 OK without Content-Type header.
+                    var headResponse = new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        RequestMessage = request,
+                        Content = new ByteArrayContent(Encoding.UTF8.GetBytes(manifest)),
+                    };
+                    headResponse.Content.Headers.ContentType = null;
+                    return Task.FromResult(headResponse);
+                }
+
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    RequestMessage = request,
+                    Content = new ByteArrayContent("{}"u8.ToArray()),
+                });
+            }
+
+            if (request.Method == HttpMethod.Put)
+            {
+                manifestPuts++;
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created) { RequestMessage = request });
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.InternalServerError) { RequestMessage = request });
+        });
+        var settings = new RegistrySettings(TestContext.CancellationToken);
+        var uri = new Uri($"https://{host}");
+        var client = OrasRepositoryFactory.CreateClient(host, uri, settings, _loggerFactory.CreateLogger("head-no-ctype"), RegistryMode.Push, transport);
+        using var registryHttp = client.BaseClient;
+        using var tokenHttp = client.TokenClient;
+        var registry = new Registry(uri, _loggerFactory.CreateLogger("head-no-ctype"), new OrasRepositoryFactory(uri, client, settings), TestContext.CancellationToken);
+        var image = new BuiltImage
+        {
+            Config = "{}",
+            ImageDigest = config.Digest,
+            Manifest = manifest,
+            ManifestDigest = DigestUtils.ComputeSha256Digest(manifest),
+            ManifestMediaType = MediaType.ImageManifest,
+            Layers = [],
+            OS = "linux",
+            Architecture = "amd64",
+        };
+
+        await registry.PushAsync(
+            image,
+            new SourceImageReference(registry, "base/image", "latest", null),
+            new DestinationImageReference(registry, "app", ["latest"]),
+            noCache: false,
+            TestContext.CancellationToken);
+
+        Assert.AreEqual(1, manifestPuts);
+    }
+
+    [TestMethod]
+    public void CreateClient_ConfiguresLongTimeoutOnTokenClient()
+    {
+        var settings = new RegistrySettings(TestContext.CancellationToken);
+        var uri = new Uri("https://registry.example.com");
+        var client = OrasRepositoryFactory.CreateClient("registry.example.com", uri, settings, _loggerFactory.CreateLogger("token-timeout"), RegistryMode.Pull);
+        using var registryHttp = client.BaseClient;
+        using var tokenHttp = client.TokenClient;
+
+        Assert.IsNotNull(tokenHttp);
+        Assert.AreEqual(registryHttp.Timeout, tokenHttp.Timeout);
+        Assert.IsGreaterThan(TimeSpan.FromMinutes(5), tokenHttp.Timeout);
+    }
+
     private sealed class MountTestHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

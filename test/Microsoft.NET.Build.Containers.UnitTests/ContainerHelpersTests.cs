@@ -12,6 +12,9 @@ public class ContainerHelpersTests
     // Valid Tests
     [DataRow("mcr.microsoft.com", true)]
     [DataRow("mcr.microsoft.com:5001", true)] // Registries can have ports
+    [DataRow("MyRegistry.azurecr.io", true)] // Mixed-case hostnames are valid
+    [DataRow("MyRegistry.azurecr.io:5001", true)]
+    [DataRow("[2001:DB8::1]:5000", true)]
     [DataRow("docker.io", true)] // default docker registry is considered valid
 
     // // Invalid tests
@@ -28,6 +31,11 @@ public class ContainerHelpersTests
     // Handle both tag and digest
     [DataRow("mcr.microsoft.com/dotnet/runtime:6.0@sha256:6cec36412a215aad2a033cfe259890482be0a1dcb680e81fccc393b2d4069455", true, "mcr.microsoft.com", "dotnet/runtime", "6.0", "sha256:6cec36412a215aad2a033cfe259890482be0a1dcb680e81fccc393b2d4069455", true)]
     [DataRow("mcr.microsoft.com/dotnet/runtime:-invalid@sha256:6cec36412a215aad2a033cfe259890482be0a1dcb680e81fccc393b2d4069455", false, null, null, null, null, false)]
+    [DataRow("mcr.microsoft.com/dotnet/runtime:6.0:extra@sha256:6cec36412a215aad2a033cfe259890482be0a1dcb680e81fccc393b2d4069455", false, null, null, null, null, false)]
+    [DataRow("MCR.Microsoft.com/dotnet/runtime:6.0", true, "MCR.Microsoft.com", "dotnet/runtime", "6.0", null, true)]
+    [DataRow("MyRegistry.azurecr.io:5000/dotnet/runtime:6.0", true, "MyRegistry.azurecr.io:5000", "dotnet/runtime", "6.0", null, true)]
+    [DataRow("MCR.Microsoft.com/DOTNET/runtime:6.0", false, null, null, null, null, false)]
+    [DataRow("Docker.IO/ubuntu:jammy", true, "Docker.IO", "library/ubuntu", "jammy", null, true)]
     [DataRow("mcr.microsoft.com/dotnet/runtime:6.0", true, "mcr.microsoft.com", "dotnet/runtime", "6.0", null, true)]
     [DataRow("mcr.microsoft.com/dotnet/runtime", true, "mcr.microsoft.com", "dotnet/runtime", null, null, true)]
     [DataRow("mcr.microsoft.com/", false, null, null, null, null, false)] // no image = nothing resolves

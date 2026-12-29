@@ -594,7 +594,7 @@ internal sealed class Registry
         {
             return false;
         }
-        catch (HttpIOException e) when (IsMissingContentLengthOnHead(e))
+        catch (HttpIOException e) when (e.HttpRequestError == HttpRequestError.InvalidResponse)
         {
             return false;
         }
@@ -657,6 +657,10 @@ internal sealed class Registry
         {
             return await _repositoryFactory.Create(repositoryName).Blobs.FetchAsync(descriptor, cancellationToken).ConfigureAwait(false);
         }
+        catch (NotFoundException)
+        {
+            throw new ContainerHttpException(Strings.RegistryPullFailed, BaseUri.ToString(), HttpStatusCode.NotFound);
+        }
         catch (Exception e) when (TryTranslateRegistryException(
             e,
             repositoryName,
@@ -701,7 +705,7 @@ internal sealed class Registry
             e,
             repositoryName,
             CreateBlobUploadFailedException,
-            Strings.RegistryPullFailed,
+            Resource.FormatString(nameof(Strings.RegistryOperationFailed), RegistryName),
             "ORAS blob push failed.",
             out Exception? translated))
         {
@@ -739,7 +743,7 @@ internal sealed class Registry
             e,
             destinationRepository,
             CreateBlobUploadFailedException,
-            Strings.RegistryPullFailed,
+            Resource.FormatString(nameof(Strings.RegistryOperationFailed), RegistryName),
             "ORAS blob mount failed.",
             out Exception? translated))
         {
@@ -763,7 +767,7 @@ internal sealed class Registry
             e,
             repositoryName,
             response => CreateContainerHttpException(Resource.FormatString(nameof(Strings.RegistryPushFailed), response.StatusCode), response),
-            Strings.RegistryPushFailed,
+            Resource.FormatString(nameof(Strings.RegistryOperationFailed), RegistryName),
             "ORAS manifest push failed.",
             out Exception? translated))
         {

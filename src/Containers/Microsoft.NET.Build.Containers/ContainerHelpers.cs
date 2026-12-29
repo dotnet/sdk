@@ -130,8 +130,11 @@ public static class ContainerHelpers
     /// </summary>
     /// <param name="registryName"></param>
     /// <returns></returns>
-    internal static bool IsValidRegistry(string registryName) =>
-        Reference.TryParse($"{registryName}/repository", out var reference) && reference.Registry == registryName;
+    internal static bool IsValidRegistry(string registryName)
+    {
+        string normalized = registryName.ToLowerInvariant();
+        return Reference.TryParse($"{normalized}/repository", out var reference) && reference.Registry == normalized;
+    }
 
     /// <summary>
     /// Ensures the given image name is valid.
@@ -228,6 +231,7 @@ public static class ContainerHelpers
         isRegistrySpecified = false;
 
         int firstSlash = fullyQualifiedContainerName.IndexOf('/');
+        string? rawRegistry = null;
         if (firstSlash >= 0)
         {
             ReadOnlySpan<char> firstComponent = fullyQualifiedContainerName.AsSpan(0, firstSlash);
@@ -235,10 +239,14 @@ public static class ContainerHelpers
                 || firstComponent.Contains(':')
                 || firstComponent.SequenceEqual("localhost")
                 || firstComponent.StartsWith('[');
+            if (isRegistrySpecified)
+            {
+                rawRegistry = fullyQualifiedContainerName[..firstSlash];
+            }
         }
 
-        string referenceValue = isRegistrySpecified
-            ? fullyQualifiedContainerName
+        string referenceValue = rawRegistry is not null
+            ? $"{rawRegistry.ToLowerInvariant()}{fullyQualifiedContainerName[firstSlash..]}"
             : $"{DockerRegistryAlias}/{fullyQualifiedContainerName}";
         if (!Reference.TryParse(referenceValue, out Reference? reference) || reference.Repository is null)
         {
@@ -246,9 +254,9 @@ public static class ContainerHelpers
             return false;
         }
 
-        containerRegistry = reference.Registry;
+        containerRegistry = rawRegistry ?? reference.Registry;
         containerName = reference.Repository;
-        if (containerRegistry == DockerRegistryAlias && !containerName.Contains('/'))
+        if (containerRegistry.Equals(DockerRegistryAlias, StringComparison.OrdinalIgnoreCase) && !containerName.Contains('/'))
         {
             containerName = $"library/{containerName}";
         }
@@ -261,8 +269,9 @@ public static class ContainerHelpers
             ? fullyQualifiedContainerName[(digestSeparator + 1)..]
             : null;
 
-        int tagSeparator = nameAndTag.LastIndexOf(':');
-        if (tagSeparator > nameAndTag.LastIndexOf('/'))
+        int lastSlash = nameAndTag.LastIndexOf('/');
+        int tagSeparator = nameAndTag.IndexOf(':', lastSlash + 1);
+        if (tagSeparator >= 0)
         {
             containerTag = nameAndTag[(tagSeparator + 1)..];
             if (!IsValidImageTag(containerTag))
