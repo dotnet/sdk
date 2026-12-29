@@ -16,11 +16,11 @@ Copyright (c) .NET Foundation. All rights reserved.
     <TargetPlatformPackageId Condition="'$(TargetPlatformPackageId)' == '' and '$(TargetPlatformIdentifier)' == 'macos'">Microsoft.macOS</TargetPlatformPackageId>
   </PropertyGroup>
 
-  <!-- First restore cannot import the package's SDK props. Keep these restore defaults in sync with
-       dotnet/macios's Make.versions and Xamarin.Shared.Sdk.props. -->
+  <!-- NuGet restore does not import the package's SDK props. Keep these defaults in sync with
+       dotnet/macios's Make.versions and Xamarin.Shared.Sdk.props. A newer package can require
+       specifying its platform version explicitly when building with an older .NET SDK. -->
   <PropertyGroup Condition="'$(UsingApplePackageSdk)' != 'true'">
     <TargetPlatformVersion Condition="'$(TargetPlatformVersion)' == ''">27.3</TargetPlatformVersion>
-    <UseMonoRuntime Condition="'$(UseMonoRuntime)' == ''">false</UseMonoRuntime>
     <UseAppHost>false</UseAppHost>
     <UseDefaultPublishRuntimeIdentifier>false</UseDefaultPublishRuntimeIdentifier>
     <AppendPublishRuntimeIdentifierToRuntimeIdentifiers>false</AppendPublishRuntimeIdentifierToRuntimeIdentifiers>

@@ -235,13 +235,14 @@ public class PlatformPackageTests : SdkTest
     }
 
     [TestMethod]
-    [DataRow("ios", false, false, "27.3", "iossimulator-arm64", "ios-arm64", true)]
-    [DataRow("tvos", true, true, "27.3", "tvos-arm64", "tvos-arm64", true)]
-    [DataRow("maccatalyst", false, false, "27.3", "", "", true)]
-    [DataRow("macos27.1", true, false, "27.1", "", "", false)]
+    [DataRow("ios", false, false, "27.3", "iossimulator-arm64", "ios-arm64", true, "")]
+    [DataRow("ios", true, false, "27.3", "iossimulator-arm64", "", false, "iossimulator-arm64")]
+    [DataRow("tvos", true, true, "27.3", "tvos-arm64", "tvos-arm64", true, "")]
+    [DataRow("maccatalyst", false, false, "27.3", "", "", true, "")]
+    [DataRow("macos27.1", true, false, "27.1", "", "", false, "")]
     public void It_computes_apple_restore_properties(
         string platform, bool isPublishing, bool isAppExtension, string expectedPlatformVersion,
-        string expectedRid, string expectedPublishRid, bool expectedReadyToRun)
+        string expectedRid, string expectedPublishRid, bool expectedReadyToRun, string explicitAotRid)
     {
         TestProject testProject = new()
         {
@@ -250,15 +251,20 @@ public class PlatformPackageTests : SdkTest
             IsExe = platform != "tvos",
         };
         testProject.AdditionalProperties["IsAppExtension"] = isAppExtension.ToString();
+        if (explicitAotRid != "")
+        {
+            testProject.AdditionalProperties["RuntimeIdentifier"] = explicitAotRid;
+            testProject.AdditionalProperties["PublishAot"] = "true";
+        }
         if (platform.StartsWith("maccatalyst", StringComparison.Ordinal) || platform.StartsWith("macos", StringComparison.Ordinal))
         {
             testProject.AdditionalProperties["SupportedOSPlatformVersion"] = "26.0";
         }
 
-        TestAsset testAsset = TestAssetsManager.CreateTestProject(testProject, identifier: platform);
+        TestAsset testAsset = TestAssetsManager.CreateTestProject(testProject, identifier: $"{platform}-{explicitAotRid}");
         var result = new MSBuildCommand(testAsset, target: string.Empty)
             .ExecuteWithoutRestore("-nr:false", "/p:Configuration=Release", $"/p:_IsPublishing={isPublishing}",
-                "-getProperty:TargetPlatformVersion,RuntimeIdentifier,RuntimeIdentifiers,PublishRuntimeIdentifier,PublishReadyToRun,UseAppHost,SelfContained,UsingMobileWorkload");
+                "-getProperty:TargetPlatformVersion,RuntimeIdentifier,RuntimeIdentifiers,PublishRuntimeIdentifier,PublishReadyToRun,PublishAotUsingRuntimePack,UseAppHost,SelfContained,UsingMobileWorkload");
         result.Should().Pass();
 
         using JsonDocument json = JsonDocument.Parse(result.StdOut!);
@@ -270,6 +276,11 @@ public class PlatformPackageTests : SdkTest
         props.GetProperty("UseAppHost").GetString().Should().Be("false");
         props.GetProperty("UsingMobileWorkload").GetString().Should().BeEmpty();
 
+        if (explicitAotRid != "")
+        {
+            props.GetProperty("PublishAotUsingRuntimePack").GetString().Should().Be("true");
+        }
+
         if (expectedRid != "")
         {
             props.GetProperty("SelfContained").GetString().Should().Be("true");
@@ -278,6 +289,69 @@ public class PlatformPackageTests : SdkTest
         {
             string ridPlatform = platform == "maccatalyst" ? platform : "osx";
             props.GetProperty("RuntimeIdentifiers").GetString().Should().Be($"{ridPlatform}-x64;{ridPlatform}-arm64");
+        }
+    }
+
+    [TestMethod]
+    [DataRow("", "27.3", true)]
+    [DataRow("", "27.4", false)]
+    [DataRow("27.4", "27.4", true)]
+    public void It_loads_the_apple_sdk_from_a_compatible_platform_package(
+        string explicitPlatformVersion, string packagePlatformVersion, bool shouldBuild)
+    {
+        const string packageId = "Microsoft.iOS";
+        const string sdkPackageId = "Microsoft.iOS.Sdk.Mock";
+        const string packageVersion = "1.0.0";
+        string tfm = $"{ToolsetInfo.CurrentTargetFramework}-ios{explicitPlatformVersion}";
+        TestProject testProject = new()
+        {
+            Name = "AppleLib",
+            TargetFrameworks = tfm,
+        };
+        testProject.PackageReferences.Add(new TestPackageReference(packageId, packageVersion));
+        testProject.PropertiesToRecord.Add("UsingApplePackageSdk");
+        testProject.AdditionalProperties["_RequiresILLinkPack"] = "false";
+        testProject.AdditionalProperties["PublishReadyToRun"] = "false";
+
+        TestAsset testAsset = TestAssetsManager.CreateTestProject(testProject,
+            identifier: $"{explicitPlatformVersion}-{packagePlatformVersion}");
+        string feedDir = ConfigureOfflineMockFeed(testAsset);
+        WriteNupkg(feedDir, packageId, packageVersion, $"""
+            <group targetFramework="{ToolsetInfo.CurrentTargetFramework}-ios{packagePlatformVersion}">
+              <dependency id="{sdkPackageId}" version="[{packageVersion}]" />
+            </group>
+            """);
+        WriteNupkg(feedDir, sdkPackageId, packageVersion, dependenciesXml: string.Empty,
+            ($"buildTransitive/{sdkPackageId}.props", $"""
+                <Project>
+                  <PropertyGroup>
+                    <UsingApplePackageSdk>true</UsingApplePackageSdk>
+                    <TargetPlatformSupported>true</TargetPlatformSupported>
+                    <TargetPlatformVersion Condition="'$(TargetPlatformVersion)' == ''">{packagePlatformVersion}</TargetPlatformVersion>
+                  </PropertyGroup>
+                  <ItemGroup>
+                    <SdkSupportedTargetPlatformVersion Include="{packagePlatformVersion}" />
+                  </ItemGroup>
+                </Project>
+                """));
+
+        RestoreCommand restore = new(testAsset);
+        restore.WithEnvironmentVariable("NUGET_PACKAGES", Path.Combine(testAsset.TestRoot, "packages"));
+        restore.Execute("-nr:false").Should().Pass();
+        var build = new BuildCommand(testAsset).ExecuteWithoutRestore("-nr:false").Should();
+        if (shouldBuild)
+        {
+            build.Pass();
+            testProject.GetPropertyValues(testAsset.TestRoot, targetFramework: tfm)["UsingApplePackageSdk"]
+                .Should().Be("true");
+        }
+        else
+        {
+            build.Fail()
+                .And
+                .HaveStdOutContaining(string.Format(Strings.ApplePlatformPackageSdkNotImported, packageId, "27.3"))
+                .And
+                .NotHaveStdOutContaining("NETSDK1140");
         }
     }
 
@@ -402,11 +476,7 @@ public class PlatformPackageTests : SdkTest
 
     private static void ConfigureOfflineMockAndroidFeed(TestAsset testAsset)
     {
-        string feedDir = Path.Combine(testAsset.TestRoot, "mock-feed");
-        string packagesDir = Path.Combine(testAsset.TestRoot, "packages");
-        Directory.CreateDirectory(feedDir);
-        Directory.CreateDirectory(packagesDir);
-
+        string feedDir = ConfigureOfflineMockFeed(testAsset);
         string tfm = ToolsetInfo.CurrentTargetFramework;
         string sdkPackageId = $"Microsoft.Android.{tfm}";
         string refPackageId = $"{sdkPackageId}.Ref.{MockApiLevel}";
@@ -454,7 +524,14 @@ public class PlatformPackageTests : SdkTest
             MockAndroidVersion,
             dependenciesXml: string.Empty,
             ($"ref/{tfm}-android{MockApiLevel}/_._", string.Empty));
+    }
 
+    private static string ConfigureOfflineMockFeed(TestAsset testAsset)
+    {
+        string feedDir = Path.Combine(testAsset.TestRoot, "mock-feed");
+        string packagesDir = Path.Combine(testAsset.TestRoot, "packages");
+        Directory.CreateDirectory(feedDir);
+        Directory.CreateDirectory(packagesDir);
         File.WriteAllText(Path.Combine(testAsset.TestRoot, "NuGet.config"), $"""
             <?xml version="1.0" encoding="utf-8"?>
             <configuration>
@@ -463,10 +540,11 @@ public class PlatformPackageTests : SdkTest
               </config>
               <packageSources>
                 <clear />
-                <add key="mock-android" value="{feedDir}" />
+                <add key="mock" value="{feedDir}" />
               </packageSources>
             </configuration>
             """);
+        return feedDir;
     }
 
     private static (string ManifestRoot, string PackRoot) CreateMockInterimNet12AndroidWorkload(string rootDir)

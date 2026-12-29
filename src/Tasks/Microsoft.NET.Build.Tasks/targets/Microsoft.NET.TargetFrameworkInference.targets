@@ -286,6 +286,11 @@ Copyright (c) .NET Foundation. All rights reserved.
       <_ValidTargetPlatformVersions Condition="'@(_ApplicableTargetPlatformVersion)' == ''" >None</_ValidTargetPlatformVersions>
     </PropertyGroup>
 
+    <NETSdkError Condition="'$(TargetPlatformVersionSupported)' != 'true' and '$(_UseApplePlatformPackage)' == 'true' and '$(UsingApplePackageSdk)' != 'true' and
+                            Exists('$(ProjectAssetsFile)') and '@(PackageReference->AnyHaveMetadataValue('Identity', '$(TargetPlatformPackageId)'))' == 'true'"
+                 ResourceName="ApplePlatformPackageSdkNotImported"
+                 FormatArguments="$(TargetPlatformPackageId);$(TargetPlatformVersion)" />
+
     <NetSdkError Condition="'$(TargetPlatformVersionSupported)' != 'true'"
                  ResourceName="InvalidTargetPlatformVersion"
                  FormatArguments="$(TargetPlatformVersion);$(TargetPlatformIdentifier);$(_ValidTargetPlatformVersions)" />
@@ -296,7 +301,7 @@ Copyright (c) .NET Foundation. All rights reserved.
   <Import Project="$(MSBuildThisFileDirectory)Microsoft.NET.Sdk.PlatformPackages.targets"
           Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp' and '$(_TargetFrameworkVersionWithoutV)' != '' and '$(TargetPlatformIdentifier)' == 'android' and '$(_DisablePlatformPackages)' != 'true'" />
   <Import Project="$(MSBuildThisFileDirectory)Microsoft.NET.Sdk.ApplePlatformPackages.targets"
-          Condition="'$(_DisablePlatformPackages)' != 'true' and '$(TargetFrameworkIdentifier)' == '.NETCoreApp' and '$(_TargetFrameworkVersionWithoutV)' != '' and $([MSBuild]::VersionEquals('$(_TargetFrameworkVersionWithoutV)', '12.0')) and
+          Condition="'$(_DisablePlatformPackages)' != 'true' and '$(TargetFrameworkIdentifier)' == '.NETCoreApp' and '$(_TargetFrameworkVersionWithoutV)' != '' and $([MSBuild]::VersionGreaterThanOrEquals('$(_TargetFrameworkVersionWithoutV)', '12.0')) and
                      ('$(TargetPlatformIdentifier)' == 'ios' or '$(TargetPlatformIdentifier)' == 'tvos' or '$(TargetPlatformIdentifier)' == 'maccatalyst' or '$(TargetPlatformIdentifier)' == 'macos')" />
 
   <PropertyGroup>

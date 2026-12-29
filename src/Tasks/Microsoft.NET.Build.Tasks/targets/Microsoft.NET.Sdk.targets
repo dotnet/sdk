@@ -1543,7 +1543,7 @@ Copyright (c) .NET Foundation. All rights reserved.
 
   <ItemGroup Condition="'$(_DisablePlatformPackages)' != 'true' and
                         '$(TargetFrameworkIdentifier)' == '.NETCoreApp' and
-                        $([MSBuild]::VersionEquals($(TargetFrameworkVersion), '12.0'))">
+                        $([MSBuild]::VersionGreaterThanOrEquals($(TargetFrameworkVersion), '12.0'))">
     <SdkSupportedTargetPlatformIdentifier Include="ios" DisplayName="iOS" Condition="'@(SdkSupportedTargetPlatformIdentifier->AnyHaveMetadataValue('Identity', 'ios'))' != 'true'" />
     <SdkSupportedTargetPlatformIdentifier Include="tvos" DisplayName="tvOS" Condition="'@(SdkSupportedTargetPlatformIdentifier->AnyHaveMetadataValue('Identity', 'tvos'))' != 'true'" />
     <SdkSupportedTargetPlatformIdentifier Include="maccatalyst" DisplayName="Mac Catalyst" Condition="'@(SdkSupportedTargetPlatformIdentifier->AnyHaveMetadataValue('Identity', 'maccatalyst'))' != 'true'" />

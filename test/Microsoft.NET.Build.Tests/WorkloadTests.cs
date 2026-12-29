@@ -262,9 +262,9 @@ namespace Microsoft.NET.Build.Tests
 
         [TestMethod]
         [Ignore("https://github.com/dotnet/sdk/issues/45516")]
-        [DataRow($"net11.0-android;{ToolsetInfo.CurrentTargetFramework}-ios", $"net11.0-android;{ToolsetInfo.CurrentTargetFramework}-ios", "android;ios")]
-        [DataRow(ToolsetInfo.CurrentTargetFramework, $"{ToolsetInfo.CurrentTargetFramework};net11.0-android;{ToolsetInfo.CurrentTargetFramework}-ios", "android;ios")]
-        [DataRow($"{ToolsetInfo.CurrentTargetFramework};{ToolsetInfo.CurrentTargetFramework}-ios", $"{ToolsetInfo.CurrentTargetFramework};net11.0-android", "android;ios")]
+        [DataRow("net11.0-android;net11.0-ios", "net11.0-android;net11.0-ios", "android;ios")]
+        [DataRow(ToolsetInfo.CurrentTargetFramework, $"{ToolsetInfo.CurrentTargetFramework};net11.0-android;net11.0-ios", "android;ios")]
+        [DataRow($"{ToolsetInfo.CurrentTargetFramework};net11.0-ios", $"{ToolsetInfo.CurrentTargetFramework};net11.0-android", "android;ios")]
         [DataRow(ToolsetInfo.CurrentTargetFramework, ToolsetInfo.CurrentTargetFramework, null)]
         public void Given_multi_target_It_should_get_suggested_workload_by_GetRequiredWorkloads_target(string mainTfm, string referencingTfm, string expected)
         {
