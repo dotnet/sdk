@@ -175,6 +175,8 @@ These branches change MSBuild or SDK targets. **Neither tool uses them.**
 
 ## What's missing
 
+The [roadmap](ROADMAP.md) tracks all of this with a test for each item.
+
 - **Real repositories.** All results use generated projects or templates.
 - **A real CI run.** Reuse across folders, commits and runs works, but only in
   a simulation on one machine. Nothing uploads or downloads the cache yet.

@@ -17,5 +17,10 @@
       <_CapturedArgument Include="@(CscCommandLineArgs)" Exclude="/noconfig" />
     </ItemGroup>
     <WriteLinesToFile File="$(CaptureRoot)/$(MSBuildProjectName).rsp" Lines="@(_CapturedArgument)" Overwrite="true" />
+    <PropertyGroup>
+      <!-- Decides which files are sources, which the stand-ins can't show. -->
+      <_CapturedSources>$(EnableDefaultItems)|$(EnableDefaultCompileItems)|$(DefaultLanguageSourceExtension)|$(DefaultItemExcludes)|$(DefaultExcludesInProjectFolder)</_CapturedSources>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(CaptureRoot)/$(MSBuildProjectName).sources" Lines="$([MSBuild]::Escape($(_CapturedSources)))" Overwrite="true" />
   </Target>
 </Project>

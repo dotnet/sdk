@@ -9,7 +9,7 @@ using System.Linq;
 using System.Text;
 
 // Compares a shapes build with an ordinary build of the same tree at the same path.
-internal sealed class ShapeCheck
+internal sealed partial class ShapeCheck
 {
     private readonly string[] _tool;
     private readonly string _scratch, _dotnet, _server;
@@ -39,13 +39,15 @@ internal sealed class ShapeCheck
                 return check.Saved();
             case ["compiled", var graph, var projects]:
                 return check.Compiled(graph, int.Parse(projects));
+            case ["edges", .. var only]:
+                return check.EdgeCases(string.Concat(only));
             case ["fallback"]:
                 return check.Fallbacks();
             case ["time", var graph, var projects, var rounds, var variants]:
                 check.Time(graph, int.Parse(projects), int.Parse(rounds), variants.Split(','));
                 return 0;
             default:
-                throw new ArgumentException("Expected parity <graph> <projects> [saved], saved, compiled <graph> <projects>, fallback, or time <graph> <projects> <rounds> <variants>.");
+                throw new ArgumentException("Expected parity <graph> <projects> [saved], saved, compiled <graph> <projects>, edges [name], fallback, or time <graph> <projects> <rounds> <variants>.");
         }
     }
 
@@ -160,7 +162,47 @@ internal sealed class ShapeCheck
         Write("Library1/Broken.cs", "");
         Build("stock", broken);
         Console.WriteLine("ok: dotnet build recovers after the error is fixed");
+        failed += Interrupted("bin") + Interrupted("obj") + Together();
         return failed + (reported ? 0 : 1);
+
+        // Kills a build once it has started writing outputs. The next one must not trust them.
+        int Interrupted(string folder)
+        {
+            var (entry, answer) = Create("flat", 40);
+            using var process = Process.Start(Command(entry))!;
+            while (!process.HasExited && !Directory.EnumerateFiles(_root, "*.dll", SearchOption.AllDirectories).Any(f => f.Contains($"/Library") && f.Contains($"/{folder}/")))
+            {
+                System.Threading.Thread.Sleep(1);
+            }
+            process.Kill(entireProcessTree: true);
+            process.WaitForExit();
+            bool left = File.Exists(Path.Combine(_root, ".shapes.lock"));
+            foreach (string file in Directory.EnumerateFiles(_root, "*.dll", SearchOption.AllDirectories).Where(f => f.Contains("/Library")))
+            {
+                File.WriteAllText(file, "half written");
+            }
+            string output = Build("shapes", entry);
+            Answer(entry, answer);
+            bool ok = left && !output.Contains("using dotnet build") && !File.Exists(Path.Combine(_root, ".shapes.lock"));
+            Console.WriteLine($"{(ok ? "ok" : "FAILED")}: killed while writing {folder}: {output.Trim()}");
+            return ok ? 0 : 1;
+        }
+
+        int Together()
+        {
+            var (entry, answer) = Create("flat", 40);
+            using var process = Process.Start(Command(entry))!;
+            while (!process.HasExited && !File.Exists(Path.Combine(_root, ".shapes.lock")))
+            {
+                System.Threading.Thread.Sleep(1);
+            }
+            string output = Build("shapes", entry);
+            process.WaitForExit();
+            Answer(entry, answer);
+            bool ok = process.ExitCode == 0 && output.Contains("was built before");
+            Console.WriteLine($"{(ok ? "ok" : "FAILED")}: two builds at once: {output.Trim()}");
+            return ok ? 0 : 1;
+        }
 
         void Write(string file, string text) => File.WriteAllText(Path.Combine(_root, file), text);
         void Edit(string project, string from, string to)
@@ -458,7 +500,7 @@ internal sealed class ShapeCheck
     private (int Exit, string Output) Execute(string variant, string entry, out long end)
     {
         string id = $"shapes-{Environment.ProcessId}-{_runs++}";
-        string[] arguments = variant.StartsWith("shapes") ? [.. Self(), "build", entry] : ["build", entry, "--tl:off", "-v:q", "-nr:false"];
+        string[] arguments = variant.StartsWith("shapes") ? Self(entry) : ["build", entry, "--tl:off", "-v:q", "-nr:false"];
         // An environment variable is also a property, so every build gets its own new compiler server.
         Dictionary<string, string> settings = new(_extra) { ["SharedCompilationId"] = id };
         if (IsSaved(variant))
@@ -474,13 +516,22 @@ internal sealed class ShapeCheck
         end = Stopwatch.GetTimestamp();
         Start([_server, "-shutdown", $"-pipename:{id}"], []);
         return result;
+    }
 
-        string[] Self()
-        {
-            string host = Path.Combine(_tool[0], "Roslyn", "bincore", "VBCSCompiler");
-            return ["exec", "--runtimeconfig", host + ".runtimeconfig.json", "--depsfile", host + ".deps.json",
-                Environment.GetCommandLineArgs()[0], _tool[0], _tool[1], Path.Combine(_scratch, "tool")];
-        }
+    // Two builds need separate scratch directories, as two real invocations have.
+    private string[] Self(string entry)
+    {
+        string host = Path.Combine(_tool[0], "Roslyn", "bincore", "VBCSCompiler");
+        return ["exec", "--runtimeconfig", host + ".runtimeconfig.json", "--depsfile", host + ".deps.json",
+            Environment.GetCommandLineArgs()[0], _tool[0], _tool[1], Path.Combine(_scratch, $"tool{_runs++}"), "build", entry];
+    }
+
+    private ProcessStartInfo Command(string entry)
+    {
+        var start = new ProcessStartInfo(_dotnet, Self(entry)) { WorkingDirectory = _scratch, RedirectStandardOutput = true };
+        ShapeBuild.Environment(start);
+        start.Environment["DOTNET_CLI_HOME"] = Path.Combine(_scratch, "home");
+        return start;
     }
 
     private (int Exit, string Output) Start(string[] arguments, Dictionary<string, string> settings)

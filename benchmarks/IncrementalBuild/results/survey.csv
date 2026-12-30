@@ -1,0 +1,158 @@
+repository,projects,accepted
+App-vNext-Polly,21,0
+AutoMapper-AutoMapper,6,0
+DapperLib-Dapper,11,0
+FluentValidation-FluentValidation,4,0
+JamesNK-Newtonsoft.Json,4,0
+ardalis-CleanArchitecture,22,0
+dotnet-eShop,28,1
+jellyfin-jellyfin,43,0
+serilog-serilog,75,0
+spectreconsole-spectre.console,8,0
+total,222,1
+
+step,problem,repositories,projects,accepted_once_fixed
+1,computed value,10,203,1
+2,item PackageReference,10,164,1
+3,conditional group,8,161,1
+4,shared logic,6,161,1
+5,property TargetFrameworks,8,120,1
+6,item None,9,119,2
+7,property GenerateDocumentationFile,9,111,2
+8,file .xml,8,110,2
+9,property RootNamespace,6,103,5
+10,item Using,5,98,5
+11,item EmbeddedResource,6,97,5
+12,item Compile,8,96,6
+13,property IsAotCompatible,2,82,6
+14,editorconfig paths,4,80,11
+15,file .props,1,75,11
+16,file .targets,1,75,39
+17,file .json,9,65,39
+18,item FrameworkReference,4,65,43
+19,nested shared file,4,57,43
+20,item InternalsVisibleTo,4,46,53
+21,property GenerateAssemblyInfo,1,42,61
+22,property AssemblyName,5,40,70
+23,item AssemblyAttribute,1,34,89
+24,Sdk Microsoft.NET.Sdk.Web,5,28,94
+25,file .png,4,21,94
+26,item Reference,5,18,96
+27,file .svg,3,16,96
+28,item Content,4,15,98
+29,item InternalsVisibleToProject,1,15,110
+30,file .css,4,14,110
+31,property GenerateRuntimeConfigurationFiles,2,14,118
+32,file .html,4,13,120
+33,item AdditionalFiles,2,13,120
+34,<Sdk>,1,12,124
+35,item Folder,2,12,129
+36,item ProjectReference,3,12,135
+37,file .ico,5,11,135
+38,file .config,5,10,138
+39,property ContinuousIntegrationBuild,2,10,138
+40,file .gitattributes,2,9,144
+41,file .http,2,8,144
+42,file .nsdepcop,1,8,149
+43,<Target>,2,7,152
+44,file ,3,6,152
+45,file .js,3,6,152
+46,file .razor,2,6,153
+47,file .ttf,2,6,153
+48,item Protobuf,1,6,153
+49,Sdk MSTest.Sdk,1,5,154
+50,file .dotsettings,2,5,157
+51,file .flf,1,5,160
+52,file .jpg,3,5,160
+53,file .proto,1,5,160
+54,file .snk,2,5,160
+55,file .webp,1,5,160
+56,property PublishAot,1,5,162
+57,<Import>,1,4,164
+58,file .dbml,2,4,164
+59,file .editorconfig,3,4,166
+60,file .gitignore,3,4,166
+61,file .layout,2,4,167
+62,file .map,2,4,169
+63,file .ruleset,1,4,169
+64,file .woff2,1,4,169
+65,item PackageValidationBaselineFrameworkToIgnore,1,4,169
+66,item Service,2,4,171
+67,no sources,2,4,174
+68,property EnableAotAnalyzer,1,4,174
+69,property EnableSingleFileAnalyzer,1,4,174
+70,property EnableTrimAnalyzer,1,4,174
+71,property GenerateAssemblyCompanyAttribute,2,4,174
+72,property GenerateAssemblyConfigurationAttribute,2,4,174
+73,property GenerateAssemblyProductAttribute,2,4,178
+74,property NoWarn,1,4,180
+75,Sdk Microsoft.NET.Sdk.Razor,1,3,180
+76,Sdk Microsoft.NET.Sdk.Worker,2,3,182
+77,file .appxmanifest,1,3,182
+78,file .cshtml,2,3,183
+79,file .eot,2,3,183
+80,file .gitkeep,1,3,186
+81,file .manifest,1,3,186
+82,file .otf,2,3,186
+83,file .plist,1,3,186
+84,file .woff,2,3,186
+85,file .xaml,1,3,186
+86,item MauiAsset,1,3,186
+87,item MauiFont,1,3,186
+88,item MauiIcon,1,3,186
+89,item MauiImage,1,3,186
+90,item MauiSplashScreen,1,3,186
+91,item SupportedPlatform,1,3,188
+92,property OpenApiDocumentsDirectory,1,3,190
+93,property SupportedOSPlatformVersion,1,3,190
+94,property TargetPlatformMinVersion,1,3,191
+95,file .bson,1,2,191
+96,file .edmx,1,2,191
+97,file .jwk,1,2,193
+98,file .m3u8,1,2,194
+99,file .sh,1,2,196
+100,file .sln,1,2,196
+101,file .xsc,1,2,196
+102,file .xsd,1,2,196
+103,file .xss,1,2,196
+104,file .yml,1,2,197
+105,file .zip,2,2,199
+106,item TrimmerRootAssembly,2,2,201
+107,property ApplicationId,1,2,201
+108,property DebugType,1,2,201
+109,property DefineConstants,1,2,201
+110,property GenerateAssemblyVersionAttribute,1,2,203
+111,property GenerateErrorForMissingTargetingPacks,1,2,205
+112,property OutputType,1,2,207
+113,property ReferringTargetFrameworkForProjectReferences,1,2,207
+114,property TestLibraryFramework,1,2,209
+115,Sdk Microsoft.Build.Traversal/2.0.24,1,1,209
+116,Sdk Microsoft.NET.Sdk.BlazorWebAssembly,1,1,210
+117,file .ass,1,1,210
+118,file .asv,1,1,211
+119,file .cd,1,1,212
+120,file .clef,1,1,213
+121,file .cmd,1,1,213
+122,file .csproj,1,1,213
+123,file .elrc,1,1,214
+124,file .idx,1,1,214
+125,file .nfo,1,1,215
+126,file .old,1,1,215
+127,file .pack,1,1,215
+128,file .ps1,1,1,215
+129,file .resx,1,1,216
+130,file .rev,1,1,216
+131,file .sample,1,1,216
+132,file .slnx,1,1,216
+133,file .srt,1,1,216
+134,file .ssa,1,1,217
+135,file .yaml,1,1,218
+136,file Directory.Build.props,1,1,218
+137,file Directory.Build.targets,1,1,218
+138,file Directory.Packages.props,1,1,218
+139,file global.json,1,1,218
+140,file nuget.config,1,1,219
+141,property GeneratePackageOnBuild,1,1,220
+142,property GenerateSupportedRuntime,1,1,220
+143,property TargetFramework,1,1,221
+144,property TestTfmsInParallel,1,1,222

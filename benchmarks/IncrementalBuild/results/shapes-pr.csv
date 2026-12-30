@@ -1,0 +1,61 @@
+graph,projects,round,position,variant,ms,detail
+flat-git,20,1,0,stock,8931,
+flat-git,20,1,1,pgo-off,6147,
+flat-git,20,1,2,shapes-pr-recompile,1570,shapes: 20 projects; 3 shapes; graph 47; reuse 67; derive 43; compile 1365; clean 0
+flat-git,20,1,3,shapes-pr,1331,shapes: 20 projects; 3 shapes; graph 40; reuse 70; derive 56; 19 projects reused; compile 1122; clean 0
+flat-git,20,2,0,pgo-off,6933,
+flat-git,20,2,1,shapes-pr-recompile,1572,shapes: 20 projects; 3 shapes; graph 43; reuse 69; derive 44; compile 1372; clean 0
+flat-git,20,2,2,shapes-pr,1296,shapes: 20 projects; 3 shapes; graph 43; reuse 64; derive 53; 19 projects reused; compile 1078; clean 0
+flat-git,20,2,3,stock,8192,
+flat-git,20,3,0,shapes-pr-recompile,2103,shapes: 20 projects; 3 shapes; graph 41; reuse 67; derive 50; compile 1892; clean 0
+flat-git,20,3,1,shapes-pr,2514,shapes: 20 projects; 3 shapes; graph 218; reuse 151; derive 79; 19 projects reused; compile 1766; clean 0
+flat-git,20,3,2,stock,8492,
+flat-git,20,3,3,pgo-off,7275,
+flat-git,20,4,0,shapes-pr,1345,shapes: 20 projects; 3 shapes; graph 57; reuse 65; derive 46; 19 projects reused; compile 1113; clean 0
+flat-git,20,4,1,stock,9135,
+flat-git,20,4,2,pgo-off,6467,
+flat-git,20,4,3,shapes-pr-recompile,1548,shapes: 20 projects; 3 shapes; graph 41; reuse 58; derive 58; compile 1351; clean 0
+flat-git,20,5,0,stock,8750,
+flat-git,20,5,1,pgo-off,8776,
+flat-git,20,5,2,shapes-pr-recompile,1845,shapes: 20 projects; 3 shapes; graph 117; reuse 156; derive 53; compile 1443; clean 0
+flat-git,20,5,3,shapes-pr,1887,shapes: 20 projects; 3 shapes; graph 44; reuse 82; derive 44; 19 projects reused; compile 1667; clean 0
+layered-git,60,1,0,stock,27448,
+layered-git,60,1,1,pgo-off,14881,
+layered-git,60,1,2,shapes-pr-recompile,2665,shapes: 59 projects; 17 shapes; graph 46; reuse 141; derive 248; compile 2188; clean 0
+layered-git,60,1,3,shapes-pr,1800,shapes: 59 projects; 17 shapes; graph 47; reuse 140; derive 262; 58 projects reused; compile 1306; clean 0
+layered-git,60,2,0,pgo-off,13906,
+layered-git,60,2,1,shapes-pr-recompile,2683,shapes: 59 projects; 17 shapes; graph 62; reuse 148; derive 244; compile 2159; clean 0
+layered-git,60,2,2,shapes-pr,1600,shapes: 59 projects; 17 shapes; graph 55; reuse 156; derive 268; 58 projects reused; compile 1078; clean 0
+layered-git,60,2,3,stock,17011,
+layered-git,60,3,0,shapes-pr-recompile,1992,shapes: 59 projects; 17 shapes; graph 46; reuse 115; derive 174; compile 1612; clean 0
+layered-git,60,3,1,shapes-pr,1434,shapes: 59 projects; 17 shapes; graph 52; reuse 101; derive 172; 58 projects reused; compile 1069; clean 0
+layered-git,60,3,2,stock,18959,
+layered-git,60,3,3,pgo-off,13802,
+layered-git,60,4,0,shapes-pr,1825,shapes: 59 projects; 17 shapes; graph 68; reuse 146; derive 222; 58 projects reused; compile 1325; clean 0
+layered-git,60,4,1,stock,22077,
+layered-git,60,4,2,pgo-off,13383,
+layered-git,60,4,3,shapes-pr-recompile,2353,shapes: 59 projects; 17 shapes; graph 51; reuse 161; derive 226; compile 1865; clean 0
+layered-git,60,5,0,stock,21983,
+layered-git,60,5,1,pgo-off,14475,
+layered-git,60,5,2,shapes-pr-recompile,2574,shapes: 59 projects; 17 shapes; graph 46; reuse 146; derive 225; compile 2113; clean 0
+layered-git,60,5,3,shapes-pr,1829,shapes: 59 projects; 17 shapes; graph 46; reuse 151; derive 258; 58 projects reused; compile 1321; clean 0
+flat-git,100,1,0,stock,20425,
+flat-git,100,1,1,pgo-off,15747,
+flat-git,100,1,2,shapes-pr-recompile,2496,shapes: 100 projects; 3 shapes; graph 55; reuse 70; derive 129; compile 2171; clean 0
+flat-git,100,1,3,shapes-pr,1492,shapes: 100 projects; 3 shapes; graph 46; reuse 66; derive 148; 99 projects reused; compile 1187; clean 0
+flat-git,100,2,0,pgo-off,17402,
+flat-git,100,2,1,shapes-pr-recompile,3043,shapes: 100 projects; 3 shapes; graph 48; reuse 65; derive 137; compile 2682; clean 0
+flat-git,100,2,2,shapes-pr,1970,shapes: 100 projects; 3 shapes; graph 196; reuse 115; derive 156; 99 projects reused; compile 1381; clean 0
+flat-git,100,2,3,stock,25592,
+flat-git,100,3,0,shapes-pr-recompile,2378,shapes: 100 projects; 3 shapes; graph 48; reuse 63; derive 148; compile 2072; clean 0
+flat-git,100,3,1,shapes-pr,1574,shapes: 100 projects; 3 shapes; graph 76; reuse 68; derive 124; 99 projects reused; compile 1252; clean 0
+flat-git,100,3,2,stock,28789,
+flat-git,100,3,3,pgo-off,18072,
+flat-git,100,4,0,shapes-pr,1552,shapes: 100 projects; 3 shapes; graph 46; reuse 71; derive 131; 99 projects reused; compile 1254; clean 0
+flat-git,100,4,1,stock,25973,
+flat-git,100,4,2,pgo-off,16683,
+flat-git,100,4,3,shapes-pr-recompile,2438,shapes: 100 projects; 3 shapes; graph 46; reuse 68; derive 145; compile 2135; clean 0
+flat-git,100,5,0,stock,26081,
+flat-git,100,5,1,pgo-off,16451,
+flat-git,100,5,2,shapes-pr-recompile,2517,shapes: 100 projects; 3 shapes; graph 56; reuse 67; derive 121; compile 2219; clean 0
+flat-git,100,5,3,shapes-pr,1481,shapes: 100 projects; 3 shapes; graph 46; reuse 65; derive 106; 99 projects reused; compile 1218; clean 0

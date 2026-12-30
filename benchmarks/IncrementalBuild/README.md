@@ -3,7 +3,9 @@
 Start with the [executive report](EXECUTIVE.md) for the goal, measured
 progress, limitations and next decisions. The [architecture](ARCHITECTURE.md)
 explains how the pieces work and where their code is, and the
-[worked examples](EXAMPLES.md) follow one small solution through them.
+[worked examples](EXAMPLES.md) follow one small solution through them. The
+[roadmap](ROADMAP.md) lists what's needed before any of this is real, and
+every shortcut taken so far.
 
 FastBuild is an opt-in experiment for the edit/build/run loop. The unit of
 work is a compiler invocation and its output copies, not a project build.

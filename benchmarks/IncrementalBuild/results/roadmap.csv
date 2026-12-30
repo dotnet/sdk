@@ -1,0 +1,7 @@
+run,commit,gate,cases,bad,note
+1,uncommitted,edges,71,14,first run
+2,uncommitted,edges,78,1,after fixing the 14
+3,uncommitted,edges,78,2,lock file and documentation file
+4,uncommitted,edges-targeted,9,0,after refusing output outside bin and obj; subset only
+1,uncommitted,fallback,18,0,before output outside bin and obj was refused
+1,uncommitted,survey,222,221,144 reasons; bad means refused

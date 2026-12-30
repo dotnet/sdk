@@ -1,7 +1,9 @@
 # Faster .NET builds: executive report
 
 See it on a small solution: [worked examples](EXAMPLES.md). How it all fits
-together: [architecture](ARCHITECTURE.md).
+together: [architecture](ARCHITECTURE.md). What's needed to make it real, and
+the shortcuts so far: [roadmap](ROADMAP.md). **Build shapes accepts only 1 of
+222 projects in ten real repositories today.**
 
 ## Stop asking the SDK the same question
 

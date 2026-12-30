@@ -31,6 +31,7 @@ return args[3] switch
 {
     "build" => ShapeBuild.Run(args[0], args[1], args[2], Path.GetFullPath(args[4])),
     "check" => ShapeCheck.Run(args[..3], args[4..]),
+    "survey" => Survey.Run(args[4..]),
     _ => throw new ArgumentException($"Unknown command {args[3]}.")
 };
 
@@ -82,8 +83,15 @@ internal static class ShapeBuild
         var clock = Stopwatch.StartNew();
         List<string> phases = [];
         Project[] written = [];
+        BuildLock? held = null;
         try
         {
+            BuildLock.Recover(entry);
+            // Building the stand-ins sets this property, so a value from outside would be lost.
+            if (System.Environment.GetEnvironmentVariables().Keys.Cast<string>().Contains("CustomAfterMicrosoftCommonTargets", StringComparer.OrdinalIgnoreCase))
+            {
+                throw new NotRegularException("the environment sets CustomAfterMicrosoftCommonTargets");
+            }
             var graph = ShapeGraph.Read(entry);
             Mark("graph");
             string roslyn = Path.Combine(sdk, "Roslyn", "bincore");
@@ -94,6 +102,7 @@ internal static class ShapeBuild
             {
                 throw new NotRegularException($"{skeleton} already exists");
             }
+            held = new BuildLock(graph);
             string capture = Path.Combine(scratch, "capture");
             var cache = ShapeCache.Open(System.Environment.GetEnvironmentVariable("SHAPES_CACHE"), graph, sdk, targets);
             try
@@ -136,20 +145,26 @@ internal static class ShapeBuild
             Console.WriteLine($"shapes: {graph.Projects.Length} projects, {graph.Shapes.Length} shapes, {string.Join(", ", phases)}");
             return 0;
         }
-        catch (Exception e) when (NotRegularException.From(e) is { } reason)
+        catch (Exception e)
         {
+            string reason = NotRegularException.From(e)?.Message ?? $"of an internal error: {e}";
             // These directories didn't exist before this build.
             foreach (string directory in written.SelectMany(p => new[] { "bin", "obj" }.Select(d => Path.Combine(p.Directory, d))).Where(Directory.Exists))
             {
                 Directory.Delete(directory, recursive: true);
             }
-            Console.WriteLine($"shapes: using dotnet build because {reason.Message}");
+            held?.Dispose();
+            Console.WriteLine($"shapes: using dotnet build because {reason}");
             var start = new ProcessStartInfo(dotnet, ["build", entry, "--tl:off", "-v:q", "-nr:false"]);
             start.WorkingDirectory = Path.GetDirectoryName(entry);
             Environment(start);
             using var process = Process.Start(start)!;
             process.WaitForExit();
             return process.ExitCode;
+        }
+        finally
+        {
+            held?.Dispose();
         }
 
         void Mark(string phase)
@@ -216,10 +231,81 @@ internal static class ShapeBuild
     }
 }
 
+// Marks a tree while its outputs are incomplete. The system releases the lock if this
+// process dies, and the file that stays behind says what the next build must remove.
+internal sealed class BuildLock : IDisposable
+{
+    private const string Name = ".shapes.lock";
+    private readonly FileStream _file;
+
+    public BuildLock(ShapeGraph graph)
+    {
+        _file = new(Path.Combine(graph.Root, Name), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None);
+        _file.Write(Encoding.UTF8.GetBytes(string.Join('\n', graph.Projects.Select(p => Path.GetRelativePath(graph.Root, p.File)))));
+        _file.Flush();
+    }
+
+    public void Dispose()
+    {
+        if (_file.CanWrite)
+        {
+            File.Delete(_file.Name);
+            _file.Dispose();
+        }
+    }
+
+    // Waits for a build that is still running, and cleans up after one that didn't finish.
+    public static void Recover(string entry)
+    {
+        for (string? root = Path.GetDirectoryName(entry); root != null; root = Path.GetDirectoryName(root))
+        {
+            string path = Path.Combine(root, Name);
+            while (File.Exists(path))
+            {
+                try
+                {
+                    using var file = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                    foreach (string line in new StreamReader(file).ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        string project = Path.GetFullPath(line, root);
+                        if (project.StartsWith(root + "/") && File.Exists(project))
+                        {
+                            Delete(Path.Combine(Path.GetDirectoryName(project)!, "bin"));
+                            Delete(Path.Combine(Path.GetDirectoryName(project)!, "obj"));
+                        }
+                    }
+                    Delete(Path.Combine(root, ".shapes"));
+                    File.Delete(path);
+                }
+                catch (FileNotFoundException)
+                {
+                }
+                catch (IOException)
+                {
+                    Thread.Sleep(50);
+                }
+            }
+        }
+
+        static void Delete(string directory)
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+    }
+}
+
+// Kind groups problems of the same sort, so a survey can count them.
+internal delegate void Report(string kind, string message);
+
 internal sealed class ShapeGraph
 {
     // Identity can only reach shared build logic through these.
-    private static readonly Regex s_identity = new(@"MSBuildProject|ProjectReference|AssemblyName|RootNamespace|ProjectName|ProjectDir|ProjectPath|ProjectFileName|TargetName|TargetPath|<\s*(Target|UsingTask|Import|Choose|Sdk)\b", RegexOptions.IgnoreCase);
+    private static readonly Regex s_identity = new(@"MSBuildProject|ProjectReference|AssemblyName|RootNamespace|ProjectName|ProjectDir|ProjectPath|ProjectFileName|TargetName|TargetPath|<\s*(Target|UsingTask|Import|Choose|Sdk)\b" +
+        @"|CustomAfterMicrosoftCommon|" + StandInName, RegexOptions.IgnoreCase);
+    public const string StandInName = @"Shape\d{3,}x";
     private static readonly HashSet<string> s_allowed = new([".cs", ".md", ".txt"], StringComparer.OrdinalIgnoreCase);
 
     public string Root { get; private init; } = "";
@@ -227,7 +313,10 @@ internal sealed class ShapeGraph
     public Project[] Projects { get; private init; } = [];
     public (Project Representative, XElement Text)[] Shapes { get; private init; } = [];
 
-    public static ShapeGraph Read(string entry)
+    public static ShapeGraph Read(string entry) => Read(entry, (_, message) => throw new NotRegularException(message));
+
+    // A build stops at the first problem. A survey records them all and ignores the graph.
+    public static ShapeGraph Read(string entry, Report report)
     {
         Dictionary<string, Project> projects = [];
         Dictionary<string, int> kinds = [];
@@ -237,7 +326,7 @@ internal sealed class ShapeGraph
         var first = Visit(entry);
         if (ordered.GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1) is { } duplicate)
         {
-            throw new NotRegularException($"two projects are named {duplicate.Key}");
+            report("two projects with one name", $"two projects are named {duplicate.Key}");
         }
 
         string root = Path.GetDirectoryName(first.Directory)!;
@@ -245,8 +334,8 @@ internal sealed class ShapeGraph
         {
             root = Path.GetDirectoryName(root) ?? throw new NotRegularException("the projects have no common directory");
         }
-        Parallel.ForEach(ordered, project => CheckDirectory(root, project));
-        CheckShared(root);
+        Parallel.ForEach(ordered, project => CheckDirectory(root, project, report));
+        CheckShared(root, report);
 
         Dictionary<string, int> shapes = [];
         List<(Project, XElement)> representatives = [];
@@ -275,13 +364,17 @@ internal sealed class ShapeGraph
                 throw new NotRegularException($"{file} references itself");
             }
             string name = Path.GetFileNameWithoutExtension(file);
-            var (text, references) = Parse(file, name);
+            var (text, references) = Parse(file, name, report);
             if (!kinds.TryGetValue(text.ToString(), out int kind))
             {
                 kinds[text.ToString()] = kind = texts.Count;
                 texts.Add(text);
             }
             var project = new Project(name, Path.GetDirectoryName(file)!) { Kind = kind };
+            if (references.Select(r => Path.GetFullPath(r.Replace('\\', '/'), project.Directory)).Distinct().Count() != references.Count)
+            {
+                report("repeated reference", $"{file} references one project twice");
+            }
             foreach (string reference in references)
             {
                 project.References.Add(Visit(Path.GetFullPath(reference.Replace('\\', '/'), project.Directory)));
@@ -294,36 +387,41 @@ internal sealed class ShapeGraph
     }
 
     // Accepts only literal properties, packages and project references.
-    private static (XElement, List<string>) Parse(string file, string name)
+    private static (XElement, List<string>) Parse(string file, string name, Report report)
     {
         if (!File.Exists(file) || Path.GetExtension(file) != ".csproj")
         {
-            throw new NotRegularException($"{file} isn't a C# project");
+            report("not a C# project", $"{file} isn't a C# project");
+            return (new XElement("Project"), []);
         }
         var root = XDocument.Load(file).Root!;
         List<string> references = [];
         if (root.Name.LocalName != "Project" || root.Attributes().Any(a => a.Name != "Sdk") || (string?)root.Attribute("Sdk") != "Microsoft.NET.Sdk")
         {
-            throw new NotRegularException($"{file} doesn't use only Microsoft.NET.Sdk");
+            report($"Sdk {(string?)root.Attribute("Sdk") ?? "other"}", $"{file} doesn't use only Microsoft.NET.Sdk");
         }
         foreach (var group in root.Elements().ToArray())
         {
             bool items = group.Name == "ItemGroup";
             if (!items && group.Name != "PropertyGroup" || group.HasAttributes)
             {
-                throw new NotRegularException($"{file} has a conditional group or custom logic");
+                report(items || group.Name == "PropertyGroup" ? "conditional group" : $"<{group.Name.LocalName}>", $"{file} has a conditional group or custom logic");
+                if (!items && group.Name != "PropertyGroup")
+                {
+                    continue;
+                }
             }
             foreach (var element in group.Elements().ToArray())
             {
                 if (element.HasElements || element.ToString().Contains("$(") || element.ToString().Contains("@(") || element.ToString().Contains(name, StringComparison.OrdinalIgnoreCase) && element.Name != "ProjectReference")
                 {
-                    throw new NotRegularException($"{file} computes {element.Name}");
+                    report("computed value", $"{file} computes {element.Name}");
                 }
                 if (!items)
                 {
                     if (element.HasAttributes || s_identity.IsMatch(element.ToString()) || element.Name.LocalName is "TargetFrameworks" || element.Name.LocalName.StartsWith("Generate"))
                     {
-                        throw new NotRegularException($"{file} sets {element.Name}");
+                        report($"property {element.Name.LocalName}", $"{file} sets {element.Name}");
                     }
                 }
                 else if (element.Name == "ProjectReference" && element.Attributes().All(a => a.Name == "Include") && !element.Attribute("Include")!.Value.AsSpan().ContainsAny("*?;%"))
@@ -333,7 +431,7 @@ internal sealed class ShapeGraph
                 }
                 else if (element.Name != "PackageReference" || element.Attributes().Any(a => a.Name.LocalName is not ("Include" or "Version")))
                 {
-                    throw new NotRegularException($"{file} has a {element.Name} that needs MSBuild");
+                    report($"item {element.Name.LocalName}", $"{file} has a {element.Name} that needs MSBuild");
                 }
             }
             if (!group.HasElements)
@@ -344,42 +442,60 @@ internal sealed class ShapeGraph
         return (root, references);
     }
 
-    private static void CheckDirectory(string root, Project project)
+    private static void CheckDirectory(string root, Project project, Report report)
     {
         if (!Regex.IsMatch(Path.GetRelativePath(root, project.File), "^[A-Za-z0-9._/-]+$"))
         {
-            throw new NotRegularException($"{project.File} has unusual characters in its path");
+            report("unusual path", $"{project.File} has unusual characters in its path");
         }
-        foreach (string path in Directory.EnumerateFileSystemEntries(project.Directory))
+        if (Regex.IsMatch(project.File, StandInName, RegexOptions.IgnoreCase))
+        {
+            report("unusual path", $"{project.File} is named like a stand-in");
+        }
+        HashSet<string> sources = new(StringComparer.OrdinalIgnoreCase);
+        foreach (string path in Directory.Exists(project.Directory) ? Directory.EnumerateFileSystemEntries(project.Directory) : [])
         {
             string name = Path.GetFileName(path);
-            if (name is "bin" or "obj")
+            if (name.ToLowerInvariant() is "bin" or "obj")
             {
-                throw new NotRegularException($"{project.Name} was built before");
+                report("built before", $"{project.Name} was built before");
+                continue;
             }
             foreach (string file in Directory.Exists(path) ? Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories) : [path])
             {
                 if (!s_allowed.Contains(Path.GetExtension(file)) && file != project.File)
                 {
-                    throw new NotRegularException($"{file} might affect only this project");
+                    report($"file {(ShapeGraph.IsShared(file) ? Path.GetFileName(file) : Path.GetExtension(file).ToLowerInvariant())}", $"{file} might affect only this project");
+                }
+                // The SDK rejects sources whose names differ only by case, and the compiler task rejects quotes.
+                if (IsSource(file) && (!sources.Add(file) || file.Any(c => c == '"' || char.IsControl(c))))
+                {
+                    report("unusual source name", $"{file} has a name the SDK doesn't accept");
                 }
             }
+        }
+        if (sources.Count == 0)
+        {
+            report("no sources", $"{project.Name} has no sources");
         }
         // Settings between the root and the project would apply to some members only.
         for (string directory = Path.GetDirectoryName(project.Directory)!; directory != root; directory = Path.GetDirectoryName(directory)!)
         {
             if (Directory.EnumerateFiles(directory).FirstOrDefault(IsShared) is { } file)
             {
-                throw new NotRegularException($"{file} applies to only some projects");
+                report("nested shared file", $"{file} applies to only some projects");
             }
         }
     }
+
+    // MSBuild ignores case here, even on Linux.
+    public static bool IsSource(string file) => Path.GetExtension(file).Equals(".cs", StringComparison.OrdinalIgnoreCase);
 
     public static bool IsShared(string file) => Path.GetFileName(file).ToLowerInvariant() is var name &&
         (name.StartsWith("directory.") || name is ".editorconfig" or ".globalconfig" or "global.json" or "nuget.config" || name.EndsWith(".rsp"));
 
     // The stand-ins live under the same root, so the SDK applies these files itself.
-    private static void CheckShared(string root)
+    private static void CheckShared(string root, Report report)
     {
         for (string? directory = root; directory != null; directory = Path.GetDirectoryName(directory))
         {
@@ -388,11 +504,11 @@ internal sealed class ShapeGraph
                 string text = File.ReadAllText(file);
                 if (Path.GetExtension(file) is ".props" or ".targets" && s_identity.IsMatch(text))
                 {
-                    throw new NotRegularException($"{file} can treat projects differently");
+                    report("shared logic", $"{file} can treat projects differently");
                 }
                 if (Path.GetFileName(file) is ".editorconfig" or ".globalconfig" && text.Contains('/'))
                 {
-                    throw new NotRegularException($"{file} may match only some paths");
+                    report("editorconfig paths", $"{file} may match only some paths");
                 }
             }
         }
@@ -524,6 +640,8 @@ internal sealed class ShapeTemplates
 {
     public static readonly StringComparer Order = StringComparer.OrdinalIgnoreCase;
     private const string Source = "ShapeSource.cs";
+    // The SDK's own choice: every .cs file outside bin, obj and hidden folders.
+    private static readonly Regex s_sources = new(@"^true\|true\|\.cs\|(;(bin|obj)/[\w./-]*/\*\*)+;\*\*/\*\.user;\*\*/\*\.\*proj;\*\*/\*\.sln;\*\*/\*\.slnx;\*\*/\*\.vssscc;\*\*/\.DS_Store\|;;\*\*/\.\*/\*\*$", RegexOptions.IgnoreCase);
 
     private readonly string _files;
     private readonly Func<string, string> _update;
@@ -569,10 +687,15 @@ internal sealed class ShapeTemplates
             File.WriteAllText(Path.Combine(standIn.Directory, Source), "internal static class ShapeSource { static void Main() { } }");
         }
 
-        // The entry point's stand-in may not reach all the others.
-        string solution = Path.Combine(skeleton, "Shapes.slnx");
-        File.WriteAllText(solution, new XElement("Solution", standIns.Select(s => new XElement("Project", new XAttribute("Path", $"{s.Name}/{s.Name}.csproj")))).ToString());
-        var start = new ProcessStartInfo(dotnet, ["build", solution, "--tl:off", "-v:q", "-nr:false",
+        // The entry point's stand-in may not reach all the others. A solution would, but it
+        // gives every project a configuration before its own settings are read.
+        string all = Path.Combine(skeleton, "Shapes.proj"), files = string.Join(';', standIns.Select(s => s.File));
+        File.WriteAllText(all, new XElement("Project", new XAttribute("DefaultTargets", "Build"),
+            new XElement("PropertyGroup", new XElement("RestoreGraphProjectInput", files)),
+            new XElement("Import", new XAttribute("Project", "$(MSBuildToolsPath)/NuGet.targets")),
+            new XElement("Target", new XAttribute("Name", "Build"),
+                new XElement("MSBuild", new XAttribute("Projects", files), new XAttribute("BuildInParallel", "true")))).ToString());
+        var start = new ProcessStartInfo(dotnet, ["build", all, "--tl:off", "-v:q", "-nr:false",
             "-p:ProvideCommandLineArgs=true", $"-p:CustomAfterMicrosoftCommonTargets={targets}", $"-p:CaptureRoot={capture}",
             $"-logger:{nameof(EnvironmentReads)},{typeof(ShapeCache).Assembly.Location};{Path.Combine(capture, ShapeCache.EnvironmentFile)}"])
         {
@@ -593,6 +716,15 @@ internal sealed class ShapeTemplates
         if (output.Contains(": warning "))
         {
             throw new NotRegularException($"the SDK has warnings to report: {output}");
+        }
+
+        // Only bin and obj are read back, so anything else would be lost.
+        var known = standIns.SelectMany(s => new[] { s.File, Path.Combine(s.Directory, Source), Path.Combine(s.Directory, "bin"), Path.Combine(s.Directory, "obj") }).Append(all).ToHashSet();
+        var written = standIns.SelectMany(s => Directory.EnumerateFileSystemEntries(s.Directory))
+            .Concat(Directory.EnumerateFileSystemEntries(skeleton).Except(standIns.Select(s => s.Directory)));
+        if (written.FirstOrDefault(f => !known.Contains(f)) is { } stray)
+        {
+            throw new NotRegularException($"the SDK wrote {Path.GetRelativePath(skeleton, stray)} outside bin and obj");
         }
     }
 
@@ -620,6 +752,24 @@ internal sealed class ShapeTemplates
         Template arguments = new(this, Read(response), json: false);
         string output = Regex.Match(File.ReadAllText(response), "(?m)^/out:(.*)$").Groups[1].Value;
         string intermediate = Path.GetDirectoryName(output)!, bin = "";
+        string[] options = File.ReadAllLines(response);
+        foreach (string option in new[] { "/deterministic+", "/debug:portable", $"/refout:{intermediate}/refint/{name}.dll" })
+        {
+            if (!options.Contains(option))
+            {
+                throw new NotRegularException($"the compiler runs without {option.Replace(name, "...")}");
+            }
+        }
+        // The SDK copies these from the stand-in, not from the project.
+        if (options.FirstOrDefault(o => o.StartsWith("/doc:") || o.StartsWith("/errorlog:")) is { } extra)
+        {
+            throw new NotRegularException($"the compiler also writes {extra}");
+        }
+        string sources = File.ReadAllText(Path.Combine(capture, name + ".sources")).Trim();
+        if (!s_sources.IsMatch(sources))
+        {
+            throw new NotRegularException($"sources are chosen by {sources}");
+        }
         Dictionary<string, Template> inputs = [], outputs = [];
         Dictionary<string, (byte[], DateTime)> copies = [];
         byte[]? appHost = null;
@@ -862,7 +1012,7 @@ internal sealed class ShapeTemplates
         template.Render(project).TrimEnd('\n').Split('\n').SelectMany(line => line == Source ? Sources(project) : [line]);
 
     private string[] Sources(Project project) => _sources.GetOrAdd(project, p => p == _standIns.ElementAtOrDefault(p.Shape) ? [Source] :
-        [.. Directory.EnumerateFiles(p.Directory, "*.cs", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(p.Directory, f))
+        [.. Directory.EnumerateFiles(p.Directory, "*", SearchOption.AllDirectories).Where(ShapeGraph.IsSource).Select(f => Path.GetRelativePath(p.Directory, f))
             .Where(f => !Path.GetDirectoryName(f)!.Split('/').Any(d => d.StartsWith('.'))).Order(Order)]);
 
     public string[] Arguments(Project project) =>
