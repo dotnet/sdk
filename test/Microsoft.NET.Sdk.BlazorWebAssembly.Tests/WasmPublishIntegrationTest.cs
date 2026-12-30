@@ -141,7 +141,7 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
         [DataRow("true", null, true)]
         [DataRow("false", null, false)]
         [DataRow("true", "false", false)]
-        public void Publish_MapsLegacyEnableDiagnosticsOnlyWhenEventSourceSupportIsUnset(
+        public void BuildAndPublish_MapLegacyEnableDiagnosticsOnlyWhenEventSourceSupportIsUnset(
             string enableDiagnostics, string eventSourceSupport, bool expectedEventSourceSupport)
         {
             var testInstance = CreateAspNetSdkTestAsset("BlazorWasmMinimal",
@@ -158,8 +158,13 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
                     AddPublishHostOptionsDump(project);
                 });
 
+            var build = CreateBuildCommand(testInstance);
+            ExecuteCommand(build).Should().Pass();
+            AssertRuntimeConfigDiagnostics(Path.Combine(build.GetOutputDirectory(DefaultTfm).FullName, "blazorwasm-minimal.runtimeconfig.json"),
+                metrics: true, diagnostics: expectedEventSourceSupport, httpActivityPropagation: true);
+
             var publish = CreatePublishCommand(testInstance);
-            ExecuteCommand(publish).Should().Pass();
+            ExecuteCommand(publish, "-p:NoBuild=true").Should().Pass();
             AssertPublishDiagnostics(publish, metrics: false, diagnostics: expectedEventSourceSupport, activitySource: false, httpActivityPropagation: false);
         }
 
