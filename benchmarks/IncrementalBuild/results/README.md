@@ -7,6 +7,7 @@ series**, not across sections.
 
 | Question | What the clock includes |
 | --- | --- |
+| [Can the SDK's answers be reused?](#saved-shapes) | The same fresh builds, after an earlier build saved what the SDK decided. |
 | [Can similar projects share one SDK run?](#build-shapes) | Fresh builds from the command line, including restore, for the prototype and ordinary `dotnet build`. |
 | [Does a runtime setting slow builds down?](#tiered-pgo) | Ordinary stock `dotnet build`, fresh and with reused processes. |
 | [Can one compiler see every project?](#workspace-compilation) | In-process compiler work for 1,000 assemblies. No SDK or MSBuild time. |
@@ -28,6 +29,42 @@ In the raw web and build CSVs, `-1` is first use, `0` is warmup and positive
 rounds make up the warm results. **Through** times already include build
 time. Don't add the columns. To isolate startup, subtract the two times
 *in each row* before computing a percentile.
+
+## Saved shapes
+
+Fresh builds including restore, empty output folders, and new build and
+compiler processes. One untimed build saved the SDK's answers first. All
+sources are still compiled. SDK 11.0.101, 5 runs each, order rotated each
+round. Medians in seconds, with the range for saved. [Data](shapes-saved.csv).
+
+| Graph | Projects | `dotnet build` | PGO off | Shapes | Saved shapes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Flat | 20 | 8.02 | 6.00 | 5.17 | **1.51** (1.27-1.58) |
+| Layered | 59 | 20.62 | 13.55 | 9.30 | **2.15** (2.00-2.60) |
+| Flat | 100 | 24.34 | 14.55 | 6.38 | **2.49** (2.02-2.51) |
+
+Both shapes columns run with tiered PGO off. **Compare with PGO off for the
+fairer gain: 5.9 times at 100 projects**, or 9.8 times against the default.
+Checking and loading saved answers takes about 0.06-0.14 s. Compiling is
+2.2 s of the 2.5 s at 100 projects.
+
+The CSV calls the 59-project graph `layered,60`. Layered shapes was slower
+here than in the section below (9.30 against 7.47 s). The machine is shared
+and noisy, so compare within a row.
+
+**Correctness.** All 23 reuse cases and 15 fallback cases passed. These
+trees were also built from saved answers and compared file by file:
+
+| Graph | Projects | Files written by the SDK | Different | Left out |
+| --- | ---: | ---: | ---: | ---: |
+| Layered, new commit | 19 | 606 | 0 | 37 |
+| Layered, new commit | 59 | 3,928 | 0 | 117 |
+| Two package versions | 19 | 588 | 0 | 37 |
+| Flat, new commit | 100 | 2,598 | 0 | 199 |
+
+**Not measured:** CI, several machines, real repositories or 1,000
+projects. Changing environment variables prevent reuse in most CI today.
+[Decision 021](../decisions/021-saved-shapes.md).
 
 ## Build shapes
 

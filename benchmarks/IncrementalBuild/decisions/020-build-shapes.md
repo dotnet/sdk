@@ -75,10 +75,8 @@ last. The full comparison caught it.
 
 ## What's next
 
-- **Keep the templates between builds.** More than half of the remaining
-  time is the SDK building stand-ins. A saved, revalidated template would
-  skip that. It must recheck every input first
-  ([decision 013](013-shared-work.md)).
+- **Keep the templates between builds.** Done in
+  [decision 021](021-saved-shapes.md).
 - **Loosen package grouping**, as above.
 - **Test on real repositories** and count the fallback reasons.
 - **Run 1,000 projects.** We haven't, because this machine is short on

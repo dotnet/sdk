@@ -1,5 +1,30 @@
 # Faster .NET builds: executive report
 
+## Stop asking the SDK the same question
+
+**A fresh 100-project build took 2.5 seconds instead of 24.3.** The SDK's
+decisions rarely change between builds, so the prototype now saves them
+and reuses them when every tracked input is the same. **All the code is
+still compiled**, and the output still matches byte for byte.
+
+![At 100 projects dotnet build takes 24.3 seconds, build shapes 6.4 and saved shapes 2.5.](illustrations/saved-shapes.svg)
+
+| Fresh build, median | `dotnet build` | Tiered PGO off | Saved shapes |
+| --- | ---: | ---: | ---: |
+| 20 projects, flat | 8.0 s | 6.0 s | **1.5 s** |
+| 59 projects, layered | 20.6 s | 13.5 s | **2.2 s** |
+| 100 projects, flat | 24.3 s | 14.6 s | **2.5 s** |
+
+Saved shapes also runs with tiered PGO off, so the fairer gain at 100
+projects is 5.9 times. New commits, code edits and new files or projects of
+a known kind keep the saved answers.
+
+**It needs an earlier build in the same folder, and won't help most CI
+yet.** CI changes environment variables on every run, which prevents reuse.
+Fixing that is the next step. These are small generated projects on one
+2-CPU Linux machine, and irregular projects still use `dotnet build`.
+[Results](results/README.md#saved-shapes) · [Decision 021](decisions/021-saved-shapes.md)
+
 ## Most projects don't need their own SDK run
 
 **A fresh 100-project build took 7.0 seconds instead of 25.2.** The

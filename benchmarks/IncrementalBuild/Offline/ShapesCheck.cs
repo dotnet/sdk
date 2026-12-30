@@ -13,6 +13,7 @@ internal sealed class ShapeCheck
 {
     private readonly string[] _tool;
     private readonly string _scratch, _root, _dotnet, _server;
+    private readonly Dictionary<string, string> _extra = [];
     private int _runs;
 
     private ShapeCheck(string[] tool)
@@ -30,27 +31,40 @@ internal sealed class ShapeCheck
         switch (args)
         {
             case ["parity", var graph, var projects]:
-                return check.Parity(graph, int.Parse(projects));
+                return check.Parity(graph, int.Parse(projects), "shapes");
+            case ["parity", var graph, var projects, "saved"]:
+                return check.Parity(graph, int.Parse(projects), "shapes-saved");
+            case ["saved"]:
+                return check.Saved();
             case ["fallback"]:
                 return check.Fallbacks();
             case ["time", var graph, var projects, var rounds, var variants]:
                 check.Time(graph, int.Parse(projects), int.Parse(rounds), variants.Split(','));
                 return 0;
             default:
-                throw new ArgumentException("Expected parity <graph> <projects>, fallback, or time <graph> <projects> <rounds> <variants>.");
+                throw new ArgumentException("Expected parity <graph> <projects> [saved], saved, fallback, or time <graph> <projects> <rounds> <variants>.");
         }
     }
 
-    private int Parity(string graph, int projects)
+    private int Parity(string graph, int projects, string variant)
     {
         var (entry, answer) = Create(graph, projects);
+        if (variant == "shapes-saved")
+        {
+            Build(variant, entry);
+            Clean();
+            if (graph.EndsWith("-git"))
+            {
+                Commit();
+            }
+        }
         Build("stock", entry);
         Answer(entry, answer);
         var expected = Snapshot();
         Clean();
-        string output = Build("shapes", entry);
+        string output = Build(variant, entry);
         Console.Write(output);
-        if (output.Contains("using dotnet build"))
+        if (output.Contains("using dotnet build") || variant == "shapes-saved" && !output.Contains("reuse "))
         {
             return 1;
         }
@@ -119,7 +133,7 @@ internal sealed class ShapeCheck
             ("renamed assembly", false, _ => Edit("Library1", "</PropertyGroup>", "<AssemblyName>Other</AssemblyName></PropertyGroup>")),
             ("one project differs", true, _ => Edit("Library1", "</PropertyGroup>", "<DefineConstants>ONE</DefineConstants></PropertyGroup>")),
             ("package", true, _ => Edit("Library1", "<ItemGroup>", "<ItemGroup><PackageReference Include=\"Newtonsoft.Json\" Version=\"13.0.3\" />")),
-            ("package with build logic", false, _ => Edit("Library1", "<ItemGroup>", "<ItemGroup><PackageReference Include=\"System.Text.Json\" Version=\"9.0.0\" /><PackageReference Include=\"Microsoft.CodeAnalysis.Analyzers\" Version=\"3.11.0\" />")),
+            ("package with build logic", false, _ => Edit("Library1", "<ItemGroup>", "<ItemGroup><PackageReference Include=\"Microsoft.CodeAnalysis.Analyzers\" Version=\"3.11.0\" />")),
             ("built before", false, entry => Build("stock", entry)),
         ];
         int failed = 0;
@@ -152,9 +166,85 @@ internal sealed class ShapeCheck
         }
     }
 
+    // Saved results must be reused after changes that don't affect them, and never after ones that do.
+    private int Saved()
+    {
+        var (entry, answer) = Create("flat-git", 5);
+        string props = Path.Combine(_root, "Directory.Build.props"), library = Path.Combine(_root, "Library1", "Library1.csproj");
+        (string Name, bool Reused, Action Change)[] cases =
+        [
+            ("first build", false, () => { }),
+            ("nothing changed", true, () => { }),
+            ("new commit", true, Commit),
+            ("source edit", true, () => File.AppendAllText(Path.Combine(_root, "Library1", "C1.cs"), "public class Added { }")),
+            ("new source file", true, () => File.WriteAllText(Path.Combine(_root, "Library1", "New.cs"), "public class New { }")),
+            ("new project of a known shape", true, () => AddProject()),
+            ("new shared properties", false, () => File.WriteAllText(props, "<Project><PropertyGroup><Nullable>enable</Nullable></PropertyGroup></Project>")),
+            ("changed shared properties", false, () => File.WriteAllText(props, "<Project><PropertyGroup><Nullable>disable</Nullable></PropertyGroup></Project>")),
+            ("shared property that reads a file", false, () => File.WriteAllText(props, "<Project><PropertyGroup><X>$([System.IO.File]::Exists('x'))</X></PropertyGroup></Project>")),
+            ("shared property removed again", false, () => File.WriteAllText(props, "<Project><PropertyGroup><Version>2.0.0</Version></PropertyGroup></Project>")),
+            ("changed project", false, () => File.WriteAllText(library, File.ReadAllText(library).Replace("</PropertyGroup>", "<DefineConstants>ONE</DefineConstants></PropertyGroup>"))),
+            ("package added", false, () => File.WriteAllText(library, File.ReadAllText(library).Replace("<ItemGroup>", "<ItemGroup><PackageReference Include=\"Newtonsoft.Json\" Version=\"13.0.3\" />"))),
+            ("package unchanged", true, () => { }),
+            ("floating version", false, () => File.WriteAllText(library, File.ReadAllText(library).Replace("13.0.3", "13.0.*"))),
+            ("back to the fixed version", true, () => File.WriteAllText(library, File.ReadAllText(library).Replace("13.0.*", "13.0.3"))),
+            ("property that names a file", false, () => File.WriteAllText(props, "<Project><PropertyGroup><Rules>$(MSBuildThisFileDirectory)my.ruleset</Rules></PropertyGroup></Project>")),
+            ("property removed", true, () => File.WriteAllText(props, "<Project><PropertyGroup><Version>2.0.0</Version></PropertyGroup></Project>")),
+            ("Git URL rewrite", false, () => Git("config", "url.https://github.com/other/.insteadOf", "https://github.com/example/")),
+            ("user Git configuration", false, () =>
+            {
+                string settings = Directory.CreateDirectory(Path.Combine(_scratch, "xdg", "git")).Parent!.FullName;
+                File.WriteAllText(Path.Combine(settings, "git", "config"), "[core]\n");
+                _extra["XDG_CONFIG_HOME"] = settings;
+            }),
+            ("changed user Git configuration", false, () => File.WriteAllText(Path.Combine(_scratch, "xdg", "git", "config"), "[url \"https://github.com/third/\"]\n\tinsteadOf = https://github.com/other/\n")),
+            ("environment variable", false, () => _extra["SomeProperty"] = "1"),
+            ("damaged results", false, Damage),
+            ("repaired results", true, () => { }),
+        ];
+        int failed = 0;
+        foreach (var (name, reused, change) in cases)
+        {
+            Clean();
+            change();
+            string output = Build("shapes-saved", entry);
+            Answer(entry, answer);
+            var actual = Snapshot();
+            Clean();
+            Build("stock", entry);
+            var expected = Snapshot();
+            int different = expected.Count(f => actual.TryGetValue(f.Key, out var bytes) ? !bytes.AsSpan().SequenceEqual(f.Value) : !(f.Key.EndsWith(".assets.cache") || f.Key.EndsWith(".AssemblyReference.cache")))
+                + actual.Keys.Except(expected.Keys).Count();
+            bool ok = output.Contains("reuse ") == reused && !output.Contains("using dotnet build") && different == 0;
+            failed += ok ? 0 : 1;
+            Console.WriteLine($"{(ok ? "ok" : "FAILED")}: {name}: {(reused ? "reused" : "rebuilt")} expected, {different} different: {output.Trim()}");
+        }
+        return failed;
+
+        void AddProject()
+        {
+            string added = Directory.CreateDirectory(Path.Combine(_root, "Library9")).FullName;
+            File.Copy(library, Path.Combine(added, "Library9.csproj"));
+            File.WriteAllText(Path.Combine(added, "C9.cs"), "public static class C9 { public static int F() => Value.Read(); }");
+            File.WriteAllText(entry, File.ReadAllText(entry).Replace("<ItemGroup>", "<ItemGroup><ProjectReference Include=\"../Library9/Library9.csproj\" />"));
+        }
+
+        void Damage()
+        {
+            foreach (string file in Directory.EnumerateFiles(Path.Combine(_scratch, "cache"), "*.rsp", SearchOption.AllDirectories))
+            {
+                File.AppendAllText(file, "/define:DAMAGED\n");
+            }
+        }
+    }
+
     private void Time(string graph, int projects, int rounds, string[] variants)
     {
         var (entry, answer) = Create(graph, projects);
+        if (variants.Contains("shapes-saved"))
+        {
+            Build("shapes-saved", entry);
+        }
         Console.WriteLine("graph,projects,round,position,variant,ms,detail");
         for (int round = 1; round <= rounds; round++)
         {
@@ -184,10 +274,14 @@ internal sealed class ShapeCheck
     private (int Exit, string Output) Execute(string variant, string entry, out long end)
     {
         string id = $"shapes-{Environment.ProcessId}-{_runs++}";
-        string[] arguments = variant == "shapes" ? [.. Self(), "build", entry] : ["build", entry, "--tl:off", "-v:q", "-nr:false"];
+        string[] arguments = variant.StartsWith("shapes") ? [.. Self(), "build", entry] : ["build", entry, "--tl:off", "-v:q", "-nr:false"];
         // An environment variable is also a property, so every build gets its own new compiler server.
-        Dictionary<string, string> settings = new() { ["SharedCompilationId"] = id };
-        if (variant is "shapes" or "pgo-off")
+        Dictionary<string, string> settings = new(_extra) { ["SharedCompilationId"] = id };
+        if (variant == "shapes-saved")
+        {
+            settings["SHAPES_CACHE"] = Path.Combine(_scratch, "cache");
+        }
+        if (variant != "stock")
         {
             settings["DOTNET_TieredPGO"] = "0";
         }
@@ -257,7 +351,37 @@ internal sealed class ShapeCheck
         }
     }
 
+    // A "-git" suffix commits the tree, because the SDK then records the commit in every assembly.
     private (string Entry, int Answer) Create(string graph, int count)
+    {
+        var created = CreateTree(graph.Replace("-git", ""), count);
+        if (graph.EndsWith("-git"))
+        {
+            File.WriteAllText(Path.Combine(_root, ".gitignore"), "bin/\nobj/\n");
+            Git("init", "-q", "-b", "main");
+            Git("remote", "add", "origin", "https://github.com/example/shapes.git");
+            Commit();
+        }
+        return created;
+    }
+
+    private void Commit()
+    {
+        Git("add", "-A");
+        Git("-c", "user.name=check", "-c", "user.email=check@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", $"{_runs}");
+    }
+
+    private void Git(params string[] arguments)
+    {
+        using var process = Process.Start(new ProcessStartInfo("git", arguments) { WorkingDirectory = _root })!;
+        process.WaitForExit();
+        if (process.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"git {string.Join(' ', arguments)} exited {process.ExitCode}.");
+        }
+    }
+
+    private (string Entry, int Answer) CreateTree(string graph, int count)
     {
         if (Directory.Exists(_root))
         {

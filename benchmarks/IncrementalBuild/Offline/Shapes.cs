@@ -94,13 +94,26 @@ internal static class ShapeBuild
             {
                 throw new NotRegularException($"{skeleton} already exists");
             }
-            ShapeTemplates templates;
+            string capture = Path.Combine(scratch, "capture");
+            var cache = ShapeCache.Open(System.Environment.GetEnvironmentVariable("SHAPES_CACHE"), graph, sdk, targets);
             try
             {
-                templates = ShapeTemplates.Create(graph, dotnet, targets, skeleton, Path.Combine(scratch, "capture"));
-                Mark("sdk");
-                templates.Verify();
-                Mark("verify");
+                ShapeTemplates templates;
+                if (cache?.Find() is { } update)
+                {
+                    // These were verified before they were saved.
+                    templates = ShapeTemplates.Load(graph, skeleton, cache.Files, cache.Capture, update);
+                    Mark("reuse");
+                }
+                else
+                {
+                    ShapeTemplates.RunSdk(graph, dotnet, targets, skeleton, capture);
+                    templates = ShapeTemplates.Load(graph, skeleton, skeleton, capture, text => text);
+                    Mark("sdk");
+                    templates.Verify();
+                    cache?.Save(skeleton, capture);
+                    Mark("verify");
+                }
                 written = graph.Projects;
                 Parallel.ForEach(graph.Projects, templates.WriteInputs);
                 Mark("derive");
@@ -113,9 +126,9 @@ internal static class ShapeBuild
             }
             finally
             {
-                if (Directory.Exists(skeleton))
+                foreach (string directory in new[] { skeleton, capture }.Where(Directory.Exists))
                 {
-                    Directory.Delete(skeleton, recursive: true);
+                    Directory.Delete(directory, recursive: true);
                 }
             }
             Mark("clean");
@@ -348,7 +361,7 @@ internal sealed class ShapeGraph
         }
     }
 
-    private static bool IsShared(string file) => Path.GetFileName(file).ToLowerInvariant() is var name &&
+    public static bool IsShared(string file) => Path.GetFileName(file).ToLowerInvariant() is var name &&
         (name.StartsWith("directory.") || name is ".editorconfig" or ".globalconfig" or "global.json" or "nuget.config" || name.EndsWith(".rsp"));
 
     // The stand-ins live under the same root, so the SDK applies these files itself.
@@ -498,8 +511,8 @@ internal sealed class ShapeTemplates
     public static readonly StringComparer Order = StringComparer.OrdinalIgnoreCase;
     private const string Source = "ShapeSource.cs";
 
-    private readonly ShapeGraph _graph;
-    private readonly string _skeleton;
+    private readonly string _files;
+    private readonly Func<string, string> _update;
     private readonly Project[] _standIns;
     private readonly Shape[] _shapes;
     private readonly ConcurrentDictionary<Project, string[]> _sources = [];
@@ -507,27 +520,35 @@ internal sealed class ShapeTemplates
     private sealed record Shape(Dictionary<string, Template> Inputs, Dictionary<string, Template> Outputs, Dictionary<string, (byte[] Bytes, DateTime Written)> Copies,
         Template Arguments, Dictionary<string, Template> Hashed, string Intermediate, string Output, byte[]? AppHost);
 
-    private ShapeTemplates(ShapeGraph graph, string skeleton, Project[] standIns)
+    private ShapeTemplates(string files, Func<string, string> update, Project[] standIns)
     {
-        _graph = graph;
-        _skeleton = skeleton;
+        _files = files;
+        _update = update;
         _standIns = standIns;
         _shapes = new Shape[standIns.Length];
     }
 
-    public static ShapeTemplates Create(ShapeGraph graph, string dotnet, string targets, string skeleton, string capture)
+    private static Project[] StandIns(ShapeGraph graph, string skeleton)
     {
         var standIns = new Project[graph.Shapes.Length];
-        Directory.CreateDirectory(skeleton);
         for (int i = 0; i < standIns.Length; i++)
         {
-            var (representative, text) = graph.Shapes[i];
+            var representative = graph.Shapes[i].Representative;
             string name = $"Shape{i:000}x";
             var standIn = standIns[i] = new Project(name, Path.Combine(skeleton, name)) { Kind = representative.Kind, Shape = i };
             // The representative came first in dependency order, so its references already have stand-ins.
             standIn.References.AddRange(representative.References.Select(r => r.Shape).Distinct().Order().Select(s => standIns[s]));
             standIn.Resolve();
-            var xml = new XElement(text);
+        }
+        return standIns;
+    }
+
+    public static void RunSdk(ShapeGraph graph, string dotnet, string targets, string skeleton, string capture)
+    {
+        var standIns = StandIns(graph, skeleton);
+        foreach (var standIn in standIns)
+        {
+            var xml = new XElement(graph.Shapes[standIn.Shape].Text);
             xml.Add(new XElement("ItemGroup", standIn.References.Select(r => new XElement("ProjectReference", new XAttribute("Include", $"../{r.Name}/{r.Name}.csproj")))));
             Directory.CreateDirectory(standIn.Directory);
             File.WriteAllText(standIn.File, xml.ToString());
@@ -554,39 +575,51 @@ internal sealed class ShapeTemplates
         {
             throw new NotRegularException($"the stand-in projects didn't build: {output}");
         }
+        if (output.Contains(": warning "))
+        {
+            throw new NotRegularException($"the SDK has warnings to report: {output}");
+        }
+    }
 
-        var templates = new ShapeTemplates(graph, skeleton, standIns);
+    // The stand-ins' files may have been saved elsewhere, but always describe the skeleton directory.
+    public static ShapeTemplates Load(ShapeGraph graph, string skeleton, string files, string capture, Func<string, string> update)
+    {
+        var standIns = StandIns(graph, skeleton);
+        var templates = new ShapeTemplates(files, update, standIns);
         Parallel.For(0, standIns.Length, i => templates._shapes[i] = templates.Load(standIns[i], capture));
-        Directory.Delete(capture, recursive: true);
         return templates;
     }
 
+    private string Read(string path) => _update(Encoding.UTF8.GetString(File.ReadAllBytes(path)));
+
+    private string FilesOf(Project standIn) => Path.Combine(_files, standIn.Name);
+
     private Shape Load(Project standIn, string capture)
     {
-        string name = standIn.Name;
+        string name = standIn.Name, files = FilesOf(standIn);
         string response = Path.Combine(capture, name + ".rsp");
         if (!File.Exists(response))
         {
             throw new NotRegularException($"{name} didn't compile");
         }
-        Template arguments = new(this, File.ReadAllText(response), json: false);
+        Template arguments = new(this, Read(response), json: false);
         string output = Regex.Match(File.ReadAllText(response), "(?m)^/out:(.*)$").Groups[1].Value;
         string intermediate = Path.GetDirectoryName(output)!, bin = "";
         Dictionary<string, Template> inputs = [], outputs = [];
         Dictionary<string, (byte[], DateTime)> copies = [];
         byte[]? appHost = null;
-        var hashed = Directory.EnumerateFiles(capture, name + ".*.cache").ToDictionary(f => Path.GetFileName(f), f => new Template(this, File.ReadAllText(f), json: false));
-        if (!Directory.Exists(Path.Combine(standIn.Directory, "bin")) || !Directory.Exists(Path.Combine(standIn.Directory, "obj")))
+        var hashed = Directory.EnumerateFiles(capture, name + ".*.cache").ToDictionary(f => Path.GetFileName(f), f => new Template(this, Read(f), json: false));
+        if (!Directory.Exists(Path.Combine(files, "bin")) || !Directory.Exists(Path.Combine(files, "obj")))
         {
             throw new NotRegularException("outputs go outside the project directory");
         }
-        foreach (string file in Directory.EnumerateFiles(Path.Combine(standIn.Directory, "bin"), name + ".dll", SearchOption.AllDirectories))
+        foreach (string file in Directory.EnumerateFiles(Path.Combine(files, "bin"), name + ".dll", SearchOption.AllDirectories))
         {
-            bin = bin == "" ? Path.GetDirectoryName(Path.GetRelativePath(standIn.Directory, file))! : throw new NotRegularException("a project has several outputs");
+            bin = bin == "" ? Path.GetDirectoryName(Path.GetRelativePath(files, file))! : throw new NotRegularException("a project has several outputs");
         }
-        foreach (string path in new[] { "obj", "bin" }.SelectMany(d => Directory.EnumerateFiles(Path.Combine(standIn.Directory, d), "*", SearchOption.AllDirectories)))
+        foreach (string path in new[] { "obj", "bin" }.SelectMany(d => Directory.EnumerateFiles(Path.Combine(files, d), "*", SearchOption.AllDirectories)))
         {
-            string file = Path.GetRelativePath(standIn.Directory, path), leaf = Path.GetFileName(file);
+            string file = Path.GetRelativePath(files, path), leaf = Path.GetFileName(file);
             bool intoBin = file.StartsWith("bin");
             if (leaf == name + ".assets.cache" || leaf.EndsWith(".AssemblyReference.cache"))
             {
@@ -607,13 +640,13 @@ internal sealed class ShapeTemplates
                 case ".dll" or ".pdb" when Mentions(leaf):
                     break;
                 case ".json":
-                    (intoBin ? outputs : inputs)[file] = new(this, File.ReadAllText(path), json: true);
+                    (intoBin ? outputs : inputs)[file] = new(this, Read(path), json: true);
                     break;
                 case ".txt" or ".Up2Date":
-                    outputs[file] = new(this, File.ReadAllText(path), json: false);
+                    outputs[file] = new(this, Read(path), json: false);
                     break;
                 case ".cs" or ".props" or ".targets" or ".editorconfig" or ".cache":
-                    string text = Encoding.UTF8.GetString(File.ReadAllBytes(path));
+                    string text = Read(path);
                     if (Path.GetExtension(leaf) is ".props" or ".targets" && text.Contains("<Import "))
                     {
                         throw new NotRegularException("a package adds its own build logic");
@@ -723,11 +756,11 @@ internal sealed class ShapeTemplates
             var shape = _shapes[standIn.Shape];
             foreach (var (file, template) in shape.Inputs.Concat(shape.Outputs).Where(t => !IsHash(t.Key)))
             {
-                Match(file, template.Render(standIn), File.ReadAllText(Path.Combine(standIn.Directory, file)));
+                Match(file, template.Render(standIn), Read(Path.Combine(FilesOf(standIn), file)));
             }
             foreach (string file in shape.Inputs.Keys.Where(IsHash))
             {
-                Match(file, HashFile(file, standIn, f => File.ReadAllText(Path.Combine(standIn.Directory, f))), File.ReadAllText(Path.Combine(standIn.Directory, file)));
+                Match(file, HashFile(file, standIn, f => Read(Path.Combine(FilesOf(standIn), f))), Read(Path.Combine(FilesOf(standIn), file)));
             }
 
             void Match(string file, string actual, string expected)

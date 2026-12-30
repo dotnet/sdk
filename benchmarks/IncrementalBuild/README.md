@@ -378,6 +378,16 @@ bash "$probe" "$sdk" "$ref" verify-relink before/ref/Producer.dll after/ref/Prod
   bash "$probe" "$sdk" "$ref" shapes check time flat 100 5 stock,pgo-off,shapes > shapes.csv
   bash "$probe" "$sdk" "$ref" shapes build /absolute/path/to/App.csproj
   ```
+
+  Set `SHAPES_CACHE` to a folder to [save the SDK's answers](Offline/ShapeCache.cs)
+  and reuse them. The `saved` check changes one input at a time.
+  [Results](results/README.md#saved-shapes).
+
+  ```bash
+  bash "$probe" "$sdk" "$ref" shapes check saved
+  bash "$probe" "$sdk" "$ref" shapes check parity layered-git 60 saved
+  bash "$probe" "$sdk" "$ref" shapes check time flat 100 5 stock,pgo-off,shapes,shapes-saved > saved.csv
+  ```
 - [Workspace](Offline/Workspace.cs) compiles the same files as one or many
   assemblies. It captures command lines from a small SDK build first.
   Arguments: assembly counts, file count, rounds and modes. It fails if
@@ -502,5 +512,6 @@ fallbacks, not just wins.
 - [018: Compile the workspace, not one project at a time](decisions/018-workspace-compilation.md)
 - [019: Turn tiered PGO off for CI and one-shot builds](decisions/019-tiered-pgo.md)
 - [020: Run the SDK once per kind of project](decisions/020-build-shapes.md)
+- [021: Reuse what the SDK said last time](decisions/021-saved-shapes.md)
 
 See the [benchmark ledger](results/README.md) for raw data and tradeoffs.

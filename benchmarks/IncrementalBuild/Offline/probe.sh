@@ -46,9 +46,9 @@ case "$mode" in
         name=Microsoft.CodeAnalysis.CSharp.CommandLine.UnitTests
         key=$(grep -ao 'csc, PublicKey=[0-9a-f]*' "$roslyn/Microsoft.CodeAnalysis.dll" | sed -n '1s/.*=//p' | sed 's/../\\x&/g')
         printf "$key" > "$work/key.snk"
-        options=(-publicsign+ -keyfile:"$work/key.snk" -nowarn:CS8002,CS0436,CS1701)
+        options=(-publicsign+ -keyfile:"$work/key.snk" -deterministic+ -nowarn:CS8002,CS0436,CS1701)
         if [ "$mode" = shapes ]; then
-            sources=("$here"/{Shapes,ShapesCheck,WorkspaceCompiler}.cs)
+            sources=("$here"/{Shapes,ShapeCache,ShapesCheck,WorkspaceCompiler}.cs)
             set -- "$sdk" "$here/../Shapes.targets" "$work/scratch" "$@"
         else
             sources=("$here/Workspace.cs" "$here/WorkspaceCompiler.cs")

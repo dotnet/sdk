@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560" viewBox="0 0 900 560" role="img" aria-labelledby="title desc">
+  <title id="title">Saved shapes: reuse what the SDK decided last time</title>
+  <desc id="desc">Check that the inputs are unchanged, reuse the saved SDK answers, then compile every project. Median seconds for the default build, tiered PGO off, shapes and saved shapes. 20 projects: 8.0, 6.0, 5.2, 1.5. 59 layered: 20.6, 13.5, 9.3, 2.2. 100 projects: 24.3, 14.6, 6.4, 2.5.</desc>
+  <style>
+    text { font: 17px system-ui,sans-serif; fill: #e8eef8 }
+    .small { font-size: 14px; fill: #b6c9e1 }
+    .on { fill: #ffbf72 }
+    .off { fill: #7fa8e0 }
+    .shape { fill: #59dcc0 }
+    .saved { fill: #f58ad0 }
+    .box { fill: #1b2c48; stroke: #3d5a86 }
+    .arrow { stroke: #b6c9e1; stroke-width: 2; fill: none }
+    @media (prefers-reduced-motion: no-preference) {
+      .bar { animation: show 1s ease-out 1.2s 1 backwards }
+      .step { animation: show .5s ease-out 1 backwards }
+      .s2 { animation-delay: .4s } .s3 { animation-delay: .8s }
+      @keyframes show { from { opacity: .4 } }
+    }
+  </style>
+  <rect width="900" height="560" rx="18" fill="#101c30"/>
+  <text x="30" y="39" style="font-size:23px;font-weight:700">Don't ask the SDK the same question twice</text>
+  <g class="step s1">
+    <rect class="box" x="30" y="60" width="250" height="82" rx="10"/>
+    <text x="155" y="96" text-anchor="middle">Check inputs</text>
+    <text x="155" y="120" text-anchor="middle" class="small">SDK, projects, settings, Git</text>
+  </g>
+  <g class="step s2">
+    <rect class="box" x="326" y="60" width="250" height="82" rx="10"/>
+    <text x="451" y="96" text-anchor="middle">Reuse SDK answers</text>
+    <text x="451" y="120" text-anchor="middle" class="small">fill in names, paths, commit</text>
+    <path class="arrow" d="M282 101h42m-7-6 7 6-7 6"/>
+  </g>
+  <g class="step s3">
+    <rect class="box" x="620" y="60" width="250" height="82" rx="10"/>
+    <text x="745" y="96" text-anchor="middle">Compile everything</text>
+    <text x="745" y="120" text-anchor="middle" class="small">current source, one process</text>
+    <path class="arrow" d="M578 101h42m-7-6 7 6-7 6"/>
+  </g>
+  <text x="30" y="183" class="small">Fresh build, median seconds</text>
+  <rect x="290" y="171" width="14" height="14" class="on"/><text x="312" y="183" class="small">dotnet build</text>
+  <rect x="420" y="171" width="14" height="14" class="off"/><text x="442" y="183" class="small">Tiered PGO off</text>
+  <rect x="570" y="171" width="14" height="14" class="shape"/><text x="592" y="183" class="small">Shapes</text>
+  <rect x="670" y="171" width="14" height="14" class="saved"/><text x="692" y="183" class="small">Saved shapes</text>
+  <g transform="translate(0 208)">
+    <text x="30" y="45">20 projects</text>
+    <rect class="on bar" x="170" y="0" width="208" height="16"/><text x="387" y="13" class="small">8.0</text>
+    <rect class="off bar" x="170" y="20" width="156" height="16"/><text x="335" y="33" class="small">6.0</text>
+    <rect class="shape bar" x="170" y="40" width="135" height="16"/><text x="314" y="53" class="small">5.2</text>
+    <rect class="saved bar" x="170" y="60" width="39" height="16"/><text x="218" y="73" class="small" style="fill:#fff;font-weight:700">1.5</text>
+    <text x="30" y="141">59 layered</text>
+    <rect class="on bar" x="170" y="96" width="536" height="16"/><text x="715" y="109" class="small">20.6</text>
+    <rect class="off bar" x="170" y="116" width="351" height="16"/><text x="530" y="129" class="small">13.5</text>
+    <rect class="shape bar" x="170" y="136" width="242" height="16"/><text x="421" y="149" class="small">9.3</text>
+    <rect class="saved bar" x="170" y="156" width="57" height="16"/><text x="236" y="169" class="small" style="fill:#fff;font-weight:700">2.2</text>
+    <text x="30" y="237">100 projects</text>
+    <rect class="on bar" x="170" y="192" width="632" height="16"/><text x="811" y="205" class="small">24.3</text>
+    <rect class="off bar" x="170" y="212" width="380" height="16"/><text x="559" y="225" class="small">14.6</text>
+    <rect class="shape bar" x="170" y="232" width="166" height="16"/><text x="345" y="245" class="small">6.4</text>
+    <rect class="saved bar" x="170" y="252" width="65" height="16"/><text x="244" y="265" class="small" style="fill:#fff;font-weight:700">2.5</text>
+  </g>
+  <text x="30" y="518" class="small">5 runs per bar · small generated projects · one 2-CPU Linux machine · needs an earlier build in the same folder</text>
+  <text x="30" y="540" class="small">Both shapes builds run with tiered PGO off. Changing environment variables prevent reuse in most CI today.</text>
+</svg>
