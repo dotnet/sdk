@@ -48,11 +48,11 @@ internal static class MSBuildDiagnostics
                 throw new InvalidDataException($"Missing MSBuild diagnostics for {name}.");
             }
 
-            return Parse(app, name, output, wallMs, expectedCompilers);
+            return Parse(app.Projects, name, output, wallMs, expectedCompilers);
         }
     }
 
-    internal static Profile Parse(Workload app, string name, string output, double wallMs, int expectedCompilers)
+    internal static Profile Parse(int projectCount, string name, string output, double wallMs, int expectedCompilers)
     {
         string[] lines = output.ReplaceLineEndings("\n").Split('\n');
         List<Row> evaluations = ReadRows(lines, "Project Evaluation");
@@ -62,21 +62,22 @@ internal static class MSBuildDiagnostics
         List<Row> tasks = ReadRows(lines, "Task");
         Totals csc = Total(tasks.Where(row => row.Name == "Csc"));
         Totals copy = Total(tasks.Where(row => row.Name == "Copy"));
-        if (evaluations.Count != app.Projects || projects.Count != app.Projects ||
+        if (evaluations.Count != projectCount || projects.Count != projectCount ||
             csc.Calls != expectedCompilers || copy.Calls == 0)
         {
             throw new InvalidDataException($"Unexpected {name} profile: {evaluations.Count} evaluation rows, " +
                 $"{projects.Count} project rows, {csc.Calls} Csc and {copy.Calls} Copy calls.");
         }
-        return new Profile(wallMs, Total(evaluations), Total(projects), Total(targets), Total(tasks), csc, copy);
+        return new Profile(wallMs, Total(evaluations), Total(projects), Total(targets), Total(tasks), csc, copy,
+            targets, tasks);
     }
 
-    private sealed record Row(string Name, long Calls, long Ms);
+    internal sealed record Row(string Name, long Calls, long InclusiveMs);
     internal sealed record Totals(long Calls, long InclusiveMs);
     internal sealed record Profile(double CliWallMs, Totals ProjectEvaluations, Totals Projects, Totals Targets,
-        Totals Tasks, Totals Csc, Totals Copy);
+        Totals Tasks, Totals Csc, Totals Copy, List<Row> TargetRows, List<Row> TaskRows);
 
-    private static Totals Total(IEnumerable<Row> rows) => new(rows.Sum(r => r.Calls), rows.Sum(r => r.Ms));
+    private static Totals Total(IEnumerable<Row> rows) => new(rows.Sum(r => r.Calls), rows.Sum(r => r.InclusiveMs));
 
     private static List<Row> ReadRows(string[] lines, string section)
     {

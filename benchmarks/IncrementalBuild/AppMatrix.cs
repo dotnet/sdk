@@ -37,6 +37,7 @@ internal static class AppMatrix
         string[] templates = graphEdit == null ? ["web", "webapi", "mvc", "webapp", "blazor"] : ["blazor"];
         foreach (string template in templates)
         {
+            BenchmarkGuard.CheckSpace();
             DirectoryInfo root = Directory.CreateTempSubdirectory("fastbuild-app-");
             try
             {
@@ -148,6 +149,7 @@ internal static class AppMatrix
         {
             for (int round = -1; round <= rounds; round++)
             {
+                BenchmarkGuard.CheckSpace();
                 if (round >= 0 && graph != null && graphEdit != "component")
                 {
                     if (graphEdit == "constant")

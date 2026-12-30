@@ -210,6 +210,17 @@ files, but won't infer missing controls or calculate break-even for them.
 
 ## Compare ordinary builds
 
+Run source investigations in parallel, **not the benchmarks**. `paired`,
+`measure` and `apps` share a [per-user lock](BenchmarkGuard.cs) across
+terminals. On Linux they check the root filesystem before starting and
+at work boundaries, refusing to proceed below 3 GiB free. This is not a
+reservation or an interrupt for an already running build. Before a large
+build or restore, check `df -h /` and allow for peak scratch usage **above**
+the floor. A virtual checkout's reported free space can be misleading.
+Keep at most one private SDK tree on constrained machines. Use the same
+host twice for switch comparisons; defer engine comparisons if matched
+hosts aren't available. Never patch a shared installation.
+
 The [paired runner](PairedBuilds.cs) uses two explicit `dotnet` executable
 paths. It does not use the FastBuild session. Use matching SDK versions and
 isolated layouts; don't replace binaries beneath running servers. After
@@ -248,6 +259,36 @@ hosts must agree byte for byte at each source revision, and no-op and
 restored outputs must match the fresh build. Only complete pairs are
 printed. This CSV includes engine hashes and uses its own schema, not
 `report`'s session format.
+
+### Compare runtime profiles
+
+For a diagnostic pass, add `--profile` with a **new file**. For example,
+to isolate the graph switch with a single SDK:
+
+```bash
+dotnet "$driver" paired "$control" "$control" --mode graph --rounds 4 \
+  --profile graph.jsonl > graph-instrumented.csv
+```
+
+After each verified round, stderr shows control and candidate wall time
+for the build and application separately, build child CPU where available,
+and the three largest inclusive time changes for targets and tasks. A
+positive delta means more time or more calls in the candidate, regardless
+of execution order. Each JSON line contains both sides, including every
+target/task row, engine hashes and the runtime result timings. The runner
+flushes the line before starting another round. No raw binlogs or traces
+are needed for this pass.
+
+`--profile` implies `--diagnostics`, disables MSBuild server and worker
+reuse, and leaves compiler sharing unchanged unless you request `--cold`.
+On 64-bit Linux [child CPU](ChildCpu.cs) is the kernel's user + system
+time for children the driver waited for, including descendants they
+waited for. It excludes persistent servers, notably Roslyn; on other
+platforms the CPU fields are null. Application wall time includes launch,
+output checking and exit. Target/task times include nested and overlapping
+work, including waits. **Do not sum them or call them CPU savings.**
+Use the [separate collectors](#explain-where-time-went) for attribution,
+then rerun without instrumentation to decide whether the change helped.
 
 ## Explain where time went
 
@@ -341,5 +382,6 @@ fallbacks, not just wins.
 - [009: Replay web compiler inputs, not the static asset pipeline](decisions/009-web.md)
 - [010: Keep build semantics in the SDK and engine](decisions/010-engine.md)
 - [011: Index the ordinary scheduler, not project outputs](decisions/011-scheduler.md)
+- [012: Compare engine and target profiles independently](decisions/012-paired-profiles.md)
 
 See the [benchmark ledger](results/README.md) for raw data and tradeoffs.

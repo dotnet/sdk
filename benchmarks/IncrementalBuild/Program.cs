@@ -12,7 +12,7 @@ const string Help = """
       dotnet fastbuild group <app.csproj> <new directory> <group count>
       dotnet fastbuild apps [--rounds N] [--baseline] [--packages] [--graph shared|component|constant]
       dotnet fastbuild paired <control-dotnet> <candidate-dotnet> [--projects N] [--files N] [--rounds N]
-                              [--mode default|mt|graph|static-restore] [--first-only|--cold] [--diagnostics]
+                              [--mode default|mt|graph|static-restore] [--first-only|--cold] [--diagnostics] [--profile <file.jsonl>]
       dotnet fastbuild measure --feedback [--baseline watch] [--projects N] [--files N] [--rounds N]
       dotnet fastbuild measure [--projects N] [--files N] [--groups N] [--rounds N] [--edit body|library|api|constant]
                                [--journal] [--hosted] [--common-output] [--parallel] [--check]
@@ -36,15 +36,15 @@ if (args is [] or ["--help"] or ["-h"])
 }
 if (args is ["measure", ..])
 {
-    return Benchmark.Run(args[1..]);
+    return BenchmarkGuard.Run(() => Benchmark.Run(args[1..]));
 }
 if (args is ["paired", ..])
 {
-    return PairedBuilds.Run(args[1..]);
+    return BenchmarkGuard.Run(() => PairedBuilds.Run(args[1..]));
 }
 if (args is ["apps", ..])
 {
-    return AppMatrix.Run(args[1..]);
+    return BenchmarkGuard.Run(() => AppMatrix.Run(args[1..]));
 }
 if (args is ["report", ..])
 {

@@ -53,6 +53,12 @@ end-to-end win. Both performance experiments stay on separate branches.
 None of these changes explains the much larger preview
 numbers below. [Decision 010](decisions/010-engine.md) explains the boundary.
 
+**How we compare the next changes.** Investigate engine scheduling and
+SDK target work in parallel. [Profile them separately](decisions/012-paired-profiles.md)
+against the same control, then together. The runner now separates build
+latency, child CPU and application startup through verified exit. Only
+uninstrumented runs count toward the latency goals.
+
 **Preview 3: a 20-project Blazor app.** A package-backed Razor library
 renders a result from 18 generated C# projects. Median milliseconds across
 [ten edits per case](results/README.md#multi-project-blazor). Both sides

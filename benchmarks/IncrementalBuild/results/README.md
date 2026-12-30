@@ -451,6 +451,25 @@ sources); 200 projects use `--projects 200 --rounds 20` (802 sources).
 
 ## Attribution, not latency
 
+**Offline replay of the expanded run.** The [paired profiler](../README.md#compare-runtime-profiles)
+re-read the saved 18-project MSBuild summaries (`final18/msbuild`, not
+the separate `diagnostics18/summary.json` pass below). These are different
+edits, **not** a control/candidate speed comparison. No new build was run.
+
+| Observation | No-op | Shared method edit |
+| --- | ---: | ---: |
+| CLI wall time | 1,225 ms | 1,207 ms |
+| `ResolveProjectReferences` inclusive | 617 ms | 839 ms |
+| `FindReferenceAssembliesForReferences` inclusive | 43 ms | 142 ms |
+| `GenerateNETCompatibleDefineConstants` inclusive | 59 ms | 5 ms |
+| `ResolveAssemblyReference` task inclusive | 85 ms | 38 ms |
+| `Csc` task inclusive | 0 ms | 21 ms |
+
+The reference traversal rose by 222 ms while the CLI finished 18 ms
+sooner. This is why we [track wall time, child CPU and inclusive timings
+separately](../decisions/012-paired-profiles.md). These samples cannot
+establish a CPU bottleneck or the benefit of removing any one target.
+
 The [expanded 15-pass run](diagnostics18/full-manifest.json) used
 `dotnet-trace`, `dotnet-counters`, `dotnet-stack` and `dotnet-gcdump`
 11.0.756701. Each private compiler pass logged 21 completed requests (one

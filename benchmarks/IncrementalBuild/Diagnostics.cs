@@ -54,6 +54,7 @@ internal static class Diagnostics
         var status = new Dictionary<string, string>();
         foreach (string name in collectors)
         {
+            BenchmarkGuard.CheckSpace();
             Console.Error.WriteLine($"Collecting {name}...");
             string directory = Directory.CreateDirectory(Path.Combine(output, name)).FullName;
             try
@@ -149,6 +150,7 @@ internal static class Diagnostics
         TimeSpan? compilerStart = compiler?.TotalProcessorTime;
         for (int i = 1; i <= rounds; i++)
         {
+            BenchmarkGuard.CheckSpace();
             Request(i, "noop", 0);
             app.Edit(i + 100);
             Request(i, "compile", 1);

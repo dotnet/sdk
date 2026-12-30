@@ -131,6 +131,7 @@ internal static class Benchmark
         }
         void Record(int index, string name, string mode, int? compilers)
         {
+            BenchmarkGuard.CheckSpace();
             long start = Stopwatch.GetTimestamp();
             BuildResult? result = null;
             if (session != null)
@@ -160,6 +161,7 @@ internal static class Benchmark
             // An interrupted or parity-failing series must not look complete to the report.
             if (index == rounds && name == edit)
             {
+                BenchmarkGuard.CheckSpace();
                 app.Parity();
             }
             Console.WriteLine($"{app.Projects},{index},{name},{elapsed:F3},{result?.Milliseconds},{result?.Compilers},{result?.Copies},{throughRun:F3},{metadata}");
