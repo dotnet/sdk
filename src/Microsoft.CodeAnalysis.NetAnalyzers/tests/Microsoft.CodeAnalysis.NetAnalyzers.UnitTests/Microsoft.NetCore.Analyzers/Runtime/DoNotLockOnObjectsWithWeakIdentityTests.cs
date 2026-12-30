@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class DoNotLockOnObjectsWithWeakIdentityTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA2002TestLockOnStrongTypeAsync()
         {
@@ -29,7 +31,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
             await VerifyVB.VerifyAnalyzerAsync("""
                             Imports System
                             Public Class SomeClass
@@ -40,7 +42,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     End SyncLock
                                 End Sub
                             End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -87,7 +89,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                 }
                             }
 
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 27, "string"),
             GetCSharpResultAt(9, 27, "string"),
             GetCSharpResultAt(12, 27, "System.OutOfMemoryException"),
@@ -152,7 +154,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     End SyncLock
                                 End Sub
                             End Class
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(6, 30, "String"),
             GetBasicResultAt(8, 30, "String"),
             GetBasicResultAt(12, 30, "System.OutOfMemoryException"),
@@ -207,7 +209,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     lock (values1) { }
                                 }
                             }
-                """);
+                """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyAnalyzerAsync("""
                             Imports System
@@ -256,7 +258,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                                     End SyncLock
                                 End Sub
                             End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -279,7 +281,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Monitor.Enter("test1", ref b);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(8, 23, "C"),
                 GetCSharpResultAt(9, 23, "C"),
                 GetCSharpResultAt(12, 23, "C"),
@@ -300,7 +302,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 23, "C"),
                 GetBasicResultAt(7, 23, "C"),
                 GetBasicResultAt(10, 23, "C"),
@@ -337,7 +339,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Monitor.TryEnter("test1", 42, ref b);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(9, 26, "C"),
                 GetCSharpResultAt(10, 26, "C"),
                 GetCSharpResultAt(12, 26, "C"),
@@ -374,7 +376,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(7, 26, "C"),
                 GetBasicResultAt(8, 26, "C"),
                 GetBasicResultAt(10, 26, "C"),

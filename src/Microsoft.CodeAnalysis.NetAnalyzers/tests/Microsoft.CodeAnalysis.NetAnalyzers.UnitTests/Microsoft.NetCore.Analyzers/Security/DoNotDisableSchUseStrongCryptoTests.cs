@@ -18,6 +18,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotDisableSchUseStrongCryptoTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task UnrelatedSwitchOrBenignValue_CSharp_NoDiagnosticAsync()
         {
@@ -51,7 +53,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch(name, False)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -85,7 +87,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto", enabled)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(6, 9, "SetSwitch"));
         }
 
@@ -104,7 +106,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto", true);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, "SetSwitch"));
         }
 
@@ -121,7 +123,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto", true)
                     End Sub
                 End Class
-                """,
+                """, TestContext.CancellationToken,
             GetBasicResultAt(7, 9, "SetSwitch"));
         }
 
@@ -138,7 +140,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto", false);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -152,7 +154,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto", false)
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -169,7 +171,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto", true);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 9, "SetSwitch"));
         }
 
@@ -187,7 +189,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto", 1 + 2 == 3);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 9, "SetSwitch"));
         }
 
@@ -205,7 +207,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto", 1 == 1 ? true : false);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(8, 9, "SetSwitch"));
         }
 
@@ -224,7 +226,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch(constSwitchName, true);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, "SetSwitch"));
         }
 
@@ -241,7 +243,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto", false);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -257,7 +259,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto", 1 + 2 != 3);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -273,7 +275,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto", 1 == 1 ? false : true);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -289,7 +291,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch(null, true);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -308,7 +310,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch(switchName, true);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(9, 9, "SetSwitch"));
         }
 
@@ -326,7 +328,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         AppContext.SetSwitch("Switch.System.Net.DontEnableSchUseStrongCrypto", bool.Parse("true"));
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -371,10 +373,10 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 test.ExpectedDiagnostics.Add(GetCSharpResultAt(8, 9, "SetSwitch"));
             }
 
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task<int> GetValueContentAnalysisCountAsync(string source, params DiagnosticResult[] expected)
+        private async Task<int> GetValueContentAnalysisCountAsync(string source, params DiagnosticResult[] expected)
         {
             int count = 0;
             var test = new CountingCSharpSecurityAnalyzerTest<DoNotSetSwitch>(() =>
@@ -383,7 +385,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 TestCode = source,
             };
             test.ExpectedDiagnostics.AddRange(expected);
-            await test.RunAsync(CancellationToken.None);
+            await test.RunAsync(TestContext.CancellationToken);
             return Volatile.Read(ref count);
         }
 

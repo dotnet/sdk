@@ -20,6 +20,8 @@ namespace Microsoft.DotNet.Cli.Telemetry;
 
 public class TelemetryClient : ITelemetryClient
 {
+    private const int LocalTracePersistenceTimeoutMilliseconds = 100;
+
     private static FrozenDictionary<string, string?> s_commonProperties = [];
     private readonly TelemetryCommonProperties _commonPropertiesCollector;
     private Task? _trackEventTask;
@@ -209,8 +211,8 @@ public class TelemetryClient : ITelemetryClient
 
     /// <summary>
     /// Derives the parent activity context. Checks runtime properties first (set by the AOT
-    /// bridge via <c>hostfxr_set_runtime_property_value</c>), then falls back to the
-    /// <c>TRACEPARENT</c> / <c>TRACESTATE</c> environment variables.
+    /// bridge via <c>hostfxr_set_runtime_property_value</c>). If no runtime parent is set,
+    /// takes both <c>TRACEPARENT</c> and <c>TRACESTATE</c> from the environment.
     /// </summary>
     internal static ActivityContext? GetParentActivityContext()
     {
@@ -218,11 +220,14 @@ public class TelemetryClient : ITelemetryClient
         // falls back to the managed CLI so that the managed spans become children of the
         // AOT-side main activity.
         var traceParent = AppContext.GetData(Activities.TRACEPARENT) as string;
+        // A runtime parent may intentionally have no state. Do not mix it with environment state.
+        var traceState = AppContext.GetData(Activities.TRACESTATE) as string;
 
-        // Fall back to environment variables for external callers.
+        // Fall back to the environment for external callers, trimming both values as MTP does.
         if (string.IsNullOrEmpty(traceParent))
         {
-            traceParent = Env.GetEnvironmentVariable(Activities.TRACEPARENT);
+            traceParent = Env.GetEnvironmentVariable(Activities.TRACEPARENT)?.Trim();
+            traceState = Env.GetEnvironmentVariable(Activities.TRACESTATE)?.Trim();
         }
 
         if (string.IsNullOrEmpty(traceParent))
@@ -231,12 +236,6 @@ public class TelemetryClient : ITelemetryClient
         }
 
         var carrierMap = new Dictionary<string, IEnumerable<string>?> { { "traceparent", [traceParent] } };
-
-        var traceState = AppContext.GetData(Activities.TRACESTATE) as string;
-        if (string.IsNullOrEmpty(traceState))
-        {
-            traceState = Env.GetEnvironmentVariable(Activities.TRACESTATE);
-        }
 
         if (!string.IsNullOrEmpty(traceState))
         {
@@ -295,17 +294,21 @@ public class TelemetryClient : ITelemetryClient
         }
         else
         {
-            s_tracerProvider?.Shutdown();
+            // This timeout includes batch serialization and the atomic storage write. Ten milliseconds can
+            // interrupt the write before its temporary file is finalized, leaving nothing a later run can drain.
+            s_tracerProvider?.Shutdown(LocalTracePersistenceTimeoutMilliseconds);
             s_metricsProvider?.Shutdown(timeoutMilliseconds: 10);
         }
     }
 
     internal static void ForceFlushProviders()
     {
-        int timeout = s_isCIEnvironment || s_enableOtlpExporter ? s_shutdownTimeoutMs : Timeout.Infinite;
+        int timeout = s_isCIEnvironment || s_enableOtlpExporter
+            ? s_shutdownTimeoutMs
+            : LocalTracePersistenceTimeoutMilliseconds;
         long started = Stopwatch.GetTimestamp();
         s_tracerProvider?.ForceFlush(timeout);
-        int remaining = timeout == Timeout.Infinite ? 10 : Math.Max(0, timeout - (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        int remaining = Math.Max(0, timeout - (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds);
         s_metricsProvider?.ForceFlush(remaining);
     }
 

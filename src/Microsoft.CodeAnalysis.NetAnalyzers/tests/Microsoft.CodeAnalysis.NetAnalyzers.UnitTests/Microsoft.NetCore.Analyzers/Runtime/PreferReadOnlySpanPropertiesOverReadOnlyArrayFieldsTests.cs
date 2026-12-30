@@ -17,6 +17,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class PreferReadOnlySpanPropertiesOverReadOnlyArrayFieldsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         [DataRow("bool", "true, true, false, false, true")]
         [DataRow("bool", "false")]
@@ -59,7 +61,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     ReferenceAssemblies = ReferenceAssemblies.Net.Net50
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -102,7 +104,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
             };
 
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -119,7 +121,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net60,
             };
 
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -137,7 +139,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 LanguageVersion = LanguageVersion.CSharp7_1,
             };
 
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -164,7 +166,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ExpectedDiagnostics = { VerifyCS.Diagnostic(Rule).WithLocation(0).WithArguments("byte") },
             };
 
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -212,7 +214,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ExpectedDiagnostics = { VerifyCS.Diagnostic(Rule).WithLocation(0).WithArguments("byte") },
             };
 
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -237,7 +239,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
 
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -314,7 +316,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
             };
 
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -343,7 +345,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ExpectedDiagnostics = { VerifyCS.Diagnostic(Rule).WithLocation(0).WithArguments("byte") },
             };
 
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -372,7 +374,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ExpectedDiagnostics = { VerifyCS.Diagnostic(Rule).WithLocation(0).WithArguments("byte") },
             };
 
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -395,7 +397,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 ExpectedDiagnostics = { VerifyCS.Diagnostic(Rule).WithLocation(0).WithArguments("byte") }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -420,7 +422,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 ExpectedDiagnostics = { VerifyCS.Diagnostic(Rule).WithLocation(0).WithArguments("byte") }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -497,7 +499,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             };
             var diagnostics = Enumerable.Range(0, expectedDiagnostics).Select(x => VerifyCS.Diagnostic(Rule).WithLocation(x).WithArguments("byte"));
             test.TestState.ExpectedDiagnostics.AddRange(diagnostics);
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -535,7 +537,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             };
             test.TestState.ExpectedDiagnostics.AddRange(
                 Enumerable.Range(0, DiagnosticCount).Select(i => VerifyCS.Diagnostic(Rule).WithLocation(i).WithArguments("byte")));
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -581,7 +583,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     ReferenceAssemblies = ReferenceAssemblies.Net.Net50
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -619,7 +621,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     ReferenceAssemblies = ReferenceAssemblies.Net.Net50
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -646,7 +648,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     ReferenceAssemblies = ReferenceAssemblies.Net.Net50
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -697,7 +699,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     ExpectedDiagnostics = { VerifyCS.Diagnostic(Rule).WithLocation(0).WithArguments("byte") }
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -731,7 +733,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     ExpectedDiagnostics = { VerifyCS.Diagnostic(Rule).WithLocation(0).WithArguments("byte") }
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -771,7 +773,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     ReferenceAssemblies = ReferenceAssemblies.Net.Net50
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -821,7 +823,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 LanguageVersion = LanguageVersion.CSharp10
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -853,7 +855,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 LanguageVersion = LanguageVersion.CSharp7_3
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -888,7 +890,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     ExpectedDiagnostics = { VerifyCS.Diagnostic(Rule).WithLocation(0).WithLocation(1).WithArguments("byte") }
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -947,7 +949,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 LanguageVersion = LanguageVersion.CSharp10
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1012,7 +1014,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     ExpectedDiagnostics = { VerifyCS.Diagnostic(Rule).WithLocation(0).WithLocation(1).WithArguments("byte") }
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1066,7 +1068,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     ReferenceAssemblies = ReferenceAssemblies.Net.Net50
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1087,7 +1089,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     """,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1115,7 +1117,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     ReferenceAssemblies = ReferenceAssemblies.Net.Net50
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1156,7 +1158,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 LanguageVersion = LanguageVersion.CSharp10
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1183,7 +1185,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     """,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1258,7 +1260,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 LanguageVersion = LanguageVersion.CSharp10
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1281,7 +1283,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 LanguageVersion = LanguageVersion.CSharp10
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1304,7 +1306,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     """,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1326,7 +1328,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     """,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1358,7 +1360,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     """,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1390,7 +1392,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     """,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1414,7 +1416,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 TestCode = source,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1437,7 +1439,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     """,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1464,7 +1466,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     """,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1495,7 +1497,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(Rule).WithLocation(0).WithLocation(1).WithArguments("byte")
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1516,7 +1518,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     """,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1535,7 +1537,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     """,
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1576,7 +1578,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(Rule).WithLocation(0).WithLocation(1).WithLocation(2).WithArguments("byte")
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1607,7 +1609,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(Rule).WithLocation(0).WithLocation(1).WithArguments("byte")
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1639,7 +1641,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(Rule).WithLocation(1).WithArguments("byte")
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1672,7 +1674,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(Rule).WithLocation(0).WithArguments("byte")
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1704,7 +1706,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(Rule).WithLocation(0).WithArguments("byte")
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1736,7 +1738,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     VerifyCS.Diagnostic(Rule).WithLocation(0).WithArguments("byte")
                 }
             };
-            return test.RunAsync(CancellationToken.None);
+            return test.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticDescriptor Rule => PreferReadOnlySpanPropertiesOverReadOnlyArrayFieldsAnalyzer.Rule;

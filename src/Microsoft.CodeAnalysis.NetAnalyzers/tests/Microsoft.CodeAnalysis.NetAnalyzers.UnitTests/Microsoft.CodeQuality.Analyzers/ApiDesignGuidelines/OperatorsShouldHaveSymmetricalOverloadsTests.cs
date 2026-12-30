@@ -13,6 +13,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class OperatorsShouldHaveSymmetricalOverloadsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CSharpTestMissingEqualityAsync()
         {
@@ -22,7 +24,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public static bool operator{|CS0216:==|}(A a1, A a2) { return false; }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(4, 32, "A", "==", "!="));
         }
 
@@ -35,7 +37,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public static bool operator{|CS0216:!=|}(A a1, A a2) { return false; }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(4, 32, "A", "!=", "=="));
         }
 
@@ -60,7 +62,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         internal static bool operator{|CS0216:{|CS0558:==|}|}(D a1, D a2) { return false; }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(1432, "https://github.com/dotnet/roslyn-analyzers/issues/1432")]
@@ -84,7 +86,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                         internal static bool operator{|CS0216:{|CS0558:!=|}|}(D a1, D a2) { return false; }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -96,7 +98,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public static bool operator==(A a1, A a2) { return false; }
                     public static bool operator!=(A a1, A a2) { return false; }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -108,7 +110,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public static bool operator{|CS0216:<|}(A a1, A a2) { return false; }   // error CS0216: The operator requires a matching operator '>' to also be defined
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(4, 32, "A", "<", ">"));
         }
 
@@ -121,7 +123,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public static bool operator<(A a1, A a2) { return false; }
                     public static bool operator>(A a1, A a2) { return false; }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -133,7 +135,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 {
                     public static bool operator{|CS0216:<=|}(A a1, A a2) { return false; }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(4, 32, "A", "<=", ">="));
         }
 
@@ -146,7 +148,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public static bool operator<=(A a1, A a2) { return false; }
                     public static bool operator>=(A a1, A a2) { return false; }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -161,7 +163,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                     public static bool operator{|CS0216:==|}(A a1, int a2) { return false; }
                     public static bool operator{|CS0216:!=|}(A a1, string a2) { return false; }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(6, 32, "A", "==", "!="),
                 GetCSharpResultAt(7, 32, "A", "!=", "=="));
         }

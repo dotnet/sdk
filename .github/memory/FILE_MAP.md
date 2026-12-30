@@ -19,7 +19,8 @@ and [`CODEOWNERS`](../../CODEOWNERS) is the ownership source of truth.
 | [`build/`](../../build) | Repository-specific build targets and generated-resource support. | Imported from root `Directory.Build.*`. |
 | [`scripts/`](../../scripts) | Repository maintenance and evaluation utilities, including conditional-test selection. | Used by developers, agents, and CI. |
 | [`documentation/`](../../documentation) | Contributor and subsystem documentation. Start with the [Developer Guide](../../documentation/project-docs/developer-guide.md). | Must remain synchronized with product and workflow changes. |
-| [`.github/`](..) | GitHub workflows, agents, skills, and memory. | Guides GitHub automation and AI-assisted development. |
+| [`.github/`](..) | GitHub workflows, agents, and memory. | Guides GitHub automation and AI-assisted development. |
+| [`.agents/skills/`](../../.agents/skills) | Repository skills and their supporting files. | [Skill authoring and validation guidance](../../.agents/skills/AGENTS.md). |
 | [`.azuredevops/`](../../.azuredevops), [`eng/pipelines`](../../eng/pipelines) | Azure DevOps pipeline entry points and shared templates. | Build and submit tests to Helix. |
 | [`benchmarks/`](../../benchmarks) | Performance benchmarks for selected components. | Consumes product projects; not part of routine targeted validation. |
 | `.dotnet/` | Repository-local SDK restored by the build. Invoke `.dotnet/dotnet` (`.dotnet\dotnet.exe` on Windows) when a command should resolve with the repository bootstrap SDK. | Selected by [`global.json`](../../global.json); not a product output or the SDK exercised by product tests. |
