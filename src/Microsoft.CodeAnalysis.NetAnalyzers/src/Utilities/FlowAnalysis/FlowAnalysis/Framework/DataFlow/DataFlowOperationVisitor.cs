@@ -2305,8 +2305,8 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             // Bail out on a nested recursive call of a lambda or local function, i.e. when the invoked method is already on
             // the interprocedural call stack, and some lambda or local function is on it more than once. That does not have to
             // be the invoked one, otherwise functions that call each other would only stop at the maximum call chain length.
-            // The context-based check above does not catch recursion, because every recursive call carries a different
-            // analysis state and so creates a new context. Without this check, each recursive call site is re-analyzed up to
+            // The context-based check above does not catch this recursion: a context includes the call stack that leads to it,
+            // so every recursive call creates a new one. Without this check, each recursive call site is re-analyzed up to
             // the maximum call chain length, at every fixed-point iteration of every enclosing loop, which makes the cost grow
             // exponentially with the number of recursive call sites.
             // One recursive call is still analyzed, unless another function on the stack is already repeated: it often runs
