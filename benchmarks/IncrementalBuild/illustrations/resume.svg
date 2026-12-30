@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="285" viewBox="0 0 900 285" role="img" aria-labelledby="title desc">
+  <title id="title">Resume one of 18 projects without replaying discovery</title>
+  <desc id="desc">All 18 projects evaluate properties and items once. The entry project registers tasks and targets. The other 17 stop. This saved 13.3 percent of paired graph time, not application build time.</desc>
+  <style>
+    text { font: 17px system-ui,sans-serif; fill: #e8eef8 }
+    .note { font-size: 14px; fill: #b6c9e1 }
+    .pass { fill: #59dcc0 }
+    .pending { fill: #ffbf72 }
+    @media (prefers-reduced-motion: no-preference) {
+      .resume { animation: resume 2.2s ease-in-out 2 }
+      @keyframes resume { 0%, 20% { opacity: .25 } 65%, 100% { opacity: 1 } }
+    }
+  </style>
+  <defs>
+    <rect id="box" width="14" height="20" rx="3"/>
+    <g id="four"><use href="#box"/><use href="#box" x="18"/><use href="#box" x="36"/><use href="#box" x="54"/></g>
+    <g id="seventeen"><use href="#four"/><use href="#four" x="72"/><use href="#four" x="144"/><use href="#four" x="216"/><use href="#box" x="288"/></g>
+  </defs>
+  <rect width="900" height="285" rx="18" fill="#101c30"/>
+  <text x="30" y="40" style="font-size:23px;font-weight:700">Discover 18 projects. Finish one.</text>
+  <text x="30" y="76" class="note">Passes 0–3 · properties, imports and items</text>
+  <text x="485" y="76" class="note">Passes 4–5 · task and target registration</text>
+  <use href="#box" class="pass" x="30" y="99"/>
+  <text x="58" y="115">Entry project</text>
+  <path d="M208 109 H463 m-9 -6 9 6 -9 6" fill="none" stroke="#59dcc0" stroke-width="2"/>
+  <g class="resume">
+    <use href="#box" class="pending" x="485" y="99"/>
+    <text x="513" y="115">Resume from items, no replay</text>
+  </g>
+  <use href="#seventeen" class="pass" x="30" y="152"/>
+  <path d="M354 162 H418 m0 -9 v18" fill="none" stroke="#b6c9e1" stroke-width="2"/>
+  <text x="485" y="168">17 stop after discovery</text>
+  <path d="M30 197 H870" stroke="#384f6b"/>
+  <text x="30" y="230" style="font-weight:700">13.3% less graph time · 9.3% fewer allocated bytes</text>
+  <text x="30" y="259" class="note">Median paired reductions · 11 wins in 16 pairs · excludes target execution and compilation</text>
+</svg>

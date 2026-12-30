@@ -339,6 +339,23 @@ bash "$probe" "$sdk" "$ref" verify-relink before/ref/Producer.dll after/ref/Prod
   with stopping after items and with retaining read-only instances across
   edits in the generated workspace. Use multiples of four rounds to
   balance order and graph shape. [Results](results/README.md#graph-setup).
+- [Resume](Offline/Resume.cs) needs the [MSBuild checkpoint branch](https://github.com/dotnet/msbuild/tree/7a10bd82795745adff54d6977ba6b94ec0ad2da2)
+  including its parent commit and the SDK-matched `Evaluator.cs`. The
+  launcher applies the evaluator diff with `git merge-file` in a scratch
+  directory and compiles a temporary engine test assembly using the
+  repository's test key. Use trusted source only. This does not replace
+  the installed engine or test the new `ProjectInstance` factory.
+  [Results](results/README.md#resumable-evaluation).
+
+  ```bash
+  engine=/absolute/path/to/msbuild
+  src=$(mktemp)
+  gh api 'repos/dotnet/dotnet/contents/src/msbuild/src/Build/Evaluation/Evaluator.cs?ref=d203efbcc95e6e682202de9bfe890a1bfd20a3f9' \
+    -H 'Accept: application/vnd.github.raw+json' > "$src" &&
+    echo "61d65f766e9d2b58ab8de217962809061c2e3924b898ad5a39812f2f24dd494f  $src" | sha256sum -c - &&
+    bash "$probe" "$sdk" "$ref" resume "$engine" "$src" 16 8 > resume.csv
+  rm -f "$src"
+  ```
 - [Fanout](Offline/Fanout.cs) compares full and selective in-memory
   Roslyn compilation of 16 libraries. Round zero is warmup. It checks
   exact binaries, diagnostics and runtime values, and includes an expected
@@ -451,5 +468,6 @@ fallbacks, not just wins.
 - [014: Separate compiler dependencies from debug provenance](decisions/014-compiler-fanout.md)
 - [015: Read completed project results instead of scheduling another request](decisions/015-project-queries.md)
 - [016: Separate project discovery from target execution](decisions/016-graph-setup.md)
+- [017: Resume evaluation only for projects that need execution](decisions/017-resumable-evaluation.md)
 
 See the [benchmark ledger](results/README.md) for raw data and tradeoffs.

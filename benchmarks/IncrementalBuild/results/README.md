@@ -7,6 +7,7 @@ series**, not across sections.
 
 | Question | What the clock includes |
 | --- | --- |
+| [Can evaluation resume without starting over?](#resumable-evaluation) | Discover 18 projects, then finish zero, one or all. SDK queries checked separately. |
 | [What makes graph setup expensive?](#graph-setup) | Evaluation and topology, with and without prior evaluated state. No targets run. |
 | [Can projects share completed answers?](#project-queries) | Fresh static graph and real metadata targets. No restore, compilation or deployment. |
 | [Can we skip recompiling consumers?](#compiler-fanout) | In-memory Roslyn consumer work, including relinking. Not SDK wall time. |
@@ -24,6 +25,49 @@ In the raw web and build CSVs, `-1` is first use, `0` is warmup and positive
 rounds make up the warm results. **Through** times already include build
 time. Don't add the columns. To isolate startup, subtract the two times
 *in each row* before computing a percentile.
+
+## Resumable evaluation
+
+[Run 1](resume.csv) and [run 2](resume-repeat.csv) used two fresh Linux
+processes with SDK 11.0.101. Each case has eight measured pairs per process,
+four in each order, excluding round zero. Times are medians in ms; each
+control fully evaluates the graph. Percentages are medians of the 16
+individual paired reductions, not ratios of column medians.
+
+| Projects finished | Run 1 full to candidate | Run 2 full to candidate | Wins | Time saved | Allocations saved |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| None | 283.2 to 250.1 | 346.1 to 314.2 | 13/16 | 8.9% | 12.4% |
+| Entry only | 258.4 to 220.6 | 341.3 to 279.1 | 11/16 | 13.3% | 9.3% |
+| All 18 | 247.3 to 260.1 | 304.0 to 256.4 | 11/16 | 5.1% | -0.2% |
+
+**What changed.** Both timed paths invoke the same source-compiled
+[evaluator](../decisions/017-resumable-evaluation.md) with fresh collections,
+a shared context within each graph and an empty host instance per project.
+They include graph construction and topological ordering. The candidate
+then uses parallel workers to resume selected evaluations and close the
+rest. That final phase alone took a median 0.18, 9.02 and 19.81 ms,
+respectively. It is included in `total_ms`. The three cases have separate
+controls: the entry-only case did not prove that resuming a project is
+cheaper than discarding it. The all-project result is noisy and does
+not establish a win when no work can be omitted.
+
+**Memory.** `GC.GetTotalAllocatedBytes(true)` counts process-wide managed
+allocations, not retained heap. In separate forced-GC samples, discovery
+increased live managed bytes by 14.63 and 14.64 MB for the controls, 9.81
+and 9.80 MB while suspended, and 12.95 and 12.40 MB after resuming all
+projects (decimal MB, relative to each run's own baseline). Only two
+observations, control first; caches and GC lifetimes can affect these
+numbers. They do not establish peak RSS or memory use at 1,000 projects.
+
+**Correctness outside the timer.** The [probe](../Offline/Resume.cs)
+checks ordered items and metadata, properties, imports, edges, initial
+targets and, where requested, defaults, registration counts, target names
+and expanded hook order. An instrumented preflight compares against the
+installed engine, checks pass events per evaluation ID and rejects second
+use. It also matches an invalid imported `UsingTask` diagnostic, removes
+the import and compares six real SDK query results per project after
+full resumption, including custom metadata. No restore, compiler, deployment
+or application startup. [Reproduce](../README.md#inspect-repeated-work-offline).
 
 ## Graph setup
 

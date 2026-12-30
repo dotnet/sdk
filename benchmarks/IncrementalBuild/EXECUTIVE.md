@@ -1,5 +1,22 @@
 # Faster .NET builds: executive report
 
+## Can we finish just one project?
+
+**Yes.** MSBuild can discover all 18 projects, then register tasks and
+targets for just the entry project without repeating its property, import
+or item work. That saved a median **43 ms (13% paired)** versus evaluating
+every project fully, with **9% less allocation**. It won 11 of 16 pairs.
+The clock stops before target execution. This is not a `dotnet build` gain.
+
+![All projects reach items. One registers tasks and targets; the other 17 stop.](illustrations/resume.svg)
+
+When we finished all 18 projects, **one run got slower and the other
+got faster** by elapsed-time medians. Keep this optional. The real
+opportunity is deciding which projects need execution, not pausing
+everything by default. The [evaluator experiment](results/README.md#resumable-evaluation)
+matched 108 SDK query results in a separate check. It did not rebuild
+the full engine. [Decision 017](decisions/017-resumable-evaluation.md).
+
 ## Where graph setup time goes
 
 **Focus on evaluating projects, not sorting the graph.** In 80 full
@@ -15,9 +32,7 @@ discovery time by 16% and 24% in two runs. Those partial projects
 cannot execute targets. **With previous evaluations**, an unchanged
 graph took 2.5-3.1 ms to rediscover. Changing one dependency took
 66-89 ms. These are [graph-only results](results/README.md#graph-setup),
-not build times. The next question is whether we can finish evaluation
-only for projects that must execute, without doing the earlier passes
-twice. [Decision 016](decisions/016-graph-setup.md).
+not build times. [Decision 016](decisions/016-graph-setup.md).
 
 ## Do we need to ask each project again?
 
