@@ -122,16 +122,26 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
         protected async Task<(int DataflowCount, int ValueContentCount)> GetCSharpFlowCountsAsync(
             string source, bool withDependencies = false, params DiagnosticResult[] expected)
         {
+            var (_, dataflowCount, valueContentCount) = await GetCSharpAnalysisCountsAsync(source, withDependencies, expected);
+            return (dataflowCount, valueContentCount);
+        }
+
+        protected async Task<(int SinkReachabilityCount, int DataflowCount, int ValueContentCount)> GetCSharpAnalysisCountsAsync(
+            string source, bool withDependencies = false, params DiagnosticResult[] expected)
+        {
+            int sinkReachabilityCount = 0;
             int dataflowCount = 0;
             int valueContentCount = 0;
             var test = new CountingCSharpSecurityAnalyzerTest<TCSharpAnalyzer>(() =>
                 new TCSharpAnalyzer
                 {
+                    SinkReachabilityCheckStarted = () => Interlocked.Increment(ref sinkReachabilityCount),
                     DataflowAnalysisStarted = () => Interlocked.Increment(ref dataflowCount),
                     ValueContentAnalysisStarted = () => Interlocked.Increment(ref valueContentCount),
                 })
             {
                 TestCode = source,
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.CSharp13,
             };
             if (withDependencies)
             {
@@ -148,7 +158,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
             test.ExpectedDiagnostics.AddRange(expected);
             await test.RunAsync(CancellationToken.None);
-            return (Volatile.Read(ref dataflowCount), Volatile.Read(ref valueContentCount));
+            return (Volatile.Read(ref sinkReachabilityCount), Volatile.Read(ref dataflowCount), Volatile.Read(ref valueContentCount));
         }
 
         protected const string WebInputWithSinkReachedThroughMethod = """

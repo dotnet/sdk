@@ -15,6 +15,21 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
         protected override DiagnosticDescriptor Rule => DoNotHardCodeEncryptionKey.Rule;
 
         [TestMethod]
+        [DataRow("System.Convert.ToBase64String(bytes)", 0, DisplayName = "Other method of a type with source methods")]
+        [DataRow("System.Convert.FromBase64String(text)", 1, DisplayName = "Source method")]
+        public async Task SinkReachabilityCheck_RunsOnlyForSourceMethodsAsync(string expression, int expectedCount)
+        {
+            var counts = await GetCSharpAnalysisCountsAsync($$"""
+                public class C
+                {
+                    public object M(byte[] bytes, string text) => {{expression}};
+                }
+                """);
+
+            Assert.AreEqual((expectedCount, 0, 0), counts);
+        }
+
+        [TestMethod]
         public async Task ConstantSeedXorshiftWithReachableSinkAsync()
         {
             var test = new VerifyCS.Test
