@@ -481,6 +481,8 @@ Copyright (c) .NET Foundation. All rights reserved.
                                 TargetingPacks="@(ResolvedTargetingPack)"
                                 RuntimeGraphPath="$(RuntimeIdentifierGraphPath)"
                                 NETCoreSdkRuntimeIdentifier="$(NETCoreSdkRuntimeIdentifier)"
+                                NETCoreSdkPortableRuntimeIdentifier="$(NETCoreSdkPortableRuntimeIdentifier)"
+                                Crossgen2TargetOS="$(Crossgen2TargetOS)"
                                 EmitSymbols="$(PublishReadyToRunEmitSymbols)"
                                 ReadyToRunUseCrossgen2="$(PublishReadyToRunUseCrossgen2)"
                                 PerfmapFormatVersion="$(PublishReadyToRunPerfmapFormatVersion)">
