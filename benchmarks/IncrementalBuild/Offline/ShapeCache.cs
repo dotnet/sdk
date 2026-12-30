@@ -91,6 +91,24 @@ internal sealed class ShapeCache
         }
     }
 
+    // Everything outside the tree that a recorded build depends on, and the commit.
+    public static (string Key, string Commit) Surroundings(string tree, string sdk, string targets, Action<Action<string, string>> add)
+    {
+        var cache = new ShapeCache("", tree, sdk);
+        try
+        {
+            cache.AddTools(sdk, targets);
+            cache.AddMachine();
+            cache.AddRepository(tree);
+            add(cache.Add);
+            return (Convert.ToHexStringLower(cache._hash.GetHashAndReset()), cache._commit);
+        }
+        catch (NotTrackedException reason)
+        {
+            throw new NotRegularException(reason.Message);
+        }
+    }
+
     private void Add(string name, string value)
     {
         byte[] bytes = Encoding.UTF8.GetBytes($"{name}\0{value}");
@@ -225,10 +243,10 @@ internal sealed class ShapeCache
         }
     }
 
-    private static IEnumerable<(string Name, string Value)> Variables() => Environment.GetEnvironmentVariables().Cast<DictionaryEntry>()
+    internal static IEnumerable<(string Name, string Value)> Variables() => Environment.GetEnvironmentVariables().Cast<DictionaryEntry>()
         .Select(v => ((string)v.Key, (string?)v.Value ?? "")).Where(v => !s_ignored.Contains(v.Item1)).OrderBy(v => v.Item1, StringComparer.Ordinal);
 
-    private static bool IsRun(string name) => s_run.Any(r => r.EndsWith('_') ? name.StartsWith(r) : name == r);
+    internal static bool IsRun(string name) => s_run.Any(r => r.EndsWith('_') ? name.StartsWith(r) : name == r);
 
     // Only what Source Link reads. CI writes a new credential to the rest on every run.
     private static string GitSettings(string file, int depth = 0)
@@ -258,6 +276,13 @@ internal sealed class ShapeCache
             else if (!include && new[] { "[remote", "[url", "[core", "[extensions" }.Any(s => section.StartsWith(s, StringComparison.OrdinalIgnoreCase)))
             {
                 kept.AppendLine(line);
+                // Ignored sources are embedded in the PDB.
+                if (Regex.Match(line, """^excludesfile\s*=\s*"?([^"]+)"?$""", RegexOptions.IgnoreCase) is { Success: true } ignored)
+                {
+                    string path = ignored.Groups[1].Value;
+                    path = path.StartsWith("~/") ? Path.Combine(Environment.GetEnvironmentVariable("HOME") ?? "", path[2..]) : Path.GetFullPath(path, Path.GetDirectoryName(file)!);
+                    kept.AppendLine(File.Exists(path) ? File.ReadAllText(path) : "");
+                }
             }
         }
         return kept.ToString();

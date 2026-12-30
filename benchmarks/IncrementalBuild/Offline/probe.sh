@@ -48,7 +48,7 @@ case "$mode" in
         printf "$key" > "$work/key.snk"
         options=(-publicsign+ -keyfile:"$work/key.snk" -deterministic+ -nowarn:CS8002,CS0436,CS1701)
         if [ "$mode" = shapes ]; then
-            sources=("$here"/{Shapes,ShapeCache,CompiledCache,DebugRelink,ShapesCheck,EdgeCases,Survey,WorkspaceCompiler}.cs)
+            sources=("$here"/{Shapes,ShapeCache,CompiledCache,DebugRelink,ShapesCheck,EdgeCases,Survey,WorkspaceCompiler,Replay,ReplayCheck}.cs)
             set -- "$sdk" "$here/../Shapes.targets" "$work/scratch" "$@"
         else
             sources=("$here/Workspace.cs" "$here/WorkspaceCompiler.cs")

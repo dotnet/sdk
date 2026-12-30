@@ -32,6 +32,8 @@ return args[3] switch
     "build" => ShapeBuild.Run(args[0], args[1], args[2], Path.GetFullPath(args[4])),
     "check" => ShapeCheck.Run(args[..3], args[4..]),
     "survey" => Survey.Run(args[4..]),
+    "replay" => Replay.Run(args[0], args[1], args[2], Path.GetFullPath(args[4])),
+    "replay-check" => ReplayCheck.Run(args[..3], Path.GetFullPath(args[4]), args[5]),
     _ => throw new ArgumentException($"Unknown command {args[3]}.")
 };
 
