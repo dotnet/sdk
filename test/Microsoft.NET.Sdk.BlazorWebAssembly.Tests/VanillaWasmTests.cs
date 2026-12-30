@@ -125,7 +125,7 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
 
             using var document = JsonDocument.Parse(result.StdOut!);
             var properties = document.RootElement.GetProperty("Properties");
-            properties.GetProperty("UseMonoRuntime").GetString().Should().Be(useMonoRuntime, StringComparison.OrdinalIgnoreCase);
+            properties.GetProperty("UseMonoRuntime").GetString().Should().BeEquivalentTo(useMonoRuntime);
             properties.GetProperty("WasmNativeWorkloadAvailable").GetString().Should().Be("false");
             properties.GetProperty("UsingBrowserRuntimeWorkload").GetString().Should().Be(requiresWorkload);
         }
