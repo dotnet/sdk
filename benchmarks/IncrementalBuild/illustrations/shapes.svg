@@ -10,11 +10,10 @@
     .box { fill: #1b2c48; stroke: #3d5a86 }
     .arrow { stroke: #b6c9e1; stroke-width: 2; fill: none }
     @media (prefers-reduced-motion: no-preference) {
-      .bar { transform-box: fill-box; transform-origin: left; animation: grow 1.2s ease-out 1.6s 1 backwards }
+      .bar { animation: show 1s ease-out 1.6s 1 backwards }
       .step { animation: show .5s ease-out 1 backwards }
       .s2 { animation-delay: .4s } .s3 { animation-delay: .8s } .s4 { animation-delay: 1.2s }
-      @keyframes grow { from { transform: scaleX(0) } }
-      @keyframes show { from { opacity: 0 } }
+      @keyframes show { from { opacity: .4 } }
     }
   </style>
   <rect width="900" height="470" rx="18" fill="#101c30"/>
