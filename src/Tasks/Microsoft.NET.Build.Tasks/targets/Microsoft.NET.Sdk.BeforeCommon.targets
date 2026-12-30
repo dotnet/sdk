@@ -47,6 +47,14 @@ Copyright (c) .NET Foundation. All rights reserved.
   <Import Project="$(MSBuildThisFileDirectory)Microsoft.NET.Sdk.ImportPublishProfile.targets"
           Condition="'$(PublishProfileImported)' != 'true'"/>
 
+  <!-- Visual Studio folder profiles set PublishUrl rather than PublishDir. FileSystem only: other protocols
+       use PublishUrl for a server address. Must precede the other PublishDir defaults. -->
+  <PropertyGroup Condition="'$(PublishProfileImported)' == 'true' and
+                            ('$(PublishProtocol)' == 'FileSystem' or
+                             ('$(PublishProtocol)' == '' and '$(WebPublishMethod)' == 'FileSystem'))">
+    <PublishDir Condition="'$(PublishDir)' == ''">$(PublishUrl)</PublishDir>
+  </PropertyGroup>
+
   <!--
     Expand TargetFramework to TargetFrameworkIdentifier and TargetFrameworkVersion,
     and adjust intermediate and output paths to include it.
