@@ -5,14 +5,14 @@ export DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=0 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NO
 here=$(cd "$(dirname "$0")" && pwd)
 sdk=${1:?Expected an absolute SDK version directory}
 ref=${2:?Expected an absolute framework reference directory}
-mode=${3:?Expected census, conflicts, fanout, verify-relink, queries, graph, resume or plans}
+mode=${3:?Expected census, conflicts, fanout, verify-relink, queries, graph, resume, tiering, workspace or plans}
 shift 3
 runtime="$sdk/MSBuild"
 refs=("$ref"/*.dll "$sdk"/Microsoft.Build{,.Framework}.dll)
 name=probe
 options=()
 work=$(mktemp -d)
-trap 'rm -f "$work/$name.dll" "$work/Base.cs" "$work/Evaluator.cs"; rmdir "$work"' EXIT
+trap 'rm -f "$work/$name.dll" "$work/Base.cs" "$work/Evaluator.cs" "$work/key.snk"; rm -rf "$work/scratch"; rmdir "$work"' EXIT
 case "$mode" in
     census) sources=("$here/Census.cs") ;;
     queries)
@@ -35,13 +35,27 @@ case "$mode" in
         refs+=("$sdk"/Roslyn/bincore/Microsoft.CodeAnalysis{,.CSharp}.dll)
         sources=("$here/Fanout.cs" "$here/DebugRelink.cs" "$here/LookupIndex.cs")
         set -- "$ref" "$@" ;;
+    tiering)
+        sources=("$here/Tiering.cs")
+        set -- "$sdk" "$work/scratch" "$@" ;;
+    workspace)
+        roslyn="$sdk/Roslyn/bincore"
+        runtime="$roslyn/VBCSCompiler"
+        refs+=("$roslyn"/{Microsoft.CodeAnalysis{,.CSharp},VBCSCompiler}.dll)
+        # Roslyn grants this name access to its compiler driver. Public signing needs only the public key.
+        name=Microsoft.CodeAnalysis.CSharp.CommandLine.UnitTests
+        key=$(grep -ao 'csc, PublicKey=[0-9a-f]*' "$roslyn/Microsoft.CodeAnalysis.dll" | sed -n '1s/.*=//p' | sed 's/../\\x&/g')
+        printf "$key" > "$work/key.snk"
+        options=(-publicsign+ -keyfile:"$work/key.snk" -nowarn:CS8002,CS0436,CS1701)
+        sources=("$here/Workspace.cs")
+        set -- "$sdk" "$here/../Capture.targets" "$work/scratch" "$@" ;;
     conflicts)
         refs+=("$sdk/Microsoft.Build.Utilities.Core.dll" "${1:?Expected task assembly}")
         sources=("$here/Conflicts.cs" "$here/../../../test/Microsoft.NET.Build.Tasks.Tests/Mocks/MockBuildEngine.cs") ;;
     plans)
         sources=("$here/TargetPlans.cs" "${1:?Expected MSBuild source root}/src/Build/Evaluation/TargetRegistrationPlan.cs")
         shift ;;
-    *) echo "Expected census, conflicts, fanout, verify-relink, queries, graph, resume or plans" >&2; exit 2 ;;
+    *) echo "Expected census, conflicts, fanout, verify-relink, queries, graph, resume, tiering, workspace or plans" >&2; exit 2 ;;
 esac
 
 dotnet="$sdk/../../dotnet"

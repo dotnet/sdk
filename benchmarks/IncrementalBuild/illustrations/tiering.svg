@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="330" viewBox="0 0 900 330" role="img" aria-labelledby="title desc">
+  <title id="title">Fresh dotnet build time with tiered PGO on and off</title>
+  <desc id="desc">Median seconds. 3 projects: 3.3 on, 2.9 off. 18 projects: 7.4 on, 6.1 off. 50 projects: 15.1 on, 9.4 off. 102 projects: 25.4 on, 16.6 off.</desc>
+  <style>
+    text { font: 17px system-ui,sans-serif; fill: #e8eef8 }
+    .small { font-size: 14px; fill: #b6c9e1 }
+    .on { fill: #ffbf72 }
+    .off { fill: #59dcc0 }
+    @media (prefers-reduced-motion: no-preference) {
+      .bar { transform-box: fill-box; transform-origin: left; animation: grow 1.2s ease-out 1 }
+      @keyframes grow { from { transform: scaleX(0) } }
+    }
+  </style>
+  <rect width="900" height="330" rx="18" fill="#101c30"/>
+  <text x="30" y="39" style="font-size:23px;font-weight:700">One environment variable, stock SDK</text>
+  <text x="30" y="70" class="small">Fresh dotnet build, new processes, median seconds</text>
+  <rect x="541" y="58" width="14" height="14" class="on"/><text x="564" y="70" class="small">Default</text>
+  <rect x="650" y="58" width="14" height="14" class="off"/><text x="673" y="70" class="small">DOTNET_TieredPGO=0</text>
+  <g transform="translate(0 92)">
+    <text x="30" y="24">3 projects</text>
+    <rect class="on bar" x="170" y="0" width="84" height="16"/><text x="263" y="14" class="small">3.3</text>
+    <rect class="off bar" x="170" y="19" width="73" height="16"/><text x="252" y="33" class="small">2.9</text>
+    <text x="30" y="74">18 projects</text>
+    <rect class="on bar" x="170" y="50" width="185" height="16"/><text x="364" y="64" class="small">7.4</text>
+    <rect class="off bar" x="170" y="69" width="152" height="16"/><text x="331" y="83" class="small">6.1</text>
+    <text x="30" y="124">50 projects</text>
+    <rect class="on bar" x="170" y="100" width="378" height="16"/><text x="557" y="114" class="small">15.1</text>
+    <rect class="off bar" x="170" y="119" width="235" height="16"/><text x="414" y="133" class="small">9.4</text>
+    <text x="30" y="174">102 projects</text>
+    <rect class="on bar" x="170" y="150" width="636" height="16"/><text x="815" y="164" class="small">25.4</text>
+    <rect class="off bar" x="170" y="169" width="414" height="16"/><text x="593" y="183" class="small">16.6</text>
+  </g>
+  <text x="30" y="309" class="small">4 runs per bar · one 2-CPU Linux machine · small generated projects · sizes measured in separate runs</text>
+</svg>

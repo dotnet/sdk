@@ -7,6 +7,8 @@ series**, not across sections.
 
 | Question | What the clock includes |
 | --- | --- |
+| [Does a runtime setting slow builds down?](#tiered-pgo) | Ordinary stock `dotnet build`, fresh and with reused processes. |
+| [Can one compiler see every project?](#workspace-compilation) | In-process compiler work for 1,000 assemblies. No SDK or MSBuild time. |
 | [Can evaluation resume without starting over?](#resumable-evaluation) | Discover 18 projects, then finish zero, one or all. SDK queries checked separately. |
 | [What makes graph setup expensive?](#graph-setup) | Evaluation and topology, with and without prior evaluated state. No targets run. |
 | [Can projects share completed answers?](#project-queries) | Fresh static graph and real metadata targets. No restore, compilation or deployment. |
@@ -25,6 +27,65 @@ In the raw web and build CSVs, `-1` is first use, `0` is warmup and positive
 rounds make up the warm results. **Through** times already include build
 time. Don't add the columns. To isolate startup, subtract the two times
 *in each row* before computing a percentile.
+
+## Tiered PGO
+
+Stock SDK 11.0.101, ordinary `dotnet build` including restore, empty
+output folders, new MSBuild and compiler processes. The only change is
+`DOTNET_TieredPGO`. Four runs per cell, with the order alternated or
+rotated. Medians in seconds.
+
+| Projects | Default | PGO off | Change | Data |
+| ---: | ---: | ---: | ---: | --- |
+| 3 | 3.35 | 2.93 | -13% | [Scratch](tiering-scratch.csv) |
+| 18 | 7.38 | 6.09 | -18% | Scratch |
+| 50 | 15.10 | 9.41 | -38% | [Probe](tiering-fresh50.csv) |
+| 102 | 25.44 | 16.56 | -35% | Scratch |
+
+"Scratch" rows came from temporary shell scripts, since replaced by the
+[probe](../Offline/Tiering.cs).
+
+**Which process?** 102 projects, three runs each, medians in seconds:
+default 23.3, off only in the compiler server 22.7, off only in MSBuild
+17.6, off in both 15.8.
+
+**Reused processes.** 50 projects: one fresh build, 12 with no changes,
+then 6 shared-method edits. Seconds:
+
+| Pass | All 19, default | All 19, PGO off | Mean of 9-19, default | Mean of 9-19, PGO off |
+| --- | ---: | ---: | ---: | ---: |
+| [Scratch 1](tiering-scratch.csv) | 82.5 | 77.6 | 2.83 | 3.59 |
+| Scratch 2 | 83.9 | 72.8 | 2.72 | 3.50 |
+| [Probe 1](tiering-warm50.csv) | 113.4 | 85.9 | 4.63 | 4.04 |
+| Probe 2 | 98.6 | 85.5 | 3.88 | 3.96 |
+
+The machine was slower during the probe passes, so compare within a row.
+The late-build penalty appears in the scratch passes but not the probe
+passes. Treat its size as unknown.
+
+**Tried and rejected.** Profiling in optimized code took 15.3 s at 50
+projects, no better than the default. [Decision 019](../decisions/019-tiered-pgo.md).
+
+## Workspace compilation
+
+Compiler work only, in one process: no restore, evaluation, targets,
+copying or pipe. 1,000 assemblies from 1,000 one-line files. Four measured
+pairs in alternating order after one warmup. [Data](workspace1000.csv).
+
+| Median | Server request handler | Workspace |
+| --- | ---: | ---: |
+| Elapsed | 8.59 s | 4.78 s |
+| CPU | 11.1 s | 6.2 s |
+| Allocated | 2,739 MB | 2,107 MB |
+
+The workspace won all four pairs, by 1.5 to 2.0 times. Every DLL,
+reference assembly and PDB matched byte for byte, and the application
+printed the right answer. [Smaller counts](workspace-scratch.csv), before
+the `/parallel-` change, showed little difference at 1 and 10 assemblies.
+
+**Cold is different.** The first 1,000-assembly workspace compile in a new
+process took 17.6 and 19.5 s, or 7.7 and 9.5 s with tiered PGO off.
+[Decision 018](../decisions/018-workspace-compilation.md).
 
 ## Resumable evaluation
 

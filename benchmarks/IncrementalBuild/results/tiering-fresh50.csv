@@ -1,0 +1,13 @@
+scenario,projects,round,position,variant,step,iteration,ms
+fresh,50,1,0,on,fresh,0,16022
+fresh,50,1,1,off,fresh,0,7911
+fresh,50,1,2,optimized,fresh,0,12378
+fresh,50,2,0,off,fresh,0,8476
+fresh,50,2,1,optimized,fresh,0,15295
+fresh,50,2,2,on,fresh,0,15094
+fresh,50,3,0,optimized,fresh,0,15472
+fresh,50,3,1,on,fresh,0,15103
+fresh,50,3,2,off,fresh,0,10474
+fresh,50,4,0,on,fresh,0,15102
+fresh,50,4,1,off,fresh,0,10345
+fresh,50,4,2,optimized,fresh,0,15320

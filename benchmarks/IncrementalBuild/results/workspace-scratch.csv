@@ -1,0 +1,12 @@
+case,assemblies,variant,values_ms
+warm-parallel-compilers,1,server,1332 1448 1539
+warm-parallel-compilers,1,workspace,1055 1540 1498
+warm-parallel-compilers,10,server,1063 981 885
+warm-parallel-compilers,10,workspace,944 870 831
+warm-parallel-compilers,100,server,1716 1613 1335
+warm-parallel-compilers,100,workspace,1320 1054 1011
+warm-parallel-compilers,1000,server,8206 7732 7352
+warm-parallel-compilers,1000,workspace,4730 5535 4722
+cold-workspace,1000,default,19467.8 17591.3
+cold-workspace,1000,TieredPGO=0,9538.4 7709.8
+cold-workspace,1000,TieredPGO=0+tiering-delays,10237.0 9208.3

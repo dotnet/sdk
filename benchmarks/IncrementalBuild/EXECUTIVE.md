@@ -1,5 +1,42 @@
 # Faster .NET builds: executive report
 
+## A fresh build can be a third faster today
+
+**Set `DOTNET_TieredPGO=0` in CI.** Ordinary `dotnet build` with the stock
+SDK fell from a median **25.4 to 16.6 seconds** at 102 projects, and from
+15.1 to 9.4 at 50. No patched tools and no project changes. Small builds
+gain less: 13% at 3 projects.
+
+![Fresh builds at 50 and 102 projects are more than a third shorter with tiered PGO off.](illustrations/tiering.svg)
+
+The runtime spends effort profiling code for a long-running process, but a
+fresh build may end before that pays off. When build processes were
+reused, PGO off still led in total time after 19 builds in all four
+passes. **This is one 2-CPU Linux machine.** Try it on larger machines and
+real repositories before changing a default.
+[Results](results/README.md#tiered-pgo) · [Decision 019](decisions/019-tiered-pgo.md)
+
+## One compiler that sees every project
+
+Compiling 1,000 separate assemblies in one warm process took a median
+**4.8 seconds instead of 8.6**, with identical output files. This is
+compiler time only. It shows we can keep every assembly without repeating
+the setup for each one.
+[Results](results/README.md#workspace-compilation) · [Decision 018](decisions/018-workspace-compilation.md)
+
+**Next: build shapes.** In a 14-project build, nearly every text file the
+SDK wrote for one library was a rename of its neighbor's. We want to run
+the SDK once per *kind* of project and derive the rest. Nothing is built
+yet. These are targets, not results:
+
+| Scenario | Stretch target |
+| --- | ---: |
+| 1,000 projects, fresh build, separate assemblies | under 10 s |
+| Fresh checkout with a shared build cache | under 2 s |
+| Nothing changed, new CLI process | under 50 ms |
+| Method body edit | under 50 ms |
+| Unused public API added | under 100 ms |
+
 ## Can we finish just one project?
 
 **Yes.** MSBuild can discover all 18 projects, then register tasks and

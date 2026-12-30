@@ -293,8 +293,8 @@ then rerun without instrumentation to decide whether the change helped.
 ## Inspect repeated work offline
 
 The [offline probes](Offline/probe.sh) use the installed compiler and
-MSBuild directly. They do not restore, run the `Build` target or change the
-FastBuild package. Linux example from the repo root, with the SDK,
+MSBuild directly. Except where noted, they do not restore or run the
+`Build` target. None change the FastBuild package. Linux example from the repo root, with the SDK,
 reference pack and runtime from the same installation:
 
 ```bash
@@ -355,6 +355,24 @@ bash "$probe" "$sdk" "$ref" verify-relink before/ref/Producer.dll after/ref/Prod
     echo "61d65f766e9d2b58ab8de217962809061c2e3924b898ad5a39812f2f24dd494f  $src" | sha256sum -c - &&
     bash "$probe" "$sdk" "$ref" resume "$engine" "$src" 16 8 > resume.csv
   rm -f "$src"
+  ```
+- [Tiering](Offline/Tiering.cs) runs ordinary `dotnet build` commands on
+  generated projects with different JIT settings. Unlike the other probes,
+  it restores and builds. Arguments: `fresh` or `warm`, project count,
+  rounds, and any of `on,off,msbuild-off,compiler-off,optimized`. It uses
+  private build and compiler servers and shuts them down.
+  [Results](results/README.md#tiered-pgo).
+
+  ```bash
+  bash "$probe" "$sdk" "$ref" tiering fresh 50 4 on,off > tiering.csv
+  ```
+- [Workspace](Offline/Workspace.cs) compiles the same files as one or many
+  assemblies. It captures command lines from a small SDK build first.
+  Arguments: assembly counts, file count, rounds and modes. It fails if
+  any output differs. [Results](results/README.md#workspace-compilation).
+
+  ```bash
+  bash "$probe" "$sdk" "$ref" workspace 1,1000 1000 4 server,workspace > workspace.csv
   ```
 - [Fanout](Offline/Fanout.cs) compares full and selective in-memory
   Roslyn compilation of 16 libraries. Round zero is warmup. It checks
@@ -469,5 +487,7 @@ fallbacks, not just wins.
 - [015: Read completed project results instead of scheduling another request](decisions/015-project-queries.md)
 - [016: Separate project discovery from target execution](decisions/016-graph-setup.md)
 - [017: Resume evaluation only for projects that need execution](decisions/017-resumable-evaluation.md)
+- [018: Compile the workspace, not one project at a time](decisions/018-workspace-compilation.md)
+- [019: Turn tiered PGO off for CI and one-shot builds](decisions/019-tiered-pgo.md)
 
 See the [benchmark ledger](results/README.md) for raw data and tradeoffs.
