@@ -283,9 +283,15 @@ namespace Microsoft.NET.Build.Tasks
                 string? targetingPackVersion = frameworkReference?.GetMetadata("TargetingPackVersion");
                 if (string.IsNullOrEmpty(targetingPackVersion))
                 {
-                    targetingPackVersion = string.IsNullOrEmpty(requestedRuntimeFrameworkVersion)
-                        ? knownFrameworkReference.TargetingPackVersion
-                        : requestedRuntimeFrameworkVersion;
+                    targetingPackVersion = knownFrameworkReference.TargetingPackVersion;
+                    if (frameworkReference != null &&
+                        knownFrameworkReference.HasSharedRuntimeFramework &&
+                        knownFrameworkReference.TargetFramework.Framework.Equals(FrameworkConstants.FrameworkIdentifiers.NetCoreApp, StringComparison.OrdinalIgnoreCase) &&
+                        knownFrameworkReference.TargetFramework.Version.Major >= 6 &&
+                        !string.IsNullOrEmpty(requestedRuntimeFrameworkVersion))
+                    {
+                        targetingPackVersion = requestedRuntimeFrameworkVersion;
+                    }
                 }
 
                 //  Look up targeting pack version from workload manifests if necessary
@@ -428,7 +434,7 @@ namespace Microsoft.NET.Build.Tasks
                     }
                 }
 
-                if (!string.IsNullOrEmpty(knownFrameworkReference.RuntimeFrameworkName) && !knownFrameworkReference.RuntimePackAlwaysCopyLocal)
+                if (knownFrameworkReference.HasSharedRuntimeFramework)
                 {
                     TaskItem runtimeFramework = new(knownFrameworkReference.RuntimeFrameworkName);
 
@@ -1332,6 +1338,9 @@ namespace Microsoft.NET.Build.Tasks
 
             public bool RuntimePackAlwaysCopyLocal =>
                 _item.HasMetadataValue(MetadataKeys.RuntimePackAlwaysCopyLocal, "true");
+
+            public bool HasSharedRuntimeFramework =>
+                !string.IsNullOrEmpty(RuntimeFrameworkName) && !RuntimePackAlwaysCopyLocal;
 
             public string Profile => _item.GetMetadata(MetadataKeys.Profile);
 

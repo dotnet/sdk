@@ -313,6 +313,12 @@ Targeting pack versions follow this precedence:
 3. `RuntimeFrameworkVersion` MSBuild property
 4. `TargetingPackVersion` metadata on the `KnownFrameworkReference` item
 
+Steps 2 and 3 apply only to .NET 6 or later when there is a matching `FrameworkReference` item
+and the known framework reference produces a shared runtime framework. Older .NET versions,
+references without a shared runtime framework (such as `NETStandard.Library` and copy-local
+Windows SDK packs), and packs discovered without a matching `FrameworkReference` keep their
+known targeting-pack versions unless `TargetingPackVersion` is explicitly overridden.
+
 Runtime framework versions follow this precedence:
 1. `RuntimeFrameworkVersion` metadata on `FrameworkReference` item
 2. `RuntimeFrameworkVersion` MSBuild property
