@@ -293,7 +293,7 @@ then rerun without instrumentation to decide whether the change helped.
 ## Inspect repeated work offline
 
 The [offline probes](Offline/probe.sh) use the installed compiler and
-MSBuild directly. They do not restore, build a project or change the
+MSBuild directly. They do not restore, run the `Build` target or change the
 FastBuild package. Linux example from the repo root, with the SDK,
 reference pack and runtime from the same installation:
 
@@ -306,6 +306,7 @@ bash "$probe" "$sdk" "$ref" census "$log" \
   ResolvePackageFileConflicts.References ResolveAssemblyReference.AssemblyFiles
 bash "$probe" "$sdk" "$ref" conflicts /path/to/Microsoft.NET.Build.Tasks.dll "$log"
 bash "$probe" "$sdk" "$ref" plans /path/to/msbuild 18
+bash "$probe" "$sdk" "$ref" queries 16 8 > queries.csv
 bash "$probe" "$sdk" "$ref" fanout 10 > fanout.csv
 bash "$probe" "$sdk" "$ref" verify-relink before/ref/Producer.dll after/ref/Producer.dll \
   before/Consumer.dll after/Consumer.dll
@@ -326,6 +327,11 @@ bash "$probe" "$sdk" "$ref" verify-relink before/ref/Producer.dll after/ref/Prod
   It runs the candidate plan on the installed evaluator's declarations,
   checks override order, then adds a generated import and requires a miss.
   It runs no targets. Use small counts: projects live in one collection.
+- [Queries](Offline/Queries.cs) takes the number of middle libraries (at
+  least two) and measured rounds. It runs real project-reference and content
+  targets on temporary SDK projects, not your checkout. Each round runs a
+  plain graph and one with hooks in both modes. The candidate changes the
+  imported targets in memory only. [Measurements and limits](results/README.md#project-queries).
 - [Fanout](Offline/Fanout.cs) compares full and selective in-memory
   Roslyn compilation of 16 libraries. Round zero is warmup. It checks
   exact binaries, diagnostics and runtime values, and includes an expected
@@ -436,5 +442,6 @@ fallbacks, not just wins.
 - [012: Compare engine and target profiles independently](decisions/012-paired-profiles.md)
 - [013: Share decisions, not mutable project state](decisions/013-shared-work.md)
 - [014: Separate compiler dependencies from debug provenance](decisions/014-compiler-fanout.md)
+- [015: Read completed project results instead of scheduling another request](decisions/015-project-queries.md)
 
 See the [benchmark ledger](results/README.md) for raw data and tradeoffs.

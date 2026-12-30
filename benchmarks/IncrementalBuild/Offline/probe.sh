@@ -5,12 +5,15 @@ export DOTNET_ADD_GLOBAL_TOOLS_TO_PATH=0 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NO
 here=$(cd "$(dirname "$0")" && pwd)
 sdk=${1:?Expected an absolute SDK version directory}
 ref=${2:?Expected an absolute framework reference directory}
-mode=${3:?Expected census, conflicts, fanout, verify-relink or plans}
+mode=${3:?Expected census, conflicts, fanout, verify-relink, queries or plans}
 shift 3
 runtime="$sdk/MSBuild"
 refs=("$ref"/*.dll "$sdk"/Microsoft.Build{,.Framework}.dll)
 case "$mode" in
     census) sources=("$here/Census.cs") ;;
+    queries)
+        refs+=("$sdk/Microsoft.Build.Utilities.Core.dll")
+        sources=("$here/Queries.cs") ;;
     verify-relink) sources=("$here/VerifyRelink.cs" "$here/DebugRelink.cs") ;;
     fanout)
         runtime="$sdk/Roslyn/bincore/csc"
@@ -23,7 +26,7 @@ case "$mode" in
     plans)
         sources=("$here/TargetPlans.cs" "${1:?Expected MSBuild source root}/src/Build/Evaluation/TargetRegistrationPlan.cs")
         shift ;;
-    *) echo "Expected census, conflicts, fanout, verify-relink or plans" >&2; exit 2 ;;
+    *) echo "Expected census, conflicts, fanout, verify-relink, queries or plans" >&2; exit 2 ;;
 esac
 
 dotnet="$sdk/../../dotnet"

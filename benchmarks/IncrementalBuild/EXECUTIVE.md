@@ -1,5 +1,21 @@
 # Faster .NET builds: executive report
 
+## Do we need to ask each project again?
+
+**Keep the SDK's rules, but let a parent read answers its dependencies
+have already produced.** In an 18-project metadata experiment, 69 nested
+MSBuild calls became 35 local reads. The other 34 calls had nothing to
+return. When hooks supplied content and manifests, we still needed all
+68 reads on that graph. Both paths returned the same items and metadata.
+
+![Median request time fell on both graphs in two runs, even when all 68 queries had to be answered.](illustrations/queries.svg)
+
+The [request phase](results/README.md#project-queries) improved even when
+the number of calls didn't. But graph setup still took **68-74%** of
+candidate time across the four sets of medians. This is **not** a full
+build: no restore, compilation or deployment. [Decision 015](decisions/015-project-queries.md)
+keeps the result-sharing idea and makes graph construction the next target.
+
 ## Recompile only the consumers whose code changes
 
 **The biggest new result is inside Roslyn's compilation workload, not

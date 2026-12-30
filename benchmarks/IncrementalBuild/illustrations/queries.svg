@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 310" width="900" height="310" role="img" aria-labelledby="title desc">
+  <title id="title">Project query times with scheduling and direct reads</title>
+  <desc id="desc">Plain graph medians fell from 235 to 135 and 228 to 136 milliseconds. With hooks, from 275 to 171 and 253 to 174. These exclude graph setup and are not build times.</desc>
+  <style>
+    text { font: 16px system-ui,sans-serif; fill: #e8eef8 }
+    .small { font-size: 14px; fill: #b6c9e1 }
+    .before { fill: #8fa9d2 }
+    .after { fill: #59dcc0 }
+    @media (prefers-reduced-motion: no-preference) {
+      .after { animation: pulse 1.8s ease-in-out 2 }
+      @keyframes pulse { 50% { opacity: .6 } }
+    }
+  </style>
+  <rect width="900" height="310" rx="18" fill="#101c30"/>
+  <text x="30" y="39" style="font-size:23px;font-weight:700">What if the child project has already answered?</text>
+  <text x="30" y="70" class="small">18 projects / request phase only / median of 8 pairs</text>
+  <rect x="560" y="58" width="14" height="14" class="before"/>
+  <text x="583" y="70" class="small">Nested request</text>
+  <rect x="729" y="58" width="14" height="14" class="after"/>
+  <text x="752" y="70" class="small">Local read</text>
+  <g transform="translate(0 96)">
+    <text x="30" y="19">Plain · run 1</text>
+    <rect x="176" width="469.6" height="11" class="before"/><rect x="176" y="15" width="270.8" height="11" class="after"/>
+    <text x="868" y="19" text-anchor="end">235 → 135 ms</text>
+    <text x="30" y="61">Plain · run 2</text>
+    <rect x="176" y="42" width="455" height="11" class="before"/><rect x="176" y="57" width="272.4" height="11" class="after"/>
+    <text x="868" y="61" text-anchor="end">228 → 136 ms</text>
+    <text x="30" y="103">Hooks · run 1</text>
+    <rect x="176" y="84" width="549" height="11" class="before"/><rect x="176" y="99" width="342.6" height="11" class="after"/>
+    <text x="868" y="103" text-anchor="end">275 → 171 ms</text>
+    <text x="30" y="145">Hooks · run 2</text>
+    <rect x="176" y="126" width="506.8" height="11" class="before"/><rect x="176" y="141" width="348.2" height="11" class="after"/>
+    <text x="868" y="145" text-anchor="end">253 → 174 ms</text>
+  </g>
+  <text x="30" y="283" class="small">Excludes graph setup · no restore, compilation or copying · not end-to-end build times</text>
+</svg>

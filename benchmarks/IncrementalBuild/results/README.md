@@ -7,6 +7,7 @@ series**, not across sections.
 
 | Question | What the clock includes |
 | --- | --- |
+| [Can projects share completed answers?](#project-queries) | Fresh static graph and real metadata targets. No restore, compilation or deployment. |
 | [Can we skip recompiling consumers?](#compiler-fanout) | In-memory Roslyn consumer work, including relinking. Not SDK wall time. |
 | [What work repeats across projects?](#sharing-project-setup) | Offline task allocations and evaluation structure, not timings. |
 | [Does scheduling help first use?](#ordinary-build-scheduler) | Alternating ordinary CLI builds with empty output trees; a separate cohort starts fresh build and compiler processes. |
@@ -22,6 +23,53 @@ In the raw web and build CSVs, `-1` is first use, `0` is warmup and positive
 rounds make up the warm results. **Through** times already include build
 time. Don't add the columns. To isolate startup, subtract the two times
 *in each row* before computing a percentile.
+
+## Project queries
+
+[First process](queries.csv) and [repeat](queries-repeat.csv), SDK 11.0.101
+on Linux. Each process ran round 0 as warmup, then eight pairs per case,
+alternating which implementation ran first. Medians in ms. Wins are
+paired comparisons of the **total**. The last column is the median of
+each candidate sample's graph setup time divided by its total.
+
+| Graph / run | Stock requests | Table requests | Stock total | Table total | Wins | Setup share |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Plain / 1 | 234.8 | 135.4 | 782.5 | 633.7 | 8/8 | 74% |
+| Plain / 2 | 227.5 | 136.2 | 813.8 | 779.0 | 7/8 | 72% |
+| Hooks / 1 | 274.5 | 171.3 | 743.7 | 728.9 | 6/8 | 68% |
+| Hooks / 2 | 253.4 | 174.1 | 799.5 | 656.0 | 7/8 | 72% |
+
+**What changed.** The [driver](../Offline/Queries.cs) constructs a new
+`ProjectCollection` and `ProjectGraph` per side. Both submit the same
+six targets per project in dependency order to a single-node BuildManager.
+Stock uses the installed SDK's nested MSBuild tasks, including any engine
+cache hits. The candidate replaces those calls in memory with local reads
+of the child target results. It drops manifest and content requests when
+all graph dependencies returned empty lists. It still evaluates the task
+conditions. There is no previous build plan or cross-run result cache.
+
+| Per side, per graph | Stock nested MSBuild tasks | Candidate nested MSBuild tasks | Candidate read tasks | Returned items |
+| --- | ---: | ---: | ---: | ---: |
+| Plain | 69 | 0 | 35 | 68 |
+| Hooks + one private edge | 68 | 0 | 68 | 151 |
+
+All 32 measured pairs matched ordered item specs and custom metadata
+across 108 target results per side. Neither path emitted warnings or
+errors. The hooks add content before path assignment and a synthetic
+native manifest before discovery. The probe checks that hook content
+reaches the root but not the library whose reference has `Private=false`.
+It does not copy files or validate a runtime. The graphs differ in both
+content and edge metadata; don't interpret their difference as hook cost.
+
+Setup covers collection creation, opening the common targets, candidate
+rewriting and static graph creation. Requests include topological traversal,
+host registration, target execution and collecting outputs. Total also
+includes manager startup and `EndBuild`, not disposal, fixture generation,
+comparison or process startup. Times varied substantially within a process.
+Both variants use `BuildProjectReferences=false` (`GetTargetPath`, not
+`Build`) and `SkipResolvePackageAssets=true`. Neither these totals nor the
+69 calls are interchangeable with the earlier CLI measurements.
+[Reproduce](../README.md#inspect-repeated-work-offline) · [Decision 015](../decisions/015-project-queries.md).
 
 ## Compiler fanout
 
