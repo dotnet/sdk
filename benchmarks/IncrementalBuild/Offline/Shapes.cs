@@ -117,8 +117,9 @@ internal static class ShapeBuild
                 written = graph.Projects;
                 Parallel.ForEach(graph.Projects, templates.WriteInputs);
                 Mark("derive");
-                int exit = Compile(graph, templates, state);
-                Mark("compile");
+                var compiled = CompiledCache.Open(System.Environment.GetEnvironmentVariable("SHAPES_CACHE"), sdk, cache?.Commit ?? "");
+                int exit = Compile(graph, templates, state, compiled);
+                Mark($"{(compiled == null ? "" : $"{compiled.Reused} projects reused, ")}compile");
                 if (exit != 0)
                 {
                     return exit;
@@ -167,7 +168,7 @@ internal static class ShapeBuild
         }
     }
 
-    private static int Compile(ShapeGraph graph, ShapeTemplates templates, WorkspaceState state)
+    private static int Compile(ShapeGraph graph, ShapeTemplates templates, WorkspaceState state, CompiledCache? compiled)
     {
         int failed = 0;
         foreach (var wave in graph.Projects.GroupBy(p => p.Depth).OrderBy(g => g.Key).Select(g => g.ToArray()))
@@ -176,7 +177,20 @@ internal static class ShapeBuild
             {
                 var output = new StringWriter(CultureInfo.InvariantCulture);
                 var unit = new Unit(project.Name, project.Directory, templates.Arguments(project));
-                int exit = new WorkspaceCompiler(state, unit, alone: wave.Length < System.Environment.ProcessorCount).Run(output);
+                var inputs = compiled?.Read(unit);
+                int exit = 0;
+                if (inputs != null && compiled!.Restore(inputs) is { } messages)
+                {
+                    output.Write(messages);
+                }
+                else
+                {
+                    exit = new WorkspaceCompiler(state, unit, alone: wave.Length < System.Environment.ProcessorCount).Run(output);
+                    if (exit == 0 && inputs != null)
+                    {
+                        compiled!.Save(unit, inputs, output.ToString());
+                    }
+                }
                 if (output.GetStringBuilder().Length > 0)
                 {
                     lock (graph)
@@ -852,7 +866,8 @@ internal sealed class ShapeTemplates
             .Where(f => !Path.GetDirectoryName(f)!.Split('/').Any(d => d.StartsWith('.'))).Order(Order)]);
 
     public string[] Arguments(Project project) =>
-        ["/noconfig", "/nologo", .. CommandLineParser.SplitCommandLineIntoArguments(string.Join('\n', Lines(_shapes[project.Shape].Arguments, project)), removeHashComments: false)];
+        ["/noconfig", "/nologo", .. CommandLineParser.SplitCommandLineIntoArguments(string.Join('\n', _shapes[project.Shape].Arguments.Render(project).TrimEnd('\n').Split('\n')
+            .SelectMany(line => line == Source ? Sources(project).Select(s => s.AsSpan().ContainsAny(' ', '\t') ? $"\"{s}\"" : s) : [line])), removeHashComments: false)];
 
     public void WriteInputs(Project project)
     {

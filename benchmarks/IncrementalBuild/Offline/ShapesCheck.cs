@@ -37,13 +37,15 @@ internal sealed class ShapeCheck
                 return check.Parity(graph, int.Parse(projects), "shapes-saved");
             case ["saved"]:
                 return check.Saved();
+            case ["compiled", var graph, var projects]:
+                return check.Compiled(graph, int.Parse(projects));
             case ["fallback"]:
                 return check.Fallbacks();
             case ["time", var graph, var projects, var rounds, var variants]:
                 check.Time(graph, int.Parse(projects), int.Parse(rounds), variants.Split(','));
                 return 0;
             default:
-                throw new ArgumentException("Expected parity <graph> <projects> [saved], saved, fallback, or time <graph> <projects> <rounds> <variants>.");
+                throw new ArgumentException("Expected parity <graph> <projects> [saved], saved, compiled <graph> <projects>, fallback, or time <graph> <projects> <rounds> <variants>.");
         }
     }
 
@@ -291,10 +293,116 @@ internal sealed class ShapeCheck
         }
     }
 
+    // Compiled projects must only be reused when an ordinary build would produce the same files.
+    private int Compiled(string graph, int count)
+    {
+        var (entry, answer) = Create(graph, count);
+        // The generator may leave some projects unreferenced.
+        count = int.Parse(Build("shapes", entry).Split("shapes: ")[1].Split(' ')[0]);
+        string shared = Directory.EnumerateFiles(_root, "Value.cs", SearchOption.AllDirectories).Single();
+        string leaf = Path.Combine(Path.GetDirectoryName(entry)!, "Program.cs"), original = File.ReadAllText(shared);
+        string Rich(int value) => $$"""
+            using System;
+            using System.Collections.Generic;
+            using System.Linq;
+            using System.Threading.Tasks;
+            using Map = System.Collections.Generic.Dictionary<string, int>;
+            using Io = System.IO;
+            namespace Rich.Deep.Names
+            {
+                using Text = System.Text.StringBuilder;
+                using static System.Math;
+                internal class Example<T> where T : new()
+                {
+                    private async Task<int> Wait(dynamic d, (int First, string Second) pair)
+                    {
+                        const string Local = "a constant";
+                        const decimal Money = 1.5m;
+                        Map map = new() { [Local] = {{value}} };
+                        await Task.Yield();
+                        foreach (var (key, number) in map)
+                        {
+                            Text text = new();
+                            text.Append(key).Append(Max(number, pair.First)).Append(Money);
+                            d = text;
+                        }
+                        return map.Values.Where(v => v > pair.First).Sum() + Io.Path.PathSeparator;
+                    }
+                    private IEnumerable<T> Many() { for (int i = 0; i < {{value}}; i++) { yield return new T(); } }
+                }
+            }
+            """;
+        string rich = Path.Combine(Path.GetDirectoryName(shared)!, "A folder", "Rich.cs");
+        Directory.CreateDirectory(Path.GetDirectoryName(rich)!);
+        (string Name, int Reused, Action Change)[] cases =
+        [
+            ("first build", 0, () => File.WriteAllText(rich, Rich(1))),
+            ("nothing changed", count, () => { }),
+            .. Enumerable.Range(1, 10).Select(i => ($"new commit {i}", count, (Action)Commit)),
+            ("private edit in the shared project", count - 1, () => File.WriteAllText(rich, Rich(2))),
+            ("public member added to the shared project", 0, () => File.WriteAllText(shared, original.Replace("}", " public const int Unused = 1; }"))),
+            ("new commit", count, Commit),
+            ("public constant changed", 0, () => File.WriteAllText(shared, original.Replace("}", " public const int Unused = 2; }"))),
+            ("change undone, new commit", count, () => { File.WriteAllText(shared, original); Commit(); }),
+            ("source file added", count - 1, () => File.WriteAllText(Path.Combine(Path.GetDirectoryName(entry)!, "New.cs"), "class New { }")),
+            ("source file removed", count, () => File.Delete(Path.Combine(Path.GetDirectoryName(entry)!, "New.cs"))),
+            ("warning", count - 1, () => File.WriteAllText(leaf, File.ReadAllText(leaf) + "\n#warning REPEAT\n")),
+            ("warning again, new commit", count, Commit),
+            ("commit in a source file", count - 1, () => File.WriteAllText(leaf, File.ReadAllText(leaf) + $"\n// {Head()}\n")),
+            // The text no longer names the current commit, so it is a different input.
+            ("same source file, new commit", count - 1, Commit),
+            ("new commit again", count, Commit),
+            ("damaged results", 0, () =>
+            {
+                foreach (string file in Directory.EnumerateFiles(Path.Combine(_scratch, "cache", "compiled"), "*", SearchOption.AllDirectories))
+                {
+                    byte[] bytes = File.ReadAllBytes(file);
+                    bytes[bytes.Length / 2] ^= 1;
+                    File.WriteAllBytes(file, bytes);
+                }
+            }),
+            ("repaired results", count, () => { }),
+            // Debug information contains full paths.
+            ("another folder", 0, () => { entry = Move("clone/src", entry); leaf = Path.Combine(Path.GetDirectoryName(entry)!, "Program.cs"); }),
+            ("another folder, new commit", count, Commit),
+        ];
+        int failed = 0;
+        foreach (var (name, reused, change) in cases)
+        {
+            Clean();
+            change();
+            string output = Build("shapes-saved", entry);
+            Answer(entry, answer);
+            var actual = Snapshot();
+            Clean();
+            Build("stock", entry);
+            var expected = Snapshot();
+            string[] different = [.. expected.Where(f => actual.TryGetValue(f.Key, out var bytes) ? !bytes.AsSpan().SequenceEqual(f.Value) : !(f.Key.EndsWith(".assets.cache") || f.Key.EndsWith(".AssemblyReference.cache")))
+                .Select(f => f.Key).Concat(actual.Keys.Except(expected.Keys))];
+            bool ok = output.Contains($" {reused} projects reused") && !output.Contains("using dotnet build") && different.Length == 0 && output.Contains("REPEAT") == File.ReadAllText(leaf).Contains("REPEAT");
+            failed += ok ? 0 : 1;
+            Console.WriteLine($"{(ok ? "ok" : "FAILED")}: {name}: {reused} of {count} expected, {different.Length} of {expected.Count} different {string.Join(' ', different.Take(3))}: {output.Split('\n').FirstOrDefault(l => l.StartsWith("shapes:"))}");
+        }
+
+        // Errors must be reported every time.
+        File.WriteAllText(leaf, "missing();");
+        for (int i = 0; i < 2; i++)
+        {
+            Clean();
+            var (exit, errors) = Execute("shapes-saved", entry);
+            bool ok = exit != 0 && errors.Contains("CS0103");
+            failed += ok ? 0 : 1;
+            Console.WriteLine($"{(ok ? "ok" : "FAILED")}: compile error {i + 1}");
+        }
+        return failed;
+
+        string Head() => File.ReadAllText(Path.Combine(_root, ".git", "refs", "heads", "main")).Trim();
+    }
+
     private void Time(string graph, int projects, int rounds, string[] variants)
     {
         var (entry, answer) = Create(graph, projects);
-        if (variants.Contains("shapes-ci"))
+        if (variants.Any(v => v is "shapes-ci" or "shapes-pr"))
         {
             _extra["GITHUB_RUN_ID"] = "0";
         }
@@ -316,6 +424,16 @@ internal sealed class ShapeCheck
                     Commit();
                     _extra["GITHUB_RUN_ID"] = $"{round}";
                 }
+                if (variant is "shapes-pr" or "shapes-pr-recompile" || variants.Contains("shapes-pr") && !IsSaved(variant))
+                {
+                    // A CI machine that always uses the same folder builds a commit that edits the project everything else uses.
+                    string shared = Directory.EnumerateFiles(_root, "Value.cs", SearchOption.AllDirectories).Single();
+                    string text = File.ReadAllText(shared);
+                    int edit = text.IndexOf(" private static int Edit");
+                    File.WriteAllText(shared, $"{(edit < 0 ? text[..text.LastIndexOf('}')] : text[..edit])} private static int Edit() => {_runs + 1000}; }}");
+                    Commit();
+                    _extra["GITHUB_RUN_ID"] = $"{_runs}";
+                }
                 long start = Stopwatch.GetTimestamp();
                 string output = Build(variant, entry, out long end);
                 Answer(entry, answer);
@@ -325,7 +443,7 @@ internal sealed class ShapeCheck
         }
     }
 
-    private static bool IsSaved(string variant) => variant is "shapes-saved" or "shapes-ci";
+    private static bool IsSaved(string variant) => variant is "shapes-saved" or "shapes-ci" or "shapes-pr" or "shapes-pr-recompile";
 
     private string Build(string variant, string entry) => Build(variant, entry, out _);
 
@@ -346,6 +464,7 @@ internal sealed class ShapeCheck
         if (IsSaved(variant))
         {
             settings["SHAPES_CACHE"] = Path.Combine(_scratch, "cache");
+            settings["SHAPES_RECOMPILE"] = variant == "shapes-pr-recompile" ? "1" : "0";
         }
         if (variant != "stock")
         {

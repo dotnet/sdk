@@ -40,7 +40,7 @@ public sealed class EnvironmentReads : ILogger
 internal sealed class ShapeCache
 {
     // Set by shells, or removed or replaced for every build.
-    private static readonly HashSet<string> s_ignored = ["_", "PWD", "OLDPWD", "SHLVL", "SHAPES_CACHE", "SharedCompilationId", "MSBUILD_EXE_PATH", "MSBuildSDKsPath", "MSBuildExtensionsPath"];
+    private static readonly HashSet<string> s_ignored = ["_", "PWD", "OLDPWD", "SHLVL", "SHAPES_CACHE", "SHAPES_RECOMPILE", "SharedCompilationId", "MSBUILD_EXE_PATH", "MSBuildSDKsPath", "MSBuildExtensionsPath"];
     // GitHub Actions, Azure Pipelines and systemd change these every run. They only matter if the build reads them.
     private static readonly string[] s_run = ["GITHUB_", "RUNNER_", "ACTIONS_", "BUILD_", "SYSTEM_", "AGENT_", "INVOCATION_ID", "JOURNAL_STREAM", "SYSTEMD_EXEC_PID"];
     private static readonly HashSet<string> s_items = ["PackageReference", "PackageVersion", "GlobalPackageReference", "Using", "AssemblyAttribute"];
@@ -63,6 +63,7 @@ internal sealed class ShapeCache
 
     public const string EnvironmentFile = "environment.txt";
 
+    public string Commit => _commit;
     public string Files => Path.Combine(_entry, "skeleton");
     public string Capture => Path.Combine(_entry, "capture");
 
