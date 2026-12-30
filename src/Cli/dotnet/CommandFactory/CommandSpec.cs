@@ -15,6 +15,8 @@ public class CommandSpec(string path, string? args, IDictionary<string, string>?
 
     public IDictionary<string, string> EnvironmentVariables { get; } = environmentVariables ?? new Dictionary<string, string>();
 
+    internal bool OwnsConsoleSignals { get; set; }
+
 #if !CLI_AOT
     internal void AddEnvironmentVariablesFromProject(IProject project)
     {

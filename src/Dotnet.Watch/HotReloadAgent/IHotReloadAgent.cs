@@ -18,4 +18,5 @@ internal interface IHotReloadAgent : IDisposable
     void ApplyManagedCodeUpdates(IEnumerable<RuntimeManagedCodeUpdate> updates);
     void ApplyStaticAssetUpdate(RuntimeStaticAssetUpdate update);
     void ReportDiagnostics(IReadOnlyList<(string message, HotReloadDiagnosticKind kind)> diagnostics);
+    void ReportUpdateStarted();
 }

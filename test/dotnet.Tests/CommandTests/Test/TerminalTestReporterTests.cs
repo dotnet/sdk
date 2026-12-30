@@ -8,6 +8,7 @@ using Microsoft.DotNet.Cli.Commands.Run;
 using Microsoft.DotNet.Cli.Commands.Test;
 using Microsoft.DotNet.Cli.Commands.Test.Terminal;
 using Microsoft.DotNet.ProjectTools;
+using Microsoft.Testing.Platform.OutputDevice.Terminal;
 using Moq;
 using TestExitCode = Microsoft.DotNet.Cli.Commands.Test.ExitCode;
 
@@ -29,7 +30,7 @@ public class TerminalTestReporterTests
         });
 
         reporter.TestExecutionStarted(DateTimeOffset.UtcNow, workerCount: 2, isDiscovery: false, isHelp: false, isRetry: false);
-        reporter.AssemblyRunStarted("Failing.Tests.dll", "net9.0", "x64", "exec-fail", "instance-fail");
+        reporter.AssemblyRunStarted("Failing.Tests.dll", "net9.0", "x64", "exec-fail", "instance-fail", attemptNumber: null, runtimeFramework: "net11.0");
         reporter.AssemblyRunStarted("Passing.Tests.dll", "net9.0", "x64", "exec-pass", "instance-pass");
         ReportTest(reporter, "Failing.Tests.dll", "exec-fail", "instance-fail", "failed-test", TestOutcome.Fail);
         ReportTest(reporter, "Passing.Tests.dll", "exec-pass", "instance-pass", "passed-test", TestOutcome.Passed);
@@ -39,7 +40,7 @@ public class TerminalTestReporterTests
 
         string output = console.GetOutput();
         output.Should().Contain("##[group]Test run summary: 1 passed, 1 failed")
-            .And.Contain("[Failing.Tests net9.0|x64] failed failed-test")
+            .And.Contain("[Failing.Tests net9.0|x64, runtime: net11.0] failed failed-test")
             .And.Contain("[Passing.Tests net9.0|x64] passed passed-test")
             .And.Contain("##[endgroup]");
     }
@@ -79,13 +80,14 @@ public class TerminalTestReporterTests
             "net9.0",
             "x64",
             $"module output{Environment.NewLine}##[group]child group{Environment.NewLine}::notice::child notice",
-            cancellationToken: TestContext.CancellationToken);
+            cancellationToken: TestContext.CancellationToken,
+            runtimeFramework: "net11.0");
 
         string output = console.GetOutput();
-        output.Should().Contain("[Tests net9.0|x64] module output")
+        output.Should().Contain("[Tests net9.0|x64, runtime: net11.0] module output")
             .And.Contain("##[group]child group")
             .And.Contain("::notice::child notice")
-            .And.NotContain("[Tests net9.0|x64] ##[group]");
+            .And.NotContain("[Tests net9.0|x64, runtime: net11.0] ##[group]");
     }
 
     [TestMethod]
@@ -133,6 +135,110 @@ public class TerminalTestReporterTests
         int expectedExitCode)
         => MicrosoftTestingPlatformTestCommand.GetExitCodeForReporting(exitCode, cancellationRequested)
             .Should().Be(expectedExitCode);
+
+    [TestMethod]
+    [DataRow(40, false)]
+    [DataRow(80, true)]
+    [DataRow(120, true)]
+    public void AnsiProgress_PrioritizesTargetAndArchitectureOverRuntime(int width, bool showsRuntime)
+    {
+        var console = new CapturingConsole();
+        var terminal = new AnsiTerminal(console, baseDirectory: null);
+        IStopwatch clock = Mock.Of<IStopwatch>(stopwatch => stopwatch.Elapsed == TimeSpan.FromSeconds(1));
+        var progress = new TestProgressState(
+            1, "Tests.exe", "net472", "x64", clock, false, runtimeFramework: "net481");
+        var frame = new AnsiTerminalTestProgressFrame(width, 30);
+        var line = new AnsiTerminalTestProgressFrame.RenderedProgressItem(1, 0);
+
+        terminal.StartUpdate();
+        frame.AppendTestWorkerProgress(progress, line, terminal);
+        terminal.StopUpdate();
+
+        string output = StripAnsi(console.GetOutput());
+        output.Should().Contain(showsRuntime ? "(net472|x64, runtime: net481)" : "(net472|x64)");
+        output.Length.Should().BeLessThanOrEqualTo(width);
+        if (!showsRuntime)
+        {
+            output.Should().NotContain("runtime:");
+        }
+
+        Console.WriteLine($"Actual ANSI renderer, width={width}, visible length={output.Length}: {output}");
+    }
+
+    [TestMethod]
+    public void AnsiProgress_TruncatesLongAssemblyNameBeforeDroppingPrimaryIdentity()
+    {
+        var console = new CapturingConsole();
+        var terminal = new AnsiTerminal(console, baseDirectory: null);
+        IStopwatch clock = Mock.Of<IStopwatch>(stopwatch => stopwatch.Elapsed == TimeSpan.FromSeconds(1));
+        var progress = new TestProgressState(
+            1, "Very.Long.Test.Assembly.Name.That.Must.Not.Hide.Target.exe", "net472", "x64",
+            clock, false, runtimeFramework: "net481");
+        var frame = new AnsiTerminalTestProgressFrame(40, 30);
+        var line = new AnsiTerminalTestProgressFrame.RenderedProgressItem(1, 0);
+
+        terminal.StartUpdate();
+        frame.AppendTestWorkerProgress(progress, line, terminal);
+        terminal.StopUpdate();
+
+        string output = StripAnsi(console.GetOutput());
+        output.Should().Contain("...").And.Contain("(net472|x64)").And.NotContain("runtime:");
+        output.Length.Should().BeLessThanOrEqualTo(40);
+        Console.WriteLine($"Actual ANSI renderer, width=40, long filename, visible length={output.Length}: {output}");
+    }
+
+    [TestMethod]
+    public void SimpleProgress_PreservesTargetAndSeparateRuntime()
+    {
+        var console = new CapturingConsole();
+        var terminal = new NonAnsiTerminal(console);
+        var progress = new TestProgressState(
+            1, "Tests.exe", "net472", "x64", Mock.Of<IStopwatch>(), false, runtimeFramework: "net481");
+
+        terminal.RenderProgress([progress]);
+
+        console.GetOutput().Should().Contain("Tests.exe (net472|x64, runtime: net481)");
+    }
+
+    [TestMethod]
+    public void CompletionAndSummary_PreserveRuntimeWithoutMixingMultiTargetedIdentities()
+    {
+        var console = new CapturingConsole();
+        using var reporter = new TerminalTestReporter(console, new TerminalTestReporterOptions
+        {
+            AnsiMode = AnsiMode.NoAnsi,
+            ShowAssembly = true,
+            ShowAssemblyStartAndComplete = true,
+        });
+        reporter.TestExecutionStarted(DateTimeOffset.UtcNow, 2, false, false, false);
+        reporter.AssemblyRunStarted("Tests.exe", "net472", "x64", "net472", "first", attemptNumber: null, runtimeFramework: "net481");
+        reporter.AssemblyRunCompleted("net472", 7, "crash context", null);
+        reporter.AssemblyRunStarted("Tests.exe", "net481", "x86", "net481", "first", attemptNumber: null, runtimeFramework: "net481");
+        reporter.AssemblyRunCompleted("net481", 0, null, null);
+
+        reporter.TestExecutionCompleted(DateTimeOffset.UtcNow, 7);
+
+        string output = console.GetOutput();
+        output.Split("Tests.exe (net472|x64, runtime: net481)", StringSplitOptions.None).Should().HaveCount(4,
+            "start, completion and the multi-module summary must retain the mismatching identity");
+        output.Split("Tests.exe (net481|x86)", StringSplitOptions.None).Should().HaveCount(4,
+            "start, completion and the multi-module summary must retain the matching identity");
+        output.Should().NotContain("(net481|x86, runtime:");
+        GetAssemblySummaryLine(output, "Tests.exe").Should().Contain("(net472|x64, runtime: net481)");
+    }
+
+    [TestMethod]
+    public void AssemblyRunStarted_PositionalDefaultStillBindsToLegacyAttemptOverload()
+    {
+        using var reporter = new TerminalTestReporter(new CapturingConsole(), new TerminalTestReporterOptions
+        {
+            AnsiMode = AnsiMode.NoAnsi,
+        });
+        reporter.TestExecutionStarted(DateTimeOffset.UtcNow, 1, false, false, false);
+
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+            () => reporter.AssemblyRunStarted("Legacy.dll", "net9.0", "x64", "execution", "instance", default));
+    }
 
     [TestMethod]
     public void AnsiTerminal_StopUpdate_WritesStringBuilder()

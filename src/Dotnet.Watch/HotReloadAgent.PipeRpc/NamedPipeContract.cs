@@ -38,6 +38,7 @@ internal enum RequestType : byte
     StaticAssetUpdate = 3,
     InitialUpdatesCompleted = 4,
     ReportDiagnostics = 5,
+    ReportUpdateStarted = 6,
 }
 
 internal enum ResponseType : byte
@@ -193,6 +194,18 @@ internal readonly struct HotReloadExceptionCreatedNotification(int code, string 
         var message = await stream.ReadStringAsync(cancellationToken);
         return new HotReloadExceptionCreatedNotification(code, message);
     }
+}
+
+internal readonly struct ReportUpdateStartedRequest(ResponseLoggingLevel responseLoggingLevel) : IUpdateRequest
+{
+    public ResponseLoggingLevel ResponseLoggingLevel { get; } = responseLoggingLevel;
+    public RequestType Type => RequestType.ReportUpdateStarted;
+
+    public ValueTask WriteAsync(Stream stream, CancellationToken cancellationToken)
+        => stream.WriteAsync((byte)ResponseLoggingLevel, cancellationToken);
+
+    public static async ValueTask<ReportUpdateStartedRequest> ReadAsync(Stream stream, CancellationToken cancellationToken)
+        => new((ResponseLoggingLevel)await stream.ReadByteAsync(cancellationToken));
 }
 
 internal readonly struct ReportDiagnosticsRequest(

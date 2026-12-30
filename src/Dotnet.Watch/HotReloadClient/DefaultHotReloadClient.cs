@@ -307,7 +307,14 @@ internal sealed class DefaultHotReloadClient(
         }
     }
 
-    public override async Task ReportDiagnosticsAsync(ImmutableArray<(string message, HotReloadDiagnosticKind kind)> diagnostics, CancellationToken applyOperationCancellationToken)
+    public override Task ReportUpdateStartedAsync(CancellationToken applyOperationCancellationToken)
+        => QueueNotificationAsync(new ReportUpdateStartedRequest(ResponseLoggingLevel), applyOperationCancellationToken);
+
+    public override Task ReportDiagnosticsAsync(ImmutableArray<(string message, HotReloadDiagnosticKind kind)> diagnostics, CancellationToken applyOperationCancellationToken)
+        => QueueNotificationAsync(new ReportDiagnosticsRequest(diagnostics, ResponseLoggingLevel), applyOperationCancellationToken);
+
+    private async Task QueueNotificationAsync<TRequest>(TRequest request, CancellationToken applyOperationCancellationToken)
+        where TRequest : IUpdateRequest
     {
         var agentInfo = await GetAgentConnectedTask();
 
@@ -318,7 +325,7 @@ internal sealed class DefaultHotReloadClient(
         }
 
         // Queued to keep the order with updates.
-        _ = QueueUpdateBatchRequestAsync(new ReportDiagnosticsRequest(diagnostics, ResponseLoggingLevel), applyOperationCancellationToken);
+        _ = QueueUpdateBatchRequestAsync(request, applyOperationCancellationToken);
     }
 
     private Task<bool> QueueUpdateBatchRequestAsync<TRequest>(TRequest request, CancellationToken applyOperationCancellationToken)

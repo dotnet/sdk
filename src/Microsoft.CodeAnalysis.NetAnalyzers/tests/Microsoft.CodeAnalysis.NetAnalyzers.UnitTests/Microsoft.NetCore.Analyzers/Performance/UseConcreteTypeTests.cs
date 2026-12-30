@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Threading.Tasks;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Testing;
 using Test.Utilities;
 using VerifyCS = Test.Utilities.CSharpCodeFixVerifier<
@@ -292,6 +293,217 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
 	                }
                 }
             ", $"dotnet_code_quality.CA1859.api_surface = private,internal");
+        }
+
+        [TestMethod]
+        [WorkItem(54361, "https://github.com/dotnet/sdk/issues/54361")]
+        public async Task ShouldNotTrigger_FileLocalReturnType()
+        {
+            await TestCSAsync("""
+                                using System;
+                                using System.Collections.Generic;
+
+                                class C
+                                {
+                                    IDisposable Foo() => new Bar();
+                                    IEnumerable<IDisposable> GetItems() => new List<Bar>();
+                                    IEnumerable<IDisposable> GetArray() => new[] { new Bar() };
+                                }
+
+                                file class Bar : IDisposable
+                                {
+                                    public void Dispose() { }
+                                }
+
+                """);
+        }
+
+        [TestMethod]
+        public async Task ShouldTrigger_FileLocalContainingType()
+        {
+            await TestCSAsync("""
+                                using System;
+
+                                file class C
+                                {
+                                    IDisposable {|#0:Foo|}() => new Bar();
+                                }
+
+                                file class Bar : IDisposable
+                                {
+                                    public void Dispose() { }
+                                }
+
+                """,
+                VerifyCS.Diagnostic(UseConcreteTypeAnalyzer.UseConcreteTypeForMethodReturn)
+                    .WithLocation(0)
+                    .WithArguments("Foo", "System.IDisposable", "Bar"));
+        }
+
+        [TestMethod]
+        [WorkItem(54361, "https://github.com/dotnet/sdk/issues/54361")]
+        public async Task ShouldTrigger_NestedTypeInFileLocalContainingType()
+        {
+            await TestCSAsync("""
+                                using System;
+
+                                file class Outer
+                                {
+                                    class Inner
+                                    {
+                                        IDisposable {|#0:Foo|}() => new Bar();
+                                    }
+                                }
+
+                                file class Bar : IDisposable
+                                {
+                                    public void Dispose() { }
+                                }
+
+                """,
+                VerifyCS.Diagnostic(UseConcreteTypeAnalyzer.UseConcreteTypeForMethodReturn)
+                    .WithLocation(0)
+                    .WithArguments("Foo", "System.IDisposable", "Bar"));
+        }
+
+        [TestMethod]
+        [WorkItem(54361, "https://github.com/dotnet/sdk/issues/54361")]
+        public async Task ShouldNotTrigger_FileLocalTypeInMemberSignatures()
+        {
+            await TestCSAsync("""
+                                class C
+                                {
+                                    private I _field = new Bar();
+                                    private I Property { get; set; } = new Bar();
+
+                                    private static void Consume(I value)
+                                    {
+                                        value.M();
+                                    }
+
+                                    void M()
+                                    {
+                                        _field.M();
+                                        Property.M();
+                                        Consume(new Bar());
+                                    }
+                                }
+
+                                interface I
+                                {
+                                    void M();
+                                }
+
+                                file class Bar : I
+                                {
+                                    public void M() { }
+                                }
+
+                """);
+        }
+
+        [TestMethod]
+        [WorkItem(54361, "https://github.com/dotnet/sdk/issues/54361")]
+        public async Task ShouldTrigger_FileLocalTypeInFileLocalMemberSignatures()
+        {
+            await TestCSAsync("""
+                                file class C
+                                {
+                                    private I {|#0:_field|} = new Bar();
+                                    private I {|#1:Property|} { get; set; } = new Bar();
+
+                                    private static void Consume(I {|#2:value|})
+                                    {
+                                        value.M();
+                                    }
+
+                                    void M()
+                                    {
+                                        _field.M();
+                                        Property.M();
+                                        Consume(new Bar());
+                                    }
+                                }
+
+                                interface I
+                                {
+                                    void M();
+                                }
+
+                                file class Bar : I
+                                {
+                                    public void M() { }
+                                }
+
+                """,
+                VerifyCS.Diagnostic(UseConcreteTypeAnalyzer.UseConcreteTypeForField)
+                    .WithLocation(0)
+                    .WithArguments("_field", "I", "Bar"),
+                VerifyCS.Diagnostic(UseConcreteTypeAnalyzer.UseConcreteTypeForProperty)
+                    .WithLocation(1)
+                    .WithArguments("Property", "I", "Bar"),
+                VerifyCS.Diagnostic(UseConcreteTypeAnalyzer.UseConcreteTypeForParameter)
+                    .WithLocation(2)
+                    .WithArguments("value", "I", "Bar"));
+        }
+
+        [TestMethod]
+        [WorkItem(54361, "https://github.com/dotnet/sdk/issues/54361")]
+        public async Task ShouldTrigger_LocalFileLocalType()
+        {
+            await TestCSAsync("""
+                                using System;
+
+                                class C
+                                {
+                                    void M()
+                                    {
+                                        IDisposable {|#0:value|} = new Bar();
+                                        value.Dispose();
+                                    }
+                                }
+
+                                file class Bar : IDisposable
+                                {
+                                    public void Dispose() { }
+                                }
+
+                """,
+                VerifyCS.Diagnostic(UseConcreteTypeAnalyzer.UseConcreteTypeForLocal)
+                    .WithLocation(0)
+                    .WithArguments("value", "System.IDisposable", "Bar"));
+        }
+
+        [TestMethod]
+        [WorkItem(54361, "https://github.com/dotnet/sdk/issues/54361")]
+        public async Task ShouldNotTrigger_FileLocalPointerArrayReturnType()
+        {
+            const string source = """
+                                using System;
+
+                                unsafe class C
+                                {
+                                    Array GetArray() => new Bar*[1];
+                                }
+
+                                file struct Bar
+                                {
+                                    public int Value;
+                                }
+
+                """;
+
+            await new VerifyCS.Test
+            {
+                TestCode = source,
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net70,
+                LanguageVersion = CodeAnalysis.CSharp.LanguageVersion.Preview,
+                SolutionTransforms =
+                {
+                    (solution, projectId) => solution.WithProjectCompilationOptions(projectId,
+                        ((CSharpCompilationOptions)solution.GetProject(projectId)!.CompilationOptions!).WithAllowUnsafe(true))
+                }
+            }.RunAsync(CancellationToken.None);
         }
 
         [TestMethod]
@@ -1008,6 +1220,159 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                 VerifyCS.Diagnostic(UseConcreteTypeAnalyzer.UseConcreteTypeForMethodReturn)
                         .WithLocation(0)
                         .WithArguments("MethodTuple", "Example.IFoo", "Example.Foo"));
+        }
+
+        [TestMethod]
+        [DataRow("Pair<List<int>, int[], bool>", "T1, T2, T3", "T2", "T1")]
+        [DataRow("Pair<List<int>, int[]>", "T1, T2", "T2", "T1")]
+        [DataRow("Pair<int>", "T", "int[]", "List<int>")]
+        [DataRow("Pair", "", "int[]", "List<int>")]
+        public async Task ShouldNotTrigger_CustomDeconstruction(string type, string typeParameters, string firstType, string secondType)
+        {
+            string declaration = string.IsNullOrEmpty(typeParameters) ? "Pair" : $"Pair<{typeParameters}>";
+            await TestCSAsync($$"""
+                using System.Collections.Generic;
+
+                public class PairConsumer
+                {
+                    public void M()
+                    {
+                        IList<int> x = new List<int>(), y = new int[0];
+                        (x, y) = new {{type}}();
+                        x.Clear();
+                        y.Clear();
+                        var (a, b) = new {{type}}();
+                    }
+                }
+
+                public sealed class {{declaration}}
+                {
+                    public void Deconstruct(out {{firstType}} first, out {{secondType}} second)
+                    {
+                        first = default;
+                        second = default;
+                    }
+                }
+                """);
+        }
+
+        [TestMethod]
+        [DataRow("(x, y)", "new Pair()")]
+        [DataRow("(x, y)", "(Pair)MakeTuple()")]
+        [DataRow("(x, y)", "(new int[0], new List<int>())")]
+        [DataRow("(_, (x, y))", "(0, new Pair())")]
+        public async Task ShouldNotTrigger_UnknownDeconstruction(string target, string value)
+        {
+            await TestCSAsync($$"""
+                using System.Collections.Generic;
+
+                public class C
+                {
+                    public void M()
+                    {
+                        IList<int> x = new List<int>(), y = new int[0];
+                        {{target}} = {{value}};
+                        x.Clear();
+                        y.Clear();
+                    }
+
+                    public (List<int>, int[]) MakeTuple() => (new List<int>(), new int[0]);
+                }
+
+                public sealed class Pair
+                {
+                    public static explicit operator Pair((List<int>, int[]) value) => new Pair();
+                }
+
+                public static class Extensions
+                {
+                    public static void Deconstruct(this Pair pair, out int[] first, out List<int> second)
+                    {
+                        first = new int[0];
+                        second = new List<int>();
+                    }
+                }
+                """);
+        }
+
+        [TestMethod]
+        public async Task ShouldNotTrigger_ParameterReassignedByCustomDeconstruction()
+        {
+            await TestCSAsync("""
+                using System.Collections.Generic;
+
+                public class C
+                {
+                    public void Run() => Use(new List<int>());
+
+                    private void Use(IList<int> items)
+                    {
+                        (items, _) = new Pair();
+                        items.Clear();
+                    }
+                }
+
+                public sealed class Pair
+                {
+                    public void Deconstruct(out int[] first, out int second)
+                    {
+                        first = new int[0];
+                        second = 0;
+                    }
+                }
+                """);
+        }
+
+        [TestMethod]
+        [DataRow("(x, y)", "(int[], List<int>)", "(new int[0], new List<int>())")]
+        [DataRow("(_, _, _, _, _, _, _, x, y)", "(int, int, int, int, int, int, int, int[], List<int>)", "(0, 0, 0, 0, 0, 0, 0, new int[0], new List<int>())")]
+        [DataRow("(_, (x, y))", "(int, (int[], List<int>))", "(0, (new int[0], new List<int>()))")]
+        public async Task ShouldNotTrigger_TupleDeconstructionWithDifferentAssignments(string target, string returnType, string value)
+        {
+            await TestCSAsync($$"""
+                using System.Collections.Generic;
+
+                public class C
+                {
+                    public void M()
+                    {
+                        IList<int> x = new List<int>(), y = new int[0];
+                        {{target}} = Make();
+                        x.Clear();
+                        y.Clear();
+                    }
+
+                    public {{returnType}} Make() => {{value}};
+                }
+                """);
+        }
+
+        [TestMethod]
+        [DataRow("(x, y)", "(List<int>, int[])", "(new List<int>(), new int[0])")]
+        [DataRow("(_, _, _, _, _, _, _, x, y)", "(int, int, int, int, int, int, int, List<int>, int[])", "(0, 0, 0, 0, 0, 0, 0, new List<int>(), new int[0])")]
+        [DataRow("(_, (x, y))", "(int, (List<int>, int[]))", "(0, (new List<int>(), new int[0]))")]
+        public async Task ShouldTrigger_TupleDeconstruction(string target, string returnType, string value)
+        {
+            await TestCSAsync($$"""
+                using System.Collections.Generic;
+
+                public class C
+                {
+                    public void M()
+                    {
+                        IList<int> {|#0:x|}, {|#1:y|};
+                        {{target}} = Make();
+                        x.Clear();
+                        y.GetEnumerator();
+                    }
+
+                    public {{returnType}} Make() => {{value}};
+                }
+                """,
+                VerifyCS.Diagnostic(UseConcreteTypeAnalyzer.UseConcreteTypeForLocal)
+                    .WithLocation(0).WithArguments("x", "System.Collections.Generic.IList<int>", "System.Collections.Generic.List<int>"),
+                VerifyCS.Diagnostic(UseConcreteTypeAnalyzer.UseConcreteTypeForLocal)
+                    .WithLocation(1).WithArguments("y", "System.Collections.Generic.IList<int>", "int[]"));
         }
 
         [TestMethod]

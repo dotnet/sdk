@@ -76,6 +76,13 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                     return;
                 }
 
+                // A local function can't be overloaded, and it hides the members of the containing type that have
+                // the same name, so it never has a StringComparison overload to suggest.
+                if (targetMethod.MethodKind == MethodKind.LocalFunction)
+                {
+                    return;
+                }
+
                 // Check if we are in a Expression<Func<T...>> context, in which case it is possible
                 // that the underlying call doesn't have the comparison option so we want to bail-out.
                 if (invocationExpression.IsWithinExpressionTree(linqExpressionType))

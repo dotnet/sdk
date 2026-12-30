@@ -294,6 +294,9 @@ internal sealed class HotReloadAgent : IDisposable, IHotReloadAgent
     public void ReportDiagnostics(IReadOnlyList<(string message, HotReloadDiagnosticKind kind)> diagnostics)
         => _metadataUpdateHandlerInvoker.ReportDiagnostics(diagnostics);
 
+    public void ReportUpdateStarted()
+        => _metadataUpdateHandlerInvoker.ReportUpdateStarted();
+
     /// <summary>
     /// Clear any hot-reload specific environment variables. This prevents child processes from being
     /// affected by the current app's hot reload settings. See https://github.com/dotnet/runtime/issues/58000

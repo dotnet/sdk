@@ -220,6 +220,9 @@ internal sealed class HotReloadClients(
         return Task.WhenAll(applyTasks);
     }
 
+    public Task ReportUpdateStartedAsync(CancellationToken applyOperationCancellationToken)
+        => Task.WhenAll(clients.Select(c => c.ReportUpdateStartedAsync(applyOperationCancellationToken)));
+
     /// <summary>
     /// Reports diagnostics to the browser (if available) and queues them to the agents. An empty list clears earlier diagnostics.
     /// </summary>
@@ -232,8 +235,11 @@ internal sealed class HotReloadClients(
             await browserRefreshServer.ReportDiagnosticsAsync(diagnostics, cancellationToken);
         }
 
-        await Task.WhenAll(clients.Select(c => c.ReportDiagnosticsAsync(diagnostics, applyOperationCancellationToken)));
+        await ReportDiagnosticsToAgentsAsync(diagnostics, applyOperationCancellationToken);
     }
+
+    public Task ReportDiagnosticsToAgentsAsync(ImmutableArray<(string message, HotReloadDiagnosticKind kind)> diagnostics, CancellationToken applyOperationCancellationToken)
+        => Task.WhenAll(clients.Select(c => c.ReportDiagnosticsAsync(diagnostics, applyOperationCancellationToken)));
 
     /// <summary>
     /// Returns union of capabilities reported by each agent.
