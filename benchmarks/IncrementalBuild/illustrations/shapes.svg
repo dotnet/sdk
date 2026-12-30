@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="470" viewBox="0 0 900 470" role="img" aria-labelledby="title desc">
+  <title id="title">Build shapes: run the SDK once per kind of project</title>
+  <desc id="desc">100 projects become 3 stand-ins that the SDK builds. Their files are derived for all 100 projects, which compile in one process. Median seconds for the default build, tiered PGO off, and shapes. 20 projects: 8.0, 6.2, 5.7. 50 projects: 15.1, 10.4, 6.0. 100 projects: 25.2, 15.6, 7.0.</desc>
+  <style>
+    text { font: 17px system-ui,sans-serif; fill: #e8eef8 }
+    .small { font-size: 14px; fill: #b6c9e1 }
+    .on { fill: #ffbf72 }
+    .off { fill: #7fa8e0 }
+    .shape { fill: #59dcc0 }
+    .box { fill: #1b2c48; stroke: #3d5a86 }
+    .arrow { stroke: #b6c9e1; stroke-width: 2; fill: none }
+    @media (prefers-reduced-motion: no-preference) {
+      .bar { transform-box: fill-box; transform-origin: left; animation: grow 1.2s ease-out 1.6s 1 backwards }
+      .step { animation: show .5s ease-out 1 backwards }
+      .s2 { animation-delay: .4s } .s3 { animation-delay: .8s } .s4 { animation-delay: 1.2s }
+      @keyframes grow { from { transform: scaleX(0) } }
+      @keyframes show { from { opacity: 0 } }
+    }
+  </style>
+  <rect width="900" height="470" rx="18" fill="#101c30"/>
+  <text x="30" y="39" style="font-size:23px;font-weight:700">Run the SDK once per kind of project</text>
+  <g class="step">
+    <rect class="box" x="30" y="60" width="180" height="82" rx="10"/>
+    <text x="120" y="96" text-anchor="middle">100 projects</text>
+    <text x="120" y="120" text-anchor="middle" class="small">read the project files</text>
+  </g>
+  <g class="step s2">
+    <path class="arrow" d="M214 101h28m-7-6 7 6-7 6"/>
+    <rect class="box" x="250" y="60" width="180" height="82" rx="10"/>
+    <text x="340" y="96" text-anchor="middle">3 stand-ins</text>
+    <text x="340" y="120" text-anchor="middle" class="small">real SDK, real targets</text>
+  </g>
+  <g class="step s3">
+    <path class="arrow" d="M434 101h28m-7-6 7 6-7 6"/>
+    <rect class="box" x="470" y="60" width="180" height="82" rx="10"/>
+    <text x="560" y="96" text-anchor="middle">Derive 100</text>
+    <text x="560" y="120" text-anchor="middle" class="small">fill in names and paths</text>
+  </g>
+  <g class="step s4">
+    <path class="arrow" d="M654 101h28m-7-6 7 6-7 6"/>
+    <rect class="box" x="690" y="60" width="180" height="82" rx="10"/>
+    <text x="780" y="96" text-anchor="middle">Compile 100</text>
+    <text x="780" y="120" text-anchor="middle" class="small">one Roslyn process</text>
+  </g>
+  <text x="30" y="183" class="small">Fresh build, median seconds</text>
+  <rect x="300" y="171" width="14" height="14" class="on"/><text x="323" y="183" class="small">dotnet build</text>
+  <rect x="440" y="171" width="14" height="14" class="off"/><text x="463" y="183" class="small">Tiered PGO off</text>
+  <rect x="600" y="171" width="14" height="14" class="shape"/><text x="623" y="183" class="small">Shapes prototype</text>
+  <g transform="translate(0 204)">
+    <text x="30" y="33">20 projects</text>
+    <rect class="on bar" x="170" y="0" width="202" height="16"/><text x="381" y="14" class="small">8.0</text>
+    <rect class="off bar" x="170" y="19" width="158" height="16"/><text x="337" y="33" class="small">6.2</text>
+    <rect class="shape bar" x="170" y="38" width="143" height="16"/><text x="322" y="52" class="small">5.7</text>
+    <text x="30" y="105">50 projects</text>
+    <rect class="on bar" x="170" y="72" width="381" height="16"/><text x="560" y="86" class="small">15.1</text>
+    <rect class="off bar" x="170" y="91" width="262" height="16"/><text x="441" y="105" class="small">10.4</text>
+    <rect class="shape bar" x="170" y="110" width="152" height="16"/><text x="331" y="124" class="small">6.0</text>
+    <text x="30" y="177">100 projects</text>
+    <rect class="on bar" x="170" y="144" width="636" height="16"/><text x="815" y="158" class="small">25.2</text>
+    <rect class="off bar" x="170" y="163" width="394" height="16"/><text x="573" y="177" class="small">15.6</text>
+    <rect class="shape bar" x="170" y="182" width="176" height="16"/><text x="355" y="196" class="small">7.0</text>
+  </g>
+  <text x="30" y="428" class="small">5 runs per bar · flat graphs of small generated projects · one 2-CPU Linux machine</text>
+  <text x="30" y="450" class="small">Shapes also runs with tiered PGO off. Irregular projects use ordinary dotnet build.</text>
+</svg>

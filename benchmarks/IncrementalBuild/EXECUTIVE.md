@@ -1,5 +1,31 @@
 # Faster .NET builds: executive report
 
+## Most projects don't need their own SDK run
+
+**A fresh 100-project build took 7.0 seconds instead of 25.2.** The
+build shapes prototype runs the real SDK once per *kind* of project, derives
+every other project's files, and compiles everything in one process.
+
+![Three stand-ins go through the SDK, then 100 projects compile in one process. Fresh builds at 50 and 100 projects take less than half as long.](illustrations/shapes.svg)
+
+| Fresh build, median | `dotnet build` | Tiered PGO off | Shapes |
+| --- | ---: | ---: | ---: |
+| 50 projects, flat | 15.1 s | 10.4 s | **6.0 s** |
+| 59 projects, layered | 21.5 s | 13.5 s | **7.5 s** |
+| 100 projects, flat | 25.2 s | 15.6 s | **7.0 s** |
+
+Shapes also runs with tiered PGO off, so the last two columns are the
+fairer comparison: 2.2 times faster at 100 projects.
+
+**The files match.** Every compared output was byte-identical, and the
+next `dotnet build` recompiled nothing.
+
+**It isn't ready for real repositories.** Custom targets, conditions and
+other irregular projects use ordinary `dotnet build` instead. It was no
+faster than turning PGO off at 19 layered projects, and mixed package
+versions lose most of the sharing. We haven't run 1,000 projects.
+[Results](results/README.md#build-shapes) · [Decision 020](decisions/020-build-shapes.md)
+
 ## A fresh build can be a third faster today
 
 **Set `DOTNET_TieredPGO=0` in CI.** Ordinary `dotnet build` with the stock
@@ -24,10 +50,7 @@ compiler time only. It shows we can keep every assembly without repeating
 the setup for each one.
 [Results](results/README.md#workspace-compilation) · [Decision 018](decisions/018-workspace-compilation.md)
 
-**Next: build shapes.** In a 14-project build, nearly every text file the
-SDK wrote for one library was a rename of its neighbor's. We want to run
-the SDK once per *kind* of project and derive the rest. Nothing is built
-yet. These are targets, not results:
+These are targets, not results:
 
 | Scenario | Stretch target |
 | --- | ---: |

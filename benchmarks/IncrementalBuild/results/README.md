@@ -7,6 +7,7 @@ series**, not across sections.
 
 | Question | What the clock includes |
 | --- | --- |
+| [Can similar projects share one SDK run?](#build-shapes) | Fresh builds from the command line, including restore, for the prototype and ordinary `dotnet build`. |
 | [Does a runtime setting slow builds down?](#tiered-pgo) | Ordinary stock `dotnet build`, fresh and with reused processes. |
 | [Can one compiler see every project?](#workspace-compilation) | In-process compiler work for 1,000 assemblies. No SDK or MSBuild time. |
 | [Can evaluation resume without starting over?](#resumable-evaluation) | Discover 18 projects, then finish zero, one or all. SDK queries checked separately. |
@@ -27,6 +28,49 @@ In the raw web and build CSVs, `-1` is first use, `0` is warmup and positive
 rounds make up the warm results. **Through** times already include build
 time. Don't add the columns. To isolate startup, subtract the two times
 *in each row* before computing a percentile.
+
+## Build shapes
+
+Fresh builds including restore, empty output folders, and new build and
+compiler processes. SDK 11.0.101. The order rotates each round. The clock
+covers the whole command. Medians in seconds. [Data](shapes.csv).
+
+| Graph | Projects | Runs | Stand-ins | `dotnet build` | PGO off | Shapes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Flat | 20 | 5 | 3 | 8.02 | 6.24 | 5.67 |
+| Layered | 19 | 5 | 9 | 8.88 | 6.50 | 6.90 |
+| Flat | 50 | 5 | 3 | 15.07 | 10.38 | 6.00 |
+| Layered | 59 | 3 | 17 | 21.54 | 13.51 | 7.47 |
+| Flat | 100 | 5 | 3 | 25.18 | 15.59 | 6.98 |
+
+Shapes also runs with tiered PGO off. The machine is shared and noisy:
+single runs of the same build differed by up to 1.6 times.
+
+**Where the time goes.** At 100 projects, 3.9 s builds the stand-ins and
+2.9 s compiles. Checking and deriving files takes about 0.2 s. From 20 to
+100 flat projects the stand-in time stayed at 3.7-3.9 s, while compiling
+grew from 1.9 to 2.9 s.
+
+**Correctness.** One tree per row, built both ways at the same path:
+
+| Graph | Projects | Stand-ins | Files written by the SDK | Different | Left out |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Flat | 5 | 3 | 123 | 0 | 9 |
+| Flat | 100 | 3 | 2,498 | 0 | 199 |
+| Layered | 19 | 9 | 587 | 0 | 37 |
+| Layered | 59 | 17 | 3,869 | 0 | 117 |
+| Two package versions | 19 | 16 | 588 | 0 | 37 |
+| Two package versions | 59 | **56** | 3,870 | 0 | 117 |
+
+The files left out are two kinds of binary cache that the SDK recreates.
+All the others were compared. In every tree the next `dotnet build` rewrote no
+assemblies and a later edit gave the right answer. File lists are compared
+ignoring order. All 15 fallback, package and compile-error cases passed.
+
+**Tried and rejected.** Warming the compiler while the SDK runs: 5.89
+against 5.90 s at 50 projects (8 pairs) and 7.19 against 6.91 s at 100
+(6 pairs). [Data](shapes-warmup.csv). The change isn't in the branch.
+[Decision 020](../decisions/020-build-shapes.md).
 
 ## Tiered PGO
 

@@ -366,6 +366,18 @@ bash "$probe" "$sdk" "$ref" verify-relink before/ref/Producer.dll after/ref/Prod
   ```bash
   bash "$probe" "$sdk" "$ref" tiering fresh 50 4 on,off > tiering.csv
   ```
+- [Shapes](Offline/Shapes.cs) runs the SDK once per kind of project and
+  derives the rest. The [check](Offline/ShapesCheck.cs) compares it with an
+  ordinary build (parity), tests irregular projects (fallback) or times
+  both. Graphs are flat, layered or packages. Linux only. Don't use it on a
+  tree you can't recreate. [Results](results/README.md#build-shapes).
+
+  ```bash
+  bash "$probe" "$sdk" "$ref" shapes check parity layered 60
+  bash "$probe" "$sdk" "$ref" shapes check fallback
+  bash "$probe" "$sdk" "$ref" shapes check time flat 100 5 stock,pgo-off,shapes > shapes.csv
+  bash "$probe" "$sdk" "$ref" shapes build /absolute/path/to/App.csproj
+  ```
 - [Workspace](Offline/Workspace.cs) compiles the same files as one or many
   assemblies. It captures command lines from a small SDK build first.
   Arguments: assembly counts, file count, rounds and modes. It fails if
@@ -489,5 +501,6 @@ fallbacks, not just wins.
 - [017: Resume evaluation only for projects that need execution](decisions/017-resumable-evaluation.md)
 - [018: Compile the workspace, not one project at a time](decisions/018-workspace-compilation.md)
 - [019: Turn tiered PGO off for CI and one-shot builds](decisions/019-tiered-pgo.md)
+- [020: Run the SDK once per kind of project](decisions/020-build-shapes.md)
 
 See the [benchmark ledger](results/README.md) for raw data and tradeoffs.
