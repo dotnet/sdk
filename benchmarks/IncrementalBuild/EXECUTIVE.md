@@ -1,5 +1,7 @@
 # Faster .NET builds: executive report
 
+How it all fits together: [architecture](ARCHITECTURE.md).
+
 ## Stop asking the SDK the same question
 
 **A fresh 100-project build took 2.5 seconds instead of 24.3.** The SDK's

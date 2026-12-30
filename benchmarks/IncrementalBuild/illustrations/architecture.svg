@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="500" viewBox="0 0 900 500" role="img" aria-labelledby="title desc">
+  <title id="title">How the two build prototypes work</title>
+  <desc id="desc">Build shapes, for fresh builds: group similar projects, ask the SDK about one of each or reuse saved answers, derive the rest, compile all in one process. FastBuild, for edits: ask the SDK once, notice changes, compile what is needed, copy and run. Either one uses dotnet build when it is unsure.</desc>
+  <style>
+    text { font: 17px system-ui,sans-serif; fill: #e8eef8 }
+    .small { font-size: 14px; fill: #b6c9e1 }
+    .box { fill: #1b2c48 }
+    .shapes { stroke: #59dcc0 } .fast { stroke: #ffbf72 } .sdk { stroke: #7fa8e0 }
+    .shapest { fill: #59dcc0 } .fastt { fill: #ffbf72 }
+    .arrow { stroke: #b6c9e1; stroke-width: 2; fill: none }
+    .dash { stroke-dasharray: 5 5 }
+    @media (prefers-reduced-motion: no-preference) {
+      .step { animation: show .5s ease-out 1 backwards }
+      @keyframes show { from { opacity: .4 } }
+    }
+  </style>
+  <rect width="900" height="500" rx="18" fill="#101c30"/>
+  <text x="30" y="40" style="font-size:23px;font-weight:700">Let the SDK decide, then don't ask again</text>
+  <text x="30" y="84" class="shapest" style="font-size:19px;font-weight:700">Build shapes</text>
+  <text x="30" y="105" class="small">Fresh builds</text>
+  <g class="step" style="animation-delay:0.20s">
+    <rect class="box shapes" x="30" y="120" width="180" height="78" rx="10"/>
+    <text x="120" y="154" text-anchor="middle">Group projects</text>
+    <text x="120" y="177" text-anchor="middle" class="small">same shape, one stand-in</text>
+  </g>
+  <g class="step" style="animation-delay:0.55s">
+    <path class="arrow" d="M213 159h26m-7-6 7 6-7 6"/>
+    <rect class="box shapes" x="244" y="120" width="180" height="78" rx="10"/>
+    <text x="334" y="154" text-anchor="middle">Ask the SDK</text>
+    <text x="334" y="177" text-anchor="middle" class="small">or reuse saved answers</text>
+  </g>
+  <g class="step" style="animation-delay:0.90s">
+    <path class="arrow" d="M427 159h26m-7-6 7 6-7 6"/>
+    <rect class="box shapes" x="458" y="120" width="180" height="78" rx="10"/>
+    <text x="548" y="154" text-anchor="middle">Derive the rest</text>
+    <text x="548" y="177" text-anchor="middle" class="small">names, paths, references</text>
+  </g>
+  <g class="step" style="animation-delay:1.25s">
+    <path class="arrow" d="M641 159h26m-7-6 7 6-7 6"/>
+    <rect class="box shapes" x="672" y="120" width="180" height="78" rx="10"/>
+    <text x="762" y="154" text-anchor="middle">Compile all</text>
+    <text x="762" y="177" text-anchor="middle" class="small">one Roslyn process</text>
+  </g>
+  <text x="30" y="244" class="fastt" style="font-size:19px;font-weight:700">FastBuild</text>
+  <text x="30" y="265" class="small">Repeated edits</text>
+  <g class="step" style="animation-delay:0.60s">
+    <rect class="box fast" x="30" y="280" width="180" height="78" rx="10"/>
+    <text x="120" y="314" text-anchor="middle">Ask the SDK</text>
+    <text x="120" y="337" text-anchor="middle" class="small">record one full build</text>
+  </g>
+  <g class="step" style="animation-delay:0.95s">
+    <path class="arrow" d="M213 319h26m-7-6 7 6-7 6"/>
+    <rect class="box fast" x="244" y="280" width="180" height="78" rx="10"/>
+    <text x="334" y="314" text-anchor="middle">Notice changes</text>
+    <text x="334" y="337" text-anchor="middle" class="small">hash changed files</text>
+  </g>
+  <g class="step" style="animation-delay:1.30s">
+    <path class="arrow" d="M427 319h26m-7-6 7 6-7 6"/>
+    <rect class="box fast" x="458" y="280" width="180" height="78" rx="10"/>
+    <text x="548" y="314" text-anchor="middle">Compile what's needed</text>
+    <text x="548" y="337" text-anchor="middle" class="small">SDK compiler server</text>
+  </g>
+  <g class="step" style="animation-delay:1.65s">
+    <path class="arrow" d="M641 319h26m-7-6 7 6-7 6"/>
+    <rect class="box fast" x="672" y="280" width="180" height="78" rx="10"/>
+    <text x="762" y="314" text-anchor="middle">Copy and run</text>
+    <text x="762" y="337" text-anchor="middle" class="small">update outputs, restart</text>
+  </g>
+  <path class="arrow dash" d="M450 366v36m-6-7 6 7 6-7"/>
+  <rect class="box sdk" x="30" y="410" width="840" height="62" rx="10"/>
+  <text x="450" y="437" text-anchor="middle">Unsure? Use ordinary dotnet build</text>
+  <text x="450" y="459" text-anchor="middle" class="small">custom targets, conditions, unknown files or changed settings</text>
+</svg>
