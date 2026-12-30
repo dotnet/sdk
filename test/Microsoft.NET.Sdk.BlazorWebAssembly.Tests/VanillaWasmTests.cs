@@ -14,9 +14,9 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
     {
         [TestMethod]
         [CoreMSBuildOnly]
-        [DataRow("browser-wasm")]
-        [DataRow("browser-threads-wasm")]
-        public void ProcessFrameworkReferences_SelectsBrowserRuntimePack(string runtimeIdentifier)
+        [DataRow("browser-wasm", "true")]
+        [DataRow("browser-threads-wasm", "false")]
+        public void ProcessFrameworkReferences_SelectsBrowserRuntimePack(string runtimeIdentifier, string legacyEnableThreads)
         {
             var testInstance = CreateAspNetSdkTestAsset("VanillaWasm", identifier: runtimeIdentifier);
             // Supply the companion runtime graph entries independently of the SDK's runtime dependency version.
@@ -37,6 +37,7 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
             var result = ExecuteCommandWithoutRestore(command,
                 $"-p:RuntimeIdentifier={runtimeIdentifier}",
                 $"-p:RuntimeIdentifierGraphPath={runtimeGraphPath}",
+                $"-p:WasmEnableThreads={legacyEnableThreads}",
                 "-p:WasmBuildNative=false",
                 "-p:PublishReadyToRun=false",
                 "-getProperty:UsingMicrosoftNETSdkStaticWebAssets",
