@@ -12,7 +12,8 @@ using System.Text;
 internal sealed class ShapeCheck
 {
     private readonly string[] _tool;
-    private readonly string _scratch, _root, _dotnet, _server;
+    private readonly string _scratch, _dotnet, _server;
+    private string _root;
     private readonly Dictionary<string, string> _extra = [];
     private int _runs;
 
@@ -57,6 +58,7 @@ internal sealed class ShapeCheck
             {
                 Commit();
             }
+            entry = Move("another/much-longer/folder", entry);
         }
         Build("stock", entry);
         Answer(entry, answer);
@@ -166,16 +168,38 @@ internal sealed class ShapeCheck
         }
     }
 
+    private string Move(string folder, string entry)
+    {
+        string from = _root, to = Path.Combine(_scratch, folder);
+        Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+        Directory.Move(from, to);
+        _root = to;
+        return Path.Combine(to, Path.GetRelativePath(from, entry));
+    }
+
     // Saved results must be reused after changes that don't affect them, and never after ones that do.
     private int Saved()
     {
+        _extra["GITHUB_RUN_ID"] = "1";
         var (entry, answer) = Create("flat-git", 5);
-        string props = Path.Combine(_root, "Directory.Build.props"), library = Path.Combine(_root, "Library1", "Library1.csproj");
+        string props = "", library = "";
+        Locate();
         (string Name, bool Reused, Action Change)[] cases =
         [
             ("first build", false, () => { }),
             ("nothing changed", true, () => { }),
             ("new commit", true, Commit),
+            ("new CI run", true, () => _extra["GITHUB_RUN_ID"] = "2"),
+            ("new CI credential", true, () => Credential("one")),
+            ("changed CI credential", true, () => Credential("two")),
+            ("another folder", true, () => { entry = Move("clone/src", entry); Locate(); }),
+            ("lost timestamps", true, () =>
+            {
+                foreach (string file in Directory.EnumerateFiles(Path.Combine(_scratch, "cache"), "*", SearchOption.AllDirectories))
+                {
+                    File.SetLastWriteTimeUtc(file, DateTime.UnixEpoch.AddYears(40));
+                }
+            }),
             ("source edit", true, () => File.AppendAllText(Path.Combine(_root, "Library1", "C1.cs"), "public class Added { }")),
             ("new source file", true, () => File.WriteAllText(Path.Combine(_root, "Library1", "New.cs"), "public class New { }")),
             ("new project of a known shape", true, () => AddProject()),
@@ -183,9 +207,23 @@ internal sealed class ShapeCheck
             ("changed shared properties", false, () => File.WriteAllText(props, "<Project><PropertyGroup><Nullable>disable</Nullable></PropertyGroup></Project>")),
             ("shared property that reads a file", false, () => File.WriteAllText(props, "<Project><PropertyGroup><X>$([System.IO.File]::Exists('x'))</X></PropertyGroup></Project>")),
             ("shared property removed again", false, () => File.WriteAllText(props, "<Project><PropertyGroup><Version>2.0.0</Version></PropertyGroup></Project>")),
+            ("version from the CI run", false, () => File.WriteAllText(props, "<Project><PropertyGroup><Version>1.0.$(GITHUB_RUN_ID)</Version></PropertyGroup></Project>")),
+            ("same CI run", true, () => { }),
+            ("new CI run that changes the version", false, () => _extra["GITHUB_RUN_ID"] = "3"),
+            ("CI variable that appears", false, () => _extra["GITHUB_NEW"] = "1"),
+            ("back to a fixed version", false, () => File.WriteAllText(props, "<Project><PropertyGroup><Version>2.0.0</Version></PropertyGroup></Project>")),
             ("changed project", false, () => File.WriteAllText(library, File.ReadAllText(library).Replace("</PropertyGroup>", "<DefineConstants>ONE</DefineConstants></PropertyGroup>"))),
             ("package added", false, () => File.WriteAllText(library, File.ReadAllText(library).Replace("<ItemGroup>", "<ItemGroup><PackageReference Include=\"Newtonsoft.Json\" Version=\"13.0.3\" />"))),
             ("package unchanged", true, () => { }),
+            ("package in another folder without timestamps", true, () =>
+            {
+                entry = Move("third", entry);
+                Locate();
+                foreach (string file in Directory.EnumerateFiles(Path.Combine(_scratch, "cache"), "*", SearchOption.AllDirectories))
+                {
+                    File.SetLastWriteTimeUtc(file, DateTime.UnixEpoch.AddYears(40));
+                }
+            }),
             ("floating version", false, () => File.WriteAllText(library, File.ReadAllText(library).Replace("13.0.3", "13.0.*"))),
             ("back to the fixed version", true, () => File.WriteAllText(library, File.ReadAllText(library).Replace("13.0.*", "13.0.3"))),
             ("property that names a file", false, () => File.WriteAllText(props, "<Project><PropertyGroup><Rules>$(MSBuildThisFileDirectory)my.ruleset</Rules></PropertyGroup></Project>")),
@@ -221,6 +259,21 @@ internal sealed class ShapeCheck
         }
         return failed;
 
+        void Locate()
+        {
+            props = Path.Combine(_root, "Directory.Build.props");
+            library = Path.Combine(_root, "Library1", "Library1.csproj");
+        }
+
+        // What actions/checkout does: older versions write the setting, newer ones include a file.
+        void Credential(string value)
+        {
+            string file = Path.Combine(_scratch, $"credentials-{value}.config");
+            File.WriteAllText(file, $"[http \"https://github.com/\"]\n\textraheader = {value}\n");
+            Git("config", "http.https://github.com/.extraheader", value);
+            Git("config", $"includeIf.gitdir:{_root}/.git.path", file);
+        }
+
         void AddProject()
         {
             string added = Directory.CreateDirectory(Path.Combine(_root, "Library9")).FullName;
@@ -241,7 +294,11 @@ internal sealed class ShapeCheck
     private void Time(string graph, int projects, int rounds, string[] variants)
     {
         var (entry, answer) = Create(graph, projects);
-        if (variants.Contains("shapes-saved"))
+        if (variants.Contains("shapes-ci"))
+        {
+            _extra["GITHUB_RUN_ID"] = "0";
+        }
+        if (variants.Any(IsSaved))
         {
             Build("shapes-saved", entry);
         }
@@ -252,6 +309,13 @@ internal sealed class ShapeCheck
             {
                 string variant = variants[(position + round - 1) % variants.Length];
                 Clean();
+                if (variant == "shapes-ci")
+                {
+                    // What differs between CI runs that share saved results. Needs a -git graph.
+                    entry = Move($"run{round}/src", entry);
+                    Commit();
+                    _extra["GITHUB_RUN_ID"] = $"{round}";
+                }
                 long start = Stopwatch.GetTimestamp();
                 string output = Build(variant, entry, out long end);
                 Answer(entry, answer);
@@ -260,6 +324,8 @@ internal sealed class ShapeCheck
             }
         }
     }
+
+    private static bool IsSaved(string variant) => variant is "shapes-saved" or "shapes-ci";
 
     private string Build(string variant, string entry) => Build(variant, entry, out _);
 
@@ -277,7 +343,7 @@ internal sealed class ShapeCheck
         string[] arguments = variant.StartsWith("shapes") ? [.. Self(), "build", entry] : ["build", entry, "--tl:off", "-v:q", "-nr:false"];
         // An environment variable is also a property, so every build gets its own new compiler server.
         Dictionary<string, string> settings = new(_extra) { ["SharedCompilationId"] = id };
-        if (variant == "shapes-saved")
+        if (IsSaved(variant))
         {
             settings["SHAPES_CACHE"] = Path.Combine(_scratch, "cache");
         }

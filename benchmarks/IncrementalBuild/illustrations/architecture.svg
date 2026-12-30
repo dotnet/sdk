@@ -21,7 +21,7 @@
   <g class="step" style="animation-delay:0.20s">
     <rect class="box shapes" x="30" y="120" width="180" height="78" rx="10"/>
     <text x="120" y="154" text-anchor="middle">Group projects</text>
-    <text x="120" y="177" text-anchor="middle" class="small">same shape, one stand-in</text>
+    <text x="120" y="177" text-anchor="middle" class="small">one stand-in per kind</text>
   </g>
   <g class="step" style="animation-delay:0.55s">
     <path class="arrow" d="M213 159h26m-7-6 7 6-7 6"/>
@@ -33,7 +33,7 @@
     <path class="arrow" d="M427 159h26m-7-6 7 6-7 6"/>
     <rect class="box shapes" x="458" y="120" width="180" height="78" rx="10"/>
     <text x="548" y="154" text-anchor="middle">Derive the rest</text>
-    <text x="548" y="177" text-anchor="middle" class="small">names, paths, references</text>
+    <text x="548" y="177" text-anchor="middle" class="small">names and paths</text>
   </g>
   <g class="step" style="animation-delay:1.25s">
     <path class="arrow" d="M641 159h26m-7-6 7 6-7 6"/>
@@ -57,7 +57,7 @@
   <g class="step" style="animation-delay:1.30s">
     <path class="arrow" d="M427 319h26m-7-6 7 6-7 6"/>
     <rect class="box fast" x="458" y="280" width="180" height="78" rx="10"/>
-    <text x="548" y="314" text-anchor="middle">Compile what's needed</text>
+    <text x="548" y="314" text-anchor="middle">Compile changes</text>
     <text x="548" y="337" text-anchor="middle" class="small">SDK compiler server</text>
   </g>
   <g class="step" style="animation-delay:1.65s">

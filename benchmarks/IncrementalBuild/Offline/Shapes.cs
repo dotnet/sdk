@@ -559,7 +559,8 @@ internal sealed class ShapeTemplates
         string solution = Path.Combine(skeleton, "Shapes.slnx");
         File.WriteAllText(solution, new XElement("Solution", standIns.Select(s => new XElement("Project", new XAttribute("Path", $"{s.Name}/{s.Name}.csproj")))).ToString());
         var start = new ProcessStartInfo(dotnet, ["build", solution, "--tl:off", "-v:q", "-nr:false",
-            "-p:ProvideCommandLineArgs=true", $"-p:CustomAfterMicrosoftCommonTargets={targets}", $"-p:CaptureRoot={capture}"])
+            "-p:ProvideCommandLineArgs=true", $"-p:CustomAfterMicrosoftCommonTargets={targets}", $"-p:CaptureRoot={capture}",
+            $"-logger:{nameof(EnvironmentReads)},{typeof(ShapeCache).Assembly.Location};{Path.Combine(capture, ShapeCache.EnvironmentFile)}"])
         {
             RedirectStandardOutput = true,
             // global.json is found from here.

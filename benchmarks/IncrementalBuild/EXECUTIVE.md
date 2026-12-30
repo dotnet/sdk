@@ -1,6 +1,7 @@
 # Faster .NET builds: executive report
 
-How it all fits together: [architecture](ARCHITECTURE.md).
+See it on a small solution: [worked examples](EXAMPLES.md). How it all fits
+together: [architecture](ARCHITECTURE.md).
 
 ## Stop asking the SDK the same question
 
@@ -21,11 +22,14 @@ Saved shapes also runs with tiered PGO off, so the fairer gain at 100
 projects is 5.9 times. New commits, code edits and new files or projects of
 a known kind keep the saved answers.
 
-**It needs an earlier build in the same folder, and won't help most CI
-yet.** CI changes environment variables on every run, which prevents reuse.
-Fixing that is the next step. These are small generated projects on one
-2-CPU Linux machine, and irregular projects still use `dotnet build`.
-[Results](results/README.md#saved-shapes) · [Decision 021](decisions/021-saved-shapes.md)
+**It now survives what CI changes.** With a new folder, commit and run ID
+before every build, 100 projects took a median **2.3 seconds, against 24.6**.
+This was simulated on one machine. A real CI machine also has to download the
+SDK, packages and saved answers, which we haven't measured.
+
+These are small generated projects on one 2-CPU Linux machine, and irregular
+projects still use `dotnet build`. [Results](results/README.md#saved-shapes-in-ci) ·
+[Decision 021](decisions/021-saved-shapes.md) · [Decision 022](decisions/022-portable-shapes.md)
 
 ## Most projects don't need their own SDK run
 

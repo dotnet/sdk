@@ -51,6 +51,8 @@ cases. **There may be more**, which is the main risk of this approach.
 
 ## Limits
 
+**[Decision 022](022-portable-shapes.md) removed the first two.**
+
 - **It won't help most CI yet.** CI sets variables such as run IDs that
   change every time, and any changed variable means no reuse. The fix is
   to learn which variables the SDK actually read.

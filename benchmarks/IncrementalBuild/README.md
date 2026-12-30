@@ -2,7 +2,8 @@
 
 Start with the [executive report](EXECUTIVE.md) for the goal, measured
 progress, limitations and next decisions. The [architecture](ARCHITECTURE.md)
-explains how the pieces work and where their code is.
+explains how the pieces work and where their code is, and the
+[worked examples](EXAMPLES.md) follow one small solution through them.
 
 FastBuild is an opt-in experiment for the edit/build/run loop. The unit of
 work is a compiler invocation and its output copies, not a project build.
@@ -382,12 +383,14 @@ bash "$probe" "$sdk" "$ref" verify-relink before/ref/Producer.dll after/ref/Prod
 
   Set `SHAPES_CACHE` to a folder to [save the SDK's answers](Offline/ShapeCache.cs)
   and reuse them. The `saved` check changes one input at a time.
-  [Results](results/README.md#saved-shapes).
+  `shapes-ci` also changes the folder, commit and run ID before each build.
+  [Results](results/README.md#saved-shapes-in-ci).
 
   ```bash
   bash "$probe" "$sdk" "$ref" shapes check saved
   bash "$probe" "$sdk" "$ref" shapes check parity layered-git 60 saved
   bash "$probe" "$sdk" "$ref" shapes check time flat 100 5 stock,pgo-off,shapes,shapes-saved > saved.csv
+  bash "$probe" "$sdk" "$ref" shapes check time flat-git 100 5 stock,pgo-off,shapes,shapes-ci > ci.csv
   ```
 - [Workspace](Offline/Workspace.cs) compiles the same files as one or many
   assemblies. It captures command lines from a small SDK build first.
@@ -514,5 +517,6 @@ fallbacks, not just wins.
 - [019: Turn tiered PGO off for CI and one-shot builds](decisions/019-tiered-pgo.md)
 - [020: Run the SDK once per kind of project](decisions/020-build-shapes.md)
 - [021: Reuse what the SDK said last time](decisions/021-saved-shapes.md)
+- [022: Reuse saved answers in CI](decisions/022-portable-shapes.md)
 
 See the [benchmark ledger](results/README.md) for raw data and tradeoffs.

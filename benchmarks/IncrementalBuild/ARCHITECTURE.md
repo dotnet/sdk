@@ -1,7 +1,8 @@
 # Architecture
 
 How the build prototypes work and where their code is. For results, read the
-[executive report](EXECUTIVE.md). For why we chose each design, follow the
+[executive report](EXECUTIVE.md). To follow a small solution step by step,
+read the [worked examples](EXAMPLES.md). For why we chose each design, follow the
 decision links.
 
 ## The idea
@@ -33,7 +34,7 @@ Those projects share a *shape*, so the SDK needs to see only one of them.
    references and refuses anything irregular. It gives each project a shape.
 2. **Look for saved answers.** `ShapeCache` hashes every input it tracks:
    SDK, shapes, shared settings, environment, Git and NuGet configuration.
-   A match skips step 3.
+   A match skips step 3. The folder, commit and CI run may differ.
 3. **Ask the SDK.** `ShapeTemplates.RunSdk` writes one small stand-in
    project per shape under `.shapes/` and runs `dotnet build` on them.
    `Shapes.targets` records compiler command lines and hash inputs.
@@ -59,7 +60,8 @@ ordinary `dotnet build` can carry on from it.
 
 Decisions: [018 one compiler](decisions/018-workspace-compilation.md),
 [020 shapes](decisions/020-build-shapes.md),
-[021 saved answers](decisions/021-saved-shapes.md).
+[021 saved answers](decisions/021-saved-shapes.md),
+[022 reuse in CI](decisions/022-portable-shapes.md).
 
 ## FastBuild: the edit loop
 
@@ -108,8 +110,8 @@ These branches change MSBuild or SDK targets. **Neither tool uses them.**
 ## What's missing
 
 - **Real repositories.** All results use generated projects or templates.
-- **CI and shared caches.** Saved answers depend on the folder path and on
-  every environment variable.
+- **A real CI run.** Reuse across folders, commits and runs works, but only in
+  a simulation on one machine. Nothing fetches or shares saved answers yet.
 - **A supported way in.** Build shapes compiles against Roslyn internals. A
   product version needs a Roslyn API or needs to live in the compiler server.
 - **Reuse of compiled projects.** Build shapes always compiles everything.

@@ -7,6 +7,7 @@ series**, not across sections.
 
 | Question | What the clock includes |
 | --- | --- |
+| [Can CI reuse the SDK's answers?](#saved-shapes-in-ci) | Fresh builds in a new folder with a new commit and run ID. One machine, no downloads. |
 | [Can the SDK's answers be reused?](#saved-shapes) | The same fresh builds, after an earlier build saved what the SDK decided. |
 | [Can similar projects share one SDK run?](#build-shapes) | Fresh builds from the command line, including restore, for the prototype and ordinary `dotnet build`. |
 | [Does a runtime setting slow builds down?](#tiered-pgo) | Ordinary stock `dotnet build`, fresh and with reused processes. |
@@ -29,6 +30,42 @@ In the raw web and build CSVs, `-1` is first use, `0` is warmup and positive
 rounds make up the warm results. **Through** times already include build
 time. Don't add the columns. To isolate startup, subtract the two times
 *in each row* before computing a percentile.
+
+## Saved shapes in CI
+
+A simulated CI run: before every timed build, the tree moves to a new folder,
+gets a new commit and a new `GITHUB_RUN_ID`. One earlier run saved the SDK's
+answers. Fresh builds including restore, new processes, SDK 11.0.101, order
+rotated each round. Medians in seconds, with the range for CI.
+[Data](shapes-ci.csv).
+
+| Graph | Projects | Runs | `dotnet build` | PGO off | Shapes | Shapes in CI |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Flat | 20 | 5 | 8.64 | 6.79 | 4.44 | **1.50** (1.28-1.63) |
+| Layered | 59 | 5 | 21.74 | 14.24 | 9.79 | **2.54** (2.00-2.68) |
+| Flat | 100 | 4 | 24.63 | 16.18 | 6.82 | **2.28** (2.01-2.60) |
+
+At 100 projects that's **7.1 times faster than PGO off**, the fairer
+comparison, or 10.8 times against the default. The session was interrupted
+before a fifth run at 100 projects.
+
+An earlier attempt was discarded and rerun in full. Its warm-up build had no
+run ID, so the first CI build saw a new variable and correctly asked the SDK
+again. Real CI runs all have one.
+
+All 34 reuse and 15 fallback cases passed. Four trees were built from saved
+answers after moving to a longer path, then compared with `dotnet build`:
+
+| Graph | Projects | Files written by the SDK | Different | Left out |
+| --- | ---: | ---: | ---: | ---: |
+| Layered, new commit | 19 | 606 | 0 | 37 |
+| Layered, new commit | 59 | 3,928 | 0 | 117 |
+| Two package versions | 19 | 588 | 0 | 37 |
+| Flat, new commit | 100 | 2,598 | 0 | 199 |
+
+**Not measured:** a real CI system, downloading the SDK, packages or saved
+answers, a cold disk, or several machines.
+[Decision 022](../decisions/022-portable-shapes.md).
 
 ## Saved shapes
 
@@ -62,8 +99,9 @@ trees were also built from saved answers and compared file by file:
 | Two package versions | 19 | 588 | 0 | 37 |
 | Flat, new commit | 100 | 2,598 | 0 | 199 |
 
-**Not measured:** CI, several machines, real repositories or 1,000
-projects. Changing environment variables prevent reuse in most CI today.
+**Not measured:** several machines, real repositories or 1,000 projects.
+This version couldn't be reused in most CI. [The next one](#saved-shapes-in-ci)
+removed that limit.
 [Decision 021](../decisions/021-saved-shapes.md).
 
 ## Build shapes

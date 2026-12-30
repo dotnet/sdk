@@ -11,24 +11,57 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using Microsoft.Build.Framework;
+
+// Lists the environment variables the build read.
+public sealed class EnvironmentReads : ILogger
+{
+    private readonly SortedSet<string> _names = new(StringComparer.Ordinal);
+    public string? Parameters { get; set; }
+    public LoggerVerbosity Verbosity { get; set; }
+
+    public void Initialize(IEventSource source) => source.AnyEventRaised += (_, e) =>
+    {
+        if (e is EnvironmentVariableReadEventArgs read)
+        {
+            lock (_names)
+            {
+                _names.Add(read.EnvironmentVariableName);
+            }
+        }
+    };
+
+    public void Shutdown() => File.WriteAllLines(Parameters!, _names);
+}
 
 // Keeps what the SDK produced for the stand-ins, so a later build with the same
-// inputs doesn't run it. The commit is the one input that may change: its ID is
+// inputs doesn't run it. The commit and the root folder may change: they are
 // replaced on reuse. Anything that can't be tracked is never saved.
 internal sealed class ShapeCache
 {
     // Set by shells, or removed or replaced for every build.
     private static readonly HashSet<string> s_ignored = ["_", "PWD", "OLDPWD", "SHLVL", "SHAPES_CACHE", "SharedCompilationId", "MSBUILD_EXE_PATH", "MSBuildSDKsPath", "MSBuildExtensionsPath"];
+    // GitHub Actions, Azure Pipelines and systemd change these every run. They only matter if the build reads them.
+    private static readonly string[] s_run = ["GITHUB_", "RUNNER_", "ACTIONS_", "BUILD_", "SYSTEM_", "AGENT_", "INVOCATION_ID", "JOURNAL_STREAM", "SYSTEMD_EXEC_PID"];
     private static readonly HashSet<string> s_items = ["PackageReference", "PackageVersion", "GlobalPackageReference", "Using", "AssemblyAttribute"];
 
     private readonly IncrementalHash _hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
     private readonly string _root;
+    private readonly string _tree;
+    private readonly string _sdk;
     private string _entry = "";
     private string _commit = "";
 
-    private ShapeCache(string root) => _root = root;
+    private ShapeCache(string root, string tree, string sdk)
+    {
+        _root = root;
+        _tree = tree;
+        _sdk = sdk;
+    }
 
     private sealed class NotTrackedException(string reason) : Exception(reason);
+
+    public const string EnvironmentFile = "environment.txt";
 
     public string Files => Path.Combine(_entry, "skeleton");
     public string Capture => Path.Combine(_entry, "capture");
@@ -39,7 +72,7 @@ internal sealed class ShapeCache
         {
             return null;
         }
-        var cache = new ShapeCache(Path.GetFullPath(root));
+        var cache = new ShapeCache(Path.GetFullPath(root), graph.Root, sdk);
         try
         {
             cache.AddTools(sdk, targets);
@@ -85,7 +118,10 @@ internal sealed class ShapeCache
     // Only the shapes matter. Adding a project of a known shape changes nothing here.
     private void AddProjects(ShapeGraph graph)
     {
-        Add("root", graph.Root);
+        if (!Regex.IsMatch(graph.Root, "^[A-Za-z0-9._/-]+$"))
+        {
+            throw new NotTrackedException($"{graph.Root} has unusual characters");
+        }
         foreach (var (project, text) in graph.Shapes)
         {
             CheckVersions(text);
@@ -101,7 +137,7 @@ internal sealed class ShapeCache
             foreach (string file in Directory.EnumerateFiles(directory).Where(ShapeGraph.IsShared).Order(StringComparer.Ordinal))
             {
                 string text = File.ReadAllText(file);
-                Add(file, text);
+                Add(Path.GetRelativePath(root, file), text);
                 if (Path.GetExtension(file) == ".rsp")
                 {
                     throw new NotTrackedException($"{file} can add any input");
@@ -155,14 +191,13 @@ internal sealed class ShapeCache
     // Every environment variable is an MSBuild property. Only their hash is kept.
     private void AddMachine()
     {
-        foreach (var variable in Environment.GetEnvironmentVariables().Cast<DictionaryEntry>().Where(v => !s_ignored.Contains((string)v.Key)).OrderBy(v => (string)v.Key, StringComparer.Ordinal))
+        foreach (var (name, value) in Variables())
         {
-            string value = (string?)variable.Value ?? "";
-            Add((string)variable.Key, value);
+            Add(name, IsRun(name) ? "" : value);
             string extension = Path.GetExtension(value).ToLowerInvariant();
             if (extension is ".props" or ".targets")
             {
-                throw new NotTrackedException($"{variable.Key} names another file");
+                throw new NotTrackedException($"{name} names another file");
             }
             if (extension is ".config" or ".ruleset" && File.Exists(value))
             {
@@ -187,6 +222,44 @@ internal sealed class ShapeCache
                 }
             }
         }
+    }
+
+    private static IEnumerable<(string Name, string Value)> Variables() => Environment.GetEnvironmentVariables().Cast<DictionaryEntry>()
+        .Select(v => ((string)v.Key, (string?)v.Value ?? "")).Where(v => !s_ignored.Contains(v.Item1)).OrderBy(v => v.Item1, StringComparer.Ordinal);
+
+    private static bool IsRun(string name) => s_run.Any(r => r.EndsWith('_') ? name.StartsWith(r) : name == r);
+
+    // Only what Source Link reads. CI writes a new credential to the rest on every run.
+    private static string GitSettings(string file, int depth = 0)
+    {
+        if (depth > 5)
+        {
+            throw new NotTrackedException($"{file} is included too deeply");
+        }
+        var kept = new StringBuilder();
+        string section = "";
+        foreach (string line in File.ReadLines(file).Select(l => l.Trim()).Where(l => l is not ("" or ['#' or ';', ..])))
+        {
+            if (line[0] == '[')
+            {
+                section = line.EndsWith(']') ? line : throw new NotTrackedException($"{file} has settings beside a section name");
+            }
+            bool include = section.StartsWith("[include", StringComparison.OrdinalIgnoreCase);
+            if (include && line != section)
+            {
+                string path = Regex.Match(line, """^path\s*=\s*"?([^"]+)"?$""", RegexOptions.IgnoreCase) is { Success: true } match ? match.Groups[1].Value : throw new NotTrackedException($"{file} has an unknown include");
+                path = path.StartsWith("~/") ? Path.Combine(Environment.GetEnvironmentVariable("HOME") ?? "", path[2..]) : Path.GetFullPath(path, Path.GetDirectoryName(file)!);
+                if (File.Exists(path) && GitSettings(path, depth + 1) is { Length: > 0 } nested)
+                {
+                    kept.AppendLine(section).Append(nested);
+                }
+            }
+            else if (!include && new[] { "[remote", "[url", "[core", "[extensions" }.Any(s => section.StartsWith(s, StringComparison.OrdinalIgnoreCase)))
+            {
+                kept.AppendLine(line);
+            }
+        }
+        return kept.ToString();
     }
 
     private void AddRepository(string root)
@@ -224,25 +297,63 @@ internal sealed class ShapeCache
         string settings = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME") is { Length: > 0 } xdg ? xdg : Path.Combine(home, ".config");
         foreach (string file in new[] { Path.Combine(git, "config"), Path.Combine(home, ".gitconfig"), Path.Combine(settings, "git", "config"), "/etc/gitconfig" }.Where(File.Exists))
         {
-            string text = File.ReadAllText(file);
-            if (text.Contains("[include", StringComparison.OrdinalIgnoreCase))
+            if (GitSettings(file) is { Length: > 0 } text)
             {
-                throw new NotTrackedException($"{file} includes other files");
+                Add(file.StartsWith(git) ? "config" : file, text);
             }
-            Add(file, text);
         }
-        Add("repository", $"{git}\n{branch}");
+        Add("repository", $"{Path.GetRelativePath(root, git)}\n{branch}");
     }
 
     // Returns how to update text saved at another commit, or null when nothing usable is saved.
     public Func<string, string>? Find()
     {
         string manifest = Path.Combine(_entry, "manifest");
-        if (!File.Exists(manifest) || File.ReadAllLines(manifest) is not [var commit, var digest] || Digest(_entry) != digest || !PackagesExist())
+        if (!File.Exists(manifest) || File.ReadAllLines(manifest) is not [var commit, var tree, var digest, .. var reads] || Digest(_entry) != digest ||
+            !reads.SequenceEqual(Reads(_entry)) || !PackagesExist() || !RestoreTimes())
         {
             return null;
         }
-        return commit == _commit ? text => text : text => text.Replace(commit, _commit);
+        if (tree == _tree)
+        {
+            return commit == _commit ? text => text : text => text.Replace(commit, _commit);
+        }
+        var path = new Regex($@"(?<![\w.~-]){Regex.Escape(tree)}(?=[/""';,:\s]|$)");
+        // A path outside the tree must not look like one inside it.
+        if (path.IsMatch(_sdk) || Variables().Any(v => !IsRun(v.Name) && path.IsMatch(v.Value)))
+        {
+            return null;
+        }
+        return text => path.Replace(commit == "" ? text : text.Replace(commit, _commit), _tree);
+    }
+
+    // The values of per-run variables that turned out to matter.
+    private static string[] Reads(string entry)
+    {
+        var names = File.ReadLines(Path.Combine(entry, "capture", EnvironmentFile)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return [.. Variables().Where(v => IsRun(v.Name) && names.Contains(v.Name)).Select(v => $"{v.Name} {Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(v.Value)))}")];
+    }
+
+    // Copied package files keep their original times, which archives and shared caches often lose.
+    private bool RestoreTimes()
+    {
+        try
+        {
+            foreach (string line in File.ReadLines(Path.Combine(_entry, "times")))
+            {
+                var time = new DateTime(long.Parse(line[..line.IndexOf(' ')]), DateTimeKind.Utc);
+                string file = Path.Combine(_entry, line[(line.IndexOf(' ') + 1)..]);
+                if (File.GetLastWriteTimeUtc(file) != time)
+                {
+                    File.SetLastWriteTimeUtc(file, time);
+                }
+            }
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     // A new machine may have these results but not the packages they point to.
@@ -283,7 +394,9 @@ internal sealed class ShapeCache
         {
             Copy(skeleton, Path.Combine(partial, "skeleton"));
             Copy(capture, Path.Combine(partial, "capture"));
-            File.WriteAllLines(Path.Combine(partial, "manifest"), [_commit, Digest(partial)]);
+            string[] files = [.. Directory.EnumerateFiles(partial, "*", SearchOption.AllDirectories)];
+            File.WriteAllLines(Path.Combine(partial, "times"), files.Select(f => $"{File.GetLastWriteTimeUtc(f).Ticks} {Path.GetRelativePath(partial, f)}"));
+            File.WriteAllLines(Path.Combine(partial, "manifest"), [_commit, _tree, Digest(partial), .. Reads(partial)]);
             if (Directory.Exists(_entry))
             {
                 Directory.Delete(_entry, recursive: true);
@@ -326,7 +439,7 @@ internal sealed class ShapeCache
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         foreach (string file in Directory.EnumerateFiles(entry, "*", SearchOption.AllDirectories).Where(f => Path.GetFileName(f) != "manifest").Order(StringComparer.Ordinal))
         {
-            hash.AppendData(Encoding.UTF8.GetBytes($"{Path.GetRelativePath(entry, file)}\0{File.GetLastWriteTimeUtc(file).Ticks}\0"));
+            hash.AppendData(Encoding.UTF8.GetBytes($"{Path.GetRelativePath(entry, file)}\0"));
             hash.AppendData(SHA256.HashData(File.ReadAllBytes(file)));
         }
         return Convert.ToHexStringLower(hash.GetHashAndReset());
