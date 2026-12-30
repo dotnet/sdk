@@ -2,9 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -14,8 +12,6 @@ using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CommandLine;
 using Microsoft.CodeAnalysis.CompilerServer;
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.Diagnostics;
 
 // Compiles the same C# as one assembly or many, using command lines captured
 // from a real SDK build and the installed compiler's own driver.
@@ -101,8 +97,6 @@ static void Run(SourceTree tree, IWorkspaceBuilder builder)
     }
 }
 
-internal sealed record Unit(string Name, string Directory, string[] Arguments);
-
 internal interface IWorkspaceBuilder
 {
     (int Exit, string Output) Compile(Unit unit, bool alone);
@@ -130,40 +124,6 @@ internal sealed class WorkspaceBuilder(string roslyn, IAnalyzerAssemblyLoaderInt
         var output = new StringWriter(CultureInfo.InvariantCulture);
         int exit = new WorkspaceCompiler(_state, unit, alone).Run(output);
         return (exit, output.ToString());
-    }
-}
-
-internal sealed class WorkspaceState(string roslyn, IAnalyzerAssemblyLoaderInternal loader)
-{
-    private readonly ConcurrentDictionary<string, Lazy<(ImmutableArray<DiagnosticAnalyzer>, ImmutableArray<ISourceGenerator>, DiagnosticInfo[])>> _extensions = new();
-    public string Roslyn { get; } = roslyn;
-    public IAnalyzerAssemblyLoaderInternal Loader { get; } = loader;
-
-    public (ImmutableArray<DiagnosticAnalyzer>, ImmutableArray<ISourceGenerator>, DiagnosticInfo[]) Extensions(
-        string key, Func<(ImmutableArray<DiagnosticAnalyzer>, ImmutableArray<ISourceGenerator>, DiagnosticInfo[])> create) =>
-        _extensions.GetOrAdd(key, _ => new(create)).Value;
-}
-
-internal sealed class WorkspaceCompiler(WorkspaceState state, Unit unit, bool alone) : CSharpCompiler(
-    CSharpCommandLineParser.Default, null, alone ? unit.Arguments : [.. unit.Arguments, "/parallel-"],
-    new BuildPaths(state.Roslyn, unit.Directory, null, Path.GetTempPath()), null, state.Loader)
-{
-    internal override Func<string, MetadataReferenceProperties, PortableExecutableReference> GetMetadataProvider() =>
-        CompilerServerHost.SharedAssemblyReferenceProvider;
-
-    // The IDE already shares analyzer instances between projects.
-    protected override void ResolveAnalyzersFromArguments(List<DiagnosticInfo> diagnostics, CommonMessageProvider messageProvider,
-        CompilationOptions compilationOptions, bool skipAnalyzers, out ImmutableArray<DiagnosticAnalyzer> analyzers,
-        out ImmutableArray<ISourceGenerator> generators)
-    {
-        string key = $"{skipAnalyzers}|{string.Join('|', Arguments.AnalyzerReferences.Select(r => Path.GetFullPath(r.FilePath, unit.Directory)))}";
-        (analyzers, generators, var errors) = state.Extensions(key, () =>
-        {
-            List<DiagnosticInfo> found = [];
-            base.ResolveAnalyzersFromArguments(found, messageProvider, compilationOptions, skipAnalyzers, out var a, out var g);
-            return (a, g, [.. found]);
-        });
-        diagnostics.AddRange(errors);
     }
 }
 

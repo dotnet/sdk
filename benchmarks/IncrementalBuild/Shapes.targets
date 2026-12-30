@@ -1,0 +1,21 @@
+<Project>
+  <!-- Records what the SDK hashed, so the hashes can be recomputed for projects with the same shape. -->
+  <Target Name="_CaptureCompileHash" AfterTargets="_GenerateCompileDependencyCache">
+    <WriteLinesToFile File="$(CaptureRoot)/$(MSBuildProjectFile).CoreCompileInputs.cache" Lines="@(CoreCompileCache)" Overwrite="true" />
+  </Target>
+  <Target Name="_CaptureAssemblyInfoHash" AfterTargets="CreateGeneratedAssemblyInfoInputsCacheFile">
+    <WriteLinesToFile File="$(CaptureRoot)/$(MSBuildProjectName).AssemblyInfoInputs.cache" Overwrite="true"
+                      Lines="@(AssemblyAttribute->'%(Identity)%(_Parameter1)%(_Parameter2)%(_Parameter3)%(_Parameter4)%(_Parameter5)%(_Parameter6)%(_Parameter7)%(_Parameter8)')" />
+  </Target>
+  <Target Name="_CaptureRuntimeConfigHash" AfterTargets="_GenerateRuntimeConfigurationFilesInputCache">
+    <WriteLinesToFile File="$(CaptureRoot)/$(MSBuildProjectName).genruntimeconfig.cache" Overwrite="true"
+                      Lines="@(_GenerateRuntimeConfigurationPropertyInputsCacheToHash)" />
+  </Target>
+  <Target Name="_CaptureCompiler" AfterTargets="CoreCompile">
+    <ItemGroup>
+      <!-- /noconfig is only legal on the command line, not inside a response file. -->
+      <_CapturedArgument Include="@(CscCommandLineArgs)" Exclude="/noconfig" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(CaptureRoot)/$(MSBuildProjectName).rsp" Lines="@(_CapturedArgument)" Overwrite="true" />
+  </Target>
+</Project>
