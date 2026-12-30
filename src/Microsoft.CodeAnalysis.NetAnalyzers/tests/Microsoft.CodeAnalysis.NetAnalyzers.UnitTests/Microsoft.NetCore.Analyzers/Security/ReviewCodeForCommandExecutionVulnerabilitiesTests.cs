@@ -214,6 +214,7 @@ public class HomeController : Controller
 
         [TestMethod]
         [DataRow("foreach (var x in new ItemsWithSink()) { } _ = input;", DisplayName = "foreach")]
+        [DataRow("foreach (var x in new ItemsWithSinkInMoveNext()) { } _ = input;", DisplayName = "MoveNext in foreach")]
         [DataRow("Action f = () => { foreach (var x in new ItemsWithSink()) { } }; _ = input;", DisplayName = "foreach in lambda")]
         [DataRow("Local(); _ = input; void Local() { foreach (var x in new ItemsWithSink()) { } }", DisplayName = "foreach in local function")]
         [DataRow("using (new RefResourceWithSink()) { } _ = input;", DisplayName = "using statement with ref struct")]
@@ -355,6 +356,13 @@ public class HomeController : Controller
                     HomeController.Sink("constant");
                     return null;
                 }
+            }
+
+            public class ItemsWithSinkInMoveNext
+            {
+                public int Current => 0;
+                public ItemsWithSinkInMoveNext GetEnumerator() => this;
+                public bool MoveNext() { HomeController.Sink("constant"); return false; }
             }
 
             public class Resource : IDisposable { public void Dispose() { } }

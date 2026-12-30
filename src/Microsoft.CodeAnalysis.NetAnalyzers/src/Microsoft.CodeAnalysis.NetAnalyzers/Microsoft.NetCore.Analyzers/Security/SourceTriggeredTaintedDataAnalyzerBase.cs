@@ -300,10 +300,11 @@ namespace Microsoft.NetCore.Analyzers.Security
         /// Checks if any code that the dataflow engine can follow from the given blocks contains a sink.
         /// </summary>
         /// <remarks>
-        /// The engine only follows invocations, object creations, property accessors, lambdas and local functions, and only if
-        /// the target has a body in this compilation and cannot be overridden. It does not follow user-defined operators or
-        /// Deconstruct methods, so these need no special handling here. It only knows the targets of delegates that are created in
-        /// the followed code, and their bodies are checked where the delegate is created.
+        /// The engine only follows invocations, object creations, lambdas and local functions, and only if the target has a body
+        /// in this compilation and cannot be overridden. Property accessors are included as a precaution, although the engine does
+        /// not follow them. It does not follow user-defined operators or Deconstruct methods, so these need no special handling
+        /// here. It only knows the targets of delegates that are created in the followed code, and their bodies are checked where
+        /// the delegate is created.
         /// </remarks>
         private static bool HasReachableSink(
             ImmutableArray<IOperation> operationBlocks,
