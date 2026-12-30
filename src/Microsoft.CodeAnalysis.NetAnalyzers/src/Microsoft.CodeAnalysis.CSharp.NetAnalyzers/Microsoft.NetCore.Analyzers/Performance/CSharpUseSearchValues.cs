@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Collections.Generic;
+using System.Threading;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -181,13 +182,34 @@ namespace Microsoft.NetCore.CSharp.Analyzers.Performance
 
         protected override bool ArrayFieldUsesAreLikelyReadOnly(SyntaxNode syntax)
         {
-            if (syntax is not VariableDeclaratorSyntax variableDeclarator ||
-                variableDeclarator.Identifier.Value is not string fieldName ||
-                syntax.FirstAncestorOrSelf<TypeDeclarationSyntax>() is not { } typeDeclaration)
+            return syntax is VariableDeclaratorSyntax variableDeclarator &&
+                syntax.FirstAncestorOrSelf<TypeDeclarationSyntax>() is { } typeDeclaration &&
+                ArrayFieldUsesAreLikelyReadOnly(typeDeclaration, variableDeclarator.Identifier.ValueText);
+        }
+
+        protected override bool ArrayFieldUsesAreLikelyReadOnly(IFieldSymbol field, SyntaxNode syntax, CancellationToken cancellationToken)
+        {
+            if (!ArrayFieldUsesAreLikelyReadOnly(syntax))
             {
                 return false;
             }
 
+            var declaringType = syntax.FirstAncestorOrSelf<TypeDeclarationSyntax>()!;
+            foreach (var reference in field.ContainingType.DeclaringSyntaxReferences)
+            {
+                if ((reference.SyntaxTree != declaringType.SyntaxTree || reference.Span != declaringType.Span) &&
+                    reference.GetSyntax(cancellationToken) is TypeDeclarationSyntax typeDeclaration &&
+                    !ArrayFieldUsesAreLikelyReadOnly(typeDeclaration, field.Name))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static bool ArrayFieldUsesAreLikelyReadOnly(TypeDeclarationSyntax typeDeclaration, string fieldName)
+        {
             // An optimistic implementation that only looks for simple assignments to the field or its array elements.
             foreach (var member in typeDeclaration.Members)
             {

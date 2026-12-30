@@ -12,6 +12,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotUseInsecureDeserializerBinaryFormatterMethodsTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task UnsafeDeserialize_DiagnosticAsync()
         {
@@ -39,7 +41,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetCSharpResultAt(12, 20, "object BinaryFormatter.UnsafeDeserialize(Stream serializationStream, HeaderHandler handler)"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -69,7 +71,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetCSharpResultAt(12, 20, "object BinaryFormatter.UnsafeDeserializeMethodResponse(Stream serializationStream, HeaderHandler handler, IMethodCallMessage methodCallMessage)"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -91,7 +93,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(12, 20, "object BinaryFormatter.Deserialize(Stream serializationStream)"));
         }
 
@@ -122,7 +124,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetCSharpResultAt(12, 20, "object BinaryFormatter.Deserialize(Stream serializationStream, HeaderHandler handler)"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -152,7 +154,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 {
                     GetCSharpResultAt(12, 20, "object BinaryFormatter.DeserializeMethodResponse(Stream serializationStream, HeaderHandler handler, IMethodCallMessage methodCallMessage)"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -175,7 +177,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(13, 20, "object BinaryFormatter.Deserialize(Stream serializationStream)"));
         }
 
@@ -199,7 +201,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -221,7 +223,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)

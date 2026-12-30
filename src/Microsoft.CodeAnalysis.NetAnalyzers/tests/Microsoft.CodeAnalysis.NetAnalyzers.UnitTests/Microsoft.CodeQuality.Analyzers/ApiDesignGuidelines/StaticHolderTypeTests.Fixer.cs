@@ -11,6 +11,8 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
     [TestClass]
     public class StaticHolderTypeFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA1052FixesNonStaticClassWithOnlyStaticDeclaredMembersCSharpAsync()
         {
@@ -28,7 +30,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(Code, FixedCode);
+            await VerifyCS.VerifyCodeFixAsync(Code, FixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -49,7 +51,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(Code, FixedCode);
+            await VerifyCS.VerifyCodeFixAsync(Code, FixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -70,7 +72,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(Code, FixedCode);
+            await VerifyCS.VerifyCodeFixAsync(Code, FixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -91,7 +93,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(Code, FixedCode);
+            await VerifyCS.VerifyCodeFixAsync(Code, FixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -122,7 +124,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(Code, FixedCode);
+            await VerifyCS.VerifyCodeFixAsync(Code, FixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -146,7 +148,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(Code, FixedCode);
+            await VerifyCS.VerifyCodeFixAsync(Code, FixedCode, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -176,7 +178,7 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines.UnitTests
                 }
                 """;
 
-            await VerifyCS.VerifyCodeFixAsync(Code, FixedCode);
+            await VerifyCS.VerifyCodeFixAsync(Code, FixedCode, TestContext.CancellationToken);
         }
     }
 }

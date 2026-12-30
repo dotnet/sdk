@@ -11,6 +11,8 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
     [TestClass]
     public class AvoidDuplicateElementInitializationTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task NoInitializerAsync()
         {
@@ -22,7 +24,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         var x = new System.Collections.Generic.Dictionary<int, string>();
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -53,7 +55,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             };
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -84,7 +86,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             };
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -115,7 +117,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             };
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -146,7 +148,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             };
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -177,7 +179,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             };
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -228,7 +230,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             set { }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -279,7 +281,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             set { }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -330,7 +332,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             set { }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -382,7 +384,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             set { }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -434,7 +436,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             set { }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -465,7 +467,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
             };
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -485,7 +487,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         };
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -504,7 +506,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         };
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -524,7 +526,7 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
                         };
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
     }
 }

@@ -14,6 +14,8 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     [TestClass]
     public class AvoidUnusedPrivateFieldsFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task CA1823CSharpAsync()
         {
@@ -54,7 +56,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         }
                     }
 
-                    """);
+                    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -91,7 +93,7 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
                         End Function
                     End Class
 
-                    """);
+                    """, TestContext.CancellationToken);
         }
     }
 }

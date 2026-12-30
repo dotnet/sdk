@@ -3,6 +3,7 @@
 
 using Analyzer.Utilities;
 using Microsoft.CodeAnalysis.FlowAnalysis.DataFlow.PointsToAnalysis;
+using System.Collections.Generic;
 
 namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
 {
@@ -40,10 +41,10 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
         protected override bool ComputeEqualsByHashCodeParts(CacheBasedEquatable<ArgumentInfo<TAbstractAnalysisValue>> obj)
         {
             var other = (ArgumentInfo<TAbstractAnalysisValue>)obj;
-            return Operation.GetHashCode() == other.Operation.GetHashCode()
-                && AnalysisEntity.GetHashCodeOrDefault() == other.AnalysisEntity.GetHashCodeOrDefault()
-                && InstanceLocation.GetHashCode() == other.InstanceLocation.GetHashCode()
-                && (Value?.GetHashCode() ?? 0) == (other.Value?.GetHashCode() ?? 0);
+            return ReferenceEquals(Operation, other.Operation)
+                && Equals(AnalysisEntity, other.AnalysisEntity)
+                && InstanceLocation.Equals(other.InstanceLocation)
+                && EqualityComparer<TAbstractAnalysisValue>.Default.Equals(Value, other.Value);
         }
     }
 }

@@ -16,6 +16,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class SetViewStateUserKeyTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestSubclassWithoutOnInitMethodDiagnosticAsync()
         {
@@ -557,7 +559,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 """);
         }
 
-        private static async Task VerifyCSharpAnalyzerAsync(string source, params DiagnosticResult[] expected)
+        private async Task VerifyCSharpAnalyzerAsync(string source, params DiagnosticResult[] expected)
         {
             var csharpTest = new VerifyCS.Test
             {
@@ -570,10 +572,10 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
             csharpTest.ExpectedDiagnostics.AddRange(expected);
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
-        private static async Task VerifyBasicAnalyzerAsync(string source, params DiagnosticResult[] expected)
+        private async Task VerifyBasicAnalyzerAsync(string source, params DiagnosticResult[] expected)
         {
             var csharpTest = new VerifyVB.Test
             {
@@ -586,7 +588,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
             csharpTest.ExpectedDiagnostics.AddRange(expected);
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)

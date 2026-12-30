@@ -14,4 +14,4 @@ env:
 
 jobs:
   Merge:
-    uses: dotnet/arcade/.github/workflows/inter-branch-merge-base.yml@9242960db86ae13cccbeb680b2232992c22aff1d # main
+    uses: dotnet/arcade/.github/workflows/inter-branch-merge-base.yml@8030b3f8d94267f33bdcc823a71030cd8ef3cb84 # main
