@@ -129,7 +129,7 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
                 });
             var build = CreateBuildCommand(testInstance);
             ExecuteCommand(build).Should().Pass();
-            AssertRuntimeConfigDiagnostics(Path.Combine(build.GetOutputDirectory(targetFramework).FullName, "VanillaWasm.runtimeconfig.json"), metrics: false, diagnostics: true);
+            AssertRuntimeConfigDiagnostics(Path.Combine(build.GetOutputDirectory(targetFramework).FullName, "VanillaWasm.runtimeconfig.json"), metrics: false, diagnostics: true, httpActivityPropagation: false);
 
             var publish = CreatePublishCommand(testInstance);
             ExecuteCommand(publish, "-p:NoBuild=true", "-p:MetricsSupport=false").Should().Pass();
@@ -160,7 +160,7 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
 
             var publish = CreatePublishCommand(testInstance);
             ExecuteCommand(publish).Should().Pass();
-            AssertPublishDiagnostics(publish, metrics: false, diagnostics: expectedEventSourceSupport, activitySource: false);
+            AssertPublishDiagnostics(publish, metrics: false, diagnostics: expectedEventSourceSupport, activitySource: false, httpActivityPropagation: false);
         }
 
         [TestMethod]
@@ -211,7 +211,7 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
                     new XAttribute("Overwrite", "true"))));
         }
 
-        private static void AssertPublishDiagnostics(MSBuildCommand publish, bool metrics, bool diagnostics, bool? activitySource = null)
+        private static void AssertPublishDiagnostics(MSBuildCommand publish, bool metrics, bool diagnostics, bool? activitySource = null, bool? httpActivityPropagation = null)
         {
             var options = File.ReadAllLines(Path.Combine(publish.ProjectRootPath, PublishHostOptionsFile))
                 .Select(line => line.Split('=', 2))
@@ -220,17 +220,17 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
             options["System.Diagnostics.Tracing.EventSource.IsSupported"].Should().Be(diagnostics ? "true" : "false");
             File.ReadAllText(Path.Combine(publish.ProjectRootPath, PublishEventSourceSupportFile)).Trim()
                 .Should().Be(diagnostics ? "true" : "false");
-            options["System.Net.Http.EnableActivityPropagation"].Should().Be(diagnostics ? "true" : "false");
+            options["System.Net.Http.EnableActivityPropagation"].Should().Be((httpActivityPropagation ?? diagnostics) ? "true" : "false");
             options["System.Diagnostics.ActivitySource.IsSupported"].Should().Be((activitySource ?? diagnostics) ? "true" : "false");
         }
 
-        private static void AssertRuntimeConfigDiagnostics(string runtimeConfigPath, bool metrics, bool diagnostics, bool? activitySource = null)
+        private static void AssertRuntimeConfigDiagnostics(string runtimeConfigPath, bool metrics, bool diagnostics, bool? activitySource = null, bool? httpActivityPropagation = null)
         {
             using var config = JsonDocument.Parse(File.ReadAllText(runtimeConfigPath));
             var options = config.RootElement.GetProperty("runtimeOptions").GetProperty("configProperties");
             options.GetProperty("System.Diagnostics.Metrics.Meter.IsSupported").GetBoolean().Should().Be(metrics);
             options.GetProperty("System.Diagnostics.Tracing.EventSource.IsSupported").GetBoolean().Should().Be(diagnostics);
-            options.GetProperty("System.Net.Http.EnableActivityPropagation").GetBoolean().Should().Be(diagnostics);
+            options.GetProperty("System.Net.Http.EnableActivityPropagation").GetBoolean().Should().Be(httpActivityPropagation ?? diagnostics);
             bool hasActivitySource = options.TryGetProperty("System.Diagnostics.ActivitySource.IsSupported", out var activitySourceOption);
             hasActivitySource.Should().Be(activitySource.HasValue);
             if (activitySource.HasValue)
