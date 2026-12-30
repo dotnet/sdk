@@ -27,7 +27,7 @@
   <text x="257" y="149" text-anchor="middle">Get answers</text><text x="257" y="170" text-anchor="middle" class="small">how to build</text>
   <path class="arrow" d="M322 153h18m-6-6 6 6-6 6"/>
   <rect class="step" x="342" y="120" width="126" height="66" rx="8"/>
-  <text x="405" y="149" text-anchor="middle">Compile</text><text x="405" y="170" text-anchor="middle" class="small">workspace compiler</text>
+  <text x="405" y="149" text-anchor="middle">Workspace</text><text x="405" y="170" text-anchor="middle">compiler</text>
   <path class="arrow" d="M470 153h18m-6-6 6 6-6 6"/>
   <rect class="step" x="490" y="120" width="126" height="66" rx="8"/>
   <text x="553" y="149" text-anchor="middle">Write</text><text x="553" y="170" text-anchor="middle" class="small">outputs</text>

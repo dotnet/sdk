@@ -68,7 +68,7 @@ because the SDK sees only a few projects.
 
 ## Where the workspace compiler fits
 
-It is the **Compile** box in Build shapes. Shapes work out *what* to compile,
+It is the compile step in Build shapes. Shapes work out *what* to compile,
 and the workspace compiler does the compiling. It gets the projects that
 weren't in the cache.
 
