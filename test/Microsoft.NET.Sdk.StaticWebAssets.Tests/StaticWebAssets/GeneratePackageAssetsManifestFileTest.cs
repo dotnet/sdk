@@ -84,6 +84,23 @@ public class GeneratePackageAssetsManifestFileTest : IDisposable
     }
 
     [TestMethod]
+    public void Assets_SerializePackageRelativeContentRoot()
+    {
+        var file = CreateTempFile("wwwroot", "css", "site.css", "body{}");
+        var contentRoot = Path.Combine(_tempDir, "wwwroot") + Path.DirectorySeparatorChar;
+        var asset = CreateAsset(file, contentRoot, "css/site.css", "abc123");
+
+        var task = CreateManifestTask(new[] { asset.ToTaskItem() });
+        task.Execute().Should().BeTrue();
+        var manifest = DeserializeManifest(task.TargetManifestPath);
+
+        var manifestAsset = manifest.Assets.Values.Single();
+        manifestAsset.ContentRoot.Should().Be("staticwebassets/");
+        Path.IsPathRooted(manifestAsset.ContentRoot).Should().BeFalse();
+        manifestAsset.ContentRoot.Should().NotBe(contentRoot);
+    }
+
+    [TestMethod]
     public void RelatedAsset_RemappedToPackageRelativePath()
     {
         var primaryFile = CreateTempFile("wwwroot", "css", "site.css", "body{}");
