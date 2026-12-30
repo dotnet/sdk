@@ -479,7 +479,8 @@ namespace Microsoft.NetCore.Analyzers.Performance
 
                         // An instance [LoggerMessage] method without an ILogger parameter gets its logger from the single
                         // ILogger field accessible from the containing type's hierarchy or, if none exists, an ILogger
-                        // primary constructor parameter of its containing type. For example: 'this.SomeMessage(argument)'.
+                        // primary constructor parameter of its containing type or, if none exists, an ILogger property
+                        // accessible from the containing type's hierarchy. For example: 'this.SomeMessage(argument)'.
                         var member = parameter is null && !logTargetMethod.IsStatic
                             ? GetGeneratorSelectedLoggerMember(logTargetMethod.ContainingType)
                             : null;
@@ -538,11 +539,13 @@ namespace Microsoft.NetCore.Analyzers.Performance
                 // Two operations refer to the same logger instance only when they resolve to the same
                 // field/property/parameter/local *and* are accessed through the same receiver. This matters because
                 // 'GetReferencedMemberOrLocalOrParameter()' returns the same '_logger' field symbol for both
-                // 'this._logger' and 'other._logger', even though they are different logger instances.
+                // 'this._logger' and 'other._logger', even though they are different logger instances. A receiver
+                // reached through a conditional access (e.g. the 'context' in 'context?.Logger') is resolved at every
+                // level, so 'context?.Logger' and 'context.Logger' are the same instance.
                 static bool AreSameInstance(IOperation? a, IOperation? b)
                 {
-                    a = WalkDownParenthesesAndConversions(a);
-                    b = WalkDownParenthesesAndConversions(b);
+                    a = WalkDownParenthesesAndConversions(ResolveConditionalAccessInstance(a));
+                    b = WalkDownParenthesesAndConversions(ResolveConditionalAccessInstance(b));
 
                     if (a is null || b is null)
                     {
@@ -591,6 +594,9 @@ namespace Microsoft.NetCore.Analyzers.Performance
                     return false;
                 }
 
+                // Arguments are in call-site order (which differs from declaration order when named arguments are
+                // used), so they are matched by parameter ordinal: 'providers[x: 0, y: 1]' and 'providers[y: 0, x: 1]'
+                // select different elements despite having the same argument values in call-site order.
                 static bool AreSameIndexerArguments(ImmutableArray<IArgumentOperation> argumentsA, ImmutableArray<IArgumentOperation> argumentsB)
                 {
                     if (argumentsA.Length != argumentsB.Length)
@@ -598,9 +604,15 @@ namespace Microsoft.NetCore.Analyzers.Performance
                         return false;
                     }
 
-                    for (var i = 0; i < argumentsA.Length; i++)
+                    foreach (var argumentA in argumentsA)
                     {
-                        if (!IsSameArgument(argumentsA[i].Value, argumentsB[i].Value))
+                        if (argumentA.Parameter is not { } parameterA)
+                        {
+                            return false;
+                        }
+
+                        var argumentB = argumentsB.FirstOrDefault(a => a.Parameter?.Ordinal == parameterA.Ordinal);
+                        if (argumentB is null || !IsSameArgument(argumentA.Value, argumentB.Value))
                         {
                             return false;
                         }
@@ -644,7 +656,7 @@ namespace Microsoft.NetCore.Analyzers.Performance
 
                 bool IsGeneratorSelectedLoggerMember(ISymbol loggerMember, IOperation isEnabledInstance)
                 {
-                    var logInstance = WalkDownParenthesesAndConversions(logInvocation.Instance);
+                    var logInstance = WalkDownParenthesesAndConversions(ResolveConditionalAccessInstance(logInvocation.Instance));
 
                     switch (isEnabledInstance)
                     {
@@ -681,9 +693,17 @@ namespace Microsoft.NetCore.Analyzers.Performance
                 // constructor that is not shadowed by a non-logger field, only when no field is found. Returns 'null'
                 // when no logger member is found or when more than one candidate exists, since the generator itself
                 // reports an error and does not emit the method in that case.
+                //
+                // The generator in 'Microsoft.Extensions.Telemetry.Abstractions', which replaces the one above for the
+                // same attribute, also accepts an ILogger-typed property. A type whose only logger is a property does
+                // not compile with the first generator, so a property is used as a last resort. Where the two
+                // generators would select different members (e.g. a type with both a logger property and a logger
+                // primary constructor parameter), the first generator's selection is used.
                 ISymbol? GetGeneratorSelectedLoggerMember(INamedTypeSymbol containingType)
                 {
                     IFieldSymbol? loggerField = null;
+                    IPropertySymbol? loggerProperty = null;
+                    var isLoggerPropertyAmbiguous = false;
                     var currentType = containingType;
                     var onMostDerivedType = true;
 
@@ -721,6 +741,24 @@ namespace Microsoft.NetCore.Analyzers.Performance
                             loggerField = field;
                         }
 
+                        // Like the second source generator, prefer a property of the most derived type over one of a
+                        // base type, and treat more than one candidate property on the same type as ambiguous.
+                        if (loggerProperty is null)
+                        {
+                            foreach (var property in currentType.GetMembers().OfType<IPropertySymbol>())
+                            {
+                                if ((!onMostDerivedType && property.DeclaredAccessibility == Accessibility.Private) ||
+                                    !property.CanBeReferencedByName ||
+                                    !IsLoggerType(property.Type))
+                                {
+                                    continue;
+                                }
+
+                                isLoggerPropertyAmbiguous = loggerProperty is not null;
+                                loggerProperty = property;
+                            }
+                        }
+
                         onMostDerivedType = false;
                         currentType = currentType.BaseType;
                     }
@@ -731,37 +769,40 @@ namespace Microsoft.NetCore.Analyzers.Performance
                         return loggerField;
                     }
 
-                    if (containingType.TypeKind != TypeKind.Class || containingType.IsRecord)
-                    {
-                        return null;
-                    }
-
                     IParameterSymbol? loggerParameter = null;
-                    foreach (var constructor in containingType.InstanceConstructors)
+                    if (containingType.TypeKind == TypeKind.Class && !containingType.IsRecord)
                     {
-                        if (!IsPrimaryConstructor(constructor, containingType))
+                        foreach (var constructor in containingType.InstanceConstructors)
                         {
-                            continue;
-                        }
-
-                        foreach (var parameter in constructor.Parameters)
-                        {
-                            if (!IsLoggerType(parameter.Type) || shadowedNames.Contains(parameter.Name))
+                            if (!IsPrimaryConstructor(constructor, containingType))
                             {
                                 continue;
                             }
 
-                            if (loggerParameter is not null)
+                            foreach (var parameter in constructor.Parameters)
                             {
-                                // Ambiguous: more than one candidate parameter.
-                                return null;
-                            }
+                                if (!IsLoggerType(parameter.Type) || shadowedNames.Contains(parameter.Name))
+                                {
+                                    continue;
+                                }
 
-                            loggerParameter = parameter;
+                                if (loggerParameter is not null)
+                                {
+                                    // Ambiguous: more than one candidate parameter.
+                                    return null;
+                                }
+
+                                loggerParameter = parameter;
+                            }
                         }
                     }
 
-                    return loggerParameter;
+                    if (loggerParameter is not null)
+                    {
+                        return loggerParameter;
+                    }
+
+                    return isLoggerPropertyAmbiguous ? null : loggerProperty;
 
                     // A primary constructor's declaring syntax node is the type declaration itself (there is no
                     // separate constructor declaration), unlike an explicit constructor's syntax node, which is its

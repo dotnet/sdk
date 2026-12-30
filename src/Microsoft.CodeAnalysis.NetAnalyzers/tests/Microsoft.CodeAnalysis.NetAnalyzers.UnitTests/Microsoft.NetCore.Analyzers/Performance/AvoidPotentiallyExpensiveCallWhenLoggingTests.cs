@@ -2982,6 +2982,170 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
         }
 
         [TestMethod]
+        public async Task ReorderedNamedIndexerArgumentsGuardedWorkInLog_ReportsDiagnostic_CS()
+        {
+            // 'loggers[x: 0, y: 1]' and 'loggers[y: 0, x: 1]' have the same argument values in call-site order,
+            // but they select different elements, so indexer arguments are matched by parameter.
+            string source = """
+                using System;
+                using Microsoft.Extensions.Logging;
+
+                class Loggers
+                {
+                    public ILogger this[int x, int y] => null;
+                }
+
+                class C
+                {
+                    void M(Loggers loggers)
+                    {
+                        if (loggers[x: 0, y: 1].IsEnabled(LogLevel.Information))
+                        {
+                            loggers[y: 0, x: 1].LogInformation([|ExpensiveMethodCall()|]);
+                            loggers[1, 0].LogInformation([|ExpensiveMethodCall()|]);
+                            loggers[y: 1, x: 0].LogInformation(ExpensiveMethodCall());
+                            loggers[x: 0, y: 1].LogInformation(ExpensiveMethodCall());
+                            loggers[0, 1].LogInformation(ExpensiveMethodCall());
+                        }
+                    }
+
+                    string ExpensiveMethodCall()
+                    {
+                        return "very expensive call";
+                    }
+                }
+                """;
+
+            await VerifyCSharpDiagnosticAsync(source);
+        }
+
+        [TestMethod]
+        public async Task GuardedWorkInLogOnMemberOfConditionalAccess_NoDiagnostic_CS()
+        {
+            string source = """
+                using System;
+                using Microsoft.Extensions.Logging;
+
+                class Context
+                {
+                    public ILogger Logger { get; set; }
+                }
+
+                class C
+                {
+                    private Context _context;
+
+                    void M()
+                    {
+                        if (_context?.Logger.IsEnabled(LogLevel.Debug) == true)
+                        {
+                            _context.Logger.LogDebug(ExpensiveMethodCall());
+                        }
+
+                        if (_context?.Logger?.IsEnabled(LogLevel.Debug) == true)
+                        {
+                            _context?.Logger?.LogDebug(ExpensiveMethodCall());
+                            _context?.Logger.LogDebug(ExpensiveMethodCall());
+                            _context.Logger?.LogDebug(ExpensiveMethodCall());
+                        }
+
+                        if (_context.Logger.IsEnabled(LogLevel.Debug))
+                        {
+                            _context?.Logger?.LogDebug(ExpensiveMethodCall());
+                        }
+                    }
+
+                    string ExpensiveMethodCall()
+                    {
+                        return "very expensive call";
+                    }
+                }
+                """;
+
+            await VerifyCSharpDiagnosticAsync(source);
+        }
+
+        [TestMethod]
+        public async Task WrongInstanceGuardedWorkInLogOnMemberOfConditionalAccess_ReportsDiagnostic_CS()
+        {
+            string source = """
+                using System;
+                using Microsoft.Extensions.Logging;
+
+                class Context
+                {
+                    public ILogger Logger { get; set; }
+                }
+
+                class C
+                {
+                    private Context _context;
+                    private Context _other;
+
+                    void M()
+                    {
+                        if (_context?.Logger.IsEnabled(LogLevel.Debug) == true)
+                        {
+                            _other.Logger.LogDebug([|ExpensiveMethodCall()|]);
+                            _other?.Logger.LogDebug([|ExpensiveMethodCall()|]);
+                        }
+
+                        if (_context?.Logger?.IsEnabled(LogLevel.Debug) == true)
+                        {
+                            _other?.Logger?.LogDebug([|ExpensiveMethodCall()|]);
+                        }
+                    }
+
+                    string ExpensiveMethodCall()
+                    {
+                        return "very expensive call";
+                    }
+                }
+                """;
+
+            await VerifyCSharpDiagnosticAsync(source);
+        }
+
+        [TestMethod]
+        public async Task GuardedWorkInInstanceLoggerMessageOnConditionalAccess_CS()
+        {
+            string source = """
+                using System;
+                using Microsoft.Extensions.Logging;
+
+                partial class C
+                {
+                    private readonly ILogger<C> _logger;
+
+                    [LoggerMessage(EventId = 0, Level = LogLevel.Information, Message = "Static log level `{argument}`")]
+                    partial void StaticLogLevel(string argument);
+
+                    void M(C other, C another)
+                    {
+                        if (other._logger.IsEnabled(LogLevel.Information))
+                        {
+                            other?.StaticLogLevel(ExpensiveMethodCall());
+                            another?.StaticLogLevel([|ExpensiveMethodCall()|]);
+                        }
+
+                        if (other?._logger.IsEnabled(LogLevel.Information) == true)
+                        {
+                            other.StaticLogLevel(ExpensiveMethodCall());
+                            StaticLogLevel([|ExpensiveMethodCall()|]);
+                        }
+                    }
+
+                    string ExpensiveMethodCall()
+                    {
+                        return "very expensive call";
+                    }
+                }
+                """;
+
+            await VerifyCSharpDiagnosticAsync(source);
+        }
+
+        [TestMethod]
         public async Task WrongIndexerElementGuardedWorkInLog_ReportsDiagnostic_CS()
         {
             // 'loggers[0]' and 'loggers[1]' resolve to the same indexer on the same receiver, but they select
@@ -3343,11 +3507,11 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
         }
 
         [TestMethod]
-        public async Task GuardedWorkInInstanceLoggerMessageWithOnlyLoggerProperty_ReportsDiagnostic_CS()
+        public async Task GuardedWorkInInstanceLoggerMessageWithOnlyLoggerProperty_NoDiagnostic_CS()
         {
-            // The logging source generator only resolves a logger from a field (or a primary constructor
-            // parameter), never a property, so a type with only an 'ILogger' property has no valid logger
-            // source for the generated method; guarding on the property therefore does not apply here.
+            // The logging source generator in dotnet/runtime only resolves a logger from a field (or a primary
+            // constructor parameter), but the one in 'Microsoft.Extensions.Telemetry.Abstractions' that replaces
+            // it also resolves a logger from a property, so a guard on the only 'ILogger' property applies.
             string source = """
                 using System;
                 using Microsoft.Extensions.Logging;
@@ -3359,8 +3523,152 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     [LoggerMessage(EventId = 0, Level = LogLevel.Information, Message = "Static log level `{argument}`")]
                     partial void StaticLogLevel(string argument);
 
+                    void M(C other)
+                    {
+                        if (Logger.IsEnabled(LogLevel.Information))
+                        {
+                            StaticLogLevel(ExpensiveMethodCall());
+                            other.StaticLogLevel([|ExpensiveMethodCall()|]);
+                        }
+                    }
+
+                    string ExpensiveMethodCall()
+                    {
+                        return "very expensive call";
+                    }
+                }
+                """;
+
+            await VerifyCSharpDiagnosticAsync(source);
+        }
+
+        [TestMethod]
+        public async Task GuardedWorkInInstanceLoggerMessageWithInheritedLoggerProperty_NoDiagnostic_CS()
+        {
+            // A logger property of the most derived type is preferred over one of a base type, and a private
+            // property of a base type is not accessible.
+            string source = """
+                using System;
+                using Microsoft.Extensions.Logging;
+
+                class A
+                {
+                    private ILogger PrivateLogger { get; }
+                    protected ILogger BaseLogger { get; }
+                }
+
+                partial class B : A
+                {
+                    [LoggerMessage(EventId = 0, Level = LogLevel.Information, Message = "Static log level `{argument}`")]
+                    partial void StaticLogLevel(string argument);
+
                     void M()
                     {
+                        if (BaseLogger.IsEnabled(LogLevel.Information))
+                        {
+                            StaticLogLevel(ExpensiveMethodCall());
+                        }
+                    }
+
+                    string ExpensiveMethodCall()
+                    {
+                        return "very expensive call";
+                    }
+                }
+
+                partial class C : A
+                {
+                    private ILogger Logger { get; }
+
+                    [LoggerMessage(EventId = 0, Level = LogLevel.Information, Message = "Static log level `{argument}`")]
+                    partial void StaticLogLevel(string argument);
+
+                    void M()
+                    {
+                        if (Logger.IsEnabled(LogLevel.Information))
+                        {
+                            StaticLogLevel(ExpensiveMethodCall());
+                        }
+
+                        if (BaseLogger.IsEnabled(LogLevel.Information))
+                        {
+                            StaticLogLevel([|ExpensiveMethodCall()|]);
+                        }
+                    }
+
+                    string ExpensiveMethodCall()
+                    {
+                        return "very expensive call";
+                    }
+                }
+                """;
+
+            await VerifyCSharpDiagnosticAsync(source);
+        }
+
+        [TestMethod]
+        public async Task GuardedWorkInInstanceLoggerMessageWithMultipleLoggerProperties_ReportsDiagnostic_CS()
+        {
+            // More than one 'ILogger' property on the same type is ambiguous, so no property is the logger.
+            string source = """
+                using System;
+                using Microsoft.Extensions.Logging;
+
+                partial class C
+                {
+                    private ILogger<C> Logger { get; }
+                    private ILogger<C> OtherLogger { get; }
+
+                    [LoggerMessage(EventId = 0, Level = LogLevel.Information, Message = "Static log level `{argument}`")]
+                    partial void StaticLogLevel(string argument);
+
+                    void M()
+                    {
+                        if (Logger.IsEnabled(LogLevel.Information))
+                        {
+                            StaticLogLevel([|ExpensiveMethodCall()|]);
+                        }
+
+                        if (OtherLogger.IsEnabled(LogLevel.Information))
+                        {
+                            StaticLogLevel([|ExpensiveMethodCall()|]);
+                        }
+                    }
+
+                    string ExpensiveMethodCall()
+                    {
+                        return "very expensive call";
+                    }
+                }
+                """;
+
+            await VerifyCSharpDiagnosticAsync(source);
+        }
+
+        [TestMethod]
+        public async Task GuardedWorkInInstanceLoggerMessageWithLoggerFieldAndProperty_ReportsDiagnostic_CS()
+        {
+            // Both logging source generators select a logger field over a logger property that is not backed by it.
+            string source = """
+                using System;
+                using Microsoft.Extensions.Logging;
+
+                partial class C
+                {
+                    private readonly ILogger<C> _logger;
+
+                    private ILogger<C> Logger => null;
+
+                    [LoggerMessage(EventId = 0, Level = LogLevel.Information, Message = "Static log level `{argument}`")]
+                    partial void StaticLogLevel(string argument);
+
+                    void M()
+                    {
+                        if (_logger.IsEnabled(LogLevel.Information))
+                        {
+                            StaticLogLevel(ExpensiveMethodCall());
+                        }
+
                         if (Logger.IsEnabled(LogLevel.Information))
                         {
                             StaticLogLevel([|ExpensiveMethodCall()|]);
