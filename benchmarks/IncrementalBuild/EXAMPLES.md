@@ -106,8 +106,10 @@ build below starts by deleting every `bin` and `obj` folder.
 | New `Shipping` project, like `Billing` | No, `reuse 89` | Its shape is already known |
 | `<Nullable>enable</Nullable>` for all projects | **Yes**, `sdk 4694` | The SDK might decide something different |
 
-**The code is compiled every time.** Only the SDK's decisions are reused, so
-the changed price shows up in the output straight away.
+**The changed price shows up in the output straight away.** Source code isn't
+part of a shape, so `Money` is compiled again even though the SDK's answers are
+reused. Projects that didn't change can be
+[reused too](ARCHITECTURE.md#what-is-a-shape).
 
 ## 3. CI
 
