@@ -446,6 +446,8 @@ Default Value: `3`
 
 Example: `dotnet_code_quality.max_interprocedural_lambda_or_local_function_call_chain = 5`
 
+Recursive calls can stop earlier, because their cost can grow exponentially. When a lambda or local function that contains a loop, or more than one lambda, local function or delegate invocation, makes a recursive call, only the first level of recursion is analyzed. Raising this value does not change that.
+
 #### Dispose analysis kind for IDisposable rules
 
 Option Name: `dispose_analysis_kind`
