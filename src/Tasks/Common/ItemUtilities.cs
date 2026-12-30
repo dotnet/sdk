@@ -62,8 +62,11 @@ namespace Microsoft.NET.Build.Tasks
             // with resolving conflicts between file references.  If conflicts exist between 
             // named references that are found from AssemblySearchPaths we'll leave those to
             // RAR to handle or not as it sees fit.
-            var sourcePath = GetSourcePath(item);
+            return GetFileNameForConflict(GetSourcePath(item));
+        }
 
+        public static string? GetFileNameForConflict(string? sourcePath)
+        {
             if (string.IsNullOrEmpty(sourcePath))
             {
                 return null;
@@ -80,15 +83,13 @@ namespace Microsoft.NET.Build.Tasks
             }
         }
 
+        // RAR copies primary file references when Private is true or unset.
+        public static bool IsCopyLocalReference(ITaskItem? item) =>
+            MSBuildUtilities.ConvertStringToBool(item?.GetMetadata(MetadataNames.Private), defaultValue: true);
+
         public static string? GetReferenceTargetPath(ITaskItem? item)
         {
-            // Determine if the reference will be copied local.  
-            // We're only dealing with primary file references.  For these RAR will 
-            // copy local if Private is true or unset.
-
-            var isPrivate = MSBuildUtilities.ConvertStringToBool(item?.GetMetadata(MetadataNames.Private), defaultValue: true);
-
-            if (!isPrivate)
+            if (!IsCopyLocalReference(item))
             {
                 // Private = false means the reference shouldn't be copied.
                 return null;

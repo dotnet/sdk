@@ -56,7 +56,7 @@ The [Framework regression test](../../test/TestAssets/TestProjects/TaskEnvironme
 checks ASCII space and U+2003 in a fresh process for each path mode.
 
 For expensive shared initialization, use
-[`TaskObjectCache`](Microsoft.NET.Build.Tasks/TaskObjectCache.cs), as
+[`TaskObjectCache`](Common/TaskObjectCache.cs), as
 [`LockFileCache`](Microsoft.NET.Build.Tasks/LockFileCache.cs) and
 [`ResolveTargetingPackAssets`](Microsoft.NET.Build.Tasks/ResolveTargetingPackAssets.cs)
 do. Keep cache keys complete and preserve the intended registered-object lifetime.

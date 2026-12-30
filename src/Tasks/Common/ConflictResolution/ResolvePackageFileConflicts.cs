@@ -79,7 +79,11 @@ namespace Microsoft.NET.Build.Tasks.ConflictResolution
             }
 
             // resolve conflicts at compile time
-            var referenceItems = GetConflictTaskItems(References, ConflictItemType.Reference).ToArray();
+            bool skipReferences = compilePlatformItems == null && References is { Length: > 0 } &&
+                BuildEngine is IBuildEngine4 engine &&
+                TaskObjectCache.GetOrCreate(engine, nameof(ReferenceConflictPlan), RegisteredTaskObjectLifetime.Build,
+                    static () => new ReferenceConflictPlan()).CanSkipReferences(References);
+            ConflictItem[] referenceItems = skipReferences ? [] : GetConflictTaskItems(References, ConflictItemType.Reference).ToArray();
 
             using (var compileConflictScope = new ConflictResolver<ConflictItem>(packageRanks, packageOverrides, log))
             {
@@ -169,6 +173,11 @@ namespace Microsoft.NET.Build.Tasks.ConflictResolution
             AnalyzersWithoutConflicts = RemoveConflicts(Analyzers, analyzerConflicts);
             ReferenceCopyLocalPathsWithoutConflicts = RemoveConflicts(ReferenceCopyLocalPaths, copyLocalConflicts);
             Conflicts = CreateConflictTaskItems(allConflicts);
+
+            if (compilePlatformWinners.Count == 0 && ReferencesWithoutConflicts is { Length: > 0 })
+            {
+                return;
+            }
 
             //  This handles the issue described here: https://github.com/dotnet/sdk/issues/2221
             //  The issue is that before conflict resolution runs, references to assemblies in the framework

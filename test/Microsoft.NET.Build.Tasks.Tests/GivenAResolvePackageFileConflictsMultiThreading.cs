@@ -17,6 +17,61 @@ public class GivenAResolvePackageFileConflictsMultiThreading : IDisposable
         try { Directory.Delete(_testRoot, true); } catch { }
     }
 
+    [TestMethod]
+    public void SharedReferencesRespectHintPathsAndCopyLocalChanges()
+    {
+        var plan = new ReferenceConflictPlan();
+        var first = new TaskItem("A.dll");
+        var second = new TaskItem("B.dll");
+        first.SetMetadata("Private", "false");
+        second.SetMetadata("Private", "false");
+        plan.CanSkipReferences([first, second]).Should().BeTrue();
+
+        var next = new TaskItem(second);
+        next.SetMetadata("HintPath", Path.Combine("other", "A.dll"));
+        plan.CanSkipReferences([first, next]).Should().BeFalse();
+        next.RemoveMetadata("HintPath");
+        next.RemoveMetadata("Private");
+        plan.CanSkipReferences([first, next]).Should().BeFalse();
+        next.SetMetadata("Private", "false");
+        plan.CanSkipReferences([first, next]).Should().BeTrue();
+    }
+
+    [TestMethod]
+    public void SharedPlanDoesNotRetainProjectReferencesOrHideNewConflicts()
+    {
+        var engine = new MockBuildEngine();
+        var project = CreateTask(engine);
+        project.References = [Reference("A.dll"), Reference("B.dll")];
+        project.Execute().Should().BeTrue();
+
+        var next = CreateTask(engine);
+        var a = Reference("A.dll");
+        a.SetMetadata("Aliases", "local");
+        next.References = [a, Reference("B.dll")];
+        next.Execute().Should().BeTrue();
+        next.ReferencesWithoutConflicts![0].Should().BeSameAs(a);
+        next.ReferencesWithoutConflicts[0].GetMetadata("Aliases").Should().Be("local");
+
+        var collision = CreateTask(engine);
+        var first = Reference(Path.Combine(_testRoot, "one", "A.dll"));
+        var second = Reference(Path.Combine(_testRoot, "two", "A.dll"));
+        CreateFile(first.ItemSpec);
+        CreateFile(second.ItemSpec);
+        first.SetMetadata("AssemblyVersion", "1.0.0.0");
+        second.SetMetadata("AssemblyVersion", "2.0.0.0");
+        collision.References = [first, second];
+        collision.Execute().Should().BeTrue();
+        collision.ReferencesWithoutConflicts.Should().ContainSingle().Which.Should().BeSameAs(second);
+
+        static TaskItem Reference(string path)
+        {
+            var item = new TaskItem(path);
+            item.SetMetadata("Private", "false");
+            return item;
+        }
+    }
+
     /// <summary>
     /// PlatformManifests with a relative ItemSpec must be resolved against the task's
     /// ProjectDirectory (via TaskEnvironment), not the process CWD. We verify this by
