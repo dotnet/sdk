@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300" viewBox="0 0 900 300" role="img" aria-labelledby="title desc">
+  <title id="title">How many projects must be evaluated again?</title>
+  <desc id="desc">The retained graph reused 18 evaluations unchanged, 17 on a local edit and zero after a shared props change. Times are ranges of two process medians.</desc>
+  <style>
+    text { font: 17px system-ui,sans-serif; fill: #e8eef8 }
+    .small { font-size: 14px; fill: #b6c9e1 }
+    .reuse { fill: #59dcc0 }
+    .fresh { fill: #ffbf72 }
+    @media (prefers-reduced-motion: no-preference) {
+      .change { animation: pulse 1.8s ease-in-out 2 }
+      @keyframes pulse { 50% { opacity: .55 } }
+    }
+  </style>
+  <defs>
+    <rect id="node" width="17" height="21" rx="3"/>
+    <g id="three"><use href="#node"/><use href="#node" x="22"/><use href="#node" x="44"/></g>
+    <g id="row"><use href="#three"/><use href="#three" x="66"/><use href="#three" x="132"/><use href="#three" x="198"/><use href="#three" x="264"/><use href="#three" x="330"/></g>
+  </defs>
+  <rect width="900" height="300" rx="18" fill="#101c30"/>
+  <text x="30" y="39" style="font-size:23px;font-weight:700">Rebuild the graph, not every project evaluation</text>
+  <text x="30" y="72" class="small">18 projects · retained discovery only</text>
+  <rect x="541" y="59" width="14" height="14" class="reuse"/>
+  <text x="564" y="71" class="small">Reuse</text>
+  <rect x="650" y="59" width="14" height="14" class="fresh"/>
+  <text x="673" y="71" class="small">Evaluate again</text>
+  <g transform="translate(0 95)">
+    <text x="30" y="17">No change</text><use href="#row" x="270" class="reuse"/>
+    <text x="868" y="17" text-anchor="end">2.5–3.1 ms</text>
+    <text x="30" y="55">Add or remove source</text><use href="#row" x="270" y="38" class="reuse"/>
+    <use href="#node" x="292" y="38" class="fresh change"/>
+    <text x="868" y="55" text-anchor="end">63–83 ms</text>
+    <text x="30" y="93">Change a reference</text><use href="#row" x="270" y="76" class="reuse"/>
+    <use href="#node" x="314" y="76" class="fresh change"/>
+    <text x="868" y="93" text-anchor="end">66–89 ms</text>
+    <text x="30" y="131">Change shared props</text><use href="#row" x="270" y="114" class="fresh"/>
+    <text x="868" y="131" text-anchor="end">300–308 ms</text>
+  </g>
+  <text x="30" y="271" class="small">Range of two process medians · 8 pairs each · includes input checks · no targets or compilation</text>
+</svg>

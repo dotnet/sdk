@@ -36,7 +36,7 @@ try
 
     void Compare(int round, bool content)
     {
-        string entry = CreateGraph(content);
+        string entry = QueryGraph.Create(root, width, content);
         bool stockFirst = round % 2 == 1;
         var first = Run(entry, !stockFirst);
         var second = Run(entry, stockFirst);
@@ -178,45 +178,6 @@ static string Describe(ITaskItem[] items) => JsonSerializer.Serialize(items.Sele
     var metadata = item.CloneCustomMetadata();
     return new { item.ItemSpec, Metadata = metadata.Keys.Cast<string>().Order(StringComparer.Ordinal).Select(k => new { k, value = metadata[k] }) };
 }));
-
-string CreateGraph(bool content)
-{
-    string Create(string name, string body)
-    {
-        string path = Path.Combine(Directory.CreateDirectory(Path.Combine(root, name)).FullName, $"{name}.csproj");
-        File.WriteAllText(path, $"""
-            <Project Sdk="Microsoft.NET.Sdk">
-              <PropertyGroup><TargetFramework>net{Environment.Version.Major}.0</TargetFramework></PropertyGroup>
-              {body}
-              <Target Name="CollectNativeReferences" DependsOnTargets="ResolveProjectReferences" Returns="@(NativeReference)" />
-            </Project>
-            """);
-        return path;
-    }
-    Create("Shared", content ? """
-        <ItemGroup>
-          <Content Include="base.txt" TargetPath="assets/base.txt" CopyToOutputDirectory="PreserveNewest" />
-        </ItemGroup>
-        <Target Name="AddContent" BeforeTargets="AssignTargetPaths">
-          <ItemGroup><Content Include="hook.txt" CopyToOutputDirectory="IfDifferent" /></ItemGroup>
-        </Target>
-        <Target Name="AddManifest" BeforeTargets="GetNativeManifest">
-          <ItemGroup><ComputedApplicationManifest Include="native.manifest" /></ItemGroup>
-        </Target>
-        """ : "");
-    var references = new List<string>();
-    for (int i = 0; i < width; i++)
-    {
-        Create($"Lib{i}", $"""
-            <ItemGroup>
-              <ProjectReference Include="../Shared/Shared.csproj" Edge="{i}" Private="{(!content || i != 0)}" />
-              <Content Include="local.txt" TargetPath="lib{i}.txt" CopyToOutputDirectory="Always" Condition="{content}" />
-            </ItemGroup>
-            """);
-        references.Add($"<ProjectReference Include=\"../Lib{i}/Lib{i}.csproj\" />");
-    }
-    return Create("Root", $"<ItemGroup>{string.Join("", references)}</ItemGroup>");
-}
 
 sealed class Results : Dictionary<(string, string), ITaskItem[]>, ITaskHost;
 

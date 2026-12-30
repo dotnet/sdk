@@ -7,6 +7,7 @@ series**, not across sections.
 
 | Question | What the clock includes |
 | --- | --- |
+| [What makes graph setup expensive?](#graph-setup) | Evaluation and topology, with and without prior evaluated state. No targets run. |
 | [Can projects share completed answers?](#project-queries) | Fresh static graph and real metadata targets. No restore, compilation or deployment. |
 | [Can we skip recompiling consumers?](#compiler-fanout) | In-memory Roslyn consumer work, including relinking. Not SDK wall time. |
 | [What work repeats across projects?](#sharing-project-setup) | Offline task allocations and evaluation structure, not timings. |
@@ -23,6 +24,50 @@ In the raw web and build CSVs, `-1` is first use, `0` is warmup and positive
 rounds make up the warm results. **Through** times already include build
 time. Don't add the columns. To isolate startup, subtract the two times
 *in each row* before computing a percentile.
+
+## Graph setup
+
+[Run 1](graph.csv) and [run 2](graph-repeat.csv), separate Linux processes
+using SDK 11.0.101. Each row below has eight measured pairs per process,
+excluding warmup round 0. Medians in ms; wins count pairs across both
+processes. Every control fully evaluates all 18 projects.
+
+| Discovery case | Reused | Run 1 full → candidate | Run 2 full → candidate | Wins |
+| --- | ---: | ---: | ---: | ---: |
+| Stop after items, no reuse | 0 | 447.4 → 304.5 | 393.8 → 283.1 | 13/16 |
+| Unchanged | 18 | 383.2 → 3.1 | 312.8 → 2.5 | 16/16 |
+| Add/remove a globbed C# file | 17 | 351.7 → 83.0 | 331.7 → 62.7 | 16/16 |
+| Add/remove an import with a reference and hook | 17 | 294.0 → 65.7 | 322.9 → 89.3 | 16/16 |
+| Change shared props | 0 | 390.7 → 300.2 | 374.1 → 307.7 | 10/16 |
+
+**Attribution.** The [probe](../Offline/GraphSetup.cs) times a fresh
+collection, shared evaluation context, `ProjectGraph` and its lazy
+topological sort. It merges overlapping `ProjectInstance.FromFile`
+intervals before computing coverage. In the 80 full controls the median
+coverage was 99.6%; the median time with no evaluation in flight was
+1.44 ms. This does not isolate CPU usage, waits or concurrent edge work.
+Times exclude process launch, writing the fixture, comparison and disposal.
+This is a different clock from [project queries](#project-queries).
+
+**First discovery.** The items-only path uses the installed engine's
+partial evaluation API, not retained instances. The median of paired
+reductions was 16.4% and 23.9%, not the ratio of column medians. Both
+paths run in a warm process. No target execution, restore or compilation.
+Partial discovery followed by a second full evaluation may cost more.
+
+**Repeated discovery.** The remaining four cases share one in-memory
+table per process. The first `unchanged` row in round 0 fills it from
+scratch. Validation, lookup and updating the table are timed. Changing the
+shared props forces every evaluation; there is no work-elimination claim
+for that row. The variation even when neither side reuses anything is a
+reason to avoid promising a precise speedup. The input set is bounded by
+the generated fixture, not a general MSBuild cache.
+
+Each round toggles the source and the reference import, then changes the
+shared revision. ABBA order balances both edge counts (33 and 34).
+Checks cover configured nodes, edges, selected items with metadata, target
+names for full evaluations, and each specific change. [Reproduce](../README.md#inspect-repeated-work-offline)
+· [Decision and clone defect](../decisions/016-graph-setup.md).
 
 ## Project queries
 

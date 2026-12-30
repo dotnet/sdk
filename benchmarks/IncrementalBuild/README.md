@@ -307,6 +307,7 @@ bash "$probe" "$sdk" "$ref" census "$log" \
 bash "$probe" "$sdk" "$ref" conflicts /path/to/Microsoft.NET.Build.Tasks.dll "$log"
 bash "$probe" "$sdk" "$ref" plans /path/to/msbuild 18
 bash "$probe" "$sdk" "$ref" queries 16 8 > queries.csv
+bash "$probe" "$sdk" "$ref" graph 16 8 > graph.csv
 bash "$probe" "$sdk" "$ref" fanout 10 > fanout.csv
 bash "$probe" "$sdk" "$ref" verify-relink before/ref/Producer.dll after/ref/Producer.dll \
   before/Consumer.dll after/Consumer.dll
@@ -332,6 +333,12 @@ bash "$probe" "$sdk" "$ref" verify-relink before/ref/Producer.dll after/ref/Prod
   targets on temporary SDK projects, not your checkout. Each round runs a
   plain graph and one with hooks in both modes. The candidate changes the
   imported targets in memory only. [Measurements and limits](results/README.md#project-queries).
+- [Graph](Offline/GraphSetup.cs) takes the same width and round count.
+  It needs an MSBuild with `ProjectOptions.EvaluationStage`. It measures
+  discovery and topological ordering only. It compares full evaluation
+  with stopping after items and with retaining read-only instances across
+  edits in the generated workspace. Use multiples of four rounds to
+  balance order and graph shape. [Results](results/README.md#graph-setup).
 - [Fanout](Offline/Fanout.cs) compares full and selective in-memory
   Roslyn compilation of 16 libraries. Round zero is warmup. It checks
   exact binaries, diagnostics and runtime values, and includes an expected
@@ -443,5 +450,6 @@ fallbacks, not just wins.
 - [013: Share decisions, not mutable project state](decisions/013-shared-work.md)
 - [014: Separate compiler dependencies from debug provenance](decisions/014-compiler-fanout.md)
 - [015: Read completed project results instead of scheduling another request](decisions/015-project-queries.md)
+- [016: Separate project discovery from target execution](decisions/016-graph-setup.md)
 
 See the [benchmark ledger](results/README.md) for raw data and tradeoffs.

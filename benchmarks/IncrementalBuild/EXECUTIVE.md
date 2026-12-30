@@ -1,5 +1,24 @@
 # Faster .NET builds: executive report
 
+## Where graph setup time goes
+
+**Focus on evaluating projects, not sorting the graph.** In 80 full
+graph measurements, at least one project was being evaluated for a
+median **99.6%** of elapsed time. Only 1.4 ms typically fell outside
+those intervals. Parallel graph work can overlap evaluation, so this is
+not a breakdown of CPU time.
+
+![Unchanged discovery reused all 18 projects, local changes reused 17, and shared property changes required 18 fresh evaluations.](illustrations/graph.svg)
+
+**Without a previous plan**, stopping after items cut median paired
+discovery time by 16% and 24% in two runs. Those partial projects
+cannot execute targets. **With previous evaluations**, an unchanged
+graph took 2.5-3.1 ms to rediscover. Changing one dependency took
+66-89 ms. These are [graph-only results](results/README.md#graph-setup),
+not build times. The next question is whether we can finish evaluation
+only for projects that must execute, without doing the earlier passes
+twice. [Decision 016](decisions/016-graph-setup.md).
+
 ## Do we need to ask each project again?
 
 **Keep the SDK's rules, but let a parent read answers its dependencies
@@ -14,7 +33,7 @@ The [request phase](results/README.md#project-queries) improved even when
 the number of calls didn't. But graph setup still took **68-74%** of
 candidate time across the four sets of medians. This is **not** a full
 build: no restore, compilation or deployment. [Decision 015](decisions/015-project-queries.md)
-keeps the result-sharing idea and makes graph construction the next target.
+explains the result-sharing design.
 
 ## Recompile only the consumers whose code changes
 
