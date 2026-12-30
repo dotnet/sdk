@@ -6712,6 +6712,9 @@ class C
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
         [TestMethod]
+#pragma warning disable MSTEST0045 // The analysis does not observe cancellation, so a cooperative timeout would not end the test
+        [Timeout(15 * 60 * 1000)]
+#pragma warning restore MSTEST0045
         public async Task RecursiveLocalFunctionsInvokedFromNestedLoops_CompletesAsync()
         {
             // Recursive local functions, each called from several sites inside nested loops, used to make the
@@ -6877,6 +6880,105 @@ class C
                                 Collect(list.Element, ids, enums, map, knownEnums);
                             }
                         }
+                    }
+                }
+                """);
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
+        [TestMethod]
+        public async Task RecursiveLocalFunction_SeveralRecursiveCalls_OutArgumentIsKnownAsync()
+        {
+            // Several recursive calls stop the analysis early, but the first level of recursion is still analyzed.
+            await VerifyCSharpAnalyzerAsync("""
+                class C
+                {
+                    static bool Check()
+                    {
+                        void Assign(object next, out int value)
+                        {
+                            value = 3;
+                            if (next != null)
+                            {
+                                Assign(null, out value);
+                                Assign(null, out value);
+                            }
+                        }
+
+                        Assign(new object(), out int x);
+                        return x == 3;
+                    }
+                }
+                """,
+            GetCSharpResultAt(16, 16, "x == 3", "true"));
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
+        [TestMethod]
+        public async Task MutuallyRecursiveLocalFunctions_SeveralRecursiveCalls_OutArgumentIsKnownAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                class C
+                {
+                    static bool Check()
+                    {
+                        void A(object next, out int value)
+                        {
+                            value = 3;
+                            if (next != null)
+                            {
+                                B(null, out value);
+                                B(null, out value);
+                            }
+                        }
+
+                        void B(object next, out int value)
+                        {
+                            A(next, out value);
+                            A(next, out value);
+                        }
+
+                        A(new object(), out int x);
+                        return x == 3;
+                    }
+                }
+                """,
+            GetCSharpResultAt(22, 16, "x == 3", "true"));
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.NullAnalysis)]
+        [TestMethod]
+        public async Task MutuallyRecursiveLocalFunctions_SeveralRecursiveCalls_SecondLevelIsNotAnalyzedAsync()
+        {
+            // The recursion ends in the second call of 'B', within the default maximum call chain length. That call is
+            // skipped, because the cost of such recursion can grow exponentially, so 'x' is unknown.
+            await VerifyCSharpAnalyzerAsync("""
+                class C
+                {
+                    static bool Check()
+                    {
+                        void A(object first, object second, object third, out int value)
+                        {
+                            value = 3;
+                            if (first != null)
+                            {
+                                B(second, third, null, out value);
+                                B(second, third, null, out value);
+                            }
+                        }
+
+                        void B(object first, object second, object third, out int value)
+                        {
+                            value = 3;
+                            if (first != null)
+                            {
+                                A(second, third, null, out value);
+                                A(second, third, null, out value);
+                            }
+                        }
+
+                        A(new object(), new object(), new object(), out int x);
+                        return x == 3;
                     }
                 }
                 """);

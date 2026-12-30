@@ -2206,32 +2206,41 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             return false;
         }
 
-        private int CountActiveInvocations(IMethodSymbol invokedMethod, ImmutableHashSet<TAnalysisContext> methodsBeingAnalyzed)
+        /// <summary>
+        /// Indicates if the invoked lambda or local function is already on the interprocedural call stack, and any lambda or
+        /// local function is on it more than once.
+        /// </summary>
+        /// <param name="invokedMethod">Invoked lambda or local function.</param>
+        /// <param name="methodsBeingAnalyzed">Contexts on the call stack, including the current one.</param>
+        private static bool IsNestedRecursiveInvocation(IMethodSymbol invokedMethod, ImmutableHashSet<TAnalysisContext> methodsBeingAnalyzed)
         {
-            var count = SymbolEqualityComparer.Default.Equals(invokedMethod, DataFlowAnalysisContext.OwningSymbol) ? 1 : 0;
+            var isRecursive = false;
+            var hasRepeatedFunction = false;
+            using var functions = PooledHashSet<IMethodSymbol>.GetInstance(SymbolEqualityComparer.Default);
 
             foreach (var context in methodsBeingAnalyzed)
             {
-                if (SymbolEqualityComparer.Default.Equals(invokedMethod, context.OwningSymbol))
+                if (context.OwningSymbol is IMethodSymbol method && method.IsLambdaOrLocalFunctionOrDelegate())
                 {
-                    count++;
+                    isRecursive |= SymbolEqualityComparer.Default.Equals(method, invokedMethod);
+                    hasRepeatedFunction |= !functions.Add(method);
                 }
             }
 
-            return count;
+            return isRecursive && hasRepeatedFunction;
         }
 
         /// <summary>
         /// Indicates if the control flow graph being analyzed has no loops and at most one lambda, local function or delegate
         /// invocation. Recursion through such a method is a single chain of calls, so analyzing it up to the maximum call chain
-        /// length costs one analysis per level.
+        /// length costs one analysis per level. A delegate invocation counts as one, even if the delegate has several targets.
         /// </summary>
         private bool HasAtMostOneLambdaOrLocalFunctionCallAndNoLoops()
         {
             var hasInvocation = false;
             foreach (var block in DataFlowAnalysisContext.ControlFlowGraph.Blocks)
             {
-                if (IsBackEdge(block, block.FallThroughSuccessor) || IsBackEdge(block, block.ConditionalSuccessor))
+                if (block.FallThroughSuccessor?.IsBackEdge() == true || block.ConditionalSuccessor?.IsBackEdge() == true)
                 {
                     return false;
                 }
@@ -2252,9 +2261,6 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             }
 
             return true;
-
-            static bool IsBackEdge(BasicBlock source, ControlFlowBranch? branch)
-                => branch?.Destination is { } destination && destination.Ordinal <= source.Ordinal;
         }
 
         private TAbstractAnalysisValue PerformInterproceduralAnalysis(
@@ -2297,16 +2303,19 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             }
 
             // Bail out on a nested recursive call of a lambda or local function, i.e. when the invoked method is already on
-            // the interprocedural call stack more than once. The context-based check above does not catch recursion, because
-            // every recursive call carries a different analysis state and so creates a new context. Without this check, each
-            // recursive call site is re-analyzed up to the maximum call chain length, at every fixed-point iteration of every
-            // enclosing loop, which makes the cost grow exponentially with the number of recursive call sites.
-            // One recursive call is still analyzed: it often runs with a more precise argument state, e.g. a null argument
-            // that makes the recursive branch infeasible, so its effects on out/ref arguments and the return value are kept.
+            // the interprocedural call stack, and some lambda or local function is on it more than once. That does not have to
+            // be the invoked one, otherwise functions that call each other would only stop at the maximum call chain length.
+            // The context-based check above does not catch recursion, because every recursive call carries a different
+            // analysis state and so creates a new context. Without this check, each recursive call site is re-analyzed up to
+            // the maximum call chain length, at every fixed-point iteration of every enclosing loop, which makes the cost grow
+            // exponentially with the number of recursive call sites.
+            // One recursive call is still analyzed, unless another function on the stack is already repeated: it often runs
+            // with a more precise argument state, e.g. a null argument that makes the recursive branch infeasible, so its
+            // effects on out/ref arguments and the return value are kept.
             // For the same reason, deeper calls are analyzed up to the maximum call chain length when the caller cannot
             // multiply them, i.e. when this is its only such call and it has no loops.
             if (isLambdaOrLocalFunction &&
-                CountActiveInvocations(invokedMethod, currentMethodsBeingAnalyzed) > 1 &&
+                IsNestedRecursiveInvocation(invokedMethod, newMethodsBeingAnalyzed) &&
                 !HasAtMostOneLambdaOrLocalFunctionCallAndNoLoops())
             {
                 return ResetAnalysisDataAndReturnDefaultValue();
