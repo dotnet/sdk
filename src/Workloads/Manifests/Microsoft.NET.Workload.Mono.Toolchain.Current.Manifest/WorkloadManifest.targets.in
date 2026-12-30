@@ -40,14 +40,19 @@
     <PublishAotUsingRuntimePack Condition="'$(PublishAotUsingRuntimePack)' == ''">true</PublishAotUsingRuntimePack>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'browser-wasm' and '$(TargetFrameworkIdentifier)' == '.NETCoreApp'">
+  <PropertyGroup>
+    <_IsThreadedBrowserWorkload Condition="'$(RuntimeIdentifier)' == 'browser-threads-wasm' and '$(TargetsCurrent)' == 'true'">true</_IsThreadedBrowserWorkload>
+    <_IsBrowserWasmWorkload Condition="'$(RuntimeIdentifier)' == 'browser-wasm' or '$(_IsThreadedBrowserWorkload)' == 'true'">true</_IsBrowserWasmWorkload>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_IsBrowserWasmWorkload)' == 'true' and '$(TargetFrameworkIdentifier)' == '.NETCoreApp'">
     <_BrowserWorkloadNotSupportedForTFM Condition="$([MSBuild]::VersionLessThan($(TargetFrameworkVersion), '6.0'))">true</_BrowserWorkloadNotSupportedForTFM>
     <_BrowserWorkloadDisabled>$(_BrowserWorkloadNotSupportedForTFM)</_BrowserWorkloadDisabled>
 
     <_UsingBlazorOrWasmSdk Condition="'$(UsingMicrosoftNETSdkBlazorWebAssembly)' == 'true' or '$(UsingMicrosoftNETSdkWebAssembly)' == 'true'">true</_UsingBlazorOrWasmSdk>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'browser-wasm'">
+  <PropertyGroup Condition="'$(_IsBrowserWasmWorkload)' == 'true'">
     <WasmNativeWorkloadAvailable Condition="'$(TargetsCurrent)' == 'true'">$(WasmNativeWorkload12)</WasmNativeWorkloadAvailable>
     <WasmNativeWorkloadAvailable Condition="'$(TargetsNet11)' == 'true'">$(WasmNativeWorkload11)</WasmNativeWorkloadAvailable>
     <WasmNativeWorkloadAvailable Condition="'$(TargetsNet10)' == 'true'">$(WasmNativeWorkload10)</WasmNativeWorkloadAvailable>
@@ -60,9 +65,9 @@
   </PropertyGroup>
 
   <!-- Runtime feature defaults to trim unnecessary code -->
-  <Import Project="$(MSBuildThisFileDirectory)WasmFeatures.props" Condition="'$(RuntimeIdentifier)' == 'browser-wasm' or '$(RuntimeIdentifier)' == 'wasi-wasm'" />
+  <Import Project="$(MSBuildThisFileDirectory)WasmFeatures.props" Condition="'$(_IsBrowserWasmWorkload)' == 'true' or '$(RuntimeIdentifier)' == 'wasi-wasm'" />
 
-  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'browser-wasm' and '$(TargetFrameworkIdentifier)' == '.NETCoreApp'">
+  <PropertyGroup Condition="'$(_IsBrowserWasmWorkload)' == 'true' and '$(TargetFrameworkIdentifier)' == '.NETCoreApp'">
     <!-- Keep in sync with $(PropertiesThatTriggerRelinking) -->
     <_WasmNativeWorkloadNeeded Condition="
         '$(WasmEnableSIMD)' == 'false' or
@@ -88,7 +93,7 @@
     <UsingBrowserRuntimeWorkload Condition="'$(UsingBrowserRuntimeWorkload)' == ''">$(WasmNativeWorkloadAvailable)</UsingBrowserRuntimeWorkload>
 
     <!-- The ILCompiler packages only carry host bits. NativeAOT gets browser-wasm target bits from the NativeAOT runtime pack. -->
-    <PublishAotUsingRuntimePack Condition="'$(PublishAotUsingRuntimePack)' == '' and '$(PublishAot)' == 'true'">true</PublishAotUsingRuntimePack>
+    <PublishAotUsingRuntimePack Condition="'$(RuntimeIdentifier)' == 'browser-wasm' and '$(PublishAotUsingRuntimePack)' == '' and '$(PublishAot)' == 'true'">true</PublishAotUsingRuntimePack>
   </PropertyGroup>
 
   <!-- Mobile library mode support -->
@@ -105,7 +110,7 @@
     <UsingMobileWorkload>true</UsingMobileWorkload>
   </PropertyGroup>
 
-  <PropertyGroup Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(TargetFrameworkVersion)', '8.0')) and ('$(UsingMobileWorkload)' == 'true' or '$(RuntimeIdentifier)' == 'browser-wasm' or '$(RuntimeIdentifier)' == 'wasi-wasm')">
+  <PropertyGroup Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(TargetFrameworkVersion)', '8.0')) and ('$(UsingMobileWorkload)' == 'true' or '$(_IsBrowserWasmWorkload)' == 'true' or '$(RuntimeIdentifier)' == 'wasi-wasm')">
     <_MonoWorkloadTargetsMobile>true</_MonoWorkloadTargetsMobile>
   </PropertyGroup>
 
@@ -147,6 +152,11 @@
     <Warning Condition="@(NativeFileReference->Count()) > 0"
       Text="%40(NativeFileReference) is not empty, but the native references won't be linked in, because neither %24(WasmBuildNative), nor %24(RunAOTCompilation) are 'true'. NativeFileReference=@(NativeFileReference)" />
   </Target>
+
+  <ItemGroup Condition="'$(_IsThreadedBrowserWorkload)' == 'true' and '$(UsingBrowserRuntimeWorkload)' != 'true' and
+                        ('@(NativeFileReference)' != '' or '@(NativeLibrary)' != '' or '@(DirectPInvoke)' != '' or '@(DirectPInvokeList)' != '')">
+    <MissingWorkloadPack Include="Microsoft.NET.Runtime.WebAssembly.Sdk.${NetVersion}" Exclude="@(MissingWorkloadPack)" />
+  </ItemGroup>
 
   <Target Name="_ErrorWorkloadDisabledForTFMLessThan6" Condition="'$(_BrowserWorkloadNotSupportedForTFM)' == 'true'" BeforeTargets="Build">
     <Error Condition="'$(RunAOTCompilation)' == 'true'"
@@ -212,10 +222,10 @@
     <Import Project="Sdk.targets" Sdk="Microsoft.NET.Runtime.MonoTargets.Sdk.${NetVersion}" />
   </ImportGroup>
 
-  <!-- CoreCLR browser-wasm: only needs the WebAssembly.Sdk (build targets + emscripten).
+  <!-- CoreCLR Browser WebAssembly: only needs the WebAssembly.Sdk (build targets + emscripten).
        No MonoTargets.Sdk, no MonoAOTCompiler, no AOT.Cross pack — the SDK resolves
        the CoreCLR runtime pack and crossgen2 via its own KnownRuntimePack/KnownCrossgen2Pack. -->
-  <ImportGroup Condition="'$(TargetsCurrent)' == 'true' and '$(RuntimeIdentifier)' == 'browser-wasm' and '$(UsingBrowserRuntimeWorkload)' == 'true' and '$(UseMonoRuntime)' == 'false'">
+  <ImportGroup Condition="'$(TargetsCurrent)' == 'true' and '$(_IsBrowserWasmWorkload)' == 'true' and '$(UsingBrowserRuntimeWorkload)' == 'true' and '$(UseMonoRuntime)' == 'false'">
     <Import Project="Sdk.props" Sdk="Microsoft.NET.Runtime.WebAssembly.Sdk.${NetVersion}" />
     <Import Project="Sdk.targets" Sdk="Microsoft.NET.Runtime.WebAssembly.Sdk.${NetVersion}" />
   </ImportGroup>

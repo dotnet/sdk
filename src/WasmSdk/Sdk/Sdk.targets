@@ -92,7 +92,7 @@ Copyright (c) .NET Foundation. All rights reserved.
   <Target Name="_WasmResolvePublishDiagnostics"
           DependsOnTargets="ResolveAssemblyReferences"
           BeforeTargets="$(_WasmResolvePublishDiagnosticsBeforeTargets)"
-          Condition="'$(RuntimeIdentifier)' == 'browser-wasm' and '$(_WasmTargetingNET120OrLater)' == 'true'">
+          Condition="('$(RuntimeIdentifier)' == 'browser-wasm' or '$(RuntimeIdentifier)' == 'browser-threads-wasm') and '$(_WasmTargetingNET120OrLater)' == 'true'">
     <PropertyGroup>
       <_WasmPublishDiagnostics>false</_WasmPublishDiagnostics>
       <_WasmPublishDiagnostics Condition="@(ReferenceCopyLocalPaths->WithMetadataValue('Filename', 'OpenTelemetry')->WithMetadataValue('Extension', '.dll')->Count()) != 0">true</_WasmPublishDiagnostics>

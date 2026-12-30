@@ -14,6 +14,45 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
     {
         [TestMethod]
         [CoreMSBuildOnly]
+        [DataRow("browser-wasm")]
+        [DataRow("browser-threads-wasm")]
+        public void ProcessFrameworkReferences_SelectsBrowserRuntimePack(string runtimeIdentifier)
+        {
+            var testInstance = CreateAspNetSdkTestAsset("VanillaWasm", identifier: runtimeIdentifier);
+            // Supply the companion runtime graph entries independently of the SDK's runtime dependency version.
+            var runtimeGraphPath = Path.Combine(testInstance.Path, "testRuntimeGraph.json");
+            File.WriteAllText(runtimeGraphPath, """
+                {
+                  "runtimes": {
+                    "any": {},
+                    "browser": { "#import": ["any"] },
+                    "browser-wasm": { "#import": ["browser"] },
+                    "browser-threads-wasm": { "#import": ["browser"] }
+                  }
+                }
+                """);
+
+            var command = new MSBuildCommand(testInstance, "ProcessFrameworkReferences");
+            command.WithWorkingDirectory(testInstance.TestRoot);
+            var result = ExecuteCommandWithoutRestore(command,
+                $"-p:RuntimeIdentifier={runtimeIdentifier}",
+                $"-p:RuntimeIdentifierGraphPath={runtimeGraphPath}",
+                "-p:WasmBuildNative=false",
+                "-p:PublishReadyToRun=false",
+                "-getProperty:UsingMicrosoftNETSdkStaticWebAssets",
+                "-getItem:RuntimePack");
+            result.Should().Pass();
+
+            using var output = JsonDocument.Parse(result.StdOut);
+            output.RootElement.GetProperty("Properties").GetProperty("UsingMicrosoftNETSdkStaticWebAssets")
+                .GetString().Should().Be("true");
+            output.RootElement.GetProperty("Items").GetProperty("RuntimePack").EnumerateArray()
+                .Select(pack => pack.GetProperty("Identity").GetString()).Should()
+                .Equal($"Microsoft.NETCore.App.Runtime.{runtimeIdentifier}");
+        }
+
+        [TestMethod]
+        [CoreMSBuildOnly]
         [DataRow("browser-wasm", null, true)]
         [DataRow("browser-wasm", "true", true)]
         [DataRow("browser-wasm", "false", false)]
