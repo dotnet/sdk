@@ -110,6 +110,28 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
 
         [TestMethod]
         [CoreMSBuildOnly]
+        [DataRow("net12.0", "false", "false")]
+        [DataRow("net11.0", "true", "true")]
+        public void EnableDiagnostics_RequiresWasmToolsOnlyForMono(string targetFramework, string useMonoRuntime, string requiresWorkload)
+        {
+            var testInstance = CreateAspNetSdkTestAsset("VanillaWasm", identifier: targetFramework);
+            var result = new DotnetCommand(Log, "msbuild")
+                .WithWorkingDirectory(testInstance.TestRoot)
+                .Execute($"-p:TargetFramework={targetFramework}", "-p:EnableDiagnostics=true",
+                    "-p:WasmNativeWorkload12=false", "-p:WasmNativeWorkload11=false",
+                    "-p:WasmBuildNative=false", "-p:RunAOTCompilation=false", "-p:WasmRunWasmOpt=false",
+                    "-getProperty:UseMonoRuntime,WasmNativeWorkloadAvailable,UsingBrowserRuntimeWorkload");
+            result.Should().Pass();
+
+            using var document = JsonDocument.Parse(result.StdOut!);
+            var properties = document.RootElement.GetProperty("Properties");
+            properties.GetProperty("UseMonoRuntime").GetString().Should().Be(useMonoRuntime, StringComparison.OrdinalIgnoreCase);
+            properties.GetProperty("WasmNativeWorkloadAvailable").GetString().Should().Be("false");
+            properties.GetProperty("UsingBrowserRuntimeWorkload").GetString().Should().Be(requiresWorkload);
+        }
+
+        [TestMethod]
+        [CoreMSBuildOnly]
         [DataRow(null, false, "true", "true")]
         [DataRow("false", false, "false", "false")]
         // Setting the property from the project body must take effect (dotnet/sdk#55489): the defaults are
