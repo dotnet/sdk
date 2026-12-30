@@ -582,6 +582,11 @@ Copyright (c) .NET Foundation. All rights reserved.
                                     Value="$(_DataSetXmlSerializationSupport)"
                                     Trim="true" />
 
+    <RuntimeHostConfigurationOption Include="System.Diagnostics.ActivitySource.IsSupported"
+                                    Condition="'$(ActivitySourceSupport)' != ''"
+                                    Value="$(ActivitySourceSupport)"
+                                    Trim="true" />
+
     <RuntimeHostConfigurationOption Include="System.Diagnostics.Debugger.IsSupported"
                                     Condition="'$(DebuggerSupport)' != ''"
                                     Value="$(DebuggerSupport)"
