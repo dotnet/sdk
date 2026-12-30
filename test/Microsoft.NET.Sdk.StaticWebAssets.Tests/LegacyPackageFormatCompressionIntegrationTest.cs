@@ -25,16 +25,7 @@ namespace Microsoft.NET.Sdk.StaticWebAssets.Tests
         [TestMethod]
         public void Build_PackageWithPropsFormat_CompressesFingerprintedRoutes()
         {
-            ProjectDirectory = CreateAspNetSdkTestAsset("RazorAppWithPackageAndP2PReference")
-                .WithProjectChanges((project, document) =>
-                {
-                    if (Path.GetFileName(project) == $"{PackageId}.csproj")
-                    {
-                        document.Root!.Add(new XElement("PropertyGroup",
-                            new XElement("_UseJsonManifestPackaging", "false"),
-                            new XElement("StaticWebAssetsFingerprintContent", "true")));
-                    }
-                });
+            ProjectDirectory = CreatePropsFormatProjectDirectory();
 
             EnsureLocalPackagesExists();
 
@@ -48,7 +39,45 @@ namespace Microsoft.NET.Sdk.StaticWebAssets.Tests
             ExecuteCommand(build).Should().Pass();
 
             var intermediateOutputPath = build.GetIntermediateDirectory(DefaultTfm, "Debug").ToString();
-            var packageEndpoints = LoadEndpointsManifest(intermediateOutputPath)
+            AssertFingerprintedRoutesAreNegotiated(intermediateOutputPath, "staticwebassets.build.endpoints.json");
+        }
+
+        // Publish takes a separate path from build: it reloads the assets from the build manifest and defines the
+        // compressed endpoints again. The linked issue was reported against published output, so cover it too.
+        [TestMethod]
+        public void Publish_PackageWithPropsFormat_CompressesFingerprintedRoutes()
+        {
+            ProjectDirectory = CreatePropsFormatProjectDirectory();
+
+            EnsureLocalPackagesExists();
+
+            var restore = CreateRestoreCommand(ProjectDirectory, "AppWithPackageAndP2PReference");
+            ExecuteCommand(restore).Should().Pass();
+
+            var publish = CreatePublishCommand(ProjectDirectory, "AppWithPackageAndP2PReference");
+            ExecuteCommand(publish).Should().Pass();
+
+            var intermediateOutputPath = publish.GetIntermediateDirectory(DefaultTfm, "Debug").ToString();
+            AssertFingerprintedRoutesAreNegotiated(intermediateOutputPath, "staticwebassets.publish.endpoints.json");
+        }
+
+        private TestAsset CreatePropsFormatProjectDirectory()
+        {
+            return CreateAspNetSdkTestAsset("RazorAppWithPackageAndP2PReference")
+                .WithProjectChanges((project, document) =>
+                {
+                    if (Path.GetFileName(project) == $"{PackageId}.csproj")
+                    {
+                        document.Root!.Add(new XElement("PropertyGroup",
+                            new XElement("_UseJsonManifestPackaging", "false"),
+                            new XElement("StaticWebAssetsFingerprintContent", "true")));
+                    }
+                });
+        }
+
+        private static void AssertFingerprintedRoutesAreNegotiated(string intermediateOutputPath, string endpointsManifestFileName)
+        {
+            var packageEndpoints = LoadEndpointsManifest(intermediateOutputPath, endpointsManifestFileName)
                 .Where(e => e.Route.StartsWith($"_content/{PackageId}/", StringComparison.Ordinal))
                 .ToArray();
 
@@ -72,9 +101,9 @@ namespace Microsoft.NET.Sdk.StaticWebAssets.Tests
             }
         }
 
-        private static StaticWebAssetEndpoint[] LoadEndpointsManifest(string intermediateOutputPath)
+        private static StaticWebAssetEndpoint[] LoadEndpointsManifest(string intermediateOutputPath, string endpointsManifestFileName)
         {
-            var path = Path.Combine(intermediateOutputPath, "staticwebassets.build.endpoints.json");
+            var path = Path.Combine(intermediateOutputPath, endpointsManifestFileName);
             var manifest = JsonSerializer.Deserialize<StaticWebAssetEndpointsManifest>(
                 File.ReadAllBytes(path),
                 StaticWebAssetsJsonSerializerContext.Default.StaticWebAssetEndpointsManifest);
