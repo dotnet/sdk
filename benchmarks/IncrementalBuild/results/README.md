@@ -7,6 +7,7 @@ series**, not across sections.
 
 | Question | What the clock includes |
 | --- | --- |
+| [Can we skip recompiling consumers?](#compiler-fanout) | In-memory Roslyn consumer work, including relinking. Not SDK wall time. |
 | [What work repeats across projects?](#sharing-project-setup) | Offline task allocations and evaluation structure, not timings. |
 | [Does scheduling help first use?](#ordinary-build-scheduler) | Alternating ordinary CLI builds with empty output trees; a separate cohort starts fresh build and compiler processes. |
 | [Can ordinary builds skip work?](#ordinary-sdk-and-msbuild) | Real SDK targets and matched MSBuild engines, without FastBuild. |
@@ -21,6 +22,56 @@ In the raw web and build CSVs, `-1` is first use, `0` is warmup and positive
 rounds make up the warm results. **Through** times already include build
 time. Don't add the columns. To isolate startup, subtract the two times
 *in each row* before computing a percentile.
+
+## Compiler fanout
+
+**Keep the relinking experiment. Reject lookup-only pruning for production.**
+One producer, 16 independent consumers, 50 C# files each. The
+[probe](../Offline/Fanout.cs) runs the installed Roslyn compiler twice:
+once for all consumers, once for the predicted subset, updating debug
+records on the others. [Ten pairs per edit](fanout.csv), alternating
+order, excluding round 0. Medians in milliseconds. Wins count individual
+pairs, not the ratio of medians.
+
+| Change | Recompile / relink | Changed method IL | Full | Selective | Wins |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Unused public method | 0 / 16 | 0 | 275.8 | 1.4 | 10/10 |
+| Constant used in one library | 1 / 15 | 50 | 260.4 | 17.3 | 10/10 |
+| Better `Add` for a collection initializer | 1 / 15 | 1 | 296.1 | 18.3 | 10/10 |
+| Better overload of a method everyone calls | 16 / 0 | 800 | 273.3 | 249.3 | 4/10 |
+| Constant used everywhere | 16 / 0 | 800 | 236.2 | 255.0 | 6/10 |
+
+All 800 measured consumer comparisons matched on implementation DLL,
+portable PDB, reference DLL and emit diagnostics. **460** used the
+relinker. Each measured edit also executed 800 `Run` calls in an isolated
+load context (40,000 total). We compared the implicit call's emitted
+method, not its runtime side effects. Raw IL byte differences are a
+description of this fixed-shape fixture, not a general equivalence test.
+
+**Costs and noise.** SDK 11.0.101, Linux. Each scenario starts from the
+same initial products. Both paths reuse parsed consumer trees and framework
+metadata. Timings include creating the updated reference and consumer
+compilations, emitting into memory, and on the selective path computing
+the symbol difference and relinking. They exclude the initial build,
+**113.3 ms** of one-time lookup indexing, producer compilation, verification,
+disk I/O, SDK, and application startup. Warm process; no analyzer or generator
+cost in the timed graph. The driver compilation reported CS1701 for Roslyn's
+runtime references. Selective samples ranged from 0.8-3.3 ms for unused
+methods and 138-440 ms for shared constants. No consistent gain when every
+consumer recompiled. Don't extrapolate this to cold builds.
+
+**The negative results matter.** The `Add` case had no `Add` token in any
+consumer. Roslyn's bound invocation found the one affected library. A newly
+preferred obsolete overload produced 800 CS0619 errors across the 16
+predicted consumers. Separately, an incremental generator counted methods
+on the producer. The unused addition changed its generated code despite
+zero matching consumer lookups. The probe requires that counterexample.
+
+In a separate direct `csc` check, an unused method addition matched both
+on-disk DLL and PDB after in-memory relinking. Changing a consumed constant
+matched the PDB **but not the DLL**. The comparison left the inputs
+unchanged. [Try it on existing artifacts](../README.md#inspect-repeated-work-offline)
+or read [Decision 014](../decisions/014-compiler-fanout.md).
 
 ## Sharing project setup
 

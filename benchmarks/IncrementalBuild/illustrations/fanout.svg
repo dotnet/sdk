@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="372" viewBox="0 0 900 372" role="img" aria-labelledby="title desc">
+  <title id="title">One producer, sixteen consumer assemblies</title>
+  <desc id="desc">The unused API case relinked all sixteen consumers. An isolated constant or implicit Add overload required one recompilation. With a widely used overload or shared constant all sixteen compiled. Only the consumer stage is timed.</desc>
+  <style>
+    text { font: 17px system-ui,sans-serif; fill: #e8eef8 }
+    .label { font-size: 14px; fill: #b6c9e1; font-weight: 600 }
+    .stat { font-weight: 700; text-anchor: end; font-variant-numeric: tabular-nums }
+    .link { fill: #59dcc0 }
+    .compile { fill: #ffbf72 }
+    @media (prefers-reduced-motion: no-preference) {
+      .wave { animation: scan 2s ease-in-out 2 }
+      @keyframes scan { from { transform: translateX(0) } to { transform: translateX(382px) } }
+    }
+  </style>
+  <defs>
+    <path id="row" d="M0 0h18v22H0z M24 0h18v22H24z M48 0h18v22H48z M72 0h18v22H72z M96 0h18v22H96z M120 0h18v22H120z M144 0h18v22H144z M168 0h18v22H168z M192 0h18v22H192z M216 0h18v22H216z M240 0h18v22H240z M264 0h18v22H264z M288 0h18v22H288z M312 0h18v22H312z M336 0h18v22H336z M360 0h18v22H360z"/>
+  </defs>
+  <rect width="900" height="372" rx="18" fill="#101c30"/>
+  <text x="30" y="40" style="font-size:24px;font-weight:700">How far does one public edit travel?</text>
+  <text x="870" y="39" text-anchor="end" class="label">ROSLYN  /  IN-MEMORY PROBE</text>
+  <text x="30" y="82" class="label">PRODUCER EDIT</text>
+  <text x="256" y="82" class="label">16 CONSUMERS</text>
+  <text x="751" y="82" class="label" text-anchor="end">FULL</text>
+  <text x="870" y="82" class="label" text-anchor="end">SELECTIVE</text>
+  <g transform="translate(0 99)">
+    <text x="30" y="17">Unused method</text>
+    <use href="#row" x="256" class="link"/>
+    <text x="751" y="17" class="stat">275.8 ms</text><text x="870" y="17" class="stat link">1.4 ms</text>
+    <text x="30" y="61">One library's constant</text>
+    <use href="#row" x="256" y="44" class="link"/><rect x="256" y="44" width="18" height="22" class="compile"/>
+    <text x="751" y="61" class="stat">260.4 ms</text><text x="870" y="61" class="stat link">17.3 ms</text>
+    <text x="30" y="105">Implicit Add overload</text>
+    <use href="#row" x="256" y="88" class="link"/><rect x="280" y="88" width="18" height="22" class="compile"/>
+    <text x="751" y="105" class="stat">296.1 ms</text><text x="870" y="105" class="stat link">18.3 ms</text>
+    <text x="30" y="149">Widely used overload</text>
+    <use href="#row" x="256" y="132" class="compile"/>
+    <text x="751" y="149" class="stat">273.3 ms</text><text x="870" y="149" class="stat">249.3 ms</text>
+    <text x="30" y="193">Shared constant</text>
+    <use href="#row" x="256" y="176" class="compile"/>
+    <text x="751" y="193" class="stat">236.2 ms</text><text x="870" y="193" class="stat">255.0 ms</text>
+    <path class="wave" d="M252 -6v210" stroke="#edfaff" opacity=".6" stroke-width="2"/>
+  </g>
+  <rect class="link" x="30" y="324" width="14" height="14"/>
+  <text x="54" y="337" class="label">Relink DLL + PDB</text>
+  <rect class="compile" x="225" y="324" width="14" height="14"/>
+  <text x="249" y="337" class="label">Recompile</text>
+  <text x="870" y="337" text-anchor="end" class="label">Medians of 10 pairs per edit · excludes producer and SDK</text>
+</svg>

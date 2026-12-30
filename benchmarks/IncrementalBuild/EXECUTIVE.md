@@ -1,5 +1,29 @@
 # Faster .NET builds: executive report
 
+## Recompile only the consumers whose code changes
+
+**The biggest new result is inside Roslyn's compilation workload, not
+MSBuild scheduling.** Adding an unused public method changed every
+consumer DLL and PDB but **none of their method bodies**. The debugger
+records which reference assemblies were used. We can update those
+records and the resulting file identities without compiling the code again.
+
+![With sixteen consumers, an unused method needed zero recompiles, a local constant or implicit Add needed one, and a shared constant needed all sixteen.](illustrations/fanout.svg)
+
+The [shadow experiment](results/README.md#compiler-fanout) reproduced
+**460 consumer DLL/PDB pairs byte for byte without recompiling them on
+the selective path**. We still compiled everything independently to check.
+Median time for the 16 consumers fell from **275.8 to 1.4 ms** for the
+unused method. The shared constant changed 800 methods and the selective
+median was slower. These are **in-memory consumer times**, not SDK builds.
+
+**Don't ship this predictor.** A real source generator changed a method
+that the lookup index predicted was unaffected. The next investment is
+compiler-owned dependency tracking, including implicit calls and generator
+inputs. [Decision 014](decisions/014-compiler-fanout.md) explains why.
+
+## First run still misses the goal
+
 **Ordinary builds now have a separate [MSBuild scheduler experiment](https://github.com/dotnet/msbuild/commit/366acf9f2d8894aff047f24c09efcf8018de06f9).**
 On a fresh 1,000-project build with no running build or compiler server,
 time through verified exit fell from **116.30 to 100.75 seconds** in one
@@ -166,7 +190,7 @@ session, not a faster cold CLI. Both build real files and launch a new app.
 | A. Compile the build plan | Capture SDK compiler actions, references and destinations once | Plans across restarts, arbitrary targets and Precompute integration |
 | B. Persistent workspace | One resident session, indexed outputs, change journal, stdin protocol | Shared IDE/CLI service, durable snapshots and multiple writers |
 | C. Different output contracts | Runnable Debug files, optional common output, watch and restart | Live deltas in the app, full build/pack/publish compatibility |
-| D. Incremental Roslyn | Reference-byte pruning and shared compiler, separate delta feasibility experiment | Semantic lookup tracking and reusing binding, lowering and IL |
+| D. Incremental Roslyn | Byte-exact relinking in a shadow experiment, plus reference-byte pruning in FastBuild | Complete compiler lookup and generator dependencies, reusing binding and lowering |
 | E. Migration | Source grouping tool, mutation checks and SDK rebuild comparison | Automated migration of SDK tasks, packages and custom extensions |
 
 ## What's not solved
@@ -175,9 +199,9 @@ session, not a faster cold CLI. Both build real files and launch a new app.
   process-cold CLI comparison use different engines and server lifetimes.
   The scheduler avoids repeated searches, not the underlying evaluations,
   target executions or compilations. No general cold-build win yet.
-- **Public changes:** adding an unused public method and changing an inlined
-  constant both recompile all 18 projects. Only the latter changes the
-  calculation. We cannot safely skip consumers based on yesterday's calls.
+- **Public changes:** the existing SDK and FastBuild still recompile all
+  18 projects for both edits. The compiler experiment above has a different
+  workload and is not enabled in either path.
 - **Compatibility:** the [targeted set](results/README.md#existing-applications-and-package-checks)
   went from 0/10 to 10/10 accelerated, including Contoso Crafts and a real
   console sample retargeted to .NET 11. This isn't an ecosystem coverage
@@ -190,7 +214,7 @@ session, not a faster cold CLI. Both build real files and launch a new app.
 | --- | --- | --- |
 | Address first use without migration | Repeat cold measurements in reverse order, then cut first verified run below 40 seconds on the original 1,000-project graph | Preserve all assembly identities. Compare complete output trees and measure scheduler CPU separately. |
 | Prototype live updates | Under 50 ms p95 from save until a running app observes an eligible edit | Separate from durable builds; unsupported edits must restart or fail explicitly. |
-| Validate Roslyn dependency predictions in shadow mode | Identify reusable work on unused additions without missing a single affected lookup | Still compile all consumers; compare diagnostics and behavior including overloads and inlined constants. |
+| Move dependency recording into Roslyn | Predict changed outputs and diagnostics on real package and generator graphs; account for initial indexing | Keep the full compiler oracle. Any unknown generator input forces rerun. |
 | Try larger repositories | Measure coverage, memory and edit latency on multi-project, package-heavy services | Report the fallback reasons; don't generalize template speedups. |
 
 **Update rule:** after each measured iteration, update the decision, results,

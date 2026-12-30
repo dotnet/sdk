@@ -306,6 +306,9 @@ bash "$probe" "$sdk" "$ref" census "$log" \
   ResolvePackageFileConflicts.References ResolveAssemblyReference.AssemblyFiles
 bash "$probe" "$sdk" "$ref" conflicts /path/to/Microsoft.NET.Build.Tasks.dll "$log"
 bash "$probe" "$sdk" "$ref" plans /path/to/msbuild 18
+bash "$probe" "$sdk" "$ref" fanout 10 > fanout.csv
+bash "$probe" "$sdk" "$ref" verify-relink before/ref/Producer.dll after/ref/Producer.dll \
+  before/Consumer.dll after/Consumer.dll
 ```
 
 - [Census](Offline/Census.cs) counts logged parameter events, items and
@@ -323,6 +326,18 @@ bash "$probe" "$sdk" "$ref" plans /path/to/msbuild 18
   It runs the candidate plan on the installed evaluator's declarations,
   checks override order, then adds a generated import and requires a miss.
   It runs no targets. Use small counts: projects live in one collection.
+- [Fanout](Offline/Fanout.cs) compares full and selective in-memory
+  Roslyn compilation of 16 libraries. Round zero is warmup. It checks
+  exact binaries, diagnostics and runtime values, and includes an expected
+  counterexample to lookup-only pruning. [Results](results/README.md#compiler-fanout).
+- [Verify-relink](Offline/VerifyRelink.cs) compares **your existing artifacts**
+  without loading them as code or writing them. Supply the actual producer
+  references passed to Csc and the consumer DLLs with adjacent portable
+  PDBs. Save both versions from the same build path, with one changed
+  dependency. Use trusted, unsigned deterministic outputs with SHA256
+  external PDBs. Exit 0 means both files match, 1 means a mismatch and 2
+  means no usable comparison. This does not check diagnostics or establish
+  whether a future compilation can be skipped.
 
 See [what these probes establish](results/README.md#sharing-project-setup).
 
@@ -420,5 +435,6 @@ fallbacks, not just wins.
 - [011: Index the ordinary scheduler, not project outputs](decisions/011-scheduler.md)
 - [012: Compare engine and target profiles independently](decisions/012-paired-profiles.md)
 - [013: Share decisions, not mutable project state](decisions/013-shared-work.md)
+- [014: Separate compiler dependencies from debug provenance](decisions/014-compiler-fanout.md)
 
 See the [benchmark ledger](results/README.md) for raw data and tradeoffs.
