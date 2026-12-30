@@ -227,15 +227,26 @@ namespace Microsoft.NET.Build.Tasks
 
             HashSet<string> unrecognizedRuntimeIdentifiers = new(StringComparer.OrdinalIgnoreCase);
 
+            bool canTargetWindows = EnableWindowsTargeting || RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
+            var directTargetingPackVersions = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var knownFrameworkReference in knownFrameworkReferencesForTargetFramework)
+            {
+                if ((!knownFrameworkReference.IsWindowsOnly || canTargetWindows) &&
+                    frameworkReferenceMap.TryGetValue(knownFrameworkReference.Name, out ITaskItem? frameworkReference) &&
+                    !directTargetingPackVersions.ContainsKey(knownFrameworkReference.TargetingPackName))
+                {
+                    directTargetingPackVersions.Add(knownFrameworkReference.TargetingPackName,
+                        GetTargetingPackVersion(knownFrameworkReference, frameworkReference, GetRequestedRuntimeFrameworkVersion(frameworkReference)));
+                }
+            }
+
             bool windowsOnlyErrorLogged = false;
             foreach (var knownFrameworkReference in knownFrameworkReferencesForTargetFramework)
             {
                 frameworkReferenceMap.TryGetValue(knownFrameworkReference.Name, out ITaskItem? frameworkReference);
 
                 // Handle Windows-only frameworks on non-Windows platforms
-                if (knownFrameworkReference.IsWindowsOnly &&
-                    !RuntimeInformation.IsOSPlatform(OSPlatform.Windows) &&
-                    !EnableWindowsTargeting)
+                if (knownFrameworkReference.IsWindowsOnly && !canTargetWindows)
                 {
                     // It is an error to reference the framework from non-Windows
                     if (!windowsOnlyErrorLogged && frameworkReference != null)
@@ -280,19 +291,11 @@ namespace Microsoft.NET.Build.Tasks
                 targetingPack.SetMetadata(MetadataKeys.PackageConflictPreferredPackages, string.Join(";", preferredPackages));
 
                 string? requestedRuntimeFrameworkVersion = GetRequestedRuntimeFrameworkVersion(frameworkReference);
-                string? targetingPackVersion = frameworkReference?.GetMetadata("TargetingPackVersion");
-                if (string.IsNullOrEmpty(targetingPackVersion))
-                {
-                    targetingPackVersion = knownFrameworkReference.TargetingPackVersion;
-                    if (frameworkReference != null &&
-                        knownFrameworkReference.HasSharedRuntimeFramework &&
-                        knownFrameworkReference.TargetFramework.Framework.Equals(FrameworkConstants.FrameworkIdentifiers.NetCoreApp, StringComparison.OrdinalIgnoreCase) &&
-                        knownFrameworkReference.TargetFramework.Version.Major >= 6 &&
-                        !string.IsNullOrEmpty(requestedRuntimeFrameworkVersion))
-                    {
-                        targetingPackVersion = requestedRuntimeFrameworkVersion;
-                    }
-                }
+                string targetingPackVersion = frameworkReference != null
+                    ? GetTargetingPackVersion(knownFrameworkReference, frameworkReference, requestedRuntimeFrameworkVersion)
+                    : directTargetingPackVersions.TryGetValue(knownFrameworkReference.TargetingPackName, out string? directVersion)
+                        ? directVersion
+                        : knownFrameworkReference.TargetingPackVersion;
 
                 //  Look up targeting pack version from workload manifests if necessary
                 targetingPackVersion = GetResolvedPackVersion(knownFrameworkReference.TargetingPackName, targetingPackVersion);
@@ -1280,6 +1283,28 @@ namespace Microsoft.NET.Build.Tasks
             return TargetLatestRuntimePatchIsDefault
                 ? RuntimePatchRequest.UseDefaultVersionWithLatestRuntimePack
                 : RuntimePatchRequest.UseDefaultVersion;
+        }
+
+        private static string GetTargetingPackVersion(
+            KnownFrameworkReference knownFrameworkReference,
+            ITaskItem frameworkReference,
+            string? requestedRuntimeFrameworkVersion)
+        {
+            string targetingPackVersion = frameworkReference.GetMetadata("TargetingPackVersion");
+            if (!string.IsNullOrEmpty(targetingPackVersion))
+            {
+                return targetingPackVersion;
+            }
+
+            if (knownFrameworkReference.HasSharedRuntimeFramework &&
+                knownFrameworkReference.TargetFramework.Framework.Equals(FrameworkConstants.FrameworkIdentifiers.NetCoreApp, StringComparison.OrdinalIgnoreCase) &&
+                knownFrameworkReference.TargetFramework.Version.Major >= 6 &&
+                !string.IsNullOrEmpty(requestedRuntimeFrameworkVersion))
+            {
+                return requestedRuntimeFrameworkVersion;
+            }
+
+            return knownFrameworkReference.TargetingPackVersion;
         }
 
         private string? GetRequestedRuntimeFrameworkVersion(ITaskItem? frameworkReference)

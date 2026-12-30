@@ -504,6 +504,54 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
         }
 
         [TestMethod]
+        [DataRow("", "8.0.5")]
+        [DataRow("8.0.6", "8.0.6")]
+        public void It_reuses_the_direct_reference_version_for_a_shared_targeting_pack(string targetingPackVersion, string expectedVersion)
+        {
+            var task = CreateTask(new TaskConfiguration
+            {
+                TargetFrameworkVersion = "8.0",
+                FrameworkReferences = new[]
+                {
+                    new MockTaskItem("Microsoft.WindowsDesktop.App.WPF", new Dictionary<string, string>
+                    {
+                        ["TargetingPackVersion"] = targetingPackVersion
+                    })
+                },
+                KnownFrameworkReferences = new[]
+                {
+                    CreateDesktopReference("Microsoft.WindowsDesktop.App", ""),
+                    CreateDesktopReference("Microsoft.WindowsDesktop.App.WPF", "WPF"),
+                    CreateDesktopReference("Microsoft.WindowsDesktop.App.WindowsForms", "WindowsForms")
+                },
+                RuntimeFrameworkVersion = "8.0.5"
+            });
+            task.EnableWindowsTargeting = true;
+
+            task.Execute().Should().BeTrue();
+            Assert.IsNotNull(task.TargetingPacks);
+            task.TargetingPacks.Select(pack => (pack.ItemSpec, pack.GetMetadata(MetadataKeys.NuGetPackageVersion))).Should().BeEquivalentTo(
+                new[]
+                {
+                    ("Microsoft.WindowsDesktop.App", expectedVersion),
+                    ("Microsoft.WindowsDesktop.App.WPF", expectedVersion),
+                    ("Microsoft.WindowsDesktop.App.WindowsForms", expectedVersion)
+                });
+            var download = task.PackagesToDownload.Should().ContainSingle().Which;
+            download.ItemSpec.Should().Be("Microsoft.WindowsDesktop.App.Ref");
+            download.GetMetadata(MetadataKeys.Version).Should().Be(expectedVersion);
+
+            static MockTaskItem CreateDesktopReference(string name, string profile) =>
+                CreateKnownFrameworkReference(name, "net8.0", "8.0.23", additionalMetadata: new Dictionary<string, string>
+                {
+                    [MetadataKeys.RuntimeFrameworkName] = "Microsoft.WindowsDesktop.App",
+                    ["TargetingPackName"] = "Microsoft.WindowsDesktop.App.Ref",
+                    ["IsWindowsOnly"] = "true",
+                    [MetadataKeys.Profile] = profile
+                });
+        }
+
+        [TestMethod]
         [DataRow(false)] // Without target platform
         [DataRow(true)]  // With target platform
         public void It_resolves_AspNetCore_FrameworkReferences(bool withTargetPlatform)
