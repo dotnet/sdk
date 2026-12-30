@@ -7,6 +7,7 @@ series**, not across sections.
 
 | Question | What the clock includes |
 | --- | --- |
+| [What work repeats across projects?](#sharing-project-setup) | Offline task allocations and evaluation structure, not timings. |
 | [Does scheduling help first use?](#ordinary-build-scheduler) | Alternating ordinary CLI builds with empty output trees; a separate cohort starts fresh build and compiler processes. |
 | [Can ordinary builds skip work?](#ordinary-sdk-and-msbuild) | Real SDK targets and matched MSBuild engines, without FastBuild. |
 | [Does it work across project boundaries?](#multi-project-blazor) | Shared library, Razor component and constant edits through a verified response in a 20-project app. |
@@ -20,6 +21,73 @@ In the raw web and build CSVs, `-1` is first use, `0` is warmup and positive
 rounds make up the warm results. **Through** times already include build
 time. Don't add the columns. To isolate startup, subtract the two times
 *in each row* before computing a percentile.
+
+## Sharing project setup
+
+![Two independent candidates reuse reference uniqueness and target ordering, not project outputs.](../illustrations/shared-work.svg)
+
+**Discovery.** The archived `--no-restore` [no-op](inputs-noop.csv) and
+[shared edit](inputs-body.csv) binlogs gave the same counts for these
+parameters. Each row below describes **one** log. The [census](../Offline/Census.cs)
+includes item order and logged custom metadata. Missing events are not
+empty lists. Identical inputs to one parameter do not imply equal results.
+
+| Task input | Events | Items | Distinct lists |
+| --- | ---: | ---: | ---: |
+| ResolvePackageFileConflicts.References | 18 | 3,168 | 1 |
+| ResolveAssemblyReference.Assemblies | 18 | 3,168 | 1 |
+| ResolveAssemblyReference.AssemblyFiles | 17 | 33 | 2 |
+| ProcessFrameworkReferences.KnownFrameworkReferences | 18 | 828 | 1 |
+| ResolvePackageFileConflicts.PreferredPackages | 18 | 774 | 1 |
+
+**SDK experiment.** [Eight fresh-process replays](conflict-replay.csv),
+in execution order. Each replay ran all 18 conflict tasks serially against
+one mock engine. `GC.GetAllocatedBytesForCurrentThread` around `Execute`
+excludes log decoding, task construction and output hashing. Units below
+are **bytes per 18 calls**, not peak memory, CPU or time.
+
+| Input | First in pair | Control | Candidate | Fewer bytes |
+| --- | --- | ---: | ---: | ---: |
+| No-op | Control | 10,918,856 | 9,965,712 | 953,144 |
+| No-op | Candidate | 10,925,048 | 9,971,904 | 953,144 |
+| Body | Control | 10,949,672 | 9,971,904 | 977,768 |
+| Body | Candidate | 10,918,856 | 9,965,712 | 953,144 |
+
+Control `9fd875ccff` and [candidate](https://github.com/dotnet/sdk/commit/f852e42ac6d675e654a149a4fb4cf00ee0ea07f0)
+used the corresponding conflict sources and common helpers compiled with
+the installed SDK 11.0.101 compiler, English resource strings from the
+repository and the same MSBuild/NuGet dependencies. These were isolated
+assemblies, not redist builds. Both compilations emitted CS1701 for the
+NuGet.Versioning runtime reference. All rows matched on the four ordered
+output lists with custom metadata, 522 logged messages and zero warnings.
+Separate probes checked changed `HintPath`, `Private`, aliases and a
+same-name assembly collision. This does not validate all packages,
+localizations, relative paths, .NET Framework or concurrent workers.
+
+**MSBuild experiment.** In the archived profiles, target evaluation
+accounted for 347 of 876 ms (no-op) and 321 of 889 ms (edit). Property
+evaluation took 375 and 311 ms respectively. Both TSVs report 17 samples
+in the total row. These are instrumented aggregate durations, not savings
+available on the critical path.
+
+Separately, the [evaluation probe](../Offline/TargetPlans.cs) used one
+collection, 18 minimal C# projects, one outer restore evaluation, 18
+inner restore evaluations and 18 build evaluations. No NuGet execution,
+package graph or worker boundaries. It compiled the candidate ordering
+class against the installed engine, **not the patched evaluator**.
+
+| Evaluations | Plan matches after first | Declarations | Overrides | Active targets | Active with hooks |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 37 | 36 | 19,684 | 333 | 19,351 | 4,329 |
+
+An extra evaluation after writing `obj/P0.csproj.nuget.g.targets` missed
+the plan and saw the new target. A separate comparison with the old
+linked-list algorithm matched 500 generated case/override sequences.
+Real restore may use a different collection or process and rewrite imports.
+The hit rate in ordinary builds is **unknown**.
+
+[Run the probes](../README.md#inspect-repeated-work-offline) ·
+[Decision and promotion gate](../decisions/013-shared-work.md)
 
 ## Ordinary build scheduler
 

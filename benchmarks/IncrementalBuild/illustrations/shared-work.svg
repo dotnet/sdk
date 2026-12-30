@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 438" width="900" height="438" role="img" aria-labelledby="title desc">
+  <title id="title">Share a decision, not the project</title>
+  <desc id="desc">In two separate probes, 18 projects supplied the same 176 references, and 37 evaluations had one target declaration order. Recheck inputs on every use. Keep outputs and hook expansion local. If a path or target list changes, use normal resolution or make a new plan.</desc>
+  <style>
+    text { font: 16px system-ui, sans-serif; fill: #e8eef8 }
+    .caption { fill: #aec1d8; font-size: 14px; letter-spacing: 1.2px; font-weight: 650 }
+    .main { font-size: 19px; font-weight: 680 }
+    .hint { fill: #b9cbe3; font-size: 15px }
+    .plan { fill: #143e40; stroke: #4bcfb4; stroke-width: 1.5 }
+    .card { fill: #1e304b; stroke: #415b7b }
+    .route { stroke: #70ddc6; stroke-width: 2; fill: none }
+    .pulse { stroke: #ecfffb; stroke-width: 4; stroke-linecap: round; stroke-dasharray: 6 82; fill: none }
+    @media (prefers-reduced-motion: no-preference) {
+      .pulse { animation: travel 1.4s linear 3 }
+      @keyframes travel { to { stroke-dashoffset: -88 } }
+    }
+  </style>
+  <rect width="900" height="438" rx="18" fill="#101c30"/>
+  <text x="30" y="41" style="font-size:24px;font-weight:700">Share a decision, not the project</text>
+  <text x="870" y="40" class="hint" text-anchor="end">Two separate probes · not elapsed time</text>
+  <text x="30" y="84" class="caption">OBSERVED INPUTS</text>
+  <text x="344" y="84" class="caption">REUSABLE DECISION</text>
+  <text x="660" y="84" class="caption">STILL PROJECT-LOCAL</text>
+  <path class="route" d="M256 156h88m228 0h88M256 292h88m228 0h88"/>
+  <path class="pulse" d="M256 156h88m228 0h88M256 292h88m228 0h88"/>
+  <path d="M330 149l10 7-10 7m316-14 10 7-10 7M330 285l10 7-10 7m316-14 10 7-10 7" class="route"/>
+  <g>
+    <rect x="30" y="103" width="226" height="106" rx="12" class="card"/>
+    <text x="48" y="134" class="main">18 SDK calls</text>
+    <text x="48" y="161">176 references each</text>
+    <text x="48" y="186" class="hint">One identical list</text>
+    <rect x="344" y="103" width="228" height="106" rx="12" class="plan"/>
+    <text x="362" y="134" class="main">No collisions</text>
+    <text x="362" y="161">Check all paths and</text>
+    <text x="362" y="186">copy flags again</text>
+    <rect x="660" y="103" width="210" height="106" rx="12" class="card"/>
+    <text x="678" y="134" class="main">Original items</text>
+    <text x="678" y="161">Aliases, analyzers,</text>
+    <text x="678" y="186">runtime conflicts</text>
+  </g>
+  <g>
+    <rect x="30" y="239" width="226" height="106" rx="12" class="card"/>
+    <text x="48" y="270" class="main">37 evaluations</text>
+    <text x="48" y="297">532 declarations each</text>
+    <text x="48" y="322" class="hint">One target order</text>
+    <rect x="344" y="239" width="228" height="106" rx="12" class="plan"/>
+    <text x="362" y="270" class="main">Last name wins</text>
+    <text x="362" y="297">Check all names</text>
+    <text x="362" y="322">in order again</text>
+    <rect x="660" y="239" width="210" height="106" rx="12" class="card"/>
+    <text x="678" y="270" class="main">Current targets</text>
+    <text x="678" y="297">Expand hooks with</text>
+    <text x="678" y="322">current properties</text>
+  </g>
+  <path d="M458 346v19" stroke="#ffcf80" stroke-width="2" stroke-dasharray="4 3"/>
+  <rect x="30" y="365" width="840" height="51" rx="10" fill="#352d27"/>
+  <text x="450" y="397" text-anchor="middle" style="fill:#ffcf80;font-weight:600">New generated target? Recompute the order. Never reuse the restore project as the build.</text>
+</svg>

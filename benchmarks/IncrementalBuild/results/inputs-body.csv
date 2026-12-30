@@ -1,0 +1,14 @@
+parameter,events,items,distinct_lists
+"ProcessFrameworkReferences.KnownCrossgen2Packs",18,126,1
+"ProcessFrameworkReferences.KnownFrameworkReferences",18,828,1
+"ProcessFrameworkReferences.KnownILCompilerPacks",18,90,1
+"ProcessFrameworkReferences.KnownILLinkPacks",18,162,1
+"ProcessFrameworkReferences.KnownRuntimePacks",18,180,1
+"ProcessFrameworkReferences.KnownWebAssemblySdkPacks",18,108,1
+"ResolveAssemblyReference.Assemblies",18,3168,1
+"ResolveAssemblyReference.AssemblyFiles",17,33,2
+"ResolvePackageFileConflicts.Analyzers",18,180,1
+"ResolvePackageFileConflicts.PackageOverrides",18,36,1
+"ResolvePackageFileConflicts.PreferredPackages",18,774,1
+"ResolvePackageFileConflicts.References",18,3168,1
+"ResolveTargetingPackAssets.ResolvedTargetingPacks",18,36,1

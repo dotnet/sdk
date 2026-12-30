@@ -9,6 +9,35 @@ At 18 projects, four cold pairs were effectively tied. See the
 [paired results](results/README.md#ordinary-build-scheduler) before
 comparing this with the much larger development-loop gains.
 
+![A single 1,000-project cold pair took 116.30 seconds with the control and 100.75 with the scheduler. The goal is below 40 seconds.](illustrations/cold-start.svg)
+
+## Can we keep every assembly without repeating setup?
+
+Two experiments now change **ordinary SDK builds**, independently of the
+scheduler and FastBuild. Both keep project boundaries. Neither has a
+measured end-to-end speedup yet.
+
+![The SDK rechecks paths before skipping conflict work. MSBuild rechecks target order but still expands each project's hooks. A new generated target forces a new plan.](illustrations/shared-work.svg)
+
+**SDK:** All 18 projects passed the same 176 references to conflict
+resolution. Instead of building another table of possible conflicts, the
+task can verify that the last collision-free list still applies. It
+allocated **8.7-8.9% fewer bytes inside that task** in four replay pairs.
+The output and diagnostic hashes matched. This isn't 9% off a build.
+
+**MSBuild:** A probe evaluated 18 projects with restore and build settings.
+After the first evaluation, **36 of 36** could reuse the same decisions
+about which target declarations win. Adding a generated target forced
+a new plan. We still evaluated every project. This tested the ordering
+algorithm, not a rebuilt engine or an actual NuGet restore.
+
+**Next gate:** compare each change and both together on fresh builds,
+including projects with different imports and packages. Keep only changes
+that reduce the wait through a correct application run. [Evidence and
+reproduction](results/README.md#sharing-project-setup) · [Decision 013](decisions/013-shared-work.md)
+
+## What you can run today
+
 **FastBuild is an opt-in development loop, not a new MSBuild or a new
 compiler.** It runs the real SDK once, then replaces repeated project builds
 with a small scheduler for supported C# and Razor edits. Installing it
@@ -165,6 +194,8 @@ session, not a faster cold CLI. Both build real files and launch a new app.
 | Try larger repositories | Measure coverage, memory and edit latency on multi-project, package-heavy services | Report the fallback reasons; don't generalize template speedups. |
 
 **Update rule:** after each measured iteration, update the decision, results,
-misses and next gates here. Keep commands, raw observations and rejected
+misses and next gates here. Update the illustrations when their evidence
+changes; keep a readable still frame and label simulations separately from
+timings. Keep commands, raw observations and rejected
 approaches in the [ledger](results/README.md), and rationale in the
 [decision log](README.md#decision-log).

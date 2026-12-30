@@ -290,6 +290,42 @@ work, including waits. **Do not sum them or call them CPU savings.**
 Use the [separate collectors](#explain-where-time-went) for attribution,
 then rerun without instrumentation to decide whether the change helped.
 
+## Inspect repeated work offline
+
+The [offline probes](Offline/probe.sh) use the installed compiler and
+MSBuild directly. They do not restore, build a project or change the
+FastBuild package. Linux example from the repo root, with the SDK,
+reference pack and runtime from the same installation:
+
+```bash
+probe=benchmarks/IncrementalBuild/Offline/probe.sh
+sdk=/usr/share/dotnet/sdk/11.0.101
+ref=/usr/share/dotnet/packs/Microsoft.NETCore.App.Ref/11.0.1/ref/net11.0
+log=/absolute/path/to/build.binlog
+bash "$probe" "$sdk" "$ref" census "$log" \
+  ResolvePackageFileConflicts.References ResolveAssemblyReference.AssemblyFiles
+bash "$probe" "$sdk" "$ref" conflicts /path/to/Microsoft.NET.Build.Tasks.dll "$log"
+bash "$probe" "$sdk" "$ref" plans /path/to/msbuild 18
+```
+
+- [Census](Offline/Census.cs) counts logged parameter events, items and
+  distinct ordered lists. Omit names to include all recorded inputs.
+  It fingerprints item identities and sorted custom metadata, not file
+  contents or unlogged inputs. It stops above 100,000 distinct lists per
+  parameter. Treat binlogs and task names as private.
+- [Conflicts](Offline/Conflicts.cs) **executes the supplied task assembly**
+  with recorded inputs. Use only trusted local logs and binaries. Use the
+  original machine with unchanged absolute file paths; the mock engine
+  does not reconstruct project-relative paths or missing files. Compare
+  both hashes and counts across variants before comparing allocation.
+  Run once per binary and log, reversing order on the next pair.
+- [Plans](Offline/TargetPlans.cs) needs the [MSBuild candidate source](https://github.com/dotnet/msbuild/tree/a4a2b143970c393432d79a87ccaf2895ee56bcb4).
+  It runs the candidate plan on the installed evaluator's declarations,
+  checks override order, then adds a generated import and requires a miss.
+  It runs no targets. Use small counts: projects live in one collection.
+
+See [what these probes establish](results/README.md#sharing-project-setup).
+
 ## Explain where time went
 
 Run profiles separately from the scorecard. Use a **new local directory**
@@ -383,5 +419,6 @@ fallbacks, not just wins.
 - [010: Keep build semantics in the SDK and engine](decisions/010-engine.md)
 - [011: Index the ordinary scheduler, not project outputs](decisions/011-scheduler.md)
 - [012: Compare engine and target profiles independently](decisions/012-paired-profiles.md)
+- [013: Share decisions, not mutable project state](decisions/013-shared-work.md)
 
 See the [benchmark ledger](results/README.md) for raw data and tradeoffs.

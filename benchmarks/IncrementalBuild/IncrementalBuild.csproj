@@ -9,7 +9,7 @@
     <PackageId>IncrementalBuild.Lab</PackageId>
     <Version>0.1.0-preview.3</Version>
     <Description>Experimental incremental build sessions for local C# projects.</Description>
-    <DefaultItemExcludes>$(DefaultItemExcludes);Micro/**;results/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);Micro/**;Offline/**;results/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <None Update="Capture.targets" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

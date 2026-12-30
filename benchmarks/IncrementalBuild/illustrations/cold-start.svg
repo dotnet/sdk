@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 260" width="900" height="260" role="img" aria-labelledby="title desc">
+  <title id="title">First verified run, 1,000 projects</title>
+  <desc id="desc">One cold pair: control first, 116.30 seconds, then the scheduler candidate, 100.75 seconds. The candidate still needs to save more than 60.75 seconds to finish below 40.</desc>
+  <style>
+    text { font-family: system-ui, sans-serif; fill: #e8eef8; font-size: 17px }
+    .label { fill: #adc0d6; font-size: 15px }
+    .value { font-weight: 700; font-variant-numeric: tabular-nums }
+  </style>
+  <rect width="900" height="260" rx="18" fill="#101c30"/>
+  <text x="30" y="39" style="font-size:23px;font-weight:700">1,000 projects  /  first verified run</text>
+  <text class="label" x="869" y="38" text-anchor="end">Cold processes · one pair · control first</text>
+  <path stroke="#334660" stroke-width="24" d="M177 100h600 M177 150h600"/>
+  <path stroke="#95abc7" stroke-width="24" d="M177 100h581.5"/>
+  <path stroke="#59dcc0" stroke-width="24" d="M177 150h503.75"/>
+  <text x="30" y="106">Control</text>
+  <text x="30" y="156">Scheduler</text>
+  <text x="868" y="106" text-anchor="end" class="value">116.30 s</text>
+  <text x="868" y="156" text-anchor="end" class="value">100.75 s</text>
+  <path d="M377 78V182" stroke="#ffcf80" stroke-width="2.5" stroke-dasharray="5 4"/>
+  <text x="377" y="69" text-anchor="middle" style="fill:#ffcf80;font-weight:600">40 s goal</text>
+  <path d="M377 181v7h303.75v-7" stroke="#ffcf80" stroke-width="1.5" fill="none"/>
+  <text x="529" y="210" text-anchor="middle" style="fill:#ffcf80">60.75 s still to close</text>
+  <text x="30" y="239" class="label">Includes restore, build and checked application exit. All 7,997 compared artifacts matched.</text>
+</svg>
