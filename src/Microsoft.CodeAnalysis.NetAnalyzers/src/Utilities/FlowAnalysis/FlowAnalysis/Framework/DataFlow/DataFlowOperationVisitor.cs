@@ -1496,7 +1496,8 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                 {
                     switch (current.Kind)
                     {
-                        case OperationKind.Conversion:
+                        // A user-defined conversion can change the value.
+                        case OperationKind.Conversion when ((IConversionOperation)current).OperatorMethod == null:
                         case OperationKind.Parenthesized:
                             current = current.Parent;
                             continue;
@@ -1678,7 +1679,8 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                     PerformPredicateAnalysisCore(argument.Value, targetAnalysisData);
                     return;
 
-                case IConversionOperation conversion:
+                // A user-defined conversion can change the value.
+                case IConversionOperation { OperatorMethod: null } conversion:
                     PerformPredicateAnalysisCore(conversion.Operand, targetAnalysisData);
                     return;
 
@@ -2380,7 +2382,10 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
             // Local functions
             void SetPredicateValueKindForInvokedMethod(PredicateValueKind predicateValueKind)
             {
-                if (FlowBranchConditionKind != ControlFlowConditionKind.None && IsRootOfCondition(originalOperation))
+                // For a call that does not return 'bool' the predicate can describe a cast that always succeeds, not a 'true' value.
+                if (FlowBranchConditionKind != ControlFlowConditionKind.None &&
+                    originalOperation.Type?.SpecialType == SpecialType.System_Boolean &&
+                    IsRootOfCondition(originalOperation))
                 {
                     // 'predicateValueKind' describes the returned value, but 'SetPredicateValueKind' expects the result of the
                     // condition for the current branch.

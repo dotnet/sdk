@@ -4799,6 +4799,80 @@ class C
         }
 
         [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task InvokedFunctionPredicate_NonBooleanResult_BothBranchesAreReachableAsync()
+        {
+            // The cast in 'Box' always succeeds, which says nothing about the boxed value.
+            await VerifyCSharpAnalyzerAsync("""
+                class C
+                {
+                    void M(bool flag)
+                    {
+                        object Box(bool b) => b as object;
+                        var x = 0;
+                        if ((bool)Box(flag)) { }
+                        else { x = 1; }
+                        if (x == 0) { }
+                    }
+                }
+                """);
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task DebugAssertWithUserDefinedConversion_CodeAfterItIsReachableAsync()
+        {
+            await VerifyCSharpAnalyzerAsync("""
+                using System.Diagnostics;
+
+                struct Flip
+                {
+                    public static explicit operator Flip(bool value) => new Flip();
+                    public static explicit operator bool(Flip value) => true;
+                }
+
+                class C
+                {
+                    void M()
+                    {
+                        var n = 1;
+                        Debug.Assert((bool)(Flip)(n == 2));
+                        if (n == 1) { }
+                    }
+                }
+                """,
+            // Test0.cs(14,35): warning CA1508: 'n == 2' is always 'false'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(14, 35, "n == 2", "false"),
+            // Test0.cs(15,13): warning CA1508: 'n == 1' is always 'true'. Remove or refactor the condition(s) to avoid dead code.
+            GetCSharpResultAt(15, 13, "n == 1", "true"));
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
+        [TestMethod]
+        public async Task DebugAssertWithCapturedUserDefinedConversion_ConditionIsNotAppliedAsync()
+        {
+            // The conditional message makes the compiler capture the condition first.
+            await VerifyCSharpAnalyzerAsync("""
+                using System.Diagnostics;
+
+                struct Flip
+                {
+                    public static explicit operator Flip(bool value) => new Flip();
+                    public static explicit operator bool(Flip value) => true;
+                }
+
+                class C
+                {
+                    void M(int n, bool flag)
+                    {
+                        Debug.Assert((bool)(Flip)(n == 2), flag ? "a" : "b");
+                        if (n == 2) { }
+                    }
+                }
+                """);
+        }
+
+        [TestProperty(Traits.DataflowAnalysis, Traits.Dataflow.ValueContentAnalysis)]
         [TestMethod, WorkItem(6983, "https://github.com/dotnet/roslyn-analyzers/issues/6983")]
         public Task DebugAssertWithMessage_NoDiagnostic()
         {
