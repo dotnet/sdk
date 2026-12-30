@@ -39,7 +39,7 @@ namespace Microsoft.NET.Sdk.StaticWebAssets.Tests
             ExecuteCommand(build).Should().Pass();
 
             var intermediateOutputPath = build.GetIntermediateDirectory(DefaultTfm, "Debug").ToString();
-            AssertFingerprintedRoutesAreNegotiated(intermediateOutputPath, "staticwebassets.build.endpoints.json");
+            AssertFingerprintedRoutesAreNegotiated(intermediateOutputPath, "staticwebassets.build.endpoints.json", "gzip");
         }
 
         // Publish takes a separate path from build: it reloads the assets from the build manifest and defines the
@@ -58,7 +58,7 @@ namespace Microsoft.NET.Sdk.StaticWebAssets.Tests
             ExecuteCommand(publish).Should().Pass();
 
             var intermediateOutputPath = publish.GetIntermediateDirectory(DefaultTfm, "Debug").ToString();
-            AssertFingerprintedRoutesAreNegotiated(intermediateOutputPath, "staticwebassets.publish.endpoints.json");
+            AssertFingerprintedRoutesAreNegotiated(intermediateOutputPath, "staticwebassets.publish.endpoints.json", "gzip", "br");
         }
 
         private TestAsset CreatePropsFormatProjectDirectory()
@@ -75,7 +75,7 @@ namespace Microsoft.NET.Sdk.StaticWebAssets.Tests
                 });
         }
 
-        private static void AssertFingerprintedRoutesAreNegotiated(string intermediateOutputPath, string endpointsManifestFileName)
+        private static void AssertFingerprintedRoutesAreNegotiated(string intermediateOutputPath, string endpointsManifestFileName, params string[] encodings)
         {
             var packageEndpoints = LoadEndpointsManifest(intermediateOutputPath, endpointsManifestFileName)
                 .Where(e => e.Route.StartsWith($"_content/{PackageId}/", StringComparison.Ordinal))
@@ -95,9 +95,13 @@ namespace Microsoft.NET.Sdk.StaticWebAssets.Tests
 
             foreach (var endpoint in fingerprintedEndpoints)
             {
-                packageEndpoints.Should().Contain(
-                    e => e.Route == endpoint.Route && e.Selectors.Any(s => s.Name == "Content-Encoding"),
-                    $"the fingerprinted route '{endpoint.Route}' should be content-negotiated");
+                foreach (var encoding in encodings)
+                {
+                    packageEndpoints.Should().Contain(
+                        e => e.Route == endpoint.Route &&
+                            e.Selectors.Any(s => s.Name == "Content-Encoding" && s.Value == encoding),
+                        $"the fingerprinted route '{endpoint.Route}' should be content-negotiated with '{encoding}'");
+                }
             }
         }
 

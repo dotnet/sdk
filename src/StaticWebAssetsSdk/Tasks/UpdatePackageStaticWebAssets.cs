@@ -99,10 +99,10 @@ public class UpdatePackageStaticWebAssets : Task, IMultiThreadableTask
     // * For an asset whose file is not fingerprinted ('lib#[.{fingerprint}]?.css'), RelativePath is 'lib.css'.
     // * For an asset whose file is fingerprinted ('Lib#[.{fingerprint}]!.bundle.scp.css' or
     //   'app#[.{fingerprint}].js'), RelativePath is 'Lib.{fingerprint}.bundle.scp.css' or 'app.{fingerprint}.js'.
-    // Without the token, the endpoints for the fingerprinted route don't carry the 'fingerprint' property. Compression
-    // negotiation pairs endpoints by that property, so the fingerprinted route is never content-negotiated, even when
-    // its compressed alternatives exist. Restore the token from the package endpoints, which produces the same asset
-    // definition that the JSON package manifest (net11.0+) preserves.
+    // Without the token, the endpoints defined downstream for this asset's compressed alternatives don't carry the
+    // 'fingerprint' property, although the package's own fingerprinted endpoint does. Compression negotiation pairs
+    // endpoints by that property, so the fingerprinted route is never content-negotiated. Restore the token from the
+    // package endpoints, which produces the same asset definition that the JSON package manifest (net11.0+) preserves.
     // Only the default '.{fingerprint}' expression is recognized; assets using custom fingerprint expressions keep
     // their relative path.
     private void RestoreFingerprintToken(StaticWebAsset asset, IDictionary<string, List<StaticWebAssetEndpoint>> endpointsByAssetFile)
