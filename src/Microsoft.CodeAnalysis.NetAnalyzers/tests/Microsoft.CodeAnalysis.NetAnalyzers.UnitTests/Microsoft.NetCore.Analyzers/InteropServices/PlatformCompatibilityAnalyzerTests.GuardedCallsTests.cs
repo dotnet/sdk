@@ -24,7 +24,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
 
         private static readonly ReferenceAssemblies s_currentReferenceAssemblies = CreateCurrentReferenceAssemblies();
 
-        private static ReferenceAssemblies CreateCurrentReferenceAssemblies()
+        internal static ReferenceAssemblies CreateCurrentReferenceAssemblies()
         {
             var targetFramework = (string)AppContext.GetData("ReferenceAssemblies.TargetFramework")
                 ?? throw new InvalidOperationException("The test runtime configuration is missing ReferenceAssemblies.TargetFramework.");

@@ -25,7 +25,6 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
         internal const string RuleId = "CA1418";
         private static readonly ImmutableArray<SymbolKind> s_symbols = ImmutableArray.Create(SymbolKind.NamedType, SymbolKind.Method, SymbolKind.Property, SymbolKind.Field, SymbolKind.Event);
         private static readonly ImmutableArray<string> methodNames = ImmutableArray.Create("IsOSPlatform", "IsOSPlatformVersionAtLeast");
-        private const string IsPrefix = "Is";
         private const string VersionSuffix = "VersionAtLeast";
         private const string macOS = nameof(macOS);
         private const string Browser = nameof(Browser);
@@ -112,7 +111,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
                 {
                     if (m.IsStatic &&
                         m.ReturnType.SpecialType == SpecialType.System_Boolean &&
-                        NameAndParametersValid(m))
+                        PlatformCompatibilityAnalyzer.IsNamedPlatformGuard(m))
                     {
                         var (platformName, versionPartsCount) = ExtractPlatformAndVersionCount(m);
                         if (!knownPlatforms.TryGetValue(platformName, out var count) ||
@@ -145,10 +144,6 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
 
                 return (name[2..], 0);
             }
-
-            static bool NameAndParametersValid(IMethodSymbol method) =>
-                method.Name.StartsWith(IsPrefix, StringComparison.Ordinal) &&
-                (method.Parameters.Length == 0 || method.Name.EndsWith(VersionSuffix, StringComparison.Ordinal));
         }
 
         private static void AnalyzeOperation(IOperation operation, OperationAnalysisContext context, PooledDictionary<string, int> knownPlatforms)

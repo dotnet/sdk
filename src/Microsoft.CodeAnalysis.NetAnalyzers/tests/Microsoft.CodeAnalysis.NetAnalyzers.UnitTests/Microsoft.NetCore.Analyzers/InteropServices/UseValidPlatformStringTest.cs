@@ -24,6 +24,26 @@ namespace Microsoft.NetCore.Analyzers.InteropServices.UnitTests
             """;
 
         [TestMethod]
+        public async Task IsApplePlatformDoesNotDefineAPlatformNameAsync()
+        {
+            var test = PopulateTestCs("""
+                using System;
+                using System.Runtime.Versioning;
+
+                class Test
+                {
+                    [[|SupportedOSPlatform("ApplePlatform")|]]
+                    bool M() => OperatingSystem.IsOSPlatform([|"ApplePlatform"|]);
+
+                    [SupportedOSPlatform("ios")]
+                    bool N() => OperatingSystem.IsOSPlatform("maccatalyst");
+                }
+                """);
+            test.ReferenceAssemblies = PlatformCompatabilityAnalyzerTests.CreateCurrentReferenceAssemblies();
+            await test.RunAsync(TestContext.CancellationToken);
+        }
+
+        [TestMethod]
         public async Task ValidPlatformStringUsedNotWarnAsync()
         {
             var csSource = """

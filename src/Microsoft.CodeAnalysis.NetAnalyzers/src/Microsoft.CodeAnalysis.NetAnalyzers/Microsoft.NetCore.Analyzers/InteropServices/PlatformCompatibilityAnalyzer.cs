@@ -229,7 +229,7 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
                 {
                     if (m.IsStatic &&
                         m.ReturnType.SpecialType == SpecialType.System_Boolean &&
-                        (IsOSPlatform == m.Name || NameAndParametersValid(m)))
+                        (IsOSPlatform == m.Name || IsNamedPlatformGuard(m)))
                     {
                         CheckDependentPlatforms(m, relatedPlatforms);
                         return true;
@@ -258,16 +258,17 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
             static ImmutableArray<string> GetSupportedPlatforms(AnalyzerOptions options, Compilation compilation) =>
                 options.GetMSBuildItemMetadataValues(MSBuildItemOptionNames.SupportedPlatform, compilation);
 
-            // IsApplePlatform defines its platform set through guard attributes, not its name.
-            static bool NameAndParametersValid(IMethodSymbol method) => method.Name != IsApplePlatform &&
-                    method.Name.StartsWith(IsPrefix, StringComparison.Ordinal) &&
-                    (method.Parameters.Length == 0 || method.Name.EndsWith(OptionalSuffix, StringComparison.Ordinal));
-
             static bool HasCrossPlatformProperty(AnalyzerOptions options, Compilation compilation)
             {
                 return options.GetMSBuildPropertyValue(MSBuildPropertyOptionNames.PlatformNeutralAssembly, compilation) is not null;
             }
         }
+
+        // IsApplePlatform defines its platform set through guard attributes, not its name.
+        internal static bool IsNamedPlatformGuard(IMethodSymbol method) =>
+            method.Name != IsApplePlatform &&
+            method.Name.StartsWith(IsPrefix, StringComparison.Ordinal) &&
+            (method.Parameters.Length == 0 || method.Name.EndsWith(OptionalSuffix, StringComparison.Ordinal));
 
         private static bool TryExtractPlatformName(string methodName, [NotNullWhen(true)] out string? platformName)
         {
