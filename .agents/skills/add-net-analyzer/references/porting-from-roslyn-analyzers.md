@@ -44,7 +44,7 @@ test project to land in.
 ## What reliably breaks on a straight copy
 
 - **Tests are MSTest here, xUnit upstream.** The
-  [`migrate-xunit-to-mstest`](../../migrate-xunit-to-mstest/SKILL.md) skill carries the
+  `migrate-xunit-to-mstest` skill (dotnet/skills marketplace) carries the
   attribute, assertion, and lifecycle mapping — load it rather than re-deriving one. Two
   things it cannot know about this repo: `xunit.TheoryData<...>` maps to the
   `Test.Utilities.TheoryData<...>` shim (up to 4 type args, already an

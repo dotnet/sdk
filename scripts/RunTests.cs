@@ -153,7 +153,8 @@ static async Task<int> RunAsync(
         return Fail(
             $"The {configuration} redist SDK does not exist at {redistRoot}.{Environment.NewLine}"
             + $"Run {(OperatingSystem.IsWindows() ? @".\build.cmd" : "./build.sh")}"
-            + $"{(configuration.Equals("Release", StringComparison.OrdinalIgnoreCase) ? " -c Release" : string.Empty)} first.");
+            + $"{(configuration.Equals("Release", StringComparison.OrdinalIgnoreCase) ? " -c Release" : string.Empty)} first, "
+            + "or pass --skip-redist-check if this project does not exercise the assembled SDK (for example NetAnalyzers or task unit tests).");
     }
 
     // Give each invocation its own directory. The timestamp makes runs easy to inspect while

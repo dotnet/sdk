@@ -209,5 +209,5 @@ internal sealed class ContainerRuntime : ILocalRegistry
                 : FallbackCommands;
 
     private NotImplementedException CreateRuntimeNotFoundException()
-        => new(Resource.FormatString(Strings.ContainerRuntimeProcessCreationFailed, GetCommandsForCurrentPlatform()));
+        => new(Resource.FormatString(nameof(Strings.ContainerRuntimeProcessCreationFailed), GetCommandsForCurrentPlatform()));
 }

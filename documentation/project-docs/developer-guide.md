@@ -209,7 +209,9 @@ taskkill /F /IM msbuild.exe /T
 
 ## CI workflow telemetry correlation
 
-Set `DOTNET_CLI_TELEMETRY_SESSIONID` in every CI workflow and pipeline entry point.
+Set `DOTNET_CLI_TELEMETRY_SESSIONID` in every CI workflow and pipeline entry point that
+runs `dotnet`, directly or through a repository script such as `build.sh`.
+`scripts/CheckRepoConventions.cs` enforces this.
 Set the variable at the workflow or pipeline scope. You can use job scope in a
 single-job workflow. The CLI uses this value to correlate telemetry from separate
 `dotnet` processes in one run.
@@ -331,7 +333,7 @@ for scope and exception policy.
 The analyzer and isolated code-fix projects are nonshipping build tools. Their
 [focused tests](../../test/Microsoft.DotNet.Cli.Analyzers.Tests) use compiler/workspace
 fixtures, not the redist SDK, and run through the
-[`run-tests` workflow](../../.github/skills/run-tests/SKILL.md) with
+[`scripts/RunTests.cs`](../../scripts/RunTests.cs) with
 `--skip-redist-check`.
 
 ### .NET Core Global Tools

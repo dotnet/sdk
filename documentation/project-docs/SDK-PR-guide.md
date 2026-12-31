@@ -58,6 +58,15 @@ External contributions are encouraged and welcome. There are so many teams worki
 
 Triage and PR review meetings are Wednesdays each week. If your PR is passing checks and has been reviewed by then, that's when we typically merge.
 
+## User-facing documentation
+User-facing SDK documentation lives in [dotnet/docs](https://github.com/dotnet/docs). When a change adds, removes, or alters behavior that users can observe or depend on, check whether dotnet/docs needs an update. A change can match more than one route below; follow each route that applies:
+
+- **Breaking change:** Add the `breaking-change` label to the issue and PR and follow the [required breaking-change process](breaking-change-guidelines.md#required-process-for-all-net-sdk-breaking-changes). The label triggers a policy reply that asks the author to file a dotnet/docs breaking-change issue.
+- **New `NETSDK` diagnostic:** Regenerate the `.xlf` files so that the [diagnostic detection workflow](../../.github/workflows/detect-netsdk-diagnostics.yml) detects the code and applies `sdk-diagnostic-docs-needed`. dotnet/docs needs a page under `docs/core/tools/sdk-errors/`.
+- **Telemetry change:** Update [telemetry.md](telemetry.md) and add the `Area-Telemetry` label, whose policy reply asks for a matching dotnet/docs issue.
+- **New CA rule:** Follow the [add-net-analyzer documentation step](../../.agents/skills/add-net-analyzer/SKILL.md#9-documentation).
+- **Other user-visible behavior:** If no route above already requests the dotnet/docs update, file a dotnet/docs issue that describes the change and link it from the PR. Add the `Document for new feature` label for new features.
+
 ## Codeflow
 Codeflow is handled by [darc](https://github.com/dotnet/arcade/blob/main/Documentation/Darc.md). Codeflow comes from three runtime branches and a dozen tools branches.
 `@dotnet/domestic-cat` will monitor codeflow and approve passing PRs (as all PRs require 1 approver) and ping the owning team for any failures.
