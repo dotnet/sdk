@@ -1296,6 +1296,51 @@ namespace Microsoft.NET.Build.Containers.UnitTests
                 return Task.Delay(TimeSpan.Zero, cancellationToken);
             };
 
+        [TestMethod]
+        [DataRow("name-resolution")]
+        [DataRow("connection")]
+        [DataRow("direct-socket")]
+        [DataRow("nested-socket")]
+        public async Task RetryableTransportFailureIsRetried(string exceptionShape)
+        {
+            int requestCount = 0;
+            var retryDelays = new List<TimeSpan>();
+            HttpRequestException expectedFailure = exceptionShape switch
+            {
+                "name-resolution" => new HttpRequestException(HttpRequestError.NameResolutionError),
+                "connection" => new HttpRequestException(HttpRequestError.ConnectionError),
+                "direct-socket" => new HttpRequestException("Simulated connection failure.", new SocketException()),
+                "nested-socket" => new HttpRequestException(
+                    "Simulated connection failure.",
+                    new IOException("Simulated I/O failure.", new SocketException())),
+                _ => throw new ArgumentOutOfRangeException(nameof(exceptionShape))
+            };
+
+            using var httpClient = new HttpClient(
+                new AuthHandshakeMessageHandler(
+                    TestRegistryName,
+                    new Uri(RequestUrl),
+                    isInsecureRegistry: false,
+                    new ServerMessageHandler(_ =>
+                    {
+                        if (++requestCount == 1)
+                        {
+                            throw expectedFailure;
+                        }
+
+                        return new HttpResponseMessage(HttpStatusCode.OK);
+                    }),
+                    NullLogger.Instance,
+                    RegistryMode.Pull,
+                    delay: CreateRecordingDelay(retryDelays)));
+
+            using HttpResponseMessage response = await httpClient.GetAsync(RequestUrl, TestContext.CancellationToken);
+
+            Assert.AreEqual(HttpStatusCode.OK, response.StatusCode);
+            Assert.AreEqual(2, requestCount);
+            Assert.AreSequenceEqual(new[] { TimeSpan.FromSeconds(2) }, retryDelays);
+        }
+
         private sealed class FailAfterRedirectHandler(HttpMessageHandler innerHandler) : DelegatingHandler(innerHandler)
         {
             public bool Failed { get; private set; }
