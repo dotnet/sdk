@@ -1,0 +1,33 @@
+<Project>
+
+  <PropertyGroup>
+    <!-- Lay the generator out with the Razor SDK: Sdks\Microsoft.NET.Sdk.Razor\analyzers\ -->
+    <OutDirName>$(Configuration)\Sdks\Microsoft.NET.Sdk.Razor\analyzers</OutDirName>
+  </PropertyGroup>
+
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+
+  <PropertyGroup>
+    <!-- Loaded by the compiler in every host (csc, VBCSCompiler, Visual Studio, C# Dev Kit), so target netstandard2.0. -->
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>Microsoft.NET.Sdk.Razor.ApplicationPartsGenerator</RootNamespace>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <OutputPath>$(BaseOutputPath)</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.Common"
+                      VersionOverride="$(MicrosoftCodeAnalysisVersionForNetAnalyzers)"
+                      PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" Condition="'$(DotNetBuildSourceOnly)' != 'true'" />
+  </ItemGroup>
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+
+</Project>

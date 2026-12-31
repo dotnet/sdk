@@ -3,11 +3,15 @@
 
 #nullable disable
 
+using Microsoft.NET.TestFramework.Utilities;
+
 namespace Microsoft.NET.Sdk.Razor.Tests
 {
     [TestClass]
     public class ApplicationPartDiscoveryIntegrationTest : AspNetSdkTest
     {
+        private const string ApplicationPartAttribute = "ApplicationPartAttribute";
+
         [TestMethod]
         [CoreMSBuildOnly]
         public void Build_ProjectWithDependencyThatReferencesMvc_AddsAttribute_WhenBuildingUsingDotnetMsbuild()
@@ -24,9 +28,63 @@ namespace Microsoft.NET.Sdk.Razor.Tests
             var intermediateOutputPath = build.GetIntermediateDirectory(DefaultTfm, "Debug").ToString();
             var outputPath = build.GetOutputDirectory(DefaultTfm, "Debug").ToString();
 
-            new FileInfo(Path.Combine(intermediateOutputPath, "AppWithP2PReference.MvcApplicationPartsAssemblyInfo.cs")).Should().Exist();
+            // C# projects use a source generator rather than writing a file to obj.
+            new FileInfo(Path.Combine(intermediateOutputPath, "AppWithP2PReference.MvcApplicationPartsAssemblyInfo.cs")).Should().NotExist();
+            PeReaderUtils.GetAssemblyAttributeValue(Path.Combine(outputPath, "AppWithP2PReference.dll"), ApplicationPartAttribute).Should().Be("ClassLibrary");
+        }
+
+        [TestMethod]
+        public void Build_ProjectWithDependencyThatReferencesMvc_UsesTarget_WhenSourceGeneratorIsDisabled()
+        {
+            var testAsset = "RazorAppWithP2PReference";
+            var projectDirectory = CreateAspNetSdkTestAsset(testAsset);
+
+            var build = new BuildCommand(projectDirectory, "AppWithP2PReference");
+            build.Execute("/p:UseMvcApplicationPartsSourceGenerator=false").Should().Pass();
+
+            var intermediateOutputPath = build.GetIntermediateDirectory(DefaultTfm, "Debug").ToString();
+            var outputPath = build.GetOutputDirectory(DefaultTfm, "Debug").ToString();
+
             new FileInfo(Path.Combine(intermediateOutputPath, "AppWithP2PReference.MvcApplicationPartsAssemblyInfo.cs")).Should().Contain("[assembly: Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute(\"ClassLibrary\")]");
-            new FileInfo(Path.Combine(outputPath, "AppWithP2PReference.dll")).AssemblyShould().HaveAttribute("Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute");
+            PeReaderUtils.GetAssemblyAttributeValue(Path.Combine(outputPath, "AppWithP2PReference.dll"), ApplicationPartAttribute).Should().Be("ClassLibrary");
+        }
+
+        [TestMethod]
+        public void Build_FSharpProjectWithDependencyThatReferencesMvc_UsesTarget()
+        {
+            var testAsset = "RazorAppWithP2PReference";
+            var projectDirectory = CreateAspNetSdkTestAsset(testAsset);
+
+            // F# has no source generators, so the target must keep generating the attributes.
+            string appDirectory = Path.Combine(projectDirectory.TestRoot, "FSharpApp");
+            Directory.CreateDirectory(appDirectory);
+            File.WriteAllText(Path.Combine(appDirectory, "FSharpApp.fsproj"), $"""
+                <Project Sdk="Microsoft.NET.Sdk.Web">
+                  <PropertyGroup>
+                    <TargetFramework>{DefaultTfm}</TargetFramework>
+                    <UseRazorBuildServer>false</UseRazorBuildServer>
+                  </PropertyGroup>
+                  <ItemGroup>
+                    <Compile Include="Program.fs" />
+                  </ItemGroup>
+                  <ItemGroup>
+                    <ProjectReference Include="..\ClassLibrary\ClassLibrary.csproj" />
+                  </ItemGroup>
+                </Project>
+                """);
+            File.WriteAllText(Path.Combine(appDirectory, "Program.fs"), """
+                [<EntryPoint>]
+                let main _ = 0
+                """);
+
+            var build = new BuildCommand(projectDirectory, "FSharpApp");
+            build.Execute().Should().Pass();
+
+            var intermediateOutputPath = build.GetIntermediateDirectory(DefaultTfm, "Debug").ToString();
+            var outputPath = build.GetOutputDirectory(DefaultTfm, "Debug").ToString();
+
+            new FileInfo(Path.Combine(intermediateOutputPath, "FSharpApp.MvcApplicationPartsAssemblyInfo.fs")).Should().Contain("ApplicationPartAttribute(\"ClassLibrary\")");
+            PeReaderUtils.GetAssemblyAttributeValue(Path.Combine(outputPath, "FSharpApp.dll"), ApplicationPartAttribute).Should().Be("ClassLibrary");
         }
 
         [TestMethod]
@@ -38,12 +96,25 @@ namespace Microsoft.NET.Sdk.Razor.Tests
             var build = new BuildCommand(projectDirectory);
             build.Execute().Should().Pass();
 
-            string intermediateOutputPath = Path.Combine(build.GetBaseIntermediateDirectory().FullName, "Debug", DefaultTfm);
+            var outputPath = build.GetOutputDirectory(DefaultTfm, "Debug").ToString();
 
-            File.Exists(Path.Combine(intermediateOutputPath, "SimpleMvc.MvcApplicationPartsAssemblyInfo.cs")).Should().BeFalse(); ;
+            PeReaderUtils.GetAssemblyAttributeValue(Path.Combine(outputPath, "SimpleMvc.dll"), ApplicationPartAttribute).Should().BeNull();
+        }
 
-            // We should produced a cache file for build incrementalism
-            File.Exists(Path.Combine(intermediateOutputPath, "SimpleMvc.MvcApplicationPartsAssemblyInfo.cache")).Should().BeTrue();
+        [TestMethod]
+        public void DesignTimeBuild_IncludesSourceGenerator()
+        {
+            var testAsset = "RazorAppWithP2PReference";
+            var projectDirectory = CreateAspNetSdkTestAsset(testAsset);
+
+            var command = new GetValuesCommand(Log, Path.Combine(projectDirectory.TestRoot, "AppWithP2PReference"), DefaultTfm, "Analyzer", GetValuesCommand.ValueType.Item)
+            {
+                ShouldCompile = false,
+                Properties = { ["DesignTimeBuild"] = "true" },
+            };
+            command.Execute().Should().Pass();
+
+            command.GetValues().Should().Contain(analyzer => Path.GetFileName(analyzer) == "Microsoft.NET.Sdk.Razor.ApplicationPartsGenerator.dll");
         }
 
         // Regression test for https://github.com/dotnet/aspnetcore/issues/11315
@@ -56,24 +127,18 @@ namespace Microsoft.NET.Sdk.Razor.Tests
             var build = new BuildCommand(projectDirectory, "AppWithP2PReference");
             build.Execute().Should().Pass();
 
-            string intermediateOutputPath = build.GetIntermediateDirectory(DefaultTfm, "Debug").ToString();
             string outputPath = build.GetOutputDirectory(DefaultTfm, "Debug").ToString();
+            string assemblyPath = Path.Combine(outputPath, "AppWithP2PReference.dll");
 
-            var generatedAttributeFile = Path.Combine(intermediateOutputPath, "AppWithP2PReference.MvcApplicationPartsAssemblyInfo.cs");
-            File.Exists(generatedAttributeFile).Should().BeTrue();
-            new FileInfo(generatedAttributeFile).Should().Contain("[assembly: Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute(\"ClassLibrary\")]");
+            PeReaderUtils.GetAssemblyAttributeValue(assemblyPath, ApplicationPartAttribute).Should().Be("ClassLibrary");
 
-            var thumbPrint = FileThumbPrint.Create(generatedAttributeFile);
-
-            // Touch a file in the main app which should call recompilation, but not the Mvc discovery tasks to re-run.
+            // Touch a file in the main app, which should cause recompilation.
             File.AppendAllText(Path.Combine(build.ProjectRootPath, "Program.cs"), " ");
 
             build = new BuildCommand(projectDirectory, "AppWithP2PReference");
             build.ExecuteWithoutRestore().Should().Pass();
 
-            File.Exists(generatedAttributeFile).Should().BeTrue();
-            Assert.AreEqual(thumbPrint, FileThumbPrint.Create(generatedAttributeFile));
-            new FileInfo(Path.Combine(outputPath, "AppWithP2PReference.dll")).AssemblyShould().HaveAttribute("Microsoft.AspNetCore.Mvc.ApplicationParts.ApplicationPartAttribute");
+            PeReaderUtils.GetAssemblyAttributeValue(assemblyPath, ApplicationPartAttribute).Should().Be("ClassLibrary");
         }
     }
 }

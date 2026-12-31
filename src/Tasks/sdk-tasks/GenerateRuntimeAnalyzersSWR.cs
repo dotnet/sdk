@@ -49,6 +49,10 @@ namespace Microsoft.DotNet.Cli.Build
                       "WebSDKAnalyzers",
                       @$"{installDir}\WebSDKAnalyzers");
 
+            AddFolder(sb,
+                      "RazorSDKAnalyzers",
+                      @$"{installDir}\RazorSDKAnalyzers");
+
             File.WriteAllText(OutputFile, sb.ToString());
 
             return true;
