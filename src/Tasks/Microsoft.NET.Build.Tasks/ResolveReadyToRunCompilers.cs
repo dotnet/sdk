@@ -1,9 +1,6 @@
 ﻿// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
-// This task is replicated in dotnet/runtime at src/tasks/Crossgen2Tasks/ResolveReadyToRunCompilers.cs.
-// Keep both copies synchronized.
-
 #nullable disable
 
 using Microsoft.Build.Framework;
@@ -27,6 +24,13 @@ namespace Microsoft.NET.Build.Tasks
         public string RuntimeGraphPath { get; set; }
         [Required]
         public string NETCoreSdkRuntimeIdentifier { get; set; }
+        public string NETCoreSdkPortableRuntimeIdentifier { get; set; }
+
+        /// <summary>
+        /// Overrides the target OS that is otherwise derived from the runtime identifier of the runtime pack.
+        /// Needed when targeting a non-portable runtime identifier other than the one of the SDK.
+        /// </summary>
+        public string Crossgen2TargetOS { get; set; }
 
         [Output]
         public ITaskItem CrossgenTool { get; set; }
@@ -173,12 +177,6 @@ namespace Microsoft.NET.Build.Tasks
                 (!version5 || _targetRuntimeIdentifier == _hostRuntimeIdentifier) &&
                 GetCrossgen2ComponentsPaths(version5);
 
-            // WebAssembly ReadyToRun is only supported with the .NET 11+ crossgen2 pack, which ships the wasm cross-JIT.
-            if ((_targetPlatform == "browser" || _targetPlatform == "wasi") && crossgen2PackVersion.Major < 11)
-            {
-                isSupportedTarget = false;
-            }
-
             if (!isSupportedTarget)
             {
                 Log.LogError(Strings.ReadyToRunTargetNotSupportedError);
@@ -206,26 +204,37 @@ namespace Microsoft.NET.Build.Tasks
             return true;
         }
 
+        // Keep the RID handling equivalent to Microsoft.DotNet.ILCompiler.SingleEntry.targets in dotnet/runtime.
         private bool GetCrossgen2TargetOS(out string targetOS)
         {
-            targetOS = null;
+            targetOS = Crossgen2TargetOS;
 
-            // Determine targetOS based on target rid.
-            // Use the runtime graph to support non-portable target rids.
-            // Use the full target rid instead of just the target OS as the runtime graph
-            // may only have the full target rid and not an OS-only rid for non-portable target rids
-            // added by our source-build partners.
-            var runtimeGraph = new RuntimeGraphCache(this).GetRuntimeGraph(RuntimeGraphPath);
-            string portablePlatform = NuGetUtils.GetBestMatchingRid(
-                    runtimeGraph,
-                    _targetRuntimeIdentifier,
-                    ["linux", "android", "osx", "win", "ios", "iossimulator", "tvos", "tvossimulator", "maccatalyst", "freebsd", "openbsd", "illumos", "solaris", "haiku", "browser", "wasi", "openharmony"],
-                    out _);
+            if (string.IsNullOrEmpty(targetOS))
+            {
+                // The OS part of a non-portable RID is not a valid target OS. Use the portable RID of the SDK instead.
+                bool targetsNonPortableSdkRid = _targetRuntimeIdentifier == NETCoreSdkRuntimeIdentifier &&
+                    !string.IsNullOrEmpty(NETCoreSdkPortableRuntimeIdentifier);
+                string runtimeIdentifier = targetsNonPortableSdkRid ? NETCoreSdkPortableRuntimeIdentifier : _targetRuntimeIdentifier;
+
+                if (!ExtractTargetPlatformAndArchitecture(runtimeIdentifier, out targetOS, out _))
+                {
+                    return false;
+                }
+            }
+
+            // Treat linux-musl, linux-bionic etc. as linux.
+            if (targetOS.StartsWith("linux-", StringComparison.Ordinal))
+            {
+                targetOS = "linux";
+            }
 
             // Older versions of crossgen2 do not recognize `win` as a valid OS name.
-            targetOS = portablePlatform == "win" ? "windows" : portablePlatform;
+            if (targetOS == "win")
+            {
+                targetOS = "windows";
+            }
 
-            return targetOS != null;
+            return true;
         }
 
         private ITaskItem GetNETCoreAppRuntimePack()
