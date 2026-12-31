@@ -152,7 +152,7 @@ namespace Microsoft.TemplateEngine.Authoring.TemplateVerifier
                 {
                     throw new TemplateVerificationException(
                         string.Format(LocalizableStrings.VerificationEngine_Error_UnexpectedFail, commandResult.ExitCode),
-                        TemplateVerificationErrorCode.InstantiationFailed);
+                        GetErrorCode(commandResult.ExitCode, TemplateVerificationErrorCode.InstantiationFailed));
                 }
 
                 // We do not expect stderr in passing command.
@@ -356,6 +356,18 @@ namespace Microsoft.TemplateEngine.Authoring.TemplateVerifier
             return r.Replace(string.Join('#', args), string.Empty);
         }
 
+        private static TemplateVerificationErrorCode GetErrorCode(int exitCode, TemplateVerificationErrorCode fallback)
+        {
+            // Only propagate exit codes that have the same meaning in dotnet new and the verifier.
+            TemplateVerificationErrorCode code = (TemplateVerificationErrorCode)exitCode;
+            return code is TemplateVerificationErrorCode.InstantiationFailed
+                or TemplateVerificationErrorCode.TemplateDoesNotExist
+                or TemplateVerificationErrorCode.InstallFailed
+                or TemplateVerificationErrorCode.InvalidOption
+                ? code
+                : fallback;
+        }
+
         private static IInstantiationResult RunDotnetNewCommand(
             TemplateVerifierOptions options,
             ICommandRunner commandRunner,
@@ -390,7 +402,7 @@ namespace Microsoft.TemplateEngine.Authoring.TemplateVerifier
                 {
                     throw new TemplateVerificationException(
                         string.Format(LocalizableStrings.VerificationEngine_Error_InstallUnexpectedFail, installCommandResult.ExitCode),
-                        TemplateVerificationErrorCode.InstantiationFailed);
+                        GetErrorCode(installCommandResult.ExitCode, TemplateVerificationErrorCode.InstallFailed));
                 }
             }
 
