@@ -1103,6 +1103,26 @@ Enumerable.OfType&lt;T&gt; で使用されるジェネリック型チェック (
         <target state="translated">シリアル化可能な型のポインター フィールド {0} です</target>
         <note />
       </trans-unit>
+      <trans-unit id="DoNotSetApartmentStateOfRunningThreadAttributeMessage">
+        <source>The 'STAThread' attribute has no effect on '{0}' because it only applies to an entry point that returns void or an integer</source>
+        <target state="new">The 'STAThread' attribute has no effect on '{0}' because it only applies to an entry point that returns void or an integer</target>
+        <note>{Locked="STAThread"}</note>
+      </trans-unit>
+      <trans-unit id="DoNotSetApartmentStateOfRunningThreadDescription">
+        <source>Set the apartment state of a thread before the thread starts. The 'STAThread' attribute takes effect only on an entry point that returns void or an integer; on any other method, including a 'Main' method that returns a task, it is ignored and the method runs in the multithreaded apartment. Calling 'SetApartmentState' or 'TrySetApartmentState' on the current thread to request a single-threaded apartment fails unless the state is set to 'Unknown' first, and in an async method, code after an 'await' can resume on a different thread. To run code in a single-threaded apartment, mark a synchronous 'Main' method with 'STAThread', or call 'SetApartmentState' on a new thread before starting it.</source>
+        <target state="new">Set the apartment state of a thread before the thread starts. The 'STAThread' attribute takes effect only on an entry point that returns void or an integer; on any other method, including a 'Main' method that returns a task, it is ignored and the method runs in the multithreaded apartment. Calling 'SetApartmentState' or 'TrySetApartmentState' on the current thread to request a single-threaded apartment fails unless the state is set to 'Unknown' first, and in an async method, code after an 'await' can resume on a different thread. To run code in a single-threaded apartment, mark a synchronous 'Main' method with 'STAThread', or call 'SetApartmentState' on a new thread before starting it.</target>
+        <note>{Locked="STAThread"}{Locked="SetApartmentState"}{Locked="TrySetApartmentState"}{Locked="Unknown"}{Locked="await"}{Locked="Main"}</note>
+      </trans-unit>
+      <trans-unit id="DoNotSetApartmentStateOfRunningThreadMessage">
+        <source>'{0}' cannot change the apartment state of a thread that is already running</source>
+        <target state="new">'{0}' cannot change the apartment state of a thread that is already running</target>
+        <note />
+      </trans-unit>
+      <trans-unit id="DoNotSetApartmentStateOfRunningThreadTitle">
+        <source>Do not set the apartment state of a running thread</source>
+        <target state="new">Do not set the apartment state of a running thread</target>
+        <note />
+      </trans-unit>
       <trans-unit id="DoNotUseAccountSAS">
         <source>Do Not Use Account Shared Access Signature</source>
         <target state="translated">アカウントの Shared Access Signature を使用しない</target>
