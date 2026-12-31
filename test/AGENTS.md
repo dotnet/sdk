@@ -57,6 +57,12 @@ Guidance for changes under `test/`.
     ([#57654](https://github.com/dotnet/sdk/issues/57654)).
   - Give each theory case its own test directory, so that a second local run still
     passes ([#11317](https://github.com/dotnet/sdk/pull/11317), [#16521](https://github.com/dotnet/sdk/pull/16521)).
+  - When a test changes an input and expects MSBuild `Inputs`/`Outputs` to rebuild,
+    first wait until a newly written file is timestamped later than the existing
+    outputs, then write the input normally. File timestamps advance in coarse ticks and
+    lag `DateTime.UtcNow`: an immediate write can tie with an output and look up to
+    date, while stamping an input with `DateTime.UtcNow` can leave regenerated outputs
+    older than it ([#57354](https://github.com/dotnet/sdk/issues/57354)).
 - **Audit before raising parallelism.** New MSTest projects are repo-defaulted to `None`
   in `test/Directory.Build.props` until their shared resources have been audited.
   Runnable test projects override that default with `ClassLevel` or `MethodLevel` when
