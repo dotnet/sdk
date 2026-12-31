@@ -951,7 +951,7 @@ Copyright (c) .NET Foundation. All rights reserved.
          a non-empty value and the original behavior will be restored. -->
     <PropertyGroup Condition=" '$(MSBuildDisableGetCopyToPublishDirectoryItemsOptimization)' == '' ">
       <_GCTPDIKeepDuplicates>false</_GCTPDIKeepDuplicates>
-      <_GCTPDIKeepMetadata>CopyToPublishDirectory;ExcludeFromSingleFile;TargetPath</_GCTPDIKeepMetadata>
+      <_GCTPDIKeepMetadata>CopyToPublishDirectory;ExcludeFromSingleFile;TargetPath;IsDepsJsonOrRuntimeConfig</_GCTPDIKeepMetadata>
     </PropertyGroup>
 
     <!-- Get items from child projects first. -->
@@ -966,6 +966,27 @@ Copyright (c) .NET Foundation. All rights reserved.
       <Output TaskParameter="TargetOutputs" ItemName="_AllChildProjectPublishItemsWithTargetPath"/>
 
     </MSBuild>
+
+    <!--
+      Remove deps.json / runtimeconfig.json files coming from a ProjectReference with
+      ReferenceOutputAssembly=false, matching the behavior for the referenced project's assembly
+      itself. See https://github.com/dotnet/sdk/issues/23420.
+
+      The MSBuild task copies the ProjectReference's metadata to the items it returns, so the
+      reference each item came through can be checked directly on the item. That metadata isn't kept
+      below, so it always describes the reference from this project, not one further down the chain.
+
+      If OutputItemType is set, the referenced project's assembly may be copied even though it isn't
+      referenced (for example OutputItemType=Content), and it needs these files to run. Clear the
+      marker in that case so that projects further up the chain don't remove the files either.
+      -->
+    <ItemGroup>
+      <_AllChildProjectPublishItemsWithTargetPath Condition="'%(_AllChildProjectPublishItemsWithTargetPath.IsDepsJsonOrRuntimeConfig)' == 'true' and '%(_AllChildProjectPublishItemsWithTargetPath.OutputItemType)' != ''">
+        <IsDepsJsonOrRuntimeConfig></IsDepsJsonOrRuntimeConfig>
+      </_AllChildProjectPublishItemsWithTargetPath>
+      <_AllChildProjectPublishItemsWithTargetPath Remove="@(_AllChildProjectPublishItemsWithTargetPath)"
+                                                  Condition="'%(_AllChildProjectPublishItemsWithTargetPath.IsDepsJsonOrRuntimeConfig)' == 'true' and '%(_AllChildProjectPublishItemsWithTargetPath.ReferenceOutputAssembly)' == 'false'" />
+    </ItemGroup>
 
     <!-- Target outputs must be full paths because they will be consumed by a different project. -->
     <ItemGroup>

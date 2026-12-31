@@ -36,6 +36,18 @@ Confirm the app really supports updates by reading
 `window.Blazor._internal.getApplyUpdateCapabilities()`: an empty capability string means no
 agent was created.
 
+## Redist `dotnet` Resolves the Bootstrap SDK from the Repo Root
+
+**Affected area:** Manual validation with `artifacts/bin/redist/<configuration>/dotnet`
+
+**Description:** [`global.json`](../../global.json) lists `.dotnet` in `sdk.paths`. When the
+redist `dotnet` is invoked with the repository root as the working directory, it resolves
+the bootstrap SDK in `.dotnet` instead of the SDK laid out next to the redist executable,
+so product changes in the redist build are not exercised.
+
+**Workaround:** Run the redist `dotnet` from a working directory outside the repository and
+confirm `dotnet --info` reports `Base Path` under `artifacts/bin/redist/<configuration>/dotnet/sdk`.
+
 ## Windows Builds Can Exceed Legacy Path Limits
 
 **Affected area:** Full builds and generated intermediates on Windows

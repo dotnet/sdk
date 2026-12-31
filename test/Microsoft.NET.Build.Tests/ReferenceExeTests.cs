@@ -529,6 +529,198 @@ public class ReferencedExeProgram
                 .Pass();
         }
 
+        //  With ReferenceOutputAssembly=false, the referenced Exe's assembly is not copied to the
+        //  referencing project's output, so its deps.json / runtimeconfig.json files should not be
+        //  copied either. See https://github.com/dotnet/sdk/issues/23420
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void ReferencedExeDepsJsonAndRuntimeConfigAreNotCopiedWhenReferenceOutputAssemblyIsFalse(bool publish)
+        {
+            TestWithPublish = publish;
+
+            CreateProjects();
+
+            MainProject.ProjectChanges.Add(project =>
+            {
+                var ns = project.Root.Name.Namespace;
+
+                project.Root.Descendants(ns + "ProjectReference").Single()
+                    .SetElementValue(ns + "ReferenceOutputAssembly", "false");
+            });
+
+            var testProjectInstance = TestAssetsManager.CreateTestProject(MainProject, identifier: publish.ToString());
+
+            string outputDirectory;
+            TestCommand command;
+
+            if (publish)
+            {
+                var publishCommand = new PublishCommand(testProjectInstance);
+                outputDirectory = publishCommand.GetOutputDirectory(MainProject.TargetFrameworks, runtimeIdentifier: MainProject.RuntimeIdentifier).FullName;
+                command = publishCommand;
+            }
+            else
+            {
+                var buildCommand = new BuildCommand(testProjectInstance);
+                outputDirectory = buildCommand.GetOutputDirectory(MainProject.TargetFrameworks, runtimeIdentifier: MainProject.RuntimeIdentifier).FullName;
+                command = buildCommand;
+            }
+
+            command.Execute().Should().Pass();
+
+            File.Exists(Path.Combine(outputDirectory, ReferencedProject.Name + ".deps.json")).Should().BeFalse("the referenced Exe's deps.json should not be copied when ReferenceOutputAssembly is false");
+            File.Exists(Path.Combine(outputDirectory, ReferencedProject.Name + ".runtimeconfig.json")).Should().BeFalse("the referenced Exe's runtimeconfig.json should not be copied when ReferenceOutputAssembly is false");
+            if (!publish)
+            {
+                File.Exists(Path.Combine(outputDirectory, ReferencedProject.Name + ".runtimeconfig.dev.json")).Should().BeFalse("the referenced Exe's runtimeconfig.dev.json should not be copied when ReferenceOutputAssembly is false");
+            }
+
+            File.Exists(Path.Combine(outputDirectory, MainProject.Name + ".deps.json")).Should().BeTrue("the referencing project's own deps.json should still be copied");
+            File.Exists(Path.Combine(outputDirectory, MainProject.Name + ".runtimeconfig.json")).Should().BeTrue("the referencing project's own runtimeconfig.json should still be copied");
+        }
+
+        //  OutputItemType=Content copies the referenced Exe's assembly even though it isn't referenced, so the
+        //  deps.json / runtimeconfig.json files it needs to run should still be copied. MiddleProject covers the
+        //  same reference one level down, where the files should also survive the outer ReferenceOutputAssembly=false.
+        [TestMethod]
+        [DataRow(false, false)]
+        [DataRow(false, true)]
+        [DataRow(true, false)]
+        [DataRow(true, true)]
+        public void ReferencedExeCanRunWhenCopiedWithOutputItemType(bool publish, bool throughMiddleProject)
+        {
+            var helper = CreateExeProject("Helper");
+            var top = CreateExeProject("Top");
+
+            if (throughMiddleProject)
+            {
+                var middle = CreateExeProject("Middle");
+                AddProjectReference(middle, helper, ("ReferenceOutputAssembly", "false"), ("OutputItemType", "Content"), ("CopyToOutputDirectory", "PreserveNewest"));
+                AddProjectReference(top, middle, ("ReferenceOutputAssembly", "false"));
+            }
+            else
+            {
+                AddProjectReference(top, helper, ("ReferenceOutputAssembly", "false"), ("OutputItemType", "Content"), ("CopyToOutputDirectory", "PreserveNewest"));
+            }
+
+            string outputDirectory = BuildOrPublish(top, publish, identifier: $"{publish}_{throughMiddleProject}");
+
+            File.Exists(Path.Combine(outputDirectory, "Helper.deps.json")).Should().BeTrue();
+            File.Exists(Path.Combine(outputDirectory, "Helper.runtimeconfig.json")).Should().BeTrue();
+
+            new DotnetCommand(Log, Path.Combine(outputDirectory, "Helper.dll"))
+                .Execute()
+                .Should()
+                .Pass()
+                .And
+                .HaveStdOutContaining("Hello from Helper");
+        }
+
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void TransitiveExeDepsJsonAndRuntimeConfigAreNotCopiedWhenReferenceOutputAssemblyIsFalse(bool publish)
+        {
+            var leaf = CreateExeProject("Leaf");
+            var middle = CreateExeProject("Middle");
+            var top = CreateExeProject("Top");
+            AddProjectReference(middle, leaf, ("ReferenceOutputAssembly", "false"));
+            AddProjectReference(top, middle);
+
+            string outputDirectory = BuildOrPublish(top, publish, identifier: publish.ToString());
+
+            File.Exists(Path.Combine(outputDirectory, "Middle.deps.json")).Should().BeTrue();
+            File.Exists(Path.Combine(outputDirectory, "Middle.runtimeconfig.json")).Should().BeTrue();
+            File.Exists(Path.Combine(outputDirectory, "Leaf.deps.json")).Should().BeFalse();
+            File.Exists(Path.Combine(outputDirectory, "Leaf.runtimeconfig.json")).Should().BeFalse();
+        }
+
+        //  Publish only: each project checks its own reference, so Top drops everything that arrives through Middle.
+        //  Build keeps the metadata of the innermost reference, so Leaf's files still reach Top there.
+        [TestMethod]
+        public void PublishDoesNotCopyTransitiveExeDepsJsonAndRuntimeConfigThroughNonReferencedProject()
+        {
+            var leaf = CreateExeProject("Leaf");
+            var middle = CreateExeProject("Middle");
+            var top = CreateExeProject("Top");
+            AddProjectReference(middle, leaf);
+            AddProjectReference(top, middle, ("ReferenceOutputAssembly", "false"));
+
+            string outputDirectory = BuildOrPublish(top, publish: true, identifier: "");
+
+            File.Exists(Path.Combine(outputDirectory, "Top.deps.json")).Should().BeTrue();
+            File.Exists(Path.Combine(outputDirectory, "Top.runtimeconfig.json")).Should().BeTrue();
+            foreach (string name in new[] { "Middle", "Leaf" })
+            {
+                File.Exists(Path.Combine(outputDirectory, $"{name}.deps.json")).Should().BeFalse();
+                File.Exists(Path.Combine(outputDirectory, $"{name}.runtimeconfig.json")).Should().BeFalse();
+            }
+        }
+
+        //  Leaf is referenced directly with ReferenceOutputAssembly=false, but also normally through Middle, so its
+        //  assembly is copied and its deps.json / runtimeconfig.json files should be too.
+        [TestMethod]
+        [DataRow(false)]
+        [DataRow(true)]
+        public void ExeDepsJsonAndRuntimeConfigAreCopiedWhenAlsoReferencedThroughAnotherProject(bool publish)
+        {
+            var leaf = CreateExeProject("Leaf");
+            var middle = CreateExeProject("Middle");
+            var top = CreateExeProject("Top");
+            AddProjectReference(middle, leaf);
+            AddProjectReference(top, middle);
+            AddProjectReference(top, leaf, ("ReferenceOutputAssembly", "false"));
+
+            string outputDirectory = BuildOrPublish(top, publish, identifier: publish.ToString());
+
+            File.Exists(Path.Combine(outputDirectory, "Leaf.dll")).Should().BeTrue();
+            File.Exists(Path.Combine(outputDirectory, "Leaf.deps.json")).Should().BeTrue();
+            File.Exists(Path.Combine(outputDirectory, "Leaf.runtimeconfig.json")).Should().BeTrue();
+        }
+
+        private static TestProject CreateExeProject(string name)
+        {
+            var project = new TestProject(name)
+            {
+                TargetFrameworks = ToolsetInfo.CurrentTargetFramework,
+                IsExe = true
+            };
+            project.SourceFiles["Program.cs"] = $"""System.Console.WriteLine("Hello from {name}");""";
+            return project;
+        }
+
+        private static void AddProjectReference(TestProject from, TestProject to, params (string Name, string Value)[] metadata)
+        {
+            from.ReferencedProjects.Add(to);
+            from.ProjectChanges.Add(project =>
+            {
+                var ns = project.Root.Name.Namespace;
+                var reference = project.Root.Descendants(ns + "ProjectReference")
+                    .Single(r => r.Attribute("Include").Value.EndsWith($"/{to.Name}.csproj", StringComparison.Ordinal));
+                foreach (var (name, value) in metadata)
+                {
+                    reference.SetAttributeValue(name, value);
+                }
+            });
+        }
+
+        private string BuildOrPublish(TestProject project, bool publish, string identifier, [CallerMemberName] string callingMethod = null)
+        {
+            var testAsset = TestAssetsManager.CreateTestProject(project, callingMethod: callingMethod, identifier: identifier);
+
+            if (publish)
+            {
+                var publishCommand = new PublishCommand(testAsset);
+                publishCommand.Execute().Should().Pass();
+                return publishCommand.GetOutputDirectory(project.TargetFrameworks).FullName;
+            }
+
+            var buildCommand = new BuildCommand(testAsset);
+            buildCommand.Execute().Should().Pass();
+            return buildCommand.GetOutputDirectory(project.TargetFrameworks).FullName;
+        }
+
         [TestMethod]
         [DataRow(true)]
         [DataRow(false)]
