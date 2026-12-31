@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
+using OrasProject.Oras.Oci;
 
 namespace Microsoft.NET.Build.Containers.IntegrationTests;
 
@@ -121,12 +122,12 @@ public class ApplicationLayerIncrementalTests : SdkTest
             string[] diffIds = [];
             foreach (string architecture in new[] { "amd64", "arm64" })
             {
-                var config = Add(new { architecture, os = "linux", config = changeConfiguration ? new Dictionary<string, object> { ["Env"] = new[] { "CONFIG_VARIANT=" + variant } } : new Dictionary<string, object>(), rootfs = new { type = "layers", diff_ids = diffIds } }, SchemaTypes.OciImageConfigV1, "blobs");
-                var manifest = Add(new { schemaVersion = 2, mediaType = SchemaTypes.OciManifestV1, config = new { config.mediaType, config.digest, config.size }, layers, annotations = new Dictionary<string, string> { ["test.variant"] = variant } }, SchemaTypes.OciManifestV1, "manifests");
+                var config = Add(new { architecture, os = "linux", config = changeConfiguration ? new Dictionary<string, object> { ["Env"] = new[] { "CONFIG_VARIANT=" + variant } } : new Dictionary<string, object>(), rootfs = new { type = "layers", diff_ids = diffIds } }, MediaType.ImageConfig, "blobs");
+                var manifest = Add(new { schemaVersion = 2, mediaType = MediaType.ImageManifest, config = new { config.mediaType, config.digest, config.size }, layers, annotations = new Dictionary<string, string> { ["test.variant"] = variant } }, MediaType.ImageManifest, "manifests");
                 manifests.Add(new { manifest.mediaType, manifest.digest, manifest.size, platform = new { architecture, os = "linux" } });
             }
-            byte[] index = JsonSerializer.SerializeToUtf8Bytes(new { schemaVersion = 2, mediaType = SchemaTypes.OciImageIndexV1, manifests });
-            _responses["/v2/empty/manifests/latest"] = (SchemaTypes.OciImageIndexV1, index);
+            byte[] index = JsonSerializer.SerializeToUtf8Bytes(new { schemaVersion = 2, mediaType = MediaType.ImageIndex, manifests });
+            _responses["/v2/empty/manifests/latest"] = (MediaType.ImageIndex, index);
         }
 
         private (string mediaType, string digest, int size) Add(object value, string mediaType, string kind)
@@ -171,7 +172,7 @@ public class ApplicationLayerIncrementalTests : SdkTest
                 string path = line!.Split(' ')[1];
                 while (!string.IsNullOrEmpty(await reader.ReadLineAsync(_stop.Token))) { }
                 bool found = _responses.TryGetValue(path, out var response);
-                if (found && response.MediaType == SchemaTypes.OciImageConfigV1)
+                if (found && response.MediaType == MediaType.ImageConfig)
                 {
                     Interlocked.Increment(ref _configurationRequests);
                 }

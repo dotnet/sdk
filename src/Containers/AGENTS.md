@@ -24,7 +24,7 @@ feature (`Microsoft.NET.Build.Containers`).
   credentials, `DOTNET_CONTAINER_INSECURE_REGISTRIES`) are `DOTNET_CONTAINER_*`-only.
   Check the existing constant before assuming an alias exists.
 - **Bearer-token (realm) requests are untrusted and use a separate transport.** The
-  realm comes from the registry, so `AuthHandshakeMessageHandler` sends token requests
+  realm comes from the registry, so `OrasRepositoryFactory` configures ORAS `TokenClient` to send requests
   through [AuthRealmHandlerFactory.cs](Microsoft.NET.Build.Containers/AuthRealmHandlerFactory.cs)
   (Microsoft.Security.AntiSSRF, validated at connect time) rather than the registry
   handler chain. The policy comes only from `DOTNET_CONTAINER_AUTH_REALM_POLICY`
@@ -34,14 +34,12 @@ feature (`Microsoft.NET.Build.Containers`).
   as insecure; an HTTPS realm is never downgraded to HTTP.
   Authentication requests must not follow redirects because registry credentials can be carried
   in either the `Authorization` header or an OAuth form body.
-  Don't send realm requests via `base.SendAsync`; unit tests that fake a token server pass
-  `realmHandlerFactory` instead.
+  In unit tests that fake a token server, pass `realmHandlerFactory` to
+  `OrasRepositoryFactory.CreateClient`.
 - **Registry credentials are origin-bound.** Attach cached credentials and process
   authentication challenges only for the configured registry origin. After normal registry
   redirects, validate the final response origin before acting on a challenge.
-  [AuthHandshakeMessageHandler.cs](Microsoft.NET.Build.Containers/AuthHandshakeMessageHandler.cs)
-  allows one completed authentication acquisition per request; transport failures before
-  acquisition remain retryable within the existing retry budget.
+  See [OrasRepositoryFactory.cs](Microsoft.NET.Build.Containers/Registry/OrasRepositoryFactory.cs).
 - **Runtime probes and foreground process operations require the task cancellation token.**
   Propagate `OperationCanceledException`; do not convert cancellation into an unavailable
   runtime, an insecure-registry result, or another fallback value.

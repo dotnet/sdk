@@ -80,7 +80,6 @@ public class DockerRegistryTests : SdkTest
                 settings: new RegistrySettings(TestContext.CancellationToken)
                 {
                     ParallelUploadEnabled = false,
-                    ForceChunkedUpload = true
                 });
             var ridgraphfile = ToolsetUtils.GetRuntimeGraphFilePath();
             Registry mcr = new(DockerRegistryManager.BaseImageSource, logger, RegistryMode.Pull, TestContext.CancellationToken);

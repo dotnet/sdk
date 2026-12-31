@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.NET.Build.Containers.Resources;
+using OrasProject.Oras.Registry;
 
 namespace Microsoft.NET.Build.Containers;
 
@@ -129,7 +130,11 @@ public static class ContainerHelpers
     /// </summary>
     /// <param name="registryName"></param>
     /// <returns></returns>
-    internal static bool IsValidRegistry(string registryName) => ReferenceParser.AnchoredDomainRegexp.IsMatch(registryName);
+    internal static bool IsValidRegistry(string registryName)
+    {
+        string normalized = registryName.ToLowerInvariant();
+        return Reference.TryParse($"{normalized}/repository", out var reference) && reference.Registry == normalized;
+    }
 
     /// <summary>
     /// Ensures the given image name is valid.
@@ -139,7 +144,8 @@ public static class ContainerHelpers
     /// <returns></returns>
     internal static bool IsValidImageName(string imageName)
     {
-        return ReferenceParser.anchoredNameRegexp.IsMatch(imageName);
+        return Reference.TryParse($"registry.invalid/{imageName}", out var reference) &&
+            reference.Repository == imageName && reference.ContentReference is null;
     }
 
     /// <summary>
@@ -150,7 +156,8 @@ public static class ContainerHelpers
     /// <returns></returns>
     internal static bool IsValidImageTag(string imageTag)
     {
-        return ReferenceParser.anchoredTagRegexp.IsMatch(imageTag);
+        return Reference.TryParse($"registry.invalid/repository:{imageTag}", out var reference) &&
+            reference.ContentReference == imageTag;
     }
 
     /// <summary>
@@ -217,70 +224,66 @@ public static class ContainerHelpers
                                                             out bool isRegistrySpecified
                                                             )
     {
+        containerRegistry = null;
+        containerName = null;
+        containerTag = null;
+        containerDigest = null;
+        isRegistrySpecified = false;
 
-        /// if we don't have a reference at all, bail out
-        var referenceMatch = ReferenceParser.ReferenceRegexp.Match(fullyQualifiedContainerName);
-        if (referenceMatch is not { Success: true })
+        int firstSlash = fullyQualifiedContainerName.IndexOf('/');
+        string? rawRegistry = null;
+        if (firstSlash >= 0)
         {
-            containerRegistry = null;
-            containerName = null;
-            containerTag = null;
-            containerDigest = null;
-            isRegistrySpecified = false;
-            return false;
-        }
-
-        // if we have a reference, then we have three groups:
-        // * reference name
-        // * reference tag (optional)
-        // * reference digest (optional)
-
-        // this will always be successful if the ReferenceRegexp matched, so it's safe to index into.
-        var namePortion = referenceMatch.Groups[1].Value;
-        // we try to decompose the reference name into registry and image name parts.
-        var nameMatch = ReferenceParser.anchoredNameRegexp.Match(namePortion);
-        if (nameMatch is { Success: true })
-        {
-            // the name regex has two groups:
-            // * registry (optional)
-            // * image name
-
-            // safely discover the registry
-            var registryPortion = nameMatch.Groups[1];
-            isRegistrySpecified = registryPortion.Success;
-            containerRegistry = isRegistrySpecified ? registryPortion.Value
-                                                    : DockerRegistryAlias;
-
-            // direct access to the name portion is safe because the regex matched
-            var imageNamePortion = nameMatch.Groups[2];
-            containerName = imageNamePortion.Value;
-
-            if (containerRegistry == DockerRegistryAlias)
+            ReadOnlySpan<char> firstComponent = fullyQualifiedContainerName.AsSpan(0, firstSlash);
+            isRegistrySpecified = firstComponent.Contains('.')
+                || firstComponent.Contains(':')
+                || firstComponent.SequenceEqual("localhost")
+                || firstComponent.StartsWith('[');
+            if (isRegistrySpecified)
             {
-                // Add the 'library/' prefix to expand short names like 'ubuntu' to 'library/ubuntu'.
-                if (!containerName.Contains("/"))
-                {
-                    containerName = $"library/{containerName}";
-                }
+                rawRegistry = fullyQualifiedContainerName[..firstSlash];
             }
         }
-        else
+
+        string referenceValue = rawRegistry is not null
+            ? $"{rawRegistry.ToLowerInvariant()}{fullyQualifiedContainerName[firstSlash..]}"
+            : $"{DockerRegistryAlias}/{fullyQualifiedContainerName}";
+        if (!Reference.TryParse(referenceValue, out Reference? reference) || reference.Repository is null)
         {
-            containerRegistry = null;
-            containerName = null;
-            containerTag = null;
-            containerDigest = null;
             isRegistrySpecified = false;
             return false;
         }
 
-        // tag may not exist in the reference, so we must safely access it
-        var tagPortion = referenceMatch.Groups[2];
-        containerTag = tagPortion.Success ? tagPortion.Value : null;
+        containerRegistry = rawRegistry ?? reference.Registry;
+        containerName = reference.Repository;
+        if (containerRegistry.Equals(DockerRegistryAlias, StringComparison.OrdinalIgnoreCase) && !containerName.Contains('/'))
+        {
+            containerName = $"library/{containerName}";
+        }
 
-        // digest may not exist in the reference, so we must safely access it
-        var digestPortion = referenceMatch.Groups[3];
-        containerDigest = digestPortion.Success ? digestPortion.Value : null;
+        int digestSeparator = fullyQualifiedContainerName.LastIndexOf('@');
+        string nameAndTag = digestSeparator >= 0
+            ? fullyQualifiedContainerName[..digestSeparator]
+            : fullyQualifiedContainerName;
+        containerDigest = digestSeparator >= 0
+            ? fullyQualifiedContainerName[(digestSeparator + 1)..]
+            : null;
+
+        int repoStart = rawRegistry is not null ? firstSlash + 1 : 0;
+        int tagSeparator = nameAndTag.IndexOf(':', repoStart);
+        if (tagSeparator >= 0)
+        {
+            containerTag = nameAndTag[(tagSeparator + 1)..];
+            if (!IsValidImageTag(containerTag))
+            {
+                containerRegistry = null;
+                containerName = null;
+                containerTag = null;
+                containerDigest = null;
+                isRegistrySpecified = false;
+                return false;
+            }
+        }
 
         return true;
     }

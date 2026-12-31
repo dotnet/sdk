@@ -4,6 +4,7 @@
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json.Nodes;
+using OrasProject.Oras.Oci;
 
 namespace Microsoft.NET.Build.Containers.UnitTests;
 
@@ -25,10 +26,10 @@ public class LayerInputCacheTests
             DateTime sentinel = new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
             File.SetLastWriteTimeUtc(first.BackingFile, sentinel);
             Layer second = Create(source, store, containerPath: containerPath, windowsLayer: windowsLayer);
-            Assert.AreEqual(first.Descriptor, second.Descriptor);
+            AssertSameLayerIdentity(first, second);
             Assert.AreEqual(sentinel, File.GetLastWriteTimeUtc(second.BackingFile));
             Layer uncached = Create(source, store, containerPath: containerPath, windowsLayer: windowsLayer, enabled: false);
-            Assert.AreEqual(first.Descriptor, uncached.Descriptor);
+            AssertSameLayerIdentity(first, uncached);
             Assert.AreNotEqual(sentinel, File.GetLastWriteTimeUtc(uncached.BackingFile));
         });
     }
@@ -77,7 +78,7 @@ public class LayerInputCacheTests
                     headerChanged[9] ^= 1; // The gzip OS byte does not affect the inflated tar.
                     using (GZipStream gzip = new(new MemoryStream(headerChanged), CompressionMode.Decompress))
                     {
-                        Assert.AreEqual(original.Descriptor.UncompressedDigest,
+                        Assert.AreEqual(original.UncompressedDigest,
                             "sha256:" + Convert.ToHexStringLower(SHA256.HashData(gzip)));
                     }
                     File.WriteAllBytes(original.BackingFile, headerChanged);
@@ -91,7 +92,12 @@ public class LayerInputCacheTests
                         }
                         byte[] bytes = compressed.ToArray();
                         string digest = "sha256:" + Convert.ToHexStringLower(SHA256.HashData(bytes));
-                        Descriptor replacement = new(original.Descriptor.MediaType, digest, bytes.Length);
+                        Descriptor replacement = new()
+                        {
+                            MediaType = original.Descriptor.MediaType,
+                            Digest = digest,
+                            Size = bytes.Length,
+                        };
                         File.WriteAllBytes(ContentStore.PathForDescriptor(replacement, store), bytes);
                         entry["Digest"] = digest;
                         entry["Size"] = bytes.Length;
@@ -113,7 +119,7 @@ public class LayerInputCacheTests
             Layer restored = Create(source, store, logCache: messages.Add);
             Assert.StartsWith("Ignoring application layer cache entry", messages[0]);
             Assert.Contains("Application layer cache miss.", messages);
-            Assert.AreEqual(original.Descriptor, restored.Descriptor);
+            AssertSameLayerIdentity(original, restored);
             Assert.AreNotEqual(sentinel, File.GetLastWriteTimeUtc(restored.BackingFile));
             Assert.IsEmpty(Directory.GetFiles(store, "*.tmp", SearchOption.AllDirectories));
         });
@@ -127,7 +133,7 @@ public class LayerInputCacheTests
         WithDirectory((source, store) =>
         {
             Layer layer = Create(source, store);
-            string fingerprint = LayerInputCache.Fingerprint(layer.Descriptor.UncompressedDigest!, SchemaTypes.OciManifestV1);
+            string fingerprint = LayerInputCache.Fingerprint(layer.UncompressedDigest!, MediaType.ImageManifest);
             string unavailableRoot = Path.Combine(store, "not-a-directory");
             File.WriteAllText(unavailableRoot, "block metadata directory creation");
             using CancellationTokenSource cancellation = new();
@@ -172,10 +178,13 @@ public class LayerInputCacheTests
         try
         {
             Layer[] layers = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() => Create(source, store), TestContext.CancellationToken)));
-            Assert.ContainsOnly(layer => layer.Descriptor == layers[0].Descriptor, layers);
+            foreach (Layer layer in layers)
+            {
+                AssertSameLayerIdentity(layers[0], layer);
+            }
             Assert.HasCount(1, Directory.GetFiles(store, "layer-input-*.json"));
             Assert.IsEmpty(Directory.GetFiles(store, "*.tmp", SearchOption.AllDirectories));
-            Assert.AreEqual(layers[0].Descriptor, Create(source, store).Descriptor);
+            AssertSameLayerIdentity(layers[0], Create(source, store));
         }
         finally { Directory.Delete(root, recursive: true); }
     }
@@ -219,7 +228,7 @@ public class LayerInputCacheTests
             DateTime sentinel = new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
             File.SetLastWriteTimeUtc(original.BackingFile, sentinel);
             Layer restored = Create(source, store);
-            Assert.AreEqual(original.Descriptor, restored.Descriptor);
+            AssertSameLayerIdentity(original, restored);
             Assert.AreNotEqual(sentinel, File.GetLastWriteTimeUtc(restored.BackingFile));
         });
     }
@@ -238,7 +247,7 @@ public class LayerInputCacheTests
             File.SetLastWriteTimeUtc(path, stamp);
             Layer changed = Create(source, store);
             Assert.AreNotEqual(original.Descriptor.Digest, changed.Descriptor.Digest);
-            Assert.AreEqual(changed.Descriptor, Create(source, store, enabled: false).Descriptor);
+            AssertSameLayerIdentity(changed, Create(source, store, enabled: false));
         });
     }
 
@@ -252,7 +261,7 @@ public class LayerInputCacheTests
             File.SetLastWriteTimeUtc(first.BackingFile, sentinel);
             File.SetLastWriteTimeUtc(Path.Combine(source, "payload"), sentinel.AddYears(20));
             Layer second = Create(source, store);
-            Assert.AreEqual(first.Descriptor, second.Descriptor);
+            AssertSameLayerIdentity(first, second);
             Assert.AreEqual(sentinel, File.GetLastWriteTimeUtc(second.BackingFile));
         });
     }
@@ -276,14 +285,22 @@ public class LayerInputCacheTests
                 case "unknown-reference": File.WriteAllText(hint, new string('f', 64)); break;
             }
             Layer second = Create(source, store);
-            Assert.AreEqual(first.Descriptor, second.Descriptor);
+            AssertSameLayerIdentity(first, second);
             Assert.IsEmpty(Directory.GetFiles(store, "*.tmp", SearchOption.AllDirectories));
         });
     }
 
+    private static void AssertSameLayerIdentity(Layer expected, Layer actual)
+    {
+        Assert.AreEqual(expected.Descriptor.MediaType, actual.Descriptor.MediaType);
+        Assert.AreEqual(expected.Descriptor.Digest, actual.Descriptor.Digest);
+        Assert.AreEqual(expected.Descriptor.Size, actual.Descriptor.Size);
+        Assert.AreEqual(expected.UncompressedDigest, actual.UncompressedDigest);
+    }
+
     private Layer Create(string source, string store, string containerPath = "/app", bool windowsLayer = false,
         int? userId = null, long epoch = 1700000000, bool enabled = true, Action<string>? logCache = null)
-        => Layer.FromDirectory(source, containerPath, windowsLayer, SchemaTypes.OciManifestV1, userId,
+        => Layer.FromDirectory(source, containerPath, windowsLayer, MediaType.ImageManifest, userId,
             DateTimeOffset.FromUnixTimeSeconds(epoch), store, TestContext.CancellationToken, enableInputCache: enabled, logCache: logCache);
 
     private static void WithDirectory(Action<string, string> test)

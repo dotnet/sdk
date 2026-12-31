@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using Microsoft.Build.Framework;
+using Microsoft.NET.Build.Containers.Credentials;
 using Microsoft.NET.Build.Containers.Resources;
 
 namespace Microsoft.NET.Build.Containers;
@@ -137,6 +138,11 @@ internal static class ImagePublisher
             Log.LogErrorWithCodeFromResources(e.ResourceName, e.EnvironmentVariableName, e.InvalidValue);
             return false;
         }
+        catch (CredentialRetrievalException e)
+        {
+            Log.LogErrorFromException(e, showStackTrace: false, showDetail: true, file: null);
+            return false;
+        }
         catch (ContainerHttpException e)
         {
             Log.LogErrorFromException(e, true);
@@ -193,6 +199,11 @@ internal static class ImagePublisher
         catch (InvalidAuthRealmConfigurationException e)
         {
             Log.LogErrorWithCodeFromResources(e.ResourceName, e.EnvironmentVariableName, e.InvalidValue);
+            return false;
+        }
+        catch (CredentialRetrievalException e)
+        {
+            Log.LogErrorFromException(e, showStackTrace: false, showDetail: true, file: null);
             return false;
         }
         catch (ContainerHttpException e)

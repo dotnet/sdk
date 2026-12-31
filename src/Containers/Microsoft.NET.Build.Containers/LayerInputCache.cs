@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using OrasProject.Oras.Oci;
 
 namespace Microsoft.NET.Build.Containers;
 
@@ -105,8 +106,8 @@ internal static partial class LayerInputCache
     {
         mediaType = mediaType switch
         {
-            SchemaTypes.OciManifestV1 => SchemaTypes.OciLayerGzipV1,
-            SchemaTypes.DockerManifestV2 => SchemaTypes.DockerLayerGzip,
+            MediaType.ImageManifest => MediaType.ImageLayerGzip,
+            OrasProject.Oras.Docker.MediaType.Manifest => SchemaTypes.DockerLayerGzip,
             _ => mediaType
         };
         using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -146,7 +147,12 @@ internal static partial class LayerInputCache
             {
                 throw new InvalidDataException("The uncompressed digest does not match the cache fingerprint.");
             }
-            Descriptor descriptor = new(entry.MediaType, entry.Digest, entry.Size) { UncompressedDigest = entry.UncompressedDigest };
+            Descriptor descriptor = new()
+            {
+                MediaType = entry.MediaType,
+                Digest = entry.Digest,
+                Size = entry.Size,
+            };
             string path = ContentStore.PathForDescriptor(descriptor, contentRoot);
             using FileStream file = File.OpenRead(path);
             if (file.Length != entry.Size)
@@ -175,7 +181,7 @@ internal static partial class LayerInputCache
             cancellationToken.ThrowIfCancellationRequested();
             InvalidDigestException.ThrowIfMismatched(DigestUtils.GetEncodedValue(entry.Digest), compressedHash.Hash!);
             InvalidDigestException.ThrowIfMismatched(DigestUtils.GetEncodedValue(entry.UncompressedDigest), uncompressedHash.GetHashAndReset());
-            return new(path, descriptor);
+            return new(path, descriptor, entry.UncompressedDigest);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException or ArgumentException or InvalidDigestException)
         {
@@ -188,7 +194,7 @@ internal static partial class LayerInputCache
     {
         Descriptor descriptor = layer.Descriptor;
         SaveText(CachePath(fingerprint, contentRoot),
-            JsonSerializer.Serialize(new Entry(fingerprint, descriptor.Digest, descriptor.UncompressedDigest!, descriptor.MediaType, descriptor.Size), LayerCacheJson.Default.Entry),
+            JsonSerializer.Serialize(new Entry(fingerprint, descriptor.Digest, layer.UncompressedDigest!, descriptor.MediaType, descriptor.Size), LayerCacheJson.Default.Entry),
             contentRoot, cancellationToken, logCache);
     }
 

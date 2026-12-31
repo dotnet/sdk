@@ -3,6 +3,7 @@
 
 using System.Formats.Tar;
 using System.IO.Compression;
+using OrasProject.Oras.Oci;
 
 namespace Microsoft.NET.Build.Containers.UnitTests;
 
@@ -45,7 +46,7 @@ public class LayerTests
                 }
             }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
             await observing.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.CancellationToken);
-            creation = Task.Run(() => Layer.FromDirectory(source, "/app", false, SchemaTypes.OciManifestV1, null,
+            creation = Task.Run(() => Layer.FromDirectory(source, "/app", false, MediaType.ImageManifest, null,
                 DateTimeOffset.UnixEpoch, cache, cancellation.Token), TestContext.CancellationToken);
             await observation.WaitAsync(TimeSpan.FromSeconds(10), TestContext.CancellationToken);
             await Assert.ThrowsAsync<OperationCanceledException>(() => creation);
@@ -75,7 +76,7 @@ public class LayerTests
             byte[] payload = new byte[3 * 1024 * 1024];
             new Random(42).NextBytes(payload);
             File.WriteAllBytes(Path.Combine(source, "app"), payload);
-            Layer layer = Layer.FromDirectory(source, "/app", windowsLayer, SchemaTypes.OciManifestV1, null,
+            Layer layer = Layer.FromDirectory(source, "/app", windowsLayer, MediaType.ImageManifest, null,
                 DateTimeOffset.UnixEpoch, cache, TestContext.CancellationToken);
             using FileStream compressed = File.OpenRead(layer.BackingFile);
             Assert.AreEqual(compressed.Length, layer.Descriptor.Size);
@@ -84,7 +85,7 @@ public class LayerTests
             compressed.Position = 0;
             using GZipStream decompressed = new(compressed, CompressionMode.Decompress);
             byte[] uncompressedDigest = System.Security.Cryptography.SHA256.HashData(decompressed);
-            Assert.AreEqual(DigestUtils.FormatSha256Digest(Convert.ToHexStringLower(uncompressedDigest)), layer.Descriptor.UncompressedDigest);
+            Assert.AreEqual(DigestUtils.FormatSha256Digest(Convert.ToHexStringLower(uncompressedDigest)), layer.UncompressedDigest);
         }
         finally
         {
@@ -138,7 +139,7 @@ public class LayerTests
                 File.SetUnixFileMode(executableFilePath, executeMode);
             }
 
-            Layer layer = Layer.FromDirectory(folder.FullName, "/app", false, SchemaTypes.DockerManifestV2);
+            Layer layer = Layer.FromDirectory(folder.FullName, "/app", false, OrasProject.Oras.Docker.MediaType.Manifest);
             backingFile = layer.BackingFile;
 
             Dictionary<string, TarEntry> entries = LoadAllTarEntries(backingFile);

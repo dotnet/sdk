@@ -7,6 +7,7 @@ using System.IO.Compression;
 using System.IO.Enumeration;
 using System.Security.Cryptography;
 using Microsoft.NET.Build.Containers.Resources;
+using OrasProject.Oras.Oci;
 
 namespace Microsoft.NET.Build.Containers;
 
@@ -34,17 +35,23 @@ internal class Layer
 
     public virtual Descriptor Descriptor { get; }
 
+    /// <summary>
+    /// Gets the digest of the uncompressed layer content used as the image configuration diff ID.
+    /// </summary>
+    public string? UncompressedDigest { get; }
+
     public string BackingFile { get; }
 
     internal Layer()
     {
-        Descriptor = new Descriptor();
+        Descriptor = new Descriptor { MediaType = string.Empty, Digest = string.Empty };
         BackingFile = "";
     }
-    internal Layer(string backingFile, Descriptor descriptor)
+    internal Layer(string backingFile, Descriptor descriptor, string? uncompressedDigest = null)
     {
         BackingFile = backingFile;
         Descriptor = descriptor;
+        UncompressedDigest = uncompressedDigest;
     }
 
     public static Layer FromDescriptor(Descriptor descriptor)
@@ -121,8 +128,8 @@ internal class Layer
         }
         string? cachedLayerMediaType = manifestMediaType switch
         {
-            SchemaTypes.DockerManifestV2 => SchemaTypes.DockerLayerGzip,
-            SchemaTypes.OciManifestV1 => SchemaTypes.OciLayerGzipV1,
+            OrasProject.Oras.Docker.MediaType.Manifest => SchemaTypes.DockerLayerGzip,
+            MediaType.ImageManifest => MediaType.ImageLayerGzip,
             _ => null
         };
         if (inputFingerprint is not null && cachedLayerMediaType is not null
@@ -164,9 +171,9 @@ internal class Layer
 
             string layerMediaType = manifestMediaType switch
             {
-                 // TODO: configurable? gzip always?
-                SchemaTypes.DockerManifestV2 => SchemaTypes.DockerLayerGzip,
-                SchemaTypes.OciManifestV1 => SchemaTypes.OciLayerGzipV1,
+                // TODO: configurable? gzip always?
+                OrasProject.Oras.Docker.MediaType.Manifest => SchemaTypes.DockerLayerGzip,
+                MediaType.ImageManifest => MediaType.ImageLayerGzip,
                 _ => throw new ArgumentException(Resource.FormatString(nameof(Strings.UnrecognizedMediaType), manifestMediaType))
             };
 
@@ -175,7 +182,6 @@ internal class Layer
                 MediaType = layerMediaType,
                 Size = fileSize,
                 Digest = $"sha256:{contentHash}",
-                UncompressedDigest = $"sha256:{uncompressedContentHash}",
             };
 
             string storedContent = ContentStore.PathForDescriptor(descriptor, contentRoot);
@@ -184,10 +190,10 @@ internal class Layer
 
             ContentStore.CommitBlob(tempTarballPath, storedContent, descriptor.Digest, cancellationToken);
 
-            Layer layer = new(storedContent, descriptor);
+            Layer layer = new(storedContent, descriptor, $"sha256:{uncompressedContentHash}");
             if (candidateKey is not null)
             {
-                string fingerprint = LayerInputCache.Fingerprint(descriptor.UncompressedDigest!, manifestMediaType);
+                string fingerprint = LayerInputCache.Fingerprint(layer.UncompressedDigest!, manifestMediaType);
                 if (inputFingerprint is null || inputFingerprint == fingerprint)
                 {
                     LayerInputCache.Save(fingerprint, layer, contentRoot ?? ContentStore.ContentRoot, cancellationToken, logCache);

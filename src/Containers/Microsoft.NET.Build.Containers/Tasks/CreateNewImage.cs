@@ -5,6 +5,7 @@ using System.Globalization;
 using Microsoft.Build.Framework;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.MSBuild;
+using Microsoft.NET.Build.Containers.Credentials;
 using Microsoft.NET.Build.Containers.Resources;
 using ILogger = Microsoft.Extensions.Logging.ILogger;
 
@@ -198,6 +199,11 @@ public sealed partial class CreateNewImage : Microsoft.Build.Utilities.Task, ICa
             catch (InvalidAuthResponseException e)
             {
                 Log.LogErrorWithCodeFromResources(nameof(Strings.InvalidRegistryAuthResponse), e.Registry, e.Reason);
+                return !Log.HasLoggedErrors;
+            }
+            catch (CredentialRetrievalException e)
+            {
+                Log.LogErrorFromException(e, showStackTrace: false, showDetail: true, file: null);
                 return !Log.HasLoggedErrors;
             }
             catch (ContainerHttpException e)
