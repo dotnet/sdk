@@ -280,6 +280,36 @@ public class TelemetryClientTests : SdkTest
     [TestMethod]
     // TelemetryClient static state is process-wide and is accessed by code that cannot participate in a resource lock.
     [DoNotParallelize]
+    public void ItDisablesTelemetryWhenCollectingCommonPropertiesFails()
+    {
+        var environmentProvider = new Mock<IEnvironmentProvider>(MockBehavior.Strict);
+        environmentProvider
+            .Setup(p => p.GetEnvironmentVariableAsBool(EnvironmentVariableNames.TELEMETRY_OPTOUT, It.IsAny<bool>()))
+            .Returns(false);
+        environmentProvider
+            .Setup(p => p.GetEnvironmentVariable(EnvironmentVariableNames.COPILOT_AGENT_SESSION_ID))
+            .Throws(new System.Security.SecurityException("Requested registry access is not allowed."));
+
+        TelemetryClient.DisabledForTests = true;
+        TelemetryClient.DisabledForTests = false;
+
+        try
+        {
+            TelemetryClient? telemetry = null;
+            Action createClient = () => telemetry = new TelemetryClient("sdk-setup-failure-test", environmentProvider.Object);
+
+            createClient.Should().NotThrow("telemetry must never prevent the CLI from running");
+            telemetry!.Enabled.Should().BeFalse();
+        }
+        finally
+        {
+            TelemetryClient.DisabledForTests = true;
+        }
+    }
+
+    [TestMethod]
+    // TelemetryClient static state is process-wide and is accessed by code that cannot participate in a resource lock.
+    [DoNotParallelize]
     public void ItSeedsCurrentSessionIdFromEnvironmentWhenSessionIdIsNotProvided()
     {
         const string sessionId = "gha-12345-1";

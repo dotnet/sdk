@@ -186,27 +186,39 @@ public class TelemetryClient : ITelemetryClient
             return;
         }
 
-        if (s_metricsProvider is null || s_tracerProvider is null)
+        try
         {
-            // Create a new OTel meter and tracer provider.
-            // It is important to keep the provider instances active throughout the process lifetime.
-            s_metricsProvider ??= s_metricsProviderBuilder.Build();
-            s_tracerProvider ??= s_tracerProviderBuilder.Build();
+            var initialSessionId = !string.IsNullOrEmpty(sessionId)
+                ? sessionId
+                : environmentProvider.GetEnvironmentVariable(EnvironmentVariableNames.DOTNET_CLI_TELEMETRY_SESSIONID);
+
+            CurrentSessionId ??= !string.IsNullOrEmpty(initialSessionId) ? initialSessionId : Guid.NewGuid().ToString();
+
+            // Collect the properties before creating the providers, so that a failure leaves no exporter running.
+            s_commonProperties = _commonPropertiesCollector.GetTelemetryCommonProperties(CurrentSessionId);
+
+            if (s_metricsProvider is null || s_tracerProvider is null)
+            {
+                // Create a new OTel meter and tracer provider.
+                // It is important to keep the provider instances active throughout the process lifetime.
+                s_metricsProvider ??= s_metricsProviderBuilder.Build();
+                s_tracerProvider ??= s_tracerProviderBuilder.Build();
+            }
+
+            s_internalMicrosoftTelemetry.Start(
+                () => InternalMicrosoftDetector.CreateDefault(
+                    Path.Join(CliFolderPathCalculator.DotnetUserProfileFolderPath, "internal-microsoft", "detector.json"),
+                    s_isCIEnvironment,
+                    Product.Version),
+                CancellationToken.None);
         }
-
-        s_internalMicrosoftTelemetry.Start(
-            () => InternalMicrosoftDetector.CreateDefault(
-                Path.Join(CliFolderPathCalculator.DotnetUserProfileFolderPath, "internal-microsoft", "detector.json"),
-                s_isCIEnvironment,
-                Product.Version),
-            CancellationToken.None);
-
-        var initialSessionId = !string.IsNullOrEmpty(sessionId)
-            ? sessionId
-            : environmentProvider.GetEnvironmentVariable(EnvironmentVariableNames.DOTNET_CLI_TELEMETRY_SESSIONID);
-
-        CurrentSessionId ??= !string.IsNullOrEmpty(initialSessionId) ? initialSessionId : Guid.NewGuid().ToString();
-        s_commonProperties = _commonPropertiesCollector.GetTelemetryCommonProperties(CurrentSessionId);
+        catch (Exception e)
+        {
+            // Telemetry is best-effort: this constructor runs in Program's static constructor, where an
+            // unhandled exception would prevent every command from running.
+            Debug.WriteLine($"Failed to initialize telemetry: {e}");
+            Enabled = false;
+        }
     }
 
     /// <summary>
