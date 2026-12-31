@@ -39,6 +39,7 @@ namespace Microsoft.NET.Build.Tasks
         private string _outputPDBImage;
         private string _createPDBCommand;
         private bool _createCompositeImage;
+        private bool _auxiliaryModulesEnabled;
         private bool _partialCompile;
         private string _r2rHeaderSymbolName;
 
@@ -89,6 +90,8 @@ namespace Microsoft.NET.Build.Tasks
             _createPDBCommand = CompilationEntry.GetMetadata(MetadataKeys.CreatePDBCommand);
             string createCompositeImageMetadata = CompilationEntry.GetMetadata(MetadataKeys.CreateCompositeImage);
             _createCompositeImage = !string.IsNullOrEmpty(createCompositeImageMetadata) && bool.Parse(createCompositeImageMetadata);
+            string auxiliaryModulesEnabledMetadata = CompilationEntry.GetMetadata(MetadataKeys.AuxiliaryModulesEnabled);
+            _auxiliaryModulesEnabled = !string.IsNullOrEmpty(auxiliaryModulesEnabledMetadata) && bool.Parse(auxiliaryModulesEnabledMetadata);
             string partialCompilationMetadata = CompilationEntry.GetMetadata(MetadataKeys.PartialCompile);
             _partialCompile = !string.IsNullOrEmpty(partialCompilationMetadata) && bool.Parse(partialCompilationMetadata);
 
@@ -397,6 +400,11 @@ namespace Microsoft.NET.Build.Tasks
 
             if (_createCompositeImage)
             {
+                if (_auxiliaryModulesEnabled)
+                {
+                    result.AppendLine("--auxiliary-modules");
+                }
+
                 // Crossgen2 v5 only supported compilation with --inputbubble specified
                 if (Crossgen2IsVersion5)
                     result.AppendLine("--inputbubble");
