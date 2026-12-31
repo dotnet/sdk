@@ -1417,6 +1417,31 @@ There";
         }
 
         [TestMethod]
+        [DataRow("(A == true && (B == true || C == true))", false, false, true, false)]
+        [DataRow("(A == true && (B == true || C == true))", true, false, true, true)]
+        [DataRow("(A == true && (B == true || C == true))", false, true, false, false)]
+        [DataRow("((B == true || C == true) && A == true)", false, false, true, false)]
+        [DataRow("(A || (B && C))", false, true, false, false)]
+        [DataRow("(A || (B && C))", false, true, true, true)]
+        [DataRow("(!(B || C) && A)", true, false, false, true)]
+        [DataRow("(A && !(B || C))", true, false, true, false)]
+        [DataRow("((A || B) == true)", false, true, false, true)]
+        public void VerifyIfEndifGroupAfterLogicalOperator(string condition, bool a, bool b, bool c, bool expectedResult)
+        {
+            string value = $"Hello\n#if {condition}\nvalue\n#endif\nThere";
+            string expected = expectedResult ? "Hello\nvalue\nThere" : "Hello\nThere";
+
+            VariableCollection vc = new VariableCollection
+            {
+                ["A"] = a,
+                ["B"] = b,
+                ["C"] = c
+            };
+            IProcessor processor = SetupCStyleNoCommentsProcessor(vc);
+            RunAndVerify(value, expected, processor, 1024);
+        }
+
+        [TestMethod]
         public void VerifyIfElseEndifConditionUsesNull()
         {
             string value = @"Hello

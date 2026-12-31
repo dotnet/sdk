@@ -381,11 +381,24 @@ namespace Microsoft.TemplateEngine.Core.Expressions.Cpp
                 }
             }
 
+            i = 0;
+            Scope current = ParseScope(outputTokens, ref i, values, isGroup: false);
+            object? evaluated = current.Evaluate();
+            // Unspecified choice parameters have defaultValue: "" which evaluates as empty string → treat as false
+            if (evaluated is string evalStr && string.IsNullOrEmpty(evalStr))
+            {
+                return false;
+            }
+            return (bool)Convert.ChangeType(evaluated ?? "false", typeof(bool));
+        }
+
+        private static Scope ParseScope(IReadOnlyList<TokenRef> outputTokens, ref int i, IReadOnlyList<Func<object>> values, bool isGroup)
+        {
             Scope root = new Scope();
             Scope current = root;
             Stack<Scope> parents = new Stack<Scope>();
 
-            for (i = 0; i < outputTokens.Count; ++i)
+            for (; i < outputTokens.Count; ++i)
             {
                 switch (outputTokens[i].Family)
                 {
@@ -433,14 +446,12 @@ namespace Microsoft.TemplateEngine.Core.Expressions.Cpp
                         current.Operator = Operator.BitwiseOr;
                         break;
                     case TokenFamily.CloseBrace:
-                        //If the grouping is valid, the grouping has already been closed
-                        //  due to argument fulfillment, do nothing.
-                        // -- OR --
-                        //This is a grouping around a unary operator
-                        if (parents.Count > 0 && current.TargetPlacement == Scope.NextPlacement.Right)
+                        //An unmatched close brace at the top level is ignored
+                        if (isGroup)
                         {
-                            current = parents.Pop();
+                            return current;
                         }
+
                         break;
                     case TokenFamily.EqualTo:
                     case TokenFamily.EqualToShort:
@@ -473,10 +484,18 @@ namespace Microsoft.TemplateEngine.Core.Expressions.Cpp
                         break;
                     case TokenFamily.OpenBrace:
                         {
-                            Scope nextScope = new Scope();
-                            current.Value = nextScope;
-                            parents.Push(current);
-                            current = nextScope;
+                            //Parse the whole group as a single operand, so that operators inside it can't bind to operands outside it.
+                            //The group is wrapped in a scope without an operator so that it is never split by a following operator.
+                            ++i;
+                            Scope group = new Scope();
+                            group.Value = ParseScope(outputTokens, ref i, values, isGroup: true);
+                            current.Value = group;
+
+                            while (parents.Count > 0 && current.TargetPlacement == Scope.NextPlacement.None)
+                            {
+                                current = parents.Pop();
+                            }
+
                             break;
                         }
                     case TokenFamily.Or:
@@ -522,13 +541,7 @@ namespace Microsoft.TemplateEngine.Core.Expressions.Cpp
             }
 
             Debug.Assert(parents.Count == 0, "Unbalanced condition");
-            object? evaluated = current.Evaluate();
-            // Unspecified choice parameters have defaultValue: "" which evaluates as empty string → treat as false
-            if (evaluated is string evalStr && string.IsNullOrEmpty(evalStr))
-            {
-                return false;
-            }
-            return (bool)Convert.ChangeType(evaluated ?? "false", typeof(bool));
+            return current;
         }
 
         private static object? InferTypeAndConvertLiteral(string literal)
