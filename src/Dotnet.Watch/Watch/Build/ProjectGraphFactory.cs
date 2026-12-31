@@ -20,6 +20,8 @@ internal sealed class ProjectGraphFactory(
     GlobalOptions globalOptions,
     EnvironmentOptions environmentOptions)
 {
+    private readonly ImmutableDictionary<string, string> _buildProperties = GetBuildProperties(rootProjects, buildProperties);
+
     /// <summary>
     /// Reuse <see cref="ProjectCollection"/> with XML element caching to improve performance.
     ///
@@ -27,7 +29,7 @@ internal sealed class ProjectGraphFactory(
     /// https://github.com/dotnet/msbuild/blob/b6f853defccd64ae1e9c7cf140e7e4de68bff07c/src/Build/Definition/ProjectCollection.cs#L343-L354
     /// </summary>
     private readonly ProjectCollection _collection = new(
-        globalProperties: buildProperties,
+        globalProperties: GetBuildProperties(rootProjects, buildProperties),
         loggers: [],
         remoteLoggers: [],
         ToolsetDefinitionLocations.Default,
@@ -39,6 +41,13 @@ internal sealed class ProjectGraphFactory(
 
     public ILogger Logger => logger;
 
+    private static ImmutableDictionary<string, string> GetBuildProperties(
+        ImmutableArray<ProjectRepresentation> rootProjects,
+        ImmutableDictionary<string, string> buildProperties)
+        => rootProjects.Any(static p => !p.IsProjectFile)
+            ? buildProperties.SetItems(VirtualProjectBuilder.GetGlobalBuildProperties())
+            : buildProperties;
+
     /// <summary>
     /// Tries to create a project graph by running the build evaluation phase on root projects.
     /// </summary>
@@ -46,7 +55,7 @@ internal sealed class ProjectGraphFactory(
     {
         virtualProjectTargetFramework ??= $"net{FileBasedProgramDefaults.TargetFrameworkVersion}";
 
-        var globalProperties = additionalBuildProperties != null ? buildProperties.SetItems(additionalBuildProperties) : buildProperties;
+        var globalProperties = additionalBuildProperties != null ? _buildProperties.SetItems(additionalBuildProperties) : _buildProperties;
         var entryPoints = rootProjects.Select(p => new ProjectGraphEntryPoint(p.ProjectGraphPath, globalProperties));
         try
         {
@@ -118,24 +127,23 @@ internal sealed class ProjectGraphFactory(
             }
 
             var anyError = false;
+            var builder = new VirtualProjectBuilder(BuildService.Instance, entryPointFilePath, virtualProjectTargetFramework);
 
-            var projectInstance = VirtualProjectBuilder.CreateProjectInstanceAsync(
-                BuildService.Instance,
-                entryPointFilePath,
-                virtualProjectTargetFramework,
+            var result = builder.CreateProjectInstanceAsync(
                 projectCollection.Wrap(),
-                (path, line, message) =>
+                (text, path, textSpan, message, _) =>
                 {
                     anyError = true;
-                    logger.LogError("{Path}({Line}): {Message}", path, line, message);
-                }).AsTask().GetAwaiter().GetResult();
+                    logger.LogError("{Path}({Line}): {Message}", path, text.Lines.GetLinePositionSpan(textSpan).Start.Line + 1, message);
+                },
+                additionalGlobalProperties: globalProperties).AsTask().GetAwaiter().GetResult();
 
             if (anyError)
             {
                 throw new ProjectCreationFailedException();
             }
 
-            return projectInstance.Unwrap();
+            return result.Project.Unwrap();
         }
 
         return new ProjectInstance(

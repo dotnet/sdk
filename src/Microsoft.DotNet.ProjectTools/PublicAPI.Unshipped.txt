@@ -30,7 +30,6 @@ static Microsoft.DotNet.FileBasedPrograms.BuildServiceExtensions.Unwrap(this Mic
 static Microsoft.DotNet.FileBasedPrograms.BuildServiceExtensions.Unwrap(this Microsoft.DotNet.FileBasedPrograms.IProjectRootElement! projectRootElement) -> Microsoft.Build.Construction.ProjectRootElement!
 static Microsoft.DotNet.FileBasedPrograms.BuildServiceExtensions.Wrap(this Microsoft.Build.Evaluation.ProjectCollection! projectCollection) -> Microsoft.DotNet.FileBasedPrograms.IProjectCollection!
 static Microsoft.DotNet.FileBasedPrograms.BuildServiceExtensions.Wrap(this Microsoft.Build.Execution.ProjectInstance! projectInstance) -> Microsoft.DotNet.FileBasedPrograms.IProjectInstance!
-static Microsoft.DotNet.FileBasedPrograms.VirtualProjectBuilder.CreateProjectInstanceAsync(Microsoft.DotNet.FileBasedPrograms.IBuildService! buildService, string! entryPointFilePath, string! targetFramework, Microsoft.DotNet.FileBasedPrograms.IProjectCollection! projectCollection, System.Action<string!, int, string!>! errorReporter) -> System.Threading.Tasks.ValueTask<Microsoft.DotNet.FileBasedPrograms.IProjectInstance!>
 static Microsoft.DotNet.FileBasedPrograms.VirtualProjectBuilder.GetPropertyFromSourceFile(string! sourceFilePath, string! propertyName) -> string?
 static Microsoft.DotNet.FileBasedPrograms.VirtualProjectBuilder.GetVirtualProjectPath(string! entryPointFilePath) -> string!
 static Microsoft.DotNet.FileBasedPrograms.VirtualProjectBuilder.IsValidEntryPointPath(string! entryPointFilePath, bool requireFileToExist = true) -> bool
