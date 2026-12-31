@@ -138,11 +138,12 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
         public void ThreadedBrowser_ResolvesEventSourceSupport(string enableDiagnostics, string eventSourceSupport,
             string expectedEventSourceSupport, string expectedIsDefault)
         {
-            var testInstance = CreateAspNetSdkTestAsset("VanillaWasm", identifier: $"{enableDiagnostics}_{eventSourceSupport}");
+            var testInstance = CreateAspNetSdkTestAsset("VanillaWasm", identifier: $"{enableDiagnostics}_{eventSourceSupport}")
+                .WithProjectChanges(project => project.Root.Add(
+                    new XElement("PropertyGroup", new XElement("RuntimeIdentifier", "browser-threads-wasm"))));
             var arguments = new List<string>
             {
                 "-p:TargetFramework=net12.0",
-                "-p:RuntimeIdentifier=browser-threads-wasm",
                 $"-p:EnableDiagnostics={enableDiagnostics}",
                 "-getProperty:EventSourceSupport,_WasmEventSourceSupportIsDefault"
             };
