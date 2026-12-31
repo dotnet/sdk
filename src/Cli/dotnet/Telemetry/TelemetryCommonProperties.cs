@@ -13,7 +13,7 @@ using RuntimeInformation = System.Runtime.InteropServices.RuntimeInformation;
 namespace Microsoft.DotNet.Cli.Telemetry;
 
 internal partial class TelemetryCommonProperties(
-    Func<string>? getCurrentDirectory = null,
+    Func<string?>? getCurrentDirectory = null,
     Func<string, string>? hasher = null,
     Func<string?>? getMACAddress = null,
     Func<string>? getDeviceId = null,
@@ -27,7 +27,7 @@ internal partial class TelemetryCommonProperties(
     private readonly IDockerContainerDetector _dockerContainerDetector = dockerContainerDetector ?? new DockerContainerDetectorForTelemetry();
     private readonly ICIEnvironmentDetector _ciEnvironmentDetector = ciEnvironmentDetector ?? new CIEnvironmentDetectorForTelemetry();
     private readonly ILLMEnvironmentDetector _llmEnvironmentDetector = llmEnvironmentDetector ?? new LLMEnvironmentDetectorForTelemetry(environmentProvider: null);
-    private readonly Func<string> _getCurrentDirectory = getCurrentDirectory ?? Directory.GetCurrentDirectory;
+    private readonly Func<string?> _getCurrentDirectory = getCurrentDirectory ?? PathUtilities.TryGetCurrentDirectory;
     private readonly Func<string, string> _hasher = hasher ?? Sha256Hasher.Hash;
     private readonly Func<string?> _getMACAddress = getMACAddress ?? MacAddressGetter.GetMacAddress;
     private readonly Func<string> _getDeviceId = getDeviceId ?? DeviceIdGetter.GetDeviceId;
@@ -70,7 +70,7 @@ internal partial class TelemetryCommonProperties(
         { DockerContainer,  _userLevelCacheWriter.RunWithCache(IsDockerContainerCacheKey, () => _dockerContainerDetector.IsDockerContainer().ToString("G") ) },
         { CI,               _ciEnvironmentDetector.IsCIEnvironment().ToString() },
         { LLM,              _llmEnvironmentDetector.GetLLMEnvironment() },
-        { CurrentPathHash,  _hasher(_getCurrentDirectory()) },
+        { CurrentPathHash,  _getCurrentDirectory() is { } currentDirectory ? _hasher(currentDirectory) : null },
         { MachineIdOld,     _userLevelCacheWriter.RunWithCache(MachineIdCacheKey, GetMachineId) },
         // We don't want to recalcuate a new id for every new SDK version. Reuse the same path across versions.
         // If we change the format of the cache later, we need to rename the cache from v1 to v2.

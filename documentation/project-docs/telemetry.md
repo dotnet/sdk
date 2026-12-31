@@ -207,7 +207,7 @@ Every telemetry event automatically includes these common properties:
 | **Docker Container** | Whether running in Docker container | `True` or `False` |
 | **CI** | Whether running in CI environment | `True` or `False` |
 | **LLM** | Detected LLM/assistant environment identifiers (comma-separated) | `claude`, `cursor`, `gemini`, `copilot`, `codex`, `aider`, `plandex`, `amp`, `qwen`, `droid`, `opencode`, `zed`, `kimi`, `openhands`, `goose`, `cline`, `roo`, `windsurf`, `generic_agent` |
-| **Current Path Hash** | SHA256 hash of current directory path | Hashed value |
+| **Current Path Hash** | SHA256 hash of current directory path (null if the directory is unavailable) | Hashed value |
 | **Machine ID** | SHA256 hash of machine MAC address (or GUID if unavailable) | Hashed value |
 | **Machine ID Old** | Legacy machine ID for compatibility | Hashed value |
 | **Device ID** | Device identifier | Device-specific ID |

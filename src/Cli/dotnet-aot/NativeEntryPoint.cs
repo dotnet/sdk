@@ -191,9 +191,9 @@ static unsafe partial class NativeEntryPoint
             }
 
             // Capture global.json state for telemetry (mirrors managed Program.cs)
-            if (TelemetryClient?.Enabled ?? false)
+            if ((TelemetryClient?.Enabled ?? false) && PathUtilities.TryGetCurrentDirectory() is { } currentDirectory)
             {
-                globalJsonState = NativeWrapper.NETCoreSdkResolverNativeWrapper.GetGlobalJsonState(Environment.CurrentDirectory);
+                globalJsonState = NativeWrapper.NETCoreSdkResolverNativeWrapper.GetGlobalJsonState(currentDirectory);
                 mainActivity?.AddTag("dotnet.globalJson", globalJsonState);
             }
         }

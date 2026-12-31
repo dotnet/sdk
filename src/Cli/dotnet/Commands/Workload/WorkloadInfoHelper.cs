@@ -54,7 +54,7 @@ internal class WorkloadInfoHelper : IWorkloadInfoHelper
                 string.IsNullOrWhiteSpace(_targetSdkVersion)
                     ? currentSdkReleaseVersion.ToString()
                     : _targetSdkVersion,
-                userProfileDir, SdkDirectoryWorkloadManifestProvider.GetGlobalJsonPath(Environment.CurrentDirectory));
+                userProfileDir, SdkDirectoryWorkloadManifestProvider.GetGlobalJsonPath(PathUtilities.TryGetCurrentDirectory()));
         WorkloadResolver = workloadResolver ?? NET.Sdk.WorkloadManifestReader.WorkloadResolver.Create(
             ManifestProvider, DotnetPath,
             currentSdkReleaseVersion.ToString(), userProfileDir);

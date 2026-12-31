@@ -32,6 +32,13 @@ public class TelemetryCommonPropertiesTests : SdkTest
     }
 
     [TestMethod]
+    public void TelemetryCommonPropertiesShouldOmitPathHashWhenCurrentDirectoryIsUnavailable()
+    {
+        var unitUnderTest = new TelemetryCommonProperties(() => null, userLevelCacheWriter: new NothingCache());
+        unitUnderTest.GetTelemetryCommonProperties("dummySessionId")["Current Path Hash"].Should().BeNull();
+    }
+
+    [TestMethod]
     public void TelemetryCommonPropertiesShouldReturnHashedMachineId()
     {
         var unitUnderTest = new TelemetryCommonProperties(getMACAddress: () => "plaintext", userLevelCacheWriter: new NothingCache());

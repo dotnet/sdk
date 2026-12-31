@@ -56,6 +56,7 @@
         test/Microsoft.DotNet.Cli.Resources.Generator.Tests/Microsoft.DotNet.Cli.Resources.Generator.Tests.csproj
       </TestProjects>
       <TriggerPaths>
+        src/Cli/Microsoft.DotNet.Cli.CoreUtils/PathUtilities.cs;
         src/Cli/Microsoft.DotNet.Cli.CoreUtils/Resources/**;
         src/Cli/Microsoft.DotNet.Cli.Resources.Generator/**;
         test/Microsoft.DotNet.Cli.CoreUtils.Tests/**;
