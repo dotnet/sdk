@@ -77,6 +77,47 @@
       <RunAlways>CI</RunAlways>
     </ConditionalTestScope>
 
+    <ConditionalTestScope Include="BlazorWebAssembly">
+      <Mechanism>project</Mechanism>
+      <TestProjects>
+        test/Microsoft.NET.Sdk.BlazorWebAssembly.AoT.Tests/Microsoft.NET.Sdk.BlazorWebAssembly.AoT.Tests.csproj;
+        test/Microsoft.NET.Sdk.BlazorWebAssembly.Tests/Microsoft.NET.Sdk.BlazorWebAssembly.Tests.csproj
+      </TestProjects>
+      <TriggerPaths>
+        src/BlazorWasmSdk/**;
+        src/Dotnet.Watch/HotReloadAgent.WebAssembly.Browser/**;
+        src/Layout/redist/targets/BundledManifests.targets;
+        src/Layout/redist/targets/GenerateLayout.targets;
+        src/RazorSdk/**;
+        src/Resolvers/Microsoft.NET.Sdk.WorkloadManifestReader/**;
+        src/StaticWebAssetsSdk/**;
+        src/Tasks/Common/**;
+        src/Tasks/Microsoft.NET.Build.Tasks/**;
+        src/WasmSdk/**;
+        src/WebSdk/**;
+        src/Workloads/Manifests/**;
+        test/Microsoft.NET.Sdk.BlazorWebAssembly.AoT.Tests/**;
+        test/Microsoft.NET.Sdk.BlazorWebAssembly.Tests/**;
+        test/Microsoft.NET.Sdk.StaticWebAssets.Tests/AspNetSdkBaselineTest.cs;
+        test/Microsoft.NET.Sdk.StaticWebAssets.Tests/IsolatedNuGetPackageFolderAspNetSdkBaselineTest.cs;
+        test/Microsoft.NET.Sdk.StaticWebAssets.Tests/StaticWebAssetsBaselineComparer.cs;
+        test/Microsoft.NET.Sdk.StaticWebAssets.Tests/StaticWebAssetsBaselineFactory.cs;
+        test/TestAssets/TestProjects/BlazorHosted/**;
+        test/TestAssets/TestProjects/BlazorHostedRID/**;
+        test/TestAssets/TestProjects/BlazorMultiApp/**;
+        test/TestAssets/TestProjects/BlazorWasmHosted50/**;
+        test/TestAssets/TestProjects/BlazorWasmHosted60/**;
+        test/TestAssets/TestProjects/BlazorWasmMinimal/**;
+        test/TestAssets/TestProjects/BlazorWasmReferencedByAspNetCoreServer/**;
+        test/TestAssets/TestProjects/BlazorWasmTestApp/**;
+        test/TestAssets/TestProjects/BlazorWasmWithLibrary/**;
+        test/TestAssets/TestProjects/RazorComponentAppMultitarget/**;
+        test/TestAssets/TestProjects/VanillaWasm/**;
+        testAsset.props
+      </TriggerPaths>
+      <RunAlways>CI</RunAlways>
+    </ConditionalTestScope>
+
     <ConditionalTestScope Include="DotnetFormat">
       <Mechanism>project</Mechanism>
       <TestProjects>test/dotnet-format.*/**/*.csproj</TestProjects>
