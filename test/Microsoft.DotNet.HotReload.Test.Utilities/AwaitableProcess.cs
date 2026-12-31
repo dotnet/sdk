@@ -10,9 +10,16 @@ namespace Microsoft.DotNet.Watch.UnitTests
 {
     internal sealed class AwaitableProcess : IAsyncDisposable
     {
-        // cancel just before we hit timeout used on CI (TestWorkItemTimeout value in test/UnitTests.proj)
-        private static readonly TimeSpan s_timeout = Environment.GetEnvironmentVariable("HELIX_WORK_ITEM_TIMEOUT") is { } value
-            ? TimeSpan.Parse(value).Subtract(TimeSpan.FromSeconds(10)) : TimeSpan.FromMinutes(10);
+        private static readonly TimeSpan s_localTimeout = TimeSpan.FromMinutes(10);
+
+        // On Helix, fail a wait before the work item is killed, so that the failure is attributed to the waiting test
+        // and the run still reports its results and diagnostics (https://github.com/dotnet/sdk/issues/40074).
+        // The deadline is measured from the start of the test process rather than from the start of each wait,
+        // because a wait that starts late in the run would otherwise outlive the work item. It also precedes the
+        // hang dump, which test/HelixTasks/CreateHelixTestWorkItems.cs requests after 80% of the work item timeout
+        // without test progress and which terminates the test process.
+        private const double HelixDeadlineFraction = 0.75;
+        private static readonly DateTime? s_helixDeadline = GetHelixDeadline();
 
         private readonly List<string> _lines = [];
 
@@ -30,10 +37,20 @@ namespace Microsoft.DotNet.Watch.UnitTests
         public DebugTestOutputLogger Logger { get; }
 
         private readonly Task _processExitAwaiter;
+        private readonly string _diagnosticsDirectory;
+        private readonly List<Task> _pendingDiagnostics = [];
+        private string? _lockedFile;
+        private int _forcedTerminationReported;
 
-        public AwaitableProcess(ProcessStartInfo processStartInfo, DebugTestOutputLogger logger)
+        /// <param name="diagnosticsDirectory">
+        /// Directory whose processes are reported when the process stalls. Defaults to the working directory.
+        /// </param>
+        public AwaitableProcess(ProcessStartInfo processStartInfo, DebugTestOutputLogger logger, string? diagnosticsDirectory = null)
         {
             Logger = logger;
+            _diagnosticsDirectory = diagnosticsDirectory is { Length: > 0 } ? diagnosticsDirectory
+                : processStartInfo.WorkingDirectory is { Length: > 0 } workingDirectory ? workingDirectory
+                : Environment.CurrentDirectory;
 
             if (!processStartInfo.UseShellExecute && !RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {
@@ -79,6 +96,17 @@ namespace Microsoft.DotNet.Watch.UnitTests
         public IEnumerable<string> Output
             => _lines;
 
+        private static DateTime? GetHelixDeadline()
+        {
+            if (Environment.GetEnvironmentVariable("HELIX_WORK_ITEM_TIMEOUT") is not { } value)
+            {
+                return null;
+            }
+
+            using var currentProcess = Process.GetCurrentProcess();
+            return currentProcess.StartTime.ToUniversalTime() + TimeSpan.Parse(value) * HelixDeadlineFraction;
+        }
+
         public void ClearOutput()
             => _lines.Clear();
 
@@ -106,7 +134,8 @@ namespace Microsoft.DotNet.Watch.UnitTests
             using var timeoutCancellation = new CancellationTokenSource();
             if (!Debugger.IsAttached)
             {
-                timeoutCancellation.CancelAfter(s_timeout);
+                var timeout = s_helixDeadline is { } deadline ? deadline - DateTime.UtcNow : s_localTimeout;
+                timeoutCancellation.CancelAfter(timeout > TimeSpan.Zero ? timeout : TimeSpan.Zero);
             }
 
             using var outputReadCancellation = CancellationTokenSource.CreateLinkedTokenSource(
@@ -131,7 +160,11 @@ namespace Microsoft.DotNet.Watch.UnitTests
             {
                 if (timeoutCancellation.Token.IsCancellationRequested)
                 {
-                    Assert.Fail($"Output not found within {s_timeout}");
+                    await Task.Run(() => LogDiagnostics("Output wait reached its deadline", probeLockedFile: true));
+
+                    Assert.Fail(s_helixDeadline is { } deadline
+                        ? $"Output not found before {deadline:O}, {HelixDeadlineFraction:P0} of the Helix work item timeout after the test process started"
+                        : $"Output not found within {s_localTimeout}");
                 }
 
                 if (disposalCompletionSource.Token.IsCancellationRequested)
@@ -166,7 +199,40 @@ namespace Microsoft.DotNet.Watch.UnitTests
 
             Logger.WriteLine(line);
 
+            // Capture the machine state while the file is still locked, because the build fails once its retries are
+            // exhausted and the owner may be gone by the time the test fails.
+            if (WatchDiagnostics.TryGetLockedFilePath(line) is { } lockedFile &&
+                Interlocked.CompareExchange(ref _lockedFile, lockedFile, null) == null)
+            {
+                StartDiagnostics($"Output reports a locked file: {lockedFile}");
+            }
+            else if (WatchDiagnostics.IsForcedTermination(line) &&
+                Interlocked.Exchange(ref _forcedTerminationReported, 1) == 0)
+            {
+                StartDiagnostics($"Forced termination: {line}");
+            }
+
             Assert.IsTrue(_outputChannel.Writer.TryWrite(line));
+        }
+
+        private void StartDiagnostics(string reason)
+        {
+            lock (_pendingDiagnostics)
+            {
+                _pendingDiagnostics.Add(Task.Run(() => LogDiagnostics(reason, probeLockedFile: false)));
+            }
+        }
+
+        private void LogDiagnostics(string reason, bool probeLockedFile)
+        {
+            try
+            {
+                Logger.WriteLine(WatchDiagnostics.Capture(reason, _diagnosticsDirectory, _lockedFile, probeLockedFile, Id));
+            }
+            catch (Exception e)
+            {
+                Logger.WriteLine($"Failed to capture diagnostics ({reason}): {e.Message}");
+            }
         }
 
         public async ValueTask DisposeAsync()
@@ -177,6 +243,15 @@ namespace Microsoft.DotNet.Watch.UnitTests
 
             Process.ErrorDataReceived -= OnData;
             Process.OutputDataReceived -= OnData;
+
+            // Let in-flight diagnostics describe the processes before they are killed below.
+            Task[] pendingDiagnostics;
+            lock (_pendingDiagnostics)
+            {
+                pendingDiagnostics = [.. _pendingDiagnostics];
+            }
+
+            await Task.WhenAll(pendingDiagnostics);
 
             // Close stdin before killing the process to unblock any pending stdin reads
             // (e.g. PhysicalConsole.ListenToStandardInputAsync on Linux where stdin reads

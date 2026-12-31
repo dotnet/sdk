@@ -31,12 +31,16 @@ public class DebugTestOutputLogger(ITestOutputHelper logger) : ITestOutputHelper
 
     public void WriteLine(string message)
     {
-        _output.AppendLine(message);
-        Debug.WriteLine(message);
+        // UTC timestamps measure stalls (such as a slow process launch or a lingering file lock) and correlate the
+        // log with the MTP diagnostic logs. Listeners receive the message unchanged.
+        var timestampedMessage = $"{DateTime.UtcNow:HH:mm:ss.fff} {message}";
+
+        _output.AppendLine(timestampedMessage);
+        Debug.WriteLine(timestampedMessage);
 
         try
         {
-            logger.WriteLine(message);
+            logger.WriteLine(timestampedMessage);
         }
         catch (InvalidOperationException)
         {

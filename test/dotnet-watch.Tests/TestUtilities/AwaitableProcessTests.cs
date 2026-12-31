@@ -80,6 +80,52 @@ public class AwaitableProcessTests : SdkTest
         Assert.IsNull(await process.GetOutputLineAsync(_ => true));
     }
 
+    [TestMethod]
+    public void RecognizesLockedFileInCopyFailure()
+    {
+        // Line from https://github.com/dotnet/sdk/issues/40074, where the rebuild after a restart failed.
+        const string line = """dotnet watch ❌ C:\sdk\Microsoft.Common.CurrentVersion.targets(5490,5): warning MSB3026: Could not copy "C:\t\App\obj\Debug\net9.0\apphost.exe" to "bin\Debug\net9.0\App.exe". Beginning retry 1 in 1000ms. The process cannot access the file 'C:\t\App\bin\Debug\net9.0\App.exe' because it is being used by another process. The file is locked by: "System (4)" [C:\t\App\App.csproj]""";
+
+        Assert.AreEqual(@"C:\t\App\bin\Debug\net9.0\App.exe", WatchDiagnostics.TryGetLockedFilePath(line));
+        Assert.IsNull(WatchDiagnostics.TryGetLockedFilePath("dotnet watch 🔨 Build succeeded"));
+
+        Assert.IsTrue(WatchDiagnostics.IsForcedTermination("dotnet watch ⌚ [WatchHotReloadApp (net9.0)] Terminating process 2776 (Kill)."));
+        Assert.IsFalse(WatchDiagnostics.IsForcedTermination("dotnet watch ⌚ [WatchHotReloadApp (net9.0)] Terminating process 2776 (Ctrl+Break)."));
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public async Task DiagnosticsReportProcessesHoldingLockedFile()
+    {
+        var dir = TestAssetsManager.CreateTestDirectory().Path;
+        var exe = Path.Combine(dir, "LockedApp.exe");
+        File.Copy(Path.Combine(Environment.SystemDirectory, "PING.EXE"), exe);
+
+        using var process = Process.Start(new ProcessStartInfo(exe, "-n 600 127.0.0.1")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+        })!;
+
+        try
+        {
+            var report = await Task.Run(() => WatchDiagnostics.Capture("test", dir, exe, probeLockedFile: true), TestContext.CancellationToken);
+            Log.WriteLine(report);
+
+            report.Should().Contain($"PID {process.Id}, parent {Environment.ProcessId},");
+            report.Should().Contain("Restart Manager lock owners: ");
+            report.Should().Contain($"({process.Id})");
+            report.Should().Contain("Locked file is still not writable");
+            report.Should().Contain("Microsoft Defender:");
+        }
+        finally
+        {
+            process.Kill();
+            await process.WaitForExitAsync(CancellationToken.None);
+        }
+    }
+
     private static ProcessStartInfo CreateStartInfo() => new()
     {
         FileName = SdkTestContext.Current.ToolsetUnderTest.DotNetHostPath,

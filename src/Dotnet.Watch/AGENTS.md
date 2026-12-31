@@ -204,3 +204,18 @@ Reload).
   don't switch to method-level; these are heavy process-spawning tests and it causes
   Helix timeouts.
 - `InProcTestWatcher` runs the watcher in-process with a mocked process launcher.
+- **Do not add short timeouts to output waits.** [`AwaitableProcess`](../../test/Microsoft.DotNet.HotReload.Test.Utilities/AwaitableProcess.cs)
+  allows each wait 10 minutes locally. On Helix, every wait fails at one deadline: 75% of
+  `HELIX_WORK_ITEM_TIMEOUT` after the test process starts. That deadline precedes the
+  80% no-progress hang dump requested by
+  [`CreateHelixTestWorkItems`](../../test/HelixTasks/CreateHelixTestWorkItems.cs) and the
+  work-item kill. The hung test therefore fails by name, and the rest of the run still reports results.
+  Do not measure the timeout from the start of each wait: a wait that starts late
+  would outlive the work item.
+- **Stall diagnostics are logged, never asserted.** Watch test logs carry UTC timestamps. On Windows,
+  `AwaitableProcess` logs a [`WatchDiagnostics`](../../test/Microsoft.DotNet.HotReload.Test.Utilities/WatchDiagnostics.cs)
+  snapshot when output first reports a file locked by another process, when `dotnet watch` first force-kills a
+  process, and when a wait reaches its deadline:
+  the watched process tree and the test directory's processes, Restart Manager lock owners, Defender settings,
+  and filter drivers (elevation only). Use them before attributing a hang to `dotnet watch`; a `System (4)` owner
+  is a kernel-mode handle, not a process that a kill can release.
