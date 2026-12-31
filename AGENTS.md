@@ -183,6 +183,31 @@ Never hardcode the current TFM in a project. See
   registering them as a scope in [`test/ConditionalTests.props`](test/ConditionalTests.props).
   See [`documentation/project-docs/pr-test-filtering.md`](documentation/project-docs/pr-test-filtering.md) for details.
 
+## Before you finish
+
+Do not present work as complete, or push it for review, until you have done every step
+below that applies to the change. Documentation-only changes skip the build, format, and
+test steps.
+
+1. **Build what changed.** Build each changed project with
+   `./.dotnet/dotnet build <project>`. When tests exercise the redist SDK, first make
+   [the product output current](.agents/skills/run-tests/SKILL.md#make-the-product-output-current).
+   Warnings fail the build here; fix the cause instead of suppressing the diagnostic.
+2. **Format only the files you changed.** A local build does not reliably report C# or VB
+   whitespace violations. For each changed project, run
+   `./.dotnet/dotnet format <project> --include <changed files> --verify-no-changes`, and
+   rerun it without `--verify-no-changes` to apply fixes. Never format the whole
+   repository or files the change did not touch.
+3. **Run the relevant tests** with the [`run-tests` skill](.agents/skills/run-tests/SKILL.md):
+   the smallest projects and filters that cover the changed behavior, including tests you
+   added.
+4. **Sync docs and AI context** as described in
+   [Keeping AI context and docs in sync](#keeping-ai-context-and-docs-in-sync).
+5. **Report what you validated.** In the handoff, list the builds, format checks, and test
+   runs with their results. Name every applicable step you skipped or could not finish and
+   why, such as a missing container runtime or an unsupported OS. If missing test or
+   diagnostic support blocked a step, see [Reporting AI-enablement gaps](#reporting-ai-enablement-gaps).
+
 ## Reviewing code
 
 To review a pull request or local changes, use the [`code-review` skill](.agents/skills/code-review/SKILL.md).
