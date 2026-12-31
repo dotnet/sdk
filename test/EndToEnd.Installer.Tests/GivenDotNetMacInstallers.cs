@@ -2,9 +2,9 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Runtime.InteropServices;
-using EndToEnd.Tests.Utilities;
+using EndToEnd.Installer.Tests.Utilities;
 
-namespace EndToEnd.Tests;
+namespace EndToEnd.Installer.Tests;
 
 [TestClass]
 public class GivenDotNetMacInstallers : SdkTest

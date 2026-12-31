@@ -4,7 +4,7 @@
 using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 
-namespace EndToEnd.Tests.Utilities;
+namespace EndToEnd.Installer.Tests.Utilities;
 
 /// <summary>
 /// Shared helpers for verifying file links (symbolic links and hardlinks) and extracting archives in tests.

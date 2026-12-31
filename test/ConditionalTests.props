@@ -101,6 +101,19 @@
       <RunAlways>CI</RunAlways>
     </ConditionalTestScope>
 
+    <ConditionalTestScope Include="InstallerArchives">
+      <Mechanism>project</Mechanism>
+      <TestProjects>test/EndToEnd.Installer.Tests/EndToEnd.Installer.Tests.csproj</TestProjects>
+      <TriggerPaths>
+        src/Layout/**;
+        src/Tasks/sdk-tasks/**;
+        test/EndToEnd.Installer.Tests/**;
+        test/HelixTasks/**;
+        test/UnitTests.proj
+      </TriggerPaths>
+      <RunAlways>CI</RunAlways>
+    </ConditionalTestScope>
+
     <ConditionalTestScope Include="NetAnalyzers">
       <Mechanism>project</Mechanism>
       <TestProjects>src/Microsoft.CodeAnalysis.NetAnalyzers/tests/**/*.csproj</TestProjects>
