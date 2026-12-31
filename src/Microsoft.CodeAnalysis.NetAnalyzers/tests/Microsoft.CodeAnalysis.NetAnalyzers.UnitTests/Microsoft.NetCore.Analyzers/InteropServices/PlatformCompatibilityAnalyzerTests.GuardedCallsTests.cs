@@ -853,6 +853,37 @@ class Test
         }
 
         [TestMethod]
+        public async Task SupportedUnsupportedRange_GuardedWithVersionAtOrAboveUnsupportedAsync()
+        {
+            var source = """
+                using System.Runtime.Versioning;
+                using System;
+
+                class Test
+                {
+                    public void Api_Usage()
+                    {
+                        if (OperatingSystem.IsIOSVersionAtLeast(14, 0))
+                        {
+                            [|Api()|];
+                        }
+
+                        if (OperatingSystem.IsIOSVersionAtLeast(15, 0))
+                        {
+                            [|Api()|];
+                        }
+                    }
+
+                    [SupportedOSPlatform("ios12.0")]
+                    [UnsupportedOSPlatform("ios14.0")]
+                    void Api() { }
+                }
+                """;
+
+            await VerifyAnalyzerCSAsync(source);
+        }
+
+        [TestMethod]
         public async Task Unsupported_GuardedWith_IsOsNameMethodsAsync()
         {
             var source = @"

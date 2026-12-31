@@ -579,7 +579,8 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
                                 {
                                     attribute.SupportedFirst = null;
                                     attribute.SupportedSecond = null;
-                                    RemoveUnsupportedWithLessVersion(info.Version, attribute);
+                                    // An unsupported version above the supported version is an upper bound, so the guard doesn't clear it.
+                                    RemoveUnsupportedWithLessVersion(checkVersion, attribute);
                                     RemoveOtherSupportsOnDifferentPlatforms(attributes, info.PlatformName);
                                 }
                                 else
