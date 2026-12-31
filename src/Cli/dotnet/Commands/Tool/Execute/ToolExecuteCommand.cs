@@ -22,7 +22,7 @@ namespace Microsoft.DotNet.Cli.Commands.Tool.Execute;
 
 internal sealed class ToolExecuteCommand : CommandBase<ToolExecuteCommandDefinitionBase>
 {
-    internal const int DefaultFeedTimeoutMilliseconds = 100;
+    internal const int DefaultFeedTimeoutMilliseconds = 500;
     internal const string FeedTimeoutEnvironmentVariableName = "DNX_FEED_TIMEOUT_MILLISECONDS";
 
     private readonly PackageIdentityWithRange _packageToolIdentityArgument;
@@ -145,12 +145,15 @@ internal sealed class ToolExecuteCommand : CommandBase<ToolExecuteCommandDefinit
             {
                 (bestVersion, packageSource) = await ProbeFeedsForBestVersionAsync(
                     _toolPackageDownloader,
+                    token => FeedConnectivityProbe.WaitForAnyConnectionAsync(LoadPackageSources(packageId, packageLocation), token),
                     packageLocation,
                     packageId,
                     effectiveVersionRange,
                     cachedToolPackage.Version,
                     _verbosity,
                     _restoreActionConfig,
+                    GetFeedTimeoutMilliseconds(),
+                    Reporter.Error,
                     cancellationToken);
 
                 if (bestVersion is null || bestVersion <= cachedToolPackage.Version)
@@ -209,36 +212,90 @@ internal sealed class ToolExecuteCommand : CommandBase<ToolExecuteCommandDefinit
         return result.ExitCode;
     }
 
+    /// <summary>
+    /// Queries the feeds for the best version matching <paramref name="versionRange"/>, falling back to
+    /// <paramref name="cachedVersion"/> when the feeds can't be used. The query is abandoned only if no connection to any
+    /// feed can be established within <paramref name="feedTimeoutMilliseconds"/>; once a feed is reachable, the query is
+    /// allowed to take as long as it needs.
+    /// </summary>
     internal static async Task<(NuGetVersion? version, PackageSource? source)> ProbeFeedsForBestVersionAsync(
         IToolPackageDownloader toolPackageDownloader,
+        Func<CancellationToken, Task> waitForFeedConnectionAsync,
         PackageLocation packageLocation,
         PackageId packageId,
         VersionRange versionRange,
         NuGetVersion cachedVersion,
         VerbosityOptions verbosity,
         RestoreActionConfig restoreActionConfig,
+        int feedTimeoutMilliseconds,
+        IReporter errorReporter,
         CancellationToken cancellationToken)
     {
-        using var timeoutTokenSource = new CancellationTokenSource(GetFeedTimeoutMilliseconds());
-        using var linkedTokenSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutTokenSource.Token);
+        using var queryCancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var connectionTimeoutTokenSource = new CancellationTokenSource(feedTimeoutMilliseconds);
+        using var connectionCancellationTokenSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, connectionTimeoutTokenSource.Token);
+
+        Task<(NuGetVersion version, PackageSource source)> queryTask = toolPackageDownloader.GetNuGetVersionAsync(
+            packageLocation,
+            packageId,
+            verbosity,
+            versionRange,
+            restoreActionConfig,
+            queryCancellationTokenSource.Token);
+        Task connectionTask = waitForFeedConnectionAsync(connectionCancellationTokenSource.Token);
+
+        Task completedTask = await Task.WhenAny(queryTask, connectionTask).ConfigureAwait(false);
+        if (completedTask == connectionTask &&
+            !connectionTask.IsCompletedSuccessfully &&
+            !queryTask.IsCompleted &&
+            !cancellationToken.IsCancellationRequested)
+        {
+            //  No feed could be reached in time, so stop querying the feeds and use the cached version.
+            queryCancellationTokenSource.Cancel();
+            _ = queryTask.ContinueWith(static t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously);
+            errorReporter.WriteLine(string.Format(
+                CliCommandStrings.ToolExecuteFeedUnreachableUsingCachedVersion,
+                feedTimeoutMilliseconds,
+                packageId,
+                cachedVersion.ToNormalizedString(),
+                FeedTimeoutEnvironmentVariableName).Yellow());
+            return (cachedVersion, null);
+        }
+
+        //  A feed is reachable (or the query already finished), so let the query run to completion.
+        connectionCancellationTokenSource.Cancel();
 
         try
         {
-            return await toolPackageDownloader.GetNuGetVersionAsync(
-                packageLocation,
-                packageId,
-                verbosity,
-                versionRange,
-                restoreActionConfig,
-                linkedTokenSource.Token);
-        }
-        catch (OperationCanceledException) when (timeoutTokenSource.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
-        {
-            return (cachedVersion, null);
+            return await queryTask.ConfigureAwait(false);
         }
         catch (Exception e) when (IsFeedProbeFailure(e))
         {
             return (cachedVersion, null);
+        }
+    }
+
+    private IEnumerable<PackageSource> LoadPackageSources(PackageId packageId, PackageLocation packageLocation)
+    {
+        try
+        {
+            var nugetPackageDownloader = new NuGetPackageDownloader.NuGetPackageDownloader(
+                new DirectoryPath(),
+                verboseLogger: global::NuGet.Common.NullLogger.Instance,
+                restoreActionConfig: _restoreActionConfig,
+                verbosityOptions: _verbosity);
+            return nugetPackageDownloader.LoadNuGetSources(
+                packageId,
+                new PackageSourceLocation(
+                    packageLocation.NugetConfig,
+                    packageLocation.RootConfigDirectory,
+                    packageLocation.SourceFeedOverrides,
+                    packageLocation.AdditionalFeeds));
+        }
+        catch (Exception)
+        {
+            //  The feed query reports this error itself.
+            return [];
         }
     }
 
