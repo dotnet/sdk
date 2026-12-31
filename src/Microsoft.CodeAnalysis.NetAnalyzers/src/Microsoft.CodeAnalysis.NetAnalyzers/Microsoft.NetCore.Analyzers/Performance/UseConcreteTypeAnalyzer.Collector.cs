@@ -388,6 +388,17 @@ namespace Microsoft.NetCore.Analyzers.Performance
             }
 
             /// <summary>
+            /// Record the type of values used to initialize locals via a declaration pattern.
+            /// </summary>
+            public void HandleDeclarationPattern(IDeclarationPatternOperation op)
+            {
+                if (op.DeclaredSymbol is ILocalSymbol local)
+                {
+                    RecordAssignment(local, local.Type);
+                }
+            }
+
+            /// <summary>
             /// Record the type of values returned by a given method or property.
             /// </summary>
             public void HandleReturn(IReturnOperation op)

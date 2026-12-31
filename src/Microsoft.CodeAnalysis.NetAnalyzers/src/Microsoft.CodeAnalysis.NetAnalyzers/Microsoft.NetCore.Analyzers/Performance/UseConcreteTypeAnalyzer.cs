@@ -148,6 +148,7 @@ namespace Microsoft.NetCore.Analyzers.Performance
                     context.RegisterOperationAction(context => coll.HandlePropertyReference((IPropertyReferenceOperation)context.Operation), OperationKind.PropertyReference);
                     context.RegisterOperationAction(context => coll.HandleVariableDeclarator((IVariableDeclaratorOperation)context.Operation), OperationKind.VariableDeclarator);
                     context.RegisterOperationAction(context => coll.HandleDeclarationExpression((IDeclarationExpressionOperation)context.Operation), OperationKind.DeclarationExpression);
+                    context.RegisterOperationAction(context => coll.HandleDeclarationPattern((IDeclarationPatternOperation)context.Operation), OperationKind.DeclarationPattern);
                     context.RegisterOperationAction(context => coll.HandleReturn((IReturnOperation)context.Operation), OperationKind.Return);
 
                     context.RegisterSymbolEndAction(context =>
