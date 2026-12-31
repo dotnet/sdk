@@ -219,24 +219,47 @@ export PATH="$PATH:{0}"
 </target>
         <note />
       </trans-unit>
-      <trans-unit id="EnvironmentPathWindowsManualInstructions">
-        <source>Tools directory '{0}' is not currently on the PATH environment variable.
+      <trans-unit id="EnvironmentPathWindowsCmdEditorInstructions">
+        <source>Open the user environment variables editor from Command Prompt:
 
-You can add the directory to the PATH by running the following command:
+"%SystemRoot%\System32\rundll32.exe" sysdm.cpl,EditEnvironmentVariables</source>
+        <target state="new">Open the user environment variables editor from Command Prompt:
 
-setx PATH "%PATH%;{0}"
-</source>
-        <target state="translated">도구 디렉터리 '{0}'이(가) 현재 PATH 환경 변수에 없습니다.
-
-다음 명령을 실행하여 디렉터리를 PATH에 추가할 수 있습니다. 
-
-setx PATH "%PATH%;{0}"
-</target>
+"%SystemRoot%\System32\rundll32.exe" sysdm.cpl,EditEnvironmentVariables</target>
         <note />
       </trans-unit>
       <trans-unit id="EnvironmentPathWindowsNeedReopen">
         <source>Since you just installed the .NET SDK, you will need to reopen the Command Prompt window before running the tool you installed.</source>
         <target state="translated">.NET SDK를 방금 설치했기 때문에 설치한 도구를 실행하기 전에 명령 프롬프트 창을 다시 열어야 합니다.</target>
+        <note />
+      </trans-unit>
+      <trans-unit id="EnvironmentPathWindowsPowerShellEditorInstructions">
+        <source>Open the user environment variables editor from PowerShell:
+
+&amp; "$env:SystemRoot\System32\rundll32.exe" 'sysdm.cpl,EditEnvironmentVariables'</source>
+        <target state="new">Open the user environment variables editor from PowerShell:
+
+&amp; "$env:SystemRoot\System32\rundll32.exe" 'sysdm.cpl,EditEnvironmentVariables'</target>
+        <note />
+      </trans-unit>
+      <trans-unit id="EnvironmentPathWindowsSafeManualInstructions">
+        <source>Tools directory '{0}' is not currently on the PATH environment variable.
+
+{1}
+
+In User variables, edit Path and add the tools directory as a new entry, preserving the existing entries. Restart your terminal application or IDE afterward.
+</source>
+        <target state="new">Tools directory '{0}' is not currently on the PATH environment variable.
+
+{1}
+
+In User variables, edit Path and add the tools directory as a new entry, preserving the existing entries. Restart your terminal application or IDE afterward.
+</target>
+        <note />
+      </trans-unit>
+      <trans-unit id="EnvironmentPathWindowsStartMenuEditorInstructions">
+        <source>Open "Edit environment variables for your account" from the Start menu.</source>
+        <target state="new">Open "Edit environment variables for your account" from the Start menu.</target>
         <note />
       </trans-unit>
       <trans-unit id="Error_NU1302_HttpSourceUsed">

@@ -3,6 +3,8 @@
 
 #nullable disable
 
+using System.ComponentModel;
+using System.Diagnostics;
 using Microsoft.DotNet.Cli.Utils;
 using Microsoft.DotNet.Cli.Utils.Extensions;
 
@@ -12,7 +14,8 @@ internal class WindowsEnvironmentPath(string packageExecutablePath,
     string nonExpandedPackageExecutablePath,
     IEnvironmentProvider expandedEnvironmentReader,
     IWindowsRegistryEnvironmentPathEditor environmentPathEditor,
-    IReporter reporter) : IEnvironmentPath
+    IReporter reporter,
+    Func<string> getShellName = null) : IEnvironmentPath
 {
     private readonly IReporter _reporter = reporter ?? throw new ArgumentNullException(nameof(reporter));
     private const string PathName = "PATH";
@@ -30,6 +33,7 @@ internal class WindowsEnvironmentPath(string packageExecutablePath,
     /// when append tool shim PATH. Use to read and write to avoid edit existing PATH.
     /// </summary>
     private readonly IWindowsRegistryEnvironmentPathEditor _environmentPathEditor = environmentPathEditor ?? throw new ArgumentNullException(nameof(environmentPathEditor));
+    private readonly Func<string> _getShellName = getShellName ?? GetParentShellName;
 
     public void AddPackageExecutablePathToUserPath()
     {
@@ -112,8 +116,48 @@ internal class WindowsEnvironmentPath(string packageExecutablePath,
         {
             _reporter.WriteLine(
                 string.Format(
-                    CliStrings.EnvironmentPathWindowsManualInstructions,
-                    _expandedPackageExecutablePath));
+                    CliStrings.EnvironmentPathWindowsSafeManualInstructions,
+                    _expandedPackageExecutablePath,
+                    GetEditorInstructions(_getShellName())));
         }
+    }
+
+    private static string GetEditorInstructions(string shellName)
+    {
+        if (string.Equals(shellName, "cmd", StringComparison.OrdinalIgnoreCase))
+        {
+            return CliStrings.EnvironmentPathWindowsCmdEditorInstructions;
+        }
+
+        if (string.Equals(shellName, "powershell", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(shellName, "pwsh", StringComparison.OrdinalIgnoreCase))
+        {
+            return CliStrings.EnvironmentPathWindowsPowerShellEditorInstructions;
+        }
+
+        return CliStrings.EnvironmentPathWindowsStartMenuEditorInstructions;
+    }
+
+    private static string GetParentShellName()
+    {
+#if TARGET_WINDOWS
+        if (!OperatingSystem.IsWindows())
+        {
+            return null;
+        }
+
+        try
+        {
+            using var currentProcess = Process.GetCurrentProcess();
+            using var parentProcess = currentProcess.GetParentProcess();
+            return parentProcess?.ProcessName;
+        }
+        catch (Exception ex) when (ex is Win32Exception or InvalidOperationException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+#else
+        return null;
+#endif
     }
 }

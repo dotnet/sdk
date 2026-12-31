@@ -294,13 +294,26 @@ export PATH="$PATH:{0}"
   <data name="EnvironmentPathOSXNeedReopen" xml:space="preserve">
     <value>Since you just installed the .NET SDK, you will need to reopen terminal before running the tool you installed.</value>
   </data>
-  <data name="EnvironmentPathWindowsManualInstructions" xml:space="preserve">
+  <data name="EnvironmentPathWindowsSafeManualInstructions" xml:space="preserve">
     <value>Tools directory '{0}' is not currently on the PATH environment variable.
 
-You can add the directory to the PATH by running the following command:
+{1}
 
-setx PATH "%PATH%;{0}"
+In User variables, edit Path and add the tools directory as a new entry, preserving the existing entries. Restart your terminal application or IDE afterward.
 </value>
+  </data>
+  <data name="EnvironmentPathWindowsCmdEditorInstructions" xml:space="preserve">
+    <value>Open the user environment variables editor from Command Prompt:
+
+"%SystemRoot%\System32\rundll32.exe" sysdm.cpl,EditEnvironmentVariables</value>
+  </data>
+  <data name="EnvironmentPathWindowsPowerShellEditorInstructions" xml:space="preserve">
+    <value>Open the user environment variables editor from PowerShell:
+
+&amp; "$env:SystemRoot\System32\rundll32.exe" 'sysdm.cpl,EditEnvironmentVariables'</value>
+  </data>
+  <data name="EnvironmentPathWindowsStartMenuEditorInstructions" xml:space="preserve">
+    <value>Open "Edit environment variables for your account" from the Start menu.</value>
   </data>
   <data name="EnvironmentPathWindowsNeedReopen" xml:space="preserve">
     <value>Since you just installed the .NET SDK, you will need to reopen the Command Prompt window before running the tool you installed.</value>
