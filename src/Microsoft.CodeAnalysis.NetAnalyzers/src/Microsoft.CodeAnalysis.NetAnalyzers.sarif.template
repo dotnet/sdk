@@ -4028,6 +4028,26 @@
             ]
           }
         },
+        "CA2030": {
+          "id": "CA2030",
+          "shortDescription": "Do not use ReferenceEquals with unrelated reference types",
+          "fullDescription": "Two non-null references of unrelated types can never point to the same object, so 'ReferenceEquals' returns 'true' only when both arguments are null.",
+          "defaultLevel": "warning",
+          "helpUri": "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2030",
+          "properties": {
+            "category": "Reliability",
+            "isEnabledByDefault": true,
+            "typeName": "DoNotUseReferenceEqualsWithUnrelatedTypesAnalyzer",
+            "languages": [
+              "C#",
+              "Visual Basic"
+            ],
+            "tags": [
+              "Telemetry",
+              "EnabledRuleInAggressiveMode"
+            ]
+          }
+        },
         "CA2100": {
           "id": "CA2100",
           "shortDescription": "Review SQL queries for security vulnerabilities",

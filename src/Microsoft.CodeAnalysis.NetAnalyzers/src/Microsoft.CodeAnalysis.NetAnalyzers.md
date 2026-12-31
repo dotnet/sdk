@@ -2238,6 +2238,18 @@ When 'Regex.IsMatch' is used to check for a match and then 'Regex.Match' is call
 |CodeFix|True|
 ---
 
+## [CA2030](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2030): Do not use ReferenceEquals with unrelated reference types
+
+Two non-null references of unrelated types can never point to the same object, so 'ReferenceEquals' returns 'true' only when both arguments are null.
+
+|Item|Value|
+|-|-|
+|Category|Reliability|
+|Enabled|True|
+|Severity|Warning|
+|CodeFix|False|
+---
+
 ## [CA2100](https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca2100): Review SQL queries for security vulnerabilities
 
 SQL queries that directly use user input can be vulnerable to SQL injection attacks. Review this SQL query for potential vulnerabilities, and consider using a parameterized SQL query.

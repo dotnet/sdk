@@ -1318,6 +1318,21 @@ Widening and user defined conversions are not supported with generic types.</sou
         <target state="translated">Запрет на использование "OutAttribute" в строковых параметрах для вызовов P/Invoke</target>
         <note />
       </trans-unit>
+      <trans-unit id="DoNotUseReferenceEqualsWithUnrelatedTypesDescription">
+        <source>Two non-null references of unrelated types can never point to the same object, so 'ReferenceEquals' returns 'true' only when both arguments are null.</source>
+        <target state="new">Two non-null references of unrelated types can never point to the same object, so 'ReferenceEquals' returns 'true' only when both arguments are null.</target>
+        <note />
+      </trans-unit>
+      <trans-unit id="DoNotUseReferenceEqualsWithUnrelatedTypesMessage">
+        <source>'ReferenceEquals' can only return 'true' here when both arguments are null, because '{0}' and '{1}' are unrelated types</source>
+        <target state="new">'ReferenceEquals' can only return 'true' here when both arguments are null, because '{0}' and '{1}' are unrelated types</target>
+        <note />
+      </trans-unit>
+      <trans-unit id="DoNotUseReferenceEqualsWithUnrelatedTypesTitle">
+        <source>Do not use ReferenceEquals with unrelated reference types</source>
+        <target state="new">Do not use ReferenceEquals with unrelated reference types</target>
+        <note />
+      </trans-unit>
       <trans-unit id="DoNotUseReferenceEqualsWithValueTypesComparerMessage">
         <source>Do not pass an argument with value type '{0}' to the 'Equals' method on 'ReferenceEqualityComparer'. Due to value boxing, this call to 'Equals' can return an unexpected result. Consider using 'EqualityComparer' instead, or pass reference type arguments if you intend to use 'ReferenceEqualityComparer'.</source>
         <target state="translated">Не передавайте аргумент с типом значения '{0}' в метод 'Equals' в 'ReferenceEqualityComparer'. Из-за упаковки-преобразования значения этот вызов 'Equals' может вернуть непредвиденный результат. Рассмотрите возможность использования 'EqualityComparer' или передавайте аргументы ссылочного типа, если предполагается использовать 'ReferenceEqualityComparer'.</target>
