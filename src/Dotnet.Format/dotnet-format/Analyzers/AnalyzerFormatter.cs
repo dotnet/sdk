@@ -348,8 +348,7 @@ namespace Microsoft.CodeAnalysis.Tools.Analyzers
                         continue;
                     }
 
-                    var severity = await analyzer.GetSeverityAsync(project, formattablePaths, cancellationToken);
-                    if (severity >= minimumSeverity)
+                    if (await analyzer.MeetsMinimumSeverityAsync(project, formattablePaths, minimumSeverity, cancellationToken))
                     {
                         analyzers.Add(analyzer);
                     }

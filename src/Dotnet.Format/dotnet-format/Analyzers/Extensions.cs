@@ -27,19 +27,25 @@ namespace Microsoft.CodeAnalysis.Tools.Analyzers
                     .Any(x => x.GetChangedDocuments().Any() || x.GetChangedAdditionalDocuments().Any());
 
         /// <summary>
-        /// Get the highest possible severity for any formattable document in the project.
+        /// Check whether the analyzer can report at or above the minimum severity in the project.
         /// </summary>
-        public static async Task<DiagnosticSeverity> GetSeverityAsync(
+        public static async Task<bool> MeetsMinimumSeverityAsync(
             this DiagnosticAnalyzer analyzer,
             Project project,
             ImmutableHashSet<string> formattablePaths,
+            DiagnosticSeverity minimumSeverity,
             CancellationToken cancellationToken)
         {
-            var severity = DiagnosticSeverity.Hidden;
+            // Hidden is the fallback severity when no document severity can be determined.
+            if (minimumSeverity <= DiagnosticSeverity.Hidden)
+            {
+                return true;
+            }
+
             var compilation = await project.GetCompilationAsync(cancellationToken);
             if (compilation is null)
             {
-                return severity;
+                return false;
             }
 
             foreach (var document in project.Documents)
@@ -53,13 +59,13 @@ namespace Microsoft.CodeAnalysis.Tools.Analyzers
                 var options = await document.GetOptionsAsync(cancellationToken);
 
                 var documentSeverity = analyzer.GetSeverity(document, project.AnalyzerOptions, options, compilation);
-                if (documentSeverity > severity)
+                if (documentSeverity >= minimumSeverity)
                 {
-                    severity = documentSeverity;
+                    return true;
                 }
             }
 
-            return severity;
+            return false;
         }
 
         public static DiagnosticSeverity ToSeverity(this ReportDiagnostic reportDiagnostic)
