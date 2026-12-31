@@ -47,10 +47,13 @@ validation instead.
 
 ## Fall back for common unscoped areas
 
-When no `ConditionalTestScope` covers the changed paths, start with the project that
-owns the changed behavior. If a change crosses areas, run each relevant project
-separately so a failure identifies the affected area. This table is intentionally
-limited to common areas rather than being an exhaustive test-project catalog.
+When no `ConditionalTestScope` covers the changed paths, or when a scope matches only
+because it depends on a changed path owned by an unscoped area (such as CLI `Build` or
+`Publish` commands matching `WebSdk`, or `Microsoft.NET.Build.Tasks` matching `ILLink`),
+also run the project that owns the changed behavior from the table below. If a change
+crosses areas, run each relevant project separately so a failure identifies the affected
+area. This table is intentionally limited to common areas rather than being an exhaustive
+test-project catalog.
 
 | Change area | Primary test project |
 | --- | --- |
@@ -65,9 +68,6 @@ limited to common areas rather than being an exhaustive test-project catalog.
 | Containers | `test/Microsoft.NET.Build.Containers.UnitTests/Microsoft.NET.Build.Containers.UnitTests.csproj` |
 | Containers with registry/runtime behavior | `test/Microsoft.NET.Build.Containers.IntegrationTests/Microsoft.NET.Build.Containers.IntegrationTests.csproj` |
 | `dotnet watch` | `test/dotnet-watch.Tests/dotnet-watch.Tests.csproj` |
-| Static Web Assets | `test/Microsoft.NET.Sdk.StaticWebAssets.Tests/Microsoft.NET.Sdk.StaticWebAssets.Tests.csproj` |
-| Web SDK | `test/Microsoft.NET.Sdk.Web.Tests/Microsoft.NET.Sdk.Web.Tests.csproj` |
-| Razor SDK | `test/Microsoft.NET.Sdk.Razor.Tests/Microsoft.NET.Sdk.Razor.Tests.csproj` |
 | Blazor WebAssembly SDK | `test/Microsoft.NET.Sdk.BlazorWebAssembly.Tests/Microsoft.NET.Sdk.BlazorWebAssembly.Tests.csproj` |
 
 Keep this fallback table limited to areas not represented in
