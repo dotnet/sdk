@@ -1546,6 +1546,15 @@ Copyright (c) .NET Foundation. All rights reserved.
     <SdkSupportedTargetPlatformIdentifier Include="android" DisplayName="Android" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(_DisablePlatformPackages)' != 'true' and
+                        '$(TargetFrameworkIdentifier)' == '.NETCoreApp' and
+                        $([MSBuild]::VersionGreaterThanOrEquals($(TargetFrameworkVersion), '12.0'))">
+    <SdkSupportedTargetPlatformIdentifier Include="ios" DisplayName="iOS" Condition="'@(SdkSupportedTargetPlatformIdentifier->AnyHaveMetadataValue('Identity', 'ios'))' != 'true'" />
+    <SdkSupportedTargetPlatformIdentifier Include="tvos" DisplayName="tvOS" Condition="'@(SdkSupportedTargetPlatformIdentifier->AnyHaveMetadataValue('Identity', 'tvos'))' != 'true'" />
+    <SdkSupportedTargetPlatformIdentifier Include="maccatalyst" DisplayName="Mac Catalyst" Condition="'@(SdkSupportedTargetPlatformIdentifier->AnyHaveMetadataValue('Identity', 'maccatalyst'))' != 'true'" />
+    <SdkSupportedTargetPlatformIdentifier Include="macos" DisplayName="macOS" Condition="'@(SdkSupportedTargetPlatformIdentifier->AnyHaveMetadataValue('Identity', 'macos'))' != 'true'" />
+  </ItemGroup>
+
   <Import Project="$(MSBuildThisFileDirectory)Microsoft.NET.Windows.targets" Condition="'$(TargetPlatformIdentifier)' == 'Windows'" />
 
   <!-- TargetPlatformMoniker and TargetPlatformDisplayName would normally be set in Microsoft.Common.CurrentVersion.targets.  However, the

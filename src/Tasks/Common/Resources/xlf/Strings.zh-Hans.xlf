@@ -62,6 +62,11 @@
         <target state="translated">NETSDK1177: 无法对 Apphost 进行签名，错误代码为 {1}: {0}</target>
         <note>{StrBegins="NETSDK1177: "}</note>
       </trans-unit>
+      <trans-unit id="ApplePlatformPackageSdkNotImported">
+        <source>NETSDK1252: The '{0}' NuGet package did not load its build settings for target platform version '{1}'. Make sure the package supports your target framework. If the package requires a newer platform version, specify that version in the target framework or update the .NET SDK, then restore again.</source>
+        <target state="new">NETSDK1252: The '{0}' NuGet package did not load its build settings for target platform version '{1}'. Make sure the package supports your target framework. If the package requires a newer platform version, specify that version in the target framework or update the .NET SDK, then restore again.</target>
+        <note>{StrBegins="NETSDK1252: "}{Locked="{0}"}{Locked="{1}"}{Locked="NuGet"}{Locked=".NET SDK"}</note>
+      </trans-unit>
       <trans-unit id="ArtifactsPathCannotBeSetInProject">
         <source>NETSDK1199: The ArtifactsPath and UseArtifactsOutput properties cannot be set in a project file, due to MSBuild ordering constraints. They must be set in a Directory.Build.props file or from the command line. See https://aka.ms/netsdk1199 for more information.</source>
         <target state="translated">NETSDK1199: 由于 MSBuild 排序约束，无法在项目文件中设置 ArtifactsPath 和 UseArtifactsOutput 属性。必须在 Directory.Build.props 文件中或通过命令行设置它们。有关详细信息，请参阅 https://aka.ms/netsdk1199。</target>
