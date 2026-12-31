@@ -781,6 +781,37 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         }
 
         [TestMethod]
+        [WorkItem(57777, "https://github.com/dotnet/sdk/issues/57777")]
+        public async Task NoDiagnosticInNestedLambdaInExpressionTree_CSharpAsync()
+        {
+            const string source = """
+                using System;
+                using System.Linq.Expressions;
+
+                class C
+                {
+                    Expression<Func<Func<int[]>>> f = () => () => new int[0];
+                }
+                """;
+            await VerifyCS.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
+        }
+
+        [TestMethod]
+        [WorkItem(57777, "https://github.com/dotnet/sdk/issues/57777")]
+        public async Task NoDiagnosticInNestedLambdaInExpressionTree_VisualBasicAsync()
+        {
+            const string source = """
+                Imports System
+                Imports System.Linq.Expressions
+
+                Class C
+                    Private f As Expression(Of Func(Of Func(Of Integer()))) = Function() Function() New Integer(-1) {}
+                End Class
+                """;
+            await VerifyVB.VerifyCodeFixAsync(source, source, TestContext.CancellationToken);
+        }
+
+        [TestMethod]
         [WorkItem(82484, "https://github.com/dotnet/roslyn/issues/82484")]
         public async Task NoDiagnosticForCollectionExpression_NonArrayTargetType_CSharpAsync()
         {

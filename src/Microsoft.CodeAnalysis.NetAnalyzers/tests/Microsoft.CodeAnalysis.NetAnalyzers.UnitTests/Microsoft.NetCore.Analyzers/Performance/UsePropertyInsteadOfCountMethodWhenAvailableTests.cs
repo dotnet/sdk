@@ -853,6 +853,25 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
         }
 
         [TestMethod]
+        [WorkItem(57777, "https://github.com/dotnet/sdk/issues/57777")]
+        public async Task CA1827_CA1829_NestedLambdaInExpressionTree_NoDiagnosticAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System.Collections.Generic;
+                using System.Linq;
+
+                class C
+                {
+                    void M(IQueryable<List<List<int>>> lists)
+                    {
+                        var result1 = lists.Where(l => l.Any(i => i.Count() > 0));
+                        var result2 = lists.Select(l => l.Select(i => i.Count()));
+                    }
+                }
+                """, TestContext.CancellationToken);
+        }
+
+        [TestMethod]
         public async Task CA1836_ExpressionTree_NoDiagnosticAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync("""
@@ -864,6 +883,25 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
                     void M(IQueryable<string> strings, ConcurrentQueue<int> queue)
                     {
                         var result = strings.Select(s => queue.Count == 0 ? "empty" : "not empty");
+                    }
+                }
+                """, TestContext.CancellationToken);
+        }
+
+        [TestMethod]
+        [WorkItem(57777, "https://github.com/dotnet/sdk/issues/57777")]
+        public async Task CA1836_NestedLambdaInExpressionTree_NoDiagnosticAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System.Collections.Concurrent;
+                using System.Collections.Generic;
+                using System.Linq;
+
+                class C
+                {
+                    void M(IQueryable<List<string>> lists, ConcurrentQueue<int> queue)
+                    {
+                        var result = lists.Select(l => l.Select(s => queue.Count == 0 ? "empty" : "not empty"));
                     }
                 }
                 """, TestContext.CancellationToken);

@@ -114,7 +114,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                             break;
                         }
 
-                        if (IsWithinExpressionTree(fieldReference, symbols.LinqExpressionTreeType))
+                        if (fieldReference.IsWithinExpressionTree(symbols.LinqExpressionTreeType))
                         {
                             //  Eliminate candidates referenced within an expression tree, where a
                             //  ReadOnlySpan<T> property cannot be used (CS8640).
@@ -188,28 +188,6 @@ namespace Microsoft.NetCore.Analyzers.Runtime
                     => initializer.ElementValues.All(element => element.ConstantValue.HasValue),
                 _ => false,
             };
-        }
-
-        private static bool IsWithinExpressionTree(
-            IOperation operation,
-            INamedTypeSymbol? linqExpressionTreeType)
-        {
-            if (linqExpressionTreeType is null)
-            {
-                return false;
-            }
-
-            for (IOperation? ancestor = operation.Parent; ancestor is not null; ancestor = ancestor.Parent)
-            {
-                if (ancestor is IAnonymousFunctionOperation or ILocalFunctionOperation &&
-                    ancestor.Parent?.Type?.OriginalDefinition is ITypeSymbol lambdaType &&
-                    SymbolEqualityComparer.Default.Equals(linqExpressionTreeType, lambdaType))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         private static bool IsValidCandidate(IFieldSymbol field, IOperation initializerValue, RequiredSymbols symbols)

@@ -600,10 +600,30 @@ namespace Analyzer.Utilities.Extensions
             return containingLambdaOrLocalFunctionOperation != null;
         }
 
+        /// <summary>
+        /// Returns true if this operation is inside a lambda that is converted to an expression tree,
+        /// either directly or through any number of nested lambdas.
+        /// </summary>
         public static bool IsWithinExpressionTree(this IOperation operation, [NotNullWhen(true)] INamedTypeSymbol? linqExpressionTreeType)
-            => linqExpressionTreeType != null
-                && operation.GetAncestor(s_LambdaAndLocalFunctionKinds)?.Parent?.Type?.OriginalDefinition is { } lambdaType
-                && linqExpressionTreeType.Equals(lambdaType);
+        {
+            if (linqExpressionTreeType is null)
+            {
+                return false;
+            }
+
+            // A nested lambda can be converted to a delegate and still be part of an outer expression tree,
+            // so checking only the innermost lambda is not enough.
+            for (IOperation? ancestor = operation.Parent; ancestor is not null; ancestor = ancestor.Parent)
+            {
+                if (ancestor is IAnonymousFunctionOperation &&
+                    SymbolEqualityComparer.Default.Equals(linqExpressionTreeType, ancestor.Parent?.Type?.OriginalDefinition))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         public static ITypeSymbol? GetPatternType(this IPatternOperation pattern)
         {
