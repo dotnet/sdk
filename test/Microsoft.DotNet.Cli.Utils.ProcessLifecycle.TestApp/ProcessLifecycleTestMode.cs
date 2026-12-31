@@ -26,5 +26,6 @@ public enum ProcessLifecycleTestMode
     IgnoringCancellationChild,
     MtpLifecycle,
     MtpSigTermLifecycle,
+    MtpUncooperativeSigTermLifecycle,
     MSBuildExternal,
 }

@@ -25,6 +25,8 @@ public class Command(Process? process, bool trimTrailingNewlines = false, IDicti
 
     private bool _suspendSoftCancellationTimeout = true;
 
+    internal TimeSpan? SigTermGracePeriod { get; init; }
+
     public CommandResult Execute(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -92,7 +94,7 @@ public class Command(Process? process, bool trimTrailingNewlines = false, IDicti
             Reporter.Verbose.WriteLine($"> {Command.FormatProcessInfo(_process.StartInfo)}".White());
         }
 
-        using (var reaper = ProcessReaper.Create(_process))
+        using (var reaper = ProcessReaper.Create(_process, SigTermGracePeriod))
         using (ProcessLifecycle.IsInitialized && _suspendSoftCancellationTimeout
             ? ProcessLifecycle.OverrideSoftCancellationTimeout(Timeout.InfiniteTimeSpan)
             : null)
