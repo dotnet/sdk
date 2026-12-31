@@ -43,8 +43,13 @@ public class GeneratePackageAssetsManifestFile : Task
         // Parse all assets once and pre-compute package-relative paths.
         var parsedAssets = StaticWebAsset.FromTaskItemGroup(StaticWebAssets);
         var (identityToPackagePath, packagePaths) = ComputePackagePaths(parsedAssets, tokenResolver);
+        var normalizedPackagePathPrefix = PackagePathPrefix?.Replace('\\', '/').Trim('/') ?? "";
+        var packageContentRoot = string.IsNullOrEmpty(normalizedPackagePathPrefix) ?
+            "./" :
+            normalizedPackagePathPrefix + "/";
 
-        var assets = BuildManifestAssets(parsedAssets, packagePaths, identityToPackagePath, frameworkMatcher, matchContext);
+        var assets = BuildManifestAssets(
+            parsedAssets, packagePaths, packageContentRoot, identityToPackagePath, frameworkMatcher, matchContext);
         if (assets == null)
         {
             return false;
@@ -103,6 +108,7 @@ public class GeneratePackageAssetsManifestFile : Task
     private Dictionary<string, StaticWebAsset> BuildManifestAssets(
         StaticWebAsset[] parsedAssets,
         string[] packagePaths,
+        string packageContentRoot,
         Dictionary<string, string> identityToPackagePath,
         StaticWebAssetGlobMatcher frameworkMatcher,
         StaticWebAssetGlobMatcher.MatchContext matchContext)
@@ -151,6 +157,7 @@ public class GeneratePackageAssetsManifestFile : Task
             var manifestAsset = new StaticWebAsset(asset)
             {
                 Identity = packagePath,
+                ContentRoot = packageContentRoot,
                 SourceType = emittedSourceType,
                 RelatedAsset = relatedAssetValue
             };
