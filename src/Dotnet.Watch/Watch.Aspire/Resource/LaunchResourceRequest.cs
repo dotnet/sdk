@@ -11,4 +11,5 @@ internal sealed class LaunchResourceRequest
     public required ImmutableArray<string> ApplicationArguments { get; init; }
     public required IReadOnlyDictionary<string, string> EnvironmentVariables { get; init; }
     public required Optional<string?> LaunchProfileName { get; init; }
+    public string? TargetFramework { get; init; }
 }

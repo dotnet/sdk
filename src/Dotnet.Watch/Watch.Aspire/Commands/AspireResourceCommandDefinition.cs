@@ -37,6 +37,12 @@ internal sealed class AspireResourceCommandDefinition : AspireCommandDefinition
     public readonly Option<bool> NoLaunchProfileOption = new("--no-launch-profile") { Arity = ArgumentArity.Zero };
     public readonly Option<string> LaunchProfileOption = new("--launch-profile", "-lp") { Arity = ArgumentArity.ExactlyOne };
 
+    public readonly Option<string?> FrameworkOption = new("--framework")
+    {
+        Description = "Target framework to run.",
+        Arity = ArgumentArity.ExactlyOne
+    };
+
     public AspireResourceCommandDefinition()
         : base("resource", "Starts resource project.")
     {
@@ -47,6 +53,7 @@ internal sealed class AspireResourceCommandDefinition : AspireCommandDefinition
         Options.Add(EnvironmentOption);
         Options.Add(NoLaunchProfileOption);
         Options.Add(LaunchProfileOption);
+        Options.Add(FrameworkOption);
     }
 
     private static IReadOnlyDictionary<string, string> ParseEnvironmentVariables(ArgumentResult argumentResult)

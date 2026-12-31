@@ -38,6 +38,7 @@ public class AspireResourceLauncherCliTests
         Assert.IsEmpty(launcher.EnvironmentVariables);
         Assert.IsTrue(launcher.LaunchProfileName.HasValue);
         Assert.IsNull(launcher.LaunchProfileName.Value);
+        Assert.IsNull(launcher.TargetFramework);
         Assert.AreEqual(LogLevel.Information, launcher.GlobalOptions.LogLevel);
     }
 
@@ -161,7 +162,12 @@ public class AspireResourceLauncherCliTests
     [TestMethod]
     public void AllOptionsSet()
     {
-        var args = new[] { "resource", "--server", "pipe1", "--entrypoint", "myapp.csproj", "-e", "K1=V1", "-e", "K2=V2", "--launch-profile", "Dev", "--verbose", "arg1", "arg2" };
+        var args = new[]
+        {
+            "resource", "--server", "pipe1", "--entrypoint", "myapp.csproj",
+            "-e", "K1=V1", "-e", "K2=V2", "--launch-profile", "Dev", "--verbose",
+            "--framework", "net10.0", "arg1", "arg2"
+        };
         var launcher = Assert.IsExactInstanceOfType<AspireResourceLauncher>(AspireLauncher.TryCreate(args));
 
         Assert.AreEqual("pipe1", launcher.ServerPipeName);
@@ -169,6 +175,7 @@ public class AspireResourceLauncherCliTests
         Assert.AreEqual(LogLevel.Debug, launcher.GlobalOptions.LogLevel);
         Assert.IsTrue(launcher.LaunchProfileName.HasValue);
         Assert.AreEqual("Dev", launcher.LaunchProfileName.Value);
+        Assert.AreEqual("net10.0", launcher.TargetFramework);
         Assert.AreSequenceEqual(["arg1", "arg2"], launcher.ApplicationArguments);
         Assert.HasCount(2, launcher.EnvironmentVariables);
         Assert.AreEqual("V1", launcher.EnvironmentVariables["K1"]);
