@@ -43,6 +43,29 @@ public class GivenDotnetRunUsesTargetExtension : SdkTest
     }
 
     [TestMethod]
+    public void ItIncludesDefaultCompileItemsWhenComputingRunArguments()
+    {
+        var testInstance = TestAssetsManager.CopyTestAsset(
+                "DotnetRunTargetExtension",
+                nameof(ItIncludesDefaultCompileItemsWhenComputingRunArguments))
+            .WithSource();
+        File.WriteAllText(Path.Combine(testInstance.Path, "Directory.Build.targets"), """
+            <Project>
+              <Target Name="VerifyDefaultCompileItems" BeforeTargets="ComputeRunArguments">
+                <Error Condition="'@(Compile->WithMetadataValue('Identity', 'Program.cs'))' == ''"
+                       Text="ComputeRunArguments must include SDK default Compile items." />
+              </Target>
+            </Project>
+            """);
+
+        new DotnetCommand(Log, "run")
+            .WithWorkingDirectory(testInstance.Path)
+            .Execute()
+            .Should()
+            .Pass();
+    }
+
+    [TestMethod]
     public void ItShowsErrorsDuringCustomLogicExecution()
     {
         var testAppName = "DotnetRunTargetExtensionWithError";
