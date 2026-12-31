@@ -55,6 +55,118 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
 
         [TestMethod]
         [CoreMSBuildOnly]
+        [DataRow("browser-wasm", "NativeFileReference", false)]
+        [DataRow("browser-threads-wasm", "NativeFileReference", false)]
+        [DataRow("browser-threads-wasm", "NativeLibrary", false)]
+        [DataRow("browser-threads-wasm", "DirectPInvoke", false)]
+        [DataRow("browser-threads-wasm", "DirectPInvokeList", false)]
+        [DataRow("browser-threads-wasm", null, false)]
+        [DataRow("browser-threads-wasm", "NativeFileReference", true)]
+        public void NativeItemsFromLateImport_RequireBrowserWorkload(string runtimeIdentifier, string nativeItem, bool workloadAvailable)
+        {
+            var testInstance = CreateAspNetSdkTestAsset("VanillaWasm", identifier: $"{runtimeIdentifier}_{nativeItem}_{workloadAvailable}");
+            var lateTargetsPath = Path.Combine(testInstance.Path, "NativeItems.targets");
+            var lateTargets = new XElement("Project");
+            if (nativeItem is not null)
+            {
+                lateTargets.Add(new XElement("ItemGroup", new XElement(nativeItem, new XAttribute("Include", "native-input"))));
+            }
+            lateTargets.Save(lateTargetsPath);
+
+            string rid = $"-p:RuntimeIdentifier={runtimeIdentifier}";
+            // The test workload exercises acquisition without importing real Emscripten tools.
+            string[] properties = [rid, workloadAvailable ? "-p:CurrentEmsdkTarget=99.0" : "-p:UsingBrowserRuntimeWorkload=false"];
+            string packRoot = null;
+            if (workloadAvailable)
+            {
+                var getPackVersion = new MSBuildCommand(testInstance, "GetSuggestedWorkloads");
+                var versionResult = ExecuteCommandWithoutRestore(getPackVersion,
+                    rid, "-p:UsingBrowserRuntimeWorkload=false", "-getProperty:_RuntimePackInWorkloadVersionCurrent");
+                versionResult.Should().Pass();
+
+                packRoot = Path.Combine(testInstance.Path, "workload");
+                var sdk = Directory.CreateDirectory(Path.Combine(packRoot, "packs",
+                    "Microsoft.NET.Runtime.WebAssembly.Sdk", versionResult.StdOut.Trim(), "Sdk"));
+                File.WriteAllText(Path.Combine(sdk.FullName, "AutoImport.props"), """
+                    <Project>
+                      <PropertyGroup>
+                        <WasmNativeWorkload12>true</WasmNativeWorkload12>
+                      </PropertyGroup>
+                    </Project>
+                    """);
+                File.WriteAllText(Path.Combine(sdk.FullName, "Sdk.props"), "<Project />");
+                File.WriteAllText(Path.Combine(sdk.FullName, "Sdk.targets"), "<Project />");
+            }
+
+            var result = ExecuteCommandWithoutRestore(CreateCommand("GetSuggestedWorkloads"),
+                [.. properties, "-getProperty:UsingBrowserRuntimeWorkload", "-getItem:SuggestedWorkload"]);
+            result.Should().Pass();
+
+            bool expectMissingWorkload = nativeItem is not null && !workloadAvailable;
+            using var output = JsonDocument.Parse(result.StdOut);
+            output.RootElement.GetProperty("Properties").GetProperty("UsingBrowserRuntimeWorkload")
+                .GetString().Should().Be(workloadAvailable ? "true" : "false");
+            var suggestions = output.RootElement.GetProperty("Items").GetProperty("SuggestedWorkload").EnumerateArray()
+                .Select(workload => workload.GetProperty("Identity").GetString());
+            if (expectMissingWorkload)
+            {
+                suggestions.Should().Equal("wasm-tools");
+            }
+            else
+            {
+                suggestions.Should().BeEmpty();
+            }
+
+            result = ExecuteCommandWithoutRestore(CreateCommand("_CheckForMissingWorkload"), properties);
+            if (expectMissingWorkload)
+            {
+                result.Should().Fail()
+                    .And.HaveStdOutContaining("NETSDK1147")
+                    .And.HaveStdOutContaining("wasm-tools");
+            }
+            else
+            {
+                result.Should().Pass();
+            }
+
+            MSBuildCommand CreateCommand(string target)
+            {
+                var command = new MSBuildCommand(testInstance, target);
+                command.WithEnvironmentVariable("CustomAfterMicrosoftCommonTargets", lateTargetsPath);
+                if (packRoot is not null)
+                {
+                    command.WithEnvironmentVariable("DOTNETSDK_WORKLOAD_PACK_ROOTS", packRoot);
+                }
+
+                return command;
+            }
+        }
+
+        [TestMethod]
+        [CoreMSBuildOnly]
+        [DataRow("browser-wasm", "")]
+        [DataRow("browser-threads-wasm", "")]
+        [DataRow("wasi-wasm", "true")]
+        public void PublishWorkloadTelemetry_DistinguishesBrowserFromMobileSdkOnly(string runtimeIdentifier, string expectedMobileSdkOnly)
+        {
+            var testInstance = CreateAspNetSdkTestAsset("VanillaWasm", identifier: runtimeIdentifier);
+            var command = new MSBuildCommand(testInstance, "_WorkloadTelemetry");
+            var result = ExecuteCommandWithoutRestore(command,
+                $"-p:RuntimeIdentifier={runtimeIdentifier}",
+                "-p:UsingBrowserRuntimeWorkload=false",
+                "-p:UsingWasiRuntimeWorkload=false",
+                "-getItem:WorkloadPublishProperties");
+            result.Should().Pass();
+
+            using var output = JsonDocument.Parse(result.StdOut);
+            var properties = output.RootElement.GetProperty("Items").GetProperty("WorkloadPublishProperties").EnumerateArray()
+                .ToDictionary(item => item.GetProperty("Identity").GetString(), item => item.GetProperty("Value").GetString());
+            properties["RuntimeIdentifier"].Should().Be(runtimeIdentifier);
+            properties["UsesMobileSDKOnly"].Should().Be(expectedMobileSdkOnly);
+        }
+
+        [TestMethod]
+        [CoreMSBuildOnly]
         [DataRow("browser-wasm", null, true)]
         [DataRow("browser-wasm", "true", true)]
         [DataRow("browser-wasm", "false", false)]
