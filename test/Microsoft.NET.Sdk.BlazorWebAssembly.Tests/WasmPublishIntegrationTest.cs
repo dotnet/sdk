@@ -122,12 +122,10 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
                         new XElement("PropertyGroup",
                             new XElement("WasmFingerprintAssets", false),
                             new XElement("WasmBuildNative", false),
-                            new XElement("PublishReadyToRun", false),
-                            new XElement("WasmEmitSymbolMap", false)),
+                            new XElement("PublishReadyToRun", false)),
                         new XElement("ItemGroup",
                             new XElement("PackageReference", new XAttribute("Include", "OpenTelemetry.Extensions.Hosting"), new XAttribute("Version", "1.16.0"))));
                     AddPublishHostOptionsDump(project);
-                    AddPublishNativePrelinkDump(project);
                 });
             var build = CreateBuildCommand(testInstance);
             ExecuteCommand(build).Should().Pass();
@@ -136,7 +134,6 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
             var publish = CreatePublishCommand(testInstance);
             ExecuteCommand(publish, "-p:NoBuild=true", "-p:MetricsSupport=false").Should().Pass();
             AssertPublishDiagnostics(publish, metrics: false, diagnostics: true);
-            AssertPublishedNativePrelink(publish, targetFramework, expectTracing: true);
         }
 
         [TestMethod]
@@ -151,11 +148,7 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
                     identifier: $"{enableDiagnostics}_{eventSourceSupport ?? "unset"}")
                 .WithProjectChanges((_, project) =>
                 {
-                    var properties = new XElement("PropertyGroup",
-                        new XElement("EnableDiagnostics", enableDiagnostics),
-                        new XElement("WasmFingerprintAssets", false),
-                        new XElement("WasmBuildNative", false),
-                        new XElement("WasmEmitSymbolMap", false));
+                    var properties = new XElement("PropertyGroup", new XElement("EnableDiagnostics", enableDiagnostics));
                     if (eventSourceSupport is not null)
                     {
                         properties.Add(new XElement("EventSourceSupport", eventSourceSupport));
@@ -163,7 +156,6 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
 
                     project.Root.Add(properties);
                     AddPublishHostOptionsDump(project);
-                    AddPublishNativePrelinkDump(project);
                 });
 
             var build = CreateBuildCommand(testInstance);
@@ -174,7 +166,52 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
             var publish = CreatePublishCommand(testInstance);
             ExecuteCommand(publish, "-p:NoBuild=true").Should().Pass();
             AssertPublishDiagnostics(publish, metrics: false, diagnostics: expectedEventSourceSupport, activitySource: false, httpActivityPropagation: false);
-            AssertPublishedNativePrelink(publish, DefaultTfm, expectTracing: expectedEventSourceSupport);
+        }
+
+        [TestMethod]
+        [CoreMSBuildOnly]
+        [Ignore("https://github.com/dotnet/runtime/issues/137918: Re-enable when the unified tracing runtime pack flows into the SDK.")]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void Publish_NoBuildSelectsNativePrelinkForEffectiveEventSourceSupport(bool enableTracing)
+        {
+            string targetFramework = ToolsetInfo.CurrentTargetFramework;
+            var testInstance = CreateAspNetSdkTestAsset("VanillaWasm", identifier: enableTracing.ToString())
+                .WithProjectChanges(project =>
+                {
+                    project.Root.Add(
+                        new XElement("PropertyGroup",
+                            new XElement("WasmFingerprintAssets", false),
+                            new XElement("WasmBuildNative", false),
+                            new XElement("PublishReadyToRun", false),
+                            new XElement("WasmEmitSymbolMap", false)),
+                        new XElement("ItemGroup",
+                            new XElement("PackageReference", new XAttribute("Include", "OpenTelemetry.Extensions.Hosting"), new XAttribute("Version", "1.16.0"))),
+                        new XElement("Target",
+                            new XAttribute("Name", "_TestWriteNativePrelinks"),
+                            new XAttribute("AfterTargets", "ProcessPublishFilesForWasm"),
+                            new XElement("WriteLinesToFile",
+                                new XAttribute("File", "publish-native-prelinks.txt"),
+                                new XAttribute("Lines", "$(_WasmCoreClrProductionNativeDir)dotnet.native.wasm;$(_WasmCoreClrDiagnosticsNativeDir)dotnet.native.wasm"),
+                                new XAttribute("Overwrite", "true"))));
+                });
+
+            var build = CreateBuildCommand(testInstance);
+            ExecuteCommand(build, enableTracing ? "-p:EventSourceSupport=false" : "-p:EnableDiagnostics=true").Should().Pass();
+
+            var publish = CreatePublishCommand(testInstance);
+            string[] publishArgs = enableTracing
+                ? ["-p:NoBuild=true"]
+                : ["-p:NoBuild=true", "-p:EnableDiagnostics=true", "-p:EventSourceSupport=false"];
+            ExecuteCommand(publish, publishArgs).Should().Pass();
+
+            string[] prelinks = File.ReadAllLines(Path.Combine(publish.ProjectRootPath, "publish-native-prelinks.txt"));
+            string frameworkPath = Path.Combine(publish.GetOutputDirectory(targetFramework).FullName, "wwwroot", "_framework");
+            string expectedWasm = prelinks[enableTracing ? 1 : 0];
+            string publishedWasm = Path.Combine(frameworkPath, "dotnet.native.wasm");
+            File.ReadAllBytes(publishedWasm).AsSpan().SequenceEqual(File.ReadAllBytes(expectedWasm))
+                .Should().BeTrue($"the published Wasm should match the {(enableTracing ? "Development" : "Production")} prelink");
+            File.Exists(Path.Combine(frameworkPath, "dotnet.diagnostics.js")).Should().Be(enableTracing);
         }
 
         [TestMethod]
@@ -209,42 +246,6 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
 
         private const string PublishHostOptionsFile = "publish-host-options.txt";
         private const string PublishEventSourceSupportFile = "publish-event-source-support.txt";
-        private const string PublishNativePrelinksFile = "publish-native-prelinks.txt";
-
-        private static void AddPublishNativePrelinkDump(XDocument project)
-        {
-            project.Root.Add(
-                new XElement("Target",
-                    new XAttribute("Name", "_TestRecordUnifiedTracingPack"),
-                    new XAttribute("AfterTargets", "_WasmCoreClrResolvePublishDiagnostics"),
-                    new XElement("PropertyGroup", new XElement("_TestHasUnifiedTracingPack", "true"))),
-                new XElement("Target",
-                    new XAttribute("Name", "_TestWriteNativePrelinks"),
-                    new XAttribute("AfterTargets", "ProcessPublishFilesForWasm"),
-                    new XAttribute("Condition", "'$(_TestHasUnifiedTracingPack)' == 'true'"),
-                    new XElement("WriteLinesToFile",
-                        new XAttribute("File", $"$(MSBuildProjectDirectory)/{PublishNativePrelinksFile}"),
-                        new XAttribute("Lines", "$(_WasmCoreClrProductionNativeDir)dotnet.native.wasm;$(_WasmCoreClrDiagnosticsNativeDir)dotnet.native.wasm"),
-                        new XAttribute("Overwrite", "true"))));
-        }
-
-        private void AssertPublishedNativePrelink(PublishCommand publish, string targetFramework, bool expectTracing)
-        {
-            string prelinksFile = Path.Combine(publish.ProjectRootPath, PublishNativePrelinksFile);
-            if (!File.Exists(prelinksFile))
-            {
-                Log.WriteLine("The selected runtime pack predates unified tracing; only the SDK publish settings were verified.");
-                return;
-            }
-
-            string[] prelinks = File.ReadAllLines(prelinksFile);
-            string frameworkPath = Path.Combine(publish.GetOutputDirectory(targetFramework).FullName, "wwwroot", "_framework");
-            string expectedWasm = prelinks[expectTracing ? 1 : 0];
-            string publishedWasm = Path.Combine(frameworkPath, "dotnet.native.wasm");
-            File.ReadAllBytes(publishedWasm).AsSpan().SequenceEqual(File.ReadAllBytes(expectedWasm))
-                .Should().BeTrue($"the published Wasm should match the {(expectTracing ? "Development" : "Production")} prelink");
-            File.Exists(Path.Combine(frameworkPath, "dotnet.diagnostics.js")).Should().Be(expectTracing);
-        }
 
         private static void AddPublishHostOptionsDump(XDocument project)
         {
