@@ -10,6 +10,9 @@ namespace Microsoft.NET.Sdk.StaticWebAssets.Tool;
 
 internal static class Program
 {
+    private const int DefaultZstandardQuality = 19;
+    private const int MaxHttpZstandardWindowLog2 = 23;
+
     public static int Main(string[] args)
     {
         RootCommand rootCommand = new();
@@ -40,29 +43,83 @@ internal static class Program
         brotli.SetAction((ParseResult parseResults) =>
         {
             var c = parseResults.GetValue(compressionLevelOption);
-            var s = parseResults.GetValue(sourcesOption);
-            var o = parseResults.GetValue(outputsOption);
+            return CompressFiles(
+                parseResults.GetValue(sourcesOption),
+                parseResults.GetValue(outputsOption),
+                (source, output) => new BrotliStream(output, c));
+        });
 
-            Parallel.For(0, s.Count, i =>
+        Command zstd = new("zstd");
+
+        Option<int> qualityOption = new("-c")
+        {
+            DefaultValueFactory = (_) => DefaultZstandardQuality,
+            Description = "The quality level for the Zstandard compression algorithm, from 1 to 22."
+        };
+
+        zstd.Add(qualityOption);
+        zstd.Add(sourcesOption);
+        zstd.Add(outputsOption);
+
+        rootCommand.Add(zstd);
+
+        zstd.SetAction((ParseResult parseResults) =>
+        {
+            var options = new ZstandardCompressionOptions
             {
-                var source = s[i];
-                var output = o[i];
-                try
-                {
-                    using var sourceStream = File.OpenRead(source);
-                    using var fileStream = new FileStream(output, FileMode.Create);
+                Quality = parseResults.GetValue(qualityOption),
+                // Browsers reject 'zstd' content encoded responses that use a window larger than 8 MB (RFC 9659).
+                WindowLog2 = MaxHttpZstandardWindowLog2,
+            };
 
-                    using var stream = new BrotliStream(fileStream, c);
-                    sourceStream.CopyTo(stream);
-                }
-                catch (Exception ex)
+            return CompressFiles(
+                parseResults.GetValue(sourcesOption),
+                parseResults.GetValue(outputsOption),
+                (source, output) =>
                 {
-                    Console.Error.WriteLine($"Error compressing '{source}' into '{output}'");
-                    Console.Error.WriteLine(ex.ToString());
-                }
-            });
+                    var stream = new ZstandardStream(output, options, leaveOpen: false);
+                    stream.SetSourceLength(source.Length);
+                    return stream;
+                });
         });
 
         return rootCommand.Parse(args).Invoke();
+    }
+
+    private static int CompressFiles(List<string> sources, List<string> outputs, Func<Stream, Stream, Stream> createCompressionStream)
+    {
+        var failed = false;
+        Parallel.For(0, sources.Count, i =>
+        {
+            var source = sources[i];
+            var output = outputs[i];
+            try
+            {
+                using var sourceStream = File.OpenRead(source);
+                using var fileStream = new FileStream(output, FileMode.Create);
+
+                using var stream = createCompressionStream(sourceStream, fileStream);
+                sourceStream.CopyTo(stream);
+            }
+            catch (Exception ex)
+            {
+                failed = true;
+                Console.Error.WriteLine($"Error compressing '{source}' into '{output}'");
+                Console.Error.WriteLine(ex.ToString());
+
+                // A partial output would be considered up to date by the next incremental build.
+                try
+                {
+                    File.Delete(output);
+                }
+                catch (Exception deleteException)
+                {
+                    Console.Error.WriteLine($"Error deleting '{output}'");
+                    Console.Error.WriteLine(deleteException.ToString());
+                }
+            }
+        });
+
+        return failed ? 1 : 0;
     }
 }
