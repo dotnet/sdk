@@ -2,6 +2,10 @@
   <PropertyGroup>
     <InvariantTimezone Condition="'$(InvariantTimezone)' == ''">false</InvariantTimezone>
     <InvariantGlobalization Condition="'$(InvariantGlobalization)' == ''">false</InvariantGlobalization>
+    <!-- Plain SDK projects bypass the WebAssembly SDK's early alias resolution. -->
+    <EventSourceSupport Condition="'$(EventSourceSupport)' == '' and '$(UsingMicrosoftNETSdkWebAssembly)' != 'true' and
+                                   '$(TargetsCurrent)' == 'true' and '$(_IsBrowserWasmWorkload)' == 'true' and
+                                   '$(UseMonoRuntime)' == 'false' and '$(PublishAot)' != 'true'">$(EnableDiagnostics)</EventSourceSupport>
     <!-- Browser publish may replace values marked as defaults; see Microsoft.NET.Sdk.WebAssembly Sdk.targets. -->
     <_WasmEventSourceSupportIsDefault Condition="'$(EventSourceSupport)' == ''">true</_WasmEventSourceSupportIsDefault>
     <_WasmMetricsSupportIsDefault Condition="'$(MetricsSupport)' == ''">true</_WasmMetricsSupportIsDefault>

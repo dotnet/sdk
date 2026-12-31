@@ -110,6 +110,102 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
 
         [TestMethod]
         [CoreMSBuildOnly]
+        [DataRow("net12.0", "false", "false")]
+        [DataRow("net11.0", "true", "true")]
+        public void EnableDiagnostics_RequiresWasmToolsOnlyForMono(string targetFramework, string useMonoRuntime, string requiresWorkload)
+        {
+            var testInstance = CreateAspNetSdkTestAsset("VanillaWasm", identifier: targetFramework);
+            var result = new DotnetCommand(Log, "msbuild")
+                .WithWorkingDirectory(testInstance.TestRoot)
+                .Execute($"-p:TargetFramework={targetFramework}", "-p:EnableDiagnostics=true",
+                    "-p:WasmNativeWorkload12=false", "-p:WasmNativeWorkload11=false",
+                    "-p:WasmBuildNative=false", "-p:RunAOTCompilation=false", "-p:WasmRunWasmOpt=false",
+                    "-getProperty:UseMonoRuntime,WasmNativeWorkloadAvailable,UsingBrowserRuntimeWorkload");
+            result.Should().Pass();
+
+            using var document = JsonDocument.Parse(result.StdOut!);
+            var properties = document.RootElement.GetProperty("Properties");
+            properties.GetProperty("UseMonoRuntime").GetString().Should().BeEquivalentTo(useMonoRuntime);
+            properties.GetProperty("WasmNativeWorkloadAvailable").GetString().Should().Be("false");
+            properties.GetProperty("UsingBrowserRuntimeWorkload").GetString().Should().Be(requiresWorkload);
+        }
+
+        [TestMethod]
+        [CoreMSBuildOnly]
+        [DataRow("browser-wasm", "true", null, "true", "true")]
+        [DataRow("browser-wasm", "false", null, "false", "")]
+        [DataRow("browser-wasm", "true", "false", "false", "true")]
+        [DataRow("browser-threads-wasm", "true", null, "true", null)]
+        [DataRow("browser-threads-wasm", "false", null, "false", null)]
+        [DataRow("browser-threads-wasm", "true", "false", "false", null)]
+        public void PlainSdk_ResolvesLegacyDiagnosticsAlias(string runtimeIdentifier, string enableDiagnostics, string eventSourceSupport,
+            string expectedEventSourceSupport, string expectedWorkloadNeeded)
+        {
+            var project = new TestProject
+            {
+                Name = "PlainBrowser",
+                TargetFrameworks = "net12.0",
+                RuntimeIdentifier = runtimeIdentifier,
+                IsExe = true,
+            };
+            project.AdditionalProperties["EnableDiagnostics"] = enableDiagnostics;
+            if (eventSourceSupport is not null)
+            {
+                project.AdditionalProperties["EventSourceSupport"] = eventSourceSupport;
+            }
+
+            var testInstance = TestAssetsManager.CreateTestProject(project, identifier: $"{runtimeIdentifier}_{enableDiagnostics}_{eventSourceSupport}");
+            var result = new DotnetCommand(Log, "msbuild")
+                .WithWorkingDirectory(Path.Combine(testInstance.Path, project.Name))
+                .Execute("-p:UsingBrowserRuntimeWorkload=false", "-p:WasmBuildNative=false", "-p:WasmRunWasmOpt=false",
+                    "-getProperty:UsingMicrosoftNETSdkWebAssembly,EventSourceSupport,_WasmNativeWorkloadNeeded");
+            result.Should().Pass();
+
+            using var document = JsonDocument.Parse(result.StdOut!);
+            var properties = document.RootElement.GetProperty("Properties");
+            properties.GetProperty("UsingMicrosoftNETSdkWebAssembly").GetString().Should().BeEmpty();
+            properties.GetProperty("EventSourceSupport").GetString().Should().Be(expectedEventSourceSupport);
+            if (expectedWorkloadNeeded is not null)
+            {
+                properties.GetProperty("_WasmNativeWorkloadNeeded").GetString().Should().Be(expectedWorkloadNeeded);
+            }
+        }
+
+        [TestMethod]
+        [CoreMSBuildOnly]
+        [DataRow("", "", "true", "true")]
+        [DataRow("false", "", "false", "")]
+        [DataRow("true", "false", "false", "")]
+        public void ThreadedBrowser_ResolvesEventSourceSupport(string enableDiagnostics, string eventSourceSupport,
+            string expectedEventSourceSupport, string expectedIsDefault)
+        {
+            var testInstance = CreateAspNetSdkTestAsset("VanillaWasm", identifier: $"{enableDiagnostics}_{eventSourceSupport}")
+                .WithProjectChanges(project => project.Root.Add(
+                    new XElement("PropertyGroup", new XElement("RuntimeIdentifier", "browser-threads-wasm"))));
+            var arguments = new List<string>
+            {
+                "-p:TargetFramework=net12.0",
+                $"-p:EnableDiagnostics={enableDiagnostics}",
+                "-getProperty:EventSourceSupport,_WasmEventSourceSupportIsDefault"
+            };
+            if (eventSourceSupport != "")
+            {
+                arguments.Add($"-p:EventSourceSupport={eventSourceSupport}");
+            }
+
+            var result = new DotnetCommand(Log, "msbuild")
+                .WithWorkingDirectory(testInstance.TestRoot)
+                .Execute(arguments.ToArray());
+            result.Should().Pass();
+
+            using var document = JsonDocument.Parse(result.StdOut!);
+            var properties = document.RootElement.GetProperty("Properties");
+            properties.GetProperty("EventSourceSupport").GetString().Should().Be(expectedEventSourceSupport);
+            properties.GetProperty("_WasmEventSourceSupportIsDefault").GetString().Should().Be(expectedIsDefault);
+        }
+
+        [TestMethod]
+        [CoreMSBuildOnly]
         [DataRow(null, false, "true", "true")]
         [DataRow("false", false, "false", "false")]
         // Setting the property from the project body must take effect (dotnet/sdk#55489): the defaults are
