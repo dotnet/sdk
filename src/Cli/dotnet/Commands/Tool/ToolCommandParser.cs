@@ -47,6 +47,7 @@ internal static class ToolCommandParser
         command.UpdateCommand.SetAction((parseResult, cancellationToken) =>
             new ToolUpdateCommand(parseResult).ExecuteAsync(cancellationToken));
         command.ListCommand.SetAction((parseResult, cancellationToken) => new ToolListCommand(parseResult).Execute(cancellationToken));
+        command.ListCommand.ToolListFormatOption.RouteVerboseToStdErrWhen(ToolListOutputFormat.json);
         command.RunCommand.SetAction((parseResult, cancellationToken) => new ToolRunCommand(parseResult).Execute(cancellationToken));
         command.SearchCommand.SetAction(
             (parseResult, cancellationToken) => new ToolSearchCommand(parseResult).ExecuteAsync(cancellationToken));

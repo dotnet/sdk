@@ -31,17 +31,33 @@ internal abstract class InvocableOptionAction(Option option) : SynchronousComman
 }
 
 #if !CLI_AOT
+/// <summary>
+/// A non-terminating option action that configures logging before the command runs.
+/// </summary>
+/// <remarks>
+/// <see cref="HandleDiagnosticAction"/> invokes these actions on the target command before it writes any
+/// global diagnostic output, so they take effect even though the global <c>-d</c> option is processed first.
+/// </remarks>
 internal abstract class LoggingConfigurationOptionAction(Option option) : InvocableOptionAction(option)
 {
     public override bool Terminating => false;
 }
 
-internal sealed class RouteVerboseToStdErrAction<T>(Option<T> option, T targetValue) : LoggingConfigurationOptionAction(option)
+/// <summary>
+/// Routes verbose output, including global <c>-d</c>/<c>--diagnostics</c> output, to stderr when the
+/// option selects machine-readable output on stdout (for example, <c>--format json</c>).
+/// </summary>
+internal sealed class RouteVerboseToStdErrAction<T>(Option<T> option, Func<T?, bool> isMachineReadableOutput) : LoggingConfigurationOptionAction(option)
 {
+    public RouteVerboseToStdErrAction(Option<T> option, T machineReadableValue)
+        : this(option, value => EqualityComparer<T>.Default.Equals(value, machineReadableValue))
+    {
+    }
+
     public override int Invoke(ParseResult parseResult)
     {
         if (parseResult.HasOption(option)
-            && EqualityComparer<T>.Default.Equals(parseResult.SafelyGetValueForOption(option), targetValue))
+            && isMachineReadableOutput(parseResult.SafelyGetValueForOption(option)))
         {
             CommandLoggingContext.SetVerboseToStdErr(true);
             Reporter.Reset();
@@ -49,6 +65,25 @@ internal sealed class RouteVerboseToStdErrAction<T>(Option<T> option, T targetVa
 
         return 0;
     }
+}
+
+internal static class MachineReadableOutputOptionExtensions
+{
+    /// <summary>
+    /// Declares that the command writes machine-readable output to stdout when <paramref name="option"/> is
+    /// <paramref name="machineReadableValue"/>, so verbose and diagnostic output is routed to stderr instead.
+    /// </summary>
+    public static void RouteVerboseToStdErrWhen<T>(this Option<T> option, T machineReadableValue)
+        => option.Action = new RouteVerboseToStdErrAction<T>(option, machineReadableValue);
+
+    /// <summary>
+    /// Declares that the command writes machine-readable output to stdout when <paramref name="option"/> is
+    /// <c>json</c> (case-insensitive), so verbose and diagnostic output is routed to stderr instead.
+    /// </summary>
+    public static void RouteVerboseToStdErrWhenJson(this Option<string> option)
+        => option.Action = new RouteVerboseToStdErrAction<string>(
+            option,
+            value => string.Equals(value, "json", StringComparison.OrdinalIgnoreCase));
 }
 
 internal class HandleDiagnosticAction(Option<bool> option) : InvocableOptionAction(option)

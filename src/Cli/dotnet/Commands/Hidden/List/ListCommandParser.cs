@@ -16,6 +16,7 @@ internal static class ListCommandParser
         command.SetAction(parseResult => parseResult.HandleMissingCommand());
 
         command.PackageCommand.SetAction((parseResult, cancellationToken) => new PackageListCommand(parseResult).Execute(cancellationToken));
+        command.PackageCommand.FormatOption.RouteVerboseToStdErrWhen(ReportOutputFormat.json);
         command.ReferenceCommand.SetAction((parseResult, cancellationToken) => new ReferenceListCommand(parseResult).Execute(cancellationToken));
     }
 }

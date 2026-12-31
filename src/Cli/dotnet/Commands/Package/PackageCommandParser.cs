@@ -24,8 +24,10 @@ internal sealed class PackageCommandParser
 
         command.RemoveCommand.SetAction((parseResult, cancellationToken) => new PackageRemoveCommand(parseResult).Execute(cancellationToken));
         command.ListCommand.SetAction((parseResult, cancellationToken) => new PackageListCommand(parseResult).Execute(cancellationToken));
+        command.ListCommand.FormatOption.RouteVerboseToStdErrWhen(ReportOutputFormat.json);
         ConfigureAddCommand(command.AddCommand);
 
+        command.SearchCommand.Format.RouteVerboseToStdErrWhenJson();
         command.SearchCommand.SetAction((parseResult, cancellationToken) =>
         {
             var command = new PackageSearchCommand(parseResult);

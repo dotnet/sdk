@@ -70,8 +70,10 @@ internal static class WorkloadCommandParser
             }
         });
         def.ListCommand.SetAction((parseResult, cancellationToken) => new WorkloadListCommand(parseResult).Execute(cancellationToken));
+        def.ListCommand.MachineReadableOption.RouteVerboseToStdErrWhen(true);
         def.SearchCommand.SetAction((parseResult, cancellationToken) => new WorkloadSearchCommand(parseResult).Execute(cancellationToken));
         def.SearchCommand.VersionCommand.SetAction((parseResult, cancellationToken) => new WorkloadSearchVersionsCommand(parseResult).Execute(cancellationToken));
+        def.SearchCommand.VersionCommand.FormatOption.RouteVerboseToStdErrWhenJson();
         def.UninstallCommand.SetAction((parseResult, cancellationToken) => new WorkloadUninstallCommand(parseResult).Execute(cancellationToken));
         def.RepairCommand.SetAction((parseResult, cancellationToken) => new WorkloadRepairCommand(parseResult).Execute(cancellationToken));
         def.RestoreCommand.SetAction((parseResult, cancellationToken) => new WorkloadRestoreCommand(parseResult).Execute(cancellationToken));
