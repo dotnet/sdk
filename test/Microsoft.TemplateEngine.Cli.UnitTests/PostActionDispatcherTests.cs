@@ -458,6 +458,41 @@ namespace Microsoft.TemplateEngine.Cli.UnitTests
         }
 
         [TestMethod]
+        public void CanProcessRunScriptPostAction_WhenRunScriptPrompt_EndOfInput()
+        {
+            var engineEnvironmentSettings = _environmentSettingsHelper.CreateEnvironment(virtualize: true);
+            engineEnvironmentSettings.Components.AddComponent(typeof(IPostActionProcessor), new ProcessStartPostActionProcessor());
+            var postAction = new MockPostAction(default, default, default, default, default!)
+            {
+                ActionId = ProcessStartPostActionProcessor.ActionProcessorId
+            };
+
+            MockCreationResult creationResult = new(new List<IPostAction>() { postAction });
+            MockCreationEffects creationEffects = new();
+            var templateCreationResult = new TemplateCreationResult(
+                CreationResultStatus.Success,
+                "TestTemplate",
+                null,
+                creationResult,
+                Path.GetTempPath(),
+                creationEffects);
+            int inputRequestCount = 0;
+
+            PostActionDispatcher dispatcher = new(
+                engineEnvironmentSettings,
+                () =>
+                {
+                    inputRequestCount++;
+                    return null;
+                });
+
+            var result = dispatcher.Process(templateCreationResult, isDryRun: false, AllowRunScripts.Prompt, TestContext.CancellationToken);
+
+            Assert.AreEqual(PostActionExecutionStatus.Cancelled, result);
+            Assert.AreEqual(1, inputRequestCount);
+        }
+
+        [TestMethod]
         public void CanProcessRunScriptPostAction_DryRun()
         {
             var engineEnvironmentSettings = _environmentSettingsHelper.CreateEnvironment(virtualize: true);
