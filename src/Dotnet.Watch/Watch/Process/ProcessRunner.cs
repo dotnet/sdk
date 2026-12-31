@@ -27,6 +27,11 @@ internal class ProcessRunner(TimeSpan processCleanupTimeout)
     // Exit code used by the OS when process is terminated by an external signal.
     private static readonly int s_processTerminatedExitCode = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ? unchecked((int)0xC000013A) : 137;
 
+    /// <summary>
+    /// How long to wait for the remaining output of a terminated application after it exits.
+    /// </summary>
+    internal TimeSpan OutputDrainTimeout { get; init; } = TimeSpan.FromSeconds(5);
+
     public static IReadOnlyCollection<int> GetRunningApplicationProcesses()
     {
         lock (s_runningApplicationProcesses)
@@ -75,6 +80,11 @@ internal class ProcessRunner(TimeSpan processCleanupTimeout)
 
                 // Non-cancellable to not leave orphaned processes around blocking resources:
                 await TerminateProcessAsync(state.Process, processSpec, state, logger);
+
+                if (processSpec.IsUserApplication)
+                {
+                    await DrainOutputAsync(state.Process, state, logger);
+                }
             }
         }
         catch (Exception e)
@@ -287,6 +297,26 @@ internal class ProcessRunner(TimeSpan processCleanupTimeout)
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Waits until the redirected output of an exited process has been reported.
+    /// The waits for the exit status don't, and disposing the process drops any output that hasn't been read yet,
+    /// such as the lines the application writes while it shuts down.
+    /// </summary>
+    private async ValueTask DrainOutputAsync(Process process, ProcessState state, ILogger logger)
+    {
+        // Bounded, since a descendant that inherited the output pipes can hold them open after the process exits.
+        using var cancellationSource = new CancellationTokenSource(OutputDrainTimeout);
+
+        try
+        {
+            await process.WaitForExitAsync(cancellationSource.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            logger.LogDebug("Output of process {ProcessId} was still open {Timeout}ms after the process exited.", state.ProcessId, (int)OutputDrainTimeout.TotalMilliseconds);
+        }
     }
 
     private static void TerminateProcess(Process process, ProcessState state, ILogger logger, bool force)

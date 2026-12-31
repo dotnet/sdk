@@ -15,6 +15,7 @@ public enum ProcessLifecycleTestMode
     Repeated,
     ReaperParent,
     UncooperativeReaperParent,
+    BlockedOutputReaperParent,
     LifecycleReaperParent,
     LifecycleCommandParent,
     SignalChild,
