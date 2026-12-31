@@ -12,6 +12,7 @@ namespace Microsoft.NET.Build.Tasks
     internal sealed class NuGetPackageResolver : IPackageResolver
     {
         private readonly FallbackPackagePathResolver _packagePathResolver;
+        private readonly string _userPackageFolder;
 
         // Used when no package folders are provided, finds no packages.
         private static readonly NuGetPackageResolver s_noPackageFolderResolver = new();
@@ -22,6 +23,7 @@ namespace Microsoft.NET.Build.Tasks
 
         private NuGetPackageResolver(string userPackageFolder, IEnumerable<string> fallbackPackageFolders)
         {
+            _userPackageFolder = userPackageFolder;
             _packagePathResolver = new FallbackPackagePathResolver(userPackageFolder, fallbackPackageFolders);
         }
 
@@ -47,6 +49,13 @@ namespace Microsoft.NET.Build.Tasks
 
             if (packagePath == null)
             {
+                // A missing package root usually means the assets file was restored on another OS or machine.
+                if (_userPackageFolder != null && !Directory.Exists(_userPackageFolder))
+                {
+                    throw new BuildErrorException(
+                        string.Format(Strings.AssetsFilePackageFolderNotFound, _userPackageFolder));
+                }
+
                 throw new BuildErrorException(
                     string.Format(Strings.PackageNotFound, package.Name, package.Version));
             }
@@ -69,7 +78,20 @@ namespace Microsoft.NET.Build.Tasks
                 return s_noPackageFolderResolver;
             }
 
-            return new NuGetPackageResolver(userPackageFolder, packageFolders.Skip(1));
+            IEnumerable<string> fallbackPackageFolders = packageFolders.Skip(1);
+
+            // FallbackPackagePathResolver throws a PackagingException for a missing fallback folder,
+            // which surfaces as an unexpected task failure. Report it as an actionable build error instead.
+            foreach (string fallbackPackageFolder in fallbackPackageFolders)
+            {
+                if (!Directory.Exists(fallbackPackageFolder))
+                {
+                    throw new BuildErrorException(
+                        string.Format(Strings.AssetsFilePackageFolderNotFound, fallbackPackageFolder));
+                }
+            }
+
+            return new NuGetPackageResolver(userPackageFolder, fallbackPackageFolders);
         }
     }
 }

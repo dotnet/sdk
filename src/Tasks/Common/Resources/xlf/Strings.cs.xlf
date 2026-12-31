@@ -112,6 +112,11 @@
         <target state="translated">NETSDK1063: Nebyla nastavena cesta k souboru prostředků projektu. Pokud chcete tento soubor vygenerovat, spusťte obnovení balíčku NuGet.</target>
         <note>{StrBegins="NETSDK1063: "}</note>
       </trans-unit>
+      <trans-unit id="AssetsFilePackageFolderNotFound">
+        <source>NETSDK1248: The package folder '{0}' listed in the assets file does not exist. Restore on this machine, or use a separate obj or artifacts path for each operating system.</source>
+        <target state="new">NETSDK1248: The package folder '{0}' listed in the assets file does not exist. Restore on this machine, or use a separate obj or artifacts path for each operating system.</target>
+        <note>{StrBegins="NETSDK1248: "}{Locked="{0}"}{Locked="obj"}</note>
+      </trans-unit>
       <trans-unit id="AssetsFilePathNotRooted">
         <source>NETSDK1006: Assets file path '{0}' is not rooted. Only full paths are supported.</source>
         <target state="translated">NETSDK1006: Cesta k souboru prostředků {0} není uvedena od kořene. Podporované jsou jen celé cesty.</target>
