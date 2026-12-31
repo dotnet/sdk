@@ -138,5 +138,24 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
                 """, TestContext.CancellationToken);
         }
+
+        [TestMethod]
+        [WorkItem(57777, "https://github.com/dotnet/sdk/issues/57777")]
+        public async Task CA1820_NestedLambdaInExpressionTree_NoDiagnosticAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System.Collections.Generic;
+                using System.Linq;
+
+                class C
+                {
+                    void M(IQueryable<List<string>> lists)
+                    {
+                        var q1 = lists.Where(l => l.Any(s => s == ""));
+                        var q2 = lists.Where(l => l.Any(s => s.Equals("")));
+                    }
+                }
+                """, TestContext.CancellationToken);
+        }
     }
 }

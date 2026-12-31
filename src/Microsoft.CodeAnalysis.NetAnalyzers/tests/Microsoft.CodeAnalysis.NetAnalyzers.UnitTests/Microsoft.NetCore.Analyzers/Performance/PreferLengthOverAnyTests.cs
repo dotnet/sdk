@@ -300,6 +300,53 @@ namespace Microsoft.NetCore.Analyzers.Performance.UnitTests
             await VerifyCS.VerifyAnalyzerAsync(code, TestContext.CancellationToken);
         }
 
+        [TestMethod]
+        [WorkItem(57777, "https://github.com/dotnet/sdk/issues/57777")]
+        public async Task WhenInNestedLambdaInExpressionTree_NoDiagnostic()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System.Collections.Generic;
+                using System.Linq;
+
+                public class Parent
+                {
+                    public List<Child> Children { get; set; }
+                }
+
+                public class Child
+                {
+                    public List<int> Items { get; set; }
+                }
+
+                public class Tests
+                {
+                    public void M(IQueryable<Parent> query)
+                    {
+                        _ = query.Where(p => p.Children.Any(c => c.Items.Any()));
+                        _ = query.Where(p => p.Children.Any(c => p.Children.Any(d => d.Items.Any())));
+                    }
+                }
+                """, TestContext.CancellationToken);
+        }
+
+        [TestMethod]
+        [WorkItem(57777, "https://github.com/dotnet/sdk/issues/57777")]
+        public async Task WhenInNestedLambdaInFunc_Diagnostic()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System.Collections.Generic;
+                using System.Linq;
+
+                public class Tests
+                {
+                    public void M(IEnumerable<List<int[]>> source)
+                    {
+                        _ = source.Where(p => p.Exists(c => {|#0:c.Any()|}));
+                    }
+                }
+                """, TestContext.CancellationToken, ExpectedDiagnostic);
+        }
+
         [TestMethod, WorkItem(7063, "https://github.com/dotnet/roslyn-analyzers/issues/7063")]
         public async Task WhenInFunc_Diagnostic()
         {

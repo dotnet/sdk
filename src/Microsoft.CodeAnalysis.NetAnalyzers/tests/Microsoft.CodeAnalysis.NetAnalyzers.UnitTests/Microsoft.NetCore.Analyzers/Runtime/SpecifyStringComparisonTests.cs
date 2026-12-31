@@ -538,7 +538,8 @@ GetCA1307BasicResultsAt(7, 9, "StringComparisonTests.DoNothing(String)",
         }
 
         [TestMethod, WorkItem(3492, "https://github.com/dotnet/roslyn-analyzers/issues/3492")]
-        public async Task CA1307_CA1310_IQueryableOfIEnumerable_DiagnosticAsync()
+        [WorkItem(57777, "https://github.com/dotnet/sdk/issues/57777")]
+        public async Task CA1307_CA1310_IQueryableOfIEnumerable_NoDiagnosticAsync()
         {
             await VerifyCS.VerifyAnalyzerAsync("""
 
@@ -559,15 +560,7 @@ GetCA1307BasicResultsAt(7, 9, "StringComparisonTests.DoNothing(String)",
                     public bool M(string s) => false;
                     public bool M(string s, StringComparison sc) => false;
                 }
-                """, TestContext.CancellationToken,
-                GetCA1310CSharpResultsAt(12, 50,
-                    "string.StartsWith(string)",
-                    "C.DoSomething(System.Linq.IQueryable<System.Collections.Generic.IEnumerable<C>>)",
-                    "string.StartsWith(string, System.StringComparison)"),
-                GetCA1307CSharpResultsAt(13, 50,
-                    "C.M(string)",
-                    "C.DoSomething(System.Linq.IQueryable<System.Collections.Generic.IEnumerable<C>>)",
-                    "C.M(string, System.StringComparison)"));
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod, WorkItem(3492, "https://github.com/dotnet/roslyn-analyzers/issues/3492")]

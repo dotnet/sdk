@@ -428,6 +428,26 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 }
                 """, TestContext.CancellationToken);
         }
+
+        [TestMethod]
+        [WorkItem(57777, "https://github.com/dotnet/sdk/issues/57777")]
+        public async Task NestedLambdaInIQueryableContext_NoDiagnostic()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System.Collections.Generic;
+                using System.Linq;
+
+                public class C
+                {
+                    public List<string> Names { get; }
+                    public void DoSomething(IQueryable<C> data)
+                    {
+                        var dictionary = new Dictionary<string, int>();
+                        var result1 = data.Where(c => c.Names.Any(n => dictionary.Keys.Contains(n)));
+                    }
+                }
+                """, TestContext.CancellationToken);
+        }
         #endregion
 
         #region Helpers
