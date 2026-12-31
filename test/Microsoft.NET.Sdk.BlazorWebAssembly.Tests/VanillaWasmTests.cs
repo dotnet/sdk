@@ -132,17 +132,20 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
 
         [TestMethod]
         [CoreMSBuildOnly]
-        [DataRow("true", null, "true", "true")]
-        [DataRow("false", null, "false", "")]
-        [DataRow("true", "false", "false", "true")]
-        public void PlainSdk_ResolvesLegacyDiagnosticsAlias(string enableDiagnostics, string eventSourceSupport,
+        [DataRow("browser-wasm", "true", null, "true", "true")]
+        [DataRow("browser-wasm", "false", null, "false", "")]
+        [DataRow("browser-wasm", "true", "false", "false", "true")]
+        [DataRow("browser-threads-wasm", "true", null, "true", null)]
+        [DataRow("browser-threads-wasm", "false", null, "false", null)]
+        [DataRow("browser-threads-wasm", "true", "false", "false", null)]
+        public void PlainSdk_ResolvesLegacyDiagnosticsAlias(string runtimeIdentifier, string enableDiagnostics, string eventSourceSupport,
             string expectedEventSourceSupport, string expectedWorkloadNeeded)
         {
             var project = new TestProject
             {
                 Name = "PlainBrowser",
                 TargetFrameworks = "net12.0",
-                RuntimeIdentifier = "browser-wasm",
+                RuntimeIdentifier = runtimeIdentifier,
                 IsExe = true,
             };
             project.AdditionalProperties["EnableDiagnostics"] = enableDiagnostics;
@@ -151,7 +154,7 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
                 project.AdditionalProperties["EventSourceSupport"] = eventSourceSupport;
             }
 
-            var testInstance = TestAssetsManager.CreateTestProject(project, identifier: $"{enableDiagnostics}_{eventSourceSupport}");
+            var testInstance = TestAssetsManager.CreateTestProject(project, identifier: $"{runtimeIdentifier}_{enableDiagnostics}_{eventSourceSupport}");
             var result = new DotnetCommand(Log, "msbuild")
                 .WithWorkingDirectory(Path.Combine(testInstance.Path, project.Name))
                 .Execute("-p:UsingBrowserRuntimeWorkload=false", "-p:WasmBuildNative=false", "-p:WasmRunWasmOpt=false",
@@ -162,7 +165,10 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
             var properties = document.RootElement.GetProperty("Properties");
             properties.GetProperty("UsingMicrosoftNETSdkWebAssembly").GetString().Should().BeEmpty();
             properties.GetProperty("EventSourceSupport").GetString().Should().Be(expectedEventSourceSupport);
-            properties.GetProperty("_WasmNativeWorkloadNeeded").GetString().Should().Be(expectedWorkloadNeeded);
+            if (expectedWorkloadNeeded is not null)
+            {
+                properties.GetProperty("_WasmNativeWorkloadNeeded").GetString().Should().Be(expectedWorkloadNeeded);
+            }
         }
 
         [TestMethod]
