@@ -25,6 +25,11 @@ Do not localize: actionId</note>
         <target state="translated">Аргумент "{0}", настроенный в "{1}", не указан в "{2}" и будет пропущен для обработки.</target>
         <note />
       </trans-unit>
+      <trans-unit id="Authoring_ChoiceNameContainsSlash">
+        <source>Choice parameter '{0}' contains choice values with '/': {1}. Avoid '/' in choice values because it is used as a separator in localization keys.</source>
+        <target state="new">Choice parameter '{0}' contains choice values with '/': {1}. Avoid '/' in choice values because it is used as a separator in localization keys.</target>
+        <note>{0} is the symbol name, {1} is a comma-separated list of choice values containing a forward slash. {Locked="/"}</note>
+      </trans-unit>
       <trans-unit id="Authoring_CyclicDependencyInSymbols">
         <source>Parameter conditions contain cyclic dependency: [{0}] that is preventing deterministic evaluation.</source>
         <target state="translated">Условия параметров содержат циклическую зависимость [{0}], из-за которой невозможно выполнить детерминированную оценку.</target>
@@ -70,6 +75,11 @@ Do not localize: actionId</note>
         <source>A non-bool DataType was specified for a regexMatch type symbol</source>
         <target state="translated">Для символа типа regexMatch был указан не-bool DataType</target>
         <note />
+      </trans-unit>
+      <trans-unit id="Authoring_ParameterNameContainsSlash">
+        <source>Parameter name '{0}' contains '/'. Avoid '/' in parameter names because it is used as a separator in localization keys.</source>
+        <target state="new">Parameter name '{0}' contains '/'. Avoid '/' in parameter names because it is used as a separator in localization keys.</target>
+        <note>{0} is the parameter name containing a forward slash. {Locked="/"}</note>
       </trans-unit>
       <trans-unit id="Authoring_SourceDoesNotExist">
         <source>Source '{0}' in template does not exist.</source>
