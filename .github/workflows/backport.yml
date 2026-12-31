@@ -20,7 +20,7 @@ env:
 
 jobs:
   backport:
-    uses: dotnet/arcade/.github/workflows/backport-base.yml@8030b3f8d94267f33bdcc823a71030cd8ef3cb84 # main
+    uses: dotnet/arcade/.github/workflows/backport-base.yml@12cc5c359b6fdff42d0df483027fd00ba55fe39c # main
     with:
         pr_labels: backport
         pr_description_template: |
