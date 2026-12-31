@@ -277,7 +277,7 @@ internal abstract class MsiInstallerBase(
         {
             var workloadSetsFile = new GlobalJsonWorkloadSetsFile(sdkFeatureBand, DotNetHome);
             SecurityUtils.CreateSecureDirectory(Path.GetDirectoryName(workloadSetsFile.Path));
-            var versions = workloadSetsFile.GetGlobalJsonWorkloadSetVersions();
+            var versions = workloadSetsFile.GetGlobalJsonWorkloadSetVersions(AccessTrackedGlobalJsonPaths);
 
             //  GetGlobalJsonWorkloadSetVersions will not create the file if it doesn't exist, so don't try to secure a non-existant file
             if (File.Exists(workloadSetsFile.Path))
@@ -297,6 +297,9 @@ internal abstract class MsiInstallerBase(
             throw new InvalidOperationException($"Invalid configuration: elevated: {IsElevated}, client: {IsClient}");
         }
     }
+
+    // Commands started elevated already run as the caller. The broker overrides this to impersonate its client.
+    protected virtual void AccessTrackedGlobalJsonPaths(Action action) => action();
 
     /// <summary>
     /// Installs the specified MSI.

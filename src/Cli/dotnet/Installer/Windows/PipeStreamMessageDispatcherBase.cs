@@ -5,6 +5,9 @@
 
 using System.IO.Pipes;
 using System.Runtime.Versioning;
+using System.Security;
+using System.Security.Principal;
+using Microsoft.DotNet.Cli.Commands;
 
 namespace Microsoft.DotNet.Cli.Installer.Windows;
 
@@ -44,6 +47,21 @@ internal class PipeStreamMessageDispatcherBase(PipeStream pipeStream)
     /// Gets whether the underlying stream is connected.
     /// </summary>
     public bool IsConnected => _pipeStream.IsConnected;
+
+    public void RunAsClient(Action action)
+    {
+        ((NamedPipeServerStream)_pipeStream).RunAsClient(() =>
+        {
+            // Anonymous and identification-only clients must not fall back to server permissions.
+            using var identity = WindowsIdentity.GetCurrent(ifImpersonating: true);
+            if (identity == null ||
+                identity.ImpersonationLevel is not (TokenImpersonationLevel.Impersonation or TokenImpersonationLevel.Delegation))
+            {
+                throw new SecurityException(CliCommandStrings.WorkloadSetClientImpersonationFailed);
+            }
+            action();
+        });
+    }
 
     /// <summary>
     /// Waits for the underlying <see cref="PipeStream"/> to establish a connection. If the stream is a 
