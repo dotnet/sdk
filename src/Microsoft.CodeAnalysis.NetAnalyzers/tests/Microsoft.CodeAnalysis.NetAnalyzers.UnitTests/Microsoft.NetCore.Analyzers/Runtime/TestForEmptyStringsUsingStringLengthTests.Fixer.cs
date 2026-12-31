@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class TestForEmptyStringsUsingStringLengthFixerTests
     {
+        public TestContext TestContext { get; set; }
+
         private const int c_StringLengthCodeActionIndex = 1;
 
         [TestMethod, WorkItem(3686, "https://github.com/dotnet/roslyn-analyzers/pull/3686")]
@@ -46,7 +48,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return string.IsNullOrEmpty(s);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
             await VerifyVB.VerifyCodeFixAsync("""
                 Public Class A
                     Public Function Compare(s As String) As Boolean
@@ -67,7 +69,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return String.IsNullOrEmpty(s)
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -107,7 +109,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 CodeActionIndex = c_StringLengthCodeActionIndex,
                 CodeActionEquivalenceKey = "TestForEmptyStringCorrectlyUsingStringLength",
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -139,7 +141,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 CodeActionIndex = c_StringLengthCodeActionIndex,
                 CodeActionEquivalenceKey = "TestForEmptyStringCorrectlyUsingStringLength",
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -161,7 +163,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return string.IsNullOrEmpty(s);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
             await VerifyVB.VerifyCodeFixAsync("""
                 Public Class A
                     Public Function Compare(s As String) As Boolean
@@ -174,7 +176,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return String.IsNullOrEmpty(s)
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -214,7 +216,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 CodeActionIndex = c_StringLengthCodeActionIndex,
                 CodeActionEquivalenceKey = "TestForEmptyStringCorrectlyUsingStringLength",
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -246,7 +248,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 CodeActionIndex = c_StringLengthCodeActionIndex,
                 CodeActionEquivalenceKey = "TestForEmptyStringCorrectlyUsingStringLength",
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -268,7 +270,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return string.IsNullOrEmpty(s);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
                 Public Class A
@@ -282,7 +284,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return String.IsNullOrEmpty(s)
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -322,7 +324,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 CodeActionIndex = c_StringLengthCodeActionIndex,
                 CodeActionEquivalenceKey = "TestForEmptyStringCorrectlyUsingStringLength",
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -354,7 +356,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 CodeActionIndex = c_StringLengthCodeActionIndex,
                 CodeActionEquivalenceKey = "TestForEmptyStringCorrectlyUsingStringLength",
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -376,7 +378,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return !string.IsNullOrEmpty(s);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
             await VerifyVB.VerifyCodeFixAsync("""
                 Public Class A
                     Public Function Compare(s As String) As Boolean
@@ -389,7 +391,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return Not String.IsNullOrEmpty(s)
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -429,7 +431,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 CodeActionIndex = c_StringLengthCodeActionIndex,
                 CodeActionEquivalenceKey = "TestForEmptyStringCorrectlyUsingStringLength",
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -461,7 +463,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 CodeActionIndex = c_StringLengthCodeActionIndex,
                 CodeActionEquivalenceKey = "TestForEmptyStringCorrectlyUsingStringLength",
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -483,7 +485,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return !string.IsNullOrEmpty(s);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
             await VerifyVB.VerifyCodeFixAsync("""
                 Public Class A
                     Public Function Compare(s As String) As Boolean
@@ -496,7 +498,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return Not String.IsNullOrEmpty(s)
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -536,7 +538,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 CodeActionIndex = c_StringLengthCodeActionIndex,
                 CodeActionEquivalenceKey = "TestForEmptyStringCorrectlyUsingStringLength",
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -568,7 +570,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 CodeActionIndex = c_StringLengthCodeActionIndex,
                 CodeActionEquivalenceKey = "TestForEmptyStringCorrectlyUsingStringLength",
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -598,7 +600,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
 
         public void G(bool comparison) {}
     }
-    """);
+    """, TestContext.CancellationToken);
 
             await VerifyVB.VerifyCodeFixAsync("""
                 Public Class A
@@ -622,7 +624,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         Public Sub G(comparison As Boolean)
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -648,7 +650,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return string.IsNullOrEmpty(_s) ? 1 : 0;
         }
     }
-    """);
+    """, TestContext.CancellationToken);
 
             // VB doesn't have the ternary operator, but we add this test for symmetry.
             await VerifyVB.VerifyCodeFixAsync("""
@@ -667,7 +669,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return If(String.IsNullOrEmpty(_s), 1, 0)
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -693,7 +695,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             throw !string.IsNullOrEmpty(_s) ? new System.Exception() : new System.ArgumentException();
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -721,7 +723,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             catch (System.Exception ex) when (!string.IsNullOrEmpty(_s)) { }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -751,7 +753,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             yield return !string.IsNullOrEmpty(_s);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -785,7 +787,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -817,7 +819,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -847,7 +849,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             }
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -879,7 +881,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             while (!string.IsNullOrEmpty(_s));
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -905,7 +907,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                    s == _s;
         }
     }
-    """);
+    """, TestContext.CancellationToken);
             await VerifyVB.VerifyCodeFixAsync("""
                 Public Class A
                     Private _s As String = String.Empty
@@ -922,7 +924,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                    s = _s
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -966,7 +968,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 CodeActionIndex = c_StringLengthCodeActionIndex,
                 CodeActionEquivalenceKey = "TestForEmptyStringCorrectlyUsingStringLength",
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
 
             await new VerifyVB.Test
             {
@@ -1002,7 +1004,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 CodeActionIndex = c_StringLengthCodeActionIndex,
                 CodeActionEquivalenceKey = "TestForEmptyStringCorrectlyUsingStringLength",
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1024,7 +1026,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return string.IsNullOrEmpty(s);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
             await VerifyVB.VerifyCodeFixAsync("""
                 Public Class A
                     Public Function Compare(s As String) As Boolean
@@ -1037,7 +1039,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return String.IsNullOrEmpty(s)
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1059,7 +1061,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return string.IsNullOrEmpty(s);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
             await VerifyVB.VerifyCodeFixAsync("""
                 Public Class A
                     Public Function Compare(s As String) As Boolean
@@ -1072,7 +1074,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return String.IsNullOrEmpty(s)
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1094,7 +1096,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return !string.IsNullOrEmpty(s);
         }
     }
-    """);
+    """, TestContext.CancellationToken);
             await VerifyVB.VerifyCodeFixAsync("""
                 Public Class A
                     Public Function Compare(s As String) As Boolean
@@ -1107,7 +1109,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return Not String.IsNullOrEmpty(s)
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1129,7 +1131,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             return string.IsNullOrEmpty((string.IsNullOrEmpty(s)).ToString());
         }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1147,7 +1149,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
             Return String.IsNullOrEmpty((String.IsNullOrEmpty(s)).ToString())
         End Function
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1187,7 +1189,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 CodeActionIndex = c_StringLengthCodeActionIndex,
                 CodeActionEquivalenceKey = "TestForEmptyStringCorrectlyUsingStringLength",
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1223,7 +1225,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                 },
                 CodeActionIndex = c_StringLengthCodeActionIndex,
                 CodeActionEquivalenceKey = "TestForEmptyStringCorrectlyUsingStringLength",
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

@@ -58,6 +58,8 @@ internal sealed partial class TerminalTestReporter : IDisposable
     /// </summary>
     private readonly bool _showActiveTests;
 
+    private readonly TestProgressTracker? _progressTracker;
+
     private readonly ConcurrentQueue<HandshakeFailureRecord> _handshakeFailures = new();
 
     private readonly uint? _originalConsoleMode;
@@ -149,6 +151,13 @@ internal sealed partial class TerminalTestReporter : IDisposable
                 () => CreateStopwatch(), () => _assemblies.Values, _options.ContextualModuleOutput, _options.ModuleDisplayName);
         _terminalWithProgress = new TestProgressStateAwareTerminal(terminal, showProgress, renderer);
         _showActiveTests = _options.ShowActiveTests && showProgress;
+
+        // Module units are drawn only by the cursor renderer. When nothing else consumes the tracker, a console that
+        // redirects its output or cannot render live ANSI must not make the SDK advertise progress nobody can show.
+        _progressTracker = _options.ProgressTracker is { } progressTracker
+            && (!_options.ProgressTrackerRequiresLiveRenderer || (useCursorRenderer && showProgress))
+                ? progressTracker
+                : null;
     }
 
     public void TestExecutionStarted(DateTimeOffset testStartTime, int workerCount, bool isDiscovery, bool isHelp, bool isRetry)
@@ -522,8 +531,8 @@ internal sealed partial class TerminalTestReporter : IDisposable
 
         foreach (IGrouping<bool, TestRunArtifact> artifactGroup in artifactGroups)
         {
-            terminal.Append(SingleIndentation);
-            terminal.AppendLine(artifactGroup.Key ? CliCommandStrings.OutOfProcessArtifactsProduced : CliCommandStrings.InProcessArtifactsProduced);
+            string heading = artifactGroup.Key ? CliCommandStrings.OutOfProcessArtifactsProduced : CliCommandStrings.InProcessArtifactsProduced;
+            terminal.AppendLine($"{SingleIndentation}{heading} {artifactGroup.Count()}");
             foreach (TestRunArtifact artifact in artifactGroup)
             {
                 terminal.Append(DoubleIndentation);
@@ -1419,6 +1428,16 @@ internal sealed partial class TerminalTestReporter : IDisposable
             terminal.Append(indent);
             terminal.Append(line);
             terminal.AppendLine();
+        }
+    }
+
+    internal void ReleaseInvocationLifetimeWorker(string executionId)
+    {
+        if (_assemblies.TryGetValue(executionId, out TestProgressState? assemblyRun))
+        {
+            // Cleanup keeps the process alive, but its slot can be reused. Process exit still reports the summary.
+            _terminalWithProgress.RemoveWorker(assemblyRun.SlotIndex);
+            assemblyRun.SlotIndex = -1;
         }
     }
 

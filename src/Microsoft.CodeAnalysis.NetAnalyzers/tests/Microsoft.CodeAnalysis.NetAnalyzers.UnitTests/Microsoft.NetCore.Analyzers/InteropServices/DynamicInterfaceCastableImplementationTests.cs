@@ -16,6 +16,8 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests.Microsoft.NetCore.Analyz
     [TestClass]
     public class DynamicInterfaceCastableImplementationTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task DynamicInterfaceCastableImplementationAttribute_VB_Diagnostic()
         {
@@ -1313,18 +1315,18 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests.Microsoft.NetCore.Analyz
             await VerifyCSAnalyzerAsync(source);
         }
 
-        private static Task VerifyCSAnalyzerAsync(string source)
+        private Task VerifyCSAnalyzerAsync(string source)
         {
             return VerifyCSCodeFixAsync(source, source);
         }
 
-        private static async Task VerifyVBAnalyzerAsync(string source)
+        private async Task VerifyVBAnalyzerAsync(string source)
         {
             await new VerifyVB.Test
             {
                 ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
                 TestCode = source
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1490,12 +1492,12 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests.Microsoft.NetCore.Analyz
             await VerifyCSCodeFixAsync(source, codeFix);
         }
 
-        private static async Task VerifyCSCodeFixAsync(string source, string codeFix)
+        private async Task VerifyCSCodeFixAsync(string source, string codeFix)
         {
             await VerifyCSCodeFixAsync(source, codeFix, CSharp.LanguageVersion.CSharp9, ReferenceAssemblies.Net.Net50);
         }
 
-        private static async Task VerifyCSCodeFixAsync(string source, string codeFix, CSharp.LanguageVersion languageVersion, ReferenceAssemblies referenceAssemblies)
+        private async Task VerifyCSCodeFixAsync(string source, string codeFix, CSharp.LanguageVersion languageVersion, ReferenceAssemblies referenceAssemblies)
         {
             await new VerifyCS.Test
             {
@@ -1503,7 +1505,7 @@ namespace Microsoft.CodeAnalysis.NetAnalyzers.UnitTests.Microsoft.NetCore.Analyz
                 ReferenceAssemblies = referenceAssemblies,
                 TestCode = source,
                 FixedCode = codeFix
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
     }
 }

@@ -18,6 +18,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class DoNotUseInsecureDeserializerBinaryFormatterWithoutBinderTests
     {
+        public TestContext TestContext { get; set; }
+
         private static readonly DiagnosticDescriptor BinderNotSetRule = DoNotUseInsecureDeserializerBinaryFormatterWithoutBinder.RealBinderDefinitelyNotSetDescriptor;
 
         private static readonly DiagnosticDescriptor BinderMaybeNotSetRule = DoNotUseInsecureDeserializerBinaryFormatterWithoutBinder.RealBinderMaybeNotSetDescriptor;
@@ -61,7 +63,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
 
             csharpTest.ExpectedDiagnostics.AddRange(expected);
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -98,7 +100,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(27, 33, BinderNotSetRule, "object BinaryFormatter.Deserialize(Stream serializationStream)"));
         }
 
@@ -131,7 +133,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Using
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(22, 26, BinderNotSetRule, "Function BinaryFormatter.Deserialize(serializationStream As Stream) As Object"));
         }
 
@@ -190,7 +192,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -240,7 +242,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Using
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -278,7 +280,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(28, 33, BinderMaybeNotSetRule, "object BinaryFormatter.Deserialize(Stream serializationStream)"));
         }
 
@@ -312,7 +314,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Using
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(23, 26, BinderMaybeNotSetRule, "Function BinaryFormatter.Deserialize(serializationStream As Stream) As Object"));
         }
 
@@ -378,7 +380,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(55, 32, BinderMaybeNotSetRule, "object BinaryFormatter.Deserialize(Stream serializationStream)"));
         }
 
@@ -434,7 +436,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Using
                     End Function
                 End Class
-                """,
+                """, TestContext.CancellationToken,
                 GetBasicResultAt(45, 26, BinderMaybeNotSetRule, "Function BinaryFormatter.Deserialize(serializationStream As Stream) As Object"));
         }
 
@@ -502,7 +504,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -559,7 +561,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         End Using
                     End Function
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -581,7 +583,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(12, 20, BinderNotSetRule, "object BinaryFormatter.Deserialize(Stream serializationStream)"));
         }
 
@@ -604,7 +606,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(12, 20, BinderNotSetRule, "object BinaryFormatter.Deserialize(Stream serializationStream)"));
         }
 
@@ -629,7 +631,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(13, 20, BinderMaybeNotSetRule, "object BinaryFormatter.Deserialize(Stream serializationStream)"));
         }
 
@@ -845,7 +847,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -955,7 +957,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
                 GetCSharpResultAt(15, 20, BinderNotSetRule, "object BinaryFormatter.Deserialize(Stream serializationStream)"));
         }
 
@@ -996,7 +998,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                     GetCSharpResultAt(21, 20, BinderNotSetRule, "object BinaryFormatter.Deserialize(Stream serializationStream, HeaderHandler handler)"),
                     GetCSharpResultAt(21, 20, BinderNotSetRule, "object BinaryFormatter.UnsafeDeserialize(Stream serializationStream, HeaderHandler handler)"),
                 },
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -1520,7 +1522,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                 csharpTest.ExpectedDiagnostics.Add(GetCSharpResultAt(29, 33, BinderNotSetRule, "object BinaryFormatter.Deserialize(Stream serializationStream)"));
             }
 
-            await csharpTest.RunAsync(CancellationToken.None);
+            await csharpTest.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]

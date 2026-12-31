@@ -336,6 +336,31 @@ namespace Microsoft.DotNet.Tests.Commands
         }
 
         [TestMethod]
+        [DataRow("build")]
+        [DataRow("reference add")]
+        public void CompletesTargetFrameworkNamesWithoutEvaluatingAliases(string command)
+        {
+            var testDirectory = TestAssetsManager.CreateTestDirectory(identifier: command).Path;
+            File.WriteAllText(Path.Combine(testDirectory, "App.csproj"), $"""
+                <Project Sdk="Microsoft.NET.Sdk">
+                    <PropertyGroup>
+                        <TargetFrameworks>{ToolsetInfo.CurrentTargetFramework};PortableLib;portablelib</TargetFrameworks>
+                    </PropertyGroup>
+                    <Import Project="UnavailableAlias.targets" Condition="'$(TargetFramework)' == 'PortableLib'" />
+                </Project>
+                """);
+
+            var result = new DotnetCommand(Log, "complete", $"dotnet {command} --framework ")
+                .WithWorkingDirectory(testDirectory)
+                .Execute();
+
+            result.Should().Pass();
+            result.StdErr.Should().BeEmpty();
+            result.StdOut!.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries)
+                .Should().BeEquivalentTo([ToolsetInfo.CurrentTargetFramework, "PortableLib"]);
+        }
+
+        [TestMethod]
         // CurrentDirectory and CliCompletionsTimeout are process-wide and are used by code that cannot participate in a resource lock.
         [DoNotParallelize]
         public void CompletesNugetPackageIds()

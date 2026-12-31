@@ -15,6 +15,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class UseOrdinalStringComparisonTests
     {
+        public TestContext TestContext { get; set; }
+
         #region Helper methods
 
         private DiagnosticResult CSharpResult(int line, int column)
@@ -67,7 +69,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 CSharpResult(11, 16),
                 CSharpResult(12, 16),
                 CSharpResult(13, 16),
@@ -116,7 +118,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 BasicResult(12, 16),
                 BasicResult(13, 16),
                 BasicResult(14, 16),
@@ -153,7 +155,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 CSharpResult(10, 16),
                 CSharpResult(12, 29));
         }
@@ -179,7 +181,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 BasicResult(8, 16),
                 BasicResult(10, 29));
         }
@@ -207,7 +209,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     }
                 }
 
-                """,
+                """, TestContext.CancellationToken,
                 CSharpResult(10, 11),
                 CSharpResult(12, 21));
         }
@@ -233,7 +235,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     End Sub
                 End Class
 
-                """,
+                """, TestContext.CancellationToken,
                 BasicResult(8, 11),
                 BasicResult(10, 21));
         }
@@ -255,7 +257,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         if (null == a) { }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -279,7 +281,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         End If
                     End Sub
                 End Class
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -309,7 +311,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                     public static bool Equals(this string s, int a, int b, int c) { return false; }
                     public static bool Compare(this string s, int a, int b, int c) { return false; }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -346,7 +348,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         Return False
                     End Function
                 End Module
-                """);
+                """, TestContext.CancellationToken);
         }
 
         #endregion

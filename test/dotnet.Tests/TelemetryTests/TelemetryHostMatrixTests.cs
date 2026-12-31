@@ -143,6 +143,8 @@ public class TelemetryHostMatrixTests : SdkTest
         if (host == TelemetryHost.ServerFallback)
         {
             command.Arguments.Add("-nr:false");
+            // With MT, -nr:false uses a short-lived server instead of falling back in-process.
+            command.Arguments.Add("-mt:false");
         }
 
         return command.Execute();

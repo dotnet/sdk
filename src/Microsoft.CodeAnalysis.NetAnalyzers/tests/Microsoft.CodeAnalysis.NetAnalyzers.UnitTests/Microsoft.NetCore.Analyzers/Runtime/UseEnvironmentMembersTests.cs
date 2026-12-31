@@ -14,6 +14,8 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
     [TestClass]
     public class UseEnvironmentMembersTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task NoDiagnostics_NoEnvironmentProcessId_CSharpAsync()
         {
@@ -27,7 +29,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         int id = Process.GetCurrentProcess().Id; // assumes Environment.ProcessId doesn't exist
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -43,7 +45,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         string path = Process.GetCurrentProcess().MainModule.FileName; // assumes Environment.ProcessPath doesn't exist
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -95,7 +97,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
                         public ProcessModule MainModule => null;
                     }
                     """
-            }.RunAsync(CancellationToken.None);
+            }.RunAsync(TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -167,7 +169,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         void Use(string something, int id) {}
         void Use(string something, int id, double somethingElse) { }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -239,7 +241,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         void Use(string something, string path) {}
         void Use(string something, string path, double somethingElse) {}
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -311,7 +313,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         void Use(string something, int id) {}
         void Use(string something, int id, double somethingElse) { }
     }
-    """);
+    """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -385,7 +387,7 @@ namespace Microsoft.NetCore.Analyzers.Runtime.UnitTests
         Private Sub Use(ByVal something As String, ByVal pid As Integer, ByVal somethingElse As Double)
         End Sub
     End Class
-    """);
+    """, TestContext.CancellationToken);
         }
     }
 }

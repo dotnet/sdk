@@ -17,6 +17,41 @@ namespace dotnet.Tests.CommandTests.Test;
 public class TerminalTestReporterTests
 {
     [TestMethod]
+    [DataRow(TestExitCode.Success, true, TestExitCode.TestSessionAborted)]
+    [DataRow(TestExitCode.Success, false, TestExitCode.Success)]
+    [DataRow(TestExitCode.GenericFailure, true, TestExitCode.GenericFailure)]
+    public void GetExitCodeForReporting_UsesAbortedForCancelledSuccessfulRun(
+        int exitCode,
+        bool cancellationRequested,
+        int expectedExitCode)
+        => MicrosoftTestingPlatformTestCommand.GetExitCodeForReporting(exitCode, cancellationRequested)
+            .Should().Be(expectedExitCode);
+
+    [TestMethod]
+    [DataRow("foot", true)]
+    [DataRow("foot-extra", true)]
+    [DataRow("wezterm", true)]
+    [DataRow("wezterm-extra", true)]
+    [DataRow("prefix-foot", false)]
+    [DataRow("WEZTERM", false)]
+    [DataRow("xterm-256color", true)]
+    [DataRow("not-xterm", false)]
+    [DataRow("rxvt-unicode", true)]
+    [DataRow("screen-256color", true)]
+    [DataRow("custom-tmux", true)]
+    [DataRow("custom-alacritty", true)]
+    [DataRow("eterm", true)]
+    [DataRow("eterm-color", false)]
+    [DataRow("eterm-color-ansi", true)]
+    [DataRow("dumb", false)]
+    [DataRow("", false)]
+    [DataRow(null, false)]
+    public void AnsiDetection_RecognizesSupportedTerminals(string? termType, bool expected)
+    {
+        Microsoft.DotNet.Cli.Commands.Test.Terminal.AnsiDetector.IsAnsiSupported(termType).Should().Be(expected);
+    }
+
+    [TestMethod]
     [DataRow(true)]
     [DataRow(false)]
     public void ModuleIdentity_AppendsNormalizedLabelAsOneString(bool trailingSpace)
@@ -218,6 +253,8 @@ public class TerminalTestReporterTests
         reporter.AssemblyRunStarted("Crashed.dll", "net9.0", "x64", "crash", "instance");
         reporter.AssemblyRunCompleted("crash", 7, "host crash context", null);
         reporter.ArtifactAdded(false, "Successful.dll", "net9.0", "x64", "success", null, "original.trx");
+        reporter.ArtifactAdded(false, "Successful.dll", "net9.0", "x64", "success", null, "coverage.cobertura");
+        reporter.ArtifactAdded(true, "Crashed.dll", "net9.0", "x64", "crash", null, "crash.dmp");
 
         reporter.TestExecutionCompleted(DateTimeOffset.UtcNow, 7);
 
@@ -226,6 +263,8 @@ public class TerminalTestReporterTests
         summary.IndexOf("failed: 0", StringComparison.Ordinal).Should().BeLessThan(summary.IndexOf("original.trx", StringComparison.Ordinal));
         summary.IndexOf("Errored assemblies:", StringComparison.Ordinal).Should().BeLessThan(summary.IndexOf("original.trx", StringComparison.Ordinal));
         summary.Should().Contain("Crashed.dll").And.Contain("host crash context");
+        summary.Should().Contain("In process file artifacts produced: 2")
+            .And.Contain("Out of process file artifacts produced: 1");
         if (showCompletion)
         {
             summary.Should().NotContain("Successful.dll");

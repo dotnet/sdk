@@ -12,6 +12,8 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
     [TestClass]
     public class UseXmlReaderForSchemaReadTests
     {
+        public TestContext TestContext { get; set; }
+
         [TestMethod]
         public async Task TestReadWithStreamAndValidationEventHandlerParametersDiagnosticAsync()
         {
@@ -28,7 +30,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         XmlSchema.Read(stream, validationEventHandler);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 9, "XmlSchema", "Read"));
         }
 
@@ -48,7 +50,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         XmlSchema.Read(reader, validationEventHandler);
                     }
                 }
-                """,
+                """, TestContext.CancellationToken,
             GetCSharpResultAt(10, 9, "XmlSchema", "Read"));
         }
 
@@ -67,7 +69,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         XmlSchema.Read(reader, validationEventHandler);
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         [TestMethod]
@@ -92,7 +94,7 @@ namespace Microsoft.NetCore.Analyzers.Security.UnitTests
                         }
                     }
                 }
-                """);
+                """, TestContext.CancellationToken);
         }
 
         private static DiagnosticResult GetCSharpResultAt(int line, int column, params string[] arguments)
