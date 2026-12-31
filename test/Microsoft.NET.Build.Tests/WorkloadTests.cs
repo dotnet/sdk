@@ -88,7 +88,7 @@ namespace Microsoft.NET.Build.Tests
             var testProject = new TestProject()
             {
                 Name = "WorkloadTest",
-                TargetFrameworks = $"{ToolsetInfo.CurrentTargetFramework}-android;{ToolsetInfo.CurrentTargetFramework}-ios"
+                TargetFrameworks = $"net11.0-android;{ToolsetInfo.CurrentTargetFramework}-ios"
             };
 
             var testAsset = TestAssetsManager
@@ -115,7 +115,7 @@ namespace Microsoft.NET.Build.Tests
             var testProject = new TestProject()
             {
                 Name = "WorkloadTest",
-                TargetFrameworks = $"{ToolsetInfo.CurrentTargetFramework}-android;{ToolsetInfo.CurrentTargetFramework}-ios"
+                TargetFrameworks = $"net11.0-android;{ToolsetInfo.CurrentTargetFramework}-ios"
             };
 
             var testAsset = TestAssetsManager
@@ -158,7 +158,7 @@ namespace Microsoft.NET.Build.Tests
             var testProject = new TestProject()
             {
                 Name = "WorkloadTest",
-                TargetFrameworks = $"{ToolsetInfo.CurrentTargetFramework}-android"
+                TargetFrameworks = "net11.0-android"
             };
 
             var testAsset = TestAssetsManager
@@ -236,7 +236,7 @@ namespace Microsoft.NET.Build.Tests
             var mainProject = new TestProject()
             {
                 Name = "MainProject",
-                TargetFrameworks = $"{ToolsetInfo.CurrentTargetFramework}-android",
+                TargetFrameworks = "net11.0-android",
                 IsSdkProject = true,
                 IsExe = true
             };
@@ -262,9 +262,9 @@ namespace Microsoft.NET.Build.Tests
 
         [TestMethod]
         [Ignore("https://github.com/dotnet/sdk/issues/45516")]
-        [DataRow($"{ToolsetInfo.CurrentTargetFramework}-android;{ToolsetInfo.CurrentTargetFramework}-ios", $"{ToolsetInfo.CurrentTargetFramework}-android;{ToolsetInfo.CurrentTargetFramework}-ios", "android;ios")]
-        [DataRow(ToolsetInfo.CurrentTargetFramework, $"{ToolsetInfo.CurrentTargetFramework};{ToolsetInfo.CurrentTargetFramework}-android;{ToolsetInfo.CurrentTargetFramework}-ios", "android;ios")]
-        [DataRow($"{ToolsetInfo.CurrentTargetFramework};{ToolsetInfo.CurrentTargetFramework}-ios", $"{ToolsetInfo.CurrentTargetFramework};{ToolsetInfo.CurrentTargetFramework}-android", "android;ios")]
+        [DataRow($"net11.0-android;{ToolsetInfo.CurrentTargetFramework}-ios", $"net11.0-android;{ToolsetInfo.CurrentTargetFramework}-ios", "android;ios")]
+        [DataRow(ToolsetInfo.CurrentTargetFramework, $"{ToolsetInfo.CurrentTargetFramework};net11.0-android;{ToolsetInfo.CurrentTargetFramework}-ios", "android;ios")]
+        [DataRow($"{ToolsetInfo.CurrentTargetFramework};{ToolsetInfo.CurrentTargetFramework}-ios", $"{ToolsetInfo.CurrentTargetFramework};net11.0-android", "android;ios")]
         [DataRow(ToolsetInfo.CurrentTargetFramework, ToolsetInfo.CurrentTargetFramework, null)]
         public void Given_multi_target_It_should_get_suggested_workload_by_GetRequiredWorkloads_target(string mainTfm, string referencingTfm, string expected)
         {

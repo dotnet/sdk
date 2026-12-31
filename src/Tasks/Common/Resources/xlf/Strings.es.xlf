@@ -656,6 +656,11 @@ The following are names of parameters or literal values and should not be transl
         <target state="translated">NETSDK1165: Falta la ruta de acceso de la imagen R2R de salida (metadatos OutputR2RImage).</target>
         <note>{StrBegins="NETSDK1165: "}</note>
       </trans-unit>
+      <trans-unit id="MissingTargetPlatformPackageReference">
+        <source>NETSDK1248: The '{0}' NuGet package is required to target '{1}'. Add a PackageReference to '{0}' in the project file.</source>
+        <target state="new">NETSDK1248: The '{0}' NuGet package is required to target '{1}'. Add a PackageReference to '{0}' in the project file.</target>
+        <note>{StrBegins="NETSDK1248: "}{Locked="{0}"}{Locked="{1}"}{Locked="NuGet"}{Locked="PackageReference"}</note>
+      </trans-unit>
       <trans-unit id="MissingTypeLibraryId">
         <source>NETSDK1171: An integer ID less than 65536 must be provided for type library '{0}' because more than one type library is specified.</source>
         <target state="translated">NETSDK1171: Un Id. entero menor que 65 536 debe proporcionarse para la biblioteca de tipos "{0}" debido a que se ha especificado más de una biblioteca de tipos.</target>
