@@ -100,7 +100,11 @@ project directory rather than the MSBuild process working directory.
 
 **Status: Not yet optimized — candidate for future optimization**
 
-- `GenerateSingleFileBundle` bundles `@(ResolvedFileToPublish)` items into one executable
+- `PrepareForBundle` collects publish items not marked `ExcludeFromSingleFile` into
+  `@(FilesToBundle)`. Signing targets can replace candidates before `GenerateSingleFileBundle`.
+- `GenerateSingleFileBundle` checks the resulting inputs for changes and asks the bundler
+  which files stay loose, even when the bundle is up to date. Loose files keep their publish
+  paths and copy policies.
 - All inputs come from resolved items and `@(IntermediateAssembly)`
 - Same optimization opportunity
 

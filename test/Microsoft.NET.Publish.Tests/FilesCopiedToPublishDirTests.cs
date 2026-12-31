@@ -19,6 +19,7 @@ namespace Microsoft.NET.Publish.Tests
         [DataRow(true, false)]
         [DataRow(true, true)]
         [DataRow(false, false)]
+        [DataRow(false, true)]
         public void RunFilesCopiedToPublishDirTest(bool specifyRid, bool singleFile)
         {
             var testProject = new TestProject()
@@ -92,6 +93,63 @@ namespace Microsoft.NET.Publish.Tests
 
             // FilesCopiedToPublishDir should never contain the deps.json file 
             items.Should().NotContain(i => i.RelativePath.Equals($"{testProject.Name}.deps.json", StringComparison.OrdinalIgnoreCase));
+        }
+
+        [TestMethod]
+        public void Single_file_discovery_before_build_does_not_prevent_publish_classification()
+        {
+            var testProject = new TestProject()
+            {
+                Name = "SingleFileDiscovery",
+                TargetFrameworks = ToolsetInfo.CurrentTargetFramework,
+                RuntimeIdentifier = RuntimeInformation.RuntimeIdentifier,
+                IsExe = true
+            };
+            testProject.AdditionalProperties["SelfContained"] = "true";
+            testProject.AdditionalProperties["PublishSingleFile"] = "true";
+
+            var testAsset = TestAssetsManager.CreateTestProject(testProject)
+                .WithProjectChanges(project =>
+                {
+                    var ns = project.Root!.Name.Namespace;
+                    project.Root.Add(
+                        new XElement(ns + "Target",
+                            new XAttribute("Name", "AddGeneratedNativeFile"),
+                            new XAttribute("BeforeTargets", "_ComputeSingleFileBundleDiscoveryItems"),
+                            new XElement(ns + "ItemGroup",
+                                new XElement(ns + "ResolvedFileToPublish",
+                                    new XAttribute("Include", "$(MSBuildProjectDirectory)\\native.dll"),
+                                    new XElement(ns + "RelativePath", "native.dll"),
+                                    new XElement(ns + "CopyToPublishDirectory", "PreserveNewest")))),
+                        new XElement(ns + "Target",
+                            new XAttribute("Name", "GenerateNativeFile"),
+                            new XAttribute("BeforeTargets", "PrepareForBundle"),
+                            new XElement(ns + "Copy",
+                                new XAttribute("SourceFiles", "$(MSBuildProjectDirectory)\\native.source.dll"),
+                                new XAttribute("DestinationFiles", "$(MSBuildProjectDirectory)\\native.dll"))),
+                        new XElement(ns + "Target",
+                            new XAttribute("Name", "DiscoverThenPublish"),
+                            new XAttribute("DependsOnTargets", "ComputeResolvedFilesToPublishList;_ComputeSingleFileBundleDiscoveryItems;Publish;ComputeFilesCopiedToPublishDir;PublishItemsOutputGroup"),
+                            new XElement(ns + "Error",
+                                new XAttribute("Condition", "'@(FilesCopiedToPublishDir->WithMetadataValue('RelativePath','native.dll'))' == ''"),
+                                new XAttribute("Text", "FilesCopiedToPublishDir does not contain native.dll after PrepareForBundle.")),
+                            new XElement(ns + "Error",
+                                new XAttribute("Condition", "'@(PublishItemsOutputGroupOutputs->WithMetadataValue('TargetPath','native.dll'))' == ''"),
+                                new XAttribute("Text", "PublishItemsOutputGroupOutputs does not contain native.dll after PrepareForBundle."))));
+                });
+
+            string projectDir = Path.Combine(testAsset.Path, testProject.Name);
+            File.Copy(SdkTestContext.Current.ToolsetUnderTest.DotNetHostPath, Path.Combine(projectDir, "native.source.dll"), overwrite: true);
+            new RestoreCommand(testAsset).Execute().Should().Pass();
+
+            var command = new MSBuildCommand(testAsset, "DiscoverThenPublish");
+            command.Execute("/p:_IsPublishing=true").Should().Pass().And.NotHaveStdOutContaining("NETSDK1236");
+
+            string publishDir = Path.Combine(
+                command.GetOutputDirectory(testProject.TargetFrameworks, runtimeIdentifier: RuntimeInformation.RuntimeIdentifier).FullName,
+                "publish");
+            File.ReadAllBytes(Path.Combine(publishDir, "native.dll"))
+                .Should().Equal(File.ReadAllBytes(Path.Combine(projectDir, "native.dll")));
         }
     }
 }
