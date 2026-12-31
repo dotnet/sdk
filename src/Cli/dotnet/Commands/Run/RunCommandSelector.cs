@@ -177,6 +177,37 @@ internal sealed class RunCommandSelector : IDisposable
     }
 
     /// <summary>
+    /// Determines whether a first restore could introduce device targets through package imports.
+    /// </summary>
+    public bool NeedsRestoreForDeviceTargets()
+    {
+        if (!OpenProjectIfNeeded(out var projectInstance) ||
+            (projectInstance.Targets.ContainsKey(Constants.ComputeAvailableDevices) &&
+             projectInstance.Targets.ContainsKey(Constants.DeployToDevice)))
+        {
+            return false;
+        }
+
+        string assetsFile = projectInstance.GetPropertyValue("ProjectAssetsFile");
+        return !string.IsNullOrEmpty(assetsFile) && !File.Exists(assetsFile) &&
+            (projectInstance.GetItems("PackageReference").Count != 0 ||
+             projectInstance.GetItems("ProjectReference").Count != 0);
+    }
+
+    /// <summary>
+    /// Drops evaluations made before restore generated the NuGet imports.
+    /// Only used by dotnet run, which owns its project collection.
+    /// </summary>
+    public void InvalidateProjectAfterRestore()
+    {
+        Debug.Assert(_buildSession is null);
+        _ownedCollection?.UnloadAllProjects();
+        _project = null;
+        _restoreProject = null;
+        HasValidProject = false;
+    }
+
+    /// <summary>
     /// The collection every project of this selector is evaluated in: the one shared with the rest of
     /// the command when a build session was provided, otherwise one of its own. It deliberately carries
     /// no global properties, because MSBuild merges those of a collection into every project loaded from

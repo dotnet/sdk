@@ -315,6 +315,121 @@ public class GivenDotnetRunSelectsDevice : SdkTest
     }
 
     [TestMethod]
+    [DataRow("auto", false, false)]
+    [DataRow("explicit", false, false)]
+    [DataRow("explicit-without-framework", false, false)]
+    [DataRow("list", false, false)]
+    [DataRow("auto", true, true)]
+    [DataRow("explicit", true, true)]
+    [DataRow("auto", false, true)]
+    [DataRow("explicit", false, true)]
+    public void ItLoadsDeviceTargetsFromPackageAfterRestore(string mode, bool restoreFirst, bool noRestore)
+    {
+        TestDirectory directory = TestAssetsManager.CreateTestDirectory(identifier: $"{mode}-{restoreFirst}-{noRestore}");
+        string packageDirectory = Directory.CreateDirectory(Path.Combine(directory.Path, "package")).FullName;
+        string feed = Directory.CreateDirectory(Path.Combine(directory.Path, "feed")).FullName;
+        string appDirectory = Directory.CreateDirectory(Path.Combine(directory.Path, "app")).FullName;
+        string nuspecPath = Path.Combine(packageDirectory, "DeviceTargets.nuspec");
+        File.WriteAllText(nuspecPath, """
+            <package>
+              <metadata>
+                <id>DeviceTargets</id>
+                <version>1.0.0</version>
+                <authors>Test</authors>
+                <description>Device targets imported by NuGet restore.</description>
+              </metadata>
+              <files>
+                <file src="DeviceTargets.targets" target="buildTransitive" />
+              </files>
+            </package>
+            """);
+        File.WriteAllText(Path.Combine(packageDirectory, "DeviceTargets.targets"), """
+            <Project>
+              <Target Name="ComputeAvailableDevices" Returns="@(Devices)">
+                <ItemGroup>
+                  <Devices Include="package-device" />
+                </ItemGroup>
+                <WriteLinesToFile File="$(MSBuildProjectDirectory)/discovered.txt" Lines="discovered" Overwrite="true" />
+              </Target>
+              <Target Name="DeployToDevice">
+                <Error Condition="'$(Device)' != 'package-device'" Text="Device was not selected." />
+                <WriteLinesToFile File="$(MSBuildProjectDirectory)/deployed.txt" Lines="$(Device)" Overwrite="true" />
+              </Target>
+            </Project>
+            """);
+        new DotnetPackCommand(Log)
+            .WithWorkingDirectory(packageDirectory)
+            .Execute(nuspecPath, "--output", feed)
+            .Should().Pass();
+
+        File.WriteAllText(Path.Combine(appDirectory, "App.csproj"), $"""
+            <Project Sdk="Microsoft.NET.Sdk">
+              <PropertyGroup>
+                <OutputType>Exe</OutputType>
+                <TargetFramework>{ToolsetInfo.CurrentTargetFramework}</TargetFramework>
+                <RestoreSources>$(MSBuildProjectDirectory)/../feed</RestoreSources>
+                <RestorePackagesPath>$(MSBuildProjectDirectory)/../packages</RestorePackagesPath>
+                <NuGetAudit>false</NuGetAudit>
+                <BuildWithNetFrameworkHostedCompiler>false</BuildWithNetFrameworkHostedCompiler>
+              </PropertyGroup>
+              <ItemGroup>
+                <PackageReference Include="DeviceTargets" Version="1.0.0" />
+              </ItemGroup>
+            </Project>
+            """);
+        File.WriteAllText(Path.Combine(appDirectory, "Program.cs"), """System.Console.WriteLine("App ran.");""");
+
+        string assets = Path.Combine(appDirectory, "obj", "project.assets.json");
+        string discovered = Path.Combine(appDirectory, "discovered.txt");
+        string deployed = Path.Combine(appDirectory, "deployed.txt");
+        if (restoreFirst)
+        {
+            new DotnetCommand(Log, "restore").WithWorkingDirectory(appDirectory).Execute().Should().Pass();
+        }
+        File.Exists(assets).Should().Be(restoreFirst);
+
+        List<string> args = ["run", "--no-launch-profile", "--no-interactive"];
+        bool explicitDevice = mode.StartsWith("explicit", StringComparison.Ordinal);
+        if (explicitDevice)
+        {
+            args.AddRange(["--device", "package-device"]);
+            if (mode == "explicit")
+            {
+                args.AddRange(["--framework", ToolsetInfo.CurrentTargetFramework]);
+            }
+        }
+        if (mode == "list")
+        {
+            args.Add("--list-devices");
+        }
+        if (noRestore)
+        {
+            args.Add("--no-restore");
+        }
+
+        var result = new DotnetCommand(Log, args.ToArray()).WithWorkingDirectory(appDirectory).Execute();
+        if (noRestore && !restoreFirst)
+        {
+            result.Should().Fail();
+            File.Exists(assets).Should().BeFalse();
+            File.Exists(discovered).Should().BeFalse();
+            File.Exists(deployed).Should().BeFalse();
+            return;
+        }
+
+        File.Exists(assets).Should().BeTrue();
+        File.Exists(discovered).Should().Be(!explicitDevice);
+        if (mode == "list")
+        {
+            result.Should().Pass().And.HaveStdOutContaining("package-device");
+            File.Exists(deployed).Should().BeFalse();
+            return;
+        }
+        result.Should().Pass().And.HaveStdOutContaining("App ran.");
+        File.ReadAllText(deployed).Trim().Should().Be("package-device");
+    }
+
+    [TestMethod]
     public void ItTreatsEmptyDeviceSpecificationAsNotSpecified()
     {
         var testInstance = TestAssetsManager.CopyTestAsset("DotnetRunDevices")
