@@ -753,6 +753,7 @@ Copyright (c) .NET Foundation. All rights reserved.
       <FileWrites Include="$(StaticWebAssetBuildManifestPath)" />
       <FileWrites Include="$(StaticWebAssetsBuildManifestCacheFilePath)" />
       <FileWrites Include="$(StaticWebAssetDevelopmentManifestPath)" />
+      <FileWrites Include="$(StaticWebAssetDevelopmentManifestPath).version" Condition="Exists('$(StaticWebAssetDevelopmentManifestPath).version')" />
       <FileWrites Include="$(StaticWebAssetEndpointsBuildManifestPath)" />
       <FileWrites Include="$(StaticWebAssetEndpointsBuildExclusionPatternsCachePath)" Condition="Exists('$(StaticWebAssetEndpointsBuildExclusionPatternsCachePath)')" />
     </ItemGroup>
