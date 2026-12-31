@@ -1,0 +1,71 @@
+name: Update live SDK release notes
+
+on:
+  schedule:
+    - cron: '37 8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_SESSIONID: gha-${{ github.repository_id }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+concurrency:
+  group: sdk-release-notes-daily
+  cancel-in-progress: false
+
+jobs:
+  discover:
+    if: github.repository == 'dotnet/sdk' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      releases: ${{ steps.discover.outputs.releases }}
+      has_releases: ${{ steps.discover.outputs.has_releases }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check release discovery
+        run: bash eng/common/dotnet.sh run --file .github/scripts/DiscoverSdkReleaseNotes.Tests.cs "-bl:$RUNNER_TEMP/1.binlog"
+      # Keep the GitHub token out of the SDK build and its binary log.
+      - name: Build release discovery
+        run: bash eng/common/dotnet.sh build .github/scripts/DiscoverSdkReleaseNotes.cs --output "$RUNNER_TEMP/sdk-release-notes" "-bl:$RUNNER_TEMP/2.binlog"
+      - name: Discover live releases
+        id: discover
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./.dotnet/dotnet "$RUNNER_TEMP/sdk-release-notes/DiscoverSdkReleaseNotes.dll"
+
+  update:
+    needs: discover
+    if: needs.discover.outputs.has_releases == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ${{ fromJSON(needs.discover.outputs.releases) }}
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+      # Required by gh-aw's generated conclusion job.
+      issues: write
+      copilot-requests: write
+      id-token: write
+    uses: ./.github/workflows/sdk-release-notes-update.lock.yml
+    with:
+      version: ${{ matrix.release.version }}
+      branch: ${{ matrix.release.branch || '' }}
+      range_base: ${{ matrix.release.range_base || '' }}
+      source_commit: ${{ matrix.release.source_commit || '' }}
+    secrets:
+      COPILOT_PAT_0: ${{ secrets.COPILOT_PAT_0 }}
+      COPILOT_PAT_1: ${{ secrets.COPILOT_PAT_1 }}
+      COPILOT_PAT_2: ${{ secrets.COPILOT_PAT_2 }}
+      COPILOT_PAT_3: ${{ secrets.COPILOT_PAT_3 }}
+      COPILOT_PAT_4: ${{ secrets.COPILOT_PAT_4 }}
+      COPILOT_PAT_5: ${{ secrets.COPILOT_PAT_5 }}
+      COPILOT_PAT_6: ${{ secrets.COPILOT_PAT_6 }}
+      COPILOT_PAT_7: ${{ secrets.COPILOT_PAT_7 }}
+      COPILOT_PAT_8: ${{ secrets.COPILOT_PAT_8 }}
+      COPILOT_PAT_9: ${{ secrets.COPILOT_PAT_9 }}

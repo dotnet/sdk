@@ -3,6 +3,7 @@ Documents Index
 
 ## Overview and general information
 
+- [.NET SDK 11 release notes](../docs/release%20notes/sdk/11/README.md)
 - [Intro to .NET Core CLI](general/intro-to-cli.md)
 - [Publishing a solution and its pitfalls](general/solution-publish.md)
 - [CLI UX Guidelines](general/cli-ux-guidelines.md)
