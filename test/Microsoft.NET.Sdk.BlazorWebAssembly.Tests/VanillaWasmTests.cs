@@ -20,6 +20,7 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
         {
             var testInstance = CreateAspNetSdkTestAsset("VanillaWasm", identifier: runtimeIdentifier);
             // Supply the companion runtime graph entries independently of the SDK's runtime dependency version.
+            // Bundled-graph restore and native relink coverage: https://github.com/dotnet/sdk/issues/57776
             var runtimeGraphPath = Path.Combine(testInstance.Path, "testRuntimeGraph.json");
             File.WriteAllText(runtimeGraphPath, """
                 {
