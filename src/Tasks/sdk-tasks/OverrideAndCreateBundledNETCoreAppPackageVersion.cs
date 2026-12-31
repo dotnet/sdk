@@ -20,11 +20,14 @@ namespace Microsoft.DotNet.Build.Tasks
     /// However, if the stage 2 version is a preview version, we don't overwrite it.  This is because in this case
     /// the version of .NET hasn't been released yet, so we want to use the later preview version.  The preview
     /// versions should all be on the same NuGet feeds anyway.
+    /// We also keep stage 2 metadata for downlevel frameworks whose matching packs are staged for testing.
     /// </summary>
     public sealed class OverrideAndCreateBundledNETCoreAppPackageVersion : Task
     {
         [Required] public string Stage0BundledVersionsPath { get; set; }
         [Required] public string Stage2BundledVersionsPath { get; set; }
+
+        public ITaskItem[] Stage2TargetFrameworksToPreserve { get; set; } = Array.Empty<ITaskItem>();
 
         /// <summary>
         /// WorkloadManifest.targets files of the microsoft.net.workload.mono.toolchain.current manifest in stage 0.
@@ -61,13 +64,14 @@ namespace Microsoft.DotNet.Build.Tasks
                 var latest = allTargetFrameworks
                     .OrderByDescending(tf => tf.Parsed.Version)
                     .FirstOrDefault();
-                var latestTargetFramework = latest?.Raw;
+                var preservedTargetFrameworks = new HashSet<string>(
+                    Stage2TargetFrameworksToPreserve.Select(i => i.ItemSpec), StringComparer.Ordinal) { latest?.Raw };
 
                 // Helper for matching and updating
                 void UpdateItems(string elementName, string[] matchAttrs, string[] updateAttrs)
                 {
                     var items2Filtered = items2
-                        .Where(e => e.Name.LocalName == elementName && e.Attribute("TargetFramework")?.Value != latestTargetFramework)
+                        .Where(e => e.Name.LocalName == elementName && !preservedTargetFrameworks.Contains(e.Attribute("TargetFramework")?.Value))
                         .ToList();
                     foreach (var item2 in items2Filtered)
                     {

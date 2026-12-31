@@ -100,13 +100,15 @@
       <_NETStandardLibraryPackageVersion>$(NETStandardLibraryRefPackageVersion)</_NETStandardLibraryPackageVersion>
       <_NETCorePlatformsPackageVersion>$(MicrosoftNETCorePlatformsPackageVersion)</_NETCorePlatformsPackageVersion>
 
-      <!-- TODO: Once .NET 11.0.X has released, update these version numbers to 11.0.$(VersionFeature110) -->
-      <_NET110RuntimePackVersion>$(Net110PackageVersion)</_NET110RuntimePackVersion>
-      <_NET110TargetingPackVersion>$(Net110PackageVersion)</_NET110TargetingPackVersion>
-      <_WindowsDesktop110RuntimePackVersion>$(Net110PackageVersion)</_WindowsDesktop110RuntimePackVersion>
-      <_WindowsDesktop110TargetingPackVersion>$(Net110PackageVersion)</_WindowsDesktop110TargetingPackVersion>
-      <_AspNet110RuntimePackVersion>$(Net110PackageVersion)</_AspNet110RuntimePackVersion>
-      <_AspNet110TargetingPackVersion>$(Net110PackageVersion)</_AspNet110TargetingPackVersion>
+      <_NET110RuntimePackVersion>11.0.$(VersionFeature110)</_NET110RuntimePackVersion>
+      <_NET110TargetingPackVersion>11.0.$(VersionFeature110)</_NET110TargetingPackVersion>
+      <_NET110DefaultRuntimeFrameworkVersion>11.0.0</_NET110DefaultRuntimeFrameworkVersion>
+      <_NET110MonoRuntimePackVersion>$(Net110MonoRuntimePackVersion)</_NET110MonoRuntimePackVersion>
+      <_WindowsDesktop110RuntimePackVersion>11.0.$(VersionFeature110)</_WindowsDesktop110RuntimePackVersion>
+      <_WindowsDesktop110TargetingPackVersion>11.0.$(VersionFeature110)</_WindowsDesktop110TargetingPackVersion>
+      <_AspNet110RuntimePackVersion>11.0.$(VersionFeature110)</_AspNet110RuntimePackVersion>
+      <_AspNet110TargetingPackVersion>11.0.$(VersionFeature110)</_AspNet110TargetingPackVersion>
+      <_AspNet110DefaultRuntimeFrameworkVersion>11.0.0</_AspNet110DefaultRuntimeFrameworkVersion>
 
       <_NET100RuntimePackVersion>10.0.$(VersionFeature100)</_NET100RuntimePackVersion>
       <_NET100TargetingPackVersion>10.0.$(VersionFeature100)</_NET100TargetingPackVersion>
@@ -179,8 +181,11 @@
     <PropertyGroup Condition="'$(DotNetBuildSourceOnly)' == 'true'">
       <_NET110RuntimePackVersion>$(MicrosoftNETCoreAppRuntimePackageVersion)</_NET110RuntimePackVersion>
       <_NET110TargetingPackVersion>$(MicrosoftNETCoreAppRefPackageVersion)</_NET110TargetingPackVersion>
+      <_NET110DefaultRuntimeFrameworkVersion>$(_NET110RuntimePackVersion)</_NET110DefaultRuntimeFrameworkVersion>
+      <_NET110MonoRuntimePackVersion>$(_NET110RuntimePackVersion)</_NET110MonoRuntimePackVersion>
       <_AspNet110RuntimePackVersion>$(MicrosoftAspNetCoreAppRuntimePackageVersion)</_AspNet110RuntimePackVersion>
       <_AspNet110TargetingPackVersion>$(MicrosoftAspNetCoreAppRefPackageVersion)</_AspNet110TargetingPackVersion>
+      <_AspNet110DefaultRuntimeFrameworkVersion>$(_AspNet110RuntimePackVersion)</_AspNet110DefaultRuntimeFrameworkVersion>
     </PropertyGroup>
 
     <ItemGroup>
@@ -838,7 +843,7 @@ Copyright (c) .NET Foundation. All rights reserved.
     <KnownFrameworkReference Include="Microsoft.NETCore.App"
                               TargetFramework="net11.0"
                               RuntimeFrameworkName="Microsoft.NETCore.App"
-                              DefaultRuntimeFrameworkVersion="$(_NET110RuntimePackVersion)"
+                              DefaultRuntimeFrameworkVersion="$(_NET110DefaultRuntimeFrameworkVersion)"
                               LatestRuntimeFrameworkVersion="$(_NET110RuntimePackVersion)"
                               TargetingPackName="Microsoft.NETCore.App.Ref"
                               TargetingPackVersion="$(_NET110TargetingPackVersion)"
@@ -895,7 +900,7 @@ Copyright (c) .NET Foundation. All rights reserved.
     <KnownRuntimePack Include="Microsoft.NETCore.App"
                       TargetFramework="net11.0"
                       RuntimeFrameworkName="Microsoft.NETCore.App"
-                      LatestRuntimeFrameworkVersion="$(_NET110RuntimePackVersion)"
+                      LatestRuntimeFrameworkVersion="$(_NET110MonoRuntimePackVersion)"
                       RuntimePackNamePatterns="Microsoft.NETCore.App.Runtime.Mono.**RID**"
                       RuntimePackRuntimeIdentifiers="@(Net110MonoRuntimePackRids, '%3B')"
                       RuntimePackLabels="Mono"
@@ -904,7 +909,7 @@ Copyright (c) .NET Foundation. All rights reserved.
     <KnownFrameworkReference Include="Microsoft.WindowsDesktop.App"
                               TargetFramework="net11.0"
                               RuntimeFrameworkName="Microsoft.WindowsDesktop.App"
-                              DefaultRuntimeFrameworkVersion="$(_WindowsDesktop110RuntimePackVersion)"
+                              DefaultRuntimeFrameworkVersion="11.0.0"
                               LatestRuntimeFrameworkVersion="$(_WindowsDesktop110RuntimePackVersion)"
                               TargetingPackName="Microsoft.WindowsDesktop.App.Ref"
                               TargetingPackVersion="$(_WindowsDesktop110TargetingPackVersion)"
@@ -916,7 +921,7 @@ Copyright (c) .NET Foundation. All rights reserved.
     <KnownFrameworkReference Include="Microsoft.WindowsDesktop.App.WPF"
                               TargetFramework="net11.0"
                               RuntimeFrameworkName="Microsoft.WindowsDesktop.App"
-                              DefaultRuntimeFrameworkVersion="$(_WindowsDesktop110RuntimePackVersion)"
+                              DefaultRuntimeFrameworkVersion="11.0.0"
                               LatestRuntimeFrameworkVersion="$(_WindowsDesktop110RuntimePackVersion)"
                               TargetingPackName="Microsoft.WindowsDesktop.App.Ref"
                               TargetingPackVersion="$(_WindowsDesktop110TargetingPackVersion)"
@@ -929,7 +934,7 @@ Copyright (c) .NET Foundation. All rights reserved.
     <KnownFrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms"
                               TargetFramework="net11.0"
                               RuntimeFrameworkName="Microsoft.WindowsDesktop.App"
-                              DefaultRuntimeFrameworkVersion="$(_WindowsDesktop110RuntimePackVersion)"
+                              DefaultRuntimeFrameworkVersion="11.0.0"
                               LatestRuntimeFrameworkVersion="$(_WindowsDesktop110RuntimePackVersion)"
                               TargetingPackName="Microsoft.WindowsDesktop.App.Ref"
                               TargetingPackVersion="$(_WindowsDesktop110TargetingPackVersion)"
@@ -942,7 +947,7 @@ Copyright (c) .NET Foundation. All rights reserved.
     <KnownFrameworkReference Include="Microsoft.AspNetCore.App"
                               TargetFramework="net11.0"
                               RuntimeFrameworkName="Microsoft.AspNetCore.App"
-                              DefaultRuntimeFrameworkVersion="$(_AspNet110RuntimePackVersion)"
+                              DefaultRuntimeFrameworkVersion="$(_AspNet110DefaultRuntimeFrameworkVersion)"
                               LatestRuntimeFrameworkVersion="$(_AspNet110RuntimePackVersion)"
                               TargetingPackName="Microsoft.AspNetCore.App.Ref"
                               TargetingPackVersion="$(_AspNet110TargetingPackVersion)"

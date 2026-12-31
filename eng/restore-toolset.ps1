@@ -169,10 +169,11 @@ function Get-VersionProperty([string]$propertyName, [string]$fileName = 'Version
 function Get-CurrentRuntimeToolsetSpecs() {
     $runtimeVersion = Get-VersionProperty 'MicrosoftNETCoreAppRefPackageVersion'
     $aspNetCoreVersion = Get-VersionProperty 'MicrosoftAspNetCoreAppRefPackageVersion'
-    $net110Version = Get-VersionProperty 'Net110PackageVersion' 'ManualVersions.props'
-    if ([string]::IsNullOrEmpty($net110Version)) {
-        throw 'Missing Net110PackageVersion in eng/ManualVersions.props.'
+    $net110Patch = Get-VersionProperty 'VersionFeature110' 'Versions.props'
+    if ([string]::IsNullOrEmpty($net110Patch)) {
+        throw 'Missing VersionFeature110 in eng/Versions.props.'
     }
+    $net110Version = "11.0.$net110Patch"
     $net110WorkloadPatch = Get-VersionProperty 'VersionFeature110ForWorkloads' 'Versions.props'
     if ($net110WorkloadPatch -eq '$(VersionFeature110)') {
         $net110WorkloadPatch = Get-VersionProperty 'VersionFeature110' 'Versions.props'

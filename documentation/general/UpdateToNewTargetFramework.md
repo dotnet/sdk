@@ -48,7 +48,26 @@ Capture the exact flowed `N-1` runtime and targeting pack versions for:
 
 Define version-specific properties for those values. While `N-1` is prerelease, use the
 exact available package versions. After `N-1` releases, replace temporary pins with
-`(N-1).0.$(VersionFeature...)` and remove the temporary follow-up comment.
+`(N-1).0.$(VersionFeature...)` for the packs published at that version. Keep
+`DefaultRuntimeFrameworkVersion` at the GA version, `(N-1).0.0`, so framework-dependent
+apps can still run on systems without the latest servicing release.
+
+If the corresponding `VersionFeature...` property does not exist in
+[`eng/Versions.props`](../../eng/Versions.props), add it as part of this post-release
+cutover, not at branch creation. Set it to the latest published runtime patch number
+(`0` at GA, or the released servicing patch if the cutover happens later). Monthly
+release-day updates maintain this property afterward. Confirm the exact pack versions
+are available on the configured feeds, and update downlevel test targeting packs and
+restore-toolset runtime versions together so offline tests use the advertised versions.
+When staging those servicing packs, have the
+[test SDK overlay](../../src/Layout/redist/targets/OverlaySdkOnLKG.targets) preserve
+the generated metadata for that TFM rather than replacing it with bootstrap versions.
+Keep a separate Mono runtime pack pin in
+[`eng/ManualVersions.props`](../../eng/ManualVersions.props) if the GA or servicing packs
+are missing for RIDs supported by the previous pin. This bundled metadata pin is
+independent of the workload manifest version.
+Keep source-build overrides until the matching stable targeting packs are available
+in source-build reference packages (SBRP).
 
 While `N-1` is still the current TFM, keep its generated metadata aligned with the live
 packs bundled in the SDK. Activate the frozen values only after the netN targeting packs
@@ -205,8 +224,10 @@ dependency-flow process so versions, manifests, and feeds remain consistent.
     previous-TFM runtime version entry. If net(N-1) is still prerelease, temporarily pin
     the property to the suffix of the exact flowed version (for example,
     `0-rc.1.26453.118` for `11.0.0-rc.1.26453.118`). After GA, reference the corresponding
-    `VersionFeature...` servicing property instead. Keep the previous TFM independent of
-    live netN dependency versions.
+    `VersionFeature...` servicing property instead once all required Mono and Emscripten
+    packs are published at that version. Runtime GA alone does not establish workload
+    pack availability; retain the separate workload pin if required packs are missing.
+    Keep the previous TFM independent of live netN dependency versions.
 
 Explicitly pin tests that must temporarily remain on `N-1`, and mark temporary
 transition changes with `NetTFMUpdate` so they can be found and removed later.
@@ -231,9 +252,9 @@ not the newest installed runtime, which can already be netN during this transiti
 ### 6. Unwind temporary transition changes
 
 - Re-enable or unpin tests and templates disabled during branding and runtime flow.
-- Search for and remove all temporary `NetTFMUpdate` changes.
+- Review temporary `NetTFMUpdate` changes and remove those whose prerequisites are met.
 - Remove temporary previous-TFM pins that are no longer necessary.
-- Replace exact `N-1` framework-pack pins after GA.
+- Replace exact `N-1` framework-pack pins after GA once the required stable packs are published.
 - Remove the `NetCurrent` override after the consumed Arcade SDK defines the new
   TFM, and remove temporary `N-1` live-pack assignments after netN packs flow.
   Keep source-build overrides until their separate prerequisites are met.
