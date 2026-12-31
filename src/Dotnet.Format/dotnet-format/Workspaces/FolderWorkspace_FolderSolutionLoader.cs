@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Collections.Immutable;
+using Microsoft.CodeAnalysis.Tools.Formatters;
 using Microsoft.CodeAnalysis.Tools.Utilities;
 
 namespace Microsoft.CodeAnalysis.Tools.Workspaces
@@ -32,6 +33,35 @@ namespace Microsoft.CodeAnalysis.Tools.Workspaces
                     }
 
                     projectInfos.Add(projectInfo);
+                }
+
+                var additionalFilePaths = filePaths
+                    .Where(path => FormatterUtilities.IsAdditionalFormattableFilePath(path) &&
+                        (!fileMatcher.IsDefaultInclude || !IsIgnoredAdditionalFilePath(absoluteFolderPath, path)))
+                    .ToImmutableArray();
+
+                if (!additionalFilePaths.IsEmpty)
+                {
+                    if (projectInfos.Count == 0)
+                    {
+                        var projectId = ProjectId.CreateNewId(debugName: folderPath);
+                        var projectInfo = ProjectInfo.Create(
+                            projectId,
+                            version: default,
+                            name: "AdditionalFiles.csproj",
+                            assemblyName: folderPath,
+                            LanguageNames.CSharp,
+                            filePath: folderPath,
+                            additionalDocuments: ProjectLoader.CreateDocumentInfos(projectId, additionalFilePaths))
+                            .WithAnalyzerConfigDocuments(ProjectLoader.CreateDocumentInfos(projectId, editorConfigPaths));
+                        projectInfos.Add(projectInfo);
+                    }
+                    else
+                    {
+                        var primaryProject = projectInfos[0];
+                        projectInfos[0] = primaryProject.WithAdditionalDocuments(
+                            ProjectLoader.CreateDocumentInfos(primaryProject.Id, additionalFilePaths));
+                    }
                 }
 
                 // Construct workspace from loaded project infos.
@@ -84,6 +114,37 @@ namespace Microsoft.CodeAnalysis.Tools.Workspaces
 
                     return filePaths.ToImmutable();
                 }
+            }
+
+            private static bool IsIgnoredAdditionalFilePath(string rootFolderPath, string filePath)
+            {
+                var fileName = Path.GetFileName(filePath);
+                if (fileName.Contains(".min.", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
+                var relativePath = Path.GetRelativePath(rootFolderPath, filePath);
+                var segments = relativePath.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                for (var i = 0; i < segments.Length - 1; i++)
+                {
+                    var segment = segments[i];
+                    if (string.Equals(segment, "node_modules", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(segment, "bin", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(segment, "obj", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+
+                    if (i + 1 < segments.Length - 1 &&
+                        string.Equals(segment, "wwwroot", StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(segments[i + 1], "lib", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
             }
         }
     }

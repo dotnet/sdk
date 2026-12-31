@@ -70,7 +70,7 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
                 if (document is null)
                 {
                     document = solution.GetAdditionalDocument(formattableDocuments[index]);
-                    if (document is null || !FormatterUtilities.IsRazorDocument(document))
+                    if (document is null || !FormatterUtilities.IsAdditionalFormattableDocument(document))
                     {
                         continue;
                     }

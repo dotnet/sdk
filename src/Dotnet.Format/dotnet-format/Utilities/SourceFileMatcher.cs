@@ -16,12 +16,14 @@ namespace Microsoft.CodeAnalysis.Tools.Utilities
         private readonly Matcher _matcher = new Matcher(StringComparison.OrdinalIgnoreCase);
         private readonly bool _shouldMatchAll;
 
+        public bool IsDefaultInclude { get; }
         public ImmutableArray<string> Include { get; }
         public ImmutableArray<string> Exclude { get; }
 
         private SourceFileMatcher(string[] include, string[] exclude)
         {
             _shouldMatchAll = include.Length == 0 && exclude.Length == 0;
+            IsDefaultInclude = include.Length == 0;
 
             Include = include.Length > 0
                 ? include.ToImmutableArray()

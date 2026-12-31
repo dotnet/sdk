@@ -11,9 +11,48 @@ namespace Microsoft.CodeAnalysis.Tools.Formatters
     internal static class FormatterUtilities
     {
         internal static bool IsRazorDocument(TextDocument document)
-            => document.FilePath is string filePath &&
-               (filePath.EndsWith(".razor", StringComparison.OrdinalIgnoreCase) ||
-                filePath.EndsWith(".cshtml", StringComparison.OrdinalIgnoreCase));
+            => document.FilePath is string filePath && IsRazorFilePath(filePath);
+
+        internal static bool IsRazorFilePath(string filePath)
+            => filePath.EndsWith(".razor", StringComparison.OrdinalIgnoreCase) ||
+               filePath.EndsWith(".cshtml", StringComparison.OrdinalIgnoreCase);
+
+        internal static bool IsMarkupDocument(TextDocument document)
+            => document.FilePath is string filePath && IsMarkupFilePath(filePath);
+
+        internal static bool IsMarkupFilePath(string filePath)
+            => filePath.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase) ||
+               filePath.EndsWith(".html", StringComparison.OrdinalIgnoreCase) ||
+               filePath.EndsWith(".htm", StringComparison.OrdinalIgnoreCase);
+
+        internal static bool IsStyleSheetOrScriptDocument(TextDocument document)
+            => document.FilePath is string filePath && IsStyleSheetOrScriptFilePath(filePath);
+
+        internal static bool IsStyleSheetOrScriptFilePath(string filePath)
+            => IsStyleSheetFilePath(filePath) || IsScriptFilePath(filePath);
+
+        internal static bool IsStyleSheetFilePath(string filePath)
+            => filePath.EndsWith(".css", StringComparison.OrdinalIgnoreCase) ||
+               filePath.EndsWith(".scss", StringComparison.OrdinalIgnoreCase);
+
+        internal static bool IsScriptDocument(TextDocument document)
+            => document.FilePath is string filePath && IsScriptFilePath(filePath);
+
+        internal static bool IsScriptFilePath(string filePath)
+            => filePath.EndsWith(".js", StringComparison.OrdinalIgnoreCase) ||
+               filePath.EndsWith(".jsx", StringComparison.OrdinalIgnoreCase) ||
+               filePath.EndsWith(".mjs", StringComparison.OrdinalIgnoreCase) ||
+               filePath.EndsWith(".cjs", StringComparison.OrdinalIgnoreCase) ||
+               filePath.EndsWith(".ts", StringComparison.OrdinalIgnoreCase) ||
+               filePath.EndsWith(".tsx", StringComparison.OrdinalIgnoreCase) ||
+               filePath.EndsWith(".mts", StringComparison.OrdinalIgnoreCase) ||
+               filePath.EndsWith(".cts", StringComparison.OrdinalIgnoreCase);
+
+        internal static bool IsAdditionalFormattableDocument(TextDocument document)
+            => document.FilePath is string filePath && IsAdditionalFormattableFilePath(filePath);
+
+        internal static bool IsAdditionalFormattableFilePath(string filePath)
+            => IsRazorFilePath(filePath) || IsMarkupFilePath(filePath) || IsStyleSheetOrScriptFilePath(filePath);
 
         internal static AnalyzerConfigOptions? GetAnalyzerConfigOptionsForAdditionalDocument(TextDocument document)
         {

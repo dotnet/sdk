@@ -45,8 +45,8 @@ namespace Microsoft.CodeAnalysis.Tools.Workspaces
 
         public override bool CanApplyChange(ApplyChangesKind feature)
         {
-            // Whitespace formatting should only produce document changes; no other types of changes are supported.
-            return feature == ApplyChangesKind.ChangeDocument;
+            // Whitespace formatting should only produce document or additional document changes; no other types of changes are supported.
+            return feature is ApplyChangesKind.ChangeDocument or ApplyChangesKind.ChangeAdditionalDocument;
         }
 
         protected override void ApplyDocumentTextChanged(DocumentId documentId, SourceText text)
@@ -56,6 +56,16 @@ namespace Microsoft.CodeAnalysis.Tools.Workspaces
             {
                 SaveDocumentText(documentId, document.FilePath, text, text.Encoding);
                 OnDocumentTextChanged(documentId, text, PreservationMode.PreserveValue);
+            }
+        }
+
+        protected override void ApplyAdditionalDocumentTextChanged(DocumentId documentId, SourceText text)
+        {
+            var document = CurrentSolution.GetAdditionalDocument(documentId);
+            if (document?.FilePath != null && text.Encoding != null)
+            {
+                SaveDocumentText(documentId, document.FilePath, text, text.Encoding);
+                OnAdditionalDocumentTextChanged(documentId, text, PreservationMode.PreserveValue);
             }
         }
 
