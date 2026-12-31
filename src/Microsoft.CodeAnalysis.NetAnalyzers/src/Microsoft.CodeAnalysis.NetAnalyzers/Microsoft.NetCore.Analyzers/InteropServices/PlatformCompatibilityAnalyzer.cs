@@ -578,7 +578,9 @@ namespace Microsoft.NetCore.Analyzers.InteropServices
                                     info.Version.IsGreaterThanOrEqualTo(checkVersion))
                                 {
                                     // An unsupported version above the lowest supported version is an upper bound, so the guard doesn't clear it.
-                                    RemoveUnsupportedWithLessVersion(attribute.SupportedFirst ?? checkVersion, attribute);
+                                    var lowestSupported = originalAttributes.TryGetValue(info.PlatformName, out var originalAttribute) ?
+                                        originalAttribute.SupportedFirst ?? checkVersion : checkVersion;
+                                    RemoveUnsupportedWithLessVersion(lowestSupported, attribute);
                                     attribute.SupportedFirst = null;
                                     attribute.SupportedSecond = null;
                                     RemoveOtherSupportsOnDifferentPlatforms(attributes, info.PlatformName);
