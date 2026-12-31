@@ -325,13 +325,21 @@ static bool ValidateConfiguration(string repoRoot, List<XElement> scopes, string
 
         // Flag unrecognized child elements (catches typos like <TriggerPath> instead of <TriggerPaths>)
         var knownElements = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            { "Mechanism", "TestProjects", "TriggerPaths", "RunAlways" };
+            { "AppliesTo", "Mechanism", "TestProjects", "TriggerPaths", "RunAlways" };
         foreach (var element in scope.Elements())
         {
             if (!knownElements.Contains(element.Name.LocalName))
             {
                 errors.Add($"Scope '{scopeName}' has unrecognized element <{element.Name.LocalName}>. Known elements: {string.Join(", ", knownElements)}.");
             }
+        }
+
+        var appliesTo = scope.Element("AppliesTo")?.Value?.Trim();
+        if (!string.IsNullOrEmpty(appliesTo) &&
+            !string.Equals(appliesTo, "All", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(appliesTo, "FullFramework", StringComparison.OrdinalIgnoreCase))
+        {
+            errors.Add($"Scope '{scopeName}' has unrecognized <AppliesTo> value '{appliesTo}'. Supported values: All, FullFramework.");
         }
 
         foreach (var pattern in triggerPaths)

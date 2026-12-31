@@ -47,35 +47,49 @@
     <SDKCustomTestProject Remove="Microsoft.DotNet.MSBuildSdkResolver.Tests\Microsoft.DotNet.MSBuildSdkResolver.Tests.csproj" />
   </ItemGroup>
 
-  <!-- Run the compatibility-tooling integration tests under desktop MSBuild whenever the
-       FullFramework leg runs (it's part of every PR build, so the Runtime="NET" taskhost path
-       is exercised on every PR). The default *IntegrationTests glob above already adds these
-       projects under .NETCoreApp on every leg; this entry only adds the additional
-       net472/desktop-MSBuild row. ApiDiff has no MSBuild task so it runs only under .NETCoreApp.
-
-       This row is conditioned on TestFullMSBuild=true because:
-       - net472 binaries can't be loaded on Linux/macOS, so scheduling a net472 work item
-         to those queues fails at chmod+x time on the missing native exe.
-       - The FullFramework leg sets TestFullMSBuild=true and uses a Windows queue. -->
+  <!-- When TestFullMSBuild=true (Windows x64 FullFramework leg), run only:
+       1. .NET Framework (net472) test binaries (which cannot run on the .NETCoreApp Windows leg), and
+       2. .NETCoreApp test projects that actually exercise desktop MSBuild (MSBuildCommand /
+          DOTNET_SDK_TEST_MSBUILD_PATH / FullMSBuildOnly).
+       Pure unit tests and dotnet.exe-only CLI suites never invoke desktop MSBuild and already run
+       on the Windows x64 leg, so re-running them under TestFullMSBuild=true adds no coverage.
+       On PRs, ConditionalTests.props further gates the desktop-MSBuild .NETCoreApp re-runs on
+       relevant MSBuild/SDK paths while always running the net472 test projects (CI runs all). -->
   <ItemGroup Condition="'$(TestFullMSBuild)' == 'true'">
+    <SDKCustomTestProject Remove="@(SDKCustomTestProject)" />
+
+    <!-- .NET Framework (net472) test projects.
+         ApiCompat/GenAPI integration tests also have net472 rows here so the Runtime="NET" taskhost
+         path under desktop MSBuild is exercised whenever ApiCompat runs (and always on CI).
+         ApiDiff has no MSBuild task so it runs only under .NETCoreApp on the non-FullFramework legs. -->
     <SDKCustomTestProject Include="
       Compatibility\ApiCompat\Microsoft.DotNet.ApiCompat.IntegrationTests\Microsoft.DotNet.ApiCompat.IntegrationTests.csproj;
-      Compatibility\GenAPI\Microsoft.DotNet.GenAPI.IntegrationTests\Microsoft.DotNet.GenAPI.IntegrationTests.csproj"
-                           TargetFramework="net472"
-                           RuntimeTargetFramework="net472" />
-  </ItemGroup>
-
-  <!-- When TestFullMSBuild=true, include the .NET Framework tests. .NETCoreApp tests are also executed
-       as that validates running tests with desktop msbuild. -->
-  <ItemGroup Condition="'$(TestFullMSBuild)' == 'true'">
-    <SDKCustomTestProject Include="
+      Compatibility\GenAPI\Microsoft.DotNet.GenAPI.IntegrationTests\Microsoft.DotNet.GenAPI.IntegrationTests.csproj;
       Microsoft.DotNet.MSBuildSdkResolver.Tests\Microsoft.DotNet.MSBuildSdkResolver.Tests.csproj;
       Microsoft.DotNet.TemplateLocator.Tests\Microsoft.DotNet.TemplateLocator.Tests.csproj;
       Microsoft.NET.Sdk.Publish.Tasks.Tests\Microsoft.NET.Sdk.Publish.Tasks.Tests.csproj;
       Microsoft.NET.Sdk.WorkloadManifestReader.Tests\Microsoft.NET.Sdk.WorkloadManifestReader.Tests.csproj;
       Microsoft.Win32.Msi.Tests\Microsoft.Win32.Msi.Tests.csproj"
-                           TargetFramework="net472"
-                           RuntimeTargetFramework="net472" />
+                          TargetFramework="net472"
+                          RuntimeTargetFramework="net472" />
+
+    <!-- .NETCoreApp test projects that invoke desktop MSBuild via DOTNET_SDK_TEST_MSBUILD_PATH -->
+    <SDKCustomTestProject Include="
+      Compatibility\ApiCompat\Microsoft.DotNet.PackageValidation.Tests\Microsoft.DotNet.PackageValidation.Tests.csproj;
+      dotnet.Tests\dotnet.Tests.csproj;
+      EndToEnd.Tests\EndToEnd.Tests.csproj;
+      Microsoft.NET.Build.Tests\Microsoft.NET.Build.Tests.csproj;
+      Microsoft.NET.Clean.Tests\Microsoft.NET.Clean.Tests.csproj;
+      Microsoft.NET.ILLink.Tests\Microsoft.NET.ILLink.Tests.csproj;
+      Microsoft.NET.Pack.Tests\Microsoft.NET.Pack.Tests.csproj;
+      Microsoft.NET.Publish.Tests\Microsoft.NET.Publish.Tests.csproj;
+      Microsoft.NET.Rebuild.Tests\Microsoft.NET.Rebuild.Tests.csproj;
+      Microsoft.NET.Restore.Tests\Microsoft.NET.Restore.Tests.csproj;
+      Microsoft.NET.Sdk.BlazorWebAssembly.Tests\Microsoft.NET.Sdk.BlazorWebAssembly.Tests.csproj;
+      Microsoft.NET.Sdk.Razor.Tests\Microsoft.NET.Sdk.Razor.Tests.csproj;
+      Microsoft.NET.Sdk.StaticWebAssets.Tests\Microsoft.NET.Sdk.StaticWebAssets.Tests.csproj;
+      Microsoft.NET.Sdk.Web.Tests\Microsoft.NET.Sdk.Web.Tests.csproj;
+      Microsoft.NET.ToolPack.Tests\Microsoft.NET.ToolPack.Tests.csproj" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(RunAoTTests)' == 'true'">
@@ -102,7 +116,7 @@
     <SDKCustomTestProject Update="TemplateEngine\**\*.csproj;**\Microsoft.TemplateEngine.Cli.UnitTests.csproj">
       <MethodLimitMultiplier>20</MethodLimitMultiplier>
     </SDKCustomTestProject>
-    <SDKCustomTestProject Update="**\Microsoft.DotNet.ApiCompatibility.Tests.csproj;**\Microsoft.DotNet.ApiDiff.Tests.csproj;**\Microsoft.DotNet.ApiSymbolExtensions.Tests.csproj;**\Microsoft.DotNet.GenAPI.Tests.csproj">
+    <SDKCustomTestProject Update="**\Microsoft.DotNet.ApiCompatibility.Tests.csproj;**\Microsoft.DotNet.ApiDiff.Tests.csproj;**\Microsoft.DotNet.ApiSymbolExtensions.Tests.csproj;**\Microsoft.DotNet.GenAPI.Tests.csproj;**\Microsoft.NET.Sdk.Publish.Tasks.Tests.csproj;**\Microsoft.NET.Sdk.WorkloadManifestReader.Tests.csproj">
       <MethodLimitMultiplier>10</MethodLimitMultiplier>
     </SDKCustomTestProject>
     <!-- dotnet-aot.Tests compiles the entire shared CLI parser (Parser, CliSchema, all command

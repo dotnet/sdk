@@ -35,7 +35,9 @@
          TriggerPaths: Semicolon-separated glob patterns relative to the repo root. If ANY changed
                        file matches, the scope runs. List patterns in alphabetical order.
          RunAlways:    Conditions under which the scope always runs regardless of changed files.
-                       Supported values: CI (non-PR builds). -->
+                       Supported values: CI (non-PR builds).
+         AppliesTo:    (Optional) Restricts which test legs can skip this scope.
+                       Supported values: All (default), FullFramework (only TestFullMSBuild=true). -->
   <ItemGroup>
     <ConditionalTestScope Include="CliAnalyzers">
       <Mechanism>project</Mechanism>
@@ -119,6 +121,101 @@
         template_feed/Microsoft.TemplateEngine.Authoring.Templates/**;
         test/TemplateEngine/**;
         test/TestAssets/TestPackages/TemplateEngine/**
+      </TriggerPaths>
+      <RunAlways>CI</RunAlways>
+    </ConditionalTestScope>
+
+    <!-- FullFramework-only scopes: these .NETCoreApp test projects always run on Windows x64,
+         Linux x64, and Mac arm64, and always run on Windows x64 FullFramework on CI. On PRs,
+         their desktop-MSBuild re-run under TestFullMSBuild=true is gated on MSBuild/SDK paths
+         while the net472 test binaries always run. -->
+    <ConditionalTestScope Include="FullFrameworkSdkBuild">
+      <Mechanism>project</Mechanism>
+      <AppliesTo>FullFramework</AppliesTo>
+      <TestProjects>
+        test/EndToEnd.Tests/EndToEnd.Tests.csproj;
+        test/Microsoft.NET.Build.Tests/Microsoft.NET.Build.Tests.csproj;
+        test/Microsoft.NET.Clean.Tests/Microsoft.NET.Clean.Tests.csproj;
+        test/Microsoft.NET.Pack.Tests/Microsoft.NET.Pack.Tests.csproj;
+        test/Microsoft.NET.Publish.Tests/Microsoft.NET.Publish.Tests.csproj;
+        test/Microsoft.NET.Rebuild.Tests/Microsoft.NET.Rebuild.Tests.csproj;
+        test/Microsoft.NET.Restore.Tests/Microsoft.NET.Restore.Tests.csproj;
+        test/Microsoft.NET.ToolPack.Tests/Microsoft.NET.ToolPack.Tests.csproj
+      </TestProjects>
+      <TriggerPaths>
+        build/SetupHelixEnvironment.cmd;
+        eng/print-full-msbuild-path.ps1;
+        eng/restore-toolset.ps1;
+        global.json;
+        src/Common/**;
+        src/Layout/**;
+        src/Microsoft.DotNet.ProjectTools/**;
+        src/Microsoft.Extensions.Logging.MSBuild/**;
+        src/Microsoft.Net.Sdk.Compilers.Toolset/**;
+        src/Resolvers/**;
+        src/Tasks/**;
+        src/Workloads/**;
+        test/EndToEnd.Tests/**;
+        test/Microsoft.NET.Build.Tests/**;
+        test/Microsoft.NET.Clean.Tests/**;
+        test/Microsoft.NET.Pack.Tests/**;
+        test/Microsoft.NET.Publish.Tests/**;
+        test/Microsoft.NET.Rebuild.Tests/**;
+        test/Microsoft.NET.Restore.Tests/**;
+        test/Microsoft.NET.ToolPack.Tests/**;
+        test/TestAssets/DesktopTestProjects/**
+      </TriggerPaths>
+      <RunAlways>CI</RunAlways>
+    </ConditionalTestScope>
+
+    <ConditionalTestScope Include="FullFrameworkWebSdk">
+      <Mechanism>project</Mechanism>
+      <AppliesTo>FullFramework</AppliesTo>
+      <TestProjects>
+        test/Microsoft.NET.Sdk.BlazorWebAssembly.Tests/Microsoft.NET.Sdk.BlazorWebAssembly.Tests.csproj;
+        test/Microsoft.NET.Sdk.Razor.Tests/Microsoft.NET.Sdk.Razor.Tests.csproj;
+        test/Microsoft.NET.Sdk.StaticWebAssets.Tests/Microsoft.NET.Sdk.StaticWebAssets.Tests.csproj;
+        test/Microsoft.NET.Sdk.Web.Tests/Microsoft.NET.Sdk.Web.Tests.csproj
+      </TestProjects>
+      <TriggerPaths>
+        build/SetupHelixEnvironment.cmd;
+        eng/print-full-msbuild-path.ps1;
+        global.json;
+        src/BlazorWasmSdk/**;
+        src/Common/**;
+        src/RazorSdk/**;
+        src/Resolvers/**;
+        src/StaticWebAssetsSdk/**;
+        src/Tasks/Common/**;
+        src/Tasks/Microsoft.NET.Build.Tasks/**;
+        src/WasmSdk/**;
+        src/WebSdk/**;
+        test/Microsoft.NET.Sdk.BlazorWebAssembly.Tests/**;
+        test/Microsoft.NET.Sdk.Razor.Tests/**;
+        test/Microsoft.NET.Sdk.StaticWebAssets.Tests/**;
+        test/Microsoft.NET.Sdk.Web.Tests/**;
+        test/TestAssets/WasmOverride/**
+      </TriggerPaths>
+      <RunAlways>CI</RunAlways>
+    </ConditionalTestScope>
+
+    <ConditionalTestScope Include="FullFrameworkDotnetCli">
+      <Mechanism>project</Mechanism>
+      <AppliesTo>FullFramework</AppliesTo>
+      <TestProjects>test/dotnet.Tests/dotnet.Tests.csproj</TestProjects>
+      <TriggerPaths>
+        build/SetupHelixEnvironment.cmd;
+        eng/print-full-msbuild-path.ps1;
+        global.json;
+        src/Cli/dotnet/Commands/Package/List/**;
+        src/Resolvers/**;
+        src/Tasks/Common/**;
+        src/Tasks/Microsoft.NET.Build.Tasks/**;
+        test/dotnet.Tests/CommandTests/Build/**;
+        test/dotnet.Tests/CommandTests/MSBuild/**;
+        test/dotnet.Tests/CommandTests/Package/List/**;
+        test/dotnet.Tests/GivenThatICareAboutVBApps.cs;
+        test/dotnet.Tests/GivenThatWeWantToBeBackwardsCompatibleWith1xProjects.cs
       </TriggerPaths>
       <RunAlways>CI</RunAlways>
     </ConditionalTestScope>
