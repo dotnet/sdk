@@ -55,7 +55,7 @@ So the host has to pass the versioned SDK directory in.
   process-local - unlike an environment variable it is not inherited by child
   processes.
 - **Read.** In-repo code reads `SdkPaths.SdkDirectory` (in
-  `Microsoft.DotNet.Cli.Utils`), which resolves the `Microsoft.DotNet.Sdk.Root`
+  `Microsoft.DotNet.Cli.CoreUtils`), which resolves the `Microsoft.DotNet.Sdk.Root`
   AppContext value -> the SDK assembly directory -> `AppContext.BaseDirectory` (once,
   cached). Out-of-repo code (MSBuild tasks, NuGet, the runtime) reads the
   `Microsoft.DotNet.Sdk.Root` AppContext value first, else its existing BCL logic. The
@@ -72,6 +72,13 @@ So the host has to pass the versioned SDK directory in.
 The same forwarding code is shared by both CLIs and therefore consistently uses
 `SdkPaths.SdkDirectory`; this remains equivalent to `AppContext.BaseDirectory` in
 the normal managed SDK layout.
+
+`MSBuildForwardingAppWithoutLogging` uses this directory to select `MSBuild.dll`.
+It does not generate `MSBuildSDKsPath` or `MSBuildExtensionsPath` environment
+variables. MSBuild discovers these locations from its toolset unless the caller
+supplies explicit overrides. `DOTNET_HOST_PATH` still identifies the .NET host.
+See [MSBuild SDK-location discovery](../../../documentation/project-docs/developer-guide.md#msbuild-sdk-location-discovery)
+for inherited-override limitations and test-environment requirements.
 
 ## Testing
 

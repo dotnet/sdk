@@ -217,7 +217,8 @@ internal static class CommonOptions
                 string? configuration = Environment.GetEnvironmentVariable("Configuration");
                 return string.IsNullOrWhiteSpace(configuration) ? null : configuration;
             }
-        }.ForwardAsSingle(o => $"--property:Configuration={o}");
+        }.ForwardAsSingle(o => $"--property:Configuration={o}")
+         .ForwardDefaultFirst();
 
     public static Option<string> CreateVersionSuffixOption() =>
         new Option<string>("--version-suffix")

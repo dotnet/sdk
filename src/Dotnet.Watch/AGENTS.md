@@ -38,6 +38,13 @@ Reload).
   named-pipe protocol; Blazor WASM uses JSON over WebSocket. Each protocol has its
   own `HotReloadClient` subclass (e.g. `DefaultHotReloadClient`,
   `WebAssemblyHotReloadClient`); a new app model may need its own implementation.
+- **Hot Reload diagnostics reach app handlers and browser tools.** The
+  [agent](HotReloadAgent/MetadataUpdateHandlerInvoker.cs) calls the optional static
+  `ReportDiagnostics(IReadOnlyList<(string message, int kind)> diagnostics)` method
+  on `MetadataUpdateHandler` types. An empty list clears prior diagnostics. The
+  [named-pipe client and agent](HotReloadAgent.PipeRpc/NamedPipeContract.cs) ship together;
+  keep their diagnostic payload aligned. The browser receives the same messages as
+  JSON; Blazor WebAssembly does not invoke the app handler.
 - **The browser-tools provider owns the browser protocol and replay
   state.** Its fixed `/_framework/dotnet-browser-tools` endpoints live under
   [`HotReloadClient/Web`](HotReloadClient/Web) and are reduced to `connect` (WebSocket)
