@@ -462,6 +462,8 @@ The build pipeline is extensible through `GenerateComputedBuildStaticWebAssets` 
 
 `.razor.css` files → compute unique scope identifiers → rewrite CSS selectors with scope attributes → concatenate into a single bundle (`{ProjectName}.styles.css`). The bundle becomes a `Computed` asset.
 
+[`RewriteCss`](Tasks/ScopedCss/RewriteCss.cs) uses the [CSS parser source](Tasks/ScopedCss/CssParser) compiled into the Static Web Assets tasks assembly. The source and [regression tests](../../test/Microsoft.NET.Sdk.StaticWebAssets.Tests/StaticWebAssets/CssParser) came from [dotnet/cssparser at `0d596117`](https://github.com/dotnet/cssparser/tree/0d59611784841735a7778a67aa6e9d8d000c861f) under the [MIT license](Tasks/ScopedCss/CssParser/LICENSE.txt). Parser fixes and tests now belong in the SDK, not the archived repository.
+
 ### JS Modules (`Microsoft.NET.Sdk.StaticWebAssets.JSModules.targets`)
 
 `.razor.js` files collocated with components → resolve as JS initializer modules → generate a JSON manifest listing all modules. The manifest becomes a `Computed` asset that the Blazor runtime reads at startup.

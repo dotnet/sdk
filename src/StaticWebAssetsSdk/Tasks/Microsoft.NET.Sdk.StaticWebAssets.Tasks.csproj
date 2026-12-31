@@ -38,7 +38,6 @@
     <PackageReference Include="Microsoft.Build.Framework" ExcludeAssets="Runtime" />
     <PackageReference Include="Microsoft.Build.Utilities.Core" ExcludeAssets="Runtime" />
     <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" />
-    <PackageReference Include="Microsoft.Css.Parser" />
   </ItemGroup>
 
   <ItemGroup>
@@ -49,6 +48,10 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Microsoft.NET.Sdk.Razor.Tests" />
     <InternalsVisibleTo Include="Microsoft.NET.Sdk.StaticWebAssets.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Update="ScopedCss\CssParser\Resource.resx" GenerateSource="true" ClassName="Microsoft.Css.Parser.Resource" ManifestResourceName="Microsoft.Css.Parser.Resource" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFrameworkIdentifier)' == '.NETFramework'">
@@ -79,18 +82,6 @@
     </ItemGroup>
 
     <Copy SourceFiles="@(_FileSystemGlobbingContent)" DestinationFiles="@(_FileSystemGlobbingContent->'$(PackageLayoutOutputPath)%(TargetPath)')" SkipUnchangedFiles="true">
-      <Output TaskParameter="DestinationFiles" ItemName="FileWrites" />
-    </Copy>
-  </Target>
-
-  <Target Name="CopyCssParser" BeforeTargets="PrepareAdditionalFilesToLayout" AfterTargets="ResolveReferences" Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp'">
-    <ItemGroup>
-      <_CssParser Include="@(ReferencePath-&gt;WithMetadataValue('NuGetPackageId', 'Microsoft.Css.Parser'))" />
-      <_CssParserContent Include="@(_CssParser)" TargetPath="tasks\$(TargetFramework)\%(_CssParser.Filename)%(_CssParser.Extension)" />
-      <AdditionalContent Include="@(_CssParser)" PackagePath="tasks\$(TargetFramework)" />
-    </ItemGroup>
-
-    <Copy SourceFiles="@(_CssParserContent)" DestinationFiles="@(_CssParserContent->'$(PackageLayoutOutputPath)%(TargetPath)')" SkipUnchangedFiles="true">
       <Output TaskParameter="DestinationFiles" ItemName="FileWrites" />
     </Copy>
   </Target>

@@ -1,0 +1,5 @@
+[*.cs]
+# Retain the imported source style so the tests can be compared with their original revision.
+file_header_template = Copyright (c) Microsoft Corporation.\nLicensed under the MIT License. See License.txt in the project root for license information.
+dotnet_diagnostic.IDE0005.severity = suggestion
+dotnet_diagnostic.IDE0161.severity = suggestion

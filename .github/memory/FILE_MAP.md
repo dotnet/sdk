@@ -53,6 +53,7 @@ Important root files:
 | [`src/RazorSdk`](../../src/RazorSdk) | Razor SDK props, targets, tasks, and tool. | Layers on core SDK and Roslyn/Razor artifacts; consumed by redist and Razor tests. |
 | [`src/WebSdk`](../../src/WebSdk) | Web, Worker, ProjectSystem, and Publish SDK layers. | Layers on core/Razor/static-web-asset behavior; consumed by redist and Web SDK tests. |
 | [`src/StaticWebAssetsSdk`](../../src/StaticWebAssetsSdk) | Static web asset discovery, manifests, compression, endpoints, publish, and pack logic. | Integrates Web/Razor/Blazor builds; consumed by redist and SWA tests. |
+| [`src/StaticWebAssetsSdk/Tasks/ScopedCss/CssParser`](../../src/StaticWebAssetsSdk/Tasks/ScopedCss/CssParser) | CSS parser for scoped selector rewriting. | Compiled into the Static Web Assets tasks assembly and used by [`RewriteCss`](../../src/StaticWebAssetsSdk/Tasks/ScopedCss/RewriteCss.cs). |
 | [`src/BlazorWasmSdk`](../../src/BlazorWasmSdk), [`src/WasmSdk`](../../src/WasmSdk) | Blazor WebAssembly and general WebAssembly SDK tasks, targets, and tools. | Integrate runtime/workload packs; consumed by redist and WASM tests. |
 | [`src/Containers`](../../src/Containers) | Container publish tasks, image construction, registry integration, and packaging. | Imported by core `Sdk.targets`; consumed by redist and container tests. |
 | [`src/Dotnet.Watch`](../../src/Dotnet.Watch) | `dotnet watch`, hot reload, browser-tools provider/forwarding, and Aspire integration. | Integrates CLI, Roslyn, MSBuild, and ASP.NET assets; bundled by redist. |

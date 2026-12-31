@@ -1,0 +1,19 @@
+[*.cs]
+# Retain the imported source style so the parser can be compared with its original revision.
+file_header_template = Copyright (c) Microsoft Corporation.\nLicensed under the MIT License. See License.txt in the project root for license information.
+dotnet_diagnostic.IDE0005.severity = suggestion
+dotnet_diagnostic.IDE0031.severity = suggestion
+dotnet_diagnostic.IDE0161.severity = suggestion
+dotnet_diagnostic.CA1822.severity = suggestion
+dotnet_diagnostic.CA1834.severity = suggestion
+dotnet_diagnostic.CA1840.severity = suggestion
+
+[Document/CssTreeIncrementalParse.cs]
+# These methods are only called when incremental parsing diagnostics are enabled.
+dotnet_diagnostic.IDE0051.severity = suggestion
+
+[{Tokens/CssToken.cs,TreeItems/Stylesheet.cs,TreeItems/PropertyValues/PropertyValueHelpers.cs,Utilities/GapBuffer.cs}]
+# The suggested APIs are not available in .NET Framework.
+dotnet_diagnostic.CA1512.severity = suggestion
+dotnet_diagnostic.CA1845.severity = suggestion
+dotnet_diagnostic.CA1847.severity = suggestion

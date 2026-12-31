@@ -27,7 +27,6 @@
     This is needed to ensure that the assembly reference to M.C.C in rzc.dll always matches what is available in
     `Roslyn/bincore` for our consolidate loading logic. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
-    <PackageReference Include="Microsoft.Css.Parser" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Razor.Extensions.Tooling.Internal"
       ReferenceOutputAssembly="false"
       SkipGetTargetFrameworkProperties="true"/>

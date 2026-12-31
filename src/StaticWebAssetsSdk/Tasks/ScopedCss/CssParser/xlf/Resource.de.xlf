@@ -1,0 +1,232 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="1.2" xsi:schemaLocation="urn:oasis:names:tc:xliff:document:1.2 xliff-core-1.2-transitional.xsd">
+  <file datatype="xml" source-language="en" target-language="de" original="../Resource.resx">
+    <body>
+      <trans-unit id="ParseErrorType_AtDirectiveNameMissing">
+        <source>Unrecognized '@' block type.</source>
+        <target state="new">Unrecognized '@' block type.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_AtDirectiveSemicolonMissing">
+        <source>Expected a semicolon (';') to end the current @ block.</source>
+        <target state="new">Expected a semicolon (';') to end the current @ block.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_AttributeSelectorCloseBracketMissing">
+        <source>Expected a close bracket (']') in the attribute selector.</source>
+        <target state="new">Expected a close bracket (']') in the attribute selector.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_AttributeSelectorElementMissing">
+        <source>Expected an element name in the attribute selector.</source>
+        <target state="new">Expected an element name in the attribute selector.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_AttributeSelectorOperationMissing">
+        <source>Expected a comparison operator between the name and value in the attribute selector.</source>
+        <target state="new">Expected a comparison operator between the name and value in the attribute selector.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_AttributeSelectorValueMissing">
+        <source>Expected a value string after the operator in the attribute selector.</source>
+        <target state="new">Expected a value string after the operator in the attribute selector.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_ClassNameMissing">
+        <source>Missing a class name after the dot ('.').</source>
+        <target state="new">Missing a class name after the dot ('.').</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_CloseBraceMismatch">
+        <source>The closing brace doesn't match an opening brace.</source>
+        <target state="new">The closing brace doesn't match an opening brace.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_CloseCommentMissing">
+        <source>The comment is unclosed, '*/' expected.</source>
+        <target state="new">The comment is unclosed, '*/' expected.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_CloseCurlyBraceMissing">
+        <source>The block is unclosed, '}' expected.</source>
+        <target state="new">The block is unclosed, '}' expected.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_CloseFunctionBraceMissing">
+        <source>The function arguments are unclosed, ')' expected.</source>
+        <target state="new">The function arguments are unclosed, ')' expected.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_CloseQuoteMissing">
+        <source>Missing a closing quote for the string value.</source>
+        <target state="new">Missing a closing quote for the string value.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_ColonMissingInDeclaration">
+        <source>Missing a colon (':') between the property and value in the "(property) : (value)" declaration.</source>
+        <target state="new">Missing a colon (':') between the property and value in the "(property) : (value)" declaration.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_CustomPropertyNameExpected">
+        <source>Expected a custom property name (prefixed with '--').</source>
+        <target state="new">Expected a custom property name (prefixed with '--').</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_DeclarationExpected">
+        <source>Expected a "(property) : (value)" declaration.</source>
+        <target state="new">Expected a "(property) : (value)" declaration.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_EncodingMissing">
+        <source>Missing a character encoding string after the "@charset".</source>
+        <target state="new">Missing a character encoding string after the "@charset".</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_FunctionArgumentCommaMissing">
+        <source>Missing a comma between function arguments.</source>
+        <target state="new">Missing a comma between function arguments.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_FunctionArgumentMissing">
+        <source>Missing a function argument.</source>
+        <target state="new">Missing a function argument.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_IdMissing">
+        <source>Missing an identifier name after the '#'.</source>
+        <target state="new">Missing an identifier name after the '#'.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_ImportantMissing">
+        <source>Missing "important" after the '!'.</source>
+        <target state="new">Missing "important" after the '!'.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_KeyFrameBlockNameMissing">
+        <source>Missing a name after "@keyframes".</source>
+        <target state="new">Missing a name after "@keyframes".</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_KeyFramesSelectorExpected">
+        <source>Expected a keyframes selector.</source>
+        <target state="new">Expected a keyframes selector.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_MediaExpressionExpected">
+        <source>Expected a media expression.</source>
+        <target state="new">Expected a media expression.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_MediaTypeMissing">
+        <source>Missing a media type.</source>
+        <target state="new">Missing a media type.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_OpenCurlyBraceMissing">
+        <source>Missing an opening brace ('{').</source>
+        <target state="new">Missing an opening brace ('{').</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_OpenCurlyBraceMissingForRule">
+        <source>Missing an opening brace ('{') after the selector in the style rule.</source>
+        <target state="new">Missing an opening brace ('{') after the selector in the style rule.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_PropertyNameMissing">
+        <source>Missing a property name before the colon (':') in the "(property) : (value)" declaration.</source>
+        <target state="new">Missing a property name before the colon (':') in the "(property) : (value)" declaration.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_PropertyValueExpected">
+        <source>Unexpected character sequence in property value.</source>
+        <target state="new">Unexpected character sequence in property value.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_PropertyValueMissing">
+        <source>Missing a property value in the "(property) : (value)" declaration.</source>
+        <target state="new">Missing a property value in the "(property) : (value)" declaration.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_PseudoClassNameMissing">
+        <source>Missing a pseudo-class name after the ':'.</source>
+        <target state="new">Missing a pseudo-class name after the ':'.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_PseudoElementNameMissing">
+        <source>Missing a pseudo-element name after the '::'.</source>
+        <target state="new">Missing a pseudo-element name after the '::'.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_SelectorAfterCombineOperatorMissing">
+        <source>Missing a selector after a combinator in the style rule.</source>
+        <target state="new">Missing a selector after a combinator in the style rule.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_SelectorAfterCommaMissing">
+        <source>Missing a selector after the comma (',') in a selector group.</source>
+        <target state="new">Missing a selector after the comma (',') in a selector group.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_SelectorBeforeCombineOperatorMissing">
+        <source>Missing a selector before a combinator in the style rule.</source>
+        <target state="new">Missing a selector before a combinator in the style rule.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_SelectorBeforeCommaMissing">
+        <source>Missing a selector before the comma (',') in a selector group.</source>
+        <target state="new">Missing a selector before the comma (',') in a selector group.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_SelectorBeforeRuleBlockMissing">
+        <source>Missing a selector in the style rule.</source>
+        <target state="new">Missing a selector in the style rule.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_SimpleSelectorExpected">
+        <source>Expected a selector for the style rule.</source>
+        <target state="new">Expected a selector for the style rule.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_UnexpectedAtDirective">
+        <source>Unexpected '@' block in the style rule.</source>
+        <target state="new">Unexpected '@' block in the style rule.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_UnexpectedBangInProperty">
+        <source>Unexpected '!' after the property value. Only one '!' is allowed.</source>
+        <target state="new">Unexpected '!' after the property value. Only one '!' is allowed.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_UnexpectedBangInSelector">
+        <source>Unexpected '!' in the selector value. Only one '!' is allowed.</source>
+        <target state="new">Unexpected '!' in the selector value. Only one '!' is allowed.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_UnexpectedMediaQueryToken_Block">
+        <source>Expected a media query or opening brace ('{').</source>
+        <target state="new">Expected a media query or opening brace ('{').</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_UnexpectedMediaQueryToken_Line">
+        <source>Expected a media query or semicolon (';').</source>
+        <target state="new">Expected a media query or semicolon (';').</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_UnexpectedToken">
+        <source>Unexpected character sequence.</source>
+        <target state="new">Unexpected character sequence.</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_UrlImportMissing">
+        <source>Missing a URL after "@import".</source>
+        <target state="new">Missing a URL after "@import".</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+      <trans-unit id="ParseErrorType_UrlNamespaceMissing">
+        <source>Missing a namespace definition after "@namespace".</source>
+        <target state="new">Missing a namespace definition after "@namespace".</target>
+        <note>Describes a CSS parsing error in a tooltip or error list.</note>
+      </trans-unit>
+    </body>
+  </file>
+</xliff>
