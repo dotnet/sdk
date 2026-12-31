@@ -307,6 +307,20 @@ The task uses the runtime graph (`RuntimeGraphPath`) to find the best matching R
 
 ### Version Selection
 
+Targeting pack versions follow this precedence:
+1. `TargetingPackVersion` metadata on the `FrameworkReference` item
+2. `RuntimeFrameworkVersion` metadata on the `FrameworkReference` item
+3. `RuntimeFrameworkVersion` MSBuild property
+4. `TargetingPackVersion` metadata on the `KnownFrameworkReference` item
+
+Steps 2 and 3 apply only to .NET 6 or later when there is a matching `FrameworkReference` item
+and the known framework reference produces a shared runtime framework. Older .NET versions
+and references without a shared runtime framework (such as `NETStandard.Library` and copy-local
+Windows SDK packs) keep their known targeting-pack versions unless `TargetingPackVersion` is
+explicitly overridden. An entry without a matching `FrameworkReference` reuses the version
+selected by a direct reference with the same `TargetingPackName`, if there is one; otherwise,
+it keeps its known targeting-pack version.
+
 Runtime framework versions follow this precedence:
 1. `RuntimeFrameworkVersion` metadata on `FrameworkReference` item
 2. `RuntimeFrameworkVersion` MSBuild property
