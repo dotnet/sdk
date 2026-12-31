@@ -246,6 +246,54 @@ namespace Microsoft.NET.Sdk.StaticWebAssets.Tests
         }
 
         [TestMethod]
+        public void Publish_CompressesOnlyWithZstandard_WhenDefaultFormatsAreDisabled()
+        {
+            ProjectDirectory = CreateAspNetSdkTestAsset("RazorAppWithP2PReference")
+                .WithProjectChanges(document => document.Descendants("PropertyGroup")
+                    .First()
+                    .Add(
+                        new XElement("EnableDefaultCompressionFormats", "false"),
+                        new XElement("PublishCompressionFormats", "zstd")));
+
+            var publish = CreatePublishCommand(ProjectDirectory, "AppWithP2PReference");
+            ExecuteCommand(publish).Should().Pass();
+
+            var intermediateOutputPath = publish.GetIntermediateDirectory(DefaultTfm, "Debug").ToString();
+            var manifest = StaticWebAssetsManifest.FromJsonBytes(File.ReadAllBytes(Path.Combine(intermediateOutputPath, "staticwebassets.publish.json")));
+
+            var compressedAssets = manifest.Assets.Where(a => a.AssetTraitName == "Content-Encoding").ToArray();
+            compressedAssets.Should().NotBeEmpty();
+            compressedAssets.Should().OnlyContain(a => a.AssetTraitValue == "zstd");
+        }
+
+        [TestMethod]
+        public void Build_CompressesAssetsWithZstandard_WhenBuildFormatIsZstd()
+        {
+            ProjectDirectory = CreateAspNetSdkTestAsset("RazorAppWithP2PReference")
+                .WithProjectChanges(document => document.Descendants("PropertyGroup")
+                    .First()
+                    .Add(new XElement("BuildCompressionFormats", "zstd")));
+
+            var build = CreateBuildCommand(ProjectDirectory, "AppWithP2PReference");
+            ExecuteCommand(build).Should().Pass();
+
+            var intermediateOutputPath = build.GetIntermediateDirectory(DefaultTfm, "Debug").ToString();
+            var manifest = StaticWebAssetsManifest.FromJsonBytes(File.ReadAllBytes(Path.Combine(intermediateOutputPath, "staticwebassets.build.json")));
+
+            var zstdAssets = manifest.Assets.Where(a => a.AssetTraitName == "Content-Encoding" && a.AssetTraitValue == "zstd").ToArray();
+            zstdAssets.Should().NotBeEmpty();
+
+            foreach (var zstdAsset in zstdAssets)
+            {
+                new FileInfo(zstdAsset.Identity).Should().Exist();
+
+                var endpoints = manifest.Endpoints.Where(e => e.AssetFile == zstdAsset.Identity).ToArray();
+                endpoints.Should().NotBeEmpty();
+                endpoints.Should().OnlyContain(e => e.ResponseHeaders.Any(h => h.Name == "Content-Encoding" && h.Value == "zstd"));
+            }
+        }
+
+        [TestMethod]
         public void Publish_DoesNotCompressWithZstandard_WhenTargetingNet8()
         {
             ProjectDirectory = CreateAspNetSdkTestAsset("RazorComponentApp")
