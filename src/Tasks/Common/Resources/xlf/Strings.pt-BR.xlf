@@ -862,9 +862,9 @@ The following are names of parameters or literal values and should not be transl
         <note>{StrBegins="NETSDK1129: "}</note>
       </trans-unit>
       <trans-unit id="ReadyToRunCompilationFailed">
-        <source>NETSDK1096: Optimizing assemblies for performance failed. You can either exclude the failing assemblies from being optimized, or set the PublishReadyToRun property to false.</source>
-        <target state="translated">NETSDK1096: falha ao otimizar assemblies para desempenho. Você pode impedir que os assemblies com falha sejam otimizados ou definir a propriedade PublishReadyToRun como false.</target>
-        <note>{StrBegins="NETSDK1096: "}</note>
+        <source>NETSDK1096: Optimizing assemblies for performance failed. Affected binaries: {0}. You can either exclude the failing assemblies from being optimized, or set the PublishReadyToRun property to false.</source>
+        <target state="new">NETSDK1096: Optimizing assemblies for performance failed. Affected binaries: {0}. You can either exclude the failing assemblies from being optimized, or set the PublishReadyToRun property to false.</target>
+        <note>{StrBegins="NETSDK1096: "}{Locked="{0}"} {0} is a list of file names, which may include a composite image.</note>
       </trans-unit>
       <trans-unit id="ReadyToRunCompilationHasWarnings_Info">
         <source>Some ReadyToRun compilations emitted warnings, indicating potential missing dependencies. Missing dependencies could potentially cause runtime failures. To show the warnings, set the PublishReadyToRunShowWarnings property to true.</source>
