@@ -78,7 +78,8 @@ Copyright (c) .NET Foundation. All rights reserved.
   <Import Project="$(MSBuildThisFileDirectory)..\..\Microsoft.NET.Sdk.Razor\targets\Microsoft.NET.Sdk.Razor.BeforeCommon.targets" Condition="'$(UsingMicrosoftNETSdkRazor)' == 'true'" />
 
   <!-- Resolve the legacy alias after the publish profile and before Blazor or workload defaults. -->
-  <PropertyGroup Condition="'$(UsingMicrosoftNETSdkWebAssembly)' == 'true' and '$(RuntimeIdentifier)' == 'browser-wasm' and
+  <PropertyGroup Condition="'$(UsingMicrosoftNETSdkWebAssembly)' == 'true' and
+                            ('$(RuntimeIdentifier)' == 'browser-wasm' or '$(RuntimeIdentifier)' == 'browser-threads-wasm') and
                             '$(UseMonoRuntime)' == 'false' and '$(PublishAot)' != 'true' and '$(TargetFrameworkVersion)' != '' and
                             $([MSBuild]::VersionGreaterThanOrEquals('$(TargetFrameworkVersion)', '12.0'))">
     <_WasmUseUnifiedEventSourceSupport>true</_WasmUseUnifiedEventSourceSupport>

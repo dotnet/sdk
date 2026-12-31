@@ -132,6 +132,38 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
 
         [TestMethod]
         [CoreMSBuildOnly]
+        [DataRow("", "", "true", "true")]
+        [DataRow("false", "", "false", "")]
+        [DataRow("true", "false", "false", "")]
+        public void ThreadedBrowser_ResolvesEventSourceSupport(string enableDiagnostics, string eventSourceSupport,
+            string expectedEventSourceSupport, string expectedIsDefault)
+        {
+            var testInstance = CreateAspNetSdkTestAsset("VanillaWasm", identifier: $"{enableDiagnostics}_{eventSourceSupport}");
+            var arguments = new List<string>
+            {
+                "-p:TargetFramework=net12.0",
+                "-p:RuntimeIdentifier=browser-threads-wasm",
+                $"-p:EnableDiagnostics={enableDiagnostics}",
+                "-getProperty:EventSourceSupport,_WasmEventSourceSupportIsDefault"
+            };
+            if (eventSourceSupport != "")
+            {
+                arguments.Add($"-p:EventSourceSupport={eventSourceSupport}");
+            }
+
+            var result = new DotnetCommand(Log, "msbuild")
+                .WithWorkingDirectory(testInstance.TestRoot)
+                .Execute(arguments.ToArray());
+            result.Should().Pass();
+
+            using var document = JsonDocument.Parse(result.StdOut!);
+            var properties = document.RootElement.GetProperty("Properties");
+            properties.GetProperty("EventSourceSupport").GetString().Should().Be(expectedEventSourceSupport);
+            properties.GetProperty("_WasmEventSourceSupportIsDefault").GetString().Should().Be(expectedIsDefault);
+        }
+
+        [TestMethod]
+        [CoreMSBuildOnly]
         [DataRow(null, false, "true", "true")]
         [DataRow("false", false, "false", "false")]
         // Setting the property from the project body must take effect (dotnet/sdk#55489): the defaults are
