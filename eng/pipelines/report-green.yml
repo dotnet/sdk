@@ -18,6 +18,8 @@ pr:
     - .vscode/*
     - documentation/*
     - '**/*.md'
+    # '**/*.md' doesn't match files at the repository root (e.g. AGENTS.md).
+    - '*.md'
     - CODE-OF-CONDUCT.md
     - CODEOWNERS
     - LICENSE.TXT
