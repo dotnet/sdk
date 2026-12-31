@@ -30,9 +30,11 @@
       <_CurrentMechanism>%(ConditionalTestScope.Mechanism)</_CurrentMechanism>
       <_ShouldSkip Condition="'$(_CurrentMechanism)' == 'project' and ('$(_NormalizedSkippedScopes)' == '__all__' or $([System.String]::Concat(';','$(_NormalizedSkippedScopes)',';').Contains(';$(_CurrentScope);')))">true</_ShouldSkip>
       <_ShouldSkip Condition="'$(_ShouldSkip)' != 'true'">false</_ShouldSkip>
-      <!-- Prepend $(RepoRoot) to each semicolon-separated relative path for glob resolution.
+      <!-- Normalize whitespace around semicolons and ends so multi-line <TestProjects> values work,
+           then prepend $(RepoRoot) to each semicolon-separated relative path for glob resolution.
            Replace() escapes semicolons internally, so Unescape restores them for item splitting. -->
-      <_AbsoluteTestProjects Condition="'$(_ShouldSkip)' == 'true'">$(RepoRoot)$(_CurrentTestProjects.Replace(';',';$(RepoRoot)'))</_AbsoluteTestProjects>
+      <_NormalizedTestProjects Condition="'$(_ShouldSkip)' == 'true'">$([System.Text.RegularExpressions.Regex]::Replace($([System.Text.RegularExpressions.Regex]::Replace('$(_CurrentTestProjects)', '[\s;]*;[\s;]*', ';')), '^\s*;*|;*\s*$', ''))</_NormalizedTestProjects>
+      <_AbsoluteTestProjects Condition="'$(_ShouldSkip)' == 'true'">$(RepoRoot)$(_NormalizedTestProjects.Replace(';',';$(RepoRoot)'))</_AbsoluteTestProjects>
       <_AbsoluteTestProjects Condition="'$(_ShouldSkip)' == 'true'">$([MSBuild]::Unescape('$(_AbsoluteTestProjects)'))</_AbsoluteTestProjects>
     </PropertyGroup>
     <ItemGroup Condition="'$(_ShouldSkip)' == 'true'">
