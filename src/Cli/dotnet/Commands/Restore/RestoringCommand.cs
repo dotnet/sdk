@@ -127,7 +127,14 @@ public class RestoringCommand : MSBuildForwardingApp
             return null;
         }
 
-        // otherwise, we know we are creating a separate restore command.
+        return CreateSeparateRestoreCommand(msbuildArgs, msbuildPath, services);
+    }
+
+    internal static MSBuildForwardingApp CreateSeparateRestoreCommand(
+        MSBuildArgs msbuildArgs,
+        string? msbuildPath,
+        CommandServices services)
+    {
         // we don't set the 'restore properties' of the MSBuildArgs, because
         // we are running a separate restore command - it can just use 'properties' instead.
         (var newArgumentsToAdd, var existingArgumentsToForward) = ProcessForwardedArgumentsForSeparateRestore(msbuildArgs);

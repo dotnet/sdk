@@ -155,7 +155,7 @@ public class RunCommand
             using var selector = ProjectFileFullPath is not null
                 ? new RunCommandSelector(ProjectFileFullPath, Interactive, MSBuildArgs, EnvironmentVariables, commandName: "dotnet run", logger)
                 : null;
-            if (selector is not null && !TrySelectTargetFrameworkAndDeviceIfNeeded(selector))
+            if (selector is not null && !TrySelectTargetFrameworkAndDeviceIfNeeded(selector, cancellationToken))
             {
                 // If --list-devices was specified, this is a successful exit
                 return ListDevices ? 0 : 1;
@@ -287,8 +287,9 @@ public class RunCommand
     /// the project after framework selection to get the correct device list.
     /// </summary>
     /// <param name="selector">The RunCommandSelector instance to use for selection</param>
+    /// <param name="cancellationToken">Cancellation token for an implicit restore</param>
     /// <returns>True if we can continue, false if we should exit</returns>
-    private bool TrySelectTargetFrameworkAndDeviceIfNeeded(RunCommandSelector selector)
+    private bool TrySelectTargetFrameworkAndDeviceIfNeeded(RunCommandSelector selector, CancellationToken cancellationToken)
     {
         var globalProperties = CommonRunHelpers.GetGlobalPropertiesFromArgs(MSBuildArgs);
 
@@ -310,7 +311,8 @@ public class RunCommand
 
         if (!ListDevices && hasFramework && hasDevice)
         {
-            // Both framework and device are pre-specified
+            // Device discovery can be skipped, but deployment targets may come from NuGet.
+            RestoreDeviceTargetsIfNeeded(selector, cancellationToken);
             return true;
         }
 
@@ -329,6 +331,8 @@ public class RunCommand
             selector.InvalidateGlobalProperties(properties);
         }
 
+        RestoreDeviceTargetsIfNeeded(selector, cancellationToken);
+
         // Step 2: Check if device is now pre-specified after framework selection
         if (!ListDevices && hasDevice)
         {
@@ -339,11 +343,13 @@ public class RunCommand
         // Step 3: Select device if needed
         if (selector.TrySelectDevice(
             ListDevices,
-            NoRestore,
+            NoRestore || _restoreDoneForDeviceSelection,
             out string? selectedDevice,
             out string? runtimeIdentifier,
-            out _restoreDoneForDeviceSelection))
+            out bool restoreWasPerformed))
         {
+            _restoreDoneForDeviceSelection |= restoreWasPerformed;
+
             // If a device was selected (either by user or by prompt), apply it to MSBuildArgs
             if (selectedDevice is not null)
             {
@@ -370,6 +376,28 @@ public class RunCommand
         }
 
         return false;
+    }
+
+    private void RestoreDeviceTargetsIfNeeded(RunCommandSelector selector, CancellationToken cancellationToken)
+    {
+        if (NoRestore || !selector.NeedsRestoreForDeviceTargets())
+        {
+            return;
+        }
+
+        // Use the normal restore forwarding path, including NuGet signature verification.
+        // Restore without the selected TargetFramework, and honor restore-only properties.
+        var restoreArgs = MSBuildArgs.CloneWithAdditionalProperties(MSBuildArgs.RestoreGlobalProperties)
+            .CloneWithExplicitArgs([ProjectFileFullPath!, .. MSBuildArgs.OtherMSBuildArgs]);
+        var restore = RestoringCommand.CreateSeparateRestoreCommand(restoreArgs, msbuildPath: null, CommandServices.CreateDefault());
+        if (restore.Execute(cancellationToken) != 0)
+        {
+            Reporter.Error.WriteLine();
+            throw new GracefulException(CliCommandStrings.RunCommandException);
+        }
+
+        selector.InvalidateProjectAfterRestore();
+        _restoreDoneForDeviceSelection = true;
     }
 
     /// <summary>
