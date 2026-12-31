@@ -132,6 +132,41 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
 
         [TestMethod]
         [CoreMSBuildOnly]
+        [DataRow("true", null, "true", "true")]
+        [DataRow("false", null, "false", "")]
+        [DataRow("true", "false", "false", "true")]
+        public void PlainSdk_ResolvesLegacyDiagnosticsAlias(string enableDiagnostics, string eventSourceSupport,
+            string expectedEventSourceSupport, string expectedWorkloadNeeded)
+        {
+            var project = new TestProject
+            {
+                Name = "PlainBrowser",
+                TargetFrameworks = "net12.0",
+                RuntimeIdentifier = "browser-wasm",
+                IsExe = true,
+            };
+            project.AdditionalProperties["EnableDiagnostics"] = enableDiagnostics;
+            if (eventSourceSupport is not null)
+            {
+                project.AdditionalProperties["EventSourceSupport"] = eventSourceSupport;
+            }
+
+            var testInstance = TestAssetsManager.CreateTestProject(project, identifier: $"{enableDiagnostics}_{eventSourceSupport}");
+            var result = new DotnetCommand(Log, "msbuild")
+                .WithWorkingDirectory(Path.Combine(testInstance.Path, project.Name))
+                .Execute("-p:UsingBrowserRuntimeWorkload=false", "-p:WasmBuildNative=false", "-p:WasmRunWasmOpt=false",
+                    "-getProperty:UsingMicrosoftNETSdkWebAssembly,EventSourceSupport,_WasmNativeWorkloadNeeded");
+            result.Should().Pass();
+
+            using var document = JsonDocument.Parse(result.StdOut!);
+            var properties = document.RootElement.GetProperty("Properties");
+            properties.GetProperty("UsingMicrosoftNETSdkWebAssembly").GetString().Should().BeEmpty();
+            properties.GetProperty("EventSourceSupport").GetString().Should().Be(expectedEventSourceSupport);
+            properties.GetProperty("_WasmNativeWorkloadNeeded").GetString().Should().Be(expectedWorkloadNeeded);
+        }
+
+        [TestMethod]
+        [CoreMSBuildOnly]
         [DataRow("", "", "true", "true")]
         [DataRow("false", "", "false", "")]
         [DataRow("true", "false", "false", "")]
