@@ -41,7 +41,7 @@ Copyright (c) .NET Foundation. All rights reserved.
 
   <PropertyGroup Condition="'$(UsingApplePackageSdk)' != 'true' and ('$(OutputType)' == 'Exe' or '$(IsAppExtension)' == 'true') and '$(RuntimeIdentifier)' == '' and '$(RuntimeIdentifiers)' == ''">
     <_AppleIsMobile Condition="'$(TargetPlatformIdentifier)' == 'ios' or '$(TargetPlatformIdentifier)' == 'tvos'">true</_AppleIsMobile>
-    <_AppleRidPlatform>$(TargetPlatformIdentifier)</_AppleRidPlatform>
+    <_AppleRidPlatform>$(TargetPlatformIdentifier.ToLowerInvariant())</_AppleRidPlatform>
     <_AppleRidPlatform Condition="'$(TargetPlatformIdentifier)' == 'macos'">osx</_AppleRidPlatform>
     <RuntimeIdentifier Condition="'$(_AppleIsMobile)' == 'true' and '$(_IsPublishing)' == 'true'">$(_AppleRidPlatform)-arm64</RuntimeIdentifier>
     <RuntimeIdentifier Condition="'$(_AppleIsMobile)' == 'true' and '$(_IsPublishing)' != 'true'">$(_AppleRidPlatform)simulator-arm64</RuntimeIdentifier>

@@ -1071,8 +1071,8 @@ You may need to build the project on another operating system or architecture, o
     <comment>{StrBegins="NETSDK1248: "}{Locked="{0}"}{Locked="{1}"}{Locked="NuGet"}{Locked="PackageReference"}</comment>
   </data>
   <data name="ApplePlatformPackageSdkNotImported" xml:space="preserve">
-    <value>NETSDK1249: The '{0}' NuGet package did not load its build settings for target platform version '{1}'. Make sure the package supports your target framework. If the package requires a newer platform version, specify that version in the target framework or update the .NET SDK, then restore again.</value>
-    <comment>{StrBegins="NETSDK1249: "}{Locked="{0}"}{Locked="{1}"}{Locked="NuGet"}{Locked=".NET SDK"}</comment>
+    <value>NETSDK1252: The '{0}' NuGet package did not load its build settings for target platform version '{1}'. Make sure the package supports your target framework. If the package requires a newer platform version, specify that version in the target framework or update the .NET SDK, then restore again.</value>
+    <comment>{StrBegins="NETSDK1252: "}{Locked="{0}"}{Locked="{1}"}{Locked="NuGet"}{Locked=".NET SDK"}</comment>
   </data>
   <!-- The latest message added is ApplePlatformPackageSdkNotImported. Please update this value with each PR to catch parallel PRs both adding a new message -->
 </root>

@@ -130,7 +130,7 @@ Copyright (c) .NET Foundation. All rights reserved.
       <UseWorkloadsSpecificError Condition="($(TargetPlatformIdentifier) == 'ios' or $(TargetPlatformIdentifier) == 'tvos' or $(TargetPlatformIdentifier) == 'maccatalyst' or $(TargetPlatformIdentifier) == 'android' or $(TargetPlatformIdentifier.StartsWith('browser'))) and '$(MSBuildEnableWorkloadResolver)' != 'true'">true</UseWorkloadsSpecificError>
     </PropertyGroup>
 
-    <NETSdkError Condition="'$(TargetPlatformSupported)' != 'true' and '$(TargetPlatformPackageId)' != ''"
+    <NETSdkError Condition="('$(TargetPlatformSupported)' != 'true' or '$(_UseApplePlatformPackage)' == 'true') and '$(TargetPlatformPackageId)' != ''"
                  ResourceName="MissingTargetPlatformPackageReference"
                  FormatArguments="$(TargetPlatformPackageId);$(TargetFramework)" />
 
@@ -286,7 +286,7 @@ Copyright (c) .NET Foundation. All rights reserved.
       <_ValidTargetPlatformVersions Condition="'@(_ApplicableTargetPlatformVersion)' == ''" >None</_ValidTargetPlatformVersions>
     </PropertyGroup>
 
-    <NETSdkError Condition="'$(TargetPlatformVersionSupported)' != 'true' and '$(_UseApplePlatformPackage)' == 'true' and '$(UsingApplePackageSdk)' != 'true' and
+    <NETSdkError Condition="'$(_UseApplePlatformPackage)' == 'true' and '$(UsingApplePackageSdk)' != 'true' and
                             Exists('$(ProjectAssetsFile)') and '@(PackageReference->AnyHaveMetadataValue('Identity', '$(TargetPlatformPackageId)'))' == 'true'"
                  ResourceName="ApplePlatformPackageSdkNotImported"
                  FormatArguments="$(TargetPlatformPackageId);$(TargetPlatformVersion)" />

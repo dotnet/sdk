@@ -199,14 +199,15 @@ public class PlatformPackageTests : SdkTest
     }
 
     [TestMethod]
-    [DataRow("android", "Microsoft.Android", true)]
-    [DataRow("android", "Microsoft.Android", false)]
-    [DataRow("ios", "Microsoft.iOS", true)]
-    [DataRow("tvos", "Microsoft.tvOS", true)]
-    [DataRow("maccatalyst", "Microsoft.MacCatalyst", true)]
-    [DataRow("macos", "Microsoft.macOS", true)]
-    [DataRow("ios", "Microsoft.iOS", false)]
-    public void It_fails_with_NETSDK1248_when_platform_package_is_missing(string platform, string packageId, bool enableWorkloadResolver)
+    [DataRow("android", "Microsoft.Android", true, false)]
+    [DataRow("android", "Microsoft.Android", false, false)]
+    [DataRow("ios", "Microsoft.iOS", true, false)]
+    [DataRow("tvos", "Microsoft.tvOS", true, false)]
+    [DataRow("maccatalyst", "Microsoft.MacCatalyst", true, false)]
+    [DataRow("macos", "Microsoft.macOS", true, false)]
+    [DataRow("ios", "Microsoft.iOS", false, false)]
+    [DataRow("ios", "Microsoft.iOS", true, true)]
+    public void It_fails_with_NETSDK1248_when_platform_package_is_missing(string platform, string packageId, bool enableWorkloadResolver, bool manifestSupportsPlatform)
     {
         string tfm = $"{ToolsetInfo.CurrentTargetFramework}-{platform}";
         string resolverValue = enableWorkloadResolver ? "true" : "false";
@@ -216,7 +217,13 @@ public class PlatformPackageTests : SdkTest
             TargetFrameworks = tfm,
         };
 
-        TestAsset testAsset = TestAssetsManager.CreateTestProject(testProject, identifier: $"{platform}-{resolverValue}");
+        if (manifestSupportsPlatform)
+        {
+            // Model an interim Apple manifest that already advertises platform support.
+            testProject.AdditionalProperties["TargetPlatformSupported"] = "true";
+        }
+
+        TestAsset testAsset = TestAssetsManager.CreateTestProject(testProject, identifier: $"{platform}-{resolverValue}-{manifestSupportsPlatform}");
 
         BuildCommand missingPackageBuild = new(testAsset);
         missingPackageBuild.WithEnvironmentVariable("MSBuildEnableWorkloadResolver", resolverValue);
@@ -235,7 +242,7 @@ public class PlatformPackageTests : SdkTest
     }
 
     [TestMethod]
-    [DataRow("ios", false, false, "27.3", "iossimulator-arm64", "ios-arm64", true, "")]
+    [DataRow("iOS", false, false, "27.3", "iossimulator-arm64", "ios-arm64", true, "")]
     [DataRow("ios", true, false, "27.3", "iossimulator-arm64", "", false, "iossimulator-arm64")]
     [DataRow("tvos", true, true, "27.3", "tvos-arm64", "tvos-arm64", true, "")]
     [DataRow("maccatalyst", false, false, "27.3", "", "", true, "")]
@@ -251,6 +258,10 @@ public class PlatformPackageTests : SdkTest
             IsExe = platform != "tvos",
         };
         testProject.AdditionalProperties["IsAppExtension"] = isAppExtension.ToString();
+        if (platform == "iOS")
+        {
+            testProject.AdditionalProperties["TargetPlatformIdentifier"] = platform;
+        }
         if (explicitAotRid != "")
         {
             testProject.AdditionalProperties["RuntimeIdentifier"] = explicitAotRid;
@@ -264,7 +275,9 @@ public class PlatformPackageTests : SdkTest
         TestAsset testAsset = TestAssetsManager.CreateTestProject(testProject, identifier: $"{platform}-{explicitAotRid}");
         var result = new MSBuildCommand(testAsset, target: string.Empty)
             .ExecuteWithoutRestore("-nr:false", "/p:Configuration=Release", $"/p:_IsPublishing={isPublishing}",
-                "-getProperty:TargetPlatformVersion,RuntimeIdentifier,RuntimeIdentifiers,PublishRuntimeIdentifier,PublishReadyToRun,PublishAotUsingRuntimePack,UseAppHost,SelfContained,UsingMobileWorkload");
+                "-t:ProcessFrameworkReferences",
+                "-getProperty:TargetPlatformVersion,RuntimeIdentifier,RuntimeIdentifiers,PublishRuntimeIdentifier,PublishReadyToRun,PublishAotUsingRuntimePack,UseAppHost,SelfContained,UsingMobileWorkload",
+                "-getItem:PackageReference,PackageDownload");
         result.Should().Pass();
 
         using JsonDocument json = JsonDocument.Parse(result.StdOut!);
@@ -276,19 +289,35 @@ public class PlatformPackageTests : SdkTest
         props.GetProperty("UseAppHost").GetString().Should().Be("false");
         props.GetProperty("UsingMobileWorkload").GetString().Should().BeEmpty();
 
+        JsonElement items = json.RootElement.GetProperty("Items");
+        string[] references = items.GetProperty("PackageReference").EnumerateArray()
+            .Select(item => item.GetProperty("Identity").GetString()!).ToArray();
+        string[] downloads = items.GetProperty("PackageDownload").EnumerateArray()
+            .Select(item => item.GetProperty("Identity").GetString()!).ToArray();
+        IEnumerable<string> runtimes = downloads.Where(id => id.StartsWith("Microsoft.NETCore.App.Runtime.", StringComparison.Ordinal));
+        references.Should().Contain("Microsoft.NET.ILLink.Tasks");
+
         if (explicitAotRid != "")
         {
             props.GetProperty("PublishAotUsingRuntimePack").GetString().Should().Be("true");
+            references.Should().Contain("Microsoft.DotNet.ILCompiler");
+            runtimes.Should().BeEquivalentTo($"Microsoft.NETCore.App.Runtime.NativeAOT.{expectedRid}");
+            downloads.Should().Contain(id => id.EndsWith(".Microsoft.DotNet.ILCompiler", StringComparison.Ordinal));
         }
 
         if (expectedRid != "")
         {
             props.GetProperty("SelfContained").GetString().Should().Be("true");
+            if (explicitAotRid == "")
+            {
+                runtimes.Should().BeEquivalentTo($"Microsoft.NETCore.App.Runtime.{expectedRid}");
+            }
         }
         else
         {
             string ridPlatform = platform == "maccatalyst" ? platform : "osx";
             props.GetProperty("RuntimeIdentifiers").GetString().Should().Be($"{ridPlatform}-x64;{ridPlatform}-arm64");
+            runtimes.Should().BeEquivalentTo($"Microsoft.NETCore.App.Runtime.{ridPlatform}-x64", $"Microsoft.NETCore.App.Runtime.{ridPlatform}-arm64");
         }
     }
 
@@ -312,6 +341,11 @@ public class PlatformPackageTests : SdkTest
         testProject.PropertiesToRecord.Add("UsingApplePackageSdk");
         testProject.AdditionalProperties["_RequiresILLinkPack"] = "false";
         testProject.AdditionalProperties["PublishReadyToRun"] = "false";
+        if (!shouldBuild)
+        {
+            // An interim Apple manifest can mark the restore default as a supported version.
+            testProject.AdditionalProperties["TargetPlatformVersionSupported"] = "true";
+        }
 
         TestAsset testAsset = TestAssetsManager.CreateTestProject(testProject,
             identifier: $"{explicitPlatformVersion}-{packagePlatformVersion}");
