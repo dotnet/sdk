@@ -1801,9 +1801,15 @@ namespace Microsoft.CodeAnalysis.FlowAnalysis.DataFlow
                     case IDiscardPatternOperation:
                         return false;
 
+                    case IDeclarationPatternOperation declarationPattern:
+                        // "var x" matches any value, and "string name" matches any non-null string.
+                        return !declarationPattern.MatchesNull &&
+                            (declarationPattern.MatchedType is not { } declaredType || !AlwaysMatchesType(declarationPattern.InputType, declaredType));
+
                     case IRecursivePatternOperation recursivePattern:
                         // "c is { }" is only a null check, unlike "c is { SomeProperty: 0 }", "c is (0, 0)" or "c is D { }".
-                        return !recursivePattern.PropertySubpatterns.IsEmpty ||
+                        // "c is { SomeProperty: var x }" and "c is { SomeProperty: _ }" can't fail on a non-null value either.
+                        return recursivePattern.PropertySubpatterns.Any(static p => p.Pattern is not (IDiscardPatternOperation or IDeclarationPatternOperation { MatchesNull: true })) ||
                             !recursivePattern.DeconstructionSubpatterns.IsEmpty ||
                             !AlwaysMatchesType(recursivePattern.InputType, recursivePattern.MatchedType);
 

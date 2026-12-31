@@ -7905,6 +7905,8 @@ namespace Ca1508FalsePositive
         [DataRow("object", "not null and string")]
         [DataRow("object", "not null and not string")]
         [DataRow("int?", "not null and > 5")]
+        [DataRow("object", "not null and string name")]
+        [DataRow("object", "string { Length: var n }")]
         public async Task PatternThatCanFailOnNonNullValue_NoDiagnosticAsync(string type, string pattern)
         {
             await new VerifyCS.Test
@@ -7941,6 +7943,11 @@ namespace Ca1508FalsePositive
         [DataRow("System.Collections.Generic.IEnumerable<string>", "System.Collections.Generic.IEnumerable<object> { }")]
         [DataRow("string", "not null and { }")]
         [DataRow("string", "not null and object { }")]
+        [DataRow("string", "not null and string name")]
+        [DataRow("string", "not null and var x")]
+        [DataRow("string", "{ Length: var n }")]
+        [DataRow("string", "{ Length: _ }")]
+        [DataRow("string", "not null and { Length: var n }")]
         public async Task PatternThatMatchesAnyNonNullValue_DiagnosticAsync(string type, string pattern)
         {
             await new VerifyCS.Test
