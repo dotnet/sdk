@@ -388,7 +388,11 @@ explicit indication that no test has completed). Slow tests use exponential repo
 backoff. `--no-progress` or forwarded `--progress off` disables progress;
 `MTP_PROGRESS_SILENCE_SECONDS=0` disables the silence heartbeat, while
 `MTP_PROGRESS_SLOW_TEST_SECONDS=0` disables slow-test messages. Nonnegative integer values
-override the corresponding 60-second default.
+override the corresponding 60-second default. Each module can also set
+`platformOptions.slowTestThresholdSeconds` in its `testconfig.json`. A valid
+`MTP_PROGRESS_SLOW_TEST_SECONDS` takes precedence over that setting; invalid values
+are ignored. A configured threshold of `0` disables slow-test messages for that module
+without disabling the heartbeat.
 
 Parent progress uses each selected module's
 [effective run and launch-profile arguments](../../src/Cli/dotnet/Commands/Test/MTP/MicrosoftTestingPlatformTestCommand.cs),

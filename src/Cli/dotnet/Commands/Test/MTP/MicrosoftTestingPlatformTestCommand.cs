@@ -808,18 +808,6 @@ internal partial class MicrosoftTestingPlatformTestCommand
         string workingDirectory = string.IsNullOrEmpty(module?.RunProperties.WorkingDirectory)
             ? Directory.GetCurrentDirectory()
             : module.RunProperties.WorkingDirectory;
-        string? environmentValue = Environment.GetEnvironmentVariable(TestingPlatformExitCodeIgnoreEnvironmentVariable);
-        if (launchProfile is not null)
-        {
-            environmentValue = ApplyEnvironmentVariableOverrides(
-                environmentValue,
-                launchProfile.EnvironmentVariables);
-        }
-
-        environmentValue = ApplyEnvironmentVariableOverrides(
-            environmentValue,
-            module?.EnvironmentVariables ?? buildOptions.EnvironmentVariables);
-
         ConfigurationFileSettings configurationSettings =
             GetConfigurationFileSettings(module, buildOptions, effectiveArguments, workingDirectory);
         string? commandLineZeroTestsPolicy =
@@ -837,7 +825,7 @@ internal partial class MicrosoftTestingPlatformTestCommand
                         StringComparison.OrdinalIgnoreCase),
                 GetEffectiveIgnoredExitCodes(
                     effectiveArguments,
-                    environmentValue,
+                    GetEnvironmentValue(TestingPlatformExitCodeIgnoreEnvironmentVariable),
                     configurationSettings.IgnoredExitCodes));
         OutputOptions effectiveOutputOption = GetEffectiveOutputOption(
             effectiveArguments,
@@ -866,7 +854,22 @@ internal partial class MicrosoftTestingPlatformTestCommand
             GetShowOutputMode(
                 effectiveArguments,
                 ShowStderrOptionName,
-                configurationSettings.ShowStderr));
+                configurationSettings.ShowStderr))
+        {
+            SlowTestThreshold = GetProgressThreshold(
+                GetEnvironmentValue("MTP_PROGRESS_SLOW_TEST_SECONDS"), configurationSettings.SlowTestThresholdSeconds),
+        };
+
+        string? GetEnvironmentValue(string name)
+        {
+            string? value = Environment.GetEnvironmentVariable(name);
+            if (launchProfile is not null)
+            {
+                value = ApplyEnvironmentVariableOverrides(name, value, launchProfile.EnvironmentVariables);
+            }
+
+            return ApplyEnvironmentVariableOverrides(name, value, module?.EnvironmentVariables ?? buildOptions.EnvironmentVariables);
+        }
     }
 
     internal static IReadOnlyList<string> GetEffectiveTestApplicationArguments(TestModule? module, BuildOptions buildOptions)
@@ -898,6 +901,7 @@ internal partial class MicrosoftTestingPlatformTestCommand
     }
 
     private static string? ApplyEnvironmentVariableOverrides(
+        string variableName,
         string? currentValue,
         IEnumerable<KeyValuePair<string, string>> environmentVariables)
     {
@@ -907,7 +911,7 @@ internal partial class MicrosoftTestingPlatformTestCommand
 
         foreach ((string name, string value) in environmentVariables)
         {
-            if (string.Equals(name, TestingPlatformExitCodeIgnoreEnvironmentVariable, comparison))
+            if (string.Equals(name, variableName, comparison))
             {
                 currentValue = value;
             }
@@ -987,10 +991,12 @@ internal partial class MicrosoftTestingPlatformTestCommand
                     CommandLineOptionDefaultsConfigurationPropertyName,
                     out commandLineOptionDefaults)
                 && commandLineOptionDefaults.ValueKind == JsonValueKind.Object;
-            if (!hasCommandLineOptions && !hasCommandLineOptionDefaults)
-            {
-                return default;
-            }
+            string? slowTestThresholdSeconds =
+                TryGetProperty(document.RootElement, "platformOptions", out JsonElement platformOptions) &&
+                platformOptions.ValueKind == JsonValueKind.Object &&
+                TryGetProperty(platformOptions, "slowTestThresholdSeconds", out JsonElement threshold)
+                    ? GetConfigurationScalarValue(threshold)
+                    : null;
 
             ConfigurationOption GetOption(string optionName)
                 => hasCommandLineOptions
@@ -1036,7 +1042,8 @@ internal partial class MicrosoftTestingPlatformTestCommand
                     retryFailedTests.Values.Count == 0,
                 output.Values is [string outputValue] ? outputValue : null,
                 showStdout.Enabled ? showStdout.Values : null,
-                showStderr.Enabled ? showStderr.Values : null);
+                showStderr.Enabled ? showStderr.Values : null,
+                slowTestThresholdSeconds);
         }
         catch (Exception exception) when (
             exception is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException)
@@ -1117,7 +1124,8 @@ internal partial class MicrosoftTestingPlatformTestCommand
         bool RetryFailedTests,
         string? Output,
         IReadOnlyList<string>? ShowStdout,
-        IReadOnlyList<string>? ShowStderr);
+        IReadOnlyList<string>? ShowStderr,
+        string? SlowTestThresholdSeconds);
 
     private static bool TryGetProperty(
         JsonElement element,
@@ -1347,7 +1355,7 @@ internal partial class MicrosoftTestingPlatformTestCommand
             ShowStdout = fallbackSettings.ShowStdout,
             ShowStderr = fallbackSettings.ShowStderr,
             HeartbeatSilenceThreshold = GetProgressThreshold(Environment.GetEnvironmentVariable("MTP_PROGRESS_SILENCE_SECONDS")),
-            SlowTestThreshold = GetProgressThreshold(Environment.GetEnvironmentVariable("MTP_PROGRESS_SLOW_TEST_SECONDS")),
+            SlowTestThreshold = fallbackSettings.SlowTestThreshold ?? TimeSpan.FromSeconds(60),
         });
 
         // Cancellation is wired in Run() through CtrlCCancellationManager so the first Ctrl+C
@@ -1406,10 +1414,15 @@ internal partial class MicrosoftTestingPlatformTestCommand
         });
     }
 
-    internal static TimeSpan GetProgressThreshold(string? value)
-        => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int seconds) && seconds >= 0
-            ? TimeSpan.FromSeconds(seconds)
-            : TimeSpan.FromSeconds(60);
+    internal static TimeSpan GetProgressThreshold(string? value, string? configuredValue = null)
+    {
+        return TimeSpan.FromSeconds(ParseSeconds(value) ?? ParseSeconds(configuredValue) ?? 60);
+
+        static int? ParseSeconds(string? raw)
+            => int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int seconds) && seconds >= 0
+                ? seconds
+                : null;
+    }
 
     internal static bool GetSharedProgressEnabled(
         bool noProgress,

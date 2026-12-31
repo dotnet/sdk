@@ -78,6 +78,8 @@ internal readonly record struct TestApplicationSettings(
     OutputShowMode ShowStdout = OutputShowMode.Failed,
     OutputShowMode ShowStderr = OutputShowMode.Failed)
 {
+    public TimeSpan? SlowTestThreshold { get; init; }
+
     public static TestApplicationSettings Default { get; } = new(
         default,
         TestResultVisibility.Failed | TestResultVisibility.Skipped,

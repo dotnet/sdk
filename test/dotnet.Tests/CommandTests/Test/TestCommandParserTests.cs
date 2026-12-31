@@ -819,6 +819,26 @@ namespace Microsoft.DotNet.Cli.Test.Tests
         }
 
         [TestMethod]
+        [DataRow("invalid", "0", 0)]
+        [DataRow("-1", "\"15\"", 15)]
+        [DataRow("0", "15", 0)]
+        [DataRow("invalid", "-1", 60)]
+        public void MTPCommandResolvesSlowTestThreshold(string environment, string configuredJson, int expectedSeconds)
+        {
+            using var temp = new TempDirectory();
+            string path = Path.Combine(temp.Path, "testconfig.json");
+            File.WriteAllText(path, $$"""{"platformOptions":{"slowTestThresholdSeconds":{{configuredJson}} } }""");
+            BuildOptions options = CreateBuildOptions([], configFilePath: path) with
+            {
+                EnvironmentVariables = new Dictionary<string, string> { ["MTP_PROGRESS_SLOW_TEST_SECONDS"] = environment },
+            };
+
+            var settings = MicrosoftTestingPlatformTestCommand.GetEffectiveTestApplicationSettings(null, options, OutputOptions.Normal);
+
+            settings.SlowTestThreshold.Should().Be(TimeSpan.FromSeconds(expectedSeconds));
+        }
+
+        [TestMethod]
         public void MTPCommandReadsReporterOptionsFromConfigurationFile()
         {
             using var temp = new TempDirectory();
