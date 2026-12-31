@@ -4,7 +4,10 @@
 #nullable disable
 
 using System.CommandLine;
+using Microsoft.Build.Evaluation;
+using Microsoft.Build.Exceptions;
 using Microsoft.Build.Execution;
+using Microsoft.Build.Framework;
 using Microsoft.Build.Logging;
 using Microsoft.DotNet.Cli.Commands.Workload.Install;
 using Microsoft.DotNet.Cli.Commands.Workload.Update;
@@ -80,10 +83,35 @@ internal sealed class WorkloadRestoreCommand : WorkloadCommandBase<WorkloadResto
             {"SkipResolvePackageAssets", "true"}
         };
 
+        // Evaluation resolves MSBuild project SDKs in-process (for example via the NuGet SDK resolver),
+        // so it needs the same environment as other in-process MSBuild operations, such as DOTNET_HOST_PATH
+        // for NuGet credential provider plugins.
+        using var _ = MSBuildForwardingAppWithoutLogging.SetMSBuildRequiredEnvironmentVariables();
+
+        // Evaluation errors (for example, SDK resolver failures) are only logged, so collect them to report
+        // why a project could not be evaluated. They are not written on success to keep the output unchanged.
+        var evaluationErrors = new EvaluationErrorLogger();
+        using var projectCollection = new ProjectCollection(
+            globalProperties: null,
+            loggers: [evaluationErrors],
+            toolsetDefinitionLocations: ToolsetDefinitionLocations.Default);
+
         var allWorkloadId = new List<WorkloadId>();
         foreach (string projectFile in allProjects)
         {
-            var project = new ProjectInstance(projectFile, globalProperties, null);
+            evaluationErrors.Clear();
+            ProjectInstance project;
+            try
+            {
+                project = new ProjectInstance(projectFile, globalProperties, toolsVersion: null, projectCollection);
+            }
+            catch (InvalidProjectFileException e)
+            {
+                throw new GracefulException(
+                    string.Format(CliStrings.ProjectCouldNotBeEvaluated, projectFile, evaluationErrors.GetErrorDetails(e)),
+                    e);
+            }
+
             if (!project.Targets.ContainsKey(GetRequiredWorkloadsTargetName))
             {
                 continue;
@@ -111,6 +139,46 @@ internal sealed class WorkloadRestoreCommand : WorkloadCommandBase<WorkloadResto
 
         allWorkloadId = [.. allWorkloadId.Distinct()];
         return allWorkloadId;
+    }
+
+    /// <summary>
+    /// Collects the errors logged while evaluating a project so they can be reported when evaluation fails.
+    /// </summary>
+    private sealed class EvaluationErrorLogger : ILogger
+    {
+        private readonly List<BuildErrorEventArgs> _errors = [];
+
+        public LoggerVerbosity Verbosity { get; set; } = LoggerVerbosity.Quiet;
+
+        public string Parameters { get; set; }
+
+        public void Initialize(IEventSource eventSource) => eventSource.ErrorRaised += (_, e) => _errors.Add(e);
+
+        public void Shutdown()
+        {
+        }
+
+        public void Clear() => _errors.Clear();
+
+        public string GetErrorDetails(InvalidProjectFileException exception)
+        {
+            var details = _errors.Select(FormatError).ToList();
+            if (!_errors.Any(e => string.Equals(e.Message, exception.BaseMessage, StringComparison.Ordinal)))
+            {
+                details.Add(exception.Message);
+            }
+
+            return string.Join(Environment.NewLine, details.Distinct());
+        }
+
+        private static string FormatError(BuildErrorEventArgs error)
+        {
+            string location = string.IsNullOrEmpty(error.File)
+                ? string.Empty
+                : error.LineNumber > 0 ? $"{error.File}({error.LineNumber},{error.ColumnNumber}): " : $"{error.File}: ";
+            string code = string.IsNullOrEmpty(error.Code) ? string.Empty : $" {error.Code}";
+            return $"{location}error{code}: {error.Message}";
+        }
     }
 
 
