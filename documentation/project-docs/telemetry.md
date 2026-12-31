@@ -514,7 +514,7 @@ is enabled and a compilation runs on the compiler server through the MSBuild `Cs
 - BlazorWasm: _WorkloadUsesBlazorWasm
 - WasmSDK: _WorkloadUsesWasmSDK
 - UsesMaui: UseMaui
-- UsesMobileSDKOnly: _WorkloadUsesMobileSDKOnly
+- UsesMobileSDKOnly: _WorkloadUsesMobileSDKOnly (not set for either Browser WebAssembly RID)
 - UsesOtherMobileSDK: _WorkloadUsesOther
 - MonoAOT: _WorkloadUsesMonoAOT
 - NativeAOT: _WorkloadUsesNativeAOT
