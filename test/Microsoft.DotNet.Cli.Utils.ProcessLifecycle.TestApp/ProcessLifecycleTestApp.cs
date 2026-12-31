@@ -44,6 +44,18 @@ public static partial class ProcessLifecycleTestApp
             return RunCommandParent(args, markerPath);
         }
 
+        if (childMode == ProcessLifecycleTestMode.ForcefullyKilledCommandParent)
+        {
+            using IDisposable lifecycle = ProcessLifecycle.Initialize();
+            return RunForcefullyKilledCommandParent(args, markerPath);
+        }
+
+        if (childMode == ProcessLifecycleTestMode.ReturnsDuringSignalExit)
+        {
+            using IDisposable lifecycle = ProcessLifecycle.Initialize();
+            return ReturnDuringSignalExit(markerPath);
+        }
+
         if (childMode is ProcessLifecycleTestMode.ReaperParent or ProcessLifecycleTestMode.UncooperativeReaperParent)
         {
             RunReaperParent(args, markerPath, childMode);
@@ -90,6 +102,11 @@ public static partial class ProcessLifecycleTestApp
                     }
                 }
             }) { IsBackground = true }.Start();
+        }
+
+        if (childMode == ProcessLifecycleTestMode.ReturnsAfterForcefulTimeout)
+        {
+            return ReturnAfterForcefulTimeout(markerPath);
         }
 
         using IDisposable processLifecycle = ProcessLifecycle.Initialize();
@@ -269,6 +286,83 @@ public static partial class ProcessLifecycleTestApp
         {
             return exitCode;
         }
+    }
+
+    private static int RunForcefullyKilledCommandParent(string[] args, string markerPath)
+    {
+        using Process child = CreateChildProcess(args, ProcessLifecycleTestMode.IgnoringCancellationChild);
+
+        // Hold the signal's process exit open until Command reports its result.
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => SpinWait.SpinUntil(
+            () => ReadMarker(markerPath)?.StartsWith("command-", StringComparison.Ordinal) == true,
+            TimeSpan.FromSeconds(30));
+        using CancellationTokenRegistration cancelled =
+            ProcessLifecycle.CancellationToken.Register(() => WriteMarker(markerPath, "signal-cancelled"));
+
+        // Simulate shutdown cleanup that kills the child while Command is blocked waiting for it.
+        using CancellationTokenRegistration killChild = ProcessLifecycle.ForcefulCancellationToken.Register(() =>
+        {
+            child.Kill();
+            child.WaitForExit();
+        });
+
+        try
+        {
+            int exitCode = new Command(child).Execute(
+                _ =>
+                {
+                    WaitForMarker(markerPath, "grandchild-ready");
+                    WriteMarker(markerPath, "ready");
+                },
+                ProcessLifecycle.CancellationToken).ExitCode;
+            WriteMarker(markerPath, $"command-exited-{exitCode}");
+            return exitCode;
+        }
+        catch (OperationCanceledException) when (
+            ProcessLifecycle.TryGetSignalExitCode(ProcessLifecycle.CancellationToken, out int exitCode))
+        {
+            WriteMarker(markerPath, "command-canceled");
+            return exitCode;
+        }
+    }
+
+    private static int ReturnDuringSignalExit(string markerPath)
+    {
+        int processExitHandlerEntered = 0;
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            // Only the signal-initiated exit waits; a host exit started by returning from Main must not.
+            if (Interlocked.Exchange(ref processExitHandlerEntered, 1) != 0)
+            {
+                return;
+            }
+
+            WriteMarker(markerPath, "exiting");
+            WaitForMarker(markerPath, "returning");
+
+            // Give a competing return from Main time to exit the process first.
+            Thread.Sleep(TimeSpan.FromSeconds(1));
+        };
+
+        WriteMarker(markerPath, "ready");
+        WaitForMarker(markerPath, "exiting");
+        WriteMarker(markerPath, "returning");
+        return 42;
+    }
+
+    private static int ReturnAfterForcefulTimeout(string markerPath)
+    {
+        IDisposable lifecycle = ProcessLifecycle.Initialize();
+        WriteMarker(markerPath, "ready");
+
+        // The first signal's soft-cancellation deadline requests forceful cancellation and arms the exit fallback.
+        ProcessLifecycle.ForcefulCancellationToken.WaitHandle.WaitOne();
+        lifecycle.Dispose();
+
+        // Outlive the fallback so it would replace this result if disposal left it armed.
+        Thread.Sleep(TimeSpan.FromMilliseconds(1500));
+        WriteMarker(markerPath, "returning");
+        return 42;
     }
 
     private static Process CreateChildProcess(string[] args, ProcessLifecycleTestMode childMode)
