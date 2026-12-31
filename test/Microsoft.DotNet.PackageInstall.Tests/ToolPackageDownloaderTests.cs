@@ -577,6 +577,93 @@ namespace Microsoft.DotNet.PackageInstall.Tests
         }
 
         [TestMethod]
+        public void GivenARidSpecificLocalToolInstalledFirstANormalLocalToolStillInstalls()
+        {
+            var ridSpecificTool = new TestToolBuilder.TestToolSettings()
+            {
+                ToolPackageId = "RidSpecificFirstTool",
+                ToolCommandName = "ridspecificfirst",
+                RidSpecific = true,
+                IncludeAnyRid = true
+            };
+            var normalTool = new TestToolBuilder.TestToolSettings()
+            {
+                ToolPackageId = "NormalSecondTool",
+                ToolCommandName = "normalsecond"
+            };
+            string ridSpecificFeed = ToolBuilder.CreateTestTool(Log, ridSpecificTool);
+            string normalFeed = ToolBuilder.CreateTestTool(Log, normalTool);
+
+            var (_, _, downloader, _, _, _, _) = Setup(useMock: false, includeLocalFeedInNugetConfig: false);
+
+            IToolPackage Install(TestToolBuilder.TestToolSettings settings) =>
+                downloader.InstallPackage(
+                    new PackageLocation(additionalFeeds: [ridSpecificFeed, normalFeed]),
+                    packageId: new PackageId(settings.ToolPackageId),
+                    cancellationToken: TestContext.CancellationToken,
+                    verbosity: TestVerbosity,
+                    versionRange: VersionRange.Parse(settings.ToolPackageVersion),
+                    targetFramework: _testTargetframework,
+                    verifySignatures: false);
+
+            Install(ridSpecificTool);
+            var normalPackage = Install(normalTool);
+
+            normalPackage.Id.Should().Be(new PackageId(normalTool.ToolPackageId));
+            normalPackage.Command.Name.Value.Should().Be(normalTool.ToolCommandName);
+        }
+
+        [TestMethod]
+        public void GivenACachedRidSpecificLocalToolFetchedFirstACachedNormalLocalToolStillResolves()
+        {
+            var ridSpecificTool = new TestToolBuilder.TestToolSettings()
+            {
+                ToolPackageId = "RidSpecificCachedTool",
+                ToolCommandName = "ridspecificcached",
+                RidSpecific = true,
+                IncludeAnyRid = true
+            };
+            var normalTool = new TestToolBuilder.TestToolSettings()
+            {
+                ToolPackageId = "NormalCachedTool",
+                ToolCommandName = "normalcached"
+            };
+            string ridSpecificFeed = ToolBuilder.CreateTestTool(Log, ridSpecificTool);
+            string normalFeed = ToolBuilder.CreateTestTool(Log, normalTool);
+
+            var (_, _, downloader, _, _, _, _) = Setup(useMock: false, includeLocalFeedInNugetConfig: false);
+
+            foreach (var settings in new[] { ridSpecificTool, normalTool })
+            {
+                downloader.InstallPackage(
+                    new PackageLocation(additionalFeeds: [ridSpecificFeed, normalFeed]),
+                    packageId: new PackageId(settings.ToolPackageId),
+                    cancellationToken: TestContext.CancellationToken,
+                    verbosity: TestVerbosity,
+                    versionRange: VersionRange.Parse(settings.ToolPackageVersion),
+                    targetFramework: _testTargetframework,
+                    verifySignatures: false);
+            }
+
+            IToolPackage GetCached(TestToolBuilder.TestToolSettings settings)
+            {
+                downloader.TryGetDownloadedTool(
+                    new PackageId(settings.ToolPackageId),
+                    NuGetVersion.Parse(settings.ToolPackageVersion),
+                    _testTargetframework,
+                    TestVerbosity,
+                    out var toolPackage).Should().BeTrue();
+                return toolPackage!;
+            }
+
+            GetCached(ridSpecificTool);
+            var normalPackage = GetCached(normalTool);
+
+            normalPackage.Id.Should().Be(new PackageId(normalTool.ToolPackageId));
+            normalPackage.Command.Name.Value.Should().Be(normalTool.ToolCommandName);
+        }
+
+        [TestMethod]
         [DataRow(false)]
         [DataRow(true)]
         public void GivenSecondInstallWithoutATransactionTheFirstShouldNotRollback(bool testMockBehaviorIsInSync)
