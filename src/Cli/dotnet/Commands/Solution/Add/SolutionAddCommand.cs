@@ -186,6 +186,13 @@ internal sealed class SolutionAddCommand : CommandBase<SolutionAddCommandDefinit
         string projectTypeGuid = solution.ProjectTypes.FirstOrDefault(t => t.Extension == Path.GetExtension(fullProjectPath))?.ProjectTypeId.ToString()
             ?? projectRootElement.GetProjectTypeGuid() ?? projectInstance.GetDefaultProjectTypeGuid();
 
+        // An existing project may be in a different solution folder than its path suggests.
+        if (solution.FindProject(solutionRelativeProjectPath) is not null)
+        {
+            ReportDuplicate();
+            return;
+        }
+
         // Generate the solution folder path based on the project path
         SolutionFolderModel? solutionFolder = GenerateIntermediateSolutionFoldersForProjectPath(solution, solutionRelativeProjectPath);
 
@@ -233,10 +240,7 @@ internal sealed class SolutionAddCommand : CommandBase<SolutionAddCommandDefinit
         }
         catch (SolutionArgumentException ex) when (ex.Type == SolutionErrorType.DuplicateProjectName || solution.FindProject(solutionRelativeProjectPath) is not null)
         {
-            if (showMessageOnDuplicate)
-            {
-                Reporter.Output.WriteLine(CliStrings.SolutionAlreadyContainsProject, _solutionFileFullPath, solutionRelativeProjectPath);
-            }
+            ReportDuplicate();
             return;
         }
 
@@ -276,6 +280,14 @@ internal sealed class SolutionAddCommand : CommandBase<SolutionAddCommandDefinit
             foreach (var referencedProjectFullPath in referencedProjectsFullPaths)
             {
                 AddProject(solution, referencedProjectFullPath, serializer, showMessageOnDuplicate: false);
+            }
+        }
+
+        void ReportDuplicate()
+        {
+            if (showMessageOnDuplicate)
+            {
+                Reporter.Output.WriteLine(CliStrings.SolutionAlreadyContainsProject, _solutionFileFullPath, solutionRelativeProjectPath);
             }
         }
     }
