@@ -16,6 +16,51 @@ namespace Microsoft.NET.Sdk.StaticWebAssets.Tests;
 [TestClass]
 public class DefineStaticWebAssetsMultiThreadingTest
 {
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void ResolvesCandidateWithDifferentDriveLetterCase()
+    {
+        var projectDir = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory), nameof(DefineStaticWebAssetsMultiThreadingTest), Guid.NewGuid().ToString("N"));
+        var contentRoot = Path.Combine(projectDir, "wwwroot");
+        var candidatePath = Path.Combine(contentRoot, "candidate.js");
+        var driveLetter = char.IsUpper(contentRoot[0]) ? char.ToLowerInvariant(contentRoot[0]) : char.ToUpperInvariant(contentRoot[0]);
+        var contentRootWithDifferentDriveLetterCase = driveLetter + contentRoot.Substring(1);
+        var errorMessages = new List<string>();
+        var buildEngine = new Mock<IBuildEngine>();
+        buildEngine.Setup(e => e.LogErrorEvent(It.IsAny<BuildErrorEventArgs>()))
+            .Callback<BuildErrorEventArgs>(args => errorMessages.Add(args.Message));
+        var candidate = new TaskItem(candidatePath, new Dictionary<string, string>
+        {
+            ["RelativePath"] = "",
+            ["TargetPath"] = "",
+            ["Link"] = "",
+            ["CopyToOutputDirectory"] = "",
+            ["CopyToPublishDirectory"] = "",
+            ["Integrity"] = "integrity",
+            ["Fingerprint"] = "fingerprint",
+            ["LastWriteTime"] = DateTime.UtcNow.ToString(StaticWebAsset.DateTimeAssetFormat),
+            ["FileLength"] = "10",
+        });
+        var task = new DefineStaticWebAssets
+        {
+            BuildEngine = buildEngine.Object,
+            TaskEnvironment = TaskEnvironment.CreateWithProjectDirectoryAndEnvironment(projectDir),
+            TestResolveFileDetails = (identity, originalItemSpec) => (null, 10, new DateTimeOffset(2023, 10, 1, 0, 0, 0, TimeSpan.Zero)),
+            CandidateAssets = [candidate],
+            SourceType = StaticWebAsset.SourceTypes.Computed,
+            SourceId = "MyProject",
+            ContentRoot = contentRootWithDifferentDriveLetterCase,
+            BasePath = "_content/Path",
+        };
+
+        task.Execute().Should().BeTrue(string.Join("; ", errorMessages));
+
+        task.Assets.Should().ContainSingle();
+        task.Assets[0].ItemSpec.Should().Be(candidatePath);
+        task.Assets[0].GetMetadata(nameof(StaticWebAsset.RelativePath)).Should().Be("candidate.js");
+        task.CopyCandidates.Should().BeEmpty();
+    }
+
     // Relative candidate identities and a relative ContentRoot must be absolutized against
     // TaskEnvironment.ProjectDirectory, not the process current directory.
     [TestMethod]
