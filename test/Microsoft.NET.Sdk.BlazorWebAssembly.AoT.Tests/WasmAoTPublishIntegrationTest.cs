@@ -157,21 +157,21 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.AoT.Tests
 
         private string GetRuntimePackNativeFile(string projectDirectory)
         {
-            // Workload and PackageDownload packs are not entries in project.assets.json's libraries.
-            var command = new GetValuesCommand(Log, projectDirectory, DefaultTfm, "ResolvedRuntimePack", GetValuesCommand.ValueType.Item)
+            var command = new GetValuesCommand(Log, projectDirectory, DefaultTfm, "RuntimePackAsset", GetValuesCommand.ValueType.Item)
             {
                 Configuration = "Release",
-                DependsOnTargets = "ResolveFrameworkReferences",
-                MetadataNames = new List<string> { "RuntimeIdentifier", "PackageDirectory" }
+                DependsOnTargets = "ResolveRuntimePackAssets",
+                MetadataNames = new List<string> { "RuntimeIdentifier", "AssetType", "DestinationSubPath" }
             };
             ExecuteCommand(command, "/p:Configuration=Release").Should().Pass();
 
-            var runtimePacks = command.GetValuesWithMetadata()
-                .Where(pack => pack.metadata["RuntimeIdentifier"] == "browser-wasm")
+            var runtimePackNativeAssets = command.GetValuesWithMetadata()
+                .Where(asset => asset.metadata["RuntimeIdentifier"] == "browser-wasm"
+                    && asset.metadata["AssetType"] == "native"
+                    && asset.metadata["DestinationSubPath"] == "dotnet.native.wasm")
                 .ToList();
-            runtimePacks.Should().ContainSingle("the build should resolve one browser runtime pack");
-            var runtimePackNativeFile = Path.Combine(runtimePacks.Single().metadata["PackageDirectory"],
-                "runtimes", "browser-wasm", "native", "dotnet.native.wasm");
+            runtimePackNativeAssets.Should().ContainSingle("the build should resolve one browser runtime-pack native asset");
+            var runtimePackNativeFile = runtimePackNativeAssets.Single().value;
             new FileInfo(runtimePackNativeFile).Should().Exist();
             return runtimePackNativeFile;
         }
