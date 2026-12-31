@@ -160,6 +160,35 @@ public class Test
                         "'ios' 20.0 and later, 'maccatalyst' 20.0 and later"));
         }
 
+        [TestMethod]
+        public async Task MemberSupportedAfterTypeIsUnsupportedStillWarns()
+        {
+            var source = """
+                using System;
+                using System.Runtime.Versioning;
+
+                public class Calls
+                {
+                    [SupportedOSPlatform("ios16.0")]
+                    public static void M() => {|#0:T.M()|};
+                }
+
+                [SupportedOSPlatform("ios10.0")]
+                [UnsupportedOSPlatform("ios14.0")]
+                public class T
+                {
+                    [SupportedOSPlatform("ios16.0")]
+                    public static void M() { }
+                }
+                """;
+
+            await VerifyAnalyzerCSAsync(source, s_msBuildPlatforms,
+                VerifyCS.Diagnostic(PlatformCompatibilityAnalyzer.UnsupportedCsReachable).WithLocation(0)
+                    .WithArguments("T.M()",
+                        "'ios' 14.0 and later, 'maccatalyst' 14.0 and later",
+                        "'ios' 16.0 and later, 'maccatalyst' 16.0 and later"));
+        }
+
         public static IEnumerable<object[]> Create_DifferentTfms()
         {
             // Pre-.NET 5 TFMS
