@@ -170,7 +170,33 @@ namespace Microsoft.NET.Sdk.BlazorWebAssembly.Tests
 
         [TestMethod]
         [CoreMSBuildOnly]
-        [Ignore("https://github.com/dotnet/runtime/issues/137918: Re-enable when the unified tracing runtime pack flows into the SDK.")]
+        [DataRow("VanillaWasm", "VanillaWasm", false)]
+        [DataRow("BlazorWasmMinimal", "blazorwasm-minimal", true)]
+        public void BuildAndPublish_ProductionDefaultsEventSourceSupportToFalse(
+            string assetName, string appName, bool buildDiagnosticsDefaults)
+        {
+            var testInstance = CreateAspNetSdkTestAsset(assetName)
+                .WithProjectChanges(project =>
+                {
+                    project.Root.Add(new XElement("PropertyGroup",
+                        new XElement("WasmNativeFlavor", "Production"),
+                        new XElement("PublishReadyToRun", false)));
+                    AddPublishHostOptionsDump(project);
+                });
+
+            var build = CreateBuildCommand(testInstance);
+            ExecuteCommand(build).Should().Pass();
+            AssertRuntimeConfigDiagnostics(Path.Combine(build.GetOutputDirectory(DefaultTfm).FullName, $"{appName}.runtimeconfig.json"),
+                metrics: buildDiagnosticsDefaults, diagnostics: false, httpActivityPropagation: buildDiagnosticsDefaults);
+
+            var publish = CreatePublishCommand(testInstance);
+            ExecuteCommand(publish, "-p:NoBuild=true").Should().Pass();
+            AssertPublishDiagnostics(publish, metrics: false, diagnostics: false);
+        }
+
+        [TestMethod]
+        [CoreMSBuildOnly]
+        [Ignore("https://github.com/dotnet/sdk/issues/57775")]
         [DataRow(true)]
         [DataRow(false)]
         public void Publish_NoBuildSelectsNativePrelinkForEffectiveEventSourceSupport(bool enableTracing)

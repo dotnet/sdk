@@ -84,6 +84,10 @@ Copyright (c) .NET Foundation. All rights reserved.
                             $([MSBuild]::VersionGreaterThanOrEquals('$(TargetFrameworkVersion)', '12.0'))">
     <_WasmUseUnifiedEventSourceSupport>true</_WasmUseUnifiedEventSourceSupport>
     <EventSourceSupport Condition="'$(EventSourceSupport)' == ''">$(EnableDiagnostics)</EventSourceSupport>
+    <!-- A pinned Production prelink has no native EventPipe. Publish can still resolve an inferred value from OpenTelemetry. -->
+    <_WasmEventSourceSupportIsDefault Condition="'$(EventSourceSupport)' == '' and '$(WasmNativeFlavor)' == 'Production' and
+                                                 ('$(UsingMicrosoftNETSdkBlazorWebAssembly)' != 'true' or '$(BlazorWebAssemblyDiagnosticsEnabled)' != 'true')">true</_WasmEventSourceSupportIsDefault>
+    <EventSourceSupport Condition="'$(EventSourceSupport)' == '' and '$(_WasmEventSourceSupportIsDefault)' == 'true'">false</EventSourceSupport>
     <_WasmEventSourceSupportIsDefault Condition="'$(EventSourceSupport)' == '' and '$(UsingMicrosoftNETSdkBlazorWebAssembly)' != 'true'">true</_WasmEventSourceSupportIsDefault>
     <EventSourceSupport Condition="'$(EventSourceSupport)' == '' and '$(UsingMicrosoftNETSdkBlazorWebAssembly)' != 'true'">true</EventSourceSupport>
   </PropertyGroup>
