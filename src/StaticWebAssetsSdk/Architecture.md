@@ -260,7 +260,7 @@ pipelines according to their `AssetKind` and copy metadata. Compressed alternati
 the mode, and reference endpoints are projected from the retained assets by
 [`ComputeEndpointsForReferenceStaticWebAssets`](Tasks/ComputeEndpointsForReferenceStaticWebAssets.cs).
 [`DiscoverPrecompressedAssets`](Tasks/Compression/DiscoverPrecompressedAssets.cs) also
-marks checked-in gzip and Brotli alternatives `Local` when their primary is `Local`,
+marks checked-in gzip, Brotli and zstd alternatives `Local` when their primary is `Local`,
 even if the compressed file has the default `All` mode. It preserves those files'
 original item identities so reference publish cleanup also removes their `Content`
 items instead of copying them outside the static web assets pipeline.
