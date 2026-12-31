@@ -55,10 +55,7 @@ internal sealed class ReferenceRemoveCommand : CommandBase<ReferenceRemoveComman
                 return p;
             }
 
-            return Path.GetRelativePath(
-                msbuildProj.ProjectRootElement.FullPath,
-                MsbuildProject.GetProjectFileFromDirectory(fullPath)
-            );
+            return MsbuildProject.GetProjectFileFromDirectory(fullPath);
         });
 
         int numberOfRemovedReferences = msbuildProj.RemoveProjectToProjectReferences(
