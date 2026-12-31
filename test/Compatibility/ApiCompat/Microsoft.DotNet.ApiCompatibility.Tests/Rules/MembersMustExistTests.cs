@@ -302,6 +302,85 @@ namespace CompatTests
         }
 
         [TestMethod]
+        [DataRow("in")]
+        [DataRow("ref")]
+        [DataRow("out")]
+        public void OverloadsThatDifferOnlyByRefKindReportedWhenMissing(string refKind)
+        {
+            string leftSyntax = $@"
+namespace CompatTests
+{{
+  public class First
+  {{
+    public void ByValueRemoved(int a) => throw null;
+    public void ByValueRemoved({refKind} int a) => throw null;
+    public void ByRefRemoved(int a) => throw null;
+    public void ByRefRemoved({refKind} int a) => throw null;
+  }}
+}}
+";
+            string rightSyntax = $@"
+namespace CompatTests
+{{
+  public class First
+  {{
+    public void ByValueRemoved({refKind} int a) => throw null;
+    public void ByRefRemoved(int a) => throw null;
+  }}
+}}
+";
+            IAssemblySymbol left = SymbolFactory.GetAssemblyFromSyntax(leftSyntax);
+            IAssemblySymbol right = SymbolFactory.GetAssemblyFromSyntax(rightSyntax);
+            ApiComparer differ = new(s_ruleFactory);
+
+            IEnumerable<CompatDifference> differences = differ.GetDifferences(left, right);
+
+            CompatDifference[] expected =
+            {
+                CompatDifference.CreateWithDefaultMetadata(DiagnosticIds.MemberMustExist, string.Empty, DifferenceType.Removed, "M:CompatTests.First.ByValueRemoved(System.Int32)"),
+                CompatDifference.CreateWithDefaultMetadata(DiagnosticIds.MemberMustExist, string.Empty, DifferenceType.Removed, "M:CompatTests.First.ByRefRemoved(System.Int32@)"),
+            };
+
+            Assert.AreSequenceEqual(expected, differences);
+        }
+
+        [TestMethod]
+        public void OverloadsThatDifferOnlyByRefKindKeepMappingWhenRefKindChanges()
+        {
+            string leftSyntax = @"
+namespace CompatTests
+{
+  public class First
+  {
+    public void MyMethod(int a) => throw null;
+    public void MyMethod(in int a) => throw null;
+  }
+}
+";
+            string rightSyntax = @"
+namespace CompatTests
+{
+  public class First
+  {
+    public void MyMethod(ref int a) => throw null;
+  }
+}
+";
+            IAssemblySymbol left = SymbolFactory.GetAssemblyFromSyntax(leftSyntax);
+            IAssemblySymbol right = SymbolFactory.GetAssemblyFromSyntax(rightSyntax);
+            ApiComparer differ = new(s_ruleFactory);
+
+            IEnumerable<CompatDifference> differences = differ.GetDifferences(left, right);
+
+            CompatDifference[] expected =
+            {
+                CompatDifference.CreateWithDefaultMetadata(DiagnosticIds.MemberMustExist, string.Empty, DifferenceType.Removed, "M:CompatTests.First.MyMethod(System.Int32)"),
+            };
+
+            Assert.AreSequenceEqual(expected, differences);
+        }
+
+        [TestMethod]
         public void MultipleRightsMissingMembersAreReported()
         {
             string leftSyntax = @"

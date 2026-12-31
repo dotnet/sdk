@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.CodeAnalysis;
 using Microsoft.DotNet.ApiCompatibility.Rules;
 using Microsoft.DotNet.ApiSymbolExtensions;
@@ -115,7 +116,13 @@ namespace Microsoft.DotNet.ApiCompatibility.Mapping
         {
             if (_members == null)
             {
-                _members = new Dictionary<ISymbol, IMemberMapper>(Settings.SymbolEqualityComparer);
+                // The symbol equality comparer ignores parameter ref kinds, so that a member whose parameter changed
+                // between by-value and by-reference still maps to itself. Overloads that only differ in that way,
+                // like M(int) and M(in int), would then share a single mapper and hide each other from the rules.
+                HashSet<ISymbol> overloadedKeys = GetKeysSharedByMultipleMembers();
+                _members = new Dictionary<ISymbol, IMemberMapper>(overloadedKeys.Count == 0 ?
+                    Settings.SymbolEqualityComparer :
+                    new OverloadAwareSymbolEqualityComparer(Settings.SymbolEqualityComparer, overloadedKeys));
 
                 AddOrCreateMappers(Left, ElementSide.Left);
                 for (int i = 0; i < Right.Length; i++)
@@ -133,11 +140,7 @@ namespace Microsoft.DotNet.ApiCompatibility.Mapping
 
                     foreach (ISymbol member in symbol.GetMembers())
                     {
-                        // when running without references Roslyn doesn't filter out the special value__ field emitted
-                        // for enums. The reason why we should filter it out, is because we could have a case
-                        // where one side was loaded with references and one that was loaded without, if that is the case
-                        // we would compare __value vs null and emit some warnings.
-                        if (Settings.SymbolFilter.Include(member) && member is not ITypeSymbol && !IsSpecialEnumField(member))
+                        if (ShouldMapMember(member))
                         {
                             if (!_members.TryGetValue(member, out IMemberMapper? mapper))
                             {
@@ -153,11 +156,77 @@ namespace Microsoft.DotNet.ApiCompatibility.Mapping
             return _members.Values;
         }
 
+        // when running without references Roslyn doesn't filter out the special value__ field emitted
+        // for enums. The reason why we should filter it out, is because we could have a case
+        // where one side was loaded with references and one that was loaded without, if that is the case
+        // we would compare __value vs null and emit some warnings.
+        private bool ShouldMapMember(ISymbol member) =>
+            Settings.SymbolFilter.Include(member) && member is not ITypeSymbol && !IsSpecialEnumField(member);
+
+        // Returns the keys that two or more members of the same side map to.
+        private HashSet<ISymbol> GetKeysSharedByMultipleMembers()
+        {
+            HashSet<ISymbol> sharedKeys = new(Settings.SymbolEqualityComparer);
+
+            AddSharedKeys(Left);
+            for (int i = 0; i < Right.Length; i++)
+            {
+                AddSharedKeys(Right[i]);
+            }
+
+            return sharedKeys;
+
+            void AddSharedKeys(ITypeSymbol? symbol)
+            {
+                if (symbol == null)
+                {
+                    return;
+                }
+
+                HashSet<ISymbol> keys = new(Settings.SymbolEqualityComparer);
+                foreach (ISymbol member in symbol.GetMembers())
+                {
+                    if (ShouldMapMember(member) && !keys.Add(member))
+                    {
+                        sharedKeys.Add(member);
+                    }
+                }
+            }
+        }
+
         private bool IsSpecialEnumField(ISymbol member) =>
             !Settings.WithReferences &&
             member is IFieldSymbol &&
             member.Name == "value__" &&
             // When running without references, Roslyn doesn't set the type kind as enum. Compare by name instead.
             member.ContainingType.BaseType?.ToComparisonDisplayString() == "System.Enum";
+
+        /// <summary>
+        /// Wraps the symbol equality comparer and, for keys that more than one member of a type maps to,
+        /// also compares which parameters are passed by reference. C# can overload on by-value vs. by-reference
+        /// but not on in/ref/out, so M(int) and M(in int) get their own mappers while a member that changes
+        /// between in, ref and out still maps to itself.
+        /// </summary>
+        private sealed class OverloadAwareSymbolEqualityComparer(IEqualityComparer<ISymbol> symbolEqualityComparer, HashSet<ISymbol> overloadedKeys) : IEqualityComparer<ISymbol>
+        {
+            public bool Equals(ISymbol? x, ISymbol? y) =>
+                symbolEqualityComparer.Equals(x, y) &&
+                (x is null || y is null || !overloadedKeys.Contains(x) ||
+                 GetByRefParameterOrdinals(x).SequenceEqual(GetByRefParameterOrdinals(y)));
+
+            public int GetHashCode([DisallowNull] ISymbol obj) => symbolEqualityComparer.GetHashCode(obj);
+
+            private static IEnumerable<int> GetByRefParameterOrdinals(ISymbol symbol)
+            {
+                IEnumerable<IParameterSymbol> parameters = symbol switch
+                {
+                    IMethodSymbol method => method.Parameters,
+                    IPropertySymbol property => property.Parameters,
+                    _ => [],
+                };
+
+                return parameters.Where(p => p.RefKind != RefKind.None).Select(p => p.Ordinal);
+            }
+        }
     }
 }
