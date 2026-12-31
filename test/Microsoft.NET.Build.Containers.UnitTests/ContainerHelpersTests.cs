@@ -117,6 +117,9 @@ public class ContainerHelpersTests
     [DataRow("welp/unknowntype", false, null, null, (ContainerHelpers.ParsePortError)6)]
     [DataRow("a/b/c", false, null, null, ContainerHelpers.ParsePortError.UnknownPortFormat)]
     [DataRow("/tcp", false, null, null, ContainerHelpers.ParsePortError.MissingPortNumber)]
+    [DataRow("80/1", false, null, null, ContainerHelpers.ParsePortError.InvalidPortType)]
+    [DataRow("80/5", false, null, null, ContainerHelpers.ParsePortError.InvalidPortType)]
+    [DataRow("80/tcp,udp", false, null, null, ContainerHelpers.ParsePortError.InvalidPortType)]
     public void CanParsePort(string input, bool shouldParse, int? expectedPortNumber, PortType? expectedType, ContainerHelpers.ParsePortError? expectedError)
     {
         var parseSuccess = ContainerHelpers.TryParsePort(input, out var port, out var errors);
