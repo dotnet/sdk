@@ -171,6 +171,14 @@ public class Test
                 {
                     [SupportedOSPlatform("ios16.0")]
                     public static void M() => {|#0:T.M()|};
+
+                    public static void Guarded()
+                    {
+                        if (OperatingSystem.IsIOSVersionAtLeast(16, 0))
+                        {
+                            {|#1:T.M()|};
+                        }
+                    }
                 }
 
                 [SupportedOSPlatform("ios10.0")]
@@ -186,7 +194,9 @@ public class Test
                 VerifyCS.Diagnostic(PlatformCompatibilityAnalyzer.UnsupportedCsReachable).WithLocation(0)
                     .WithArguments("T.M()",
                         "'ios' 14.0 and later, 'maccatalyst' 14.0 and later",
-                        "'ios' 16.0 and later, 'maccatalyst' 16.0 and later"));
+                        "'ios' 16.0 and later, 'maccatalyst' 16.0 and later"),
+                VerifyCS.Diagnostic(PlatformCompatibilityAnalyzer.OnlySupportedCsAllPlatforms).WithLocation(1)
+                    .WithArguments("T.M()", "'ios' from version 16.0 to 14.0, 'maccatalyst' from version 16.0 to 14.0"));
         }
 
         public static IEnumerable<object[]> Create_DifferentTfms()
