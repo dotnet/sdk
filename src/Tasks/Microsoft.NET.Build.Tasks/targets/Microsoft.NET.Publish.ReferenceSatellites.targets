@@ -14,19 +14,16 @@ Copyright (c) .NET Foundation. All rights reserved.
     <JoinItems Left="@(ReferenceSatellitePaths)" Right="@(_ResolvedCopyLocalPublishAssets)" RightMetadata="*">
       <Output TaskParameter="JoinResult" ItemName="_ReferenceSatellitePublishAssets" />
     </JoinItems>
+    <!-- Only add metadata so consumers such as NativeAOT's IlcSatelliteAssembly see these files as satellites.
+         SatelliteResourceLanguages is intentionally not applied: it filters package and runtime pack satellites,
+         and build copies all ProjectReference satellites, so publish must not drop them (dotnet/sdk#57541). -->
     <ItemGroup>
       <_ResolvedCopyLocalPublishAssets Remove="@(_ReferenceSatellitePublishAssets)" />
       <_ReferenceSatellitePublishAssets>
         <AssetType>resources</AssetType>
         <Culture>$([System.Text.RegularExpressions.Regex]::Replace('%(DestinationSubDirectory)', '[\\/]+$', ''))</Culture>
       </_ReferenceSatellitePublishAssets>
-      <_ResolvedCopyLocalPublishAssets Include="@(_ReferenceSatellitePublishAssets)"
-                                       Condition="'$(SatelliteResourceLanguages)' == ''" />
+      <_ResolvedCopyLocalPublishAssets Include="@(_ReferenceSatellitePublishAssets)" />
     </ItemGroup>
-    <JoinItems Left="@(_ReferenceSatellitePublishAssets)" LeftKey="Culture" LeftMetadata="*"
-               Right="$(SatelliteResourceLanguages)" RightKey="" RightMetadata="" ItemSpecToUse="Left"
-               Condition="'$(SatelliteResourceLanguages)' != ''">
-      <Output TaskParameter="JoinResult" ItemName="_ResolvedCopyLocalPublishAssets" />
-    </JoinItems>
   </Target>
 </Project>
