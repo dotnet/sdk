@@ -130,7 +130,8 @@ internal sealed class EvaluationResult(
     // internal for testing
     internal static IEnumerable<BuildRequest<object?>> CreateDesignTimeBuildRequests(ProjectGraph graph, string? mainProjectTargetFramework, bool suppressStaticWebAssets)
     {
-        return from node in graph.ProjectNodesTopologicallySorted
+        // Diamond references can give duplicate nodes when a RID-agnostic reference drops the RuntimeIdentifier.
+        return from node in graph.ProjectNodesTopologicallySorted.DistinctBy(node => node.ProjectInstance.GetId())
                let targetFramework = node.ProjectInstance.GetTargetFramework()
 
                // skip outer-build projects

@@ -1159,12 +1159,8 @@ internal sealed class HotReloadDotNetWatcher
                         return false;
                     }
 
-                    // The graph node inherits the app's RuntimeIdentifier, so its IsRidAgnostic value is always false.
-                    var projectDevice = new DeviceId(
-                        selectedDevice.Name,
-                        node.ProjectInstance.GetBooleanPropertyValue(PropertyNames.IsRunnableApplication)
-                            ? node.ProjectInstance.GetPropertyValue(PropertyNames.RuntimeIdentifier)
-                            : null);
+                    var runtimeIdentifier = node.ProjectInstance.GetPropertyValue(PropertyNames.RuntimeIdentifier);
+                    var projectDevice = new DeviceId(selectedDevice.Name, runtimeIdentifier is "" ? null : runtimeIdentifier);
                     if (!await BuildFileOrProjectOrSolutionAsync(project.ProjectOrEntryPointFilePath, node.ProjectInstance.GetTargetFramework(), projectDevice, action, cancellationToken))
                     {
                         return false;
