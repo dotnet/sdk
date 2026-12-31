@@ -59,7 +59,15 @@ public sealed class PrepareHelixNuGetConfig : Build.Utilities.Task
 
         Directory.CreateDirectory(Path.GetDirectoryName(DestinationFile)
             ?? throw new InvalidDataException($"Could not determine the destination directory for '{DestinationFile}'."));
-        document.Save(DestinationFile, SaveOptions.DisableFormatting);
+
+        using var memoryStream = new MemoryStream();
+        document.Save(memoryStream, SaveOptions.DisableFormatting);
+        byte[] newBytes = memoryStream.ToArray();
+        if (!File.Exists(DestinationFile) || !File.ReadAllBytes(DestinationFile).AsSpan().SequenceEqual(newBytes))
+        {
+            File.WriteAllBytes(DestinationFile, newBytes);
+        }
+
         return true;
     }
 }

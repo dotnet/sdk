@@ -61,17 +61,25 @@
       <_CurrentRuntimeTargetFramework>%(SDKCustomTestProject.RuntimeTargetFramework)</_CurrentRuntimeTargetFramework>
       <_CurrentRuntimeTargetFramework Condition="'$(_CurrentRuntimeTargetFramework)' == ''">$(SDKCustomTestRuntimeTargetFramework)</_CurrentRuntimeTargetFramework>
       <_CurrentAdditionalProperties>%(SDKCustomTestProject.AdditionalProperties)</_CurrentAdditionalProperties>
+      <_PublishOutputDir></_PublishOutputDir>
     </PropertyGroup>
+    <MSBuild Condition="'$(SkipRepublishExistingTestProjects)' == 'true'"
+             Projects="$(_CurrentSDKCustomTestProject)"
+             Targets="GetExistingPublishOutput"
+             Properties="CustomAfterMicrosoftCommonTargets=$(_SDKCustomTestPublishTargetsPath);TargetFramework=$(_CurrentPublishTargetFramework);$(_TestPublishRidProperties);$(_CurrentAdditionalProperties)">
+      <Output TaskParameter="TargetOutputs" PropertyName="_PublishOutputDir" />
+    </MSBuild>
     <!-- In CI, Arcade's centralized NuGet restore runs via NuGet.targets and does not
          include RuntimeIdentifier, so the assets file lacks the RID-specific target.
          Restore here with RuntimeIdentifiers (plural) to add the RID target without
          clobbering multi-TFM transitive dependencies (e.g. BrowserRefresh targets net6.0). -->
-    <MSBuild Condition="'$(TargetRid)' != ''"
+    <MSBuild Condition="'$(_PublishOutputDir)' == '' and '$(TargetRid)' != ''"
              Projects="$(_CurrentSDKCustomTestProject)"
              Targets="Restore"
              Properties="CustomAfterMicrosoftCommonTargets=$(_SDKCustomTestPublishTargetsPath);RuntimeIdentifiers=$(TargetRid);$(_CurrentAdditionalProperties)" />
 
-    <MSBuild Projects="$(_CurrentSDKCustomTestProject)" Targets="PublishWithOutput" Properties="CustomAfterMicrosoftCommonTargets=$(_SDKCustomTestPublishTargetsPath);TargetFramework=$(_CurrentPublishTargetFramework);BuildTestPackages=false;$(_TestPublishRidProperties);$(_CurrentAdditionalProperties)">
+    <MSBuild Condition="'$(_PublishOutputDir)' == ''"
+             Projects="$(_CurrentSDKCustomTestProject)" Targets="PublishWithOutput" Properties="CustomAfterMicrosoftCommonTargets=$(_SDKCustomTestPublishTargetsPath);TargetFramework=$(_CurrentPublishTargetFramework);BuildTestPackages=false;$(_TestPublishRidProperties);$(_CurrentAdditionalProperties)">
       <Output TaskParameter="TargetOutputs" PropertyName="_PublishOutputDir" />
     </MSBuild>
     <MSBuild Projects="$(_CurrentSDKCustomTestProject)" Targets="GetTargetPath" Properties="CustomAfterMicrosoftCommonTargets=$(_SDKCustomTestPublishTargetsPath);TargetFramework=$(_CurrentPublishTargetFramework);$(_TestPublishRidProperties);$(_CurrentAdditionalProperties)">

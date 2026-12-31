@@ -154,7 +154,12 @@ namespace Microsoft.DotNet.SdkCustomHelix.Sdk
                     string relativePath = sourceFile.Substring(additionalPayloadDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar).Length + 1);
                     string destFile = Path.Combine(payloadSubdir, relativePath);
                     Directory.CreateDirectory(Path.GetDirectoryName(destFile)!);
-                    File.Copy(sourceFile, destFile, overwrite: true);
+                    var sourceInfo = new FileInfo(sourceFile);
+                    var destInfo = new FileInfo(destFile);
+                    if (!destInfo.Exists || destInfo.Length != sourceInfo.Length || destInfo.LastWriteTimeUtc != sourceInfo.LastWriteTimeUtc)
+                    {
+                        File.Copy(sourceFile, destFile, overwrite: true);
+                    }
                 }
 
                 if (!string.IsNullOrEmpty(additionalPayloadDestination))

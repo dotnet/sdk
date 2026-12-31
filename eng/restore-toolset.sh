@@ -378,6 +378,10 @@ function ReadGlobalVersion {
 }
 
 function CleanOutStage0ToolsetsAndRuntimes {
+  if [[ "$restore" != true ]]; then
+    return
+  fi
+
   ReadGlobalVersion "dotnet"
   local dotnetSdkVersion=$_ReadGlobalVersion
   local dotnetRoot=$DOTNET_INSTALL_DIR

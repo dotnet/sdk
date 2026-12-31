@@ -1,6 +1,16 @@
 <Project>
   <Target Name="PublishWithOutput" DependsOnTargets="Publish" Returns="$([System.IO.Path]::GetFullPath('$(PublishDir)'))" />
 
+  <!-- Returns the full publish directory path if the project's primary output is already
+       published on disk (allowing subsequent Helix submissions from the same build job to
+       reuse published outputs and cached Helix payloads), or empty otherwise. -->
+  <Target Name="GetExistingPublishOutput" Returns="$(_ExistingPublishOutputDir)">
+    <PropertyGroup>
+      <_PublishTargetFile>$([System.IO.Path]::Combine('$(PublishDir)', '$(TargetFileName)'))</_PublishTargetFile>
+      <_ExistingPublishOutputDir Condition="Exists('$(_PublishTargetFile)')">$([System.IO.Path]::GetFullPath('$(PublishDir)'))</_ExistingPublishOutputDir>
+    </PropertyGroup>
+  </Target>
+
   <!-- Returns 'true' if the project is a Microsoft.Testing.Platform (MTP) project that
        must be invoked via 'dotnet exec' rather than 'dotnet test'. In this repo,
        MSTest.Sdk-based projects ship as MTP self-contained executables and set
