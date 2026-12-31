@@ -166,22 +166,29 @@ internal sealed class SolutionAddCommand : CommandBase<SolutionAddCommandDefinit
 
         // Open project instance to see if it is a valid project
         ProjectRootElement projectRootElement;
+        ProjectInstance projectInstance;
         try
         {
             projectRootElement = ProjectRootElement.Open(fullProjectPath);
+
+            // Only evaluated properties (ProjectGuid, Platforms, Configurations, DefaultProjectTypeGuid) and
+            // ProjectReference items are read from this instance, never targets, so stop after the Items pass
+            // instead of running a full evaluation.
+            projectInstance = ProjectInstance.FromProjectRootElement(
+                projectRootElement,
+                new ProjectOptions
+                {
+                    EvaluationStage = ProjectEvaluationStage.Items,
+                    LoadSettings = Path.GetExtension(fullProjectPath).Equals(".shproj", StringComparison.OrdinalIgnoreCase)
+                        ? ProjectLoadSettings.IgnoreMissingImports
+                        : ProjectLoadSettings.Default
+                });
         }
         catch (InvalidProjectFileException ex)
         {
             Reporter.Error.WriteLine(string.Format(CliStrings.InvalidProjectWithExceptionMessage, fullProjectPath, ex.Message));
             return;
         }
-
-        // Only evaluated properties (ProjectGuid, Platforms, Configurations, DefaultProjectTypeGuid) and
-        // ProjectReference items are read from this instance, never targets, so stop after the Items pass
-        // instead of running a full evaluation.
-        ProjectInstance projectInstance = ProjectInstance.FromProjectRootElement(
-            projectRootElement,
-            new ProjectOptions { EvaluationStage = ProjectEvaluationStage.Items });
 
         string projectTypeGuid = solution.ProjectTypes.FirstOrDefault(t => t.Extension == Path.GetExtension(fullProjectPath))?.ProjectTypeId.ToString()
             ?? projectRootElement.GetProjectTypeGuid() ?? projectInstance.GetDefaultProjectTypeGuid();
