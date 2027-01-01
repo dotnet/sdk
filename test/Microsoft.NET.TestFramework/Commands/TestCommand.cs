@@ -11,6 +11,7 @@ namespace Microsoft.NET.TestFramework.Commands
     public abstract class TestCommand
     {
         private Dictionary<string, string> _environment = new();
+        private readonly HashSet<int> _retryOnExitCodes = [];
         private bool _doNotEscapeArguments;
 
         public ITestOutputHelper Log { get; }
@@ -95,6 +96,16 @@ namespace Microsoft.NET.TestFramework.Commands
 
         public TestCommand WithCulture(string locale) => WithEnvironmentVariable(UILanguageOverride.DOTNET_CLI_UI_LANGUAGE, locale);
 
+        /// <summary>
+        /// Configures the command to retry when the specified exit code is returned (only when executing via Execute()/Execute(params string[])).
+        /// Useful for transient errors like file locks from background processes.
+        /// </summary>
+        public TestCommand WithRetryOnExitCode(int exitCode)
+        {
+            _retryOnExitCodes.Add(exitCode);
+            return this;
+        }
+
         public TestCommand WithTraceOutput()
         {
             WithEnvironmentVariable("DOTNET_CLI_VSTEST_TRACE", "1");
@@ -154,18 +165,23 @@ namespace Microsoft.NET.TestFramework.Commands
             IEnumerable<string> enumerableArgs = args;
             return ExecuteWithRetry(
                     action: () => Execute(enumerableArgs),
-                    shouldStopRetry: SuccessOrNotTransientRestoreError,
+                    shouldStopRetry: ShouldStopRetry,
                     maxRetryCount: 3,
                     timer: () => Timer(Intervals),
-                    taskDescription: "Run command while retry transient restore error")
+                    taskDescription: "Run command while retrying transient errors")
                 .ConfigureAwait(false).GetAwaiter().GetResult();
         }
 
-        private static bool SuccessOrNotTransientRestoreError(CommandResult result)
+        private bool ShouldStopRetry(CommandResult result)
         {
             if (result.ExitCode == 0)
             {
                 return true;
+            }
+
+            if (_retryOnExitCodes.Contains(result.ExitCode))
+            {
+                return false;
             }
 
             return !NuGetTransientErrorDetector.IsTransientError(result.StdOut);
