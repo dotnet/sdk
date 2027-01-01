@@ -84,6 +84,9 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
                 }
             }
 
+            // These codes are assigned in newer SDK branches. The 10.0.4xx branch keeps them reserved before NETSDK1248.
+            codes.UnionWith([1235, 1236, 1237, 1238, 1239, 1240, 1241, 1242, 1243, 1244, 1245, 1246, 1247]);
+
             for (int i = 0; i < codes.Count; i++)
             {
                 int code = _firstCode + i;
