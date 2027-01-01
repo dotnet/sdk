@@ -149,38 +149,59 @@ internal sealed class MSBuildForwardingAppWithoutLogging
 
     public int ExecuteInProc(string[] arguments)
     {
-        // Save current environment variables before overwriting them.
+        using var environmentScope = SetEnvironmentVariables(_msbuildRequiredEnvironmentVariables);
+        try
+        {
+            // Execute MSBuild in the current process by calling its Main method.
+            return Build.CommandLine.MSBuildApp.Main(arguments);
+        }
+        catch (Exception exception)
+        {
+            // MSBuild, like all well-behaved CLI tools, handles all exceptions. In the unlikely case
+            // that something still escapes, we print the exception and fail the call. Non-localized
+            // string is OK here.
+            Console.Error.Write("Unhandled exception: ");
+            Console.Error.WriteLine(exception.ToString());
+
+            return unchecked((int)0xe0434352); // EXCEPTION_COMPLUS
+        }
+    }
+
+    /// <summary>
+    /// Sets the environment for direct in-process MSBuild operations and restores it when disposed.
+    /// </summary>
+    internal static IDisposable SetMSBuildRequiredEnvironmentVariables()
+        => SetEnvironmentVariables(GetMSBuildRequiredEnvironmentVariables());
+
+    private static IDisposable SetEnvironmentVariables(Dictionary<string, string?> environmentVariables)
+    {
         Dictionary<string, string?> savedEnvironmentVariables = [];
         try
         {
-            foreach (KeyValuePair<string, string?> kvp in _msbuildRequiredEnvironmentVariables)
+            foreach (var (name, value) in environmentVariables)
             {
-                savedEnvironmentVariables[kvp.Key] = Environment.GetEnvironmentVariable(kvp.Key);
-                Environment.SetEnvironmentVariable(kvp.Key, kvp.Value);
-            }
-
-            try
-            {
-                // Execute MSBuild in the current process by calling its Main method.
-                return Build.CommandLine.MSBuildApp.Main(arguments);
-            }
-            catch (Exception exception)
-            {
-                // MSBuild, like all well-behaved CLI tools, handles all exceptions. In the unlikely case
-                // that something still escapes, we print the exception and fail the call. Non-localized
-                // string is OK here.
-                Console.Error.Write("Unhandled exception: ");
-                Console.Error.WriteLine(exception.ToString());
-
-                return unchecked((int)0xe0434352); // EXCEPTION_COMPLUS
+                savedEnvironmentVariables[name] = Environment.GetEnvironmentVariable(name);
+                Environment.SetEnvironmentVariable(name, value);
             }
         }
-        finally
+        catch
         {
-            // Restore saved environment variables.
-            foreach (KeyValuePair<string, string?> kvp in savedEnvironmentVariables)
+            EnvironmentVariableRestorer.Restore(savedEnvironmentVariables);
+            throw;
+        }
+
+        return new EnvironmentVariableRestorer(savedEnvironmentVariables);
+    }
+
+    private sealed class EnvironmentVariableRestorer(Dictionary<string, string?> savedEnvironmentVariables) : IDisposable
+    {
+        public void Dispose() => Restore(savedEnvironmentVariables);
+
+        internal static void Restore(Dictionary<string, string?> savedEnvironmentVariables)
+        {
+            foreach (var (name, value) in savedEnvironmentVariables)
             {
-                Environment.SetEnvironmentVariable(kvp.Key, kvp.Value);
+                Environment.SetEnvironmentVariable(name, value);
             }
         }
     }

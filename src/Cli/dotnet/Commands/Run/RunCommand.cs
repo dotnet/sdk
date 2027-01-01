@@ -581,6 +581,7 @@ public class RunCommand
         {
             Reporter.Verbose.WriteLine("Getting target command: evaluating project.");
 
+            using var environmentScope = MSBuildForwardingAppWithoutLogging.SetMSBuildRequiredEnvironmentVariables();
             var project = EvaluateProject(ProjectFileFullPath, projectFactory, MSBuildArgs, logger);
             ValidatePreconditions(project);
             InvokeRunArgumentsTarget(project, NoBuild, logger, MSBuildArgs, EnvironmentVariables);
