@@ -344,8 +344,10 @@ namespace Microsoft.DotNet.Cli.Publish.Tests
                 .And.HaveStdOutContaining("MSB3030"); // "Could not copy ___ because it was not found."
         }
 
-        [Fact]
-        public void ItDiagnosesRelativeOutDirMismatchWhenPublishingWithoutBuild()
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ItDiagnosesRelativeOutDirMismatchWhenPublishingWithoutBuild(bool singleFile)
         {
             var project = new TestProject("App")
             {
@@ -357,27 +359,38 @@ namespace Microsoft.DotNet.Cli.Publish.Tests
                 TargetFrameworks = ToolsetInfo.CurrentTargetFramework
             });
 
-            var testAsset = _testAssetsManager.CreateTestProject(project);
+            var testAsset = _testAssetsManager.CreateTestProject(project, identifier: singleFile.ToString());
             var projectPath = Path.Combine(testAsset.Path, "App", "App.csproj");
             var buildOutput = Path.Combine(testAsset.Path, "build");
+            var publishOutput = Path.Combine(testAsset.Path, "published");
+            string[] arguments = singleFile
+                ? ["-c", "Release", "--runtime", EnvironmentInfo.GetCompatibleRid(), "-p:PublishSingleFile=true", "--self-contained", "false"]
+                : ["-c", "Release"];
 
             new DotnetBuildCommand(Log, projectPath)
                 .WithWorkingDirectory(testAsset.Path)
-                .Execute("-c", "Release", "--output", "build")
+                .Execute(arguments.Concat(["--output", "build"]).ToArray())
                 .Should().Pass();
 
             new DotnetPublishCommand(Log, projectPath)
                 .WithWorkingDirectory(testAsset.Path)
-                .Execute("-c", "Release", "--no-build", "-p:OutDir=build")
+                .Execute(arguments.Concat(["--no-build", "-p:OutDir=build"]).ToArray())
                 .Should().Fail()
-                .And.HaveStdOutContaining("NETSDK1248")
+                .And.HaveStdOutContaining("NETSDK1253")
+                .And.NotHaveStdOutContaining("MSB4018")
                 .And.HaveStdOutContaining(Path.Combine(testAsset.Path, "App", "build", "App.runtimeconfig.json"))
                 .And.HaveStdOutContaining(buildOutput);
 
             new DotnetPublishCommand(Log, projectPath)
                 .WithWorkingDirectory(testAsset.Path)
-                .Execute("-c", "Release", "--no-build", $"-p:OutDir={buildOutput}")
+                .Execute(arguments.Concat(["--no-build", $"-p:OutDir={buildOutput}", "--output", publishOutput]).ToArray())
                 .Should().Pass();
+
+            File.Exists(Path.Combine(publishOutput, "App.dll")).Should().Be(!singleFile);
+            if (singleFile)
+            {
+                new FileInfo(Path.Combine(publishOutput, $"App{Constants.ExeSuffix}")).Should().Exist();
+            }
         }
 
         [Theory]
