@@ -35,6 +35,46 @@ namespace Microsoft.DotNet.Cli.Run.Tests
                 .And.HaveStdOutContaining(expectOutput);
         }
 
+        [Fact]
+        public void ItDoesNotLeakMSBuildEnvironmentToTheApp()
+        {
+            var project = new TestProject("AppEnvironment")
+            {
+                IsExe = true,
+                TargetFrameworks = ToolsetInfo.CurrentTargetFramework
+            };
+            project.AdditionalProperties["UseAppHost"] = "false";
+            project.SourceFiles["Program.cs"] = """
+                using System;
+                using System.Runtime.InteropServices;
+
+                string architecture = RuntimeInformation.ProcessArchitecture.ToString().ToUpperInvariant();
+                string dotnetRoot = Environment.GetEnvironmentVariable($"DOTNET_ROOT_{architecture}");
+                Console.WriteLine($"App DOTNET_ROOT='{dotnetRoot}'");
+                foreach (string variable in args)
+                {
+                    Console.WriteLine($"App {variable}='{Environment.GetEnvironmentVariable(variable) ?? "<unset>"}'");
+                }
+                """;
+
+            string[] msbuildVariables = ["MSBuildExtensionsPath", "MSBuildSDKsPath", "DOTNET_HOST_PATH"];
+            var testAsset = _testAssetsManager.CreateTestProject(project);
+            var command = new DotnetCommand(Log, "run", "--project", $"{project.Name}.csproj")
+                .WithWorkingDirectory(Path.Combine(testAsset.Path, project.Name));
+            command.EnvironmentToRemove.AddRange(msbuildVariables);
+            command.EnvironmentToRemove.AddRange(Enum.GetNames<Architecture>()
+                .Select(architecture => $"DOTNET_ROOT_{architecture.ToUpperInvariant()}"));
+
+            string dotnetRoot = SdkTestContext.Current.ToolsetUnderTest.DotNetRoot;
+            var result = command.Execute(["--", .. msbuildVariables]);
+            result.Should().Pass()
+                .And.HaveStdOutContaining($"App DOTNET_ROOT='{dotnetRoot}'");
+            foreach (string variable in msbuildVariables)
+            {
+                result.Should().HaveStdOutContaining($"App {variable}='<unset>'");
+            }
+        }
+
         //  https://github.com/dotnet/sdk/issues/49665
         //  Failed to load /private/tmp/helix/working/B3F609DC/p/d/shared/Microsoft.NETCore.App/9.0.0/libhostpolicy.dylib, error: dlopen(/private/tmp/helix/working/B3F609DC/p/d/shared/Microsoft.NETCore.App/9.0.0/libhostpolicy.dylib, 0x0001): tried: '/private/tmp/helix/working/B3F609DC/p/d/shared/Microsoft.NETCore.App/9.0.0/libhostpolicy.dylib' (mach-o file, but is an incompatible architecture (have 'x86_64', need 'arm64')), '/System/Volumes/Preboot/Cryptexes/OS/private/tmp/helix/working/B3F609DC/p/d/shared/Microsoft.NETCore.App/9.0.0/libhostpolicy.dylib' (no such file), '/private/tmp/helix/working/B3F609DC/p/d/shared/Microsoft.NETCore.App/9.0.0/libhostpolicy.dylib' (mach-o file, but is an incompatible architecture (have 'x86_64', need 'arm64'))
         [PlatformSpecificFact(TestPlatforms.Any & ~TestPlatforms.OSX)]
