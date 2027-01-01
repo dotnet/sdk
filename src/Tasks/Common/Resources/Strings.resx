@@ -1010,5 +1010,9 @@ You may need to build the project on another operating system or architecture, o
     <value>NETSDK1234: RoslynCompilerType 'Framework' is deprecated and will be removed in a future version. Please refer to {0} for more information.</value>
     <comment>{StrBegins="NETSDK1234: "}{Locked="RoslynCompilerType"}{Locked="Framework"}{Locked="{0}"}</comment>
   </data>
-  <!-- The latest message added is RoslynCompilerTypeFrameworkIsDeprecated. Please update this value with each PR to catch parallel PRs both adding a new message -->
+  <data name="RelativePublishOutDirMismatch" xml:space="preserve">
+    <value>NETSDK1253: Cannot publish with --no-build because the file '{0}' was not found. A file with the same name was found in '{1}'. Relative OutDir is resolved from the project directory. If you built with --output, pass the absolute build output directory as OutDir.</value>
+    <comment>{StrBegins="NETSDK1253: "}{Locked="--no-build"}{Locked="--output"}{Locked="OutDir"}{Locked="{0}"}{Locked="{1}"}</comment>
+  </data>
+  <!-- The latest message added is RelativePublishOutDirMismatch. Please update this value with each PR to catch parallel PRs both adding a new message -->
 </root>

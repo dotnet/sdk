@@ -856,6 +856,11 @@ The following are names of parameters or literal values and should not be transl
         <target state="translated">NETSDK1095: 선택한 대상 플랫폼 또는 아키텍처의 경우 성능 향상을 위해 어셈블리를 최적화할 수 없습니다. 지원되는 런타임 식별자를 사용하고 있는지 확인하거나 PublishReadyToRun 속성을 false로 설정하세요.</target>
         <note>{StrBegins="NETSDK1095: "}</note>
       </trans-unit>
+      <trans-unit id="RelativePublishOutDirMismatch">
+        <source>NETSDK1253: Cannot publish with --no-build because the file '{0}' was not found. A file with the same name was found in '{1}'. Relative OutDir is resolved from the project directory. If you built with --output, pass the absolute build output directory as OutDir.</source>
+        <target state="new">NETSDK1253: Cannot publish with --no-build because the file '{0}' was not found. A file with the same name was found in '{1}'. Relative OutDir is resolved from the project directory. If you built with --output, pass the absolute build output directory as OutDir.</target>
+        <note>{StrBegins="NETSDK1253: "}{Locked="--no-build"}{Locked="--output"}{Locked="OutDir"}{Locked="{0}"}{Locked="{1}"}</note>
+      </trans-unit>
       <trans-unit id="RollForwardRequiresVersion30">
         <source>NETSDK1103: RollForward setting is only supported on .NET Core 3.0 or higher.</source>
         <target state="translated">NETSDK1103: RollForward 설정은 .NET Core 3.0 이상에서만 지원됩니다.</target>

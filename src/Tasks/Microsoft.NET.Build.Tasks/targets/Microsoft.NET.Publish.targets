@@ -505,10 +505,27 @@ Copyright (c) .NET Foundation. All rights reserved.
   <Target Name="ComputeFilesToPublish"
           DependsOnTargets="PrepareForPublish;
                             ComputeResolvedFilesToPublishList;
+                            _CheckForRelativePublishOutDirMismatch;
                             ILLink;
                             CreateReadyToRunImages;
                             GeneratePublishDependencyFile;
                             GenerateSingleFileBundle">
+  </Target>
+
+  <Target Name="_CheckForRelativePublishOutDirMismatch"
+          Condition="'$(NoBuild)' == 'true' and
+                     '$(GenerateRuntimeConfigurationFiles)' == 'true' and
+                     '$(PublishAot)' != 'true' and
+                     '$(OutDir)' != '' and
+                     '$([System.IO.Path]::IsPathRooted($(OutDir)))' != 'true' and
+                     !Exists('$(ProjectRuntimeConfigFilePath)')">
+    <!-- The CLI resolves the build output option from the working directory. MSBuild resolves a relative OutDir from the project directory. -->
+    <PropertyGroup>
+      <_PublishOutDirFromStartupDirectory>$([MSBuild]::NormalizeDirectory('$(MSBuildStartupDirectory)', '$(OutDir)'))</_PublishOutDirFromStartupDirectory>
+    </PropertyGroup>
+    <NETSdkError Condition="Exists('$(_PublishOutDirFromStartupDirectory)$(ProjectRuntimeConfigFileName)')"
+                 ResourceName="RelativePublishOutDirMismatch"
+                 FormatArguments="$([MSBuild]::Escape('$(ProjectRuntimeConfigFilePath)'));$([MSBuild]::Escape('$(_PublishOutDirFromStartupDirectory)'))" />
   </Target>
 
   <!--

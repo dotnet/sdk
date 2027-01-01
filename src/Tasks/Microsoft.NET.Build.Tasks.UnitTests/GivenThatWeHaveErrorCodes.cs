@@ -84,6 +84,9 @@ namespace Microsoft.NET.Build.Tasks.UnitTests
                 }
             }
 
+            // NETSDK1235 through NETSDK1252 are assigned or reserved in newer SDK branches.
+            codes.UnionWith(Enumerable.Range(1235, 18));
+
             for (int i = 0; i < codes.Count; i++)
             {
                 int code = _firstCode + i;
