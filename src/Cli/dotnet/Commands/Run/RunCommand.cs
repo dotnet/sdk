@@ -581,11 +581,17 @@ public class RunCommand
         {
             Reporter.Verbose.WriteLine("Getting target command: evaluating project.");
 
-            var project = EvaluateProject(ProjectFileFullPath, projectFactory, MSBuildArgs, logger);
-            ValidatePreconditions(project);
-            InvokeRunArgumentsTarget(project, NoBuild, logger, MSBuildArgs, EnvironmentVariables);
+            RunProperties runProperties;
+            using (MSBuildForwardingAppWithoutLogging.SetMSBuildRequiredEnvironmentVariables())
+            {
+                var project = EvaluateProject(ProjectFileFullPath, projectFactory, MSBuildArgs, logger);
+                ValidatePreconditions(project);
+                InvokeRunArgumentsTarget(project, NoBuild, logger, MSBuildArgs, EnvironmentVariables);
 
-            var runProperties = RunProperties.FromProject(project).WithApplicationArguments(ApplicationArgs);
+                runProperties = RunProperties.FromProject(project).WithApplicationArguments(ApplicationArgs);
+            }
+
+            // Configuring the command can snapshot the environment inherited by the app.
             command = CreateCommandFromRunProperties(runProperties);
         }
 

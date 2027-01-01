@@ -184,6 +184,7 @@ internal sealed class RunCommandSelector : IDisposable
 
         try
         {
+            using var environmentScope = MSBuildForwardingAppWithoutLogging.SetMSBuildRequiredEnvironmentVariables();
             _collection = new ProjectCollection(
                 globalProperties: _globalProperties,
                 loggers: GetLoggers(),
@@ -336,6 +337,8 @@ internal sealed class RunCommandSelector : IDisposable
         {
             return false;
         }
+
+        using var environmentScope = MSBuildForwardingAppWithoutLogging.SetMSBuildRequiredEnvironmentVariables();
 
         // If restore is allowed, run restore first so device computation sees the restored assets
         if (!noRestore)
@@ -585,6 +588,7 @@ internal sealed class RunCommandSelector : IDisposable
         }
 
         // Build the DeployToDevice target
+        using var environmentScope = MSBuildForwardingAppWithoutLogging.SetMSBuildRequiredEnvironmentVariables();
         var buildResult = projectInstance.Build(
             targets: [Constants.DeployToDevice],
             loggers: GetLoggers(),

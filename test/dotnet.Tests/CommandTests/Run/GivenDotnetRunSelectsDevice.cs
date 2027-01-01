@@ -375,6 +375,25 @@ public class GivenDotnetRunSelectsDevice : SdkTest
     }
 
     [Fact]
+    public void ItSetsDotnetHostPathForDirectDeviceTargets()
+    {
+        var testInstance = _testAssetsManager.CopyTestAsset("DotnetRunDevices")
+            .WithSource();
+
+        var command = new DotnetCommand(Log, "run")
+            .WithWorkingDirectory(testInstance.Path);
+        command.EnvironmentToRemove.Add("DOTNET_HOST_PATH");
+
+        command.Execute(
+            "--framework", ToolsetInfo.CurrentTargetFramework,
+            $"-p:TargetFrameworks={ToolsetInfo.CurrentTargetFramework}",
+            "-p:SingleDevice=true",
+            "-p:AssertDotnetHostPath=true")
+            .Should().Pass()
+            .And.HaveStdOutContaining("Device: single-device");
+    }
+
+    [Fact]
     public void ItPassesRuntimeIdentifierToDeployToDeviceTarget()
     {
         var testInstance = _testAssetsManager.CopyTestAsset("DotnetRunDevices")
