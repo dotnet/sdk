@@ -32,6 +32,8 @@ namespace Analyzer.Utilities
         }
 
         protected abstract Diagnostic CreateDiagnostic(IMethodSymbol containingMethod, SyntaxToken catchKeyword);
+        protected virtual Func<ICatchClauseOperation, bool>? CreateExceptionPropagationPredicate(Compilation compilation) => null;
+
         protected virtual bool IsConfiguredDisallowedExceptionType(INamedTypeSymbol namedTypeSymbol, IMethodSymbol containingMethod, Compilation compilation, AnalyzerOptions analyzerOptions, CancellationToken cancellationToken)
         {
             return false;
@@ -51,6 +53,7 @@ namespace Analyzer.Utilities
                 }
 
                 var disallowedCatchTypes = GetDisallowedCatchTypes(compilationStartAnalysisContext.Compilation);
+                var propagatesException = CreateExceptionPropagationPredicate(compilationStartAnalysisContext.Compilation);
 
                 compilationStartAnalysisContext.RegisterOperationBlockAction(operationBlockAnalysisContext =>
                 {
@@ -79,7 +82,10 @@ namespace Analyzer.Utilities
 
                         foreach (var catchClause in walker.CatchClausesForDisallowedTypesWithoutRethrow)
                         {
-                            operationBlockAnalysisContext.ReportDiagnostic(CreateDiagnostic(method, catchClause.Syntax.GetFirstToken()));
+                            if (propagatesException?.Invoke(catchClause) != true)
+                            {
+                                operationBlockAnalysisContext.ReportDiagnostic(CreateDiagnostic(method, catchClause.Syntax.GetFirstToken()));
+                            }
                         }
                     }
 

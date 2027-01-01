@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Threading.Tasks;
+using Test.Utilities;
 using VerifyCS = Test.Utilities.CSharpCodeFixVerifier<
     Microsoft.CodeQuality.Analyzers.QualityGuidelines.DoNotPassDisposablesIntoUnawaitedTasksAnalyzer,
     Microsoft.CodeAnalysis.Testing.EmptyCodeFixProvider>;
@@ -14,6 +15,52 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines.UnitTests
     [TestClass]
     public class DoNotPassDisposablesIntoUnawaitedTasksTests
     {
+        [TestMethod]
+        [WorkItem(7699, "https://github.com/dotnet/roslyn-analyzers/issues/7699")]
+        public async Task CompletedTaskDoesNotUseDisposableInBackgroundCSharpAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System.IO;
+                using System.Threading.Tasks;
+
+                public class C
+                {
+                    public static void M()
+                    {
+                        using (var stream = new MemoryStream())
+                        {
+                            _ = Task.FromResult<Stream>(stream);
+                            _ = FromResult({|CA2025:stream|});
+                        }
+                    }
+
+                    private static async Task<long> FromResult(Stream stream)
+                    {
+                        await Task.Yield();
+                        return stream.Position;
+                    }
+                }
+                """);
+        }
+
+        [TestMethod]
+        [WorkItem(7699, "https://github.com/dotnet/roslyn-analyzers/issues/7699")]
+        public async Task CompletedTaskDoesNotUseDisposableInBackgroundVisualBasicAsync()
+        {
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Imports System.IO
+                Imports System.Threading.Tasks
+
+                Public Class C
+                    Public Shared Sub M()
+                        Using stream As New MemoryStream()
+                            Dim completed = Task.FromResult(Of Stream)(stream)
+                        End Using
+                    End Sub
+                End Class
+                """);
+        }
+
         #region Diagnostic
 
         [TestMethod]

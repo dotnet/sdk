@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Threading.Tasks;
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Testing;
 using Test.Utilities;
 using VerifyCS = Test.Utilities.CSharpCodeFixVerifier<
@@ -17,6 +18,97 @@ namespace Microsoft.CodeQuality.Analyzers.Maintainability.UnitTests
     public class DoNotIgnoreMethodResultsTests
     {
         #region Unit tests for no analyzer diagnostic
+
+        [TestMethod, WorkItem(7592, "https://github.com/dotnet/roslyn-analyzers/issues/7592")]
+        [DataRow("Throws")]
+        [DataRow("ThrowsExactly")]
+        public async Task MSTestExceptionAssertionUsesLastResultAsync(string method)
+        {
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestState = { AdditionalReferences = { MetadataReference.CreateFromFile(typeof(Assert).Assembly.Location) } },
+                TestCode = $$"""
+                    using System;
+                    using System.Threading.Tasks;
+                    using Microsoft.VisualStudio.TestTools.UnitTesting;
+
+                    class C
+                    {
+                        static async Task M(string input)
+                        {
+                            Assert.{{method}}<ArgumentNullException>(() => { new Uri(input); });
+                            await Assert.{{method}}Async<ArgumentNullException>(async () =>
+                            {
+                                await Task.Yield();
+                                new Uri(input);
+                            });
+
+                            Run(() => { {|#0:new Uri(input)|}; });
+                        }
+
+                        static void Run(Action action) => action();
+                    }
+                    """,
+                ExpectedDiagnostics =
+                {
+                    VerifyCS.Diagnostic(DoNotIgnoreMethodResultsAnalyzer.ObjectCreationRule).WithLocation(0).WithArguments("M", "Uri"),
+                },
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        public async Task MSTestLegacyExceptionAssertionUsesLastResultAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+                using System.Threading.Tasks;
+
+                namespace Microsoft.VisualStudio.TestTools.UnitTesting
+                {
+                    public static class Assert
+                    {
+                        public static T ThrowsException<T>(Action action) where T : Exception => null;
+                        public static Task<T> ThrowsExceptionAsync<T>(Func<Task> action) where T : Exception => null;
+                    }
+                }
+
+                class C
+                {
+                    static async Task M(string input)
+                    {
+                        Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ThrowsException<ArgumentNullException>(() => { new Uri(input); });
+                        await Microsoft.VisualStudio.TestTools.UnitTesting.Assert.ThrowsExceptionAsync<ArgumentNullException>(async () =>
+                        {
+                            await Task.Yield();
+                            new Uri(input);
+                        });
+                    }
+                }
+                """);
+        }
+
+        [TestMethod, WorkItem(7592, "https://github.com/dotnet/roslyn-analyzers/issues/7592")]
+        public async Task MSTestExceptionAssertionUsesLastResultVisualBasicAsync()
+        {
+            await new VerifyVB.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net90,
+                TestState = { AdditionalReferences = { MetadataReference.CreateFromFile(typeof(Assert).Assembly.Location) } },
+                TestCode = """
+                    Imports System
+                    Imports Microsoft.VisualStudio.TestTools.UnitTesting
+
+                    Class C
+                        Shared Sub M(input As String)
+                            Assert.ThrowsExactly(Of ArgumentNullException)(Sub()
+                                input.ToLowerInvariant()
+                            End Sub)
+                        End Sub
+                    End Class
+                    """,
+            }.RunAsync(CancellationToken.None);
+        }
 
         [TestMethod]
         [WorkItem(462, "https://github.com/dotnet/roslyn-analyzers/issues/462")]

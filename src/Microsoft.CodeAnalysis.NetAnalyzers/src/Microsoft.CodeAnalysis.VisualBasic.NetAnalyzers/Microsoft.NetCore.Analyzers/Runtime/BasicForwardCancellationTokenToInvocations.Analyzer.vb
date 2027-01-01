@@ -1,6 +1,5 @@
 ﻿' Copyright (c) Microsoft.  All Rights Reserved.  Licensed under the MIT license.  See License.txt in the project root for license information.
 
-Imports System.Collections.Immutable
 Imports Microsoft.CodeAnalysis
 Imports Microsoft.CodeAnalysis.Diagnostics
 Imports Microsoft.CodeAnalysis.Operations
@@ -36,20 +35,9 @@ Namespace Microsoft.NetCore.VisualBasic.Analyzers.Runtime
 
         End Function
 
-        Protected Overrides Function ArgumentsImplicitOrNamed(cancellationTokenType As INamedTypeSymbol, arguments As ImmutableArray(Of IArgumentOperation)) As Boolean
-
-            Return arguments.Any(Function(a)
-
-                                     If a.IsImplicit AndAlso Not a.Parameter.Type.Equals(cancellationTokenType) Then
-                                         Return True
-                                     End If
-
-                                     Dim argumentNode As ArgumentSyntax = TryCast(a.Syntax, ArgumentSyntax)
-
-                                     Return argumentNode IsNot Nothing AndAlso argumentNode.IsNamed
-
-                                 End Function)
-
+        Protected Overrides Function IsArgumentNamed(argument As IArgumentOperation) As Boolean
+            Dim argumentNode = TryCast(argument.Syntax, ArgumentSyntax)
+            Return argumentNode IsNot Nothing AndAlso argumentNode.IsNamed
         End Function
 
     End Class

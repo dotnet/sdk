@@ -1,7 +1,9 @@
 ﻿// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.CodeAnalysis.Testing;
 using Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines;
 using Test.Utilities;
 using VerifyCS = Test.Utilities.CSharpCodeFixVerifier<
@@ -16,6 +18,188 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
     [TestClass]
     public class DoNotCatchGeneralExceptionTypesTests
     {
+        [TestMethod, WorkItem(3748, "https://github.com/dotnet/roslyn-analyzers/issues/3748")]
+        public async Task CSharp_ReturningFaultedTaskPropagatesTheCaughtExceptionAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+                using System.Threading.Tasks;
+
+                class C
+                {
+                    public Task Propagate()
+                    {
+                        try { return Work(); }
+                        catch (Exception ex) { return Task.FromException(ex); }
+                    }
+
+                    public Task ReplaceException()
+                    {
+                        try { return Work(); }
+                        [|catch|] (Exception) { return Task.FromException(new InvalidOperationException()); }
+                    }
+
+                    private static Task Work() => throw new InvalidOperationException();
+                }
+                """);
+        }
+
+        [TestMethod, WorkItem(3748, "https://github.com/dotnet/roslyn-analyzers/issues/3748")]
+        public async Task Basic_ReturningFaultedTaskPropagatesTheCaughtExceptionAsync()
+        {
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Imports System
+                Imports System.Threading.Tasks
+
+                Class C
+                    Public Function Propagate() As Task(Of Integer)
+                        Try
+                            Return Work()
+                        Catch ex As Exception
+                            Return Task.FromException(Of Integer)(ex)
+                        End Try
+                    End Function
+
+                    Public Function SwallowConditionally(propagate As Boolean) As Task(Of Integer)
+                        Try
+                            Return Work()
+                        [|Catch|] ex As Exception
+                            If propagate Then Return Task.FromException(Of Integer)(ex)
+                            Return Task.FromResult(0)
+                        End Try
+                    End Function
+
+                    Private Shared Function Work() As Task(Of Integer)
+                        Throw New InvalidOperationException()
+                    End Function
+                End Class
+                """);
+        }
+
+        [TestMethod, WorkItem(3748, "https://github.com/dotnet/roslyn-analyzers/issues/3748")]
+        public async Task CSharp_ReturningFaultedTaskAfterOtherStatementsPropagatesTheCaughtExceptionAsync()
+        {
+            await new VerifyCS.Test
+            {
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net50,
+                TestCode = """
+                    using System;
+                    using System.Threading.Tasks;
+
+                    class C
+                    {
+                        public Task LogThenPropagate()
+                        {
+                            try { return Work(); }
+                            catch (Exception ex)
+                            {
+                                Log(ex);
+                                return Task.FromException(ex);
+                            }
+                        }
+
+                        public ValueTask PropagateValueTask()
+                        {
+                            try { return new ValueTask(Work()); }
+                            catch (Exception ex) { return ValueTask.FromException(ex); }
+                        }
+
+                        public ValueTask<int> PropagateGenericValueTask()
+                        {
+                            try { return new ValueTask<int>(0); }
+                            catch (Exception ex)
+                            {
+                                Log(ex);
+                                return ValueTask.FromException<int>(ex);
+                            }
+                        }
+
+                        public Task SwallowConditionally(bool propagate)
+                        {
+                            try { return Work(); }
+                            [|catch|] (Exception ex)
+                            {
+                                if (!propagate) return Task.CompletedTask;
+                                return Task.FromException(ex);
+                            }
+                        }
+
+                        public Task LogWithLambdaThenPropagate()
+                        {
+                            try { return Work(); }
+                            catch (Exception ex)
+                            {
+                                Log(() => ex.Message);
+                                return Task.FromException(ex);
+                            }
+                        }
+
+                        public Task SwallowInRetryLoop()
+                        {
+                            for (int attempt = 0; ; attempt++)
+                            {
+                                try { return Work(); }
+                                [|catch|] (Exception ex)
+                                {
+                                    if (attempt < 3) continue;
+                                    return Task.FromException(ex);
+                                }
+                            }
+                        }
+
+                        private static void Log(Exception ex) { }
+
+                        private static void Log(Func<string> message) { }
+
+                        private static Task Work() => throw new InvalidOperationException();
+                    }
+                    """,
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod]
+        public async Task CSharp_ReturningFaultedTaskFromAsyncLambdaDoesNotPropagateTheCaughtExceptionAsync()
+        {
+            await VerifyCS.VerifyAnalyzerAsync("""
+                using System;
+                using System.Threading.Tasks;
+
+                class C
+                {
+                    public Func<Task<Task>> CreateCallback() => async () =>
+                    {
+                        try { return await WorkAsync(); }
+                        [|catch|] (Exception ex) { return Task.FromException(ex); }
+                    };
+
+                    private static Task<Task> WorkAsync() => throw new InvalidOperationException();
+                }
+                """);
+        }
+
+        [TestMethod]
+        public async Task Basic_ReturningFaultedTaskFromAsyncMethodDoesNotPropagateTheCaughtExceptionAsync()
+        {
+            await VerifyVB.VerifyAnalyzerAsync("""
+                Imports System
+                Imports System.Threading.Tasks
+
+                Class C
+                    Public Async Function M() As Task(Of Task)
+                        Try
+                            Return Await WorkAsync()
+                        [|Catch|] ex As Exception
+                            Return Task.FromException(ex)
+                        End Try
+                    End Function
+
+                    Private Shared Function WorkAsync() As Task(Of Task)
+                        Throw New InvalidOperationException()
+                    End Function
+                End Class
+                """);
+        }
+
         [TestMethod]
         public async Task CSharp_Diagnostic_GeneralCatchAsync()
         {

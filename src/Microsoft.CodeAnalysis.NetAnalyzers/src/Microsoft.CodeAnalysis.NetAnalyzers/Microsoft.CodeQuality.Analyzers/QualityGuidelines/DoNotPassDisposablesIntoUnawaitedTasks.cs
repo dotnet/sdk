@@ -56,6 +56,11 @@ namespace Microsoft.CodeQuality.Analyzers.QualityGuidelines
                     return;
                 }
 
+                if (invocation.TargetMethod.IsTaskFromResultMethod(provider.GetOrCreateTypeByMetadataName(WellKnownTypeNames.SystemThreadingTasksTask)))
+                {
+                    return;
+                }
+
                 // Ignore if awaited or run synchronously with task.Result or task.Wait()
                 if (invocation.IsAwaited())
                 {

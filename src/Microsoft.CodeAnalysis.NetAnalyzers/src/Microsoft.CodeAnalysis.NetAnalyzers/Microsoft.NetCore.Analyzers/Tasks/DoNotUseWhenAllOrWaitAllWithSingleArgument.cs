@@ -95,32 +95,23 @@ namespace Microsoft.NetCore.Analyzers.Tasks
 
         private static bool IsSingleTaskArgument(IInvocationOperation invocation, INamedTypeSymbol taskType, INamedTypeSymbol genericTaskType)
         {
-            if (invocation.Arguments.Length != 1)
-            {
-                return false;
-            }
-
-            var argument = invocation.Arguments.Single();
-
-            // Task.WhenAll and Task.WaitAll have params arguments, which are implicit
-            // array creation for cases where params were passed in without explicitly
-            // being an array already. 
-            if (argument.Value is not IArrayCreationOperation
-                {
-                    IsImplicit: true,
-                    Initializer.ElementValues: { Length: 1 } initializerValues
-                })
-            {
-                return false;
-            }
-
-            if (initializerValues.Single().Type is not INamedTypeSymbol namedTypeSymbol)
+            if (GetSingleExpandedArgument(invocation)?.Type is not INamedTypeSymbol namedTypeSymbol)
             {
                 return false;
             }
 
             return namedTypeSymbol.Equals(taskType, SymbolEqualityComparer.Default) ||
                 namedTypeSymbol.ConstructedFrom.Equals(genericTaskType, SymbolEqualityComparer.Default);
+        }
+
+        internal static IOperation? GetSingleExpandedArgument(IInvocationOperation invocation)
+        {
+            return invocation.Arguments is [var argument] ? argument.Value switch
+            {
+                IArrayCreationOperation { IsImplicit: true, Initializer.ElementValues: [var task] } => task,
+                ICollectionExpressionOperation { IsImplicit: true, Elements: [var task] } => task,
+                _ => null,
+            } : null;
         }
     }
 }
