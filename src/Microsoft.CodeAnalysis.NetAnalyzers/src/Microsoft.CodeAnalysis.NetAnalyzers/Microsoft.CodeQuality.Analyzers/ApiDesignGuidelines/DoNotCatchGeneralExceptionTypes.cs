@@ -2,8 +2,8 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Linq;
 using System.Threading;
 using Analyzer.Utilities;
 using Analyzer.Utilities.Extensions;
@@ -52,10 +52,10 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
 
             bool ReturnsFaultedTask(ICatchClauseOperation catchClause)
             {
-                // Statements such as logging may precede the final return, but no other return may swallow the exception.
+                // Statements such as logging may precede the final return, but nothing else may leave the catch block.
                 return catchClause.Locals is [var exception] &&
                     catchClause.Handler.Operations is [.., IReturnOperation { ReturnedValue: { } returnValue } finalReturn] &&
-                    !catchClause.Handler.Descendants().Any(operation => operation is IReturnOperation && operation != finalReturn) &&
+                    LeavesOnlyThrough(catchClause.Handler, finalReturn) &&
                     returnValue.WalkDownConversion(static c => c.IsImplicit && c.Conversion.IsReference) is IInvocationOperation
                     {
                         TargetMethod: { Name: nameof(System.Threading.Tasks.Task.FromException), IsStatic: true } targetMethod,
@@ -67,6 +67,32 @@ namespace Microsoft.CodeQuality.Analyzers.ApiDesignGuidelines
                     SymbolEqualityComparer.Default.Equals(reference.Local, exception) &&
                     // An async return wraps the faulted task as a successful result.
                     catchClause.SemanticModel?.GetEnclosingSymbol(catchClause.Syntax.SpanStart) is IMethodSymbol { IsAsync: false };
+            }
+
+            static bool LeavesOnlyThrough(IOperation handler, IReturnOperation finalReturn)
+            {
+                var stack = new Stack<IOperation>();
+                stack.Push(handler);
+                while (stack.Count > 0)
+                {
+                    foreach (var child in stack.Pop().ChildOperations)
+                    {
+                        switch (child)
+                        {
+                            // Returns inside nested functions do not leave the catch block.
+                            case IAnonymousFunctionOperation or ILocalFunctionOperation:
+                                continue;
+                            // Conservatively treat any branch as leaving the catch block, e.g. 'continue' in a retry loop.
+                            case IReturnOperation when child != finalReturn:
+                            case IBranchOperation:
+                                return false;
+                        }
+
+                        stack.Push(child);
+                    }
+                }
+
+                return true;
             }
         }
 

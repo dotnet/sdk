@@ -124,7 +124,32 @@ namespace Microsoft.ApiDesignGuidelines.Analyzers.UnitTests
                             }
                         }
 
+                        public Task LogWithLambdaThenPropagate()
+                        {
+                            try { return Work(); }
+                            catch (Exception ex)
+                            {
+                                Log(() => ex.Message);
+                                return Task.FromException(ex);
+                            }
+                        }
+
+                        public Task SwallowInRetryLoop()
+                        {
+                            for (int attempt = 0; ; attempt++)
+                            {
+                                try { return Work(); }
+                                [|catch|] (Exception ex)
+                                {
+                                    if (attempt < 3) continue;
+                                    return Task.FromException(ex);
+                                }
+                            }
+                        }
+
                         private static void Log(Exception ex) { }
+
+                        private static void Log(Func<string> message) { }
 
                         private static Task Work() => throw new InvalidOperationException();
                     }
