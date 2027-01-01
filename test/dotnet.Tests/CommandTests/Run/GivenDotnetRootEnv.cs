@@ -4,6 +4,7 @@
 #nullable disable
 
 using System.Runtime.CompilerServices;
+using Microsoft.NET.TestFramework.Utilities;
 
 namespace Microsoft.DotNet.Cli.Run.Tests
 {
@@ -65,7 +66,7 @@ namespace Microsoft.DotNet.Cli.Run.Tests
             command.EnvironmentToRemove.AddRange(Enum.GetNames<Architecture>()
                 .Select(architecture => $"DOTNET_ROOT_{architecture.ToUpperInvariant()}"));
 
-            string dotnetRoot = SdkTestContext.Current.ToolsetUnderTest.DotNetRoot;
+            string dotnetRoot = TestPathUtility.ResolveTempPrefixLink(SdkTestContext.Current.ToolsetUnderTest.DotNetRoot);
             var result = command.Execute(["--", .. msbuildVariables]);
             result.Should().Pass()
                 .And.HaveStdOutContaining($"App DOTNET_ROOT='{dotnetRoot}'");
