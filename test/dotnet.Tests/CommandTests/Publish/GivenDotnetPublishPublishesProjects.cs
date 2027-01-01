@@ -344,6 +344,42 @@ namespace Microsoft.DotNet.Cli.Publish.Tests
                 .And.HaveStdOutContaining("MSB3030"); // "Could not copy ___ because it was not found."
         }
 
+        [Fact]
+        public void ItDiagnosesRelativeOutDirMismatchWhenPublishingWithoutBuild()
+        {
+            var project = new TestProject("App")
+            {
+                TargetFrameworks = ToolsetInfo.CurrentTargetFramework,
+                IsExe = true
+            };
+            project.ReferencedProjects.Add(new TestProject("Library")
+            {
+                TargetFrameworks = ToolsetInfo.CurrentTargetFramework
+            });
+
+            var testAsset = _testAssetsManager.CreateTestProject(project);
+            var projectPath = Path.Combine(testAsset.Path, "App", "App.csproj");
+            var buildOutput = Path.Combine(testAsset.Path, "build");
+
+            new DotnetBuildCommand(Log, projectPath)
+                .WithWorkingDirectory(testAsset.Path)
+                .Execute("-c", "Release", "--output", "build")
+                .Should().Pass();
+
+            new DotnetPublishCommand(Log, projectPath)
+                .WithWorkingDirectory(testAsset.Path)
+                .Execute("-c", "Release", "--no-build", "-p:OutDir=build")
+                .Should().Fail()
+                .And.HaveStdOutContaining("NETSDK1248")
+                .And.HaveStdOutContaining(Path.Combine(testAsset.Path, "App", "build", "App.runtimeconfig.json"))
+                .And.HaveStdOutContaining(buildOutput);
+
+            new DotnetPublishCommand(Log, projectPath)
+                .WithWorkingDirectory(testAsset.Path)
+                .Execute("-c", "Release", "--no-build", $"-p:OutDir={buildOutput}")
+                .Should().Pass();
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
