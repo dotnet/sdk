@@ -13,6 +13,39 @@ namespace Microsoft.DotNet.Cli.Run.Tests;
 public sealed class RunFileTests_BuildCommands : RunFileTestBase
 {
     [TestMethod]
+    public void RunAfterBuildWithCustomOutputUsesEditedSource()
+    {
+        var testInstance = TestAssetsManager.CreateTestDirectory();
+        var programFile = Path.Join(testInstance.Path, "Program.cs");
+        File.WriteAllText(programFile, """
+            #:property LangVersion=latest
+            Console.WriteLine("one");
+            """);
+
+        new DotnetCommand(Log, "build", "Program.cs", "--output", "out")
+            .WithWorkingDirectory(testInstance.Path)
+            .Execute()
+            .Should().Pass();
+
+        new DotnetCommand(Log, "run", "Program.cs")
+            .WithWorkingDirectory(testInstance.Path)
+            .Execute()
+            .Should().Pass()
+            .And.HaveStdOut("one");
+
+        File.WriteAllText(programFile, """
+            #:property LangVersion=latest
+            Console.WriteLine("two");
+            """);
+
+        new DotnetCommand(Log, "run", "Program.cs")
+            .WithWorkingDirectory(testInstance.Path)
+            .Execute()
+            .Should().Pass()
+            .And.HaveStdOut("two");
+    }
+
+    [TestMethod]
     public void Restore_NonExistentPackage()
     {
         var testInstance = TestAssetsManager.CreateTestDirectory();

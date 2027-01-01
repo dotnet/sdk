@@ -430,11 +430,13 @@ internal sealed class VirtualProjectBuildingCommand : CommandBase
                 buildResult.ResultCode == TargetResultCode.Success &&
                 buildResult.Items is [{ } buildResultItem])
             {
+                // Even when CoreCompile is up to date, the build output directory may have changed.
+                cache.CurrentEntry.BuildResultFile = buildResultItem.GetMetadata(Constants.FullPath);
+
                 if (coreCompileResult.Items.Length == 0)
                 {
                     EnsurePreviousCacheEntry(cache);
                     cache.CurrentEntry.CscArguments = cache.PreviousEntry?.CscArguments ?? [];
-                    cache.CurrentEntry.BuildResultFile = cache.PreviousEntry?.BuildResultFile;
                     Reporter.Verbose.WriteLine($"Reusing previous CSC arguments ({cache.CurrentEntry.CscArguments.Length}) because none were found in the {Constants.CoreCompile} target.");
                 }
                 else
@@ -444,7 +446,6 @@ internal sealed class VirtualProjectBuildingCommand : CommandBase
                         .Where(static a => a != "/noconfig") // this option cannot be in the rsp file
                         .Select(Escape)
                         .ToImmutableArray();
-                    cache.CurrentEntry.BuildResultFile = buildResultItem.GetMetadata(Constants.FullPath);
                     Reporter.Verbose.WriteLine($"Found CSC arguments ({cache.CurrentEntry.CscArguments.Length}) and build result path: {cache.CurrentEntry.BuildResultFile}");
                 }
             }
