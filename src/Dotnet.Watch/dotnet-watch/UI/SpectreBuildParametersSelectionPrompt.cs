@@ -30,7 +30,7 @@ internal sealed class SpectreBuildParametersSelectionPrompt(IAnsiConsole console
             .EnableSearch()
             .SearchPlaceholderText(Resources.SearchPlaceholderText);
 
-        return prompt.ShowAsync(console, cancellationToken);
+        return ShowAsync(prompt, cancellationToken);
     }
 
     protected override Task<DeviceInfo> PromptForDeviceAsync(IReadOnlyList<DeviceInfo> devices, CancellationToken cancellationToken)
@@ -44,7 +44,21 @@ internal sealed class SpectreBuildParametersSelectionPrompt(IAnsiConsole console
             .EnableSearch()
             .SearchPlaceholderText(Resources.SearchPlaceholderText);
 
-        return prompt.ShowAsync(console, cancellationToken);
+        return ShowAsync(prompt, cancellationToken);
+    }
+
+    private async Task<T> ShowAsync<T>(SelectionPrompt<T> prompt, CancellationToken cancellationToken)
+        where T : notnull
+    {
+        try
+        {
+            return await prompt.ShowAsync(console, cancellationToken);
+        }
+        finally
+        {
+            // Spectre.Console hides the cursor while the prompt is active, but doesn't show it again if the prompt is canceled (e.g. by Ctrl+C).
+            console.Cursor.Show();
+        }
     }
 
     internal static string FormatDevice(DeviceInfo device)
