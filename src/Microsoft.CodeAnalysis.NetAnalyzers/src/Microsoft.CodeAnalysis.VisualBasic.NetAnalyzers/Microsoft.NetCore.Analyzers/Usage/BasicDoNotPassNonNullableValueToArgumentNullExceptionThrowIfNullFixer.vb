@@ -10,10 +10,13 @@ Namespace Microsoft.NetCore.VisualBasic.Analyzers.Usage
     Public NotInheritable Class BasicDoNotPassNonNullableValueToArgumentNullExceptionThrowIfNullFixer
         Inherits DoNotPassNonNullableValueToArgumentNullExceptionThrowIfNullFixer(Of InvocationExpressionSyntax)
 
-        ' The statement that is the whole body of a single-line Sub lambda cannot be removed or replaced. Both fixes take
-        ' the statement out, and a directive on it would go with it.
+        ' A single-line Sub lambda or If keeps its statements on its own line, where none can be removed and the
+        ' multi-line check does not fit. Both fixes take the statement out, and a directive on it would go with it.
         Protected Overrides Function CanRewrite(statement As SyntaxNode) As Boolean
-            Return Not statement.ContainsDirectives AndAlso TypeOf statement.Parent IsNot SingleLineLambdaExpressionSyntax
+            Return Not statement.ContainsDirectives AndAlso
+                TypeOf statement.Parent IsNot SingleLineLambdaExpressionSyntax AndAlso
+                TypeOf statement.Parent IsNot SingleLineIfStatementSyntax AndAlso
+                TypeOf statement.Parent IsNot SingleLineElseClauseSyntax
         End Function
     End Class
 End Namespace

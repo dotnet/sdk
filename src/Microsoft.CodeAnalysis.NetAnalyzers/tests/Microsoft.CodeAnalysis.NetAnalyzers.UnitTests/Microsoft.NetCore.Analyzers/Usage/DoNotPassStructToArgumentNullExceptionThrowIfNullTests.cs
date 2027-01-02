@@ -2,6 +2,7 @@
 // The .NET Foundation licenses this file to you under the MIT license.
 
 using System.Threading.Tasks;
+using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Testing;
 using Microsoft.NetCore.CSharp.Analyzers.Usage;
@@ -1628,6 +1629,337 @@ class Test
             }.RunAsync(CancellationToken.None);
         }
 
+        [TestMethod, WorkItem(56775, "https://github.com/dotnet/sdk/issues/56775")]
+        [DataRow("if (c)")]
+        [DataRow("if (c) Console.WriteLine(); else")]
+        [DataRow("while (c)")]
+        [DataRow("foreach (var item in items)")]
+        [DataRow("using (d)")]
+        [DataRow("lock (d)")]
+        public async Task NotNullable_EmbeddedStatement_Diagnostic(string owner)
+        {
+            var code = $$"""
+                using System;
+
+                class Test
+                {
+                    public void M(int x, bool c, int[] items, IDisposable d)
+                    {
+                        {{owner}}
+                            {|#0:ArgumentNullException.ThrowIfNull(x)|};
+                    }
+                }
+                """;
+            var fixedCode = $$"""
+                using System;
+
+                class Test
+                {
+                    public void M(int x, bool c, int[] items, IDisposable d)
+                    {
+                        {{owner}}
+                        {
+                        }
+                    }
+                }
+                """;
+
+            await new VerifyCS.Test
+            {
+                TestCode = code,
+                FixedCode = fixedCode,
+                ExpectedDiagnostics = { NonNullableDiagnosticResult },
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net60
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(56775, "https://github.com/dotnet/sdk/issues/56775")]
+        [DataRow("if (c)")]
+        [DataRow("if (c) Console.WriteLine(); else")]
+        [DataRow("while (c)")]
+        [DataRow("foreach (var item in items)")]
+        [DataRow("using (d)")]
+        [DataRow("lock (d)")]
+        public async Task Nullable_EmbeddedStatement_Diagnostic(string owner)
+        {
+            var code = $$"""
+                using System;
+
+                class Test
+                {
+                    public void M(int? x, bool c, int[] items, IDisposable d)
+                    {
+                        {{owner}}
+                            {|#0:ArgumentNullException.ThrowIfNull(x)|};
+                    }
+                }
+                """;
+            var fixedCode = $$"""
+                using System;
+
+                class Test
+                {
+                    public void M(int? x, bool c, int[] items, IDisposable d)
+                    {
+                        {{owner}}
+                        {
+                            if (!x.HasValue)
+                            {
+                                throw new ArgumentNullException(nameof(x));
+                            }
+                        }
+                    }
+                }
+                """;
+
+            await new VerifyCS.Test
+            {
+                TestCode = code,
+                FixedCode = fixedCode,
+                ExpectedDiagnostics = { NullableDiagnosticResult },
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net60
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(56775, "https://github.com/dotnet/sdk/issues/56775")]
+        public async Task Nullable_EmbeddedStatementBeforeElse_Diagnostic()
+        {
+            const string code = """
+                using System;
+
+                class Test
+                {
+                    public void M(int? x, bool c)
+                    {
+                        if (c)
+                            {|#0:ArgumentNullException.ThrowIfNull(x)|};
+                        else
+                            Console.WriteLine();
+                    }
+                }
+                """;
+            const string fixedCode = """
+                using System;
+
+                class Test
+                {
+                    public void M(int? x, bool c)
+                    {
+                        if (c)
+                        {
+                            if (!x.HasValue)
+                            {
+                                throw new ArgumentNullException(nameof(x));
+                            }
+                        }
+                        else
+                            Console.WriteLine();
+                    }
+                }
+                """;
+
+            await new VerifyCS.Test
+            {
+                TestCode = code,
+                FixedCode = fixedCode,
+                ExpectedDiagnostics = { NullableDiagnosticResult },
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net60
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(56775, "https://github.com/dotnet/sdk/issues/56775")]
+        public async Task NotNullable_LabeledStatement_Diagnostic()
+        {
+            const string code = """
+                using System;
+
+                class Test
+                {
+                    public void M(int x)
+                    {
+                        goto done;
+                    done:
+                        {|#0:ArgumentNullException.ThrowIfNull(x)|};
+                    }
+                }
+                """;
+            const string fixedCode = """
+                using System;
+
+                class Test
+                {
+                    public void M(int x)
+                    {
+                        goto done;
+                    done:
+                        {
+                        }
+                    }
+                }
+                """;
+
+            await new VerifyCS.Test
+            {
+                TestCode = code,
+                FixedCode = fixedCode,
+                ExpectedDiagnostics = { NonNullableDiagnosticResult },
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net60
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(56775, "https://github.com/dotnet/sdk/issues/56775")]
+        public async Task NotNullable_FixAllWithEmbeddedStatement_Diagnostic()
+        {
+            const string code = """
+                using System;
+
+                class Test
+                {
+                    public void M(int x, bool c)
+                    {
+                        {|#0:ArgumentNullException.ThrowIfNull(x)|};
+                        if (c)
+                            {|#1:ArgumentNullException.ThrowIfNull(x)|};
+                        else
+                            {|#2:ArgumentNullException.ThrowIfNull(x)|};
+                        Console.WriteLine(x);
+                    }
+                }
+                """;
+            const string fixedCode = """
+                using System;
+
+                class Test
+                {
+                    public void M(int x, bool c)
+                    {
+                        if (c)
+                        {
+                        }
+                        else
+                        {
+                        }
+
+                        Console.WriteLine(x);
+                    }
+                }
+                """;
+
+            await new VerifyCS.Test
+            {
+                TestCode = code,
+                FixedCode = fixedCode,
+                ExpectedDiagnostics =
+                {
+                    NonNullableDiagnosticResult,
+                    new DiagnosticResult(DoNotPassNonNullableValueToArgumentNullExceptionThrowIfNull.DoNotPassNonNullableValueDiagnostic).WithLocation(1),
+                    new DiagnosticResult(DoNotPassNonNullableValueToArgumentNullExceptionThrowIfNull.DoNotPassNonNullableValueDiagnostic).WithLocation(2),
+                },
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net60
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(56775, "https://github.com/dotnet/sdk/issues/56775")]
+        public async Task NotNullable_SwitchSection_Diagnostic()
+        {
+            const string code = """
+                using System;
+
+                class Test
+                {
+                    public void M(int x)
+                    {
+                        switch (x)
+                        {
+                            case 1:
+                                {|#0:ArgumentNullException.ThrowIfNull(x)|};
+                                break;
+                        }
+                    }
+                }
+                """;
+            const string fixedCode = """
+                using System;
+
+                class Test
+                {
+                    public void M(int x)
+                    {
+                        switch (x)
+                        {
+                            case 1:
+                                break;
+                        }
+                    }
+                }
+                """;
+
+            await new VerifyCS.Test
+            {
+                TestCode = code,
+                FixedCode = fixedCode,
+                ExpectedDiagnostics = { NonNullableDiagnosticResult },
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net60
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(56775, "https://github.com/dotnet/sdk/issues/56775")]
+        public async Task NotNullable_TopLevelStatement_Diagnostic()
+        {
+            const string code = """
+                using System;
+
+                int x = args.Length;
+                {|#0:ArgumentNullException.ThrowIfNull(x)|};
+                Console.WriteLine(x);
+                """;
+            const string fixedCode = """
+                using System;
+
+                int x = args.Length;
+                Console.WriteLine(x);
+                """;
+
+            await new VerifyCS.Test
+            {
+                TestState = { Sources = { code }, OutputKind = OutputKind.ConsoleApplication },
+                FixedCode = fixedCode,
+                LanguageVersion = LanguageVersion.CSharp9,
+                ExpectedDiagnostics = { NonNullableDiagnosticResult },
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net60
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(56775, "https://github.com/dotnet/sdk/issues/56775")]
+        [DataRow("int", "{|#0:ArgumentNullException.ThrowIfNull(x)|}; c;")]
+        [DataRow("int", "; c; {|#0:ArgumentNullException.ThrowIfNull(x)|}")]
+        [DataRow("int?", "{|#0:ArgumentNullException.ThrowIfNull(x)|}; c;")]
+        [DataRow("int?", "; c; {|#0:ArgumentNullException.ThrowIfNull(x)|}")]
+        public async Task ForStatementHeader_Diagnostic(string type, string header)
+        {
+            var code = $$"""
+                using System;
+
+                class Test
+                {
+                    public void M({{type}} x, bool c)
+                    {
+                        for ({{header}})
+                        {
+                        }
+                    }
+                }
+                """;
+
+            await new VerifyCS.Test
+            {
+                TestCode = code,
+                FixedCode = code,
+                ExpectedDiagnostics = { type == "int" ? NonNullableDiagnosticResult : NullableDiagnosticResult },
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net60
+            }.RunAsync(CancellationToken.None);
+        }
+
         #endregion
 
         #region No diagnostic
@@ -2550,6 +2882,32 @@ End Class";
                 #Else
                         Console.WriteLine(x)
                 #End If
+                    End Sub
+                End Class
+                """;
+
+            await new VerifyVB.Test
+            {
+                TestCode = code,
+                FixedCode = code,
+                ExpectedDiagnostics = { type == "Integer" ? NonNullableDiagnosticResult : NullableDiagnosticResult },
+                ReferenceAssemblies = ReferenceAssemblies.Net.Net60
+            }.RunAsync(CancellationToken.None);
+        }
+
+        [TestMethod, WorkItem(56775, "https://github.com/dotnet/sdk/issues/56775")]
+        [DataRow("Integer", "If c Then {|#0:ArgumentNullException.ThrowIfNull(x)|}")]
+        [DataRow("Integer", "If c Then Console.WriteLine() Else {|#0:ArgumentNullException.ThrowIfNull(x)|}")]
+        [DataRow("Integer?", "If c Then {|#0:ArgumentNullException.ThrowIfNull(x)|}")]
+        [DataRow("Integer?", "If c Then Console.WriteLine() Else {|#0:ArgumentNullException.ThrowIfNull(x)|}")]
+        public async Task Vb_SingleLineIf_Diagnostic(string type, string statement)
+        {
+            var code = $"""
+                Imports System
+
+                Class Test
+                    Sub M(x As {type}, c As Boolean)
+                        {statement}
                     End Sub
                 End Class
                 """;
