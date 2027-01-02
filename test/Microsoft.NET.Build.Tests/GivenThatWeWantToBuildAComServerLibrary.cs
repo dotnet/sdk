@@ -3,6 +3,7 @@
 
 #nullable disable
 
+using System.Runtime.CompilerServices;
 using Newtonsoft.Json.Linq;
 
 namespace Microsoft.NET.Build.Tests
@@ -10,6 +11,7 @@ namespace Microsoft.NET.Build.Tests
     [TestClass]
     public class GivenThatWeWantToBuildAComServerLibrary : SdkTest
     {
+        private const string ComHostRuntimeIdentifier = $"{ToolsetInfo.LatestWinRuntimeIdentifier}-x64";
 
         [TestMethod]
         [OSCondition(OperatingSystems.Windows)]
@@ -259,6 +261,53 @@ namespace Microsoft.NET.Build.Tests
                 .Pass();
         }
 
+        // https://github.com/dotnet/sdk/issues/56856
+        [TestMethod]
+        public void It_does_not_recreate_the_comhost_when_inputs_are_unchanged()
+        {
+            var buildCommand = new BuildCommand(CreateComServerWithTypeLibrary("dummy1.tlb"));
+            buildCommand
+                .Execute()
+                .Should()
+                .Pass();
+
+            buildCommand
+                .Execute("-v:detailed")
+                .Should()
+                .Pass()
+                .And
+                .HaveStdOutContaining("Skipping target \"_CreateComHost\" because all output files are up-to-date");
+        }
+
+        // https://github.com/dotnet/sdk/issues/56856
+        [TestMethod]
+        public void It_recreates_the_comhost_when_a_typelib_changes()
+        {
+            var testAsset = CreateComServerWithTypeLibrary("dummy1.tlb");
+            string typeLibraryPath = Path.Combine(testAsset.TestRoot, "dummy1.tlb");
+            byte[] updatedTypeLibrary = File.ReadAllBytes(Path.Combine(testAsset.TestRoot, "dummy2.tlb"));
+
+            var buildCommand = new BuildCommand(testAsset);
+            buildCommand
+                .Execute()
+                .Should()
+                .Pass();
+
+            string comHostPath = Path.Combine(
+                buildCommand.GetOutputDirectory(ToolsetInfo.CurrentTargetFramework, runtimeIdentifier: ComHostRuntimeIdentifier).FullName,
+                "ComServerWithTypeLibs.comhost.dll");
+            File.ReadAllBytes(comHostPath).AsSpan().IndexOf(updatedTypeLibrary).Should().Be(-1);
+
+            File.WriteAllBytes(typeLibraryPath, updatedTypeLibrary);
+
+            buildCommand
+                .Execute()
+                .Should()
+                .Pass();
+
+            File.ReadAllBytes(comHostPath).AsSpan().IndexOf(updatedTypeLibrary).Should().NotBe(-1);
+        }
+
         [TestMethod]
         [OSCondition(OperatingSystems.Windows)]
         public void It_fails_when_typelib_does_not_exist()
@@ -321,5 +370,16 @@ namespace Microsoft.NET.Build.Tests
                 "Newtonsoft.Json.dll"
             });
         }
+
+        // Specifies a Windows RID so that the comhost is also created when the test runs on other platforms.
+        private TestAsset CreateComServerWithTypeLibrary(string typeLibrary, [CallerMemberName] string callingMethod = "")
+            => TestAssetsManager
+                .CopyTestAsset("ComServerWithTypeLibs", callingMethod)
+                .WithSource()
+                .WithProjectChanges(project =>
+                {
+                    project.Root.Elements("PropertyGroup").First().Add(new XElement("RuntimeIdentifier", ComHostRuntimeIdentifier));
+                    project.Root.Add(new XElement("ItemGroup", new XElement("ComHostTypeLibrary", new XAttribute("Include", typeLibrary))));
+                });
     }
 }
