@@ -79,7 +79,7 @@ namespace Microsoft.DotNet.ApiCompatibility.Rules
                 // so we are running with a missing assembly reference to where that type ef is defined.
                 // However we still want to consider it as Roslyn does resolve it's name correctly.
                 if (!leftInterface.IsVisibleOutsideOfAssembly(_settings.IncludeInternalSymbols) && leftInterface.TypeKind != TypeKind.Error)
-                    return;
+                    continue;
 
                 if (!rightInterfaces.Contains(leftInterface))
                 {
