@@ -14,13 +14,20 @@
     </Exec>
 
     <!-- Copy artifacts from the stage0 SDK folder.
-         Ignore the sdk, templates and host files for which only live built artifacts should be used. -->
+         Ignore the sdk, templates and host files for which only live built artifacts should be used.
+         The stage0 SDK can be a global installation, so only copy the packs that are part of the SDK
+         and not the ones of installed workloads. -->
     <ItemGroup>
-      <_OverlaySDKFile Include="$(_DotNetHiveRoot)\**\*"
-                       Exclude="$(_DotNetHiveRoot)sdk\**\*;
-                                $(_DotNetHiveRoot)templates\**\*;
-                                $(_DotNetHiveRoot)host\**\*"/>
-      <OverlaySDKFile Include="@(_OverlaySDKFile->'$(TestHostDotNetRoot)%(RecursiveDir)%(Filename)%(Extension)')" Source="%(Identity)" />
+      <_OverlaySDKFile Include="$(_DotNetHiveRoot)*" />
+      <_OverlaySDKFile Include="$(_DotNetHiveRoot)shared\**\*" TargetFolder="shared/" />
+      <_OverlaySDKFile Include="$(_DotNetHiveRoot)sdk-manifests\**\*" TargetFolder="sdk-manifests/" />
+      <!-- The Windows installer puts the apphost catalog into a folder with the same name (https://github.com/dotnet/runtime/issues/131800).
+           That folder can't be created when the live built SDK has the file at the same place. -->
+      <_OverlaySDKFile Include="$(_DotNetHiveRoot)packs\*.Ref\**\*;
+                                $(_DotNetHiveRoot)packs\Microsoft.NETCore.App.Host.*\**\*"
+                       Exclude="$(_DotNetHiveRoot)packs\**\apphost-templates.cat\*"
+                       TargetFolder="packs/" />
+      <OverlaySDKFile Include="@(_OverlaySDKFile->'$(TestHostDotNetRoot)%(TargetFolder)%(RecursiveDir)%(Filename)%(Extension)')" Source="%(Identity)" />
     </ItemGroup>
 
     <ItemGroup>

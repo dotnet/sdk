@@ -119,7 +119,16 @@ namespace Microsoft.DotNet.Build.Tasks
                 ? "--numeric-owner --owner=2001 --group=2001 "
                 : string.Empty;
 
-            return $"{ownershipArguments}-czf {DestinationArchive}";
+            // pigz is gzip with multiple threads. Use it if it's installed, like Arcade does for its archives.
+            string compressionArguments = IsPigzInstalled() ? "--use-compress-program=pigz -cf" : "-czf";
+
+            return $"{ownershipArguments}{compressionArguments} {DestinationArchive}";
+        }
+
+        private static bool IsPigzInstalled()
+        {
+            string path = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
+            return path.Split(Path.PathSeparator).Any(directory => directory.Length > 0 && File.Exists(Path.Combine(directory, "pigz")));
         }
 
         private string GetExcludes()

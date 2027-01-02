@@ -519,8 +519,8 @@
           DependsOnTargets="GenerateCliRuntimeConfigurationFiles;CreateMSBuildAppHost"
           Condition="'$(OSName)' != 'win'">
 
-    <Exec Command="find $(OutputPath) -type d -exec chmod 755 {} \;" />
-    <Exec Command="find $(OutputPath) -type f -exec chmod 644 {} \;" />
+    <Exec Command="find $(OutputPath) -type d -exec chmod 755 {} +" />
+    <Exec Command="find $(OutputPath) -type f -exec chmod 644 {} +" />
     <Exec Command="chmod 755 %(_RoslynAppHost.RootDir)%(_RoslynAppHost.Directory)%(_RoslynAppHost.Filename)" />
     <Exec Command="chmod 755 %(_MSBuildAppHost.RootDir)%(_MSBuildAppHost.Directory)%(_MSBuildAppHost.Filename)" />
   </Target>
