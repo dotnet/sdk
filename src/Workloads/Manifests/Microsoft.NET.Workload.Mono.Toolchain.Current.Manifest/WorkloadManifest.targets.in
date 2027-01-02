@@ -77,7 +77,7 @@
         '$(WasmNativeStrip)' == 'false' or
         '$(WasmNativeDebugSymbols)' == 'true' or
         '$(WasmSingleFileBundle)' == 'false' or
-        '$(EnableDiagnostics)' == 'true' or
+        ('$(EnableDiagnostics)' == 'true' and '$(_WasmUseUnifiedEventSourceSupport)' != 'true') or
         '$(WasmProfilers)' != '' or
         '$(RunAOTCompilation)' == 'true' or
         '$(WasmBuildNative)' == 'true' or
