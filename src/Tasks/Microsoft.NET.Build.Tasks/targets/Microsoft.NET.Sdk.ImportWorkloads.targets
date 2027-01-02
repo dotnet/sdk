@@ -17,10 +17,11 @@ Copyright (c) .NET Foundation. All rights reserved.
 
   <UsingTask TaskName="ShowMissingWorkloads" AssemblyFile="$(MicrosoftNETBuildTasksAssembly)" />
 
+  <!-- MSBuild checks a target's condition before its BeforeTargets can add MissingWorkloadPack items. -->
   <Target Name="GetSuggestedWorkloads"
-          Returns="@(SuggestedWorkload)"
-          Condition="@(MissingWorkloadPack) != ''">
-    <ShowMissingWorkloads MissingWorkloadPacks="@(MissingWorkloadPack)"
+          Returns="@(SuggestedWorkload)">
+    <ShowMissingWorkloads Condition="'@(MissingWorkloadPack)' != ''"
+                          MissingWorkloadPacks="@(MissingWorkloadPack)"
                           NetCoreRoot="$(NetCoreRoot)"
                           NETCoreSdkVersion="$(NETCoreSdkVersion)"
                           GenerateErrorsForMissingWorkloads="false">
@@ -33,9 +34,10 @@ Copyright (c) .NET Foundation. All rights reserved.
        Visual Studio to collect the workloads from the GetSuggestedWorkloads target -->
   <Target Name="_CheckForMissingWorkload"
         BeforeTargets="_CheckForInvalidConfigurationAndPlatform;_CheckForUnsupportedTargetPlatformIdentifier"
-        Condition="'@(MissingWorkloadPack)' != '' And '$(DesignTimeBuild)' != 'true'">
+        Condition="'$(DesignTimeBuild)' != 'true'">
 
-    <ShowMissingWorkloads MissingWorkloadPacks="@(MissingWorkloadPack)"
+    <ShowMissingWorkloads Condition="'@(MissingWorkloadPack)' != ''"
+                          MissingWorkloadPacks="@(MissingWorkloadPack)"
                           NetCoreRoot="$(NetCoreRoot)"
                           NETCoreSdkVersion="$(NETCoreSdkVersion)"
                           GenerateErrorsForMissingWorkloads="true"/>
