@@ -962,7 +962,7 @@ Copyright (c) .NET Foundation. All rights reserved.
     ============================================================
      -->
   <Target Name="_CreateComHost"
-          Inputs="@(IntermediateAssembly);$(ComHostSourcePath)"
+          Inputs="@(IntermediateAssembly);$(ComHostSourcePath);@(ComHostTypeLibrary)"
           Outputs="$(ComHostIntermediatePath)"
           DependsOnTargets="_GetComHostPaths;CoreCompile;_GenerateClsidMap;_GenerateRegFreeComManifest"
           Condition="'$(ComputeNETCoreBuildOutputFiles)' == 'true' and
@@ -974,6 +974,10 @@ Copyright (c) .NET Foundation. All rights reserved.
       ComHostDestinationPath="$(ComHostIntermediatePath)"
       ClsidMapPath="@(ClsidMap)"
       TypeLibraries="@(ComHostTypeLibrary)" />
+
+    <!-- On Windows, the comhost can keep the timestamp of ComHostSourcePath because it's updated through a memory-mapped file.
+         Touch it so that this target isn't always out of date. See https://github.com/dotnet/runtime/issues/136736 -->
+    <Touch Files="$(ComHostIntermediatePath)" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
   </Target>
 
   <UsingTask TaskName="GenerateRegFreeComManifest" AssemblyFile="$(MicrosoftNETBuildTasksAssembly)" />
