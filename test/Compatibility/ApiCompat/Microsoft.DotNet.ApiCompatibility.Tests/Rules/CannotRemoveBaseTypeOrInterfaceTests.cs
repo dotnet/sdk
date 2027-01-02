@@ -129,6 +129,40 @@ namespace CompatTests
         }
 
         [TestMethod]
+        [DataRow("IFirstInterface, IFirstInternalInterface")]
+        [DataRow("IFirstInternalInterface, IFirstInterface")]
+        public void RemovedPublicInterfaceIsReportedRegardlessOfInternalInterfaceOrder(string leftInterfaces)
+        {
+            string leftSyntax = $@"
+namespace CompatTests
+{{
+  public class First : {leftInterfaces} {{ }}
+  public interface IFirstInterface {{ }}
+  internal interface IFirstInternalInterface {{ }}
+}}
+";
+            string rightSyntax = @"
+namespace CompatTests
+{
+  public class First : IFirstInternalInterface { }
+  public interface IFirstInterface { }
+  internal interface IFirstInternalInterface { }
+}
+";
+            IAssemblySymbol left = SymbolFactory.GetAssemblyFromSyntax(leftSyntax);
+            IAssemblySymbol right = SymbolFactory.GetAssemblyFromSyntax(rightSyntax);
+            ApiComparer differ = new(s_ruleFactory, new ApiComparerSettings());
+
+            IEnumerable<CompatDifference> differences = differ.GetDifferences(left, right);
+
+            CompatDifference[] expected =
+            [
+                CompatDifference.CreateWithDefaultMetadata(DiagnosticIds.CannotRemoveBaseInterface, string.Empty, DifferenceType.Changed, "T:CompatTests.First")
+            ];
+            Assert.AreSequenceEqual(expected, differences);
+        }
+
+        [TestMethod]
         public void RemovedFromLeftReportedOnStrictMode()
         {
             string leftSyntax = @"
