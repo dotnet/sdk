@@ -1,6 +1,7 @@
 ﻿// Licensed to the .NET Foundation under one or more agreements.
 // The .NET Foundation licenses this file to you under the MIT license.
 
+using Spectre.Console.Testing;
 using SpectreTestConsole = Spectre.Console.Testing.TestConsole;
 
 namespace Microsoft.DotNet.Watch.UnitTests;
@@ -243,5 +244,44 @@ public class BuildParametersSelectionPromptTests
 
         var selectedDevice = await prompt.SelectDeviceAsync(devices, CancellationToken.None);
         Assert.AreEqual("0A041FDD400327", selectedDevice.Id);
+    }
+
+    // https://github.com/dotnet/sdk/issues/57383
+    [TestMethod]
+    public async Task CursorIsRestoredWhenFrameworkSelectionIsCanceled()
+    {
+        var console = new SpectreTestConsole().EmitAnsiSequences();
+        console.Profile.Capabilities.Interactive = true;
+
+        var prompt = new SpectreBuildParametersSelectionPrompt(console);
+
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(
+            async () => await prompt.SelectTargetFrameworkAsync(["net8.0", "net9.0"], new CancellationToken(canceled: true)));
+
+        AssertCursorHiddenThenRestored(console.Output);
+    }
+
+    // https://github.com/dotnet/sdk/issues/57383
+    [TestMethod]
+    public async Task CursorIsRestoredWhenDeviceSelectionIsCanceled()
+    {
+        var console = new SpectreTestConsole().EmitAnsiSequences();
+        console.Profile.Capabilities.Interactive = true;
+
+        var prompt = new SpectreBuildParametersSelectionPrompt(console);
+
+        await Assert.ThrowsExactlyAsync<OperationCanceledException>(
+            async () => await prompt.SelectDeviceAsync(CreateTestDevices(), new CancellationToken(canceled: true)));
+
+        AssertCursorHiddenThenRestored(console.Output);
+    }
+
+    private static void AssertCursorHiddenThenRestored(string output)
+    {
+        var hideIndex = output.LastIndexOf("\u001b[?25l", StringComparison.Ordinal);
+        var showIndex = output.LastIndexOf("\u001b[?25h", StringComparison.Ordinal);
+
+        Assert.AreNotEqual(-1, hideIndex, "The prompt should have hidden the cursor.");
+        Assert.IsGreaterThan(hideIndex, showIndex, "The cursor should be visible after the prompt is canceled.");
     }
 }
