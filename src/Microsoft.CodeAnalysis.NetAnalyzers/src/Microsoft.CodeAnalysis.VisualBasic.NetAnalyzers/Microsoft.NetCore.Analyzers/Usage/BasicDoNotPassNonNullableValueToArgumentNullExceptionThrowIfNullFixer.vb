@@ -2,7 +2,6 @@
 Imports System.Composition
 Imports Microsoft.CodeAnalysis
 Imports Microsoft.CodeAnalysis.CodeFixes
-Imports Microsoft.CodeAnalysis.Editing
 Imports Microsoft.CodeAnalysis.VisualBasic.Syntax
 Imports Microsoft.NetCore.Analyzers.Usage
 
@@ -11,19 +10,10 @@ Namespace Microsoft.NetCore.VisualBasic.Analyzers.Usage
     Public NotInheritable Class BasicDoNotPassNonNullableValueToArgumentNullExceptionThrowIfNullFixer
         Inherits DoNotPassNonNullableValueToArgumentNullExceptionThrowIfNullFixer(Of InvocationExpressionSyntax)
 
-        ' The statement that is the whole body of a single-line Sub lambda cannot be removed or replaced.
+        ' The statement that is the whole body of a single-line Sub lambda cannot be removed or replaced. Both fixes take
+        ' the statement out, and a directive on it would go with it.
         Protected Overrides Function CanRewrite(statement As SyntaxNode) As Boolean
-            Return TypeOf statement.Parent IsNot SingleLineLambdaExpressionSyntax
+            Return Not statement.ContainsDirectives AndAlso TypeOf statement.Parent IsNot SingleLineLambdaExpressionSyntax
         End Function
-
-        Protected Overrides Sub ReplaceWithNullableStructCheck(invocation As InvocationExpressionSyntax, statement As SyntaxNode, editor As SyntaxEditor)
-            Dim generator = editor.Generator
-            Dim nullableStructExpression = invocation.ArgumentList.Arguments(0).GetExpression()
-            Dim condition = generator.LogicalNotExpression(generator.MemberAccessExpression(nullableStructExpression, HasValue))
-            Dim nameOfExpression = generator.NameOfExpression(nullableStructExpression)
-            Dim argumentNullEx = generator.ObjectCreationExpression(generator.IdentifierName(ArgumentNullException), nameOfExpression)
-            Dim throwExpression = generator.ThrowStatement(argumentNullEx)
-            editor.ReplaceNode(statement, generator.IfStatement(condition, New SyntaxNode() {throwExpression}))
-        End Sub
     End Class
 End Namespace
